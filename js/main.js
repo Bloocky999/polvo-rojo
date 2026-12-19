@@ -132,7 +132,7 @@ const NET_HOOKS = {
   go: () => startRunning(),
   propBreak: (k) => breakProp(k),
   markAck: (by, isActor) => { const sq = game.squad.filter((m) => m.a.alive && !m.a.downed); const L = sq[(Math.random() * sq.length) | 0]; if (L) game.later(0.7, () => L.a.alive && L.callout(isActor ? 'Visto, lo tenemos.' : 'Recibido, posición marcada.', 'ack_mark')); },
-  order: (type, x, y, by) => issueOrder(type, x, y, by),
+  order: (type, x, y, by) => { if (game.time < (by.orderCD || 0)) return; by.orderCD = game.time + 1.2; issueOrder(type, x, y, by); },
   end: (win, why) => endGame(win, why),
 };
 
@@ -393,7 +393,7 @@ function sunVis(x, y, z) {
 }
 // ---- marcas: clic central sobre un hostil visible lo marca para el equipo; si no, marca la posición
 function placeMark() {
-  const P = game.player.a; if (!P.alive) return; let best = null, bd = 1.3;
+  const P = game.player.a; if (!P.alive) return; if (game.time < (game.markCD || 0)) return; game.markCD = game.time + 1; let best = null, bd = 1.3;
   for (const h of game.hostiles) { const a = h.a; if (!a.alive || !a._vis) continue; const d = Math.hypot(a.x - inp.wx, a.y - inp.wy); if (d < bd) { bd = d; best = a; } }
   game.mark = best ? { actor: best, x: best.x, y: best.y, t: game.time, seen: game.time } : { actor: null, x: inp.wx, y: inp.wy, t: game.time, seen: game.time };
   game.audio?.speak('varan', 'order_mark', P.x, P.y, 0, { headset: true, gain: 0.8 });
@@ -421,6 +421,9 @@ function squadOrders() {
   else if (inp.pressed('KeyB')) order = ['regroup', '¡Reagrupando contigo!'];
   else if (inp.pressed('KeyT')) order = ['roe', ''];
   if (!order) return;
+  // sin ráfagas de órdenes: una cada 1,5 s (el equipo necesita oír y acusar la anterior)
+  if (game.time < (game.orderCD || 0)) { if (game.time - (game.orderWarnT ?? -9) > 1) { game.orderWarnT = game.time; H.toast('Espera a que el equipo acuse la orden anterior'); } return; }
+  game.orderCD = game.time + 1.5;
   const [type] = order; let wx = inp.wx, wy = inp.wy;
   // la supresión va sobre la marca si la hay
   if (type === 'suppress' && game.mark) { wx = game.mark.x; wy = game.mark.y; }

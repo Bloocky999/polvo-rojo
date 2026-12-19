@@ -545,7 +545,7 @@ export class FriendlyAI extends AI {
   receive(know) { if (!this.know || !this.know.seen) this.know = know; }
   attention() { return this.state === 'combat' ? 2.4 : 1.7; }
   // jefe al que se sigue: el jugador que dio la última orden (si sigue vivo) o, si no, el primero en pie
-  get L() { const l = this.leaderA; if (l && l.alive && !l.gone) return l; const H = this.g.humans; return (H && H.find((h) => h.alive && !h.gone)) || this.L; }
+  get L() { const l = this.leaderA; if (l && l.alive && !l.gone) return l; const H = this.g.humans; return (H && H.find((h) => h.alive && !h.gone)) || this.g.player.a; }
   command(type, x, y, by) {
     if (by && (type === 'follow' || type === 'regroup' || type === 'hold' || type === 'move')) this.leaderA = by;
     const P = by || this.L;

@@ -195,7 +195,7 @@ export class NetGame {
         if (H && a.owner > 0 && a.owner !== from) { this.link(a.owner)?.send(m); return; }
         if (a.remote) return; const msg = applyTreat(a, m.med, m.part), who = this.nameOf(actor(m.by));
         if (a === g.player.a && msg) g.hud?.toast(`${who}: ${msg}`); return; }
-      case 'mark': if (H) { const a = m.id ? actor(m.id) : null; g.mark = { actor: a && a.alive ? a : null, x: m.x, y: m.y, t: g.time, seen: g.time }; this.h.markAck(actor(m.by), !!a); } return;
+      case 'mark': if (H) { const by = actor(m.by); if (by) { if (g.time < (by.markCD || 0)) return; by.markCD = g.time + 0.8; } const a = m.id ? actor(m.id) : null; g.mark = { actor: a && a.alive ? a : null, x: m.x, y: m.y, t: g.time, seen: g.time }; this.h.markAck(actor(m.by), !!a); } return;
       case 'order': if (H) { const by = actor(m.by); if (by && by.alive) this.h.order(m.type, m.x, m.y, by); } return;
       case 'team': if (!H) this.applyTeam(m); return;
       case 'gone': if (!H) { const a = actor(m.id); if (a && !a.gone) { this.removeActor(a); g.hud?.toast(`${this.nameOf(a)} se ha desconectado`); } } return;

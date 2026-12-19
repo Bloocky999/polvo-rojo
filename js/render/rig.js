@@ -314,6 +314,8 @@ const BONES = [['head', 'neck'], ['neck', 'pelvis'], ['neck', 'shL'], ['neck', '
 // límites suaves (distancia mínima) para que codos y rodillas no se doblen del todo y la cabeza no atraviese el pecho
 const MINS = [['head', 'shL', 0.2], ['head', 'shR', 0.2], ['hipL', 'ftL', 0.46], ['hipR', 'ftR', 0.46], ['shL', 'hL', 0.22], ['shR', 'hR', 0.22], ['head', 'pelvis', 0.62], ['ftL', 'ftR', 0.14], ['knL', 'knR', 0.12],
   ['neck', 'knL', 0.62], ['neck', 'knR', 0.62], ['head', 'knL', 0.8], ['head', 'knR', 0.8], ['neck', 'ftL', 0.75], ['neck', 'ftR', 0.75], ['head', 'ftL', 0.95], ['head', 'ftR', 0.95]];
+// separación máxima entre puntos (las caderas no se abren en espagat)
+const MAXS = [['knL', 'knR', 0.62], ['ftL', 'ftR', 0.86], ['hL', 'hR', 1.25]];
 const GROUP = { head: 't', neck: 't', shL: 't', shR: 't', elL: 'a', elR: 'a', hL: 'a', hR: 'a', pelvis: 'p', hipL: 'l', hipR: 'l', knL: 'l', knR: 'l', ftL: 'l', ftR: 'l' };
 export class Ragdoll {
   constructor(o) {
@@ -330,6 +332,7 @@ export class Ragdoll {
     this.C = BONES.map(([a, b]) => { const A = this.P[IX[a]], B = this.P[IX[b]]; return { a: IX[a], b: IX[b], len: Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z) }; });
     // los límites nunca exigen más que la pose inicial (agachado, etc.): evita que el sistema se autopropulse
     this.M = MINS.map(([a, b, m]) => { const A = this.P[IX[a]], B = this.P[IX[b]]; return { a: IX[a], b: IX[b], min: Math.min(m, Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z) * 0.97) }; });
+    this.X = MAXS.map(([a, b, m]) => { const A = this.P[IX[a]], B = this.P[IX[b]]; return { a: IX[a], b: IX[b], max: Math.max(m, Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z) * 1.03) }; });
     this.fa = f; this.fa0 = f; this.restPelvis = L.pelvis;
     // frente del pecho en reposo, para saber después si yace boca arriba o boca abajo
     const n = this.normal(); this.sgn = Math.sign(n[0] * cf + n[1] * sf) || 1;
@@ -383,6 +386,29 @@ export class Ragdoll {
         break; }
     }
   }
+  // límites de las articulaciones respecto al frente del tronco: rodillas y codos solo se doblan hacia su lado,
+  // el muslo no va muy atrás, el brazo no se mete detrás de la espalda y el cuello no se dobla más de ~70°
+  limits() {
+    const P = this.P, n = this.normal(), nl = Math.hypot(n[0], n[1], n[2]) || 1, f = [n[0] * this.sgn / nl, n[1] * this.sgn / nl, n[2] * this.sgn / nl];
+    // (contra el suelo solo se empuja en horizontal: si no, suelo y límite se pelean y el cuerpo nunca reposa)
+    const push = (p, k) => { const dx = f[0] * k, dy = f[1] * k, dz = p.z + f[2] * k < p.r + 0.004 ? 0 : f[2] * k; p.x += dx; p.y += dy; p.z += dz; p.px += dx; p.py += dy; p.pz += dz; };
+    const dot = (a, b) => (a.x - b.x) * f[0] + (a.y - b.y) * f[1] + (a.z - b.z) * f[2];
+    for (const sd of ['L', 'R']) {
+      const H = P[IX['hip' + sd]], K = P[IX['kn' + sd]], F = P[IX['ft' + sd]], S = P[IX['sh' + sd]], E = P[IX['el' + sd]], W = P[IX['h' + sd]];
+      // rodilla: por delante de la línea cadera-pie (no se dobla hacia atrás)
+      const kk = dot(K, { x: (H.x + F.x) / 2, y: (H.y + F.y) / 2, z: (H.z + F.z) / 2 }); if (kk < -0.045) push(K, -0.045 - kk); // (una pierna recta tumbada queda cerca de 0: margen para que repose)
+      // codo: por detrás de la línea hombro-mano (no se dobla hacia delante)
+      const ee = dot(E, { x: (S.x + W.x) / 2, y: (S.y + W.y) / 2, z: (S.z + W.z) / 2 }); if (ee > 0.06) push(E, 0.06 - ee);
+      // cadera: el muslo no pasa de unos 35° hacia atrás
+      const tl = Math.hypot(K.x - H.x, K.y - H.y, K.z - H.z) || 1, th = dot(K, H); if (th < -0.57 * tl) push(K, -0.57 * tl - th);
+      // hombro: la mano no se mete muy detrás de la espalda
+      const al = Math.hypot(W.x - S.x, W.y - S.y, W.z - S.z) || 1, ah = dot(W, S); if (ah < -0.45 * al) push(W, -0.45 * al - ah);
+    }
+    // cuello: la cabeza no se dobla más de ~70° respecto a la columna
+    const hd = P[IX.head], nk = P[IX.neck], pv = P[IX.pelvis]; let ux = nk.x - pv.x, uy = nk.y - pv.y, uz = nk.z - pv.z; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+    const vx = hd.x - nk.x, vy = hd.y - nk.y, vz = hd.z - nk.z, vl = Math.hypot(vx, vy, vz) || 1, cosA = (vx * ux + vy * uy + vz * uz) / vl;
+    if (cosA < 0.34) { const k = (0.34 - cosA) * vl; hd.x += ux * k; hd.y += uy * k; hd.z += uz * k; hd.px += ux * k; hd.py += uy * k; hd.pz += uz * k; }
+  }
   normal() { const P = this.P, a = P[IX.shL], b = P[IX.shR], c = P[IX.neck], p = P[IX.pelvis];
     const u = [b.x - a.x, b.y - a.y, b.z - a.z], v = [c.x - p.x, c.y - p.y, c.z - p.z];
     return [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]]; }
@@ -426,12 +452,21 @@ export class Ragdoll {
         if (g !== 'l' || PT[i].startsWith('kn')) { const ddz = (tz - p.z) * kk; p.z += ddz; p.pz += ddz * 0.85; }
       }
     }
+    // rigidez muscular: cada articulación frena el movimiento relativo de sus dos huesos (sin tirar hacia ninguna pose).
+    // Es fuerte al principio (tono residual) y se relaja en unos segundos hasta una amortiguación mínima
+    { const jd = 0.05 + 0.16 * Math.exp(-t / 1.6);
+      for (const c of this.C) { const a = P[c.a], b = P[c.b];
+        const rx = (b.x - b.px) - (a.x - a.px), ry = (b.y - b.py) - (a.y - a.py), rz = (b.z - b.pz) - (a.z - a.pz), k = jd * 0.5;
+        a.px -= rx * k; a.py -= ry * k; a.pz -= rz * k; b.px += rx * k; b.py += ry * k; b.pz += rz * k; } }
     // restricciones
     for (let it = 0; it < 8; it++) {
       for (const c of this.C) { const a = P[c.a], b = P[c.b]; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-6, k = ((d - c.len) / d) * 0.5;
         a.x += dx * k; a.y += dy * k; a.z += dz * k; b.x -= dx * k; b.y -= dy * k; b.z -= dz * k; }
       for (const c of this.M) { const a = P[c.a], b = P[c.b]; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-6; if (d >= c.min) continue; const k = ((d - c.min) / d) * 0.5;
         a.x += dx * k; a.y += dy * k; a.z += dz * k; b.x -= dx * k; b.y -= dy * k; b.z -= dz * k; }
+      for (const c of this.X) { const a = P[c.a], b = P[c.b]; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-6; if (d <= c.max) continue; const k = ((d - c.max) / d) * 0.5;
+        a.x += dx * k; a.y += dy * k; a.z += dz * k; b.x -= dx * k; b.y -= dy * k; b.z -= dz * k; }
+      if (it % 2 === 1) this.limits();
       for (let i = 0; i < P.length; i++) { const p = P[i];
         if (p.z < p.r) { if (!this.events.has(i) && p.pz - p.z > 0.01) { if (i === IX.neck || i === IX.pelvis) { this.events.add(i); emit(i === IX.pelvis ? 'pelvis' : 'chest'); } else if (i === IX.head) { this.events.add(i); emit('head'); } }
           p.z = p.r; }
