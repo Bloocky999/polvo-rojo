@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Polvo Rojo</title>
 <meta name="description" content="Polvo Rojo: juego táctico de infantería urbana en vista cenital, en solitario o cooperativo de 2 a 4 jugadores. Navegador, PC y Android.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23141412%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%229%22 fill=%22none%22 stroke=%22%23c9573e%22 stroke-width=%223%22/%3E%3Cpath d=%22M16 3v8M16 21v8M3 16h8M21 16h8%22 stroke=%22%23e2ddd0%22 stroke-width=%222.5%22/%3E%3C/svg%3E">
@@ -407,6 +407,7 @@ body.touch .medFig{height:min(70vh,520px)}
           <b>Tab · I</b><span>Inventario (registra cuerpos y el suelo cercano)</span>
           <b>H</b><span>Menú médico (tú o un compañero al lado)</span>
           <b>Q · E</b><span>Asomarse a la izquierda / derecha (mantener)</span>
+          <b>Apoyo</b><span>Quieto ante un alféizar, sacos o un muro bajo (agachado si es bajo), el arma se apoya sola: menos balanceo, retroceso y dispersión</span>
           <b>F</b><span>Abrir/cerrar · mantener: patada · usar arma fija</span>
           <b>4 · 5 · 6 · 7</b><span>Atajos rápidos (se asignan en el inventario)</span>
           <b>Clic central</b><span>Marcar enemigo o posición para el equipo</span>
@@ -9371,6 +9372,8 @@ void main(){
       this.breath = 0;
       this.trigLatch = false;
       this.rHold = -1;
+      this.rest = null;
+      this.restT = 0;
       actor.flashlight = false;
       actor.onHit = (res, shooter) => {
         if (shooter) {
@@ -9465,6 +9468,14 @@ void main(){
       a.sprint = wantSprint && !a.crouch;
       a.leanT = inp2.locked ? 0 : (inp2.held("KeyE") ? 1 : 0) - (inp2.held("KeyQ") ? 1 : 0);
       if (a.leanT) a.sprint = false;
+      this.restT -= dt;
+      if (this.restT <= 0) {
+        this.restT = 0.1;
+        const r = inp2.locked || bandaging ? null : this.findRest();
+        if (r && !this.rest) g.audio?.foley("gear", a.x, a.y, 0.3);
+        this.rest = r;
+      }
+      const bip = !!(w.barrel || gun.id === "rpk"), restK = this.rest ? bip ? 0.18 : 0.3 : 1;
       let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55;
       if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55;
       if (a.ads) sp *= 0.58;
@@ -9479,7 +9490,7 @@ void main(){
         a.sprint = false;
       }
       const t = g.time, tgt = inp2.locked ? a.aim - this.recoil : Math.atan2(inp2.wy - a.y, inp2.wx - a.x);
-      const swayAmp = (a.ads ? 35e-4 : 9e-3) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1);
+      const swayAmp = (a.ads ? 35e-4 : 9e-3) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
       const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
       this.recoilV -= this.recoil * 38 * dt;
       this.recoilV *= Math.exp(-dt * 11);
@@ -9487,7 +9498,7 @@ void main(){
       a.aim = tgt + sway + this.recoil;
       a.supp = Math.max(0, a.supp - dt * 0.33);
       const moveSpread = clamp(a.speed / 3.5, 0, 1.4) * (a.ads ? 0.012 : 0.03);
-      this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 3e-3;
+      this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 3e-3;
       const auto = w.modes[gun.mode] === "AUTO";
       if (!inp2.mouseL) this.trigLatch = false;
       if (inp2.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) {
@@ -9499,7 +9510,7 @@ void main(){
         const sol = w.launcher ? { z: 0.2, d: Math.hypot(inp2.wx - a.x, inp2.wy - a.y) } : this.aimSolution(inp2.wx, inp2.wy);
         if (a.fire(this.spread, sol.z, sol.d)) {
           this.shots++;
-          this.recoilV += (rg2.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor();
+          this.recoilV += (rg2.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? bip ? 0.35 : 0.55 : 1);
           g.renderer.cam.shake = Math.max(g.renderer.cam.shake, w.kick * 4.5);
           g.renderer.cam.kick = w.kick * 6;
         } else this.trigLatch = true;
@@ -9660,6 +9671,24 @@ void main(){
         best = { z: o.aimZFrom(a), d: along };
       }
       return best || { z: 1.1, d: Math.max(60, Math.hypot(wx - a.x, wy - a.y)) };
+    }
+    // busca un apoyo delante, en la dirección de tiro: la boca del arma queda libre y, justo debajo (hasta medio metro),
+    // hay algo sólido. De pie sirve un alféizar o los sacos terreros; agachado, un muro bajo, una barrera o una caja
+    findRest() {
+      const a = this.a, W = this.g.world, w = a.gun.w;
+      if (!a.alive || a.mount || a.downed || a.sprint || a.speed > 0.45 || Math.abs(a.lean || 0) > 0.15 || a.busy || w.launcher || w.rocket) return null;
+      const mz = a.muzzleZ, c = Math.cos(a.aim), s = Math.sin(a.aim);
+      for (let d = 0.3; d <= 0.86; d += 0.08) {
+        const x = a.x + c * d, y = a.y + s * d, i = W.idx(x, y);
+        if (i < 0) return null;
+        const at = W.solidAt(i, mz);
+        if (at && at !== SM.GLASS) return null;
+        for (let z = mz - 0.04; z >= mz - 0.5; z -= 0.04) {
+          const m = W.solidAt(i, z);
+          if (m && m !== SM.GLASS) return { x, y, z, d };
+        }
+      }
+      return null;
     }
     // el peso del equipo frena: sin penalización hasta 20 kg, −1 % por kilo extra (máx. −25 %)
     weightFactor() {
@@ -14982,7 +15011,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           }
         }
         $2("wMode").textContent = a.glMode ? "M203" : gun.w.modes[gun.mode];
-        $2("wStance").textContent = a.sprint ? "Corriendo" : a.crouch ? "Agachado" : "De pie";
+        $2("wStance").textContent = (a.sprint ? "Corriendo" : a.crouch ? "Agachado" : "De pie") + (pc.rest ? " \xB7 Arma apoyada" : "");
         const H2 = g.hostiles || g.ai, alive = H2.filter((x) => x.a.alive).length, tot = H2.length;
         $2("objT").textContent = alive ? "Neutralizar hostiles" : "Sector despejado";
         const t = g.time | 0;
@@ -15142,6 +15171,16 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         x.lineWidth = 2;
         x.beginPath();
         x.arc(gx, gy, 12, 0, TAU);
+        x.stroke();
+      }
+      if (pc.rest && a.alive) {
+        x.strokeStyle = "rgba(201,178,123,0.9)";
+        x.lineWidth = 2;
+        x.beginPath();
+        x.moveTo(mx - 12, my + rad + 7);
+        x.lineTo(mx - 12, my + rad + 11);
+        x.lineTo(mx + 12, my + rad + 11);
+        x.lineTo(mx + 12, my + rad + 7);
         x.stroke();
       }
       if (prog2 >= 0) {
@@ -17807,11 +17846,15 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   addEventListener("keyup", (e) => inp.keys.delete(e.code));
   var BROWSER_COMBOS = /* @__PURE__ */ new Set(["KeyL", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "KeyW", "KeyS", "KeyR", "KeyT", "KeyN", "KeyQ", "KeyD", "KeyF", "KeyH", "KeyE", "KeyP", "KeyA", "KeyC", "KeyV", "KeyM", "Digit1", "Digit2", "Tab"]);
   addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && BROWSER_COMBOS.has(e.code) && game.running && !game.ended) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+    if ((e.ctrlKey || e.metaKey) && BROWSER_COMBOS.has(e.code) && game.running && !game.ended) e.preventDefault();
   }, { capture: true });
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
+  }, { passive: false, capture: true });
+  addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && /^(Equal|Minus|Digit0|NumpadAdd|NumpadSubtract|Numpad0)$/.test(e.code)) e.preventDefault();
+  }, { capture: true });
+  for (const t of ["gesturestart", "gesturechange"]) addEventListener(t, (e) => e.preventDefault(), { passive: false });
   addEventListener("beforeunload", (e) => {
     if (game.running && !game.ended && !game.leaving) {
       e.preventDefault();
@@ -17875,7 +17918,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   });
   addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("wheel", (e) => {
-    if (game.running && !inp.locked) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75);
+    if (game.running && !inp.locked && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75);
   }, { passive: true });
   var opts = { time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), role: store.get("role", "rifle"), squad: store.get("squad", null) };
   if (!ROLES[opts.role]) opts.role = "rifle";

@@ -55,7 +55,12 @@ addEventListener('keyup', (e) => inp.keys.delete(e.code));
 // 2) en pantalla completa pedimos el bloqueo de teclado (Chrome/Edge): ahí Ctrl+W llega al juego y no cierra nada;
 // 3) fuera de pantalla completa el navegador no deja anular Ctrl+W: pedimos confirmación antes de salir de la página.
 const BROWSER_COMBOS = new Set(['KeyL', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'KeyW', 'KeyS', 'KeyR', 'KeyT', 'KeyN', 'KeyQ', 'KeyD', 'KeyF', 'KeyH', 'KeyE', 'KeyP', 'KeyA', 'KeyC', 'KeyV', 'KeyM', 'Digit1', 'Digit2', 'Tab']);
-addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && BROWSER_COMBOS.has(e.code) && game.running && !game.ended) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+// (solo se anula la acción del navegador: la tecla sigue llegando al juego, p. ej. W con Ctrl pulsado para moverse agachado)
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && BROWSER_COMBOS.has(e.code) && game.running && !game.ended) e.preventDefault(); }, { capture: true });
+// zoom de la página (Ctrl + rueda, Ctrl + / − / 0, pellizco en el trackpad): desactivado; la rueda es el zoom del juego
+addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false, capture: true });
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && /^(Equal|Minus|Digit0|NumpadAdd|NumpadSubtract|Numpad0)$/.test(e.code)) e.preventDefault(); }, { capture: true });
+for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, (e) => e.preventDefault(), { passive: false });
 addEventListener('beforeunload', (e) => { if (game.running && !game.ended && !game.leaving) { e.preventDefault(); e.returnValue = ''; return ''; } });
 function leave() { game.leaving = true; location.reload(); }
 async function enterLock() {
@@ -70,7 +75,7 @@ addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') inp.touc
 addEventListener('mousedown', (e) => { game.audio?.resume(); if (inp.locked) return; if (e.button === 0) inp.mouseL = true; if (e.button === 2) inp.mouseR = true; if (e.button === 1) { e.preventDefault(); inp.press.add('Mark'); } });
 addEventListener('mouseup', (e) => { if (e.button === 0) inp.mouseL = false; if (e.button === 2) inp.mouseR = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('wheel', (e) => { if (game.running && !inp.locked) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75); }, { passive: true });
+addEventListener('wheel', (e) => { if (game.running && !inp.locked && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75); }, { passive: true });
 
 // ---------------------------------------------------------------- opciones y menús
 const opts = { time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };

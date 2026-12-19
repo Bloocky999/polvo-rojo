@@ -2,13 +2,14 @@
 // retroceso, apuntado con mira, linterna, vendajes, puertas (abrir/patear) y arma secundaria.
 import { clamp, lerp, noise1, angDiff, RNG } from '../core/util.js';
 import { ITEMS } from './items.js';
+import { SM } from '../world/materials.js';
 const rg = new RNG(99);
 
 export class PlayerCtl {
   constructor(game, actor) {
     this.g = game; this.a = actor; this.stamina = 1; this.bandages = 4; this.bandT = -1; this.crouchT = false;
     this.recoil = 0; this.recoilV = 0; this.eHold = -1; this.shots = 0; this.hits = 0; this.kills = 0; this.dmgTaken = 0;
-    this.spread = 0.03; this.hitDirs = []; this.breath = 0; this.trigLatch = false; this.rHold = -1;
+    this.spread = 0.03; this.hitDirs = []; this.breath = 0; this.trigLatch = false; this.rHold = -1; this.rest = null; this.restT = 0;
     actor.flashlight = false;
     actor.onHit = (res, shooter) => { if (shooter) { const ang = Math.atan2(shooter.y - actor.y, shooter.x - actor.x); this.hitDirs.push({ ang, t: 1.6 }); } this.dmgTaken += res.dmg; game.audio?.hurt(res.pen ? 1 : 0.5); };
     actor.onNearMiss = (b, d) => { if (d < 1.5) game.renderer.cam.shake = Math.max(game.renderer.cam.shake, 0.05); };
@@ -57,6 +58,9 @@ export class PlayerCtl {
     // asomarse: Q izquierda, E derecha (mantener)
     a.leanT = inp.locked ? 0 : (inp.held('KeyE') ? 1 : 0) - (inp.held('KeyQ') ? 1 : 0);
     if (a.leanT) a.sprint = false;
+    // apoyo: quieto (o casi) con algo a la altura justa bajo la boca del arma (alféizar, sacos, muro bajo, capó…)
+    this.restT -= dt; if (this.restT <= 0) { this.restT = 0.1; const r = inp.locked || bandaging ? null : this.findRest(); if (r && !this.rest) g.audio?.foley('gear', a.x, a.y, 0.3); this.rest = r; }
+    const bip = !!(w.barrel || gun.id === 'rpk'), restK = this.rest ? (bip ? 0.18 : 0.3) : 1;
     let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (bandaging) sp *= 0.45;
     sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
     a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
@@ -66,14 +70,14 @@ export class PlayerCtl {
     // apuntado: balanceo, retroceso, golpes y supresión
     if (inp.locked) { a.ads = false; a.sprint = false; }
     const t = g.time, tgt = inp.locked ? a.aim - this.recoil : Math.atan2(inp.wy - a.y, inp.wx - a.x);
-    const swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1);
+    const swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
     const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
     this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 11); this.recoil += this.recoilV * dt;
     a.aim = tgt + sway + this.recoil;
     a.supp = Math.max(0, a.supp - dt * 0.33);
     // dispersión efectiva (en radianes)
     const moveSpread = clamp(a.speed / 3.5, 0, 1.4) * (a.ads ? 0.012 : 0.03);
-    this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003;
+    this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003;
     // disparo
     const auto = w.modes[gun.mode] === 'AUTO';
     if (!inp.mouseL) this.trigLatch = false;
@@ -83,7 +87,7 @@ export class PlayerCtl {
       this.trigLatch = true;
       const sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : this.aimSolution(inp.wx, inp.wy);
       if (a.fire(this.spread, sol.z, sol.d)) {
-        this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor();
+        this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1);
         g.renderer.cam.shake = Math.max(g.renderer.cam.shake, w.kick * 4.5); g.renderer.cam.kick = w.kick * 6;
       } else this.trigLatch = true;
     }
@@ -154,6 +158,19 @@ export class PlayerCtl {
       best = { z: o.aimZFrom(a), d: along };
     }
     return best || { z: 1.1, d: Math.max(60, Math.hypot(wx - a.x, wy - a.y)) };
+  }
+  // busca un apoyo delante, en la dirección de tiro: la boca del arma queda libre y, justo debajo (hasta medio metro),
+  // hay algo sólido. De pie sirve un alféizar o los sacos terreros; agachado, un muro bajo, una barrera o una caja
+  findRest() {
+    const a = this.a, W = this.g.world, w = a.gun.w;
+    if (!a.alive || a.mount || a.downed || a.sprint || a.speed > 0.45 || Math.abs(a.lean || 0) > 0.15 || a.busy || w.launcher || w.rocket) return null;
+    const mz = a.muzzleZ, c = Math.cos(a.aim), s = Math.sin(a.aim);
+    for (let d = 0.3; d <= 0.86; d += 0.08) {
+      const x = a.x + c * d, y = a.y + s * d, i = W.idx(x, y); if (i < 0) return null;
+      const at = W.solidAt(i, mz); if (at && at !== SM.GLASS) return null; // pared delante: nada donde apoyarse
+      for (let z = mz - 0.04; z >= mz - 0.5; z -= 0.04) { const m = W.solidAt(i, z); if (m && m !== SM.GLASS) return { x, y, z, d }; }
+    }
+    return null;
   }
   // el peso del equipo frena: sin penalización hasta 20 kg, −1 % por kilo extra (máx. −25 %)
   weightFactor() { const kg = this.a.inv ? this.a.inv.weight() : 18; return clamp(1 - Math.max(0, kg - 20) * 0.01, 0.75, 1); }

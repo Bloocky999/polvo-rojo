@@ -53,7 +53,7 @@ export class HUD {
         a.inv.quick.forEach((id, k) => { const n = id ? a.inv.count((i) => i.def.id === id) : 0, b = document.createElement('div'); b.className = 'qb' + (id && n ? '' : ' none'); b.innerHTML = `<b>${k + 4}</b>`;
           if (id) { let c = this.qIcons[id]; if (!c) { c = document.createElement('canvas'); c.width = c.height = 80; const x = c.getContext('2d'); x.scale(2, 2); drawIcon(x, { def: ITEMS[id], rot: false }, 40, 40); this.qIcons[id] = c; } const cc = document.createElement('canvas'); cc.width = cc.height = 80; cc.getContext('2d').drawImage(c, 0, 0); b.appendChild(cc); b.insertAdjacentHTML('beforeend', `<i>${n}</i>`); }
           host.appendChild(b); }); } }
-      $('wMode').textContent = a.glMode ? 'M203' : gun.w.modes[gun.mode]; $('wStance').textContent = a.sprint ? 'Corriendo' : a.crouch ? 'Agachado' : 'De pie';
+      $('wMode').textContent = a.glMode ? 'M203' : gun.w.modes[gun.mode]; $('wStance').textContent = (a.sprint ? 'Corriendo' : a.crouch ? 'Agachado' : 'De pie') + (pc.rest ? ' · Arma apoyada' : '');
       const H2 = g.hostiles || g.ai, alive = H2.filter((x) => x.a.alive).length, tot = H2.length;
       $('objT').textContent = alive ? 'Neutralizar hostiles' : 'Sector despejado';
       const t = g.time | 0; $('objS').innerHTML = `<b>${tot - alive}</b> / ${tot} neutralizados · ${String((t / 60) | 0).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
@@ -109,6 +109,8 @@ export class HUD {
       const rr = 4.2 * R.view0.ppm; x.strokeStyle = 'rgba(214,92,70,0.6)'; x.beginPath(); x.arc(tx, ty, rr, 0, TAU); x.stroke(); x.beginPath(); x.arc(tx, ty, 4, 0, TAU); x.stroke(); }
     // granadas vivas a la vista
     if (g.explosives) for (const o of g.explosives.list) { if (o.kind !== 'frag' || o.done) continue; const d2 = Math.hypot(o.x - a.x, o.y - a.y); if (d2 > 22) continue; const [gx, gy] = R.toScreen(o.x, o.y); x.strokeStyle = `rgba(214,92,70,${0.5 + 0.4 * Math.sin(g.time * 14)})`; x.lineWidth = 2; x.beginPath(); x.arc(gx, gy, 12, 0, TAU); x.stroke(); }
+    // arma apoyada: corchete bajo la retícula
+    if (pc.rest && a.alive) { x.strokeStyle = 'rgba(201,178,123,0.9)'; x.lineWidth = 2; x.beginPath(); x.moveTo(mx - 12, my + rad + 7); x.lineTo(mx - 12, my + rad + 11); x.lineTo(mx + 12, my + rad + 11); x.lineTo(mx + 12, my + rad + 7); x.stroke(); }
     if (prog >= 0) { x.strokeStyle = gun.reload >= 0 ? '#c9b27b' : '#c8574b'; x.lineWidth = 2; x.beginPath(); x.arc(mx, my, rad + 14, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(prog, 0, 1)); x.stroke(); }
     // línea tenue de puntería del arma hacia el cursor (orientación real con balanceo)
     x.strokeStyle = 'rgba(230,235,225,0.07)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px + Math.cos(a.aim) * 30, py + Math.sin(a.aim) * 30); x.lineTo(px + Math.cos(a.aim) * Math.hypot(mx - px, my - py), py + Math.sin(a.aim) * Math.hypot(mx - px, my - py)); x.stroke();
