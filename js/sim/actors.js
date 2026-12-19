@@ -156,7 +156,7 @@ export class Actor {
     this.speed = Math.hypot(this.x - this.px, this.y - this.py) / dt;
     const W = this.g.world; this.x = clamp(this.x, 0.4, W.wm - 0.4); this.y = clamp(this.y, 0.4, W.hm - 0.4);
     // pisadas
-    if (this.speed > 0.3) { this.stepD += this.speed * dt; const stride = this.crouch ? 0.55 : this.sprint ? 0.95 : 0.72; if (this.stepD > stride) { this.stepD = 0; this.onStep(); } }
+    if (this.speed > 0.3) { this.stepD += this.speed * dt; const stride = this.crouch ? 0.55 : this.sprint ? 0.95 : this.speed < 1.3 ? 0.6 : 0.72; if (this.stepD > stride) { this.stepD = 0; this.onStep(); } }
   }
   collide() {
     const W = this.g.world, r = this.r, inv = 8;
@@ -175,9 +175,10 @@ export class Actor {
   onStep() {
     const g = this.g, W = g.world, i = W.idx(this.x, this.y); if (i < 0) return;
     const gm = W.gmat[i]; let surf = STEP[gm]; if (W.debris[i]) surf = 'glass';
-    const loud = this.crouch ? 0.32 : this.sprint ? 1 : 0.62;
+    // paso lento (caminando con cuidado): casi tan silencioso como agachado
+    const slow = !this.sprint && this.speed < 1.3, loud = this.crouch ? (slow ? 0.22 : 0.32) : this.sprint ? 1 : slow ? 0.34 : 0.62;
     g.audio?.step(surf, this.x, this.y, loud, this.isPlayer, this.sprint);
-    g.noise(this.x, this.y, this.crouch ? 3 : this.sprint ? 16 : 7, 'step', this);
+    g.noise(this.x, this.y, this.crouch ? (slow ? 2 : 3) : this.sprint ? 16 : slow ? 3.5 : 7, 'step', this);
     this.foot = -this.foot; const ang = Math.atan2(this.vy, this.vx);
     if (gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS) { g.fx.footprint(this.x, this.y, ang, this.foot, this.bloody); if (this.sprint && gm === GM.SAND) g.fx.dustStep(this.x, this.y, 0xc8b08a); }
     else if (this.bloody > 0.05) g.fx.footprint(this.x, this.y, ang, this.foot, this.bloody);

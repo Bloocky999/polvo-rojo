@@ -33,7 +33,7 @@ const DT = 1 / 60;
 const rnd2 = (a, b) => a + Math.random() * (b - a);
 
 // ---------------------------------------------------------------- entrada
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'Space', 'Tab']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open);
 function closeUI() { game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
@@ -49,7 +49,9 @@ addEventListener('keydown', (e) => {
   }
   if (inp.locked) return;
   if (!e.repeat) inp.press.add(e.code); inp.keys.add(e.code); if (e.code === 'Escape' && !e.repeat) togglePause(); if (e.code === 'KeyM' && game.running) { game.mapOpen = !game.mapOpen; game.hud.showMap(game.mapOpen); } });
-addEventListener('keyup', (e) => inp.keys.delete(e.code));
+addEventListener('keyup', (e) => { inp.keys.delete(e.code); if ((e.code === 'AltLeft' || e.code === 'AltRight') && game.running) e.preventDefault(); });
+// Alt + tecla (atrás, barra de menús…) no debe hacer nada en el navegador durante la partida
+addEventListener('keydown', (e) => { if (e.altKey && game.running && !game.ended) e.preventDefault(); }, { capture: true });
 // ---- protección contra cierres accidentales (Ctrl = agacharse, así que Ctrl+W/S/R/T/N/Q/D salen solos al moverse)
 // 1) bloqueamos los atajos del navegador que la página puede interceptar (Firefox respeta casi todos);
 // 2) en pantalla completa pedimos el bloqueo de teclado (Chrome/Edge): ahí Ctrl+W llega al juego y no cierra nada;
@@ -85,7 +87,7 @@ const menu = new Menu(opts); seg('optTime', 'time', () => { menu.paint(); lobby?
 for (const [id, k] of [['vMaster', 'master'], ['vSfx', 'sfx'], ['vAmb', 'amb']]) { const el = $(id); el.value = opts.vol[k]; el.oninput = () => { opts.vol[k] = +el.value; store.set('vol', opts.vol); game.audio?.setVolumes(opts.vol); }; }
 $('optFps').checked = opts.fps; $('optFps').onchange = () => { opts.fps = $('optFps').checked; store.set('fps', opts.fps); game.showFps = opts.fps; };
 $('resume').onclick = () => { if (game.fsWanted) enterLock(); togglePause(false); }; $('restart').onclick = leave; $('again').onclick = leave;
-const prog = (p, t) => { $('prog').style.width = Math.round(p * 100) + '%'; $('loadTxt').textContent = t; };
+const prog = (p, t) => { $('mProgBox').hidden = false; $('prog').style.width = Math.round(p * 100) + '%'; $('loadTxt').textContent = t; };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 const game = { time: 0, timers: [], events: new Emitter(), actors: [], ai: [], hostiles: [], squad: [], emplacements: [], squads: {}, running: false, paused: false, showFps: opts.fps, stats: { hits: 0 }, wind: [0.55, 0.18] };
@@ -98,21 +100,25 @@ game.noise = (x, y, r, type, src, b) => { for (const ai of game.ai) ai.hear(x, y
 const lobby = new Lobby(opts, (cfg, T) => startNet(cfg, T), updateGo);
 menu.onRole = () => lobby.roleChanged(); $('mpName').addEventListener('change', () => lobby.nameChanged());
 function updateGo(L) {
-  const b = $('go'); if (game.booting) return;
-  if (L.state === 'host') { b.disabled = false; b.textContent = `Desplegar · ${L.players.length} jugador${L.players.length > 1 ? 'es' : ''}`; }
+  const b = $('go'); document.body.classList.toggle('mpClient', L.state === 'client'); menu.setRoomOpen(L.state !== 'idle'); menu.lobbyState = L.state; menu.summary(); if (game.booting) return;
+  if (L.state === 'host') { b.disabled = false; b.textContent = `Desplegar con ${L.players.length} jugador${L.players.length > 1 ? 'es' : ''}`; }
   else if (L.state === 'client') { b.disabled = true; b.textContent = 'Esperando al anfitrión…'; }
+  else if (menu.mode === 'coop') { b.disabled = true; b.textContent = 'Crea o únete a una partida'; }
   else { b.disabled = false; b.textContent = 'Desplegar'; }
 }
+menu.onMode = () => updateGo(lobby);
+// mientras carga, la hoja de preparación se queda abierta
+function lockMenu() { menu.view('play'); menu.locked = true; document.querySelectorAll('.mSheet .mBack, #mMode button').forEach((b) => (b.disabled = true)); }
 $('go').onclick = async () => {
   if (lobby.state === 'host') { lobby.start(); return; }
   if (lobby.state === 'client') return;
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
-  $('go').disabled = true; $('go').textContent = 'Preparando…'; game.booting = true;
+  $('go').disabled = true; $('go').textContent = 'Preparando…'; game.booting = true; lockMenu();
   try { await boot(null); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); $('go').disabled = false; $('go').textContent = 'Reintentar'; game.booting = false; }
 };
 async function startNet(cfg, T) {
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
-  game.booting = true; $('go').disabled = true; $('go').textContent = 'Preparando…'; document.body.classList.add('netGame');
+  game.booting = true; $('go').disabled = true; $('go').textContent = 'Preparando…'; document.body.classList.add('netGame'); lockMenu();
   $('resume').textContent = 'Volver a la partida'; $('restart').textContent = 'Abandonar la partida';
   opts.time = cfg.time; if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
   game.net = new NetGame(game, T, cfg.roster, cfg.me, NET_HOOKS);

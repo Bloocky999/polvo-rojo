@@ -84,7 +84,7 @@ export class Lobby {
       $('mpCodeShow').textContent = this.T?.code || ''; $('mpCopy').hidden = this.state !== 'host';
       const L = this.T ? this.T.list() : [];
       $('mpList').innerHTML = this.players.map((p) => { const lk = this.state === 'host' && p.L ? L.find((q) => q === p.L) : null, ping = lk && lk.rtt ? Math.round(lk.rtt) + ' ms' : p.idx === 0 ? 'anfitrión' : '';
-        return `<div class="mpRow${p.idx === this.me ? ' me' : ''}"><b>${esc(p.name)}</b><span>${esc(ROLES[p.role]?.name || p.role)}</span><small>${ping}</small></div>`; }).join('') + (this.players.length < MAX ? `<div class="mpRow empty"><span>${MAX - this.players.length} hueco${MAX - this.players.length > 1 ? 's' : ''} · los ocupa la IA</span></div>` : '');
+        return `<div class="mpRow${p.idx === this.me ? ' me' : ''}"><b>${esc(p.name)}</b><span>${esc(ROLES[p.role]?.name || p.role)}</span><small>${ping}</small></div>`; }).join('') + (this.players.length < MAX ? `<div class="mpRow empty"><span>${MAX - this.players.length} hueco${MAX - this.players.length > 1 ? 's' : ''} para la IA de Halcón</span></div>` : '');
     }
     this.onChange(this);
   }

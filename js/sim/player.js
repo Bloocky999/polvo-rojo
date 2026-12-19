@@ -51,7 +51,9 @@ export class PlayerCtl {
     const bandaging = !!a.act && (a.act.type === 'bandage' || a.act.type === 'aid'); this.bandT = bandaging ? a.act.t : -1;
     if (inp.locked) { mx = my = 0; }
     a.ads = inp.mouseR && !bandaging && gun.reload < 0.95;
-    const wantSprint = (inp.held('ShiftLeft') || inp.sprint) && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
+    // Alt: caminar despacio (pisadas casi inaudibles)
+    const walk = inp.held('AltLeft') || inp.held('AltRight'); a.walk = walk && ml > 0;
+    const wantSprint = (inp.held('ShiftLeft') || inp.sprint) && !walk && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
     if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
     a.sprint = wantSprint && !a.crouch;
     // velocidad
@@ -61,7 +63,7 @@ export class PlayerCtl {
     // apoyo: quieto (o casi) con algo a la altura justa bajo la boca del arma (alféizar, sacos, muro bajo, capó…)
     this.restT -= dt; if (this.restT <= 0) { this.restT = 0.1; const r = inp.locked || bandaging ? null : this.findRest(); if (r && !this.rest) g.audio?.foley('gear', a.x, a.y, 0.3); this.rest = r; }
     const bip = !!(w.barrel || gun.id === 'rpk'), restK = this.rest ? (bip ? 0.18 : 0.3) : 1;
-    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (bandaging) sp *= 0.45;
+    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (bandaging) sp *= 0.45;
     sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
     a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
     // resistencia y respiración

@@ -7,9 +7,18 @@
 <meta name="description" content="Polvo Rojo: juego táctico de infantería urbana en vista cenital, en solitario o cooperativo de 2 a 4 jugadores. Navegador, PC y Android.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23141412%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%229%22 fill=%22none%22 stroke=%22%23c9573e%22 stroke-width=%223%22/%3E%3Cpath d=%22M16 3v8M16 21v8M3 16h8M21 16h8%22 stroke=%22%23e2ddd0%22 stroke-width=%222.5%22/%3E%3C/svg%3E">
 <meta name="claude:search" content="Juego táctico de infantería en tiempo real con vista cenital, al estilo de Door Kickers. Eliges rol (fusilero, ametrallador, granadero, médico o tirador) y diriges a un equipo de tres por un barrio desértico. Inventario en rejilla con objetos que se giran, menú médico por zonas del cuerpo, granadas y lanzagranadas, registro de cuerpos, balística por materiales y una milicia que embosca y rescata a sus heridos.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style id="fontfaces">
+/* tipografías incluidas en el juego (SIL Open Font License): funcionan sin conexión */
+@font-face{font-family:'Saira Stencil One';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/saira-stencil-400.woff2') format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/barlow-400.woff2') format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/barlow-500.woff2') format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/barlow-condensed-400.woff2') format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/barlow-condensed-500.woff2') format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/barlow-condensed-600.woff2') format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/barlow-condensed-700.woff2') format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/plex-mono-400.woff2') format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/plex-mono-500.woff2') format('woff2')}
+</style>
 <style>
 :root{--bg:#070808;--panel:rgba(10,12,12,.86);--panel2:rgba(16,19,19,.92);--line:rgba(205,214,205,.14);--line2:rgba(205,214,205,.28);--fg:#d7ddd6;--dim:#7f8b87;--acc:#c9b27b;--warn:#d6a341;--bad:#c8574b;--ok:#93b18b;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;--cond:'Barlow Condensed','Arial Narrow',sans-serif;color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070808}}
@@ -112,66 +121,124 @@ input[type=range]{width:160px;accent-color:#c9b27b}
 #mapov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,5,5,.72);z-index:5}
 #mapov[hidden]{display:none}
 #mapov canvas{max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);border:1px solid var(--line2);image-rendering:auto}
-/* menú principal */
-.screen.menu{background:#050606;align-items:stretch;justify-content:stretch}
+/* menú principal: portada con el título en estarcido y hojas laterales para preparar, ajustar y consultar */
+.screen.menu{--ink:#1b1310;--bone:#ecdfc8;--sand:#c2a477;--oxide:#b5412a;--smoke:#9a8b7b;--rule:rgba(236,223,200,.13);background:#120c0a;align-items:stretch;justify-content:stretch;font:15px/1.5 'Barlow',system-ui,sans-serif;color:var(--bone);text-transform:none;letter-spacing:0}
 #hero{position:absolute;inset:0;width:100%;height:100%}
-.mWrap{position:relative;display:flex;flex-direction:column;width:100%;height:100%;padding:28px 40px 26px;background:linear-gradient(90deg,rgba(5,6,6,.92) 0%,rgba(5,6,6,.78) 46%,rgba(5,6,6,.25) 75%,rgba(5,6,6,.1))}
-.mTop{display:flex;align-items:flex-end;gap:40px;flex-wrap:wrap}
-#mTabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
-#mTabs button{background:none;border:0;color:var(--dim);font:600 15px var(--cond);letter-spacing:.2em;text-transform:uppercase;padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
-#mTabs button:hover{color:var(--fg)}
-#mTabs button.on{color:var(--fg);border-bottom-color:var(--acc)}
-.mMain{flex:1;overflow:auto;padding:26px 0 10px;max-width:1180px}
-.mGrid2{display:grid;grid-template-columns:1.2fr 1fr;gap:40px}
-@media (max-width:900px){.mGrid2{grid-template-columns:1fr}.mWrap{padding:18px}}
-.mL{margin-bottom:6px}
-.mSum{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--fg);border-left:2px solid var(--acc);padding:6px 12px;background:rgba(0,0,0,.25)}
-.mNote{color:var(--dim);font-size:11px;line-height:1.6;max-width:60ch}
-.mNote.bad{color:#e08a76}
+.mHaze{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 85% at 0% 100%,rgba(150,52,30,.38),rgba(150,52,30,0) 62%),linear-gradient(90deg,rgba(24,13,10,.93) 0%,rgba(24,13,10,.66) 36%,rgba(24,13,10,.08) 72%)}
+.mHome{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:4vh clamp(20px,6vw,92px);gap:clamp(18px,4vh,44px)}
+.mTitle{margin:0;font:400 clamp(60px,10.5vw,164px)/.84 'Saira Stencil One','Stencil','Impact',sans-serif;color:var(--bone);letter-spacing:.01em;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.mTitle span{display:block;color:var(--oxide);margin-left:.42em}
+.mNav{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.mNav button{position:relative;display:block;background:none;border:0;color:var(--bone);text-align:left;padding:7px 0 7px 22px;cursor:pointer;font:inherit}
+.mNav button::before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:4px;background:var(--oxide);transform:scaleY(0);transition:transform .14s}
+.mNav button:hover::before,.mNav button:focus-visible::before{transform:scaleY(1)}
+.mNav button:focus-visible{outline:none}
+.mNav b{display:block;font:600 clamp(26px,3.1vw,38px)/1.05 'Barlow Condensed',sans-serif}
+.mNav span{display:block;color:var(--smoke);font-size:15px}
+.mNav button:hover span,.mNav button:focus-visible span{color:var(--sand)}
+.mFoot{margin:0;color:var(--smoke);font-size:13px}
+.mFoot a{color:var(--sand)}
+/* hojas */
+.mSheet{position:absolute;top:0;right:0;bottom:0;width:min(1060px,100%);display:flex;flex-direction:column;background:rgba(27,19,16,.97);border-left:1px solid var(--rule);animation:mIn .2s ease-out}
+.mSheet[hidden]{display:none}
+@keyframes mIn{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
+.mHead{display:flex;align-items:center;gap:18px;padding:16px 28px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.mHead h2{margin:0;font:600 30px/1 'Barlow Condensed',sans-serif;flex:1;min-width:200px}
+.mBack{background:none;border:1px solid var(--rule);color:var(--bone);font:500 16px 'Barlow Condensed',sans-serif;padding:8px 16px 8px 28px;cursor:pointer;position:relative}
+.mBack::before{content:'';position:absolute;left:12px;top:50%;width:7px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-50%) rotate(45deg)}
+.mBack:hover,.mBack:focus-visible{border-color:var(--sand);outline:none}
+.mMode{min-width:260px}
+.screen.menu .seg{border-color:var(--rule)}
+.screen.menu .seg button{font:600 16px 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:none;color:var(--smoke);padding:9px 14px}
+.screen.menu .seg button.on{background:rgba(181,65,42,.22);color:var(--bone)}
+.screen.menu .seg button:disabled{opacity:.4;cursor:default}
+.mBody{flex:1;overflow:auto;padding:4px 28px 24px}
+.mSec{padding:20px 0;border-bottom:1px solid var(--rule)}
+.mSec[hidden]{display:none}
+.mSec h3{margin:0 0 12px;font:600 23px/1.1 'Barlow Condensed',sans-serif;color:var(--sand)}
+.mNote{color:var(--smoke);font-size:14px;line-height:1.5;max-width:62ch;margin:0 0 12px}
+.mNote.bad{color:#e8907a}
+/* rol */
+.mRoleWrap{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:24px}
+.mRoles{display:flex;flex-direction:column;gap:2px}
+.rr{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:12px;background:none;border:0;border-left:3px solid transparent;color:var(--bone);text-align:left;padding:8px 10px;cursor:pointer;font:inherit}
+.rr canvas{width:86px;height:29px}
+.rr b{display:block;font:600 20px/1.1 'Barlow Condensed',sans-serif}
+.rr small{display:block;color:var(--smoke);font-size:13px}
+.rr:hover,.rr:focus-visible{background:rgba(236,223,200,.05);outline:none}
+.rr.on{background:rgba(181,65,42,.16);border-left-color:var(--oxide)}
+.mRoleInfo h4{margin:0;font:600 34px/1 'Barlow Condensed',sans-serif}
+.mRoleInfo p{margin:8px 0 16px;max-width:56ch;color:#d9cbb2;font-size:16px}
+.st{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:10px;font-size:14px;color:var(--smoke);max-width:380px;margin-bottom:6px}
+.st i{display:flex;gap:3px}
+.st u,.st s{display:block;height:6px;flex:1;background:var(--oxide)}
+.st s{background:rgba(236,223,200,.1)}
+.mLoad{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-top:18px;padding-top:16px;border-top:1px dashed var(--rule);overflow-x:auto}
+.lg h6{margin:0 0 6px;font:500 14px 'Barlow Condensed',sans-serif;color:var(--smoke)}
+.lg small{display:block;color:var(--smoke);font-size:12px;margin-bottom:6px}
+.lg.kg b{font:600 30px/1 'Barlow Condensed',sans-serif}
+/* hora */
+.mTimes{display:grid;grid-template-columns:repeat(2,minmax(0,280px));gap:14px}
+.mTimes button{display:block;background:none;border:2px solid var(--rule);color:var(--bone);text-align:left;padding:0 0 10px;cursor:pointer;font:inherit}
+.mTimes canvas{display:block;width:100%;aspect-ratio:16/7;margin-bottom:8px}
+.mTimes b{display:block;padding:0 12px;font:600 20px/1.1 'Barlow Condensed',sans-serif}
+.mTimes span{display:block;padding:0 12px;color:var(--smoke);font-size:13px}
+.mTimes button.on{border-color:var(--oxide)}
+.mTimes button:focus-visible{outline:2px solid var(--sand);outline-offset:2px}
+/* equipo */
+.mTeam{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:820px}
+.tm b{display:block;font:600 22px/1.1 'Barlow Condensed',sans-serif;margin-bottom:6px}
+.tm select{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--rule);color:var(--bone);font:500 16px 'Barlow',sans-serif;padding:9px 10px}
+.tm select:focus{outline:2px solid var(--sand)}
+.tm p{margin:6px 0 0;color:var(--smoke);font-size:13px;line-height:1.4}
+.mHostNote{display:none;color:var(--smoke);font-size:14px;margin:10px 0 0}
+body.mpClient .hostOnly .mTimes,body.mpClient .hostOnly .mTeam{opacity:.45;pointer-events:none}
+body.mpClient .hostOnly .mHostNote{display:block}
+.mBrief{padding:18px 0;color:#d9cbb2}
+.mBrief summary{cursor:pointer;font:600 20px 'Barlow Condensed',sans-serif;color:var(--sand)}
+.mBrief p{max-width:68ch;margin:10px 0 0}
+/* barra inferior */
+.mFootBar{display:flex;align-items:center;gap:20px;padding:14px 28px;border-top:1px solid var(--rule);background:rgba(20,13,11,.98);flex-wrap:wrap}
+.mSum{flex:1;min-width:200px;color:var(--sand);font-size:16px}
+.mProg{flex:1;min-width:180px}
+.mProg #loadTxt{color:var(--smoke);font-size:13px;margin-top:4px}
+.btn.mGo{background:var(--oxide);color:var(--bone);font:700 22px 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-transform:none;padding:13px 40px;min-width:220px}
+.btn.mGo:hover{background:#c9502f}
+.btn.mGo:disabled{background:#4a2f27;opacity:1;color:var(--smoke)}
+/* multijugador dentro de la hoja */
+.inp{background:rgba(0,0,0,.3);border:1px solid var(--rule);color:var(--bone);font:500 17px 'Barlow',sans-serif;padding:10px 12px;width:100%;max-width:280px;outline:none}
+.inp:focus{border-color:var(--sand)}
+.inp.code{max-width:160px;text-transform:uppercase;letter-spacing:.3em;font:600 20px 'Barlow Condensed',sans-serif;text-align:center}
 #mpIdle[hidden],#mpRoom[hidden],#mpCopy[hidden]{display:none}
-.inp{background:rgba(0,0,0,.35);border:1px solid var(--line2);color:var(--fg);font:500 16px var(--cond);letter-spacing:.08em;padding:10px 12px;width:100%;max-width:280px;outline:none}
-.inp:focus{border-color:var(--acc)}
-.inp.code{max-width:150px;text-transform:uppercase;letter-spacing:.35em;font-weight:700;text-align:center}
+.mpGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:760px;margin-top:14px}
+.mpCard{border:1px solid var(--rule);padding:16px}
+.mpCard h4{margin:0 0 4px;font:600 21px 'Barlow Condensed',sans-serif}
+.mpCard p{margin:0 0 12px;color:var(--smoke);font-size:14px}
 .mpBtns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.mpBtns .btn{padding:11px 16px;font-size:14px;letter-spacing:.2em}
+.btn.ghost2{background:none;color:var(--bone);border:1px solid var(--sand);font:600 17px 'Barlow Condensed',sans-serif;letter-spacing:.03em;text-transform:none;padding:10px 18px}
+.btn.ghost2:hover{background:rgba(194,164,119,.12)}
 .btn:disabled{opacity:.45;cursor:default}
-.mpCode{font:700 40px var(--cond);letter-spacing:.32em;color:var(--fg);line-height:1}
-.mpList{display:flex;flex-direction:column;gap:4px;margin:8px 0 12px;max-width:420px}
-.mpRow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 10px;background:rgba(0,0,0,.28);border-left:2px solid var(--line2);font-size:13px}
-.mpRow.me{border-left-color:var(--acc)}
-.mpRow b{font:600 14px var(--cond);letter-spacing:.08em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mpRow span{color:var(--dim)}.mpRow small{color:var(--dim);font-size:11px}
-.mpRow.empty{grid-template-columns:1fr;border-left-style:dashed;opacity:.7}
-.mBot{display:flex;align-items:flex-end;gap:24px;max-width:1180px}
-.mBot .btn{min-width:260px}
-.mProg{flex:1}
-.chk{display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:.02em}
-.chk input{accent-color:#c9a45c}
-.keys.cols{max-width:760px;font-size:12px;gap:6px 18px}
-.mRoles{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:10px}
-@media (max-width:1100px){.mRoles{grid-template-columns:repeat(3,1fr)}}
-.rc{display:flex;flex-direction:column;gap:6px;text-align:left;background:rgba(14,16,16,.82);border:1px solid var(--line);color:var(--fg);padding:12px;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
-.rc:hover{border-color:var(--line2)}
-.rc.on{border-color:var(--acc);background:rgba(40,34,22,.85);box-shadow:inset 0 0 0 1px rgba(201,178,123,.35)}
-.rc canvas{width:100%;height:auto;aspect-ratio:3/1}
-.rc b{font:700 17px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase;overflow-wrap:anywhere}
-.rc p{margin:0;color:#aab3ad;font-size:11px;line-height:1.5;min-height:66px}
-.st{display:grid;grid-template-columns:70px 1fr;align-items:center;font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
-.st i{display:flex;gap:2px}
-.st u,.st s{display:block;height:4px;flex:1;background:var(--acc)}
-.st s{background:rgba(255,255,255,.1)}
-.mLoad{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;background:rgba(0,0,0,.32);border:1px solid var(--line);padding:12px 14px}
-.lg h6{margin:0 0 6px;font:600 11px var(--cond);letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
-.lg small{display:block;color:var(--dim);font-size:10px;margin-bottom:6px}
-.lg.kg b{font:600 28px/1 var(--cond)}
-.mTeam{display:grid;grid-template-columns:repeat(3,minmax(220px,1fr));gap:12px;max-width:980px}
-.tm{background:rgba(14,16,16,.82);border:1px solid var(--line);padding:14px}
-.tm b{font:700 22px/1 var(--cond);letter-spacing:.16em;text-transform:uppercase}
-.tm>span{display:block;color:var(--acc);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
-.tm p{color:#aab3ad;font-size:11px;min-height:50px}
-.tmR{display:flex;gap:4px}
-.tmR button{flex:1;background:none;border:1px solid var(--line);color:var(--dim);font:600 12px var(--cond);letter-spacing:.12em;padding:6px 0;cursor:pointer}
-.tmR button.on{border-color:var(--acc);color:var(--fg);background:rgba(201,178,123,.12)}
+.mpCode{font:400 46px/1 'Saira Stencil One','Impact',sans-serif;letter-spacing:.14em;color:var(--bone)}
+.mpList{display:flex;flex-direction:column;gap:4px;margin:12px 0 14px;max-width:480px}
+.mpRow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 12px;background:rgba(0,0,0,.25);border-left:3px solid var(--rule);font-size:15px}
+.mpRow.me{border-left-color:var(--oxide)}
+.mpRow b{font:600 17px 'Barlow Condensed',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpRow span{color:var(--smoke)}.mpRow small{color:var(--smoke);font-size:13px}
+.mpRow.empty{grid-template-columns:1fr;border-left-style:dashed}
+.chk{display:flex;align-items:center;gap:10px;cursor:pointer}
+.chk input{accent-color:#b5412a;width:18px;height:18px}
+.keys.cols{max-width:820px;font-size:15px;gap:8px 20px;font-family:'Barlow',sans-serif}
+.keys.cols b{font:600 16px 'Barlow Condensed',sans-serif;color:var(--bone)}
+.keys.cols span{color:#d9cbb2}
+@media (max-width:760px),(max-height:520px){
+ .mHome{padding:14px 22px;gap:12px}.mTitle{font-size:clamp(44px,13vh,76px)}.mNav b{font-size:24px}.mNav span{font-size:13px}.mNav button{padding:4px 0 4px 18px}
+ .mHead{padding:10px 16px;gap:10px}.mHead h2{font-size:22px;min-width:0}.mMode{min-width:0}.mBody{padding:0 16px 16px}.mSec{padding:14px 0}
+ .mRoleWrap{grid-template-columns:1fr;gap:12px}.mRoles{flex-direction:row;overflow-x:auto;gap:4px}.rr{grid-template-columns:1fr;border-left:0;border-bottom:3px solid transparent;min-width:120px}.rr.on{border-bottom-color:var(--oxide)}.rr canvas{display:none}
+ .mRoleInfo h4{font-size:26px}.mRoleInfo p{font-size:14px}
+ .mTeam,.mpGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.mpGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tm p{display:none}
+ .mFootBar{padding:8px 16px;gap:12px}.mSum{font-size:14px}.btn.mGo{font-size:19px;padding:10px 24px;min-width:160px}
+}
+@media (prefers-reduced-motion:reduce){.mSheet{animation:none}.mNav button::before{transition:none}}
 /* inventario y menú médico */
 body.ui-open{cursor:default!important}
 .ui{position:fixed;inset:0;z-index:8;background:rgba(5,6,6,.86);backdrop-filter:blur(2px);display:flex;flex-direction:column;padding:20px 26px;text-transform:none;letter-spacing:.02em}
@@ -292,9 +359,6 @@ body.touch .uiHead .tclose:first-of-type{margin-left:auto}
 body.touch .medBody{grid-template-columns:minmax(180px,240px) minmax(200px,1fr) minmax(220px,1fr);gap:12px}
 body.touch .medFig{height:min(70vh,520px)}
 @media (max-height:520px){
- .mWrap{padding:10px 16px 10px}.brand{font-size:26px}.brand small{font-size:10px}#mTabs button{font-size:12px;padding:6px 8px}
- .mMain{padding:10px 0}.mRoles{grid-template-columns:repeat(6,minmax(150px,1fr));overflow-x:auto}.rc p{min-height:0;font-size:10px}.rc canvas{display:none}
- .mGrid2{gap:16px}.brief{font-size:11px;line-height:1.5}.mBot .btn{min-width:180px;padding:10px}
  .invCols{gap:12px}
 }
 </style>
@@ -340,65 +404,77 @@ body.touch .medFig{height:min(70vh,520px)}
 
 <section id="scrStart" class="screen menu">
   <canvas id="hero"></canvas>
-  <div class="mWrap">
-    <header class="mTop">
-      <div class="brand">POLVO ROJO<small>Infantería táctica · Sector Bravo · v0.8</small></div>
-      <nav id="mTabs"><button data-t="op">Operación</button><button data-t="role">Tu rol</button><button data-t="team">Equipo Halcón</button><button data-t="mp">Multijugador</button><button data-t="set">Ajustes</button><button data-t="keys">Controles</button></nav>
-    </header>
-    <main class="mMain">
-      <div class="mPane" data-t="op">
-        <div class="mGrid2">
-          <div class="brief">
-            <h4>Situación</h4>Una milicia armada controla el sector Bravo: viviendas con patio, la calle del mercado, la fila de tiendas, la zona industrial y la gasolinera. Varias PKM en trípode y una DShK de 12,7 mm defienden sus posiciones; al sur, el cauce seco del wadi separa el barrio del depósito de combustible.
-            <h4>Misión</h4>Entra por el extremo este de la avenida al mando del equipo Halcón y neutraliza a todos los hostiles del sector. Sin reabastecimiento: lo que lleves encima y lo que quites a los muertos.
-            <h4>Inteligencia</h4>Los hostiles solo saben lo que ven y oyen. Se organizan en células con un jefe que pide refuerzos por radio, emboscan, disparan a ciegas, lanzan granadas y rescatan a sus heridos. El ladrillo y el bloque paran casi todo; la chapa, la madera y las puertas no.
-          </div>
-          <div class="opts">
-            <div><div class="k mL">Hora de la operación</div><div class="seg" id="optTime"><button data-v="dusk" class="on">Atardecer 17:40</button><button data-v="night">Noche 02:10</button></div></div>
-            <div class="k mL">Despliegue</div><div id="mSum" class="mSum"></div>
-            <p class="mNote">Elige tu rol en la pestaña siguiente. El resto del equipo se completa con los roles que faltan y puedes cambiarlos en «Equipo Halcón».</p>
-          </div>
+  <div class="mHaze"></div>
+  <div class="mHome" id="mHome">
+    <h1 class="mTitle">POLVO<span>ROJO</span></h1>
+    <nav class="mNav" id="mNav" aria-label="Menú principal">
+      <button data-go="play" data-mode="solo"><b>Jugar</b><span>Tú y el equipo Halcón contra la milicia del sector Bravo</span></button>
+      <button data-go="play" data-mode="coop"><b>Multijugador</b><span>Cooperativo de 2 a 4 jugadores con un código</span></button>
+      <button data-go="set"><b>Ajustes</b><span>Calidad gráfica, pantalla completa y voces</span></button>
+      <button data-go="keys"><b>Controles</b><span>Teclado y ratón, y cómo se juega en el móvil</span></button>
+    </nav>
+    <p class="mFoot">Versión 0.8. <a href="https://github.com/Bloocky999/polvo-rojo" target="_blank" rel="noopener">Código en GitHub</a></p>
+  </div>
+
+  <aside class="mSheet" id="vPlay" hidden aria-label="Preparar la operación">
+    <header class="mHead"><button class="mBack" data-back>Volver</button><h2>Preparar la operación</h2><div class="seg mMode" id="mMode"><button data-m="solo">Solo</button><button data-m="coop">Cooperativo</button></div></header>
+    <div class="mBody">
+      <section class="mSec" id="mpBlock" hidden>
+        <h3>Sala</h3>
+        <div><label class="mNote" for="mpName" style="display:block;margin-bottom:6px">Tu nombre en la partida</label><input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false"></div>
+        <div id="mpIdle" class="mpGrid">
+          <div class="mpCard"><h4>Crear una partida</h4><p>Recibes un código de cinco letras para pasárselo a los demás.</p><button class="btn ghost2" id="mpHost">Crear partida</button></div>
+          <div class="mpCard"><h4>Unirse a una partida</h4><p>Escribe el código que te ha pasado el anfitrión.</p><div class="mpBtns"><input id="mpCode" class="inp code" maxlength="5" placeholder="Código" autocomplete="off" spellcheck="false"><button class="btn ghost2" id="mpJoin">Unirse</button></div></div>
         </div>
-      </div>
-      <div class="mPane" data-t="role" hidden>
-        <div id="mRoles" class="mRoles"></div>
-        <div class="k mL" style="margin-top:14px">Equipo del rol · lo verás igual en el inventario (Tab)</div>
+        <div id="mpRoom" hidden style="margin-top:14px">
+          <p class="mNote" style="margin-bottom:4px">Código de la partida</p>
+          <div class="mpBtns"><div id="mpCodeShow" class="mpCode"></div><button class="btn ghost2" id="mpCopy">Copiar</button></div>
+          <div id="mpList" class="mpList"></div>
+          <button class="btn ghost2" id="mpLeave">Salir de la sala</button>
+        </div>
+        <p id="mpMsg" class="mNote" style="margin:12px 0 0"></p>
+        <p class="mNote" style="margin:8px 0 0">Hace falta internet. El anfitrión simula la milicia: si se va, termina la partida. La pausa no detiene el mundo y el botín de cuerpos y suelo es individual.</p>
+      </section>
+      <section class="mSec">
+        <h3>Tu rol</h3>
+        <div class="mRoleWrap"><div id="mRoles" class="mRoles" role="listbox" aria-label="Rol"></div><div id="mRoleInfo" class="mRoleInfo"></div></div>
         <div id="mLoad" class="mLoad"></div>
-      </div>
-      <div class="mPane" data-t="team" hidden><div id="mTeam" class="mTeam"></div><p class="mNote">El médico trata un 40 % más rápido y atiende al herido más grave; el granadero usa el M203 contra posiciones tras cobertura; el ametrallador suprime con ráfagas largas.</p></div>
-      <div class="mPane" data-t="mp" hidden>
-        <div class="mGrid2">
-          <div class="opts">
-            <div><div class="k mL">Tu nombre</div><input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false"></div>
-            <div id="mpIdle" class="opts" style="gap:14px">
-              <div class="mpBtns"><button class="btn ghost" id="mpHost">Crear partida</button></div>
-              <div><div class="k mL">Unirse con un código</div><div class="mpBtns"><input id="mpCode" class="inp code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false"><button class="btn ghost" id="mpJoin">Unirse</button></div></div>
-            </div>
-            <div id="mpRoom" hidden>
-              <div class="k mL">Código de la partida</div>
-              <div class="mpBtns"><div id="mpCodeShow" class="mpCode"></div><button class="btn ghost" id="mpCopy">Copiar</button></div>
-              <div id="mpList" class="mpList"></div>
-              <div class="mpBtns"><button class="btn ghost" id="mpLeave">Salir de la sala</button></div>
-            </div>
-            <div id="mpMsg" class="mNote"></div>
-          </div>
-          <div class="brief">
-            <h4>Cooperativo · 2 a 4 jugadores</h4>Uno crea la partida y comparte el código de cinco letras; los demás lo escriben y pulsan «Unirse». Cada jugador elige su rol en «Tu rol». El anfitrión elige la hora de la operación y pulsa «Desplegar».
-            <h4>Equipo</h4>Los puestos que no ocupan jugadores los cubre la IA de Halcón, que obedece las órdenes de cualquiera y sigue a quien le dio la última. Marcas, órdenes y voces por radio son comunes. Podéis curaros entre vosotros desde el menú médico (H) estando al lado.
-            <h4>Conexión</h4>Hace falta internet. Los datos van directos entre jugadores (o por un servidor de apoyo si la red lo impide). El anfitrión simula la milicia: si se va, termina la partida. La pausa no detiene el mundo. El botín de cuerpos y suelo es individual.
-          </div>
-        </div>
-      </div>
-      <div class="mPane" data-t="set" hidden>
-        <div class="opts" style="max-width:520px">
-          <div><div class="k mL">Calidad gráfica</div><div class="seg" id="optQ"><button data-v="baja">Baja</button><button data-v="media">Media</button><button data-v="alta" class="on">Alta</button><button data-v="ultra">Ultra</button></div></div>
-          <label class="k chk"><input type="checkbox" id="optFs" checked> Pantalla completa · Ctrl+W no cierra la pestaña (mantén Esc para salir)</label>
-          <div><div class="k mL">Voces sintéticas · dos lenguas inventadas</div><div class="seg" id="vTest"><button data-l="qaliri">Escuchar a la milicia</button><button data-l="varan">Escuchar al equipo Halcón</button></div><div class="mNote" id="vTestTxt">La milicia habla «qaliri» (guturales, vocales largas, r vibrante); el equipo, «varan» por radio. Cada situación tiene sus frases.</div></div>
-        </div>
-      </div>
-      <div class="mPane" data-t="keys" hidden>
+      </section>
+      <section class="mSec hostOnly">
+        <h3>Hora</h3>
+        <div class="mTimes" id="optTime"><button data-v="dusk"><canvas data-night="0"></canvas><b>Atardecer, 17:40</b><span>Luz rasante y sombras largas</span></button><button data-v="night"><canvas data-night="1"></canvas><b>Noche, 02:10</b><span>Linternas, farolas y fogonazos</span></button></div>
+        <p class="mHostNote">La elige el anfitrión.</p>
+      </section>
+      <section class="mSec hostOnly">
+        <h3>Equipo Halcón</h3>
+        <p class="mNote">Tus tres compañeros de IA. En cooperativo ocupan los puestos que no llevan jugadores.</p>
+        <div id="mTeam" class="mTeam"></div>
+        <p class="mHostNote">Lo elige el anfitrión.</p>
+      </section>
+      <details class="mBrief"><summary>Informe de la misión</summary>
+        <p>Una milicia armada controla el sector Bravo: viviendas con patio, la calle del mercado, la fila de tiendas, la zona industrial y la gasolinera. Varias PKM en trípode y una DShK de 12,7 mm defienden sus posiciones; al sur, el cauce seco del wadi separa el barrio del depósito de combustible.</p>
+        <p>Entras por el extremo este de la avenida y tienes que neutralizar a todos los hostiles. No hay reabastecimiento: lo que lleves encima y lo que quites a los muertos.</p>
+        <p>Los hostiles solo saben lo que ven y oyen. Se organizan en células con un jefe que pide refuerzos por radio, emboscan, disparan a ciegas, lanzan granadas y rescatan a sus heridos. El ladrillo y el bloque paran casi todo; la chapa, la madera y las puertas no.</p>
+      </details>
+    </div>
+    <footer class="mFootBar"><div id="mSum" class="mSum"></div><div class="mProg" id="mProgBox" hidden><div class="progress"><u id="prog"></u></div><div id="loadTxt"></div></div><button class="btn mGo" id="go">Desplegar</button></footer>
+  </aside>
+
+  <aside class="mSheet" id="vSet" hidden aria-label="Ajustes">
+    <header class="mHead"><button class="mBack" data-back>Volver</button><h2>Ajustes</h2></header>
+    <div class="mBody">
+      <section class="mSec"><h3>Calidad gráfica</h3><p class="mNote">En móviles y portátiles modestos, «Baja» o «Media» mantienen el juego fluido.</p><div class="seg" id="optQ" style="max-width:520px"><button data-v="baja">Baja</button><button data-v="media">Media</button><button data-v="alta" class="on">Alta</button><button data-v="ultra">Ultra</button></div></section>
+      <section class="mSec"><h3>Pantalla</h3><label class="chk"><input type="checkbox" id="optFs" checked> Jugar a pantalla completa. Así Ctrl+W no cierra la pestaña; mantén Esc para salir.</label></section>
+      <section class="mSec"><h3>Voces</h3><p class="mNote" id="vTestTxt">La milicia habla qaliri y el equipo, varan por radio: dos lenguas inventadas con frases para cada situación.</p><div class="mpBtns" id="vTest"><button class="btn ghost2" data-l="qaliri">Escuchar a la milicia</button><button class="btn ghost2" data-l="varan">Escuchar al equipo Halcón</button></div></section>
+    </div>
+  </aside>
+
+  <aside class="mSheet" id="vKeys" hidden aria-label="Controles">
+    <header class="mHead"><button class="mBack" data-back>Volver</button><h2>Controles</h2></header>
+    <div class="mBody">
+      <section class="mSec"><h3>Teclado y ratón</h3>
         <div class="keys cols">
-          <b>WASD</b><span>Mover · Shift correr · Ctrl/C agacharse</span>
+          <b>WASD</b><span>Mover. Shift: correr. Alt: caminar despacio y en silencio. Ctrl o C: agacharse</span>
           <b>Ratón</b><span>Apuntar · clic izq. disparar · clic der. mira (con visor, ve más lejos)</span>
           <b>R</b><span>Recargar (también el M203 en su modo) · desencasquillar · mantener R en ametralladora: cambiar el cañón caliente</span>
           <b>1 · 2</b><span>Arma principal · pistola</span>
@@ -414,13 +490,10 @@ body.touch .medFig{height:min(70vh,520px)}
           <b>L · M · Esc</b><span>Linterna · mapa · pausa · rueda: zoom</span>
           <b>Z X Y N B T</b><span>Órdenes: seguir · mantener · moverse al cursor · suprimir (la marca o el cursor) · reagrupar · fuego libre/alto</span>
         </div>
-      </div>
-    </main>
-    <footer class="mBot">
-      <div class="mProg"><div class="progress"><u id="prog"></u></div><div id="loadTxt"></div></div>
-      <button class="btn" id="go">Desplegar</button>
-    </footer>
-  </div>
+      </section>
+      <section class="mSec"><h3>En el móvil</h3><p class="mNote">Gira el teléfono en horizontal. El dedo izquierdo mueve (al fondo, corre; poco recorrido, camina despacio), el derecho apunta y dispara al llegar al borde. Toca el escenario para apuntar ahí y toca dos veces para marcar. Los botones de la derecha recargan, se agachan, lanzan granadas y cambian de arma; arriba tienes órdenes, mapa, inventario, menú médico y linterna.</p></section>
+    </div>
+  </aside>
 </section>
 <section id="scrPause" class="screen" hidden>
   <div class="card" style="grid-template-columns:1fr 1fr;width:min(760px,calc(100vw - 32px))">
