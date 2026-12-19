@@ -16,11 +16,34 @@ export function loadPeerLib() {
   if (!libP) libP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => (window.Peer ? res() : rej(new Error('PeerJS no se ha cargado'))); s.onerror = () => rej(new Error('No se pudo cargar vendor/peerjs.min.js')); document.head.appendChild(s); });
   return libP;
 }
+// Servidores ICE. STUN descubre la dirección pública (basta en la mayoría de routers domésticos); TURN retransmite
+// los datos cuando la red no deja conexión directa (datos móviles, CGNAT, redes de empresa). El TURN gratuito de
+// PeerJS no siempre responde y solo usa el puerto 3478, que muchas redes bloquean: TURN_EXTRA añade uno propio
+// (por ejemplo ExpressTURN o Open Relay de Metered) con salida por el puerto 443, que casi ninguna red cierra.
+const TURN_EXTRA = [];
+export function iceServers() {
+  let own = []; try { own = JSON.parse(localStorage.getItem('uc2.turn') || '[]'); } catch (e) {}
+  return [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    ...TURN_EXTRA, ...own,
+  ];
+}
 // ?peerhost=host:puerto usa un servidor de señalización propio (pruebas locales)
 function peerCfg() {
   const q = new URLSearchParams(location.search), h = q.get('peerhost');
   if (h) { const [host, port] = h.split(':'); return { host, port: +(port || 9000), path: '/', secure: false, debug: 1, config: { iceServers: [] } }; }
-  return { debug: 1 };
+  return { debug: 1, config: { iceServers: iceServers(), sdpSemantics: 'unified-plan' } };
+}
+// prueba de red: qué tipos de camino consigue este navegador (directo en la red local, directo por internet, retransmitido)
+export async function probeNetwork(ms = 9000) {
+  if (!webrtcOK()) return { ok: false };
+  const pc = new RTCPeerConnection({ iceServers: iceServers() }), types = new Set(), relays = new Set();
+  pc.createDataChannel('prueba');
+  pc.onicecandidate = (e) => { const c = e.candidate; if (!c) return; const t = c.type || (/ typ (\w+)/.exec(c.candidate) || [])[1]; if (t) types.add(t); if (t === 'relay') relays.add((c.url || '') + ' ' + (c.protocol || '')); };
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise((res) => { const to = setTimeout(res, ms); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(to); res(); } }; });
+  pc.close(); return { ok: true, host: types.has('host'), srflx: types.has('srflx'), relay: types.has('relay'), relays: [...relays] };
 }
 const ERR = {
   'peer-unavailable': 'No hay ninguna partida con ese código (o el anfitrión ya ha empezado y cerrado la sala).',
@@ -30,7 +53,7 @@ const ERR = {
   'socket-error': 'Se cortó la conexión con el servidor de emparejamiento.',
   'socket-closed': 'Se cortó la conexión con el servidor de emparejamiento.',
   'browser-incompatible': 'Aquí no se permiten conexiones entre jugadores (WebRTC bloqueado; pasa dentro del artifact de Claude). Usa la APK o la versión para PC.',
-  webrtc: 'La conexión directa entre jugadores ha fallado (red muy restrictiva).',
+  webrtc: 'Se encontró la partida, pero los dos navegadores no lograron conectarse entre sí: alguna de las dos redes no deja conexiones directas y no se alcanzó ningún servidor de retransmisión (TURN). Pulsad los dos «Probar mi conexión».',
 };
 export const errText = (e) => ERR[e && e.type] || (e && e.message) || String(e);
 
@@ -79,7 +102,7 @@ export class Transport {
     const u = this.peer.connect(target, { label: 'u', reliable: false, serialization: 'raw' });
     u.on('open', () => { L.u = u; }); u.on('data', (d) => this.rx(L, d));
     await new Promise((res, rej) => {
-      const to = setTimeout(() => rej({ type: 'webrtc' }), 20000);
+      const to = setTimeout(() => rej({ type: 'webrtc' }), 30000);
       this.peer.once('error', (e) => { clearTimeout(to); rej(e); });
       r.on('open', () => { clearTimeout(to); L.r = r; this.watch(L, r); res(); });
       r.on('data', (d) => this.rx(L, d)); r.on('close', () => this.drop(L, 'cerrado'));

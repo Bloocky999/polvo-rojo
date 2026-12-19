@@ -1,6 +1,6 @@
 // Sala de espera del multijugador (pestaña «Multijugador» del menú): crear partida con código,
 // unirse con el código, lista de jugadores con su rol y latencia, y arranque coordinado.
-import { Transport, PROTO, cleanCode, errText } from './transport.js';
+import { Transport, PROTO, cleanCode, errText, probeNetwork } from './transport.js';
 import { ROLES } from '../sim/items.js';
 import { store } from '../core/util.js';
 const $ = (id) => document.getElementById(id);
@@ -15,8 +15,22 @@ export class Lobby {
     $('mpCode').oninput = (e) => { e.target.value = cleanCode(e.target.value); };
     $('mpCode').onkeydown = (e) => { if (e.key === 'Enter') this.join(); };
     $('mpHost').onclick = () => this.host(); $('mpJoin').onclick = () => this.join(); $('mpLeave').onclick = () => this.leave();
+    $('mpProbe').onclick = () => this.probe();
     $('mpCopy').onclick = () => { try { navigator.clipboard.writeText(this.T.code); this.msg('Código copiado'); } catch (e) { this.msg('Cópialo a mano: ' + this.T.code); } };
     this.render();
+  }
+  // diagnóstico de la red de este jugador
+  async probe() {
+    const b = $('mpProbe'), out = $('mpProbeOut'); b.disabled = true; out.textContent = 'Probando la conexión (unos segundos)…';
+    try {
+      const r = await probeNetwork();
+      if (!r.ok) out.textContent = 'Este navegador o esta página no permiten conexiones entre jugadores.';
+      else out.textContent = [
+        r.srflx ? 'Conexión directa por internet: posible (tu router deja ver tu dirección pública).' : 'Conexión directa por internet: no (tu red oculta tu dirección; pasa en datos móviles o routers con CGNAT).',
+        r.relay ? 'Servidor de retransmisión (TURN): alcanzado. Debería conectar aunque la otra red sea restrictiva.' : 'Servidor de retransmisión (TURN): no alcanzado. Si a la otra persona tampoco le sale la conexión directa, no podréis conectar.',
+      ].join(' ');
+    } catch (e) { out.textContent = 'No se pudo hacer la prueba: ' + (e.message || e); }
+    b.disabled = false;
   }
   get name() { return ($('mpName').value || '').trim().slice(0, 14) || 'Operador'; }
   get active() { return this.state === 'host' || this.state === 'client'; }
