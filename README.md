@@ -1,0 +1,33 @@
+# POLVO ROJO
+
+Juego táctico de infantería urbana en vista cenital y en tiempo real, para jugar en solitario o en cooperativo de 2 a 4 jugadores. Se inspira en Door Kickers 2, Ready or Not y Arma.
+
+**▶ Jugar en el navegador:** https://bloocky999.github.io/polvo-rojo/
+
+## Descargas
+
+| | |
+|---|---|
+| PC sin conexión | [PolvoRojo-PC.html](descargas/PolvoRojo-PC.html). Es un solo archivo: descárgalo y ábrelo con doble clic en Chrome o Edge. |
+
+## Qué hay
+
+- Un barrio de 200 × 128 m con interiores, puertas, cristales y materiales que la bala atraviesa o no según su energía.
+- Balística con penetración, rebotes y metralla.
+- Salud por zonas, con hemorragias, fracturas y un menú médico.
+- Inventario en rejilla, cargadores reales, tipos de munición, sobrecalentamiento y M203.
+- Una milicia con IA de células (jefe con radio, emboscadas, fuego a ciegas, granadas, RPG y ametralladoras fijas) y el equipo Halcón a tus órdenes.
+- Sonido procedural y voces sintéticas en dos lenguas inventadas.
+- Controles táctiles en el móvil.
+
+## Multijugador
+
+En la pestaña «Multijugador», uno crea la partida y comparte el código de 5 letras, y los demás se unen con él. El anfitrión simula la milicia y el daño; cada jugador mueve su propio operador sin retraso. La conexión va directa entre navegadores (WebRTC con PeerJS), así que hace falta internet. Pueden jugar juntos el navegador (también en el móvil) y la versión de PC.
+
+## Controles (teclado y ratón)
+
+WASD mover · Shift correr · Ctrl/C agacharse · ratón apuntar y disparar · clic derecho mira · R recargar · 1/2 armas · 3/V M203 · G granada · Tab inventario · H médico · Q/E asomarse · F puertas y armas fijas · 4–7 atajos · clic central marcar · Z X Y N B T órdenes · L linterna · M mapa · Esc pausa.
+
+## Técnica
+
+HTML5 con PixiJS 7 (WebGL y GLSL), Web Audio con DSP procedural y módulos ES sin paso de compilación: `index.html` arranca `js/main.js`.

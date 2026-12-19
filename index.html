@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Polvo Rojo</title>
+<meta name="description" content="Polvo Rojo: juego táctico de infantería urbana en vista cenital, en solitario o cooperativo de 2 a 4 jugadores. Navegador, PC y Android.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23141412%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%229%22 fill=%22none%22 stroke=%22%23c9573e%22 stroke-width=%223%22/%3E%3Cpath d=%22M16 3v8M16 21v8M3 16h8M21 16h8%22 stroke=%22%23e2ddd0%22 stroke-width=%222.5%22/%3E%3C/svg%3E">
+<meta name="claude:search" content="Juego táctico de infantería en tiempo real con vista cenital, al estilo de Door Kickers. Eliges rol (fusilero, ametrallador, granadero, médico o tirador) y diriges a un equipo de tres por un barrio desértico. Inventario en rejilla con objetos que se giran, menú médico por zonas del cuerpo, granadas y lanzagranadas, registro de cuerpos, balística por materiales y una milicia que embosca y rescata a sus heridos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070808;--panel:rgba(10,12,12,.86);--panel2:rgba(16,19,19,.92);--line:rgba(205,214,205,.14);--line2:rgba(205,214,205,.28);--fg:#d7ddd6;--dim:#7f8b87;--acc:#c9b27b;--warn:#d6a341;--bad:#c8574b;--ok:#93b18b;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;--cond:'Barlow Condensed','Arial Narrow',sans-serif;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070808}}
+:root[data-theme="dark"]{--bg:#070808}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:12px/1.45 var(--mono);overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
+#stage,#stage canvas{position:fixed;inset:0;display:block}
+body.playing{cursor:none}
+#ov{position:fixed;inset:0;pointer-events:none}
+.hud{position:fixed;pointer-events:none;text-transform:uppercase;letter-spacing:.08em;transition:opacity .4s}
+.hud[hidden]{display:none}
+.k{color:var(--dim);font-size:10px;letter-spacing:.14em}
+#obj{left:22px;top:18px;max-width:340px}
+#obj .t{font:600 15px/1.2 var(--cond);letter-spacing:.12em;color:var(--fg)}
+#obj .s{margin-top:4px;color:var(--dim)}
+#obj .s b{color:var(--acc);font-weight:500}
+#compass{left:50%;top:12px;transform:translateX(-50%)}
+#status{left:22px;bottom:20px;display:flex;gap:16px;align-items:flex-end}
+#body{width:66px;height:132px}
+#body path,#body rect,#body circle,#body ellipse{transition:fill .25s;stroke:rgba(0,0,0,.55);stroke-width:1}
+.bars{display:flex;flex-direction:column;gap:7px;min-width:150px}
+.bar{display:flex;flex-direction:column;gap:3px}
+.bar i{display:block;height:3px;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
+.bar i u{position:absolute;inset:0 auto 0 0;background:var(--fg);transition:width .2s}
+.tags{display:flex;gap:6px;flex-wrap:wrap;min-height:18px}
+.tag{font-size:10px;padding:1px 6px;border:1px solid var(--line2);color:var(--fg)}
+.tag.bad{border-color:rgba(200,87,75,.6);color:#e0857a}
+.tag.warn{border-color:rgba(214,163,65,.55);color:var(--warn)}
+#weapon{right:24px;bottom:20px;text-align:right}
+#weapon .nm{font:600 16px/1 var(--cond);letter-spacing:.14em}
+#weapon .cal{color:var(--dim);font-size:10px;margin-top:3px}
+#weapon .ammo{display:flex;align-items:flex-end;justify-content:flex-end;gap:10px;margin-top:6px}
+#weapon .rnd{font:500 46px/0.9 var(--cond);letter-spacing:.02em;color:#eef1ec;font-variant-numeric:tabular-nums}
+#weapon .mags{display:flex;gap:3px;align-items:flex-end;height:26px}
+#weapon .mags span{width:5px;background:rgba(255,255,255,.1);position:relative;height:26px}
+#weapon .mags span u{position:absolute;left:0;right:0;bottom:0;background:#cfd5cd}
+#weapon .mode{margin-top:6px;display:flex;gap:10px;justify-content:flex-end;color:var(--dim);font-size:10px}
+#weapon .mode b{color:var(--fg);font-weight:500}
+#weapon .heat{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:6px}
+#weapon .heat i{display:block;width:120px;height:3px;background:rgba(255,255,255,.08)}
+#weapon .heat u{display:block;height:100%;width:0;background:#cfd5cd;transition:width .2s,background .3s}
+#weapon .heat b{font-size:10px;font-weight:500;color:var(--bad);min-width:0}
+#quick{right:24px;bottom:168px;display:flex;gap:4px}
+#quick .qb{position:relative;width:40px;height:40px;background:rgba(10,12,12,.55);border:1px solid var(--line2)}
+#quick .qb canvas{width:40px;height:40px}
+#quick .qb b{position:absolute;left:3px;top:1px;font-size:10px;color:var(--acc);font-weight:500}
+#quick .qb i{position:absolute;right:3px;bottom:1px;font-size:10px;font-style:normal;color:#fff;text-shadow:0 1px 2px #000}
+#quick .qb.none{opacity:.35}
+.quick{margin-top:6px}.qslot{position:relative;width:46px;height:46px;border:1px dashed var(--line2);background:rgba(255,255,255,.03);display:flex;align-items:center;justify-content:center}
+.qslot.okT{border-color:var(--ok)}.qslot .qk{position:absolute;left:3px;top:1px;font-size:10px;color:var(--acc)}.qslot .qn{position:absolute;right:3px;bottom:1px;font-size:10px;color:#fff}.qslot .qn.none{color:var(--bad)}
+#prompt{left:50%;bottom:118px;transform:translateX(-50%);color:var(--acc);font-size:11px;text-align:center}
+#toast{left:50%;bottom:142px;transform:translateX(-50%);color:var(--fg);font-size:11px;opacity:0}
+#fps{right:12px;top:10px;color:var(--dim);font-size:10px}
+#squad{left:22px;top:92px;width:250px}
+#squad .row{display:grid;grid-template-columns:8px 84px 1fr 44px;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line)}
+#squad .row:last-of-type{border-bottom:0}
+#squad .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+#squad .nm{font:600 13px/1 var(--cond);letter-spacing:.12em;color:var(--fg)}
+#squad .nm small{margin-left:5px;font:500 9px var(--mono);color:var(--acc)}
+#weapon .mags em{font-style:normal;color:var(--dim);font-size:10px}
+#squad .st{color:var(--dim);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#squad .am{color:var(--dim);font-size:10px;text-align:right;font-variant-numeric:tabular-nums}
+#squad .hd{display:flex;justify-content:space-between;margin-bottom:4px}
+#squad .roe{font-size:10px;color:var(--ok)}
+#squad .roe.hold{color:var(--warn)}
+#radio{left:22px;top:212px;width:300px;display:flex;flex-direction:column;gap:2px;text-transform:none;letter-spacing:.02em}
+#radio div{font-size:11px;color:#c9d2c7;transition:opacity .6s}
+#radio b{color:var(--acc);font-weight:500;text-transform:uppercase;letter-spacing:.1em;margin-right:6px}
+#orders{left:50%;bottom:20px;transform:translateX(-50%);color:var(--dim);font-size:10px;display:flex;gap:12px;white-space:nowrap}
+#orders .sep{width:1px;background:var(--line2)}
+#kit{max-width:250px;line-height:1.5}
+#orders b{color:var(--fg);font-weight:500;margin-right:4px}
+/* pantallas */
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 700px at 30% 40%,rgba(40,34,24,.55),rgba(5,6,6,.96));z-index:10}
+.screen[hidden]{display:none}
+.card{width:min(980px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;display:grid;grid-template-columns:1.25fr 1fr;gap:28px;padding:34px 36px;background:var(--panel);border:1px solid var(--line);box-shadow:0 40px 120px rgba(0,0,0,.6)}
+@media (max-width:760px){.card{grid-template-columns:1fr;padding:22px 18px}}
+.brand{font:700 44px/0.95 var(--cond);letter-spacing:.2em}
+.brand small{display:block;font:500 13px/1.3 var(--mono);letter-spacing:.18em;color:var(--acc);margin-top:10px}
+.brief{margin-top:22px;color:#b9c1bb;font-size:12px;line-height:1.65;max-width:56ch}
+.brief h4{margin:16px 0 4px;font:600 12px/1 var(--cond);letter-spacing:.22em;color:var(--dim)}
+.opts{display:flex;flex-direction:column;gap:16px}
+.seg{display:flex;border:1px solid var(--line2)}
+.seg button{flex:1;background:none;border:0;border-right:1px solid var(--line);color:var(--dim);font:500 13px var(--cond);letter-spacing:.16em;padding:10px 6px;cursor:pointer;text-transform:uppercase}
+.seg button:last-child{border-right:0}
+.seg button.on{background:rgba(201,178,123,.14);color:var(--fg)}
+.btn{background:var(--fg);color:#0b0c0c;border:0;font:700 16px var(--cond);letter-spacing:.3em;padding:14px 18px;cursor:pointer;text-transform:uppercase}
+.btn:hover{background:#fff}
+.btn.ghost{background:none;color:var(--fg);border:1px solid var(--line2);font-weight:600}
+.btn.ghost:hover{border-color:var(--acc);color:var(--acc)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;color:var(--dim);font-size:11px}
+.keys b{color:var(--fg);font-weight:500}
+.progress{height:2px;background:rgba(255,255,255,.08);margin-top:10px}
+.progress u{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
+#loadTxt{color:var(--dim);font-size:11px;margin-top:8px;min-height:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+input[type=range]{width:160px;accent-color:#c9b27b}
+.stats{display:grid;grid-template-columns:auto auto;gap:6px 28px;font-size:13px;margin-top:18px}
+.stats span:nth-child(odd){color:var(--dim)}
+#mapov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,5,5,.72);z-index:5}
+#mapov[hidden]{display:none}
+#mapov canvas{max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);border:1px solid var(--line2);image-rendering:auto}
+/* menú principal */
+.screen.menu{background:#050606;align-items:stretch;justify-content:stretch}
+#hero{position:absolute;inset:0;width:100%;height:100%}
+.mWrap{position:relative;display:flex;flex-direction:column;width:100%;height:100%;padding:28px 40px 26px;background:linear-gradient(90deg,rgba(5,6,6,.92) 0%,rgba(5,6,6,.78) 46%,rgba(5,6,6,.25) 75%,rgba(5,6,6,.1))}
+.mTop{display:flex;align-items:flex-end;gap:40px;flex-wrap:wrap}
+#mTabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
+#mTabs button{background:none;border:0;color:var(--dim);font:600 15px var(--cond);letter-spacing:.2em;text-transform:uppercase;padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+#mTabs button:hover{color:var(--fg)}
+#mTabs button.on{color:var(--fg);border-bottom-color:var(--acc)}
+.mMain{flex:1;overflow:auto;padding:26px 0 10px;max-width:1180px}
+.mGrid2{display:grid;grid-template-columns:1.2fr 1fr;gap:40px}
+@media (max-width:900px){.mGrid2{grid-template-columns:1fr}.mWrap{padding:18px}}
+.mL{margin-bottom:6px}
+.mSum{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--fg);border-left:2px solid var(--acc);padding:6px 12px;background:rgba(0,0,0,.25)}
+.mNote{color:var(--dim);font-size:11px;line-height:1.6;max-width:60ch}
+.mNote.bad{color:#e08a76}
+#mpIdle[hidden],#mpRoom[hidden],#mpCopy[hidden]{display:none}
+.inp{background:rgba(0,0,0,.35);border:1px solid var(--line2);color:var(--fg);font:500 16px var(--cond);letter-spacing:.08em;padding:10px 12px;width:100%;max-width:280px;outline:none}
+.inp:focus{border-color:var(--acc)}
+.inp.code{max-width:150px;text-transform:uppercase;letter-spacing:.35em;font-weight:700;text-align:center}
+.mpBtns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mpBtns .btn{padding:11px 16px;font-size:14px;letter-spacing:.2em}
+.btn:disabled{opacity:.45;cursor:default}
+.mpCode{font:700 40px var(--cond);letter-spacing:.32em;color:var(--fg);line-height:1}
+.mpList{display:flex;flex-direction:column;gap:4px;margin:8px 0 12px;max-width:420px}
+.mpRow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 10px;background:rgba(0,0,0,.28);border-left:2px solid var(--line2);font-size:13px}
+.mpRow.me{border-left-color:var(--acc)}
+.mpRow b{font:600 14px var(--cond);letter-spacing:.08em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpRow span{color:var(--dim)}.mpRow small{color:var(--dim);font-size:11px}
+.mpRow.empty{grid-template-columns:1fr;border-left-style:dashed;opacity:.7}
+.mBot{display:flex;align-items:flex-end;gap:24px;max-width:1180px}
+.mBot .btn{min-width:260px}
+.mProg{flex:1}
+.chk{display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:.02em}
+.chk input{accent-color:#c9a45c}
+.keys.cols{max-width:760px;font-size:12px;gap:6px 18px}
+.mRoles{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:10px}
+@media (max-width:1100px){.mRoles{grid-template-columns:repeat(3,1fr)}}
+.rc{display:flex;flex-direction:column;gap:6px;text-align:left;background:rgba(14,16,16,.82);border:1px solid var(--line);color:var(--fg);padding:12px;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+.rc:hover{border-color:var(--line2)}
+.rc.on{border-color:var(--acc);background:rgba(40,34,22,.85);box-shadow:inset 0 0 0 1px rgba(201,178,123,.35)}
+.rc canvas{width:100%;height:auto;aspect-ratio:3/1}
+.rc b{font:700 17px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase;overflow-wrap:anywhere}
+.rc p{margin:0;color:#aab3ad;font-size:11px;line-height:1.5;min-height:66px}
+.st{display:grid;grid-template-columns:70px 1fr;align-items:center;font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+.st i{display:flex;gap:2px}
+.st u,.st s{display:block;height:4px;flex:1;background:var(--acc)}
+.st s{background:rgba(255,255,255,.1)}
+.mLoad{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;background:rgba(0,0,0,.32);border:1px solid var(--line);padding:12px 14px}
+.lg h6{margin:0 0 6px;font:600 11px var(--cond);letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+.lg small{display:block;color:var(--dim);font-size:10px;margin-bottom:6px}
+.lg.kg b{font:600 28px/1 var(--cond)}
+.mTeam{display:grid;grid-template-columns:repeat(3,minmax(220px,1fr));gap:12px;max-width:980px}
+.tm{background:rgba(14,16,16,.82);border:1px solid var(--line);padding:14px}
+.tm b{font:700 22px/1 var(--cond);letter-spacing:.16em;text-transform:uppercase}
+.tm>span{display:block;color:var(--acc);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
+.tm p{color:#aab3ad;font-size:11px;min-height:50px}
+.tmR{display:flex;gap:4px}
+.tmR button{flex:1;background:none;border:1px solid var(--line);color:var(--dim);font:600 12px var(--cond);letter-spacing:.12em;padding:6px 0;cursor:pointer}
+.tmR button.on{border-color:var(--acc);color:var(--fg);background:rgba(201,178,123,.12)}
+/* inventario y menú médico */
+body.ui-open{cursor:default!important}
+.ui{position:fixed;inset:0;z-index:8;background:rgba(5,6,6,.86);backdrop-filter:blur(2px);display:flex;flex-direction:column;padding:20px 26px;text-transform:none;letter-spacing:.02em}
+.ui[hidden]{display:none}
+.uiHead{display:flex;align-items:baseline;gap:18px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap}
+.uiHead>b{font:700 22px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase}
+.uiHint{margin-left:auto;color:var(--dim);font-size:11px}
+.uiHint b{color:var(--fg);font-weight:500}
+#invKg{color:var(--acc);font:600 15px var(--cond);letter-spacing:.1em}
+.invCols{display:flex;gap:26px;flex:1;overflow:auto;align-items:flex-start}
+.invCol{display:flex;flex-direction:column;gap:6px}
+.invCol h5,.medInfo h5,.medItems h5{margin:8px 0 2px;font:600 12px var(--cond);letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+.grid{position:relative;background-color:rgba(255,255,255,.025);background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:46px 46px;border:1px solid var(--line2)}
+.grid.mini{background-color:rgba(255,255,255,.03)}
+.slot{position:relative;border:1px solid var(--line2);background:rgba(255,255,255,.03)}
+.slot.okT{border-color:var(--ok);background:rgba(147,177,139,.15)}.slot.badT{border-color:var(--bad);background:rgba(200,87,75,.12)}
+.invTip[hidden],.invMenu[hidden]{display:none}
+.slot{margin-top:14px}.slotL b{color:var(--fg);font-weight:500}
+.slotL{position:absolute;left:0;top:-14px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:9px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;pointer-events:none}
+.slotRow{display:flex;gap:6px}
+.item{position:absolute;left:0;top:0;background:rgba(40,44,42,.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);cursor:grab;overflow:hidden}
+.item:hover{background:rgba(70,74,66,.85)}
+.item.inslot{position:relative;background:transparent;box-shadow:none}
+.item canvas{position:absolute;inset:0;pointer-events:none}
+.item .nm{position:absolute;right:2px;top:2px;font-size:9px;line-height:1.2;padding:0 3px;background:rgba(10,12,12,.55);color:#d9ded7;text-shadow:0 1px 2px #000;pointer-events:none}
+.item .bd{position:absolute;right:3px;bottom:2px;font-size:10px;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000;pointer-events:none}
+.k_med{background:rgba(64,40,38,.7)}.k_weapon{background:rgba(36,40,44,.75)}.k_mag{background:rgba(52,50,36,.7)}.k_grenade{background:rgba(48,54,36,.75)}
+.hl{position:absolute;pointer-events:none;z-index:3}.hl.ok{background:rgba(147,177,139,.3);outline:1px solid var(--ok)}.hl.bad{background:rgba(200,87,75,.3);outline:1px solid var(--bad)}
+#invGhost{position:fixed;pointer-events:none;z-index:20;opacity:.85;background:rgba(60,64,58,.6);outline:1px solid var(--acc)}
+#invGhost canvas{display:block}
+.dropZone{margin-top:8px;border:1px dashed var(--line2);color:var(--dim);padding:16px;text-align:center;font-size:11px;min-width:200px}
+.eqStat{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:8px;font-size:11px}
+.eqStat span{color:var(--dim)}.eqStat b{font-weight:500}
+.invTip{position:fixed;z-index:21;max-width:260px;background:#101312;border:1px solid var(--line2);padding:8px 10px;pointer-events:none;display:flex;flex-direction:column;gap:3px}
+.invTip b{font:600 14px var(--cond);letter-spacing:.08em}.invTip span{color:var(--acc);font-size:11px}.invTip p{margin:2px 0;color:#b5bdb7;font-size:11px}.invTip i{color:var(--dim);font-size:10px;font-style:normal}
+.invMenu{position:fixed;z-index:22;background:#101312;border:1px solid var(--line2);display:flex;flex-direction:column;min-width:170px}
+.invMenu button{background:none;border:0;color:var(--fg);text-align:left;padding:8px 12px;font:inherit;cursor:pointer}.invMenu button:hover{background:rgba(201,178,123,.15)}
+.medPats{display:flex;gap:4px}.medPats button{background:none;border:1px solid var(--line);color:var(--dim);font:600 13px var(--cond);letter-spacing:.12em;padding:5px 12px;cursor:pointer;text-transform:uppercase}.medPats button.on{border-color:var(--acc);color:var(--fg)}
+.medBody{display:grid;grid-template-columns:minmax(280px,380px) minmax(260px,360px) minmax(300px,1fr);gap:26px;flex:1;min-height:0}
+.medFig{position:relative;height:min(76vh,640px);aspect-ratio:200/380;justify-self:center}
+.medFig svg{width:100%;height:100%;overflow:visible}
+.mz{stroke:rgba(0,0,0,.7);stroke-width:1.2;cursor:pointer;transition:fill .25s}
+.mz:hover{filter:brightness(1.25)}
+.mz.sel{stroke:var(--acc);stroke-width:2.4}
+.mz.drop{stroke:#fff;stroke-width:3}
+.mz.hb{animation:hb .7s infinite alternate}.mz.lb{animation:hb 1.4s infinite alternate}
+@keyframes hb{to{filter:brightness(1.5) saturate(1.4)}}
+#medLbl{position:absolute;inset:0;pointer-events:none}
+.zl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:0 1px 3px #000}
+.zl b{font:600 16px/1 var(--cond)}.zl small{font-size:10px;color:var(--dim)}
+.zl.sel b{color:var(--acc)}
+.ic{font-style:normal;font-size:9px;padding:0 4px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.ic.hb{background:#a5352a;color:#fff}.ic.lb{background:rgba(165,53,42,.55);color:#fff}.ic.fr{background:#8a6a2a;color:#fff}.ic.tq{background:#2a2a2a;color:#ddd}.ic.dd{background:#000;color:#e88}
+.medInfo{display:flex;flex-direction:column;gap:10px}
+.vit{display:flex;flex-direction:column;gap:3px;padding:6px 0;border-bottom:1px solid var(--line)}
+.vit span{color:var(--dim);font-size:10px;letter-spacing:.12em;text-transform:uppercase}.vit b{font:600 20px/1 var(--cond)}.vit b.warn{color:var(--warn)}.vit b.bad{color:#e0857a}.vit em{color:var(--dim);font-size:10px;font-style:normal}
+.vit i{display:block;height:4px;background:rgba(255,255,255,.08)}.vit i u{display:block;height:100%;background:#a5473c}
+#medZone p{margin:2px 0;color:#c8cfc9}
+#medAuto{font-size:13px;letter-spacing:.14em;padding:11px}#medAuto:disabled{opacity:.4;cursor:default}
+.medProg{height:3px;background:rgba(255,255,255,.08)}.medProg u{display:block;height:100%;width:0;background:var(--acc)}
+#medLog p{margin:2px 0;color:var(--dim);font-size:11px}#medLog p:first-child{color:var(--fg)}
+.medItems{display:flex;flex-direction:column;gap:5px;overflow:auto}
+.mi{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--line);background:rgba(255,255,255,.02);cursor:pointer}
+.mi canvas{width:40px;height:40px}
+.mi b{font:600 14px var(--cond);letter-spacing:.06em;display:block}.mi span{display:block;color:var(--dim);font-size:10px;line-height:1.4}.mi em{display:block;font-style:normal;font-size:10px;color:#c8cfc9;margin-top:2px}
+.mi.ok{border-color:rgba(147,177,139,.35)}.mi.ok:hover{background:rgba(147,177,139,.1)}
+.mi.rec{border-color:var(--acc);background:rgba(201,178,123,.1)}
+.mi.none{opacity:.35;cursor:default}
+.mi:not(.ok):not(.none){opacity:.65}
+#medGhost{position:fixed;z-index:20;pointer-events:none}
+
+/* ---------------- táctil ---------------- */
+#touchUI{display:none}
+body.touch.playing #touchUI{display:block}
+#touchUI{position:fixed;inset:0;z-index:5;pointer-events:none;-webkit-user-select:none;user-select:none}
+#touchUI .tz{position:absolute;pointer-events:auto;touch-action:none}
+#tzL{left:0;bottom:0;width:40%;height:68%}
+#tzR{right:150px;bottom:0;width:34%;height:62%}
+#touchUI .stick{position:absolute;display:none;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2px solid rgba(230,235,228,.35);background:rgba(10,12,12,.25)}
+#touchUI .stick i{position:absolute;left:31px;top:31px;width:54px;height:54px;border-radius:50%;background:rgba(230,235,228,.45)}
+#touchUI .stick.hot{border-color:rgba(230,90,70,.8)}#touchUI .stick.hot i{background:rgba(230,90,70,.75)}
+#touchUI .stick.run{border-color:rgba(214,163,65,.8)}
+#touchUI .tb{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;width:58px;height:58px;border:1.5px solid rgba(230,235,228,.35);background:rgba(10,12,12,.42);color:#e7ebe4;font:600 10px var(--cond);letter-spacing:.06em;text-transform:uppercase;padding:0;-webkit-tap-highlight-color:transparent}
+#touchUI .tb.on{background:rgba(201,178,123,.45)}#touchUI .tb.lit{border-color:var(--acc);color:var(--acc)}
+#touchUI .tb.big{width:84px;height:84px;font-size:13px;right:22px;bottom:26px;border-color:rgba(230,90,70,.6);background:rgba(120,30,20,.35)}
+#touchUI [data-act="ads"]{right:118px;bottom:16px}
+#touchUI [data-key="KeyR"]{right:30px;bottom:124px}
+#touchUI [data-toggle="crouch"]{right:30px;bottom:192px}
+#touchUI [data-hold="KeyG"]{right:98px;bottom:150px}
+#touchUI [data-act="weapon"]{right:30px;bottom:260px;width:46px;height:46px}
+#touchUI #tbGL{right:86px;bottom:226px;width:46px;height:46px}
+#touchUI .tb.lean{width:74px;height:38px;border-radius:19px;bottom:auto;top:46%}
+#touchUI [data-hold="KeyQ"]{left:18px}#touchUI [data-hold="KeyE"]{left:100px}
+#touchUI .ttop{position:absolute;right:10px;top:8px;display:flex;gap:6px;pointer-events:none}
+#touchUI .tb.tt{position:static;width:auto;min-width:40px;height:34px;border-radius:17px;padding:0 8px}
+#touchUI .tord{position:absolute;right:10px;top:100px;display:flex;flex-wrap:wrap;gap:6px;max-width:430px;justify-content:flex-end}
+#touchUI .tord .tb{position:static;width:auto;height:38px;border-radius:19px;padding:0 12px}
+#touchUI .tord[hidden]{display:none}
+#rotMsg{display:none}
+@media (orientation:portrait){body.touch #rotMsg{display:flex;position:fixed;inset:0;z-index:40;background:#050606;color:var(--fg);flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:auto}
+ body.touch #rotMsg b{font:700 24px var(--cond);letter-spacing:.2em;text-transform:uppercase}body.touch #rotMsg span{color:var(--dim)}}
+body.touch #orders,body.touch #compass{display:none}
+body.touch #quick{right:10px;top:48px;bottom:auto;pointer-events:auto;z-index:6}
+body.touch #quick .qb{width:46px;height:46px}body.touch #quick .qb canvas{width:46px;height:46px}
+body.touch #prompt{pointer-events:auto;z-index:6;bottom:26px;background:rgba(10,12,12,.65);border:1px solid var(--acc);border-radius:18px;padding:8px 14px;font-size:12px}
+body.touch #prompt:empty{display:none}
+body.touch #status{left:14px;bottom:auto;top:auto;transform:scale(.8);transform-origin:left bottom;bottom:8px;opacity:.9}
+body.touch #weapon{right:auto;left:50%;bottom:auto;top:58px;transform:translateX(-50%) scale(.72);transform-origin:top center;text-align:center}
+body.touch #obj{transform:scale(.8);transform-origin:left top}
+body.touch #squad{transform:scale(.78);transform-origin:left top;top:70px}
+body.touch #radio{transform:scale(.8);transform-origin:left top;top:160px;width:280px}
+body.touch #toast{bottom:auto;top:40%}
+body.touch .ui{padding:10px 12px;touch-action:none;overflow:auto}
+body.touch .uiHint{display:none}
+.tclose{display:none}
+body.touch .tclose{display:inline-block;margin-left:8px;background:rgba(201,178,123,.15);border:1px solid var(--acc);color:var(--fg);font:600 13px var(--cond);letter-spacing:.12em;text-transform:uppercase;padding:8px 14px;border-radius:4px}
+body.touch .uiHead .tclose:first-of-type{margin-left:auto}
+body.touch .medBody{grid-template-columns:minmax(180px,240px) minmax(200px,1fr) minmax(220px,1fr);gap:12px}
+body.touch .medFig{height:min(70vh,520px)}
+@media (max-height:520px){
+ .mWrap{padding:10px 16px 10px}.brand{font-size:26px}.brand small{font-size:10px}#mTabs button{font-size:12px;padding:6px 8px}
+ .mMain{padding:10px 0}.mRoles{grid-template-columns:repeat(6,minmax(150px,1fr));overflow-x:auto}.rc p{min-height:0;font-size:10px}.rc canvas{display:none}
+ .mGrid2{gap:16px}.brief{font-size:11px;line-height:1.5}.mBot .btn{min-width:180px;padding:10px}
+ .invCols{gap:12px}
+}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<canvas id="ov"></canvas>
+
+<div id="obj" class="hud" hidden><div class="k" id="objK">SECTOR BRAVO · 17:40</div><div class="t" id="objT">Neutralizar hostiles</div><div class="s" id="objS"></div></div>
+<div id="compass" class="hud" hidden><canvas id="cmp" width="460" height="40"></canvas></div>
+<div id="status" class="hud" hidden>
+  <svg id="body" viewBox="0 0 66 132" aria-label="Estado físico">
+    <circle id="b_head" cx="33" cy="12" r="10"/>
+    <rect id="b_thorax" x="20" y="25" width="26" height="25" rx="5"/>
+    <rect id="b_stomach" x="21" y="51" width="24" height="17" rx="4"/>
+    <rect id="b_armL" x="7" y="27" width="11" height="42" rx="5"/>
+    <rect id="b_armR" x="48" y="27" width="11" height="42" rx="5"/>
+    <rect id="b_legL" x="20" y="70" width="12" height="58" rx="5"/>
+    <rect id="b_legR" x="34" y="70" width="12" height="58" rx="5"/>
+  </svg>
+  <div class="bars">
+    <div class="tags" id="tags"></div>
+    <div class="bar"><span class="k">Sangre</span><i><u id="blood"></u></i></div>
+    <div class="bar"><span class="k">Resistencia</span><i><u id="stam"></u></i></div>
+    <div class="bar"><span class="k">Placas</span><i><u id="plate"></u></i></div>
+    <div class="k" id="kit">Vendas 4 · Linterna OFF</div>
+  </div>
+</div>
+<div id="weapon" class="hud" hidden>
+  <div class="nm" id="wName">M4A1</div><div class="cal" id="wCal">5.56×45 mm</div>
+  <div class="ammo"><div class="mags" id="mags"></div><div class="rnd" id="rnd">30</div></div>
+  <div class="heat"><span class="k">Cañón</span><i><u id="wHeat"></u></i><b id="wState"></b></div>
+  <div class="mode"><span id="wStance">De pie</span><span>Modo <b id="wMode">AUTO</b></span></div>
+</div>
+<div id="prompt" class="hud" hidden></div>
+<div id="quick" class="hud" hidden></div>
+<div id="toast" class="hud"></div>
+<div id="fps" class="hud" hidden></div>
+<div id="squad" class="hud" hidden><div class="hd"><span class="k">Equipo Halcón</span><span class="roe" id="roe">Fuego libre</span></div><div id="sqRows"></div></div>
+<div id="radio" class="hud" hidden></div>
+<div id="orders" class="hud" hidden><span><b>Z</b>Seguir</span><span><b>X</b>Mantener</span><span><b>Y</b>Mover</span><span><b>N</b>Suprimir</span><span><b>B</b>Reagrupar</span><span><b>T</b>Fuego</span><span class="sep"></span><span><b>Tab</b>Inventario</span><span><b>H</b>Médico</span><span><b>G</b>Granada</span></div>
+<div id="mapov" hidden><canvas id="map"></canvas></div>
+
+<section id="scrStart" class="screen menu">
+  <canvas id="hero"></canvas>
+  <div class="mWrap">
+    <header class="mTop">
+      <div class="brand">POLVO ROJO<small>Infantería táctica · Sector Bravo · v0.8</small></div>
+      <nav id="mTabs"><button data-t="op">Operación</button><button data-t="role">Tu rol</button><button data-t="team">Equipo Halcón</button><button data-t="mp">Multijugador</button><button data-t="set">Ajustes</button><button data-t="keys">Controles</button></nav>
+    </header>
+    <main class="mMain">
+      <div class="mPane" data-t="op">
+        <div class="mGrid2">
+          <div class="brief">
+            <h4>Situación</h4>Una milicia armada controla el sector Bravo: viviendas con patio, la calle del mercado, la fila de tiendas, la zona industrial y la gasolinera. Varias PKM en trípode y una DShK de 12,7 mm defienden sus posiciones; al sur, el cauce seco del wadi separa el barrio del depósito de combustible.
+            <h4>Misión</h4>Entra por el extremo este de la avenida al mando del equipo Halcón y neutraliza a todos los hostiles del sector. Sin reabastecimiento: lo que lleves encima y lo que quites a los muertos.
+            <h4>Inteligencia</h4>Los hostiles solo saben lo que ven y oyen. Se organizan en células con un jefe que pide refuerzos por radio, emboscan, disparan a ciegas, lanzan granadas y rescatan a sus heridos. El ladrillo y el bloque paran casi todo; la chapa, la madera y las puertas no.
+          </div>
+          <div class="opts">
+            <div><div class="k mL">Hora de la operación</div><div class="seg" id="optTime"><button data-v="dusk" class="on">Atardecer 17:40</button><button data-v="night">Noche 02:10</button></div></div>
+            <div class="k mL">Despliegue</div><div id="mSum" class="mSum"></div>
+            <p class="mNote">Elige tu rol en la pestaña siguiente. El resto del equipo se completa con los roles que faltan y puedes cambiarlos en «Equipo Halcón».</p>
+          </div>
+        </div>
+      </div>
+      <div class="mPane" data-t="role" hidden>
+        <div id="mRoles" class="mRoles"></div>
+        <div class="k mL" style="margin-top:14px">Equipo del rol · lo verás igual en el inventario (Tab)</div>
+        <div id="mLoad" class="mLoad"></div>
+      </div>
+      <div class="mPane" data-t="team" hidden><div id="mTeam" class="mTeam"></div><p class="mNote">El médico trata un 40 % más rápido y atiende al herido más grave; el granadero usa el M203 contra posiciones tras cobertura; el ametrallador suprime con ráfagas largas.</p></div>
+      <div class="mPane" data-t="mp" hidden>
+        <div class="mGrid2">
+          <div class="opts">
+            <div><div class="k mL">Tu nombre</div><input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false"></div>
+            <div id="mpIdle" class="opts" style="gap:14px">
+              <div class="mpBtns"><button class="btn ghost" id="mpHost">Crear partida</button></div>
+              <div><div class="k mL">Unirse con un código</div><div class="mpBtns"><input id="mpCode" class="inp code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false"><button class="btn ghost" id="mpJoin">Unirse</button></div></div>
+            </div>
+            <div id="mpRoom" hidden>
+              <div class="k mL">Código de la partida</div>
+              <div class="mpBtns"><div id="mpCodeShow" class="mpCode"></div><button class="btn ghost" id="mpCopy">Copiar</button></div>
+              <div id="mpList" class="mpList"></div>
+              <div class="mpBtns"><button class="btn ghost" id="mpLeave">Salir de la sala</button></div>
+            </div>
+            <div id="mpMsg" class="mNote"></div>
+          </div>
+          <div class="brief">
+            <h4>Cooperativo · 2 a 4 jugadores</h4>Uno crea la partida y comparte el código de cinco letras; los demás lo escriben y pulsan «Unirse». Cada jugador elige su rol en «Tu rol». El anfitrión elige la hora de la operación y pulsa «Desplegar».
+            <h4>Equipo</h4>Los puestos que no ocupan jugadores los cubre la IA de Halcón, que obedece las órdenes de cualquiera y sigue a quien le dio la última. Marcas, órdenes y voces por radio son comunes. Podéis curaros entre vosotros desde el menú médico (H) estando al lado.
+            <h4>Conexión</h4>Hace falta internet. Los datos van directos entre jugadores (o por un servidor de apoyo si la red lo impide). El anfitrión simula la milicia: si se va, termina la partida. La pausa no detiene el mundo. El botín de cuerpos y suelo es individual.
+          </div>
+        </div>
+      </div>
+      <div class="mPane" data-t="set" hidden>
+        <div class="opts" style="max-width:520px">
+          <div><div class="k mL">Calidad gráfica</div><div class="seg" id="optQ"><button data-v="baja">Baja</button><button data-v="media">Media</button><button data-v="alta" class="on">Alta</button><button data-v="ultra">Ultra</button></div></div>
+          <label class="k chk"><input type="checkbox" id="optFs" checked> Pantalla completa · Ctrl+W no cierra la pestaña (mantén Esc para salir)</label>
+          <div><div class="k mL">Voces sintéticas · dos lenguas inventadas</div><div class="seg" id="vTest"><button data-l="qaliri">Escuchar a la milicia</button><button data-l="varan">Escuchar al equipo Halcón</button></div><div class="mNote" id="vTestTxt">La milicia habla «qaliri» (guturales, vocales largas, r vibrante); el equipo, «varan» por radio. Cada situación tiene sus frases.</div></div>
+        </div>
+      </div>
+      <div class="mPane" data-t="keys" hidden>
+        <div class="keys cols">
+          <b>WASD</b><span>Mover · Shift correr · Ctrl/C agacharse</span>
+          <b>Ratón</b><span>Apuntar · clic izq. disparar · clic der. mira (con visor, ve más lejos)</span>
+          <b>R</b><span>Recargar (también el M203 en su modo) · desencasquillar · mantener R en ametralladora: cambiar el cañón caliente</span>
+          <b>1 · 2</b><span>Arma principal · pistola</span>
+          <b>3 · V</b><span>M203: la mano pasa al lanzagranadas bajo el cañón (3 alterna; V recorre SEMI → AUTO → M203). Muestra arco, alcance y si llega armada</span>
+          <b>G</b><span>Granada: mantener para apuntar, soltar para lanzar</span>
+          <b>Tab · I</b><span>Inventario (registra cuerpos y el suelo cercano)</span>
+          <b>H</b><span>Menú médico (tú o un compañero al lado)</span>
+          <b>Q · E</b><span>Asomarse a la izquierda / derecha (mantener)</span>
+          <b>F</b><span>Abrir/cerrar · mantener: patada · usar arma fija</span>
+          <b>4 · 5 · 6 · 7</b><span>Atajos rápidos (se asignan en el inventario)</span>
+          <b>Clic central</b><span>Marcar enemigo o posición para el equipo</span>
+          <b>L · M · Esc</b><span>Linterna · mapa · pausa · rueda: zoom</span>
+          <b>Z X Y N B T</b><span>Órdenes: seguir · mantener · moverse al cursor · suprimir (la marca o el cursor) · reagrupar · fuego libre/alto</span>
+        </div>
+      </div>
+    </main>
+    <footer class="mBot">
+      <div class="mProg"><div class="progress"><u id="prog"></u></div><div id="loadTxt"></div></div>
+      <button class="btn" id="go">Desplegar</button>
+    </footer>
+  </div>
+</section>
+<section id="scrPause" class="screen" hidden>
+  <div class="card" style="grid-template-columns:1fr 1fr;width:min(760px,calc(100vw - 32px))">
+    <div><div class="brand" style="font-size:34px">PAUSA</div><div class="brief" id="pauseInfo"></div>
+      <div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap"><button class="btn" id="resume">Reanudar</button><button class="btn ghost" id="restart">Reiniciar</button></div></div>
+    <div class="opts">
+      <div class="row"><span class="k">Volumen general</span><input type="range" id="vMaster" min="0" max="1" step="0.01"></div>
+      <div class="row"><span class="k">Efectos</span><input type="range" id="vSfx" min="0" max="1" step="0.01"></div>
+      <div class="row"><span class="k">Ambiente</span><input type="range" id="vAmb" min="0" max="1" step="0.01"></div>
+      <div><div class="k" style="margin-bottom:6px">Calidad gráfica</div><div class="seg" id="optQ2"><button data-v="baja">Baja</button><button data-v="media">Media</button><button data-v="alta">Alta</button><button data-v="ultra">Ultra</button></div></div>
+      <div class="row"><span class="k">Mostrar FPS</span><input type="checkbox" id="optFps"></div>
+    </div>
+  </div>
+</section>
+<section id="scrEnd" class="screen" hidden>
+  <div class="card" style="grid-template-columns:1fr;width:min(560px,calc(100vw - 32px))">
+    <div><div class="brand" id="endT" style="font-size:36px">MISIÓN CUMPLIDA</div><div class="brief" id="endS"></div>
+      <div class="stats" id="endStats"></div>
+      <div style="display:flex;gap:10px;margin-top:26px"><button class="btn" id="again">Repetir</button></div></div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

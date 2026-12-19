@@ -1,0 +1,172 @@
+// Efectos: partículas iluminadas (humo, polvo, astillas, sangre, casquillos), emisivas
+// (fogonazos, chispas, llamas), luces dinámicas efímeras y calcos permanentes en el suelo.
+import { RNG, rnd, clamp, lerp, TAU } from '../core/util.js';
+import { SMP } from '../world/materials.js';
+const PX = window.PIXI;
+
+function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); fn(x, w, h); return PX.Texture.from(c); }
+function puffTex(seed) { const r = new RNG(seed); return canvasTex(128, 128, (x) => { for (let i = 0; i < 26; i++) { const cx = 64 + r.gauss() * 16, cy = 64 + r.gauss() * 16, rr = r.range(14, 34); const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } }); }
+const radial = (stops) => canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 31); stops.forEach((s) => g.addColorStop(s[0], s[1])); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+
+export class FX {
+  constructor(game) {
+    this.g = game; const R = game.renderer; this.R = R;
+    this.T = {
+      puff: [puffTex(1), puffTex(2), puffTex(3)],
+      soft: radial([[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,0.5)'], [1, 'rgba(255,255,255,0)']]),
+      spark: canvasTex(32, 8, (x) => { const g = x.createLinearGradient(0, 0, 32, 0); g.addColorStop(0, 'rgba(255,200,120,0)'); g.addColorStop(0.7, 'rgba(255,230,170,0.9)'); g.addColorStop(1, 'rgba(255,255,230,1)'); x.fillStyle = g; x.fillRect(0, 2, 32, 4); }),
+      chip: canvasTex(16, 16, (x) => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(2, 5); x.lineTo(9, 1); x.lineTo(15, 7); x.lineTo(11, 15); x.lineTo(3, 12); x.closePath(); x.fill(); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(8, 8, 7, 7); }),
+      shard: canvasTex(16, 16, (x) => { x.fillStyle = 'rgba(220,240,245,0.85)'; x.beginPath(); x.moveTo(1, 14); x.lineTo(8, 1); x.lineTo(15, 12); x.closePath(); x.fill(); x.strokeStyle = 'rgba(255,255,255,0.9)'; x.stroke(); }),
+      drop: radial([[0, 'rgba(255,255,255,1)'], [0.6, 'rgba(255,255,255,0.9)'], [1, 'rgba(255,255,255,0)']]),
+      casing: canvasTex(24, 8, (x) => { const g = x.createLinearGradient(0, 0, 0, 8); g.addColorStop(0, '#f8dc8a'); g.addColorStop(0.5, '#c8963a'); g.addColorStop(1, '#6a4a18'); x.fillStyle = g; x.fillRect(0, 1, 22, 6); x.fillStyle = '#5a3a10'; x.fillRect(0, 1, 3, 6); }),
+      steelcase: canvasTex(24, 8, (x) => { const g = x.createLinearGradient(0, 0, 0, 8); g.addColorStop(0, '#b8b088'); g.addColorStop(0.5, '#6e6a50'); g.addColorStop(1, '#3a3826'); x.fillStyle = g; x.fillRect(0, 1, 22, 6); }),
+      mag: canvasTex(48, 18, (x) => { x.fillStyle = '#1a1b1d'; x.fillRect(0, 2, 46, 14); x.fillStyle = '#2e3033'; x.fillRect(2, 4, 42, 4); }),
+      flash: [0, 1, 2].map((s) => canvasTex(128, 64, (x) => { const r = new RNG(s + 9); x.translate(10, 32); for (let k = 0; k < 7; k++) { const a = r.range(-0.55, 0.55), L = r.range(40, 112); const g = x.createLinearGradient(0, 0, Math.cos(a) * L, Math.sin(a) * L); g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(0.35, 'rgba(255,190,90,0.85)'); g.addColorStop(1, 'rgba(255,120,30,0)'); x.strokeStyle = g; x.lineWidth = r.range(5, 12); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a) * L, Math.sin(a) * L); x.stroke(); } const g2 = x.createRadialGradient(8, 0, 0, 8, 0, 26); g2.addColorStop(0, 'rgba(255,255,240,1)'); g2.addColorStop(1, 'rgba(255,200,100,0)'); x.fillStyle = g2; x.fillRect(-20, -32, 80, 64); })),
+      flame: canvasTex(64, 96, (x) => { const g = x.createRadialGradient(32, 64, 2, 32, 56, 40); g.addColorStop(0, 'rgba(255,250,210,1)'); g.addColorStop(0.3, 'rgba(255,190,70,0.9)'); g.addColorStop(0.7, 'rgba(230,80,20,0.5)'); g.addColorStop(1, 'rgba(120,20,0,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(32, 4); x.bezierCurveTo(58, 40, 60, 80, 32, 94); x.bezierCurveTo(4, 80, 6, 40, 32, 4); x.fill(); }),
+      foot: canvasTex(24, 48, (x) => { x.fillStyle = 'rgba(255,255,255,1)'; x.beginPath(); x.ellipse(12, 14, 8, 12, 0, 0, TAU); x.fill(); x.beginPath(); x.ellipse(12, 38, 6.5, 8, 0, 0, TAU); x.fill(); x.fillStyle = 'rgba(0,0,0,1)'; x.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 6; k++) x.fillRect(4, 6 + k * 3.6, 16, 1.4); x.fillRect(5, 33, 14, 1.4); x.fillRect(5, 37, 14, 1.4); }),
+      spall: canvasTex(64, 64, (x) => { x.fillStyle = '#fff'; x.beginPath(); for (let k = 0; k < 22; k++) { const a = (k / 22) * Math.PI * 2, r = (k % 2 ? 0.55 : 1) * (18 + Math.random() * 13); x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } x.closePath(); x.globalAlpha = 0.85; x.fill(); x.globalAlpha = 1; x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1.5; for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28; x.beginPath(); x.moveTo(32, 32); x.lineTo(32 + Math.cos(a) * 28, 32 + Math.sin(a) * 28); x.stroke(); } }),
+      hole: radial([[0, 'rgba(10,8,6,1)'], [0.3, 'rgba(22,18,14,0.95)'], [0.45, 'rgba(60,52,44,0.6)'], [0.6, 'rgba(0,0,0,0.15)'], [1, 'rgba(0,0,0,0)']]),
+      splat: canvasTex(128, 128, (x) => { const r = new RNG(77); x.fillStyle = '#fff'; for (let k = 0; k < 40; k++) { const a = r.next() * TAU, d = Math.abs(r.gauss()) * 30, s = r.range(3, 12) * (1 - d / 70); x.beginPath(); x.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, Math.max(1, s), 0, TAU); x.fill(); } }),
+      pool: canvasTex(128, 128, (x) => { const r = new RNG(31); x.fillStyle = '#fff'; x.beginPath(); for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU, d = 44 + r.range(-10, 14); k ? x.lineTo(64 + Math.cos(a) * d, 64 + Math.sin(a) * d) : x.moveTo(64 + Math.cos(a) * d, 64 + Math.sin(a) * d); } x.fill(); const g = x.createRadialGradient(54, 54, 0, 64, 64, 60); g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.globalCompositeOperation = 'source-atop'; x.fillStyle = g; x.fillRect(0, 0, 128, 128); }),
+      scorch: radial([[0, 'rgba(10,8,6,0.9)'], [0.6, 'rgba(20,16,12,0.5)'], [1, 'rgba(20,16,12,0)']]),
+    };
+    this.pool = []; this.live = [];
+    this.lights = []; this.decalQ = []; this.dyn = []; this.emitters = []; this.drops = [];
+    this.decalStage = new PX.Container();
+  }
+  // ---------------------------------------------------------- partículas
+  spawn(layer, tex, o) {
+    let p = this.pool.pop(); if (!p) { p = { sp: new PX.Sprite() }; p.sp.anchor.set(0.5); }
+    p.sp.texture = tex; p.sp.tint = o.tint ?? 0xffffff; p.sp.blendMode = o.add ? PX.BLEND_MODES.ADD : PX.BLEND_MODES.NORMAL; p.sp.visible = true;
+    Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0 });
+    (layer === 'fx' ? this.R.fxPart : layer === 'high' ? this.R.highPart : this.R.lowPart).addChild(p.sp);
+    this._apply(p); this.live.push(p); if (this.live.length > 900) this.kill(0); return p;
+  }
+  // transforma el sprite a partir del estado de la partícula (también al nacer: si no, el primer fotograma
+  // se dibujaría con la escala por defecto = 1 px de textura por metro)
+  _apply(p) {
+    const t = 1 - p.life / p.max, s = lerp(p.s0, p.s1, t) * (1 + p.z * 0.05), sp = p.sp, tw = sp.texture.width;
+    sp.position.set(p.x, p.y); sp.rotation = p.stretch ? Math.atan2(p.vy, p.vx) : p.rot;
+    if (p.stretch) { const v = Math.hypot(p.vx, p.vy); sp.scale.set(Math.max(s, v * p.stretch) / tw, (s / sp.texture.height) * 2); }
+    else sp.scale.set((s / tw) * p.sx, (s / tw) * p.sy);
+    sp.alpha = lerp(p.a0, p.a1, t);
+  }
+  kill(i) { const p = this.live[i]; p.sp.parent && p.sp.parent.removeChild(p.sp); this.live[i] = this.live[this.live.length - 1]; this.live.pop(); this.pool.push(p); }
+  update(dt, time) {
+    const wind = this.g.wind || [0.6, 0.15];
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const p = this.live[i]; p.life -= dt; if (p.life <= 0) { this.kill(i); continue; }
+      const k = Math.pow(p.drag, dt); p.vx *= k; p.vy *= k;
+      p.vx += wind[0] * p.wind * dt; p.vy += wind[1] * p.wind * dt; p.vz += (p.rise - p.grav) * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt;
+      if (p.grav && p.z <= 0) { p.z = 0; if (p.bounce > 0 && Math.abs(p.vz) > 0.6) { p.vz = -p.vz * p.bounce; p.vx *= 0.55; p.vy *= 0.55; p.vr *= 0.6; if (p.land) p.land(p, false); } else { if (p.land) p.land(p, true); this.kill(i); continue; } }
+      this._apply(p);
+    }
+    for (let i = this.lights.length - 1; i >= 0; i--) { const L = this.lights[i]; L.life -= dt; L.mul = clamp(L.life / L.max, 0, 1); if (L.life <= 0) this.lights.splice(i, 1); }
+    for (let i = this.dyn.length - 1; i >= 0; i--) { const d = this.dyn[i]; if (d.update(dt)) { this.dyn.splice(i, 1); } }
+    for (const e of this.emitters) e.update(dt, time);
+    this.flushDecals();
+  }
+  light(x, y, z, r, color, int, life, prio = 2) { this.lights.push({ x, y, z, r, color, int, life, max: life, prio, mul: 1 }); }
+  // ---------------------------------------------------------- calcos
+  decal(tex, x, y, size, rot, tint, alpha, sx = 1, blend) { this.decalQ.push({ tex, x, y, size, rot, tint, alpha, sx, blend }); }
+  flushDecals() {
+    if (!this.decalQ.length) return; const st = this.decalStage; st.removeChildren();
+    for (const d of this.decalQ) { const s = new PX.Sprite(d.tex); s.anchor.set(0.5); s.position.set(d.x, d.y); s.rotation = d.rot; s.tint = d.tint; s.alpha = d.alpha; const k = d.size / d.tex.width; s.scale.set(k * d.sx, k); if (d.blend) s.blendMode = d.blend; st.addChild(s); }
+    this.R.stampDecal(st); for (const c of st.children) c.destroy(); st.removeChildren(); this.decalQ.length = 0;
+  }
+  // ---------------------------------------------------------- disparos
+  muzzle(x, y, ang, kind) {
+    const tex = this.T.flash[(Math.random() * 3) | 0], L = kind === 'pkm' ? 1.0 : kind === 'g19' ? 0.45 : 0.8;
+    const p = this.spawn('fx', tex, { x: x + Math.cos(ang) * L * 0.42, y: y + Math.sin(ang) * L * 0.42, s0: L, s1: L * 1.1, a0: 1, a1: 0.4, life: 0.045, rot: ang }); p.sy = 0.6; this._apply(p);
+    this.spawn('fx', this.T.soft, { x, y, s0: 0.5, s1: 0.8, a0: 0.8, a1: 0, life: 0.05, tint: 0xffc070 });
+    const nt = this.g.night; this.light(x, y, 1.35, (kind === 'g19' ? 5 : 7) * (nt ? 1.4 : 1), [1.0, 0.72, 0.38], (kind === 'g19' ? 1.6 : 2.2) * (nt ? 2.6 : 1), 0.05, 5);
+    for (let k = 0; k < 2; k++) this.spawn('low', this.T.puff[k % 3], { x: x + Math.cos(ang) * 0.4, y: y + Math.sin(ang) * 0.4, vx: Math.cos(ang) * rnd(0.6, 2.2) + rnd(-0.3, 0.3), vy: Math.sin(ang) * rnd(0.6, 2.2) + rnd(-0.3, 0.3), s0: 0.25, s1: rnd(0.9, 1.5), a0: 0.22, a1: 0, life: rnd(0.8, 1.6), drag: 0.25, tint: 0xd8d4cc, wind: 1.2, vr: rnd(-1, 1) });
+  }
+  casing(x, y, ang, steel, onLand) {
+    const a = ang + Math.PI / 2 + rnd(-0.35, 0.25), sp = rnd(2.2, 3.6);
+    this.spawn('low', steel ? this.T.steelcase : this.T.casing, { x: x + Math.cos(ang) * 0.12, y: y + Math.sin(ang) * 0.12, z: 1.25, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rnd(1.2, 2.4), grav: 9.8, bounce: 0.35, s0: 0.026, s1: 0.026, life: 3, vr: rnd(-30, 30), drag: 0.6,
+      land: (p, final) => { if (onLand) onLand(p.x, p.y, final); if (final) this.decal(steel ? this.T.steelcase : this.T.casing, p.x, p.y, 0.026, p.rot, 0xffffff, 0.95); } });
+  }
+  magDrop(x, y, ang) { this.spawn('low', this.T.mag, { x, y, z: 1.0, vx: Math.cos(ang) * 0.6 + rnd(-0.3, 0.3), vy: Math.sin(ang) * 0.6 + rnd(-0.3, 0.3), vz: 0.2, grav: 9.8, bounce: 0.2, s0: 0.2, life: 3, vr: rnd(-6, 6), drag: 0.4, land: (p, f) => { if (f) { this.decal(this.T.mag, p.x, p.y, 0.2, p.rot, 0xffffff, 1); this.g.audio?.oneShot('magdrop', p.x, p.y, 0.8); } } }); }
+  smokeTrail(x, y) { this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, s0: 0.15, s1: 0.6, a0: 0.12, a1: 0, life: 1.2, drag: 0.3, tint: 0xcfcac2, wind: 1 }); }
+  // ---------------------------------------------------------- impactos
+  impact(x, y, z, style, chip, nx, ny, rico) {
+    const col = chip || 0xb0a890, back = Math.atan2(ny, nx), hasN = nx || ny;
+    // nube de polvo: un núcleo más oscuro (el polvo denso se sombrea a sí mismo) y el velo claro encima,
+    // para que se lea también sobre superficies del mismo color
+    const puff = (n, size, a, life, tint, sp = 2.2) => { const dk = darken(tint, 0.42);
+      for (let k = 0; k < n; k++) { const vx = nx * rnd(0.5, sp) + rnd(-0.6, 0.6), vy = ny * rnd(0.5, sp) + rnd(-0.6, 0.6), L = life * rnd(0.7, 1.25);
+        if (k < Math.ceil(n / 2)) this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + rnd(-0.03, 0.03), y: y + rnd(-0.03, 0.03), z, vx: vx * 0.8, vy: vy * 0.8, s0: size * 0.3, s1: size * rnd(0.7, 1.1), a0: a * 0.7, a1: 0, life: L * 0.7, drag: 0.15, tint: dk, wind: 0.8, vr: rnd(-1.5, 1.5) });
+        this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + rnd(-0.03, 0.03), y: y + rnd(-0.03, 0.03), z, vx, vy, s0: size * 0.3, s1: size * rnd(0.9, 1.5), a0: a, a1: 0, life: L, drag: 0.15, tint, wind: 0.8, vr: rnd(-1.5, 1.5) }); } };
+    const darken = (c, k) => (((((c >> 16) & 255) * (1 - k)) << 16) | ((((c >> 8) & 255) * (1 - k)) << 8) | ((c & 255) * (1 - k))) >>> 0;
+    const bits = (n, tex, tint, sp, size, life = 0.8, cone = 1.1) => { for (let k = 0; k < n; k++) { const a = (hasN ? back : rnd(0, TAU)) + rnd(-cone, cone), v = rnd(sp * 0.3, sp); this.spawn('low', tex, { x, y, z: Math.max(0.05, z), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(0.5, 3), grav: 9.8, bounce: 0.25, s0: size * rnd(0.5, 1.3), life: life + 1.5, vr: rnd(-20, 20), tint, drag: 0.5, land: tex === this.T.chip && k % 2 === 0 ? (p, f) => { if (f) this.decal(this.T.chip, p.x, p.y, p.s0 * 1.6, p.rot, tint, 0.85); } : null }); } };
+    // chorro de polvo fino que sale despedido en cono (lo que más se ve desde arriba)
+    const spray = (n, tint, sp, size, a0 = 0.9) => { for (let k = 0; k < n; k++) { const a = (hasN ? back : rnd(0, TAU)) + rnd(-0.75, 0.75), v = rnd(sp * 0.35, sp); this.spawn('low', this.T.drop, { x, y, z: Math.max(0.05, z), vx: Math.cos(a) * v, vy: Math.sin(a) * v, s0: size, s1: size * 0.4, a0, a1: 0, life: rnd(0.12, 0.3), stretch: 0.012, drag: 0.02, tint }); } };
+    // destello de polvo en el punto de impacto
+    const flash = (tint, size, a = 0.85) => { this.spawn('low', this.T.soft, { x, y, z, s0: size * 0.5, s1: size * 1.5, a0: 0.45, a1: 0, life: 0.5, tint: darken(tint, 0.6), drag: 1 }); this.spawn('low', this.T.soft, { x, y, z, s0: size * 0.3, s1: size, a0: a, a1: 0, life: 0.3, tint, drag: 1 }); };
+    const sparks = (n) => { for (let k = 0; k < n; k++) { const a = back + rnd(-1.0, 1.0), v = rnd(4, 14); this.spawn('fx', this.T.spark, { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s0: 0.03, life: rnd(0.06, 0.25), stretch: 0.02, a0: 1, a1: 0, drag: 0.05 }); } this.light(x, y, Math.max(0.3, z), 3, [1, 0.8, 0.5], 2, 0.05, 1); };
+    const lighten = (c, k) => { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, f = (v) => Math.min(255, Math.round(v + (255 - v) * k)); return (f(r) << 16) | (f(g) << 8) | f(b); };
+    switch (style) {
+      case 'metal': sparks(rico ? 12 : 7); puff(1, 0.35, 0.18, 0.6, 0x6a6a66); break;
+      case 'wood': flash(0xc8a878, 0.35, 0.5); bits(9, this.T.chip, 0x9a7044, 3.2, 0.06); spray(6, 0xb89068, 5, 0.04); puff(1, 0.45, 0.25, 0.9, 0xa08a6a); break;
+      case 'glass': bits(10, this.T.shard, 0xd8eef2, 3, 0.05, 1.2); break;
+      case 'fabric': puff(2, 0.35, 0.3, 0.9, 0xc8c0b0); break;
+      case 'foliage': bits(7, this.T.chip, 0x6a7a3a, 1.5, 0.05, 1.4); break;
+      case 'sand': flash(0xd8c49a, 0.55, 0.7); puff(4, 0.8, 0.5, 1.6, 0xc8b08a); bits(14, this.T.drop, 0xb89c74, 3.5, 0.035, 0.7); spray(12, 0xd0b88c, 6, 0.05); break;
+      case 'dirt': flash(0xb8a080, 0.5, 0.6); puff(4, 0.7, 0.48, 1.4, 0xa08a6a); bits(10, this.T.chip, 0x7a6a50, 3, 0.035, 0.6); spray(10, 0x9a8466, 5.5, 0.045); break;
+      case 'paper': puff(1, 0.3, 0.2, 0.6, 0xd8d0c0); bits(5, this.T.chip, 0xc8b890, 2, 0.04, 1.2); break;
+      case 'rubber': puff(1, 0.25, 0.25, 0.5, 0x333333); break;
+      case 'plastic': bits(4, this.T.chip, col, 2, 0.03); break;
+      case 'plaster': // yeso y enlucido: nube blanca muy visible
+        flash(0xf2eee4, 0.55, 0.9); puff(4, 0.75, 0.6, 1.8, lighten(col, 0.45)); spray(14, 0xf4f0e6, 7, 0.05); bits(8, this.T.chip, lighten(col, 0.2), 4, 0.045); if (rico) sparks(4); break;
+      case 'brick': flash(0xd89070, 0.45, 0.75); puff(3, 0.65, 0.55, 1.5, lighten(col, 0.25)); spray(12, lighten(col, 0.3), 6.5, 0.05); bits(11, this.T.chip, col, 4.5, 0.05); if (rico) sparks(5); break;
+      case 'adobe': // arenisca y adobe: polvo ocre que tarda en asentarse
+        flash(0xe0c89c, 0.6, 0.85); puff(5, 0.85, 0.6, 2.2, lighten(col, 0.3)); spray(14, lighten(col, 0.35), 6.5, 0.05); bits(10, this.T.chip, col, 4, 0.045); break;
+      case 'concrete': default: // hormigón y bloque: fogonazo de polvo gris claro, esquirlas y, a veces, chispa
+        flash(lighten(col, 0.55), 0.5, 0.9); puff(4, 0.7, 0.55, 1.6, lighten(col, 0.35)); spray(14, lighten(col, 0.5), 7.5, 0.05); bits(12, this.T.chip, col, 4.5, 0.05); if (rico || Math.random() < 0.2) sparks(rico ? 6 : 3); break;
+    }
+  }
+  // agujero de bala: cráter oscuro con el desconchado de material fresco alrededor (algo exagerado de tamaño
+  // para que se lea a la resolución del mapa de calcos, ~24 px/m)
+  holeDecal(x, y, style, dx = 0, dy = 0, chip = 0xb0a890) {
+    const px = x + dx * 0.035, py = y + dy * 0.035, r = rnd(TAU);
+    if (style === 'sand' || style === 'dirt') { this.decal(this.T.soft, px, py, 0.22, 0, 0x5a4a34, 0.35); this.decal(this.T.hole, px, py, 0.09, r, 0x806a50, 0.6); return; }
+    if (style === 'glass' || style === 'foliage' || style === 'fabric') return;
+    if (style === 'metal') { this.decal(this.T.hole, px, py, 0.11, r, 0x9a9a96, 0.95); return; }
+    const lt = (c, k) => { const R = (c >> 16) & 255, G = (c >> 8) & 255, B = c & 255, f = (v) => Math.min(255, Math.round(v + (255 - v) * k)); return (f(R) << 16) | (f(G) << 8) | f(B); };
+    this.decal(this.T.spall, px, py, rnd(0.2, 0.3), r, lt(chip, style === 'wood' ? 0.15 : 0.4), style === 'wood' ? 0.55 : 0.8);
+    // polvo y cascotes al pie del muro (se ven aunque el muro quede bajo el tejado)
+    if (dx || dy) this.decal(this.T.spall, x - dx * 0.14 + rnd(-0.05, 0.05), y - dy * 0.14 + rnd(-0.05, 0.05), rnd(0.22, 0.34), rnd(TAU), lt(chip, 0.25), 0.45);
+    this.decal(this.T.hole, px, py, rnd(0.11, 0.14), r, 0xffffff, 0.95);
+  }
+  blood(x, y, dx, dy, amount = 1) {
+    for (let k = 0; k < 10 * amount; k++) { const a = Math.atan2(dy, dx) + rnd(-0.5, 0.5), v = rnd(1, 4.5); this.spawn('low', this.T.drop, { x, y, z: 1.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(-0.5, 1.5), grav: 9.8, s0: rnd(0.025, 0.05), life: 1, tint: 0x7a0a0a, land: (p, f) => { if (f) this.decal(this.T.drop, p.x, p.y, rnd(0.03, 0.07), 0, 0x5a0606, 0.9); } }); }
+    this.spawn('low', this.T.puff[0], { x, y, z: 1.2, vx: dx * 1.2, vy: dy * 1.2, s0: 0.15, s1: 0.5, a0: 0.4, a1: 0, life: 0.35, tint: 0x8a1010, drag: 0.2 });
+    const d = rnd(0.4, 1.3); this.decal(this.T.splat, x + dx * d, y + dy * d, rnd(0.4, 0.8) * amount, Math.atan2(dy, dx), 0x5a0808, 0.75, 1.6);
+  }
+  bloodPool(x, y, size = 1.1) {
+    const sp = new PX.Sprite(this.T.pool); sp.anchor.set(0.5); sp.position.set(x, y); sp.tint = 0x4a0606; sp.alpha = 0.88; sp.rotation = rnd(TAU); sp.scale.set(0.0006, 0.0005); this.R.lowProps.addChild(sp);
+    let t = 0; const T = 14; this.dyn.push({ update: (dt) => { t += dt; const s = size * Math.min(1, Math.sqrt(t / T)) / 128 + 0.0005; sp.scale.set(s * 1.2, s); if (t >= T) { this.decal(this.T.pool, x, y, size, sp.rotation, 0x4a0606, 0.88, 1.2); sp.destroy(); return true; } return false; } });
+    this.pools = this.pools || []; this.pools.push({ x, y, r: size * 0.5 });
+  }
+  footprint(x, y, ang, side, bloody) {
+    const ox = Math.cos(ang + Math.PI / 2) * 0.1 * side, oy = Math.sin(ang + Math.PI / 2) * 0.1 * side;
+    this.decal(this.T.foot, x + ox, y + oy, 0.13, ang + Math.PI / 2, bloody ? 0x4a0808 : 0x4a3a26, bloody ? 0.45 * bloody : 0.16);
+  }
+  glassBreak(x0, y0, x1, y1) {
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(x1 - x0, y1 - y0);
+    for (let k = 0; k < 26; k++) { const a = rnd(TAU), v = rnd(0.5, 3.5); this.spawn('low', this.T.shard, { x: cx + rnd(-w / 2, w / 2) * (x1 - x0 > y1 - y0 ? 1 : 0.1), y: cy + rnd(-w / 2, w / 2) * (x1 - x0 > y1 - y0 ? 0.1 : 1), z: rnd(1.0, 2.0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(0, 1), grav: 9.8, bounce: 0.15, s0: rnd(0.03, 0.08), life: 2, vr: rnd(-15, 15), tint: 0xd8eef2, land: (p, f) => { if (f) this.decal(this.T.shard, p.x, p.y, rnd(0.03, 0.07), p.rot, 0xd8eef2, 0.8); } }); }
+  }
+  dustStep(x, y, tint) { this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, s0: 0.15, s1: 0.5, a0: 0.18, a1: 0, life: 0.9, drag: 0.4, tint, wind: 0.8 }); }
+  // ---------------------------------------------------------- fuego persistente
+  fire(x, y, scale = 1) {
+    let acc = 0, accS = 0;
+    this.emitters.push({ update: (dt, t) => {
+      acc += dt * 26 * scale; accS += dt * 5 * scale;
+      while (acc > 1) { acc--; this.spawn('fx', this.T.flame, { x: x + rnd(-0.6, 0.6) * scale, y: y + rnd(-0.4, 0.4) * scale, vx: rnd(-0.2, 0.2), vy: rnd(-0.2, 0.2), s0: rnd(0.35, 0.7) * scale, s1: 0.1, a0: 0.9, a1: 0, life: rnd(0.3, 0.7), rise: 0, wind: 0.6, rot: rnd(TAU), vr: rnd(-2, 2) }); }
+      while (accS > 1) { accS--; this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: x + rnd(-0.4, 0.4), y: y + rnd(-0.3, 0.3), vx: rnd(-0.2, 0.2), vy: rnd(-0.2, 0.2), s0: 0.6 * scale, s1: rnd(3, 5.5) * scale, a0: 0.55, a1: 0, life: rnd(5, 8), drag: 0.8, tint: 0x2a2724, wind: 1.6, vr: rnd(-0.4, 0.4) }); }
+      if (Math.random() < dt * 4) this.spawn('fx', this.T.drop, { x: x + rnd(-0.5, 0.5), y, vx: rnd(-1, 1), vy: rnd(-1, 1), s0: 0.03, life: rnd(0.6, 1.4), tint: 0xffa040, wind: 1.5, a0: 1, a1: 0 });
+    } });
+  }
+}

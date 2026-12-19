@@ -1,0 +1,136 @@
+// Balística 3D: cada proyectil avanza a su velocidad real por la rejilla, pierde velocidad
+// con la distancia, atraviesa materiales gastando energía (J/m), rebota en ángulos rasantes
+// contra superficies duras, impacta en el suelo, hiere por zonas y genera el chasquido
+// supersónico y la supresión en quien pasa cerca.
+import { SMP, GROUND_HIT, SM } from '../world/materials.js';
+import { clamp, rnd } from '../core/util.js';
+
+export class Ballistics {
+  // vis: en un invitado las balas son solo visuales (no hieren ni rompen nada; eso lo decide el anfitrión)
+  constructor(game) { this.g = game; this.list = []; this.vis = false; }
+  fire(owner, w, x, y, z, ang, slope, n) {
+    const c = Math.cos(ang), s = Math.sin(ang), norm = Math.hypot(1, slope);
+    this.list.push({ owner, w, x, y, z, px: x, py: y, dx: c / norm, dy: s / norm, dz: slope / norm, v: w.v0, E: w.E0, dist: 0, tracer: w.tracer ? n % w.tracer === 0 : false, cracked: new Set(), inSolid: 0, life: 0 });
+  }
+  update(dt) {
+    const L = this.list;
+    for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; if (!this.step(b, dt)) { L[i] = L[L.length - 1]; L.pop(); } }
+  }
+  step(b, dt) {
+    const g = this.g, W = g.world; b.px = b.x; b.py = b.y; b.life += dt;
+    let rem = b.v * dt; let guard = 0;
+    while (rem > 1e-4 && guard++ < 6) {
+      const ax = b.x, ay = b.y, az = b.z, len = rem;
+      const bx = ax + b.dx * len, by = ay + b.dy * len, bz = az + b.dz * len;
+      // 1) personajes: impacto más cercano a lo largo del tramo
+      let hitA = null, hitT = 2, hitZ = 0;
+      if (!this.vis) for (const a of g.actors) {
+        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag)) continue;
+        const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - a.r * a.r;
+        const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
+        const t = (-B - Math.sqrt(disc)) / (2 * A); if (t < 0 || t > 1 || t >= hitT) continue;
+        const z = az + (bz - az) * t; if (z < 0 || z > a.height) continue;
+        hitA = a; hitT = t; hitZ = z;
+      }
+      // cabeza y hombro asomados por un lado
+      if (!this.vis) for (const a of g.actors) {
+        if (!a.alive || !a.leanX && !a.leanY || (a === b.owner && b.dist < 2)) continue; const cx = a.lx, cy = a.ly, rr = 0.16;
+        const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
+        const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
+        const t = (-B - Math.sqrt(disc)) / (2 * A); if (t < 0 || t > 1 || t >= hitT) continue;
+        const z = az + (bz - az) * t; if (z < a.height * 0.6 || z > a.height) continue;
+        hitA = a; hitT = t; hitZ = z;
+      }
+      // 2) celdas atravesadas
+      let stopT = hitA ? hitT : 1, ended = false, rico = null, enterPt = null;
+      let lastI = W.idx(ax, ay);
+      W.trace(ax, ay, bx, by, (ci, t0, t1) => {
+        if (t0 > stopT) return true;
+        if (ci < 0) { ended = true; stopT = t0; return true; }
+        const tm = (t0 + Math.min(t1, stopT)) / 2, z = az + (bz - az) * tm, segLen = (Math.min(t1, stopT) - t0) * len;
+        // suelo
+        const zEnd = az + (bz - az) * Math.min(t1, stopT);
+        if (zEnd <= 0.01 && b.dz < 0) { const tg = clamp((az - 0.01) / Math.max(1e-6, az - bz), t0, t1); this.groundHit(b, ax + (bx - ax) * tg, ay + (by - ay) * tg, ci); stopT = tg; ended = true; return true; }
+        const m = W.solidAt(ci, z);
+        if (m === SM.GLASS) { if (!this.vis) this.glass(ci); b.E -= 60; lastI = ci; return false; }
+        if (!m) { if (b.inSolid) { b.inSolid = 0; const ex = ax + (bx - ax) * t0, ey = ay + (by - ay) * t0; g.fx.impact(ex, ey, z, SMP[b.lastMat].fx, SMP[b.lastMat].chip, b.dx, b.dy, false); g.fx.holeDecal(ex, ey, SMP[b.lastMat].fx, -b.dx, -b.dy, SMP[b.lastMat].chip); } lastI = ci; return false; }
+        const P = SMP[m];
+        if (!b.inSolid) {
+          const ex = ax + (bx - ax) * t0, ey = ay + (by - ay) * t0; enterPt = [ex, ey, z];
+          // ¿rebote? cara cruzada según el cambio de celda
+          const pcx = lastI % W.gw, pcy = (lastI / W.gw) | 0, ccx = ci % W.gw, ccy = (ci / W.gw) | 0;
+          const nx = ccx !== pcx ? -Math.sign(b.dx) : 0, ny = ccy !== pcy && ccx === pcx ? -Math.sign(b.dy) : 0;
+          const cosI = Math.abs(b.dx * nx + b.dy * ny);
+          if (P.hard > 0.3 && cosI < 0.26 && Math.random() < P.hard * 0.85 && (nx || ny)) { rico = { x: ex - b.dx * 0.02, y: ey - b.dy * 0.02, z, nx, ny, m }; stopT = t0; return true; }
+          this.hitSurface(b, ex, ey, z, m, nx || -b.dx, ny || -b.dy);
+          b.inSolid = 1; b.lastMat = m;
+        }
+        b.E -= P.res * segLen * (b.w.pen || 1);
+        if (b.E <= 0) { stopT = t0 + (Math.min(t1, stopT) - t0) * 0.5; ended = true; return true; }
+        lastI = ci; return false;
+      });
+      const tEnd = Math.min(stopT, 1);
+      const nx = ax + (bx - ax) * tEnd, ny = ay + (by - ay) * tEnd, nz = az + (bz - az) * tEnd;
+      if (!b.w.frag) this.crack(b, ax, ay, az, nx, ny, nz);
+      b.dist += len * tEnd; b.x = nx; b.y = ny; b.z = nz; rem -= len * tEnd;
+      if (rico) { this.ricochet(b, rico); continue; }
+      if (hitA && !ended && tEnd >= hitT - 1e-6) { if (!this.hitActor(b, hitA, hitZ)) return false; continue; }
+      if (ended) return false;
+    }
+    b.v *= Math.exp(-b.w.k * b.v * dt); b.E = Math.min(b.E, b.w.E0 * (b.v / b.w.v0) ** 2);
+    return b.E > 25 && b.dist < 1100 && b.z > -0.1;
+  }
+  hitSurface(b, x, y, z, m, nx, ny) {
+    const g = this.g, P = SMP[m];
+    const fr = b.w.frag; if (!fr || Math.random() < 0.35) { g.fx.impact(x, y, z, P.fx, P.chip, nx, ny, false); g.fx.holeDecal(x, y, P.fx, b.dx, b.dy, P.chip); }
+    if (!fr || Math.random() < 0.1) g.audio?.impact(P.snd, x, y, z, false);
+    if (!fr && !this.vis) g.noise(x, y, 7, 'impact', b.owner, b);
+    if (!this.vis) g.events.emit('impact', x, y, m, b);
+  }
+  groundHit(b, x, y, ci) {
+    const g = this.g, W = g.world, gm = W.gmat[ci], st = GROUND_HIT[gm];
+    const hardG = st === 'asphalt' || st === 'concrete' || st === 'tile';
+    if (hardG && Math.abs(b.dz) < 0.12 && Math.random() < 0.55) { b.dz = Math.abs(b.dz) * 0.6; b.E *= 0.5; b.z = 0.02; g.fx.impact(x, y, 0.02, 'concrete', 0x999488, 0, 0, true); g.audio?.impact('ricochet', x, y, 0.1, true); return; }
+    g.fx.impact(x, y, 0.02, st === 'sand' ? 'sand' : st === 'dirt' ? 'dirt' : st === 'wood' ? 'wood' : 'concrete', st === 'asphalt' ? 0x55534e : 0xa8a294, b.dx * -0.3, b.dy * -0.3, false);
+    g.fx.holeDecal(x, y, st === 'sand' || st === 'dirt' ? st : 'concrete', 0, 0, st === 'asphalt' ? 0x55534e : 0xa8a294);
+    if (!b.w.frag || Math.random() < 0.08) { g.audio?.impact(st, x, y, 0, false); g.noise(x, y, 6, 'impact', b.owner, b); }
+  }
+  glass(ci) { this.g.breakGlassCell(ci); }
+  ricochet(b, r) {
+    const g = this.g;
+    if (r.nx) b.dx = -b.dx; if (r.ny) b.dy = -b.dy;
+    b.dx += rnd(-0.12, 0.12); b.dy += rnd(-0.12, 0.12); b.dz += rnd(-0.05, 0.08); const n = Math.hypot(b.dx, b.dy, b.dz); b.dx /= n; b.dy /= n; b.dz /= n;
+    b.E *= 0.45; b.v *= 0.7; b.x = r.x; b.y = r.y; b.z = r.z; b.inSolid = 0; b.ricos = (b.ricos || 0) + 1;
+    const P = SMP[r.m]; g.fx.impact(r.x, r.y, r.z, P.fx === 'metal' ? 'metal' : P.fx, P.chip, r.nx, r.ny, true); g.fx.holeDecal(r.x, r.y, P.fx, -r.nx, -r.ny, P.chip);
+    if (!b.w.frag || Math.random() < 0.1) { g.audio?.impact(P.snd, r.x, r.y, r.z, true); g.noise(r.x, r.y, 9, 'impact', b.owner, b); }
+    if (b.ricos > 2) b.E = 0;
+  }
+  hitActor(b, a, z) {
+    const h = a.height, rel = z / h;
+    // zona por altura y desplazamiento lateral respecto al eje del cuerpo
+    const lat = ((b.x - a.x) * Math.sin(a.aim) - (b.y - a.y) * Math.cos(a.aim));
+    let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');
+    if ((part === 'thorax' || part === 'stomach') && Math.abs(lat) > 0.17) part = lat > 0 ? 'armR' : 'armL';
+    if (a.downed) part = Math.random() < 0.5 ? 'thorax' : Math.random() < 0.5 ? 'stomach' : 'legL';
+    const E = b.E, dmg = b.w.dmg * Math.pow(clamp(E / b.w.E0, 0, 1.2), 0.75) * (a.isPlayer || a.human ? 0.85 : 1);
+    const res = a.takeHit(part, dmg, E * (b.w.plate || 1), b.dx, b.dy, b.owner); // la munición perforante cuenta como más energía frente a placas y cascos
+    this.g.events.emit('hit', a, b.owner, res, b.dx, b.dy);
+    if (!res || !res.pen) return false;
+    b.E -= 900; b.inSolid = 0; b.x += b.dx * a.r * 2.1; b.y += b.dy * a.r * 2.1;
+    return b.E > 60;
+  }
+  // chasquido supersónico / zumbido y supresión para quien está cerca de la trayectoria
+  crack(b, ax, ay, az, bx, by, bz) {
+    const g = this.g, ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-6) return;
+    for (const a of g.actors) {
+      if (!a.alive || a === b.owner || b.cracked.has(a.id)) continue;
+      const t = clamp(((a.x - ax) * ex + (a.y - ay) * ey) / L2, 0, 1), cx = ax + ex * t, cy = ay + ey * t, d = Math.hypot(a.x - cx, a.y - cy);
+      if (t <= 0 || t >= 1) continue;
+      if (d < 7) {
+        b.cracked.add(a.id); a.supp = Math.min(1, a.supp + (d < 1.2 ? 0.5 : d < 3 ? 0.28 : 0.1));
+        if (a.isPlayer) g.audio?.crack(cx, cy, d, b.v > 360, b.owner ? b.owner.x : ax, b.owner ? b.owner.y : ay);
+        a.onNearMiss && a.onNearMiss(b, d);
+      }
+    }
+  }
+}

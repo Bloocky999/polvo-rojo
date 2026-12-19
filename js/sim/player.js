@@ -1,0 +1,161 @@
+// Control del operador: movimiento con inercia por postura, resistencia, balanceo del arma,
+// retroceso, apuntado con mira, linterna, vendajes, puertas (abrir/patear) y arma secundaria.
+import { clamp, lerp, noise1, angDiff, RNG } from '../core/util.js';
+import { ITEMS } from './items.js';
+const rg = new RNG(99);
+
+export class PlayerCtl {
+  constructor(game, actor) {
+    this.g = game; this.a = actor; this.stamina = 1; this.bandages = 4; this.bandT = -1; this.crouchT = false;
+    this.recoil = 0; this.recoilV = 0; this.eHold = -1; this.shots = 0; this.hits = 0; this.kills = 0; this.dmgTaken = 0;
+    this.spread = 0.03; this.hitDirs = []; this.breath = 0; this.trigLatch = false; this.rHold = -1;
+    actor.flashlight = false;
+    actor.onHit = (res, shooter) => { if (shooter) { const ang = Math.atan2(shooter.y - actor.y, shooter.x - actor.x); this.hitDirs.push({ ang, t: 1.6 }); } this.dmgTaken += res.dmg; game.audio?.hurt(res.pen ? 1 : 0.5); };
+    actor.onNearMiss = (b, d) => { if (d < 1.5) game.renderer.cam.shake = Math.max(game.renderer.cam.shake, 0.05); };
+  }
+  update(dt, inp) {
+    const a = this.a, g = this.g, gun = a.gun, w = gun.w;
+    a.health.update(dt, a.sprint && a.speed > 2 ? 1.25 : a.speed < 0.3 || a.crouch ? 0.85 : 1);
+    if (a.alive && a.health.dead) a.die(this.lastHitAng ?? a.aim, null);
+    if (!a.alive) { if (a.mount) a.mount.dismount(); a.move(dt, 0, 0); return; }
+    // ---- arma fija montada
+    if (a.mount) {
+      const M = a.mount, w2 = M.w, gun2 = M.gun;
+      const moving = inp.held('KeyW') || inp.held('KeyA') || inp.held('KeyS') || inp.held('KeyD') || Math.hypot(inp.ax || 0, inp.ay || 0) > 0.5;
+      if (inp.pressed('KeyF') || moving) { M.dismount(); a.crouch = false; g.audio?.foley('switch', a.x, a.y, 0.6); this.eHold = -1; this.dismountT = g.time; a.updateGun(dt); return; }
+      else {
+        a.ads = inp.mouseR; a.sprint = false; a.move(dt, 0, 0);
+        const want = Math.atan2(inp.wy - M.y, inp.wx - M.x); M.traverse(want, dt);
+        this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 13); this.recoil += this.recoilV * dt;
+        a.aim = M.aim + this.recoil; this.breath = lerp(this.breath, a.health.painEff * 0.5, dt * 2);
+        this.spread = (a.ads ? w2.ads : w2.hip) + gun2.bloom + a.supp * 0.006 + (a.health.armFactor() - 1) * 0.006;
+        if (inp.mouseL && a.canFire()) {
+          const dist2 = Math.hypot(inp.wx - M.x, inp.wy - M.y), tgtA = this.targetUnder(inp.wx, inp.wy);
+          if (a.fire(this.spread, tgtA ? tgtA.torsoZ : 1.1, dist2)) { this.shots++; this.recoilV += (rg.next() - 0.5) * w2.kick * 30; g.renderer.cam.shake = Math.max(g.renderer.cam.shake, w2.kick * 3); g.renderer.cam.kick = w2.kick * 4; }
+        }
+        if (inp.pressed('KeyR')) { if (gun2.jam) a.startClear(); else if (gun2.heat > 0.3 && gun2.w.barrel) { if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } else if (!a.startReload() && !gun2.mags.length) g.hud?.toast('Sin cintas'); }
+        this.warnGun(gun2, inp);
+        a.updateGun(dt); a.supp = Math.max(0, a.supp - dt * 0.33);
+        for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0);
+        this.door = null; this.emp = null; return;
+      }
+    }
+    // postura
+    if (inp.pressed('KeyC')) this.crouchT = !this.crouchT;
+    a.crouch = inp.held('ControlLeft') || inp.held('ControlRight') || this.crouchT;
+    let mx = (inp.held('KeyD') ? 1 : 0) - (inp.held('KeyA') ? 1 : 0), my = (inp.held('KeyS') ? 1 : 0) - (inp.held('KeyW') ? 1 : 0), mag = 1;
+    // joystick táctil: dirección analógica; poco recorrido = caminar despacio
+    if (inp.ax || inp.ay) { mx = inp.ax; my = inp.ay; mag = Math.hypot(mx, my) < 0.55 ? 0.5 : 1; }
+    const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
+    const bandaging = !!a.act && (a.act.type === 'bandage' || a.act.type === 'aid'); this.bandT = bandaging ? a.act.t : -1;
+    if (inp.locked) { mx = my = 0; }
+    a.ads = inp.mouseR && !bandaging && gun.reload < 0.95;
+    const wantSprint = (inp.held('ShiftLeft') || inp.sprint) && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
+    if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
+    a.sprint = wantSprint && !a.crouch;
+    // velocidad
+    // asomarse: Q izquierda, E derecha (mantener)
+    a.leanT = inp.locked ? 0 : (inp.held('KeyE') ? 1 : 0) - (inp.held('KeyQ') ? 1 : 0);
+    if (a.leanT) a.sprint = false;
+    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (bandaging) sp *= 0.45;
+    sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
+    a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
+    // resistencia y respiración
+    if (a.sprint && a.speed > 2) this.stamina = Math.max(0, this.stamina - dt * 0.12 * (2 - this.weightFactor())); else this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.14 : 0.075));
+    this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + a.health.painEff * 0.5, dt * 2);
+    // apuntado: balanceo, retroceso, golpes y supresión
+    if (inp.locked) { a.ads = false; a.sprint = false; }
+    const t = g.time, tgt = inp.locked ? a.aim - this.recoil : Math.atan2(inp.wy - a.y, inp.wx - a.x);
+    const swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1);
+    const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
+    this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 11); this.recoil += this.recoilV * dt;
+    a.aim = tgt + sway + this.recoil;
+    a.supp = Math.max(0, a.supp - dt * 0.33);
+    // dispersión efectiva (en radianes)
+    const moveSpread = clamp(a.speed / 3.5, 0, 1.4) * (a.ads ? 0.012 : 0.03);
+    this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003;
+    // disparo
+    const auto = w.modes[gun.mode] === 'AUTO';
+    if (!inp.mouseL) this.trigLatch = false;
+    // con la escopeta, apretar el gatillo corta la carga de cartuchos si queda alguno dentro
+    if (inp.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) { gun.reload = -1; gun.tubeLoad = false; }
+    if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
+      this.trigLatch = true;
+      const sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : this.aimSolution(inp.wx, inp.wy);
+      if (a.fire(this.spread, sol.z, sol.d)) {
+        this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor();
+        g.renderer.cam.shake = Math.max(g.renderer.cam.shake, w.kick * 4.5); g.renderer.cam.kick = w.kick * 6;
+      } else this.trigLatch = true;
+    }
+    if (inp.mouseL && a.sprint) a.sprint = false;
+    // recarga, cambio de arma, modo de fuego, linterna
+    // R: desencasquillar si está encasquillada; en ametralladoras, mantener R cambia el cañón caliente; si no, recargar
+    const doReload = () => { if (a.startReload()) {} else if (gun.mag < w.mag && !(a.inv ? a.inv.bestMag(w.magType) : gun.mags.length)) g.hud?.toast(w.launcher ? 'Sin granadas de 40 mm' : 'Sin cargadores'); };
+    if (inp.pressed('KeyR') && !bandaging) { if (gun.jam) { if (a.startClear()) g.hud?.toast('Desencasquillando'); } else if (w.barrel && gun.heat > 0.3) this.rHold = 0; else doReload(); }
+    if (this.rHold >= 0) { this.rHold += dt; if (!inp.held('KeyR')) { this.rHold = -1; doReload(); } else if (this.rHold > 0.45) { this.rHold = -1; if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } }
+    this.warnGun(gun, inp);
+    if (inp.pressed('Digit1')) a.switchGun(0); if (inp.pressed('Digit2')) { const k = a.guns.findIndex((q) => q.id === 'g19'); if (k >= 0) a.switchGun(k); }
+    // lanzagranadas bajo el cañón: 3 lo alterna; V recorre los modos del fusil y después el M203
+    if (inp.pressed('Digit3')) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
+    if (inp.pressed('KeyV')) { const P = a.primary;
+      if (a.glMode) { if (a.toggleGL(false)) P.mode = 0; }
+      else if (P && P.gl && P.mode >= P.w.modes.length - 1) a.toggleGL(true);
+      else if (P && P.w.modes.length > 1) { P.mode = (P.mode + 1) % P.w.modes.length; g.audio?.foley('selector', a.x, a.y, 0.8); } }
+    if (inp.pressed('KeyL')) { a.flashlight = !a.flashlight; g.audio?.foley('flashlight', a.x, a.y, 0.7); }
+    // atajos rápidos 4-7
+    for (let k = 0; k < 4; k++) if (inp.pressed('Digit' + (4 + k)) && !inp.locked) this.useQuick(k, inp);
+    // granada de mano: mantener G muestra la trayectoria, soltar la lanza
+    if (inp.pressed('KeyG') && !inp.locked) { if (a.grenadeCount > 0) this.gHold = true; else g.hud?.toast('Sin granadas'); }
+    if (this.gHold) { const d = Math.min(32, Math.hypot(inp.wx - a.x, inp.wy - a.y)), ang = Math.atan2(inp.wy - a.y, inp.wx - a.x); this.gAim = { x: a.x + Math.cos(ang) * d, y: a.y + Math.sin(ang) * d };
+      if (inp.mouseR && inp.mouseL) { this.gHold = false; this.gAim = null; }
+      else if (!inp.held('KeyG')) { this.gHold = false; if (a.throwGrenade(this.gAim.x, this.gAim.y)) { a.aim = ang; } this.gAim = null; } }
+    // puertas: pulsar = abrir/cerrar, mantener = patada
+    const door = g.doors.nearest(a.x, a.y, 1.5);
+    this.door = door;
+    // arma fija cercana libre: E para montarla (tiene prioridad sobre puertas más lejanas)
+    let emp = null; for (const M of g.emplacements || []) { if (!M.free()) continue; const [sx, sy] = M.seatRest; const d = Math.min(Math.hypot(a.x - sx, a.y - sy), Math.hypot(a.x - M.x, a.y - M.y) - 0.3); if (d < 1.1 && (!emp || d < emp.d)) emp = { M, d }; }
+    this.emp = emp ? emp.M : null;
+    if (emp && inp.pressed('KeyF') && g.time - (this.dismountT ?? -9) > 0.4 && (!door || Math.hypot(door.cx - a.x, door.cy - a.y) > emp.d + 0.2) && gun.reload < 0 && !bandaging) { emp.M.mount(a); this.door = null; a.updateGun(dt); return; }
+    if (inp.pressed('KeyF')) this.eHold = 0;
+    if (this.eHold >= 0) {
+      this.eHold += dt;
+      if (door && !door.open && door.kind === 'door' && this.eHold > 0.38) { g.doors.toggle(door, a, true); this.eHold = -1; g.renderer.cam.shake = 0.08; }
+      else if (!inp.held('KeyF')) { if (door) g.doors.toggle(door, a, false); this.eHold = -1; }
+    }
+    a.updateGun(dt);
+    for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0);
+  }
+  // usa el objeto asignado a un atajo: material médico sobre la herida que más lo necesita, granada al cursor
+  useQuick(k, inp) {
+    const a = this.a, g = this.g, inv = a.inv, id = inv && inv.quick[k]; if (!id) { g.hud?.toast(`Atajo ${k + 4} sin asignar (en el inventario)`); return; }
+    const it = inv.find((i) => i.def.id === id); if (!it) { g.hud?.toast(`No te quedan: ${ITEMS[id].name}`); return; }
+    if (it.def.kind === 'grenade') { if (a.throwGrenade(inp.wx, inp.wy)) a.aim = Math.atan2(inp.wy - a.y, inp.wx - a.x); return; }
+    if (it.def.kind !== 'med') return;
+    if (a.busy) { g.hud?.toast('Ya estás con otra cosa'); return; }
+    const H = a.health, med = it.def.med, PARTS = ['head', 'thorax', 'stomach', 'armL', 'armR', 'legL', 'legR'];
+    const score = (p) => (H.heavy(p) ? 100 : 0) + (H.light(p) ? 50 : 0) + (H.frac.has(p) ? 20 : 0) + (1 - Math.max(0, H.p[p]) / H.max[p]) * 10;
+    const ok = PARTS.filter((p) => H.canTreat(med, p).ok).sort((p, q) => score(q) - score(p));
+    if (!ok.length || (score(ok[0]) <= 0 && med !== 'painkiller' && med !== 'plasma')) { g.hud?.toast(`${it.def.name}: nada que tratar`); return; }
+    a.startTreat(a, it, ok[0], (msg) => g.hud?.toast(msg));
+  }
+  // avisos al apretar el gatillo con el arma encasquillada o el cañón al límite
+  warnGun(gun, inp) { if (!inp.mouseL || inp.locked) return; const t = this.g.time; if (t - (this.gunWarnT || -9) < 2.5) return;
+    if (gun.jam) { this.gunWarnT = t; this.g.hud?.toast('¡Encasquillada! R para desencasquillar'); } else if (gun.hot) { this.gunWarnT = t; this.g.hud?.toast(gun.w.barrel ? 'Cañón al rojo: mantén R para cambiarlo o espera' : 'Cañón sobrecalentado: deja que se enfríe'); } }
+  // altura y distancia de tiro: en vista cenital la altura no se apunta con el ratón. Si hay alguien a la vista en la
+  // línea de tiro se le dispara a la altura del pecho; si no, el tiro sale casi horizontal (a la altura del pecho de
+  // quien pueda haber detrás), de modo que cualquier bala que cruce a una persona puede herirla
+  aimSolution(wx, wy) {
+    const a = this.a, g = this.g, W = g.world, t = this.targetUnder(wx, wy);
+    if (t) return { z: t.aimZFrom(a), d: Math.max(1, Math.hypot(t.x - a.x, t.y - a.y)) };
+    const c = Math.cos(a.aim), s = Math.sin(a.aim); let best = null;
+    for (const o of g.actors) {
+      if (o === a || !o.alive || o.team === a.team) continue; const dx = o.x - a.x, dy = o.y - a.y, along = dx * c + dy * s; if (along < 1 || along > 160 || (best && along >= best.d)) continue;
+      if (Math.abs(-dx * s + dy * c) > 0.7 + along * 0.008) continue; if (!o._vis) continue;
+      best = { z: o.aimZFrom(a), d: along };
+    }
+    return best || { z: 1.1, d: Math.max(60, Math.hypot(wx - a.x, wy - a.y)) };
+  }
+  // el peso del equipo frena: sin penalización hasta 20 kg, −1 % por kilo extra (máx. −25 %)
+  weightFactor() { const kg = this.a.inv ? this.a.inv.weight() : 18; return clamp(1 - Math.max(0, kg - 20) * 0.01, 0.75, 1); }
+  targetUnder(wx, wy) { for (const o of this.g.actors) if (o !== this.a && o.alive && Math.hypot(o.x - wx, o.y - wy) < 0.6) return o; return null; }
+}
