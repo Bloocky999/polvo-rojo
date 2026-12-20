@@ -13,7 +13,10 @@ export const BROKERS = [
   { url: 'wss://broker.hivemq.com:8884/mqtt', name: 'HiveMQ' },
   { url: 'wss://broker.emqx.io:8084/mqtt', name: 'EMQX' },
 ];
+// servido por el servidor propio de Polvo Rojo (redirección de puertos): todo va por él
+export const ownServer = () => !!window.__ownServer;
 export function brokerList() {
+  if (ownServer()) return [{ url: (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/mqtt', name: 'tu servidor' }];
   const q = new URLSearchParams(location.search), o = q.get('relay'); // pruebas locales: ?relay=ws://127.0.0.1:8888
   return o ? [{ url: o, name: 'local' }] : BROKERS;
 }

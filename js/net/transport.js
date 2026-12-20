@@ -4,7 +4,7 @@
 // Por cada pareja anfitrión-invitado hay dos canales:
 //   · «r»: fiable y ordenado, mensajes JSON (eventos: disparos, puertas, daño, voces…)
 //   · «u»: sin orden y en binario (instantáneas de posición, 20 por segundo)
-import { Mqtt, brokerList, frameJSON, frameBin, unframe } from './relay.js';
+import { Mqtt, brokerList, frameJSON, frameBin, unframe, ownServer, BROKERS } from './relay.js';
 export const PROTO = 'uc-v1';
 const ID_PREFIX = 'urbancombat-' + PROTO + '-';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -37,6 +37,7 @@ function peerCfg() {
   return { debug: 1, config: { iceServers: iceServers(), sdpSemantics: 'unified-plan' } };
 }
 // prueba de red: qué tipos de camino consigue este navegador (directo en la red local, directo por internet, retransmitido)
+export async function probeBrokers() { return Promise.all(BROKERS.map(async (b) => { const t0 = performance.now(); try { const c = await new Mqtt(b).connect(5000); c.close(); return { name: b.name, ok: true, ms: Math.round(performance.now() - t0) }; } catch (e) { return { name: b.name, ok: false }; } })); }
 export async function probeNetwork(ms = 9000) {
   if (!webrtcOK()) return { ok: false };
   const pc = new RTCPeerConnection({ iceServers: iceServers() }), types = new Set(), relays = new Set();
@@ -95,7 +96,7 @@ export class Transport {
   // ---- anfitrión
   async host() {
     let rtcErr = null;
-    for (let k = 0; k < 4; k++) { const code = newCode(); try { await this.open(ID_PREFIX + code); this.code = code; break; } catch (e) { this.destroy(); this.closing = false; if (e.type !== 'unavailable-id' || k === 3) { rtcErr = e; break; } } }
+    if (!ownServer()) for (let k = 0; k < 4; k++) { const code = newCode(); try { await this.open(ID_PREFIX + code); this.code = code; break; } catch (e) { this.destroy(); this.closing = false; if (e.type !== 'unavailable-id' || k === 3) { rtcErr = e; break; } } }
     if (!this.code) this.code = newCode(); // sin WebRTC: la sala vive solo en los servidores de retransmisión
     this.isHost = true;
     if (this.peer) this.peer.on('connection', (c) => this.accept(c));
@@ -129,9 +130,9 @@ export class Transport {
   // ---- invitado
   async join(code, onStatus) {
     code = cleanCode(code); this.code = code;
-    const force = new URLSearchParams(location.search).has('forcerelay');
+    const force = new URLSearchParams(location.search).has('forcerelay') || ownServer();
     if (!force) { try { onStatus && onStatus('Conectando directamente…'); return await this.joinRTC(code); } catch (e) { console.warn('WebRTC no disponible, se usa retransmisión:', e && (e.type || e.message)); try { this.peer?.destroy(); } catch (x) {} this.peer = null; this.links.clear(); } }
-    onStatus && onStatus('Sin conexión directa: probando por servidor de retransmisión…');
+    onStatus && onStatus(ownServer() ? 'Conectando con el servidor de la partida…' : 'Sin conexión directa: probando por servidor de retransmisión…');
     return await this.joinRelay(code);
   }
   async joinRelay(code) {

@@ -1,6 +1,7 @@
 // Sala de espera del multijugador (pestaña «Multijugador» del menú): crear partida con código,
 // unirse con el código, lista de jugadores con su rol y latencia, y arranque coordinado.
-import { Transport, PROTO, cleanCode, errText, probeNetwork } from './transport.js';
+import { Transport, PROTO, cleanCode, errText, probeNetwork, probeBrokers } from './transport.js';
+import { ownServer } from './relay.js';
 import { ROLES } from '../sim/items.js';
 import { store } from '../core/util.js';
 const $ = (id) => document.getElementById(id);
@@ -23,12 +24,14 @@ export class Lobby {
   async probe() {
     const b = $('mpProbe'), out = $('mpProbeOut'); b.disabled = true; out.textContent = 'Probando la conexión (unos segundos)…';
     try {
-      const r = await probeNetwork();
-      if (!r.ok) out.textContent = 'Este navegador o esta página no permiten conexiones entre jugadores.';
+      if (ownServer()) { out.textContent = 'Estás en un servidor propio de Polvo Rojo: la partida va por él, no hace falta nada más.'; b.disabled = false; return; }
+      const [r, br] = await Promise.all([probeNetwork(), probeBrokers()]);
+      const brTxt = 'Servidores de retransmisión web: ' + br.map((x) => x.name + (x.ok ? ' sí (' + x.ms + ' ms)' : ' no')).join(', ') + '.';
+      if (!r.ok) out.textContent = 'WebRTC no disponible en este navegador. ' + brTxt;
       else out.textContent = [
         r.srflx ? 'Conexión directa por internet: posible (tu router deja ver tu dirección pública).' : 'Conexión directa por internet: no (tu red oculta tu dirección; pasa en datos móviles o routers con CGNAT).',
         r.relay ? 'Retransmisión WebRTC (TURN): alcanzada.' : 'Retransmisión WebRTC (TURN): no alcanzada.',
-        r.srflx || r.relay ? '' : 'Aun así podéis jugar: si la conexión directa falla, el juego pasa por un servidor de retransmisión web, con algo más de retardo.',
+        brTxt, br.some((x) => x.ok) ? '' : 'Ningún servidor de retransmisión responde desde esta red: la única opción es un servidor propio con redirección de puertos (Polvo Rojo para PC).',
       ].filter(Boolean).join(' ');
     } catch (e) { out.textContent = 'No se pudo hacer la prueba: ' + (e.message || e); }
     b.disabled = false;
@@ -70,7 +73,7 @@ export class Lobby {
     try {
       const T = (this.T = new Transport()); const L = await T.join(code, (s) => this.msg(s)); this.state = 'client';
       T.on.msg = (L2, m) => this.clientMsg(m); T.on.drop = () => { if (this.state === 'client') { this.reset(); this.msg('Se cerró la conexión con el anfitrión.', true); } };
-      L.send({ t: 'hello', p: PROTO, name: this.name, role: this.opts.role }); this.msg(L.relay ? `Conectado por el servidor de retransmisión ${L.via} (algo más de retardo). Esperando al anfitrión…` : 'Conectado directamente. Esperando al anfitrión…');
+      L.send({ t: 'hello', p: PROTO, name: this.name, role: this.opts.role }); this.msg(ownServer() ? 'Conectado a tu servidor. Esperando al anfitrión…' : L.relay ? `Conectado por el servidor de retransmisión ${L.via} (algo más de retardo). Esperando al anfitrión…` : 'Conectado directamente. Esperando al anfitrión…');
     } catch (e) { console.warn(e); this.reset(); this.msg('No se pudo unir: ' + errText(e), true); }
     this.busy(false); this.render();
   }
@@ -94,7 +97,7 @@ export class Lobby {
   leave() { this.T?.destroy(); this.reset(); this.msg(''); }
   reset() { this.T?.destroy(); this.T = null; this.state = 'idle'; this.players = []; this.render(); }
   render() {
-    const on = this.active; $('mpIdle').hidden = on; $('mpRoom').hidden = !on;
+    const on = this.active; if (ownServer()) { const n = document.getElementById('mpOwnNote'); if (n) n.hidden = false; } $('mpIdle').hidden = on; $('mpRoom').hidden = !on;
     if (on) {
       $('mpCodeShow').textContent = this.T?.code || ''; $('mpCopy').hidden = this.state !== 'host';
       const L = this.T ? this.T.list() : [];
