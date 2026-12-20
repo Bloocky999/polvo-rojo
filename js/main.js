@@ -80,10 +80,10 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => { if (game.running && !inp.locked && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75); }, { passive: true });
 
 // ---------------------------------------------------------------- opciones y menús
-const opts = { time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
+const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
 if (!ROLES[opts.role]) opts.role = 'rifle'; if (!Array.isArray(opts.squad) || opts.squad.length !== 3 || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
 function seg(id, key, cb) { const el = $(id); for (const b of el.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.v === opts[key]); b.onclick = () => { opts[key] = b.dataset.v; store.set(key, opts[key]); for (const c of el.querySelectorAll('button')) c.classList.toggle('on', c === b); cb && cb(opts[key]); }; } }
-const menu = new Menu(opts); seg('optTime', 'time', () => { menu.paint(); lobby?.roleChanged(); }); seg('optQ', 'q'); seg('optQ2', 'q', (v) => game.renderer?.setQuality(v));
+const menu = new Menu(opts); seg('optTime', 'time', () => { menu.paint(); lobby?.roleChanged(); }); seg('optQ', 'q'); seg('optDiff', 'diff'); seg('optQ2', 'q', (v) => game.renderer?.setQuality(v));
 for (const [id, k] of [['vMaster', 'master'], ['vSfx', 'sfx'], ['vAmb', 'amb']]) { const el = $(id); el.value = opts.vol[k]; el.oninput = () => { opts.vol[k] = +el.value; store.set('vol', opts.vol); game.audio?.setVolumes(opts.vol); }; }
 $('optFps').checked = opts.fps; $('optFps').onchange = () => { opts.fps = $('optFps').checked; store.set('fps', opts.fps); game.showFps = opts.fps; };
 $('resume').onclick = () => { if (game.fsWanted) enterLock(); togglePause(false); }; $('restart').onclick = leave; $('again').onclick = leave;
@@ -138,7 +138,8 @@ const NET_HOOKS = {
 
 async function boot(cfg) {
   const N = game.net, client = !!N && !N.isHost;
-  const env = ENV[cfg ? cfg.time : opts.time]; game.env = env; game.night = env.night;
+  // dificultad: en red manda la del anfitrión, que es quien simula la milicia
+  const env = ENV[cfg ? cfg.time : opts.time]; game.diff = opts.diff; game.env = env; game.night = env.night;
   game.audio = new AudioEngine(game); const audioP = game.audio.init((p, k) => prog(0.45 + p * 0.45, 'Sintetizando sonido · ' + k));
   prog(0.02, 'Construyendo el distrito'); await tick();
   const W = (game.world = new World(200, 128)); const D = buildDistrict(W); game.D = D;

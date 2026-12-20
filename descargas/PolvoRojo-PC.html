@@ -421,6 +421,7 @@ body.touch .medFig{height:min(70vh,520px)}
     <div class="mBody">
       <section class="mSec" id="mpBlock" hidden>
         <h3>Sala</h3>
+        <p class="mNote" id="mpOwnNote" hidden>Estás en tu propio servidor de Polvo Rojo: la partida va directa por él. Quien cree la partida, que la cree aquí; los demás se unen con el código.</p>
         <div><label class="mNote" for="mpName" style="display:block;margin-bottom:6px">Tu nombre en la partida</label><input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false"></div>
         <div id="mpIdle" class="mpGrid">
           <div class="mpCard"><h4>Crear una partida</h4><p>Recibes un código de cinco letras para pasárselo a los demás.</p><button class="btn ghost2" id="mpHost">Crear partida</button></div>
@@ -465,6 +466,7 @@ body.touch .medFig{height:min(70vh,520px)}
   <aside class="mSheet" id="vSet" hidden aria-label="Ajustes">
     <header class="mHead"><button class="mBack" data-back>Volver</button><h2>Ajustes</h2></header>
     <div class="mBody">
+      <section class="mSec"><h3>Dificultad</h3><p class="mNote">Cuánto aprieta la milicia: cuántos te disparan a la vez, cuánto descansan entre ráfagas, si acuden al oír tiros lejanos y cuántos refuerzos manda la radio. En cooperativo vale la del anfitrión.</p><div class="seg" id="optDiff" style="max-width:520px"><button data-v="recluta">Recluta</button><button data-v="veterano" class="on">Veterano</button><button data-v="elite">Élite</button></div></section>
       <section class="mSec"><h3>Calidad gráfica</h3><p class="mNote">En móviles y portátiles modestos, «Baja» o «Media» mantienen el juego fluido.</p><div class="seg" id="optQ" style="max-width:520px"><button data-v="baja">Baja</button><button data-v="media">Media</button><button data-v="alta" class="on">Alta</button><button data-v="ultra">Ultra</button></div></section>
       <section class="mSec"><h3>Pantalla</h3><label class="chk"><input type="checkbox" id="optFs" checked> Jugar a pantalla completa. Así Ctrl+W no cierra la pestaña; mantén Esc para salir.</label></section>
       <section class="mSec"><h3>Voces</h3><p class="mNote" id="vTestTxt">La milicia habla qaliri y el equipo, varan por radio: dos lenguas inventadas con frases para cada situación.</p><div class="mpBtns" id="vTest"><button class="btn ghost2" data-l="qaliri">Escuchar a la milicia</button><button class="btn ghost2" data-l="varan">Escuchar al equipo Halcón</button></div></section>
@@ -2411,8 +2413,8 @@ void main(void)\r
         this._sh = new Int32Array(N * 2);
         this._shf = new Float32Array(N * 2);
       }
-      const D = this.sDist, Pp = this.sPar, air = this.air;
-      D.fill(1e9);
+      const D2 = this.sDist, Pp = this.sPar, air = this.air;
+      D2.fill(1e9);
       let s = clamp(Math.floor(ly * 4), 0, nh - 1) * nw + clamp(Math.floor(lx * 4), 0, nw - 1);
       const hp = this._sh, hf = this._shf;
       let hs = 0;
@@ -2444,13 +2446,13 @@ void main(void)\r
         hf[k] = lf;
         return r;
       };
-      D[s] = 0;
+      D2[s] = 0;
       Pp[s] = -1;
       push(s, 0);
       const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DC = [0.25, 0.25, 0.25, 0.25, 0.3536, 0.3536, 0.3536, 0.3536];
       while (hs > 0) {
         const c = pop();
-        const dc = D[c];
+        const dc = D2[c];
         if (dc > 95) break;
         const cx = c % nw, cy = c / nw | 0;
         for (let k = 0; k < 8; k++) {
@@ -2460,8 +2462,8 @@ void main(void)\r
           if (!air[n] && n !== s) continue;
           if (k >= 4 && (!air[cy * nw + x] || !air[y * nw + cx])) continue;
           const nd = dc + DC[k];
-          if (nd < D[n]) {
-            D[n] = nd;
+          if (nd < D2[n]) {
+            D2[n] = nd;
             Pp[n] = c;
             push(n, nd);
           }
@@ -9854,6 +9856,12 @@ void main(){
 
   // js/sim/ai.js
   var CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
+  var DIFF = {
+    recluta: { shooters: 2, team: 3, pause: 2, hear: 16, qrf: 1, qrfGap: 120, aim: 1.7, supp: 1.4 },
+    veterano: { shooters: 3, team: 5, pause: 1.6, hear: 24, qrf: 2, qrfGap: 70, aim: 1.4, supp: 1.25 },
+    elite: { shooters: 6, team: 14, pause: 1, hear: 50, qrf: 2, qrfGap: 0, aim: 1, supp: 1 }
+  };
+  var D = (g) => DIFF[g.diff] || DIFF.veterano;
   var pathBudget = 0;
   var resetPathBudget = () => {
     pathBudget = 4;
@@ -9926,7 +9934,8 @@ void main(){
       this.active = 0;
     }
     requestQRF(cell, k) {
-      if (this.active >= 2 || cell.qrfAsked) return;
+      const dd = D(this.g);
+      if (this.active >= dd.qrf || cell.qrfAsked || this.g.time - (this.lastT ?? -999) < dd.qrfGap) return;
       cell.qrfAsked = true;
       const cands = [];
       for (const name in this.g.squads) {
@@ -9941,12 +9950,13 @@ void main(){
       const pick = cands[0];
       if (!pick) return;
       this.active++;
+      this.lastT = this.g.time;
       pick.c.qrfFor = cell;
-      const lead = pick.al[0];
+      const lead = pick.al[0], gather = dd.qrfGap ? rnd(8, 14) : 0;
       this.g.later(0.9, () => {
         if (lead.a.alive) lead.g.audio?.speak("qaliri", "radio", lead.a.x, lead.a.y, lead.a.id % 8);
       });
-      pick.al.forEach((m, i) => this.g.later(1.5 + i * rnd(0.4, 0.9), () => m.a.alive && m.reinforce(k, i)));
+      pick.al.forEach((m, i) => this.g.later(gather + 1.5 + i * rnd(0.4, 0.9), () => m.a.alive && m.reinforce(k, i)));
     }
   };
   function treatPlan(H, inv) {
@@ -10193,7 +10203,7 @@ void main(){
         }
         if (!this.know || !this.know.seen && this.know.t < g.time - 1.5 || g.time - this.know.t > 8) this.know = k;
         if (CALM[this.state] || this.state === "alert") {
-          if (d > 50 && this.state !== "alert") {
+          if (d > D(g).hear && this.state !== "alert") {
             this.set("alert");
             this.defend = k;
             this.alertGoal = null;
@@ -10344,7 +10354,7 @@ void main(){
       this.reactT -= dt;
       this.burstCD -= dt;
       this.blindT -= dt;
-      a.supp = Math.max(0, a.supp - dt * 0.2);
+      a.supp = Math.max(0, a.supp - dt * 0.2 / D(g).supp);
       this.morale = Math.min(1.2, this.morale + dt * 8e-3);
       this.thinkT -= dt;
       if (this.thinkT <= 0) {
@@ -10734,6 +10744,18 @@ void main(){
         this.repoT = 0.5;
       }
     }
+    // turnos de tiro contra un mismo objetivo: cada tirador mantiene su turno mientras siga disparando (2 s de margen)
+    takeTurn(T2) {
+      const t = this.g.time, S = T2._shooters || (T2._shooters = /* @__PURE__ */ new Map());
+      for (const [ai, tt] of S) if (t - tt > 2 || !ai.a.alive || ai.tgt !== T2) S.delete(ai);
+      if (!S.has(this) && S.size >= D(this.g).shooters) return false;
+      const TS = this.g._teamShooters || (this.g._teamShooters = /* @__PURE__ */ new Map());
+      for (const [ai, tt] of TS) if (t - tt > 2 || !ai.a.alive) TS.delete(ai);
+      if (!TS.has(this) && TS.size >= D(this.g).team) return false;
+      S.set(this, t);
+      TS.set(this, t);
+      return true;
+    }
     // ------------------------------------------------ acción
     goto(x, y) {
       if (pathBudget <= 0) {
@@ -10937,12 +10959,24 @@ void main(){
       const semi = gun.w.modes[0] === "SEMI" && gun.w.modes.length === 1;
       if (this.burst <= 0) {
         if (this.burstCD > 0) return;
+        if (a.supp > 0.7 && !blind && !mounted && Math.random() < 0.55) {
+          this.burstCD = rnd(0.6, 1.2);
+          return;
+        }
+        const T3 = this.tgt;
+        if (T3 && T3.alive && !this.takeTurn(T3)) {
+          this.burstCD = rnd(0.5, 1.2);
+          return;
+        }
+        this.aimErr = Math.max(this.aimErr, (T3 && T3 !== this._aimT ? 0.16 : 0.06) * D(g).aim);
+        this._aimT = T3;
         this.burst = semi ? 1 : heavy ? R.int(mounted ? 9 : 6, mounted ? 22 : 14) : blind ? R.int(4, 9) : a.downed ? 1 : this.role === "leader" ? R.int(2, 4) : R.int(3, 7);
         this.peek = 0.8;
         this.burstCD = 0;
       }
       if (gun.cd > 0) return;
-      this.aimErr = Math.max(0.012 / this.skill + a.supp * 0.05, this.aimErr - dt * 0.35 * this.skill);
+      if (a.speed > 0.5) this.aimErr = Math.max(this.aimErr, 0.1);
+      this.aimErr = Math.max((0.012 / this.skill + a.supp * 0.05) * D(g).aim, this.aimErr - dt * 0.35 * this.skill);
       let spread = mounted ? a.w.hip * 1.2 + this.aimErr * 0.5 : this.cRole === "dm" ? a.w.ads * 2 + this.aimErr * 0.35 : a.w.hip * 0.5 + this.aimErr + d * 5e-4 + (a.speed > 0.5 ? 0.045 : 0);
       spread += (vis ? 0 : 0.035) + (a.downed ? 0.06 : 0) + gun.bloom * 0.7;
       if (blind) spread = 0.13 + Math.random() * 0.05;
@@ -10955,9 +10989,13 @@ void main(){
         this.burst--;
         sq.engaged = true;
         sq.ambush = false;
+        if (T2 && T2._shooters && T2._shooters.has(this)) {
+          T2._shooters.set(this, g.time);
+          g._teamShooters?.set(this, g.time);
+        }
         if (this.burst <= 0) {
           this.posBursts++;
-          this.burstCD = (semi ? rnd(1.3, 2.6) : heavy ? rnd(0.25, 0.6) : rnd(0.5, 1.3)) + a.supp * 1 + (a.downed ? 2.5 : 0);
+          this.burstCD = ((semi ? rnd(1.3, 2.6) : heavy ? rnd(0.25, 0.6) : rnd(0.5, 1.3)) + a.supp * 1 + (a.downed ? 2.5 : 0)) * D(g).pause;
         }
       }
     }
@@ -14517,11 +14555,11 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       addEventListener("keydown", (e) => {
         if (!this.open) return;
         if (e.code === "KeyR" && this.drag) {
-          const D = this.drag;
-          D.rot = !D.rot;
-          const t = D.gx;
-          D.gx = D.gy;
-          D.gy = t;
+          const D2 = this.drag;
+          D2.rot = !D2.rot;
+          const t = D2.gx;
+          D2.gx = D2.gy;
+          D2.gy = t;
           this.ghost();
           this.onMove(this.lastE);
         }
@@ -14751,13 +14789,13 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         g.id = "invGhost";
         document.body.appendChild(g);
       }
-      const D = this.drag;
-      if (!D) {
+      const D2 = this.drag;
+      if (!D2) {
         g.remove();
         return;
       }
-      const it = D.it, r0 = it.rot;
-      it.rot = D.rot;
+      const it = D2.it, r0 = it.rot;
+      it.rot = D2.rot;
       const W = iw(it) * CELL2, H = ih(it) * CELL2;
       g.innerHTML = "";
       g.style.width = W + "px";
@@ -14774,34 +14812,34 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       it.rot = r0;
     }
     target(e) {
-      const D = this.drag;
+      const D2 = this.drag;
       const el = document.elementFromPoint(e.clientX, e.clientY);
       if (!el) return null;
       const qsl = el.closest(".qslot");
       if (qsl) return { quick: +qsl.dataset.q, el: qsl };
       {
         const ie = el.closest(".item");
-        if (ie && ie._it !== D.it && D.it.def.kind === "ammo" && ie._it.def.kind === "mag") return { fillMag: ie._it };
+        if (ie && ie._it !== D2.it && D2.it.def.kind === "ammo" && ie._it.def.kind === "mag") return { fillMag: ie._it };
       }
       const slot = el.closest(".slot");
       if (slot) return { slot: slot.dataset.slot, el: slot };
       if (el.closest(".dropZone")) return { drop: true };
       const gEl = el.closest(".grid");
       if (!gEl) return null;
-      const gr = gEl.getBoundingClientRect(), it = D.it;
-      const w = D.rot ? it.def.h : it.def.w, h = D.rot ? it.def.w : it.def.h;
-      const x = Math.round((e.clientX - gr.left) / CELL2 - D.gx), y = Math.round((e.clientY - gr.top) / CELL2 - D.gy);
-      return { grid: gEl._grid, gEl, x, y, w, h, ok: gEl._grid.fits(it, x, y, D.rot) };
+      const gr = gEl.getBoundingClientRect(), it = D2.it;
+      const w = D2.rot ? it.def.h : it.def.w, h = D2.rot ? it.def.w : it.def.h;
+      const x = Math.round((e.clientX - gr.left) / CELL2 - D2.gx), y = Math.round((e.clientY - gr.top) / CELL2 - D2.gy);
+      return { grid: gEl._grid, gEl, x, y, w, h, ok: gEl._grid.fits(it, x, y, D2.rot) };
     }
     onMove(e) {
       this.lastE = e;
-      const D = this.drag;
-      if (!D || !e) return;
+      const D2 = this.drag;
+      if (!D2 || !e) return;
       $("invTip").hidden = true;
       const g = $("invGhost");
       if (g) {
-        g.style.left = e.clientX - D.gx * CELL2 + "px";
-        g.style.top = e.clientY - D.gy * CELL2 + "px";
+        g.style.left = e.clientX - D2.gx * CELL2 + "px";
+        g.style.top = e.clientY - D2.gy * CELL2 + "px";
       }
       document.querySelectorAll(".hl").forEach((h) => h.remove());
       document.querySelectorAll(".slot.okT,.slot.badT").forEach((s) => s.classList.remove("okT", "badT"));
@@ -14820,25 +14858,25 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         h.style.width = T2.w * CELL2 + "px";
         h.style.height = T2.h * CELL2 + "px";
         T2.gEl.appendChild(h);
-      } else if (T2.slot) T2.el.classList.add(D.it.def.slot === T2.slot ? "okT" : "badT");
+      } else if (T2.slot) T2.el.classList.add(D2.it.def.slot === T2.slot ? "okT" : "badT");
     }
     onUp(e) {
-      const D = this.drag;
-      if (!D) return;
+      const D2 = this.drag;
+      if (!D2) return;
       const T2 = this.target(e);
       this.drag = null;
       this.ghost();
       document.querySelectorAll(".hl").forEach((h) => h.remove());
-      if (Math.hypot(e.clientX - D.sx, e.clientY - D.sy) < 5 && D.rot === D.it.rot) {
-        D.el.style.opacity = "";
+      if (Math.hypot(e.clientX - D2.sx, e.clientY - D2.sy) < 5 && D2.rot === D2.it.rot) {
+        D2.el.style.opacity = "";
         return;
       }
-      const it = D.it;
+      const it = D2.it;
       const from = this.where(it);
       if (T2 && T2.fillMag) {
         const n = this.fillMag(T2.fillMag, it);
         this.g.hud?.toast(n ? `+${n} cartuchos en el cargador` : "No caben o son de otro calibre/tipo");
-        D.el.style.opacity = "";
+        D2.el.style.opacity = "";
         this.after();
         this.render();
         return;
@@ -14848,13 +14886,13 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           this.inv.quick[T2.quick] = it.def.id;
           this.g.audio?.foley("switch", this.g.player.a.x, this.g.player.a.y, 0.4);
         } else this.g.hud?.toast("Solo material m\xE9dico o granadas");
-        D.el.style.opacity = "";
+        D2.el.style.opacity = "";
         this.render();
         return;
       }
       if (T2 && T2.grid && T2.ok) {
         this.detach(it, from);
-        T2.grid.place(it, T2.x, T2.y, D.rot);
+        T2.grid.place(it, T2.x, T2.y, D2.rot);
         this.after();
       } else if (T2 && T2.slot && it.def.slot === T2.slot) this.equip(it, T2.slot, from);
       else if (T2 && T2.drop) {
@@ -16794,7 +16832,9 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     { url: "wss://broker.hivemq.com:8884/mqtt", name: "HiveMQ" },
     { url: "wss://broker.emqx.io:8084/mqtt", name: "EMQX" }
   ];
+  var ownServer = () => !!window.__ownServer;
   function brokerList() {
+    if (ownServer()) return [{ url: (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/mqtt", name: "tu servidor" }];
     const q = new URLSearchParams(location.search), o = q.get("relay");
     return o ? [{ url: o, name: "local" }] : BROKERS;
   }
@@ -17003,6 +17043,18 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
     return { debug: 1, config: { iceServers: iceServers(), sdpSemantics: "unified-plan" } };
   }
+  async function probeBrokers() {
+    return Promise.all(BROKERS.map(async (b) => {
+      const t0 = performance.now();
+      try {
+        const c = await new Mqtt(b).connect(5e3);
+        c.close();
+        return { name: b.name, ok: true, ms: Math.round(performance.now() - t0) };
+      } catch (e) {
+        return { name: b.name, ok: false };
+      }
+    }));
+  }
   async function probeNetwork(ms = 9e3) {
     if (!webrtcOK()) return { ok: false };
     const pc = new RTCPeerConnection({ iceServers: iceServers() }), types = /* @__PURE__ */ new Set(), relays = /* @__PURE__ */ new Set();
@@ -17156,7 +17208,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     // ---- anfitrión
     async host() {
       let rtcErr = null;
-      for (let k = 0; k < 4; k++) {
+      if (!ownServer()) for (let k = 0; k < 4; k++) {
         const code = newCode();
         try {
           await this.open(ID_PREFIX + code);
@@ -17240,7 +17292,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     async join(code, onStatus) {
       code = cleanCode(code);
       this.code = code;
-      const force = new URLSearchParams(location.search).has("forcerelay");
+      const force = new URLSearchParams(location.search).has("forcerelay") || ownServer();
       if (!force) {
         try {
           onStatus && onStatus("Conectando directamente\u2026");
@@ -17255,7 +17307,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           this.links.clear();
         }
       }
-      onStatus && onStatus("Sin conexi\xF3n directa: probando por servidor de retransmisi\xF3n\u2026");
+      onStatus && onStatus(ownServer() ? "Conectando con el servidor de la partida\u2026" : "Sin conexi\xF3n directa: probando por servidor de retransmisi\xF3n\u2026");
       return await this.joinRelay(code);
     }
     async joinRelay(code) {
@@ -17478,12 +17530,19 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       b.disabled = true;
       out.textContent = "Probando la conexi\xF3n (unos segundos)\u2026";
       try {
-        const r = await probeNetwork();
-        if (!r.ok) out.textContent = "Este navegador o esta p\xE1gina no permiten conexiones entre jugadores.";
+        if (ownServer()) {
+          out.textContent = "Est\xE1s en un servidor propio de Polvo Rojo: la partida va por \xE9l, no hace falta nada m\xE1s.";
+          b.disabled = false;
+          return;
+        }
+        const [r, br] = await Promise.all([probeNetwork(), probeBrokers()]);
+        const brTxt = "Servidores de retransmisi\xF3n web: " + br.map((x) => x.name + (x.ok ? " s\xED (" + x.ms + " ms)" : " no")).join(", ") + ".";
+        if (!r.ok) out.textContent = "WebRTC no disponible en este navegador. " + brTxt;
         else out.textContent = [
           r.srflx ? "Conexi\xF3n directa por internet: posible (tu router deja ver tu direcci\xF3n p\xFAblica)." : "Conexi\xF3n directa por internet: no (tu red oculta tu direcci\xF3n; pasa en datos m\xF3viles o routers con CGNAT).",
           r.relay ? "Retransmisi\xF3n WebRTC (TURN): alcanzada." : "Retransmisi\xF3n WebRTC (TURN): no alcanzada.",
-          r.srflx || r.relay ? "" : "Aun as\xED pod\xE9is jugar: si la conexi\xF3n directa falla, el juego pasa por un servidor de retransmisi\xF3n web, con algo m\xE1s de retardo."
+          brTxt,
+          br.some((x) => x.ok) ? "" : "Ning\xFAn servidor de retransmisi\xF3n responde desde esta red: la \xFAnica opci\xF3n es un servidor propio con redirecci\xF3n de puertos (Polvo Rojo para PC)."
         ].filter(Boolean).join(" ");
       } catch (e) {
         out.textContent = "No se pudo hacer la prueba: " + (e.message || e);
@@ -17594,7 +17653,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           }
         };
         L.send({ t: "hello", p: PROTO, name: this.name, role: this.opts.role });
-        this.msg(L.relay ? `Conectado por el servidor de retransmisi\xF3n ${L.via} (algo m\xE1s de retardo). Esperando al anfitri\xF3n\u2026` : "Conectado directamente. Esperando al anfitri\xF3n\u2026");
+        this.msg(ownServer() ? "Conectado a tu servidor. Esperando al anfitri\xF3n\u2026" : L.relay ? `Conectado por el servidor de retransmisi\xF3n ${L.via} (algo m\xE1s de retardo). Esperando al anfitri\xF3n\u2026` : "Conectado directamente. Esperando al anfitri\xF3n\u2026");
       } catch (e) {
         console.warn(e);
         this.reset();
@@ -17661,6 +17720,10 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
     render() {
       const on = this.active;
+      if (ownServer()) {
+        const n = document.getElementById("mpOwnNote");
+        if (n) n.hidden = false;
+      }
       $5("mpIdle").hidden = on;
       $5("mpRoom").hidden = !on;
       if (on) {
@@ -18546,7 +18609,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   addEventListener("wheel", (e) => {
     if (game.running && !inp.locked && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75);
   }, { passive: true });
-  var opts = { time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), role: store.get("role", "rifle"), squad: store.get("squad", null) };
+  var opts = { diff: store.get("diff", "veterano"), time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), role: store.get("role", "rifle"), squad: store.get("squad", null) };
   if (!ROLES[opts.role]) opts.role = "rifle";
   if (!Array.isArray(opts.squad) || opts.squad.length !== 3 || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
   function seg(id, key, cb) {
@@ -18567,6 +18630,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     lobby?.roleChanged();
   });
   seg("optQ", "q");
+  seg("optDiff", "diff");
   seg("optQ2", "q", (v) => game.renderer?.setQuality(v));
   for (const [id, k] of [["vMaster", "master"], ["vSfx", "sfx"], ["vAmb", "amb"]]) {
     const el = $6(id);
@@ -18708,6 +18772,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   async function boot(cfg) {
     const N = game.net, client = !!N && !N.isHost;
     const env2 = ENV[cfg ? cfg.time : opts.time];
+    game.diff = opts.diff;
     game.env = env2;
     game.night = env2.night;
     game.audio = new AudioEngine(game);
@@ -18715,8 +18780,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     prog(0.02, "Construyendo el distrito");
     await tick();
     const W = game.world = new World(200, 128);
-    const D = buildDistrict(W);
-    game.D = D;
+    const D2 = buildDistrict(W);
+    game.D = D2;
     W.computeBlock();
     W.computeDust(fbm);
     W.pack();
@@ -18729,27 +18794,27 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     prog(0.18, "Pintando objetos y veh\xEDculos");
     await tick();
     game.fx = new FX(game);
-    createProps(D.props);
+    createProps(D2.props);
     await tick();
-    game.doors = new Doors(game, D.doors);
+    game.doors = new Doors(game, D2.doors);
     W.computeBlock();
     W.pack();
     W.buildNav();
-    stampMarks(D.marks);
+    stampMarks(D2.marks);
     prog(0.32, "Horneando luz solar y sombras");
     await tick();
     R2.bakeAll();
     W.bakeDirty.length = 0;
     W.dirty = null;
-    game.lights = D.lights.filter((l) => l.fire || (l.night ? env2.night : false));
-    for (const p of D.props) if (p.fire) game.fx.fire(p.x, p.y, p.type === "barrel" ? 0.45 : 1);
+    game.lights = D2.lights.filter((l) => l.fire || (l.night ? env2.night : false));
+    for (const p of D2.props) if (p.fire) game.fx.fire(p.x, p.y, p.type === "barrel" ? 0.45 : 1);
     game.sunShadow = (() => {
       const s = env2.sun, h = Math.hypot(s[0], s[1]);
       return [-s[0] / h * (h / s[2]), -s[1] / h * (h / s[2])];
     })();
     game.ballistics = new Ballistics(game);
     game.explosives = new Explosives(game);
-    const st = D.start, roster = cfg ? cfg.roster : [{ name: "T\xFA", role: opts.role }], me = cfg ? cfg.me : 0;
+    const st = D2.start, roster = cfg ? cfg.roster : [{ name: "T\xFA", role: opts.role }], me = cfg ? cfg.me : 0;
     const snap = (x0, y0) => {
       const n = W.nearestNav(x0, y0, 8);
       return n >= 0 ? [(n % W.nw + 0.5) * 0.25, ((n / W.nw | 0) + 0.5) * 0.25] : [x0, y0];
@@ -18774,7 +18839,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     });
     const pa = game.player.a;
     game.piles = [];
-    for (const e of D.emplacements || []) game.emplacements.push(new Emplacement(game, e));
+    for (const e of D2.emplacements || []) game.emplacements.push(new Emplacement(game, e));
     const fsq = client ? null : game.fsq = new Squad(game, "Halc\xF3n");
     const names = ["Vega", "Ruiz", "Moreno"];
     if (!client) game.command = new Command(game);
@@ -18795,7 +18860,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       }
     });
     const bySq = {};
-    for (const s of D.spawns) (bySq[s.sq] = bySq[s.sq] || []).push(s);
+    for (const s of D2.spawns) (bySq[s.sq] = bySq[s.sq] || []).push(s);
     for (const k in bySq) {
       const L = bySq[k];
       if (!L.some((s) => s.role === "leader")) {
@@ -18815,7 +18880,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         L[1].extra = "rpg7";
       }
     }
-    for (const s of D.spawns) {
+    for (const s of D2.spawns) {
       const [x, y] = s.mount !== void 0 ? [s.x, s.y] : snap(s.x, s.y);
       const a = new Actor(game, { team: 1, x, y, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: "militia", role: s.role || (s.wpn === "svd" ? "dm" : null), armor: { helmet: 0 }, mags: s.wpn === "pkm" ? 3 : s.wpn === "svd" ? 4 : 4, crouch: s.crouch, bandages: s.role === "leader" ? 3 : 2 });
       a.rig.root.alpha = 0;
@@ -18862,11 +18927,11 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       game.touch = new TouchControls(game, inp);
       game.zoomT = Math.min(game.zoomT || 1, 0.8);
     }
-    game.trees = D.props.filter((p) => p.type === "palm" || p.type === "olive" || p.type === "shrub");
+    game.trees = D2.props.filter((p) => p.type === "palm" || p.type === "olive" || p.type === "shrub");
     await audioP;
     prog(0.95, "Colocando fuentes de sonido");
     game.audio.setVolumes(opts.vol);
-    for (const e of D.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain);
+    for (const e of D2.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain);
     {
       const L = [];
       for (const k of ["ready", "ack_follow", "ack_hold", "ack_move", "ack_suppress", "ack_regroup", "roe_free", "roe_hold"]) L.push(["varan", k, 1, true]);
