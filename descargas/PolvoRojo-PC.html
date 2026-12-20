@@ -5834,6 +5834,9 @@ void main(){
   float lum=dot(colL,vec3(0.3,0.59,0.11));
   colL=mix(mix(vec3(lum),colL,0.3)*uFogDark*vec3(0.9,0.96,1.1),colL,vis);
   vec3 outc=colL;
+  // ---- techo: donde el operador ve de verdad el interior (por una ventana o una puerta abierta), el techo se aparta;
+  // lo que no est\xE1 en su l\xEDnea de vista sigue tapado. Las paredes de fachada no cuentan (sesgo negativo)
+  if(roofA>0.003 && !(k.win||k.door) && !structTop){ float vin=polar(0,uEye.xy,uEye.w,wp,-0.3); roofA*=1.-smoothstep(0.2,0.75,vin); }
   // ---- techo
   if(roofA>0.003){
     vec3 ra; float rh, rs; roofMat(wp,rtype,rtint,ra,rh,rs);
