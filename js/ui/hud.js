@@ -169,6 +169,25 @@ export class HUD {
       x.font = '500 10px "IBM Plex Mono", monospace'; x.textAlign = 'center'; x.fillStyle = `rgba(240,200,190,${al})`; x.fillText(`${dm} m`, cx, cy - 12); x.textAlign = 'left'; }
     if (this.mark && this.mark.t > 0) { this.mark.t -= 1 / 60; const [ox, oy] = R.toScreen(this.mark.x, this.mark.y), k = 1 - this.mark.t / 1.6; x.strokeStyle = `rgba(201,178,123,${0.9 * (1 - k)})`; x.lineWidth = 2; x.beginPath(); x.arc(ox, oy, 8 + k * 26, 0, TAU); x.stroke(); }
     x.textAlign = 'left';
+    // tiradores que te disparan: fogonazo y anillo donde están (aunque sea dentro de un edificio) o flecha en el borde
+    for (const T of pc.threats || []) {
+      const al = clamp(T.t / 1.2, 0, 1), [tx, ty] = R.toScreen(T.x, T.y), dm = Math.round(Math.hypot(T.x - a.x, T.y - a.y)), col = T.hit ? '226,74,52' : '232,150,70';
+      const ang = Math.atan2(ty - py, tx - px);
+      x.strokeStyle = `rgba(${col},${0.55 * al})`; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 52, ang - 0.22, ang + 0.22); x.stroke();
+      const off = tx < 24 || ty < 24 || tx > innerWidth - 24 || ty > innerHeight - 24;
+      if (!off) {
+        const f = T.flash > 0 ? T.flash / 0.35 : 0, r = 10 + f * 8;
+        x.save(); x.translate(tx, ty); x.globalAlpha = al;
+        if (f > 0) { x.fillStyle = `rgba(255,214,140,${0.85 * f})`; x.beginPath(); for (let k = 0; k < 16; k++) { const rr = k % 2 ? r * 0.38 : r; x.lineTo(Math.cos((k * Math.PI) / 8) * rr, Math.sin((k * Math.PI) / 8) * rr); } x.closePath(); x.fill(); }
+        x.strokeStyle = `rgb(${col})`; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, 15, 0, TAU); x.stroke();
+        x.beginPath(); for (const q of [0, 1, 2, 3]) { const an = q * Math.PI / 2; x.moveTo(Math.cos(an) * 19, Math.sin(an) * 19); x.lineTo(Math.cos(an) * 26, Math.sin(an) * 26); } x.stroke();
+        x.font = '600 12px "Barlow Condensed", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#ffd9c8'; x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = 3; x.fillText(`${dm} m`, 0, -31); x.restore();
+      } else {
+        const cx = innerWidth / 2, cy = innerHeight / 2, an = Math.atan2(ty - cy, tx - cx), k = Math.min((innerWidth / 2 - 40) / Math.abs(Math.cos(an) || 1e-6), (innerHeight / 2 - 40) / Math.abs(Math.sin(an) || 1e-6)), ex = cx + Math.cos(an) * k, ey = cy + Math.sin(an) * k;
+        x.save(); x.globalAlpha = al; x.translate(ex, ey); x.rotate(an); x.fillStyle = `rgb(${col})`; x.beginPath(); x.moveTo(15, 0); x.lineTo(-7, -10); x.lineTo(-2, 0); x.lineTo(-7, 10); x.closePath(); x.fill(); x.restore();
+        x.save(); x.globalAlpha = al; x.font = '600 13px "Barlow Condensed", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#ffd9c8'; x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = 3; x.fillText(`${dm} m`, ex - Math.cos(an) * 26, ey - Math.sin(an) * 26 + 4); x.restore();
+      }
+    }
     for (const h of pc.hitDirs) { const al = clamp(h.t / 1.6, 0, 1); x.strokeStyle = `rgba(210,70,55,${0.75 * al})`; x.lineWidth = 5; x.beginPath(); x.arc(px, py, 64, h.ang - 0.32, h.ang + 0.32); x.stroke(); }
   }
   buildMap() {

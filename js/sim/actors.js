@@ -346,7 +346,8 @@ export class Actor {
     const mz = M ? M.z : this.muzzleZ, L = M ? M.len : gun.id === 'pkm' ? 1.2 : gun.id === 'g19' ? 0.45 : 0.9;
     const ox = M ? M.x : this.lx, oy = M ? M.y : this.ly;
     const mx = ox + Math.cos(this.aim) * L, my = oy + Math.sin(this.aim) * L;
-    let slope = clamp((aimZ - mz) / Math.max(aimDist, 2), -0.3, 0.2) + RNGG.gauss() * spread * 0.35;
+    // inclinación hacia el punto apuntado; de cerca puede ser mucha (un agachado a un metro está muy por debajo del arma)
+    let slope = clamp((aimZ - mz) / Math.max(aimDist - 0.35, 0.3), aimDist < 4 ? -1.6 : -0.3, aimDist < 4 ? 0.6 : 0.2) + RNGG.gauss() * spread * 0.35;
     const wb = ammoW(w, gun.ammo), np = wb.pellets || 1; gun._n = (gun._n || 0) + 1; const pel = [], bx = ox + Math.cos(this.aim) * (M ? 0.5 : 0.35), by = oy + Math.sin(this.aim) * (M ? 0.5 : 0.35);
     for (let k = 0; k < np; k++) { const pa = np > 1 ? a + RNGG.gauss() * (w.choke || 0.04) : a, ps = np > 1 ? slope + RNGG.gauss() * (w.choke || 0.04) * 0.5 : slope, n = np > 1 ? 1 + k : gun._n;
       g.ballistics.fire(this, wb, bx, by, mz, pa, ps, n); pel.push([+pa.toFixed(5), +ps.toFixed(5), n]); }

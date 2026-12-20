@@ -5,14 +5,16 @@ import { ITEMS } from './items.js';
 import { SM } from '../world/materials.js';
 const rg = new RNG(99);
 
+const DIRS = ['al este', 'al sureste', 'al sur', 'al suroeste', 'al oeste', 'al noroeste', 'al norte', 'al noreste'];
 export class PlayerCtl {
   constructor(game, actor) {
     this.g = game; this.a = actor; this.stamina = 1; this.bandages = 4; this.bandT = -1; this.crouchT = false;
     this.recoil = 0; this.recoilV = 0; this.eHold = -1; this.shots = 0; this.hits = 0; this.kills = 0; this.dmgTaken = 0;
     this.spread = 0.03; this.hitDirs = []; this.breath = 0; this.trigLatch = false; this.rHold = -1; this.rest = null; this.restT = 0;
     actor.flashlight = false;
-    actor.onHit = (res, shooter) => { if (shooter) { const ang = Math.atan2(shooter.y - actor.y, shooter.x - actor.x); this.hitDirs.push({ ang, t: 1.6 }); } this.dmgTaken += res.dmg; game.audio?.hurt(res.pen ? 1 : 0.5); };
-    actor.onNearMiss = (b, d) => { if (d < 1.5) game.renderer.cam.shake = Math.max(game.renderer.cam.shake, 0.05); };
+    this.threats = [];
+    actor.onHit = (res, shooter) => { if (shooter) { const ang = Math.atan2(shooter.y - actor.y, shooter.x - actor.x); this.hitDirs.push({ ang, t: 1.6 }); this.threat(shooter, true); } this.dmgTaken += res.dmg; game.audio?.hurt(res.pen ? 1 : 0.5); };
+    actor.onNearMiss = (b, d) => { if (d < 1.5) game.renderer.cam.shake = Math.max(game.renderer.cam.shake, 0.05); if (b.owner) this.threat(b.owner, false, d); };
   }
   update(dt, inp) {
     const a = this.a, g = this.g, gun = a.gun, w = gun.w;
@@ -37,7 +39,7 @@ export class PlayerCtl {
         if (inp.pressed('KeyR')) { if (gun2.jam) a.startClear(); else if (gun2.heat > 0.3 && gun2.w.barrel) { if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } else if (!a.startReload() && !gun2.mags.length) g.hud?.toast('Sin cintas'); }
         this.warnGun(gun2, inp);
         a.updateGun(dt); a.supp = Math.max(0, a.supp - dt * 0.33);
-        for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0);
+        for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt);
         this.door = null; this.emp = null; return;
       }
     }
@@ -87,7 +89,9 @@ export class PlayerCtl {
     if (inp.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) { gun.reload = -1; gun.tubeLoad = false; }
     if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
       this.trigLatch = true;
-      const sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : this.aimSolution(inp.wx, inp.wy);
+      let sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : this.aimSolution(inp.wx, inp.wy);
+      // a quemarropa (menos de 5 m) el disparo va al torso del enemigo que tienes delante, aunque el cursor no esté encima
+      if (!w.launcher && !a.mount) { const cq = this.closeTarget(); if (cq) { a.aim = cq.ang; sol = { z: cq.o.aimZFrom(a), d: Math.max(1, cq.d) }; } }
       if (a.fire(this.spread, sol.z, sol.d)) {
         this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1);
         g.renderer.cam.shake = Math.max(g.renderer.cam.shake, w.kick * 4.5); g.renderer.cam.kick = w.kick * 6;
@@ -130,7 +134,23 @@ export class PlayerCtl {
     }
     a.updateGun(dt);
     for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0);
+    this.decayThreats(dt);
   }
+  // quién te está disparando: cada bala que te roza o te alcanza marca al tirador (aunque esté bajo techo) unos segundos
+  threat(o, hit, d = 0) {
+    const g = this.g, a = this.a; if (!o || o.team === a.team || o === a) return;
+    let T = this.threats.find((q) => q.o === o); const fresh = !T;
+    if (!T) { T = { o, x: o.x, y: o.y, t: 0, n: 0 }; this.threats.push(T); }
+    T.x = o.x; T.y = o.y; T.t = 3.2; T.n++; T.hit = hit || T.hit; T.flash = 0.35;
+    // el equipo canta de dónde vienen si el tirador no se ve o está dentro de un edificio
+    const W = g.world, i = W.idx(o.x, o.y), inside = i >= 0 && W.bid[i] && W.hi[i] > W.lo[i];
+    if (fresh && (inside || !o._vis) && g.time - (g.threatCallT ?? -9) > 6) {
+      g.threatCallT = g.time; const ang = Math.atan2(o.y - a.y, o.x - a.x), k = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8, dm = Math.round(Math.hypot(o.x - a.x, o.y - a.y) / 5) * 5;
+      const txt = `¡Te disparan desde ${inside ? 'el edificio ' : ''}${DIRS[k]}, a unos ${dm} metros!`;
+      const m = g.squad && g.squad.find((q) => q.a.alive && !q.a.downed); if (m) g.later(0.4, () => m.a.alive && m.callout(txt)); else g.hud?.toast(txt);
+    }
+  }
+  decayThreats(dt) { for (const T of this.threats) { T.t -= dt; T.flash = Math.max(0, (T.flash || 0) - dt); if (T.o.alive) { T.x = T.o.x; T.y = T.o.y; } } this.threats = this.threats.filter((T) => T.t > 0 && T.o.alive); }
   // usa el objeto asignado a un atajo: material médico sobre la herida que más lo necesita, granada al cursor
   useQuick(k, inp) {
     const a = this.a, g = this.g, inv = a.inv, id = inv && inv.quick[k]; if (!id) { g.hud?.toast(`Atajo ${k + 4} sin asignar (en el inventario)`); return; }
@@ -150,6 +170,16 @@ export class PlayerCtl {
   // altura y distancia de tiro: en vista cenital la altura no se apunta con el ratón. Si hay alguien a la vista en la
   // línea de tiro se le dispara a la altura del pecho; si no, el tiro sale casi horizontal (a la altura del pecho de
   // quien pueda haber detrás), de modo que cualquier bala que cruce a una persona puede herirla
+  closeTarget() {
+    const a = this.a, g = this.g; let best = null;
+    for (const o of g.actors) {
+      if (o === a || !o.alive || o.team === a.team || o.gone) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 5 || (best && d >= best.d)) continue;
+      const ang = Math.atan2(o.y - a.y, o.x - a.x); let df = ang - a.aim; df = Math.atan2(Math.sin(df), Math.cos(df)); if (Math.abs(df) > 0.45) continue;
+      if (d > 1.2 && !g.world.los(a.x, a.y, 1.3, o.x, o.y, 1.2)) continue;
+      best = { o, d, ang };
+    }
+    return best;
+  }
   aimSolution(wx, wy) {
     const a = this.a, g = this.g, W = g.world, t = this.targetUnder(wx, wy);
     if (t) return { z: t.aimZFrom(a), d: Math.max(1, Math.hypot(t.x - a.x, t.y - a.y)) };

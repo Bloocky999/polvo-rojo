@@ -24,6 +24,8 @@ const CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
 //  · pausa: multiplica el descanso entre ráfagas · oído: hasta qué distancia un disparo atrae a una célula tranquila
 //    (más lejos, defiende su zona) · refuerzos: células de reacción que manda la radio en toda la partida y espera
 //    mínima entre ellas · puntería: multiplica el error de puntería
+// distancia máxima a la que la milicia dispara a un jugador: lo que alcanza a ver apuntando con la vista más abierta
+const FAIR_MAX = 72;
 export const DIFF = {
   recluta: { react: 1.6, shooters: 2, team: 3, pause: 2.0, hear: 16, qrf: 1, qrfGap: 120, aim: 1.7, supp: 1.4 },
   veterano: { react: 1.35, shooters: 3, team: 5, pause: 1.6, hear: 24, qrf: 2, qrfGap: 70, aim: 1.4, supp: 1.25 },
@@ -496,6 +498,15 @@ export class AI {
     if (gun.reload >= 0 || a.busy) return;
     if (gun.mag === 0 && gun.chamber === 0) { if (a.startReload()) this.say('reload', 0.6); return; }
     const d = dist(a.x, a.y, tx, ty), since = g.time - this.lastSeen;
+    // juego limpio contra jugadores: ningún disparo desde más allá de lo que el jugador puede llegar a ver
+    // (vista más abierta + apuntando), y desde fuera de su pantalla, menos fuego y menos fino
+    const TG = this.tgt, human = TG && (TG.isPlayer || TG.human); let unseen = false;
+    if (human) {
+      if (d > FAIR_MAX) return;
+      const v = TG.isPlayer && g.renderer && g.renderer.view0, m = 1.5;
+      unseen = v ? a.x < v.x0 - m || a.x > v.x0 + v.vw + m || a.y < v.y0 - m || a.y > v.y0 + v.vh + m : Math.abs(a.x - TG.x) > 32 || Math.abs(a.y - TG.y) > 19;
+      unseen = unseen && d > 22;
+    }
     // emboscada: retienen el fuego hasta tener al enemigo cerca, o hasta que les descubran
     if (sq.ambush && !sq.engaged) {
       const spotted = sq.alive.some((m) => m.a._vis || m.a.supp > 0.25);
@@ -516,6 +527,8 @@ export class AI {
       if (this.burstCD > 0) return;
       // muy suprimido: casi siempre se queda agachado en vez de asomarse a disparar
       if (a.supp > 0.7 && !blind && !mounted && Math.random() < 0.55) { this.burstCD = rnd(0.6, 1.2); return; }
+      // fuera de la pantalla del jugador: la mayoría de las veces espera a acercarse o a que le vea
+      if (unseen && Math.random() < 0.6) { this.burstCD = rnd(1.2, 2.6); return; }
       // turno de tiro: si ya hay bastantes disparando a esa persona, espera
       const T = this.tgt; if (T && T.alive && !this.takeTurn(T)) { this.burstCD = rnd(0.5, 1.2); return; }
       // volver a encarar tras la pausa: la primera bala de cada ráfaga va menos fina; un objetivo nuevo, peor aún
@@ -531,6 +544,7 @@ export class AI {
     // a distancia: el blanco es pequeño, se mueve y el error crece mucho (no hay mira telescópica salvo el SVD)
     { const far = (d / 100) ** 2 * (this.cRole === 'dm' ? 0.022 : mounted ? 0.035 : 0.05) * D(g).aim, V = this.tgt;
       const latV = V && vis ? Math.abs(-V.vx * Math.sin(tAng) + V.vy * Math.cos(tAng)) : 0; spread += far + latV * 0.008 * Math.min(1, d / 25); }
+    if (unseen) spread += 0.025;
     if (blind) spread = 0.13 + Math.random() * 0.05;
     const T = this.P;
     if (a.fire(spread, vis && T ? T.aimZFrom(a) : 1.1, d)) {

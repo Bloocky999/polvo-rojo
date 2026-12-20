@@ -25,11 +25,12 @@ export class Ballistics {
       // 1) personajes: impacto más cercano a lo largo del tramo
       let hitA = null, hitT = 2, hitZ = 0;
       if (!this.vis) for (const a of g.actors) {
-        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag)) continue;
+        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id))) continue;
         const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - a.r * a.r;
         const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
-        const t = (-B - Math.sqrt(disc)) / (2 * A); if (t < 0 || t > 1 || t >= hitT) continue;
-        const z = az + (bz - az) * t; if (z < 0 || z > a.height) continue;
+        // a quemarropa la bala nace ya dentro del cuerpo del otro (la boca del arma queda más allá): eso es un impacto
+        let t = (-B - Math.sqrt(disc)) / (2 * A); const inside = Cc <= 0; if (inside) t = 0; if (t < 0 || t > 1 || t >= hitT) continue;
+        let z = az + (bz - az) * t; if (inside && b.dist < 2) z = clamp(z, 0.3, a.height * 0.72); if (z < 0 || z > a.height) continue;
         hitA = a; hitT = t; hitZ = z;
       }
       // cabeza y hombro asomados por un lado
@@ -106,6 +107,7 @@ export class Ballistics {
     if (b.ricos > 2) b.E = 0;
   }
   hitActor(b, a, z) {
+    (b.hitIds || (b.hitIds = new Set())).add(a.id); // una bala alcanza a cada cuerpo una sola vez
     const h = a.height, rel = z / h;
     // zona por altura y desplazamiento lateral respecto al eje del cuerpo
     const lat = ((b.x - a.x) * Math.sin(a.aim) - (b.y - a.y) * Math.cos(a.aim));

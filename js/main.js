@@ -507,8 +507,17 @@ function frame(now) {
   if (!game.paused && !game.ended) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) acc = 0; }
   const alpha = clamp(acc / DT, 0, 1), rt = game.paused ? 0 : dt;
   // cámara
-  const scoped = pa.ads && pa.gun.w.scope, cam = R.cam, lead = pa.mount ? 0.45 : scoped ? 0.62 : pa.ads ? 0.42 : 0.26; let ox = (inp.wx - pa.x) * lead, oy = (inp.wy - pa.y) * lead; const ol = Math.hypot(ox, oy), mx = pa.mount ? 18 : scoped ? 30 : pa.ads ? 13 : 8; if (ol > mx) { ox *= mx / ol; oy *= mx / ol; }
-  const k = Math.min(1, rt * 6); cam.x += (pa.x + ox - cam.x) * k; cam.y += (pa.y + oy - cam.y) * k; cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : pa.ads ? 1.08 : 1) - cam.zoom) * Math.min(1, rt * 5);
+  // la cámara se adelanta hacia donde apuntas; apuntando (clic derecho) mucho más, en proporción a lo que abarca la
+  // pantalla: con la vista más abierta se llega a ver a unos 70 m, lo mismo que alcanza el fuego enemigo
+  const scoped = pa.ads && pa.gun.w.scope, cam = R.cam, vv = R.view0 || { vw: 30, vh: 17 }, big = Math.max(vv.vw, vv.vh);
+  let ox, oy;
+  if (pa.ads || pa.mount) {
+    // apuntando: el cursor en el borde de la pantalla lleva la cámara a su alcance máximo en ese eje (suave cerca del centro)
+    const reach = pa.mount ? Math.max(18, big * 0.7) : scoped ? Math.max(30, big * 1.1) : Math.max(13, big * 0.8);
+    const nx = clamp((inp.sx - innerWidth / 2) / (innerWidth / 2), -1, 1), ny = clamp((inp.sy - innerHeight / 2) / (innerHeight / 2), -1, 1), cv = (n) => Math.sign(n) * Math.pow(Math.abs(n), 1.35);
+    ox = cv(nx) * reach * (vv.vw / big); oy = cv(ny) * reach * (vv.vh / big) * 1.7;
+  } else { ox = (inp.wx - pa.x) * 0.26; oy = (inp.wy - pa.y) * 0.26; const ol = Math.hypot(ox, oy); if (ol > 9) { ox *= 9 / ol; oy *= 9 / ol; } }
+  const k = Math.min(1, rt * 6); cam.x += (pa.x + ox - cam.x) * k; cam.y += (pa.y + oy - cam.y) * k; cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) - cam.zoom) * Math.min(1, rt * 5);
   { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   cam.shake *= Math.exp(-rt * 9); const kk = cam.kick || 0; cam.kx = -Math.cos(pa.aim) * kk * 0.2; cam.ky = -Math.sin(pa.aim) * kk * 0.2; cam.kick = kk * Math.exp(-rt * 18);
   // techos: se ocultan en el edificio donde está el operador
