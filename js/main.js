@@ -120,7 +120,7 @@ async function startNet(cfg, T) {
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
   game.booting = true; $('go').disabled = true; $('go').textContent = 'Preparando…'; document.body.classList.add('netGame'); lockMenu();
   $('resume').textContent = 'Volver a la partida'; $('restart').textContent = 'Abandonar la partida';
-  opts.time = cfg.time; if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
+  opts.time = cfg.time; if (cfg.diff) opts.diff = cfg.diff; if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
   game.net = new NetGame(game, T, cfg.roster, cfg.me, NET_HOOKS);
   try { await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); }
 }
@@ -184,6 +184,12 @@ async function boot(cfg) {
   });
   // hostiles
   // cada célula tiene un jefe (con radio): el indicado en el plano o el primer fusilero
+  // efectivos según la dificultad: cada célula conserva una parte (el jefe primero, al menos uno); en Élite, todas
+  // completas. Es determinista: en red sale igual en todas las máquinas con la dificultad del anfitrión
+  { const keep = { recluta: 0.3, veterano: 0.45, elite: 1 }[game.diff] ?? 0.45;
+    if (keep < 1) { const cells = {}; for (const s of D.spawns) (cells[s.sq] = cells[s.sq] || []).push(s); const out = [];
+      for (const k in cells) { const L = cells[k], n = Math.max(1, Math.round(L.length * keep)); const ord = L.filter((s) => s.role === 'leader').concat(L.filter((s) => s.role !== 'leader')); out.push(...ord.slice(0, n)); }
+      D.spawns = D.spawns.filter((s) => out.includes(s)); } }
   const bySq = {}; for (const s of D.spawns) (bySq[s.sq] = bySq[s.sq] || []).push(s);
   for (const k in bySq) { const L = bySq[k]; if (!L.some((s) => s.role === 'leader')) { const c = L.find((s) => s.mount === undefined && s.wpn !== 'pkm' && s.wpn !== 'svd'); if (c) c.role = 'leader'; } }
   // armas de apoyo de la milicia: en las células de 4 o más, un fusilero pasa a RPK; en las de 5 o más, otro lleva un RPG-7

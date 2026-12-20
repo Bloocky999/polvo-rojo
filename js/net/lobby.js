@@ -80,7 +80,7 @@ export class Lobby {
   clientMsg(m) {
     if (m.t === 'lobby') { this.players = m.players; this.me = m.you; this.time = m.time; this.render(); return; }
     if (m.t === 'reject') { this.reset(); this.msg(m.why, true); return; }
-    if (m.t === 'start') { this.state = 'started'; this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad }, this.T); }
+    if (m.t === 'start') { this.state = 'started'; this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff }, this.T); }
   }
   // cambios hechos en el menú mientras se está en la sala
   roleChanged() { if (this.state === 'client') this.T.list()[0]?.send({ t: 'role', role: this.opts.role }); if (this.state === 'host') this.sendLobby(); this.render(); }
@@ -91,8 +91,8 @@ export class Lobby {
     ps.forEach((p, k) => { p.idx = k; if (p.L) p.L.idx = k; });
     const roster = ps.map((p) => ({ name: p.name, role: p.role })), squad = this.opts.squad;
     this.state = 'started'; this.T.started = true; this.T.peer?.disconnect(); // la sala ya no admite a nadie más
-    for (const p of ps) if (p.L) p.L.send({ t: 'start', roster, you: p.idx, time: this.opts.time, squad });
-    this.onStart({ roster, me: 0, time: this.opts.time, squad }, this.T); return true;
+    for (const p of ps) if (p.L) p.L.send({ t: 'start', roster, you: p.idx, time: this.opts.time, squad, diff: this.opts.diff });
+    this.onStart({ roster, me: 0, time: this.opts.time, squad, diff: this.opts.diff }, this.T); return true;
   }
   leave() { this.T?.destroy(); this.reset(); this.msg(''); }
   reset() { this.T?.destroy(); this.T = null; this.state = 'idle'; this.players = []; this.render(); }

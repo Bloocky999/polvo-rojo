@@ -8369,6 +8369,10 @@ void main(){
         }
       }
       let d = pen ? dmg : dmg * 0.09;
+      if (/arm|leg/.test(part2) && this.p[part2] <= 0 && pen) {
+        this.p.thorax -= d * 0.3;
+        this.p.stomach -= d * 0.2;
+      }
       this.p[part2] -= d;
       this.pain = Math.min(1, this.pain + (pen ? 0.45 : 0.3));
       if (pen) {
@@ -9372,8 +9376,26 @@ void main(){
       let part2 = rel > 0.86 ? "head" : rel > 0.6 ? "thorax" : rel > 0.45 ? "stomach" : lat > 0 ? "legR" : "legL";
       if ((part2 === "thorax" || part2 === "stomach") && Math.abs(lat) > 0.17) part2 = lat > 0 ? "armR" : "armL";
       if (a.downed) part2 = Math.random() < 0.5 ? "thorax" : Math.random() < 0.5 ? "stomach" : "legL";
-      const E = b.E, dmg = b.w.dmg * Math.pow(clamp(E / b.w.E0, 0, 1.2), 0.75) * (a.isPlayer || a.human ? 0.85 : 1);
-      const res = a.takeHit(part2, dmg, E * (b.w.plate || 1), b.dx, b.dy, b.owner);
+      const E = b.E, dmgK = a.isPlayer || a.human ? 0.85 : 1, dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
+      const side = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;
+      if ((part2 === "armL" || part2 === "armR") && side && !a.downed) {
+        const r1 = a.takeHit(part2, dmgOf(E) * 0.55, E * (b.w.plate || 1), b.dx, b.dy, b.owner);
+        this.g.events.emit("hit", a, b.owner, r1, b.dx, b.dy);
+        if (!r1 || !r1.pen || !a.alive) return false;
+        const E2 = E - 380 - b.w.E0 * 0.12;
+        if (E2 < 120) return false;
+        const torso = rel > 0.6 ? "thorax" : "stomach";
+        const r2 = a.takeHit(torso, dmgOf(E2), E2 * (b.w.plate || 1), b.dx, b.dy, b.owner);
+        this.g.events.emit("hit", a, b.owner, r2, b.dx, b.dy);
+        b.E = E2;
+        if (!r2 || !r2.pen) return false;
+        b.E -= 900;
+        b.inSolid = 0;
+        b.x += b.dx * a.r * 2.1;
+        b.y += b.dy * a.r * 2.1;
+        return b.E > 60;
+      }
+      const res = a.takeHit(part2, dmgOf(E), E * (b.w.plate || 1), b.dx, b.dy, b.owner);
       this.g.events.emit("hit", a, b.owner, res, b.dx, b.dy);
       if (!res || !res.pen) return false;
       b.E -= 900;
@@ -9857,9 +9879,9 @@ void main(){
   // js/sim/ai.js
   var CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
   var DIFF = {
-    recluta: { shooters: 2, team: 3, pause: 2, hear: 16, qrf: 1, qrfGap: 120, aim: 1.7, supp: 1.4 },
-    veterano: { shooters: 3, team: 5, pause: 1.6, hear: 24, qrf: 2, qrfGap: 70, aim: 1.4, supp: 1.25 },
-    elite: { shooters: 6, team: 14, pause: 1, hear: 50, qrf: 2, qrfGap: 0, aim: 1, supp: 1 }
+    recluta: { react: 1.6, shooters: 2, team: 3, pause: 2, hear: 16, qrf: 1, qrfGap: 120, aim: 1.7, supp: 1.4 },
+    veterano: { react: 1.35, shooters: 3, team: 5, pause: 1.6, hear: 24, qrf: 2, qrfGap: 70, aim: 1.4, supp: 1.25 },
+    elite: { react: 1, shooters: 6, team: 14, pause: 1, hear: 50, qrf: 2, qrfGap: 0, aim: 1, supp: 1 }
   };
   var D = (g) => DIFF[g.diff] || DIFF.veterano;
   var pathBudget = 0;
@@ -10127,11 +10149,13 @@ void main(){
       }
     }
     spot(T2) {
-      const first = !this.know || !this.know.seen || this.g.time - this.know.t > 6;
+      const first = !this.know || !this.know.seen || this.g.time - this.know.t > 6, gap = this.g.time - (this.lastSeen ?? -99);
+      const rk = this.friendly ? 1 : D(this.g).react, dT = dist(this.a.x, this.a.y, T2.x, T2.y);
       this.know = { x: T2.x, y: T2.y, vx: T2.vx, vy: T2.vy, t: this.g.time, seen: true, conf: 1, who: T2 };
       this.lastSeen = this.g.time;
+      if (gap > 1.2 && (this.state === "combat" || this.state === "reposition")) this.reactT = Math.max(this.reactT, rnd(0.35, 0.75) * rk + dT / 120);
       if (this.state !== "combat" && this.state !== "reposition" && this.state !== "flee" && this.state !== "wounded" && this.state !== "assist" && this.state !== "withdraw") {
-        this.reactT = (CALM[this.state] ? 0.7 : 0.3) * (1.5 - this.skill * 0.5) + rnd(0, 0.35);
+        this.reactT = ((CALM[this.state] ? 1.2 : 0.5) * (1.5 - this.skill * 0.5) + rnd(0, 0.45)) * rk + dT / 90;
         this.enterCombat();
         if (!(this.squad.ambush && !this.squad.engaged)) this.say("spot", 0.9);
         else this.say("ambush_wait", 0.5);
@@ -10979,6 +11003,11 @@ void main(){
       this.aimErr = Math.max((0.012 / this.skill + a.supp * 0.05) * D(g).aim, this.aimErr - dt * 0.35 * this.skill);
       let spread = mounted ? a.w.hip * 1.2 + this.aimErr * 0.5 : this.cRole === "dm" ? a.w.ads * 2 + this.aimErr * 0.35 : a.w.hip * 0.5 + this.aimErr + d * 5e-4 + (a.speed > 0.5 ? 0.045 : 0);
       spread += (vis ? 0 : 0.035) + (a.downed ? 0.06 : 0) + gun.bloom * 0.7;
+      {
+        const far = (d / 100) ** 2 * (this.cRole === "dm" ? 0.022 : mounted ? 0.035 : 0.05) * D(g).aim, V2 = this.tgt;
+        const latV = V2 && vis ? Math.abs(-V2.vx * Math.sin(tAng) + V2.vy * Math.cos(tAng)) : 0;
+        spread += far + latV * 8e-3 * Math.min(1, d / 25);
+      }
       if (blind) spread = 0.13 + Math.random() * 0.05;
       const T2 = this.P;
       if (a.fire(spread, vis && T2 ? T2.aimZFrom(a) : 1.1, d)) {
@@ -11283,21 +11312,41 @@ void main(){
       const engaged = t - this.engageT < 2.5 && this.know;
       const O = this.order;
       if (O.type === "follow") {
-        const [sx, sy] = this.slot(), dS = dist(a.x, a.y, sx, sy), dP = dist(a.x, a.y, P.x, P.y);
+        let [sx, sy] = this.slot(), inLine = false;
+        const dP = dist(a.x, a.y, P.x, P.y);
+        {
+          const c = Math.cos(P.aim), s = Math.sin(P.aim), rx = a.x - P.x, ry = a.y - P.y, along = rx * c + ry * s, perp = -rx * s + ry * c;
+          if (along > 0.4 && along < 24 && Math.abs(perp) < 1.1 && (P.ads || t - (P.lastShot ?? -9) < 2.5)) {
+            const sd = perp >= 0 ? 1 : -1, n = g.world.nearestNav(a.x - s * sd * 1.8, a.y + c * sd * 1.8, 3);
+            if (n >= 0) {
+              inLine = true;
+              sx = (n % g.world.nw + 0.5) * 0.25;
+              sy = ((n / g.world.nw | 0) + 0.5) * 0.25;
+              if (!this.fireLineT || t - this.fireLineT > 4) {
+                this.fireLineT = t;
+                this.repathT = 0;
+              }
+            }
+          }
+        }
+        const dS = dist(a.x, a.y, sx, sy);
+        this.slotD = dS;
         if (engaged && dP < 7) {
           this.state = "combat";
           this.status = "En contacto";
           if (this.path && dist(this.path[this.path.length - 1][0], this.path[this.path.length - 1][1], sx, sy) > 3) this.path = null;
-          if (!this.path && a.supp > 0.5 && this.repathT <= t) {
+          if (!this.path && (a.supp > 0.2 || !this.coverOK) && this.repathT <= t) {
+            this.coverOK = true;
             const c = this.findCover(this.know, "hold", 3.5, [sx, sy]);
             if (c && dist(c.x, c.y, a.x, a.y) > 1) this.goto(c.x, c.y);
             this.repathT = t + 3;
           }
         } else {
+          this.coverOK = false;
           this.state = dP > 7 || O.fast ? "reposition" : "follow";
           this.status = O.fast ? "Reagrupando" : "Siguiendo";
-          const near = dP < 3.6 && g.world.los(a.x, a.y, 0.7, P.x, P.y, 0.7) && P.speed < 0.6;
-          if (dS > 1.6 && !near && (this.repathT <= t || !this.path)) {
+          const near = !inLine && dP < 3.6 && g.world.los(a.x, a.y, 0.7, P.x, P.y, 0.7) && P.speed < 0.6;
+          if ((dS > 1.6 || inLine && dS > 0.4) && !near && (this.repathT <= t || !this.path)) {
             this.goto(sx, sy);
             this.repathT = t + (dS > 6 ? 0.6 : 1.1);
             if (!this.sane(sx, sy) && dP < 10 && g.world.los(a.x, a.y, 0.7, P.x, P.y, 0.7)) {
@@ -11399,7 +11448,15 @@ void main(){
         }
         return;
       }
-      const sp = st === "reposition" ? O.fast || dist(a.x, a.y, P.x, P.y) > 9 ? 4.4 : 3.2 : st === "combat" ? 1.3 : st === "wounded" ? 0.35 : P.crouch ? 1.4 : 2.5;
+      this.lsp = (this.lsp ?? 0) + ((P.speed || 0) - (this.lsp ?? 0)) * Math.min(1, dt * 3);
+      let sp;
+      if (O.type === "follow" && !O.fast && (st === "follow" || st === "reposition")) {
+        const dS = this.slotD ?? 0, lead = this.lsp > 0.35 ? clamp(this.lsp, 1.1, 5.1) : P.crouch ? 1.3 : 1.7;
+        sp = lead * (1 + clamp((dS - 1.5) / 3.5, 0, 1.1));
+        if (P.crouch && dS < 9) sp = Math.min(sp, 2.7);
+        if (dS > 9) sp = Math.max(sp, 4.4);
+        sp = Math.min(sp, 5.1);
+      } else sp = st === "reposition" ? O.fast || dist(a.x, a.y, P.x, P.y) > 9 ? 4.4 : 3.2 : st === "combat" ? 1.3 : st === "wounded" ? 0.35 : P.crouch ? 1.4 : 2.5;
       let face = this.followPath(dt, sp);
       const tgt = this.tgt, vis = this.visible && tgt && tgt.alive;
       if (O.type === "suppress") {
@@ -11421,6 +11478,7 @@ void main(){
         a.ads = false;
       } else {
         a.ads = false;
+        if (face !== null && O.type === "follow" && sp <= 2.8 && !P.sprint) face = null;
         if (face === null) {
           const base = O.type === "hold" && O.dir !== void 0 ? O.dir : P.aim, sect = [0.9, -0.9, Math.PI, 0.3][this.idx % 4];
           this.lookT -= dt;
@@ -11432,7 +11490,7 @@ void main(){
         }
         this.aimTurn(dt, face, false);
       }
-      a.crouch = st === "wounded" || (st === "combat" || st === "hold") && !this.path || P.crouch && st === "follow";
+      a.crouch = st === "wounded" || (st === "combat" || st === "hold") && !this.path || P.crouch && (st === "follow" || st === "reposition" && sp < 3);
     }
     fireLogic(dt, tx, ty, vis, area) {
       if (this.roe === "hold" && !area) return;
@@ -17677,7 +17735,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       }
       if (m.t === "start") {
         this.state = "started";
-        this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad }, this.T);
+        this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff }, this.T);
       }
     }
     // cambios hechos en el menú mientras se está en la sala
@@ -17702,8 +17760,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.state = "started";
       this.T.started = true;
       this.T.peer?.disconnect();
-      for (const p of ps) if (p.L) p.L.send({ t: "start", roster, you: p.idx, time: this.opts.time, squad });
-      this.onStart({ roster, me: 0, time: this.opts.time, squad }, this.T);
+      for (const p of ps) if (p.L) p.L.send({ t: "start", roster, you: p.idx, time: this.opts.time, squad, diff: this.opts.diff });
+      this.onStart({ roster, me: 0, time: this.opts.time, squad, diff: this.opts.diff }, this.T);
       return true;
     }
     leave() {
@@ -18732,6 +18790,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     $6("resume").textContent = "Volver a la partida";
     $6("restart").textContent = "Abandonar la partida";
     opts.time = cfg.time;
+    if (cfg.diff) opts.diff = cfg.diff;
     if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
     game.net = new NetGame(game, T2, cfg.roster, cfg.me, NET_HOOKS);
     try {
@@ -18859,6 +18918,20 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         game.squad.push(ai);
       }
     });
+    {
+      const keep = { recluta: 0.3, veterano: 0.45, elite: 1 }[game.diff] ?? 0.45;
+      if (keep < 1) {
+        const cells = {};
+        for (const s of D2.spawns) (cells[s.sq] = cells[s.sq] || []).push(s);
+        const out = [];
+        for (const k in cells) {
+          const L = cells[k], n = Math.max(1, Math.round(L.length * keep));
+          const ord = L.filter((s) => s.role === "leader").concat(L.filter((s) => s.role !== "leader"));
+          out.push(...ord.slice(0, n));
+        }
+        D2.spawns = D2.spawns.filter((s) => out.includes(s));
+      }
+    }
     const bySq = {};
     for (const s of D2.spawns) (bySq[s.sq] = bySq[s.sq] || []).push(s);
     for (const k in bySq) {

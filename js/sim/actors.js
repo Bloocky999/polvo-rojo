@@ -58,6 +58,8 @@ export class Health {
     if (part === 'head' && this.helmet) { if (E < 750) { pen = false; prot = 'helmet'; } else if (E < 1600 && Math.random() < 0.3) { pen = false; prot = 'helmet'; } }
     }
     let d = pen ? dmg : dmg * 0.09;
+    // una extremidad ya destrozada no absorbe más: la mitad del daño pasa al tronco (conmoción, hemorragia interna)
+    if (/arm|leg/.test(part) && this.p[part] <= 0 && pen) { this.p.thorax -= d * 0.3; this.p.stomach -= d * 0.2; }
     this.p[part] -= d; this.pain = Math.min(1, this.pain + (pen ? 0.45 : 0.3));
     if (pen) {
       // probabilidad de lesión vascular grave según la zona; la energía del impacto también cuenta

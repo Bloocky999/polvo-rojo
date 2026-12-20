@@ -112,8 +112,21 @@ export class Ballistics {
     let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');
     if ((part === 'thorax' || part === 'stomach') && Math.abs(lat) > 0.17) part = lat > 0 ? 'armR' : 'armL';
     if (a.downed) part = Math.random() < 0.5 ? 'thorax' : Math.random() < 0.5 ? 'stomach' : 'legL';
-    const E = b.E, dmg = b.w.dmg * Math.pow(clamp(E / b.w.E0, 0, 1.2), 0.75) * (a.isPlayer || a.human ? 0.85 : 1);
-    const res = a.takeHit(part, dmg, E * (b.w.plate || 1), b.dx, b.dy, b.owner); // la munición perforante cuenta como más energía frente a placas y cascos
+    const E = b.E, dmgK = (a.isPlayer || a.human ? 0.85 : 1), dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
+    // de perfil, el brazo está delante del costado: la bala que lo atraviesa sigue hacia el tronco con la energía que le queda
+    const side = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;
+    if ((part === 'armL' || part === 'armR') && side && !a.downed) {
+      const r1 = a.takeHit(part, dmgOf(E) * 0.55, E * (b.w.plate || 1), b.dx, b.dy, b.owner);
+      this.g.events.emit('hit', a, b.owner, r1, b.dx, b.dy);
+      if (!r1 || !r1.pen || !a.alive) return false;
+      const E2 = E - 380 - b.w.E0 * 0.12; if (E2 < 120) return false;
+      const torso = rel > 0.6 ? 'thorax' : 'stomach';
+      const r2 = a.takeHit(torso, dmgOf(E2), E2 * (b.w.plate || 1), b.dx, b.dy, b.owner);
+      this.g.events.emit('hit', a, b.owner, r2, b.dx, b.dy);
+      b.E = E2; if (!r2 || !r2.pen) return false;
+      b.E -= 900; b.inSolid = 0; b.x += b.dx * a.r * 2.1; b.y += b.dy * a.r * 2.1; return b.E > 60;
+    }
+    const res = a.takeHit(part, dmgOf(E), E * (b.w.plate || 1), b.dx, b.dy, b.owner); // la munición perforante cuenta como más energía frente a placas y cascos
     this.g.events.emit('hit', a, b.owner, res, b.dx, b.dy);
     if (!res || !res.pen) return false;
     b.E -= 900; b.inSolid = 0; b.x += b.dx * a.r * 2.1; b.y += b.dy * a.r * 2.1;
