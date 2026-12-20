@@ -254,6 +254,7 @@ void roofMat(vec2 p,int type,int tint,out vec3 c,out float h,out float spec){
 
 // ---------------------------------------------------------------- composición e iluminación
 export const COMP_FS = HEAD + COMMON + MATS + `
+const ivec2 D8[8]=ivec2[8](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1),ivec2(1,1),ivec2(-1,1),ivec2(1,-1),ivec2(-1,-1));
 in vec2 vUv; out vec4 O;
 uniform sampler2D uLow, uHigh, uFx, uLight, uDecal, uPolar;
 uniform vec4 uCam; uniform vec2 uRes; uniform float uT;
@@ -324,6 +325,8 @@ void main(){
   bool inside=inW(wp);
   ivec2 c=cellOf(wp); Col k=col(c); vec4 mt=texelFetch(uMat,c,0);
   int gm=int(mt.r*255.+.5), gv=int(mt.g*255.+.5), bid=int(mt.b*255.+.5); float dust=mt.a;
+  // celda ocupada por un objeto con dibujo propio: fuera de su silueta se ve el suelo, no un bloque
+  bool propC=gv>=128; if(propC) gv-=128;
   AA=mpp;
   float outD = inside ? 0. : length(max(max(-wp, wp-uGS*.125),0.));
   if(!inside){ gm=0; bid=0; k.top=0.; k.lo=0.; k.hi=0.; k.sm=0; k.win=false; k.door=false; dust=0.; }
@@ -333,7 +336,7 @@ void main(){
   if(inside){ vec2 lu=wp/(uGS*.125), o=vec2(.07)/(uGS*.125); Lb=texture(uLight,lu)*0.36+(texture(uLight,lu+vec2(o.x,o.y*0.3))+texture(uLight,lu+vec2(-o.x*0.3,o.y))+texture(uLight,lu-vec2(o.x,o.y*0.3))+texture(uLight,lu-vec2(-o.x*0.3,o.y)))*0.16; }
   float cl= uCloud>0. ? smoothstep(.42,.78,fbm(wp*0.016+vec2(uT*0.011,uT*0.005),4))*uCloud*0.6 : 0.;
   bool hasGap=k.hi>k.lo+0.01, floorGap=hasGap && k.lo<0.05;
-  bool structTop= k.top>0.3 && k.sm>=1 && k.sm<=6 && !k.door && !floorGap && !k.win;
+  bool structTop= k.top>0.3 && k.sm>=1 && k.sm<=6 && !k.door && !floorGap && !k.win && !propC;
   // ---- superficie inferior (suelo, coronación de muros, ventanas)
   vec3 albL; float hL, rough=0.9, specL=0.; float zL;
   ivec2 cl1=c+ivec2(-1,0), cr1=c+ivec2(1,0), cu1=c+ivec2(0,-1), cd1=c+ivec2(0,1);
@@ -356,6 +359,7 @@ void main(){
     groundMat(wp,gm,gv,albL,hL,rough);
     if(dust>0.){ float dm=clamp(dust*1.6*smoothstep(.25,.75,fbm(wp*1.1,3)+dust*0.6),0.,1.); vec3 sc; float sh2; gSand(wp,sc,sh2); albL=mix(albL,sc,dm); hL=mix(hL,sh2,dm); }
     zL= floorGap ? 0. : (hasGap ? k.lo : k.top);
+    if(propC) zL=0.;
     if(gm==5) zL=0.15;
   }
   // calcos del mundo (marcas viales, sangre, impactos, casquillos)
@@ -366,10 +370,27 @@ void main(){
   float lvl = (structTop || k.win) ? k.top : (hasGap ? (floorGap ? 0. : k.lo) : k.top);
   vec2 SL = inside ? litAt(wp, lvl, (structTop || k.win || !hasGap) ? Lb.rb : Lb.ga) : vec2(1.);
   float sunL=SL.x, skyL=SL.y;
+  // el suelo bajo el borde de un objeto toma la luz de la celda libre más cercana (si no, el contorno escalonado
+  // de la celda brillaría como la parte de arriba del objeto); el propio objeto sigue con la luz de su altura
+  vec2 SG=SL;
+  if(propC && inside){
+    bool found=false;
+    for(int r=1;r<=3;r++){ if(found) break;
+      for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01, fg=hg && kk.lo<0.05; if(!(fg || (!hg && kk.top<0.2))) continue;
+        vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SG=litAt(wq,0.,fg ? Lq.ga : Lq.rb); found=true; break; } }
+  }
   vec3 PL=vec3(wp,zL+0.02);
-  vec3 colL=shade(albL,nL,PL,sunL,skyL,cl,specL);
+  vec3 colL=shade(albL,nL,PL,SG.x,SG.y,cl,specL);
   // ---- capa baja (objetos, personajes, partículas): iluminada con la luz de esa celda
-  if(low.a>0.01){ vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); vec3 cs=shade(a,vec3(0.,0.,1.),Pp,sunL,max(skyL,0.12),cl,0.); colL=mix(colL,cs,low.a); }
+  if(low.a>0.01){
+    // la parte del dibujo de un objeto que sobresale de sus celdas se ilumina como el objeto (no como el suelo de
+    // debajo, que está a su sombra): así el borde no sale en escalera
+    vec2 SO=vec2(sunL,skyL);
+    if(!propC && inside){ bool f2=false;
+      for(int r=1;r<=2;r++){ if(f2) break;
+        for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; vec4 mq=texelFetch(uMat,cc,0); if(int(mq.g*255.+.5)<128) continue; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01;
+          vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SO=litAt(wq, hg ? kk.lo : kk.top, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
+    vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); vec3 cs=shade(a,vec3(0.,0.,1.),Pp,SO.x,max(SO.y,0.12),cl,0.); colL=mix(colL,cs,low.a); }
   // ---- niebla de visión (lo que el operador no puede ver queda oscuro y desaturado)
   float vis = polar(0,uEye.xy,uEye.w,wp,0.28);
   float lum=dot(colL,vec3(0.3,0.59,0.11));

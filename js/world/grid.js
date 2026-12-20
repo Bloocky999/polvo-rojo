@@ -5,7 +5,7 @@ import { SM, SMP, GM } from './materials.js';
 import { clamp } from '../core/util.js';
 
 export const CELL = 0.125, INV = 8;
-export const F_WIN = 1, F_GLASS = 2, F_DOOR = 4, F_CLOSED = 8;
+export const F_WIN = 1, F_GLASS = 2, F_DOOR = 4, F_CLOSED = 8, F_PROP = 16; // F_PROP: celda ocupada por un objeto con dibujo propio (no estructura)
 const q32 = (h) => Math.min(255, Math.max(0, Math.round(h * 32)));
 
 export class World {
@@ -189,7 +189,7 @@ export class World {
       let a = (closed ? this.lmat[i] : this.smat[i]) & 31;
       if (f & F_WIN) a |= 32; if (f & F_GLASS) a |= 64; if (f & F_DOOR) a |= 128;
       H[o + 3] = a;
-      M[o] = this.gmat[i]; M[o + 1] = this.gvar[i]; M[o + 2] = this.bid[i]; M[o + 3] = this.dust[i];
+      M[o] = this.gmat[i]; M[o + 1] = (this.gvar[i] & 127) | (f & F_PROP ? 128 : 0); M[o + 2] = this.bid[i]; M[o + 3] = this.dust[i];
     });
     this.markDirty(x0, y0, x1, y1);
   }

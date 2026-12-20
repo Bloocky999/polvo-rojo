@@ -1,6 +1,7 @@
 // Catálogo físico de objetos: huella, altura, material y comportamiento.
 // El aspecto visual de cada tipo lo pinta render/paint.js con el mismo nombre.
 import { SM } from './materials.js';
+import { F_PROP } from './grid.js';
 
 // w = largo (eje local x), d = fondo (eje local y), h = altura en metros.
 // layer: 'low' (bajo techos/personajes) o 'high' (copas, toldos, cosas en azotea).
@@ -95,7 +96,7 @@ export function placeProp(world, inst) {
   const d = CAT[inst.type]; if (!d) throw new Error('Prop desconocido ' + inst.type);
   const s = inst.scale || 1, w = (inst.w || d.w) * s, dd = (inst.d || d.d) * s, h = inst.h !== undefined ? inst.h : d.h;
   const cells = [];
-  const rec = (i) => cells.push(i);
+  const rec = (i) => { cells.push(i); world.flag[i] |= F_PROP; };
   if (d.mat && h > 0) {
     if (d.engine) { // bloque motor en el frente (eje +x local): casi impenetrable
       const off = w / 2 - d.engine / 2, ex = inst.x + Math.cos(inst.rot) * off, ey = inst.y + Math.sin(inst.rot) * off;
