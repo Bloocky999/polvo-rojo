@@ -332,16 +332,19 @@ export function buildProcedural(world, seed) {
   // avenida
   W.ground(0, av0, W.wm, av1, GM.PAVER, 0); W.ground(0, AY - 4.5, W.wm, AY + 4.5, GM.ASPHALT, 0);
   const gapX = (x) => xs.some((c) => Math.abs(c.x - x) < 6.6);
-  for (let x = 0; x < W.wm; x += 0.5) { if (gapX(x + 0.25)) continue; for (const [y0, y1] of [[AY - 4.7, AY - 4.5], [AY + 4.5, AY + 4.7]]) { W.ground(x, y0, x + 0.5, y1, GM.CURB, 1); W.prop(x, y0, x + 0.5, y1, 0.15, SM.STONE); } }
+  const mouth = (x, north) => xs.some((c) => (north ? c.n : c.s) && Math.abs(c.x - x) < 3.7);
+  for (let x = 0; x < W.wm; x += 0.25) for (const [y0, y1, north] of [[AY - 4.7, AY - 4.5, true], [AY + 4.5, AY + 4.7, false]]) { if (mouth(x + 0.125, north)) continue; W.ground(x, y0, x + 0.25, y1, GM.CURB, 1); W.prop(x, y0, x + 0.25, y1, 0.15, SM.STONE); }
   for (let x = 1; x < W.wm - 1; x += 6) if (!gapX(x + 1.5)) M('dash', x + 1.5, AY, 3, 0.15);
   for (let k = 0; k < 30; k++) M('oil', R.range(2, W.wm - 2), AY + R.range(-3.6, 3.6), R.range(0.5, 1.6), R.range(0.4, 1.0), R.range(0, 3));
   for (let k = 0; k < 10; k++) M('tire', R.range(5, W.wm - 5), AY + R.range(-3, 3), R.range(4, 9), 0.25, R.range(-0.08, 0.08));
   // calles transversales
   for (const c of xs) {
-    const spans = []; if (c.n) spans.push([0, av0]); if (c.s) spans.push([av1, W.hm]);
-    for (const [y0, y1] of spans) {
-      W.ground(c.x - 6.5, y0, c.x + 6.5, y1, GM.PAVER, 1); W.ground(c.x - 3.5, y0, c.x + 3.5, y1, GM.ASPHALT, 2);
-      for (const lx of [c.x - 3.7, c.x + 3.5]) { W.ground(lx, y0, lx + 0.2, y1, GM.CURB, 2); W.prop(lx, y0, lx + 0.2, y1, 0.15, SM.STONE); }
+    const spans = []; if (c.n) spans.push([0, av0, true]); if (c.s) spans.push([av1, W.hm, false]);
+    for (const [y0, y1, north] of spans) {
+      W.ground(c.x - 6.5, y0, c.x + 6.5, y1, GM.PAVER, 1);
+      const a0 = north ? y0 : AY + 4.5, a1 = north ? AY - 4.5 : y1; W.ground(c.x - 3.5, a0, c.x + 3.5, a1, GM.ASPHALT, 2);
+      const k0 = north ? y0 : AY + 4.5, k1 = north ? AY - 4.5 : y1;
+      for (const lx of [c.x - 3.7, c.x + 3.5]) { W.ground(lx, k0, lx + 0.2, k1, GM.CURB, 2); W.prop(lx, k0, lx + 0.2, k1, 0.15, SM.STONE); }
       for (let y = y0 + 2; y < y1 - 3; y += 6) M('dash', c.x, y + 1.5, 0.15, 3);
       const lanes = [halfN.lane, halfS.lane].filter((l) => l && l.y > y0 && l.y < y1);
       // pretiles del paso sobre el wadi, con bajadas en los extremos para entrar y salir del cauce

@@ -15,12 +15,16 @@ process(i,o,p){const out=o[0],amt=p.amount[0],n=out[0].length;for(let k=0;k<n;k+
 for(let c=0;c<out.length;c++){const s=this.s[c],w=Math.random()*2-1;s.l=(s.l+0.02*w)/1.02;const f=2*Math.sin(Math.PI*(360+gu*720+c*70)/sampleRate),h=w-s.lo-0.06*s.bd;s.bd+=f*h;s.lo+=f*s.bd;const hi=w-s.hp;s.hp=w*0.55+s.hp*0.45;
 out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registerProcessor('uc-wind',W);`;
 
+// energía de cada paso del banco (dB, máximo en 50 ms) → ganancia para llevarlos a −18 dB y luego a su sonoridad relativa
+const STEP_DB = { sand: -11.7, dirt: -12.8, gravel: -16.9, asphalt: -18.3, concrete: -19.8, tile: -15.6, wood: -11.2, glass: -17.4 };
+const STEP_REL = { sand: -7, dirt: -5, gravel: -1, asphalt: -1, concrete: 0, tile: 1, wood: 1, glass: 2 };
+const STEP_GAIN = Object.fromEntries(Object.keys(STEP_DB).map((k) => [k, Math.pow(10, (-18 - STEP_DB[k] + STEP_REL[k]) / 20)]));
 export class AudioEngine {
   constructor(game) { this.g = game; this.ready = false; this.vol = { master: 0.85, sfx: 1, amb: 0.8 }; this.active = 0; this.last = {}; this.lis = null; this.env = new Map(); this.emit = []; this.timers = { birds: 4, crick: 2, battle: 8, boom: 45, heli: 80, dog: 20 }; this.breathT = 0; this.heartT = 0; this.breathIn = true; }
   async init(onProgress) {
     const C = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
     this.sfx = C.createGain(); this.ambBus = C.createGain(); this.ambBus.gain.value = this.vol.amb; this.sfx.gain.value = this.vol.sfx;
-    const comp = C.createDynamicsCompressor(); comp.threshold.value = -22; comp.knee.value = 10; comp.ratio.value = 4.5; comp.attack.value = 0.002; comp.release.value = 0.22;
+    const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.25;
     this.muffle = C.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.5;
     this.master = C.createGain(); this.master.gain.value = this.vol.master;
     const lim = C.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
@@ -85,8 +89,8 @@ export class AudioEngine {
   gunshot(w, x, y, z, isPlayer) {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
     const near = clamp(1 - (d - 35) / 75, 0, 1), far = clamp((d - 12) / 55, 0, 1);
-    if (near > 0.01) this.play('gun_' + w, x, y, { pr: P, gain: (isPlayer ? 1.25 : 2.1) * near, wet: isPlayer ? 0.7 : 0.6 });
-    if (far > 0.01) this.play('gund_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, 5000) }), gain: 4.2 * far, wet: 0.3 });
+    if (near > 0.01) this.play('gun_' + w, x, y, { pr: P, gain: (isPlayer ? 0.85 : 1.5) * near, wet: isPlayer ? 0.7 : 0.6 });
+    if (far > 0.01) this.play('gund_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, 5000) }), gain: 3.2 * far, wet: 0.3 });
     if (isPlayer) { const e = this.envAt(x, y); if (e[0][0] === 'small' && e[0][1] > 0.6) this.ring(0.06); }
   }
   crack(x, y, miss, sup, sx, sy) {
@@ -99,13 +103,17 @@ export class AudioEngine {
     if (!this.ready || snd === 'none') return;
     if (snd === 'ricochet') { this.play('ric', x, y, { gain: 0.9, wet: 0.3, z }); return; }
     const key = this.buf.has('imp_' + snd) ? 'imp_' + snd : 'imp_concrete';
-    this.play(key, x, y, { gain: snd === 'flesh' ? 1.3 : snd === 'plate' || snd === 'helmet' ? 1.8 : 1.15, wet: 0.35, z });
+    this.play(key, x, y, { gain: snd === 'flesh' ? 1.0 : snd === 'plate' || snd === 'helmet' ? 1.4 : 0.85, wet: 0.35, z });
     if (rico) this.play('ric', x, y, { gain: 0.95, wet: 0.35, z, rate: rnd(0.88, 1.12) });
   }
+  // pasos: cada superficie igualada a la misma energía (medida en el banco) y después a su sonoridad real:
+  // arena y tierra amortiguan, la baldosa y la madera suenan más. Muy por debajo de un disparo y, los ajenos,
+  // se apagan antes con la distancia que un ruido fuerte.
   step(surf, x, y, loud, isPlayer, sprint) {
-    if (!this.ready) return; const k = 'step_' + (this.buf.has('step_' + surf) ? surf : 'concrete');
-    this.play(k, x, y, { gain: loud * (isPlayer ? 0.42 : 0.85), wet: 0.15, z: 0.1 });
-    if (loud > 0.5) this.play('gear', x, y, { gain: loud * (isPlayer ? 0.22 : 0.4), wet: 0.08 });
+    if (!this.ready) return; const sf = this.buf.has('step_' + surf) ? surf : 'concrete', k = 'step_' + sf;
+    const sg = STEP_GAIN[sf] ?? 1, d = this.lis ? Math.hypot(x - this.lis.x, y - this.lis.y) : 0, fall = isPlayer ? 1 : 1 / (1 + d / 10);
+    this.play(k, x, y, { gain: loud * sg * fall * (isPlayer ? 0.17 : 0.55), wet: 0.12, z: 0.1 });
+    if (loud > 0.5) this.play('gear', x, y, { gain: loud * fall * (isPlayer ? 0.07 : 0.15), wet: 0.06 });
   }
   // explosión: cercana y lejana mezcladas por distancia, con zumbido de oídos si es muy cerca
   explosion(x, y, z = 0.5, size = 1) {
@@ -115,9 +123,9 @@ export class AudioEngine {
     if (far > 0.01) this.play('expl_far', x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, 3000) }), gain: 5 * far * size, wet: 0.35 });
     if (d < 14) this.ring(clamp(1.2 - d / 12, 0.15, 1));
   }
-  foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.75, wet: 0.25 }); }
+  foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.32, wet: 0.25 }); }
   oneShot(key, x, y, gn = 1) { this.foley(key, x, y, gn); }
-  casing(x, y, gm, final) { if (!this.ready) return; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft ? 'casing_soft' : 'casing_hard', x, y, { gain: (soft ? 0.25 : 0.42) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
+  casing(x, y, gm, final) { if (!this.ready) return; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft ? 'casing_soft' : 'casing_hard', x, y, { gain: (soft ? 0.09 : 0.15) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
   voice(kind, x, y, id) { if (!this.ready) return; const v = this.buf.get('voice_' + kind); if (!v) return; this.play('voice_' + kind, x, y, { buf: v[(id * 3 + R.int(0, 2)) % v.length], rate: 0.88 + (id % 6) * 0.045, gain: kind === 'pain' ? 0.9 : 1.15, wet: 0.4 }); }
   // habla sintética. Las frases se generan en un hilo aparte (speechWorker) y se guardan: la primera vez una
   // frase sale con unos milisegundos de retraso en lugar de congelar el juego. Si el navegador no admite
