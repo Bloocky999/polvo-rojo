@@ -129,7 +129,7 @@ export class AI {
     this.skill = this.role === 'dm' ? rnd(1.15, 1.35) : this.role === 'leader' ? rnd(0.95, 1.1) : rnd(0.6, 0.95);
     this.aimErr = 0.3; this.burst = 0; this.burstCD = 0; this.reactT = 0; this.morale = this.role === 'leader' ? 1.2 : rnd(0.85, 1.05); this.stateT = 0; this.thinkT = rnd(0, 0.15);
     this.mg = !!sp.mg; this.voiceT = rnd(0, 2); this.visible = false; this.lastSeen = -99; this.stuckT = 0; this.cRole = 'hold'; this.coverLow = false; this.peek = 0; this.fled = false;
-    this.nightEyes = 1; this.goMount = null; this.posBursts = 0; this.posLimit = RG.int(2, 4); this.blindT = 0; this.actT = rnd(2, 12); this.defend = null; this.assist = null;
+    this.nightEyes = 1; this.goMount = null; this.posBursts = 0; this.posLimit = RG.int(1, 3); this.blindT = 0; this.actT = rnd(2, 12); this.defend = null; this.assist = null;
     actor.aim = sp.dir; actor.crouch = !!sp.crouch;
     actor.onHit = (res, shooter) => this.onHit(res, shooter);
     actor.onNearMiss = (b, d) => this.onNearMiss(b, d);
@@ -203,6 +203,7 @@ export class AI {
     if (this.state !== 'combat' && this.state !== 'reposition' && this.state !== 'flee' && this.state !== 'wounded' && this.state !== 'assist' && this.state !== 'withdraw') {
       // sorpresa: más lenta cuanto más tranquilo y más lejos (identificar a alguien a 80 m cuesta)
       this.reactT = ((CALM[this.state] ? 1.2 : 0.5) * (1.5 - this.skill * 0.5) + rnd(0, 0.45)) * rk + dT / 90;
+      if (!this.friendly && !this.squad.engaged && CALM[this.state] && (T.speed ?? 0) < 2.2) this.reactT += (T.crouch ? 0.8 : 0.5) * (T.litT > 0 ? 0.6 : 1);
       this.enterCombat(); if (!(this.squad.ambush && !this.squad.engaged)) this.say('spot', 0.9); else this.say('ambush_wait', 0.5);
     }
     if (first) { this.squad.share(this, this.know); this.callQRF(); }
@@ -302,7 +303,7 @@ export class AI {
     if (a.health.dead) { a.die(a.lastHitFrom ? Math.atan2(a.y - a.lastHitFrom[1], a.x - a.lastHitFrom[0]) : a.aim, null); return; }
     if (!a.downed && (a.health.blood < 3500 || a.health.legFactor() < 0.66 || a.health.p.thorax < 22)) { a.downed = true; a.crouch = true; if (a.mount) a.mount.dismount(); if (this.state === 'assist') this.endAssist(); this.set('wounded'); this.voiceT = 0; this.say('downed', 1); this.squad.share(this, this.know || { x: a.x, y: a.y, t: g.time }); }
     if (this.chatWith && a.act && a.act.type === 'chat' && !this.friendly) { this.chatT = (this.chatT ?? rnd(0.5, 3)) - dt; if (this.chatT <= 0) { const d = this.say('chat', 1) || 2; this.chatT = d + rnd(2.5, 7); const m = this.chatWith; if (m && m.a.alive) m.chatT = Math.max(m.chatT ?? 0, d + rnd(0.25, 0.9)); } }
-    this.stateT += dt; this.voiceT -= dt; this.reactT -= dt; this.burstCD -= dt; this.blindT -= dt; a.supp = Math.max(0, a.supp - dt * 0.2 / D(g).supp); this.morale = Math.min(1.2, this.morale + dt * 0.008);
+    this.stateT += dt; this.voiceT -= dt; this.reactT -= dt; this.burstCD -= dt; this.blindT -= dt; a.supp = Math.max(0, a.supp - dt * (this.friendly ? 0.2 : 0.11) / D(g).supp); this.morale = Math.min(1.2, this.morale + dt * 0.008);
     this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = 0.12; this.perceive(0.12); if (!this.dragged) this.think(); }
     if (this.dragged) { a.updateGun(dt); return; }
     this.act(dt); a.updateGun(dt);
@@ -387,16 +388,21 @@ export class AI {
     if (Math.random() < 0.06 && this.wantGrenade(k, since)) { this.voiceT = 0; this.say('grenade_out', 1); return; }
     // suprimido tras cobertura baja: dispara a ciegas por encima o se agacha
     if (a.supp > 0.55 && this.coverLow && this.blindT <= -1 && Math.random() < 0.35) this.blindT = rnd(1.2, 2.6);
+    if (a.supp > 0.65 && !this.coverLow && !this.path && t - (this.suppMoveT || -9) > 4) { this.suppMoveT = t; const c = this.findCover(k, 'hold', 7); if (c && dist(c.x, c.y, a.x, a.y) > 1.5) { this.goto(c.x, c.y); this.state = 'reposition'; this.stateT = 0; this.say('cover', 0.4); return; } }
+    // flanqueo: si el enemigo lleva un rato en el mismo sitio, uno de la célula le rodea por otro lado
+    { const sq = this.squad; if (!sq.stillK || dist(sq.stillK.x, sq.stillK.y, k.x, k.y) > 4) sq.stillK = { x: k.x, y: k.y, t };
+      if (t - sq.stillK.t > 9 && t - (sq.flankT || -99) > 18 && a.supp < 0.4 && !this.path && this.cRole !== 'dm' && this.cRole !== 'base' && !a.mount && !this.mg && sq.alive.length >= 2 && dK > 7) {
+        const c = this.findCover(k, 'flank', 28); if (c && dist(c.x, c.y, a.x, a.y) > 6) { sq.flankT = t; this.cRole = 'flank'; this.goto(c.x, c.y); this.state = 'reposition'; this.stateT = 0; this.say('flank', 0.8); return; } } }
     // disparar y moverse: tras unas ráfagas desde el mismo sitio, cambia de posición
     if (this.posBursts >= this.posLimit && !this.path && this.repoT < 1.5) {
       const c = this.findCover(k, this.cRole === 'flank' ? 'flank' : 'hold', 10);
       if (c && dist(c.x, c.y, a.x, a.y) > 2.5) { this.goto(c.x, c.y); this.state = 'reposition'; this.stateT = 0; this.say('move', 0.3); }
-      this.posBursts = 0; this.posLimit = RG.int(2, 4); this.repoT = rnd(3, 6);
+      this.posBursts = 0; this.posLimit = RG.int(1, 3); this.repoT = rnd(2.5, 5);
     }
     if (this.repoT <= 0 && !this.path) {
       const mode = this.cRole === 'flank' && since > 2.5 ? 'flank' : 'hold'; const c = this.findCover(k, mode, this.cRole === 'flank' ? 16 : 12);
       if (c) { this.goto(c.x, c.y); this.state = 'reposition'; this.stateT = 0; this.say('cover', 0.3); }
-      this.repoT = rnd(5, 9) * (this.coverLow ? 1.3 : 0.8);
+      this.repoT = rnd(3.5, 6.5) * (this.coverLow ? 1.2 : 0.8);
     }
     // contacto perdido: los de flanco buscan; el resto cubre la zona
     if (!this.visible && since > 15 + rnd(0, 8)) {
@@ -539,7 +545,7 @@ export class AI {
     if (this.burst <= 0) {
       if (this.burstCD > 0) return;
       // muy suprimido: casi siempre se queda agachado en vez de asomarse a disparar
-      if (a.supp > 0.7 && !blind && !mounted && Math.random() < 0.55) { this.burstCD = rnd(0.6, 1.2); return; }
+      if (a.supp > 0.4 && !blind && !mounted && Math.random() < Math.min(0.9, (a.supp - 0.3) * 1.5)) { this.burstCD = rnd(0.8, 1.6) * (0.6 + a.supp); return; }
       // fuera de la pantalla del jugador: la mayoría de las veces espera a acercarse o a que le vea
       if (unseen && Math.random() < 0.6) { this.burstCD = rnd(1.2, 2.6); return; }
       // turno de tiro: si ya hay bastantes disparando a esa persona, espera
@@ -551,7 +557,7 @@ export class AI {
     }
     if (gun.cd > 0) return;
     if (a.speed > 0.5) this.aimErr = Math.max(this.aimErr, 0.1);
-    this.aimErr = Math.max((0.012 / this.skill + a.supp * 0.05) * D(g).aim, this.aimErr - dt * 0.35 * this.skill);
+    this.aimErr = Math.max((0.012 / this.skill + a.supp * 0.13) * D(g).aim, this.aimErr - dt * 0.35 * this.skill);
     let spread = mounted ? a.w.hip * 1.2 + this.aimErr * 0.5 : this.cRole === 'dm' ? a.w.ads * 2 + this.aimErr * 0.35 : a.w.hip * 0.5 + this.aimErr + d * 0.0005 + (a.speed > 0.5 ? 0.045 : 0);
     spread += (vis ? 0 : 0.035) + (a.downed ? 0.06 : 0) + gun.bloom * 0.7;
     // a distancia: el blanco es pequeño, se mueve y el error crece mucho (no hay mira telescópica salvo el SVD)

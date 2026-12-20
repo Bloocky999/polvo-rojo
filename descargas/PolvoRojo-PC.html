@@ -11299,7 +11299,7 @@ void main(){
         if (t <= 0 || t >= 1) continue;
         if (d < 7) {
           b.cracked.add(a.id);
-          a.supp = Math.min(1, a.supp + (d < 1.2 ? 0.5 : d < 3 ? 0.28 : 0.1));
+          a.supp = Math.min(1, a.supp + (d < 1.2 ? 0.6 : d < 3 ? 0.4 : d < 5 ? 0.2 : 0.08) * (b.owner && b.owner.team === a.team ? 0.25 : 1));
           if (a.isPlayer) g.audio?.crack(cx, cy, d, b.v > 360, b.owner ? b.owner.x : ax, b.owner ? b.owner.y : ay);
           a.onNearMiss && a.onNearMiss(b, d);
         }
@@ -12111,7 +12111,7 @@ void main(){
       this.nightEyes = 1;
       this.goMount = null;
       this.posBursts = 0;
-      this.posLimit = R.int(2, 4);
+      this.posLimit = R.int(1, 3);
       this.blindT = 0;
       this.actT = rnd(2, 12);
       this.defend = null;
@@ -12220,6 +12220,7 @@ void main(){
       if (gap > 1.2 && (this.state === "combat" || this.state === "reposition")) this.reactT = Math.max(this.reactT, rnd(0.35, 0.75) * rk + dT / 120);
       if (this.state !== "combat" && this.state !== "reposition" && this.state !== "flee" && this.state !== "wounded" && this.state !== "assist" && this.state !== "withdraw") {
         this.reactT = ((CALM[this.state] ? 1.2 : 0.5) * (1.5 - this.skill * 0.5) + rnd(0, 0.45)) * rk + dT / 90;
+        if (!this.friendly && !this.squad.engaged && CALM[this.state] && (T3.speed ?? 0) < 2.2) this.reactT += (T3.crouch ? 0.8 : 0.5) * (T3.litT > 0 ? 0.6 : 1);
         this.enterCombat();
         if (!(this.squad.ambush && !this.squad.engaged)) this.say("spot", 0.9);
         else this.say("ambush_wait", 0.5);
@@ -12442,7 +12443,7 @@ void main(){
       this.reactT -= dt;
       this.burstCD -= dt;
       this.blindT -= dt;
-      a.supp = Math.max(0, a.supp - dt * 0.2 / D(g).supp);
+      a.supp = Math.max(0, a.supp - dt * (this.friendly ? 0.2 : 0.11) / D(g).supp);
       this.morale = Math.min(1.2, this.morale + dt * 8e-3);
       this.thinkT -= dt;
       if (this.thinkT <= 0) {
@@ -12748,6 +12749,33 @@ void main(){
         return;
       }
       if (a.supp > 0.55 && this.coverLow && this.blindT <= -1 && Math.random() < 0.35) this.blindT = rnd(1.2, 2.6);
+      if (a.supp > 0.65 && !this.coverLow && !this.path && t - (this.suppMoveT || -9) > 4) {
+        this.suppMoveT = t;
+        const c = this.findCover(k, "hold", 7);
+        if (c && dist(c.x, c.y, a.x, a.y) > 1.5) {
+          this.goto(c.x, c.y);
+          this.state = "reposition";
+          this.stateT = 0;
+          this.say("cover", 0.4);
+          return;
+        }
+      }
+      {
+        const sq = this.squad;
+        if (!sq.stillK || dist(sq.stillK.x, sq.stillK.y, k.x, k.y) > 4) sq.stillK = { x: k.x, y: k.y, t };
+        if (t - sq.stillK.t > 9 && t - (sq.flankT || -99) > 18 && a.supp < 0.4 && !this.path && this.cRole !== "dm" && this.cRole !== "base" && !a.mount && !this.mg && sq.alive.length >= 2 && dK > 7) {
+          const c = this.findCover(k, "flank", 28);
+          if (c && dist(c.x, c.y, a.x, a.y) > 6) {
+            sq.flankT = t;
+            this.cRole = "flank";
+            this.goto(c.x, c.y);
+            this.state = "reposition";
+            this.stateT = 0;
+            this.say("flank", 0.8);
+            return;
+          }
+        }
+      }
       if (this.posBursts >= this.posLimit && !this.path && this.repoT < 1.5) {
         const c = this.findCover(k, this.cRole === "flank" ? "flank" : "hold", 10);
         if (c && dist(c.x, c.y, a.x, a.y) > 2.5) {
@@ -12757,8 +12785,8 @@ void main(){
           this.say("move", 0.3);
         }
         this.posBursts = 0;
-        this.posLimit = R.int(2, 4);
-        this.repoT = rnd(3, 6);
+        this.posLimit = R.int(1, 3);
+        this.repoT = rnd(2.5, 5);
       }
       if (this.repoT <= 0 && !this.path) {
         const mode = this.cRole === "flank" && since > 2.5 ? "flank" : "hold";
@@ -12769,7 +12797,7 @@ void main(){
           this.stateT = 0;
           this.say("cover", 0.3);
         }
-        this.repoT = rnd(5, 9) * (this.coverLow ? 1.3 : 0.8);
+        this.repoT = rnd(3.5, 6.5) * (this.coverLow ? 1.2 : 0.8);
       }
       if (!this.visible && since > 15 + rnd(0, 8)) {
         if (this.cRole === "flank" || this.cRole === "lead") {
@@ -13055,8 +13083,8 @@ void main(){
       const semi = gun.w.modes[0] === "SEMI" && gun.w.modes.length === 1;
       if (this.burst <= 0) {
         if (this.burstCD > 0) return;
-        if (a.supp > 0.7 && !blind && !mounted && Math.random() < 0.55) {
-          this.burstCD = rnd(0.6, 1.2);
+        if (a.supp > 0.4 && !blind && !mounted && Math.random() < Math.min(0.9, (a.supp - 0.3) * 1.5)) {
+          this.burstCD = rnd(0.8, 1.6) * (0.6 + a.supp);
           return;
         }
         if (unseen && Math.random() < 0.6) {
@@ -13076,7 +13104,7 @@ void main(){
       }
       if (gun.cd > 0) return;
       if (a.speed > 0.5) this.aimErr = Math.max(this.aimErr, 0.1);
-      this.aimErr = Math.max((0.012 / this.skill + a.supp * 0.05) * D(g).aim, this.aimErr - dt * 0.35 * this.skill);
+      this.aimErr = Math.max((0.012 / this.skill + a.supp * 0.13) * D(g).aim, this.aimErr - dt * 0.35 * this.skill);
       let spread = mounted ? a.w.hip * 1.2 + this.aimErr * 0.5 : this.cRole === "dm" ? a.w.ads * 2 + this.aimErr * 0.35 : a.w.hip * 0.5 + this.aimErr + d * 5e-4 + (a.speed > 0.5 ? 0.045 : 0);
       spread += (vis ? 0 : 0.035) + (a.downed ? 0.06 : 0) + gun.bloom * 0.7;
       {

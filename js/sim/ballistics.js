@@ -148,7 +148,7 @@ export class Ballistics {
       const t = clamp(((a.x - ax) * ex + (a.y - ay) * ey) / L2, 0, 1), cx = ax + ex * t, cy = ay + ey * t, d = Math.hypot(a.x - cx, a.y - cy);
       if (t <= 0 || t >= 1) continue;
       if (d < 7) {
-        b.cracked.add(a.id); a.supp = Math.min(1, a.supp + (d < 1.2 ? 0.5 : d < 3 ? 0.28 : 0.1));
+        b.cracked.add(a.id); a.supp = Math.min(1, a.supp + (d < 1.2 ? 0.6 : d < 3 ? 0.4 : d < 5 ? 0.2 : 0.08) * (b.owner && b.owner.team === a.team ? 0.25 : 1));
         if (a.isPlayer) g.audio?.crack(cx, cy, d, b.v > 360, b.owner ? b.owner.x : ax, b.owner ? b.owner.y : ay);
         a.onNearMiss && a.onNearMiss(b, d);
       }
