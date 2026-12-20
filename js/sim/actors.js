@@ -284,14 +284,14 @@ export class Actor {
       if (gun._stage === 0 && t > 0.12) { gun._stage = 1; A?.foley(fam + '_out', this.x, this.y, 1); if ((gun.empty || this.isPlayer === false) && !gun.w.mounted) this.g.fx.magDrop(this.x + Math.cos(this.aim) * 0.3, this.y + Math.sin(this.aim) * 0.3, this.aim); }
       if (gun._stage === 1 && t > 0.6) { gun._stage = 2; A?.foley(fam + '_in', this.x, this.y, 1); }
       if (gun._stage === 2 && gun.empty && t > 0.86) { gun._stage = 3; A?.foley(fam + '_bolt', this.x, this.y, 1); }
-      if (gun.tubeLoad) { if (t >= 1) { gun.reload = -1; const box = this.inv && this.inv.shells('12g', gun.ammo);
-          if (box) { const first = gun.mag + gun.chamber === 0; this.inv.consume(box, 1); if (first || gun.chamber === 0) { gun.chamber = 1; gun.ammo = box.ammo; } else gun.mag++; if (first) gun.ammo = box.ammo; A?.foley('g19_in', this.x, this.y, 0.9); if (gun.empty) A?.foley('m4_bolt', this.x, this.y, 0.8); }
+      if (gun.tubeLoad) { if (t >= 1) { gun.reload = -1; const box = this.inv && this.inv.shells('12g', gun.prefAmmo || gun.ammo);
+          if (box) { const first = gun.mag + gun.chamber === 0; this.inv.consume(box, 1); const bt = box.ammo || box.def.ammo; if (first || gun.chamber === 0) { gun.chamber = 1; gun.ammo = bt; } else gun.mag++; if (first) gun.ammo = bt; A?.foley('g19_in', this.x, this.y, 0.9); if (gun.empty) A?.foley('m4_bolt', this.x, this.y, 0.8); }
           this.syncMags(); if (box && gun.mag + gun.chamber < gun.w.mag + 1 && gun.mags.length) { gun.empty = false; gun.reload = 0; gun.reloadDur = gun.w.shellT; } else gun.tubeLoad = false; }
       } else if (t >= 1) {
         gun.reload = -1;
         if (this.inv && !gun.w.mounted) {
           // saca el mejor cargador del chaleco/bolsillos (o de la mochila) y guarda el viejo en su hueco
-          const it = this.inv.bestMag(gun.w.magType, gun.ammo);
+          const it = this.inv.bestMag(gun.w.magType, gun.prefAmmo || gun.ammo);
           if (it) { const parent = it.parent, px = it.x, py = it.y, pr = it.rot; parent.remove(it); const nm = it.count;
             if (!gun.empty && gun.mag > 0 && !gun.w.launcher) { const old = mkItem(gun.magDef || MAGITEM[gun.w.magType], { count: gun.mag, ammo: gun.ammo }); if (!parent.place(old, px, py, pr)) this.inv.add(old); }
             gun.mag = nm; gun.magDef = it.def.id; if (it.ammo) gun.ammo = it.ammo; if (gun.chamber === 0 && gun.mag > 0) { gun.mag--; gun.chamber = 1; } }

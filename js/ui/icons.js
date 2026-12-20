@@ -427,13 +427,13 @@ const ITEMF = {
     for (let k = 0; k < 3; k++) { part(x, { r: [22 + k * 38, 104, 34, 50, 4], c: '#6c5e44', hl: 0.22 }); part(x, { r: [24 + k * 38, 104, 30, 14, 3], c: '#5e523c' }); }
     part(x, { r: [64, 40, 28, 12, 2], c: '#4a5038' }); }],
   pack: [[-10, -14, 182, 182], (x, d) => { // mochila de frente con tirantes de compresión y bolsillo
-    const base = d.id === 'pack_med' ? '#5d634a' : d.id === 'pack_mg' ? '#5a5240' : '#7a6c4e';
+    const base = d.id === 'pack_med' ? '#5d634a' : d.id === 'pack_mg' || d.id === 'pack_ammo' ? '#5a5240' : '#7a6c4e';
     part(x, { r: [58, -8, 56, 20, 8], c: '#2a2a24' }); part(x, { r: [6, 4, 160, 162, 22], c: base, hl: 0.25, sh: 0.5 });
     part(x, { r: [26, 70, 120, 84, 14], c: base, hl: 0.3, sh: 0.45 }); line(x, [[30, 92], [142, 92]], 'rgba(0,0,0,0.3)', 3);
     for (const X of [40, 130]) { line(x, [[X, 10], [X, 160]], 'rgba(0,0,0,0.35)', 7); part(x, { r: [X - 8, 54, 16, 12, 2], c: '#1e1e1a' }); }
     for (let k = 0; k < 3; k++) line(x, [[50, 108 + k * 14], [122, 108 + k * 14]], 'rgba(0,0,0,0.28)', 5);
     if (d.id === 'pack_med') { part(x, { r: [66, 18, 40, 40, 4], c: '#a5302a' }); x.fillStyle = '#eee'; x.fillRect(82, 22, 8, 32); x.fillRect(70, 34, 32, 8); }
-    if (d.id === 'pack_mg') { part(x, { r: [60, 22, 52, 30, 4], c: '#4a4434' }); x.fillStyle = 'rgba(230,220,180,0.6)'; x.font = '11px monospace'; x.fillText('5,56', 70, 42); } }],
+    if (d.id === 'pack_mg' || d.id === 'pack_ammo') { part(x, { r: [60, 22, 52, 30, 4], c: '#4a4434' }); x.fillStyle = 'rgba(230,220,180,0.6)'; x.font = '11px monospace'; x.fillText('5,56', 70, 42); } }],
 };
 // dibuja el icono de un objeto en W×H (rotado si va girado en la rejilla)
 export function drawItem(x, it, W, H) {

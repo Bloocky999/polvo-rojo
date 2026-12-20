@@ -46,6 +46,7 @@ export const ITEMS = {
   pack_assault: { name: 'Mochila de asalto', short: 'Mochila', w: 3, h: 3, kind: 'pack', slot: 'pack', grid: [5, 4], kg: 1.2 },
   pack_med: { name: 'Mochila médica', short: 'Médica', w: 3, h: 3, kind: 'pack', slot: 'pack', grid: [6, 5], kg: 1.6 },
   pack_mg: { name: 'Mochila de munición', short: 'Munición', w: 3, h: 3, kind: 'pack', slot: 'pack', grid: [5, 5], kg: 1.5 },
+  pack_ammo: { name: 'Mochila de municionero', short: 'Munic.', w: 3, h: 4, kind: 'pack', slot: 'pack', grid: [7, 6], kg: 1.9 },
 };
 // cajas de cartuchos sueltos: una por tipo de munición (para llenar o vaciar cargadores)
 const BOXN = { '556': 60, '762n': 40, '762s': 60, '545': 60, '762r': 40, '9': 50, '12g': 25 };
@@ -102,7 +103,9 @@ export class Inventory {
     if (this.nextMag && this.nextMag.parent && this.nextMag.count > 0 && this.nextMag.def.magType === magType && this.grids().includes(this.nextMag.parent)) { const m = this.nextMag; this.nextMag = null; return m; }
     let best = null, bs = -1; for (const g of this.grids()) for (const it of g.items) if (it.def.magType === magType && it.count > 0) { const sc = it.count + (it.ammo === pref ? 1000 : 0) - (g === this.pack ? 3 : 0); if (sc > bs) { bs = sc; best = it; } } return best; }
   // cartuchos sueltos de un calibre (cajas), con preferencia de tipo
-  shells(cal, pref) { let best = null; for (const it of this.all()) if (it.def.kind === 'ammo' && it.def.cal === cal && it.count > 0 && (!best || (it.ammo === pref) > (best.ammo === pref))) best = it; return best; }
+  shells(cal, pref) { const am = (it) => it.ammo || it.def.ammo; let best = null; for (const it of this.all()) if (it.def.kind === 'ammo' && it.def.cal === cal && it.count > 0 && (!best || (am(it) === pref) > (am(best) === pref))) best = it; return best; }
+  // tipos de munición que llevas para un arma (cargadores de su tipo o cartuchos de su calibre)
+  ammoTypes(w) { const out = []; for (const it of this.all()) { const t = w.tube ? (it.def.kind === 'ammo' && it.def.cal === '12g' && it.count > 0 ? it.ammo || it.def.ammo : null) : it.def.magType === w.magType && it.count > 0 ? it.ammo : null; if (t && !out.includes(t)) out.push(t); } return out; }
   shellCount(cal) { let n = 0; for (const it of this.all()) if (it.def.kind === 'ammo' && it.def.cal === cal) n += it.count; return n; }
   mags(magType) { const out = []; for (const g of this.grids()) for (const it of g.items) if (it.def.magType === magType && it.count > 0) out.push(it.count); return out; }
   count(pred) { let n = 0; for (const it of this.all()) if (pred(it)) n += it.def.kind === 'med' ? it.uses : it.def.kind === 'ammo' ? it.count : 1; return n; }
@@ -124,14 +127,39 @@ export const ROLES = {
     gear: { primary: 'w_m4', pack: 'pack_med', rig: [['mag_stanag', 5], ['frag', 1]], pockets: [['tourniquet', 2], ['hemostatic', 2]], packItems: [['bandage', 6], ['tourniquet', 3], ['hemostatic', 4], ['splint', 3], ['painkiller', 2], ['ifak', 2], ['plasma', 3], ['surgical', 1], ['mag_stanag', 1]] } },
   dmr: { name: 'Tirador', tag: 'TIR', desc: 'Mk 14 EBR con visor: disparos precisos a larga distancia. Cadencia lenta, mal en espacios cerrados.', stats: { fuego: 3, movilidad: 3, alcance: 5, apoyo: 2 },
     gear: { primary: 'w_mk14', pack: 'pack_assault', rig: [['mag_m14', 4], ['mag_m14', 2, 'm993']], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['mag_m14', 2], ['ammo_m993', 1], ['ifak', 1], ['bandage', 1], ['painkiller', 1], ['mag_glock', 1]] } },
+  ammo: { name: 'Municionero', tag: 'MUN', desc: 'Lleva munición para todo el equipo: cargadores de fusil, cintas, cartuchos y 40 mm. Se la pasa a quien va corto (K al lado de un compañero).', stats: { fuego: 3, movilidad: 2, alcance: 3, apoyo: 5 },
+    gear: { primary: 'w_m4', pack: 'pack_ammo', rig: [['mag_stanag', 4], ['frag', 1]], pockets: [['bandage', 1], ['tourniquet', 1], ['mag_glock', 1]], packItems: [['mag_stanag', 6], ['box_m249', 1], ['mag_m14', 3], ['ammo_buck', 2], ['ammo_slug', 1], ['gl40', 4], ['mag_glock', 2], ['ifak', 1]] } },
   assault: { name: 'Asalto', tag: 'ASL', desc: 'Benelli M1014 para entrar en habitaciones: perdigones 00 a corta distancia y slugs para puertas y chapa. Se recarga cartucho a cartucho (R).', stats: { fuego: 5, movilidad: 4, alcance: 1, apoyo: 2 },
     gear: { primary: 'w_m1014', pack: 'pack_assault', rig: [['ammo_buck', 2], ['ammo_slug', 1], ['frag', 2]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['ammo_buck', 2], ['ammo_slug', 1], ['ifak', 1], ['bandage', 2], ['mag_glock', 2], ['ammo_jhp9', 1], ['frag', 1]] } },
 };
-export const ROLE_ORDER = ['rifle', 'mg', 'gren', 'medic', 'dmr', 'assault'];
+export const ROLE_ORDER = ['rifle', 'mg', 'gren', 'medic', 'dmr', 'assault', 'ammo'];
+// --- reparto de munición (municionero)
+const gunOf = (a) => a.primary || (a.guns && a.guns[0]);
+// munición de recambio que le queda a alguien para su arma principal
+export function spareAmmo(a) { const g = gunOf(a); if (!g || !a.inv) return 99; const w = g.w; if (w.tube) return Math.floor(a.inv.shellCount('12g') / 8); return a.inv.mags(w.magType).length; }
+export function lowAmmo(a) { return a.alive && spareAmmo(a) <= 1; }
+// lo que el municionero puede pasar para el arma de otro: cargadores de su tipo o cajas de su calibre
+function suppliesFor(giver, recv) { const g = gunOf(recv); if (!g || !giver.inv) return []; const w = g.w, out = [];
+  for (const it of giver.inv.all()) { if (w.tube ? it.def.kind === 'ammo' && it.def.cal === '12g' : it.def.magType === w.magType && it.count > 0) out.push(it); }
+  // y granadas de 40 mm si lleva lanzagranadas
+  if (g.gl) for (const it of giver.inv.all()) if (it.def.magType === '40mm') out.push(it);
+  return out; }
+export function canSupply(giver, recv) { return giver !== recv && giver.role === 'ammo' && recv.inv && suppliesFor(giver, recv).length > 0; }
+// pasa hasta 3 cargadores (o cajas) y 2 granadas de 40 mm; devuelve cuántos objetos han cambiado de manos
+export function supply(giver, recv) { let n = 0, nm = 0, ng = 0;
+  for (const it of suppliesFor(giver, recv)) { const gl = it.def.magType === '40mm'; if (gl ? ng >= 2 : nm >= 3) continue; const par = it.parent; if (!par) continue; par.remove(it); if (!recv.inv.add(it)) { giver.inv.add(it); break; } n++; if (gl) ng++; else nm++; }
+  if (n) { giver.syncMags?.(); recv.syncMags?.(); } return n; }
 // el resto del equipo: complementa el rol del jugador
 export function squadRoles(playerRole) { return ['mg', 'medic', 'gren', 'rifle', 'assault', 'dmr'].filter((r) => r !== playerRole).slice(0, 3); }
 
-export function buildLoadout(role) {
+// tipos de munición que admite el arma principal del rol (el primero es el estándar)
+export function ammoChoices(role) { const it = mkItem(ROLES[role].gear.primary), w = it.gun?.w; if (!w) return []; const cal = w.tube ? '12g' : CAL[w.magType]; if (!cal) return []; return Object.values(AMMO).filter((A) => A.cal === cal && ITEMS['ammo_' + A.id]).map((A) => A.id); }
+export function buildLoadout(role, ammo) { const inv = buildLoadout0(role); if (ammo && ammo !== 'mix') setLoadAmmo(inv, ammo); return inv; }
+// toda la munición del arma principal pasa a ser del tipo elegido (cargadores o cajas de cartuchos)
+function setLoadAmmo(inv, ammo) { const P = inv.slots.primary, w = P?.gun?.w, A = AMMO[ammo]; if (!w || !A) return; const cal = w.tube ? '12g' : CAL[w.magType]; if (A.cal !== cal) return;
+  for (const it of inv.all()) { if (w.tube) { if (it.def.kind === 'ammo' && it.def.cal === '12g' && it.def.ammo !== ammo) { const par = it.parent, x = it.x, y = it.y, rot = it.rot, n = mkItem('ammo_' + ammo); par.remove(it); if (!(par.fits(n, x, y, rot) && par.place(n, x, y, rot))) par.add(n) || inv.add(n); } } else if (it.def.kind === 'mag' && it.def.magType === w.magType) it.ammo = ammo; }
+  P.gun.ammo = ammo; }
+function buildLoadout0(role) {
   const R = ROLES[role].gear, inv = new Inventory();
   inv.slots.primary = mkItem(R.primary); inv.slots.sidearm = mkItem('w_g19'); inv.slots.helmet = mkItem('helmet'); inv.slots.armor = mkItem('armor'); inv.slots.pack = mkItem(R.pack);
   // [objeto, cantidad, munición opcional]

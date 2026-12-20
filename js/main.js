@@ -12,7 +12,7 @@ import { Actor } from './sim/actors.js';
 import { Ballistics } from './sim/ballistics.js';
 import { Doors } from './sim/doors.js';
 import { PlayerCtl } from './sim/player.js';
-import { AI, Squad, Command, FriendlyAI, ORDERS, resetPathBudget } from './sim/ai.js';
+import { AI, Squad, Command, FriendlyAI, ORDERS, resetPathBudget, clearRoute } from './sim/ai.js';
 import { Emplacement } from './sim/emplacements.js';
 import { AudioEngine } from './audio/engine.js';
 import { HUD } from './ui/hud.js';
@@ -35,7 +35,7 @@ const DT = 1 / 60;
 const rnd2 = (a, b) => a + Math.random() * (b - a);
 
 // ---------------------------------------------------------------- entrada
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open);
 function closeUI() { game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
@@ -83,6 +83,7 @@ addEventListener('wheel', (e) => { if (game.running && !inp.locked && !e.ctrlKey
 
 // ---------------------------------------------------------------- opciones y menús
 const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
+opts.ammo = store.get('ammo', {}); if (!opts.ammo || typeof opts.ammo !== 'object') opts.ammo = {};
 if (!ROLES[opts.role]) opts.role = 'rifle'; if (!Array.isArray(opts.squad) || opts.squad.length !== 3 || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
 function seg(id, key, cb) { const el = $(id); for (const b of el.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.v === opts[key]); b.onclick = () => { opts[key] = b.dataset.v; store.set(key, opts[key]); for (const c of el.querySelectorAll('button')) c.classList.toggle('on', c === b); cb && cb(opts[key]); }; } }
 // mapa: generado (nueva semilla en cada partida, salvo que se pida repetir) o el sector Bravo
@@ -175,6 +176,8 @@ async function boot(cfg) {
   const mapK = opts.map === 'bravo' ? 'bravo' : 'proc', seed = opts.seed >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
   prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : 'Construyendo el distrito'); await tick();
   const W = (game.world = new World(200, 128)); const D = mapK === 'proc' ? buildProcedural(W, seed) : buildDistrict(W); D.name = D.name || 'Sector Bravo'; game.D = D;
+  // algunas puertas están cerradas con llave (las mismas en todas las máquinas): solo ceden a patadas
+  for (const d of D.doors) { if (d.kind !== 'door' || d.startOpen) continue; const h = Math.imul((seed + 7) ^ Math.imul(d.id + 1, 2654435761), 1597334677) >>> 0; if (h % 100 < 16) d.locked = true; }
   W.computeBlock(); W.computeDust(fbm); W.pack(); W.buildNav(); W.airVersion = 1;
   prog(0.12, 'Inicializando WebGL'); await tick();
   const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env);
@@ -190,14 +193,14 @@ async function boot(cfg) {
   game.ballistics = new Ballistics(game);
   // operadores humanos: el orden de creación (y con él los identificadores) es el mismo en todas las máquinas
   game.explosives = new Explosives(game);
-  const st = D.start, roster = cfg ? cfg.roster : [{ name: 'Tú', role: opts.role }], me = cfg ? cfg.me : 0;
+  const st = D.start, roster = cfg ? cfg.roster : [{ name: 'Tú', role: opts.role, ammo: opts.ammo[opts.role] }], me = cfg ? cfg.me : 0;
   const snap = (x0, y0) => { const n = W.nearestNav(x0, y0, 8); return n >= 0 ? [(n % W.nw + 0.5) * 0.25, (((n / W.nw) | 0) + 0.5) * 0.25] : [x0, y0]; };
   const SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2]];
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
   game.humans = [];
   roster.forEach((p, k) => {
     const [x, y] = spot(k), a = new Actor(game, { team: 0, player: k === me, x, y, dir: st.dir, guns: ['m4', 'g19'], kit: 'operator', role: p.role, armor: { plate: 3, helmet: 1 } });
-    a.setInventory(buildLoadout(p.role)); a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
+    a.setInventory(buildLoadout(p.role, p.ammo)); a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
     game.actors.push(a); game.humans.push(a); if (k === me) game.player = new PlayerCtl(game, a);
   });
   const pa = game.player.a;
@@ -460,6 +463,7 @@ function squadOrders() {
   else if (inp.pressed('KeyN')) order = ['suppress', '¡Fuego de supresión!'];
   else if (inp.pressed('KeyB')) order = ['regroup', '¡Reagrupando contigo!'];
   else if (inp.pressed('KeyT')) order = ['roe', ''];
+  else if (inp.pressed('KeyU')) { const R0 = clearRoute(game, inp.wx, inp.wy, P.x, P.y); if (!R0) { H.toast('Apunta a un edificio para que el equipo lo limpie'); return; } order = ['clear', 'Limpiando el edificio.']; }
   if (!order) return;
   H.showOrders();
   // sin ráfagas de órdenes: una cada 1,5 s (el equipo necesita oír y acusar la anterior)
@@ -469,19 +473,19 @@ function squadOrders() {
   // la supresión va sobre la marca si la hay
   if (type === 'suppress' && game.mark) { wx = game.mark.x; wy = game.mark.y; }
   // la orden del operador por radio (la ROE pasa a la contraria de la actual)
-  const ordSit = type === 'roe' ? (sq[0].roe === 'free' ? 'order_roe_hold' : 'order_roe_free') : 'order_' + type;
+  const ordSit = type === 'clear' ? 'order_move' : type === 'roe' ? (sq[0].roe === 'free' ? 'order_roe_hold' : 'order_roe_free') : 'order_' + type;
   game.audio?.speak('varan', ordSit, P.x, P.y, 0, { headset: true, gain: 0.8 });
-  if (type === 'move' || type === 'suppress') H.orderMark(wx, wy, type);
+  if (type === 'move' || type === 'suppress' || type === 'clear') H.orderMark(wx, wy, type);
   if (game.net && !game.net.isHost) { game.net.toHost({ t: 'order', type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P.id }); return; }
   issueOrder(type, wx, wy, P);
 }
 // ejecuta una orden al equipo IA (en el anfitrión) y, tras un momento, el jefe de equipo acusa recibo
-const ORDER_ACK = { follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', regroup: '¡Reagrupando contigo!' };
+const ORDER_ACK = { clear: 'Entramos a limpiarlo.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', regroup: '¡Reagrupando contigo!' };
 function issueOrder(type, wx, wy, by) {
   const sq = game.squad.filter((m) => m.a.alive); if (!sq.length) return; const lead = sq.find((m) => !m.a.downed) || sq[0];
   const say = (txt, sit) => { game.later(0.75, () => lead.a.alive && lead.callout(txt, sit)); };
   for (const m of sq) m.command(type, wx, wy, by);
-  if (type === 'roe') say(sq[0].roe === 'free' ? 'Fuego libre.' : 'Alto el fuego, solo si nos disparan.', sq[0].roe === 'free' ? 'roe_free' : 'roe_hold'); else say(ORDER_ACK[type] || '', 'ack_' + type);
+  if (type === 'roe') say(sq[0].roe === 'free' ? 'Fuego libre.' : 'Alto el fuego, solo si nos disparan.', sq[0].roe === 'free' ? 'roe_free' : 'roe_hold'); else say(ORDER_ACK[type] || '', type === 'clear' ? 'ack_move' : 'ack_' + type);
 }
 function step(dt) {
   game.time += dt; resetPathBudget();

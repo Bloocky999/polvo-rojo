@@ -1,7 +1,8 @@
 // Control del operador: movimiento con inercia por postura, resistencia, balanceo del arma,
 // retroceso, apuntado con mira, linterna, vendajes, puertas (abrir/patear) y arma secundaria.
 import { clamp, lerp, noise1, angDiff, RNG } from '../core/util.js';
-import { ITEMS } from './items.js';
+import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
+import { AMMO } from './weapons.js';
 import { SM } from '../world/materials.js';
 const rg = new RNG(99);
 
@@ -52,6 +53,8 @@ export class PlayerCtl {
     const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
     const bandaging = !!a.act && (a.act.type === 'bandage' || a.act.type === 'aid'); this.bandT = bandaging ? a.act.t : -1;
     if (inp.locked) { mx = my = 0; }
+    // si un compañero te está curando, te quedas quieto hasta que termine
+    this.treated = g.actors.some((o) => o !== a && o.alive && o.act && o.act.type === 'aid' && o.act.target === a); if (this.treated) { mx = my = 0; a.sprint = false; }
     a.ads = inp.mouseR && !bandaging && gun.reload < 0.95;
     // Alt: caminar despacio (pisadas casi inaudibles)
     const walk = inp.held('AltLeft') || inp.held('AltRight'); a.walk = walk && ml > 0;
@@ -107,6 +110,14 @@ export class PlayerCtl {
     if (inp.pressed('Digit1')) a.switchGun(0); if (inp.pressed('Digit2')) { const k = a.guns.findIndex((q) => q.id === 'g19'); if (k >= 0) a.switchGun(k); }
     // lanzagranadas bajo el cañón: 3 lo alterna; V recorre los modos del fusil y después el M203
     if (inp.pressed('Digit3')) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
+    // J: tipo de munición para la próxima recarga (en la escopeta, para los próximos cartuchos que metas)
+    if (inp.pressed('KeyJ') && a.inv && !a.mount && !a.gun.w.launcher) { const G = a.gun, L = a.inv.ammoTypes(G.w); const cur = G.prefAmmo || G.ammo;
+      if (L.length < 2) g.hud?.toast(L.length ? 'Solo llevas ' + (AMMO[L[0]]?.name || L[0]) : 'No llevas munición de recambio para esta arma');
+      else { const nx = L[(L.indexOf(cur) + 1) % L.length]; G.prefAmmo = nx; g.audio?.foley('switch', a.x, a.y, 0.4); g.hud?.toast((G.w.tube ? 'Próximos cartuchos: ' : 'Próxima recarga: ') + (AMMO[nx]?.name || nx)); } }
+    // K: el municionero pasa munición al compañero de al lado (primero al que va más corto)
+    if (inp.pressed('KeyK') && a.role === 'ammo' && !a.busy && !a.mount) { const T = this.supplyTarget();
+      if (!T) g.hud?.toast('Nadie a tu lado necesita munición que lleves');
+      else { const nm = g.hud?.mateName(T.o) || 'compañero'; a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: T.o, done: () => { if (!T.o.alive || !a.alive) return; const n = supply(a, T.o); g.audio?.foley('m4_in', a.x, a.y, 0.6); g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'} a ${nm}` : `A ${nm} no le cabe nada más`); const m = g.squad.find((q) => q.a === T.o); if (n && m) g.later(0.4, () => m.a.alive && m.callout('¡Gracias, munición!')); } }; g.audio?.foley('gear', a.x, a.y, 0.6); } }
     if (inp.pressed('KeyV')) { const P = a.primary;
       if (a.glMode) { if (a.toggleGL(false)) P.mode = 0; }
       else if (P && P.gl && P.mode >= P.w.modes.length - 1) a.toggleGL(true);
@@ -170,6 +181,8 @@ export class PlayerCtl {
   // altura y distancia de tiro: en vista cenital la altura no se apunta con el ratón. Si hay alguien a la vista en la
   // línea de tiro se le dispara a la altura del pecho; si no, el tiro sale casi horizontal (a la altura del pecho de
   // quien pueda haber detrás), de modo que cualquier bala que cruce a una persona puede herirla
+  // compañero a menos de 2,4 m al que se le puede pasar munición (antes el que va corto)
+  supplyTarget() { const a = this.a, g = this.g; let best = null; for (const m of g.mates || g.squad) { const o = m.a; if (!o.alive || o.remote || !canSupply(a, o)) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 2.4) continue; const sc = d - (lowAmmo(o) ? 10 : 0); if (!best || sc < best.sc) best = { o, sc, low: lowAmmo(o) }; } return best; }
   closeTarget() {
     const a = this.a, g = this.g; let best = null;
     for (const o of g.actors) {

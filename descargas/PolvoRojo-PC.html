@@ -188,6 +188,7 @@ input[type=range]{width:160px;accent-color:#c9b27b}
 .rr.on{background:rgba(181,65,42,.16);border-left-color:var(--oxide)}
 .mRoleInfo h4{margin:0;font:600 34px/1 'Barlow Condensed',sans-serif}
 .mRoleInfo p{margin:8px 0 16px;max-width:56ch;color:#d9cbb2;font-size:16px}
+.mAmmo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}.mAmmo>span{width:100%;font:600 15px 'Barlow Condensed',sans-serif;color:#b9a988}.mAmmo button{font:500 15px 'Barlow Condensed',sans-serif;padding:5px 10px;background:transparent;color:#d9cbb2;border:1px solid rgba(217,203,178,.28);border-radius:2px;cursor:pointer}.mAmmo button:hover{border-color:rgba(217,203,178,.6)}.mAmmo button.on{background:#d9cbb2;color:#1c1a16;border-color:#d9cbb2}.mAmmo button:focus-visible{outline:2px solid #e3b65a;outline-offset:2px}.mAmmo p{width:100%;margin:4px 0 0;font-size:14px;color:#a89c86}
 .st{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:10px;font-size:14px;color:var(--smoke);max-width:380px;margin-bottom:6px}
 .st i{display:flex;gap:3px}
 .st u,.st s{display:block;height:6px;flex:1;background:var(--oxide)}
@@ -463,7 +464,7 @@ body.touch .medFig{height:min(70vh,520px)}
 <div id="fps" class="hud" hidden></div>
 <div id="squad" class="hud" hidden><div class="hd"><span>Halcón</span><span class="roe" id="roe">Fuego libre</span></div><div id="sqRows"></div></div>
 <div id="radio" class="hud" hidden></div>
-<div id="orders" class="hud" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>N</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>T</kbd>Fuego</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
+<div id="orders" class="hud" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>N</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>U</kbd>Limpiar</span><span><kbd>T</kbd>Fuego</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
 <div id="mapov" hidden><canvas id="map"></canvas></div>
 
 <section id="scrStart" class="screen menu">
@@ -1126,7 +1127,7 @@ void main(void)
     gl_Position = filterVertexPosition();
     vTextureCoord = filterTextureCoord();
 }
-`;const sh=Dd,mn=Od;class gn{constructor(t){this.renderer=t}contextChange(t){let e;if(this.renderer.context.webGLVersion===1){const i=t.getParameter(t.FRAMEBUFFER_BINDING);t.bindFramebuffer(t.FRAMEBUFFER,null),e=t.getParameter(t.SAMPLES),t.bindFramebuffer(t.FRAMEBUFFER,i)}else{const i=t.getParameter(t.DRAW_FRAMEBUFFER_BINDING);t.bindFramebuffer(t.DRAW_FRAMEBUFFER,null),e=t.getParameter(t.SAMPLES),t.bindFramebuffer(t.DRAW_FRAMEBUFFER,i)}e>=at.HIGH?this.multisample=at.HIGH:e>=at.MEDIUM?this.multisample=at.MEDIUM:e>=at.LOW?this.multisample=at.LOW:this.multisample=at.NONE}destroy(){}}gn.extension={type:R.RendererSystem,name:"_multisample"},L.add(gn);class Bd{constructor(t){this.buffer=t||null,this.updateID=-1,this.byteLength=-1,this.refCount=0}}class _n{constructor(t){this.renderer=t,this.managedBuffers={},this.boundBufferBases={}}destroy(){this.renderer=null}contextChange(){this.disposeAll(!0),this.gl=this.renderer.gl,this.CONTEXT_UID=this.renderer.CONTEXT_UID}bind(t){const{gl:e,CONTEXT_UID:i}=this,r=t._glBuffers[i]||this.createGLBuffer(t);e.bindBuffer(t.type,r.buffer)}unbind(t){const{gl:e}=this;e.bindBuffer(t,null)}bindBufferBase(t,e){const{gl:i,CONTEXT_UID:r}=this;if(this.boundBufferBases[e]!==t){const n=t._glBuffers[r]||this.createGLBuffer(t);this.boundBufferBases[e]=t,i.bindBufferBase(i.UNIFORM_BUFFER,e,n.buffer)}}bindBufferRange(t,e,i){const{gl:r,CONTEXT_UID:n}=this;i=i||0;const a=t._glBuffers[n]||this.createGLBuffer(t);r.bindBufferRange(r.UNIFORM_BUFFER,e||0,a.buffer,i*256,256)}update(t){const{gl:e,CONTEXT_UID:i}=this,r=t._glBuffers[i]||this.createGLBuffer(t);if(t._updateID!==r.updateID)if(r.updateID=t._updateID,e.bindBuffer(t.type,r.buffer),r.byteLength>=t.data.byteLength)e.bufferSubData(t.type,0,t.data);else{const n=t.static?e.STATIC_DRAW:e.DYNAMIC_DRAW;r.byteLength=t.data.byteLength,e.bufferData(t.type,t.data,n)}}dispose(t,e){if(!this.managedBuffers[t.id])return;delete this.managedBuffers[t.id];const i=t._glBuffers[this.CONTEXT_UID],r=this.gl;t.disposeRunner.remove(this),i&&(e||r.deleteBuffer(i.buffer),delete t._glBuffers[this.CONTEXT_UID])}disposeAll(t){const e=Object.keys(this.managedBuffers);for(let i=0;i<e.length;i++)this.dispose(this.managedBuffers[e[i]],t)}createGLBuffer(t){const{CONTEXT_UID:e,gl:i}=this;return t._glBuffers[e]=new Bd(i.createBuffer()),this.managedBuffers[t.id]=t,t.disposeRunner.add(this),t._glBuffers[e]}}_n.extension={type:R.RendererSystem,name:"buffer"},L.add(_n);class vn{constructor(t){this.renderer=t}render(t,e){const i=this.renderer;let r,n,a,o;if(e&&(r=e.renderTexture,n=e.clear,a=e.transform,o=e.skipUpdateTransform),this.renderingToScreen=!r,i.runners.prerender.emit(),i.emit("prerender"),i.projection.transform=a,!i.context.isLost){if(r||(this.lastObjectRendered=t),!o){const h=t.enableTempParent();t.updateTransform(),t.disableTempParent(h)}i.renderTexture.bind(r),i.batch.currentRenderer.start(),(n!=null?n:i.background.clearBeforeRender)&&i.renderTexture.clear(),t.render(i),i.batch.currentRenderer.flush(),r&&(e.blit&&i.framebuffer.blit(),r.baseTexture.update()),i.runners.postrender.emit(),i.projection.transform=null,i.emit("postrender")}}destroy(){this.renderer=null,this.lastObjectRendered=null}}vn.extension={type:R.RendererSystem,name:"objectRenderer"},L.add(vn);const Cs=class Jn extends Zo{constructor(t){super(),this.type=or.WEBGL,t=Object.assign({},O.RENDER_OPTIONS,t),this.gl=null,this.CONTEXT_UID=0,this.globalUniforms=new Ot({projectionMatrix:new tt},!0);const e={runners:["init","destroy","contextChange","resolutionChange","reset","update","postrender","prerender","resize"],systems:Jn.__systems,priority:["_view","textureGenerator","background","_plugin","startup","context","state","texture","buffer","geometry","framebuffer","transformFeedback","mask","scissor","stencil","projection","textureGC","filter","renderTexture","batch","objectRenderer","_multisample"]};this.setup(e),"useContextAlpha"in t&&(t.premultipliedAlpha=t.useContextAlpha&&t.useContextAlpha!=="notMultiplied",t.backgroundAlpha=t.useContextAlpha===!1?1:t.backgroundAlpha),this._plugin.rendererPlugins=Jn.__plugins,this.options=t,this.startup.run(this.options)}static test(t){return t!=null&&t.forceCanvas?!1:Fa()}render(t,e){this.objectRenderer.render(t,e)}resize(t,e){this._view.resizeView(t,e)}reset(){return this.runners.reset.emit(),this}clear(){this.renderTexture.bind(),this.renderTexture.clear()}destroy(t=!1){this.runners.destroy.items.reverse(),this.emitWithCustomOptions(this.runners.destroy,{_view:t}),super.destroy()}get plugins(){return this._plugin.plugins}get multisample(){return this._multisample.multisample}get width(){return this._view.element.width}get height(){return this._view.element.height}get resolution(){return this._view.resolution}set resolution(t){this._view.resolution=t,this.runners.resolutionChange.emit(t)}get autoDensity(){return this._view.autoDensity}get view(){return this._view.element}get screen(){return this._view.screen}get lastObjectRendered(){return this.objectRenderer.lastObjectRendered}get renderingToScreen(){return this.objectRenderer.renderingToScreen}get rendererLogId(){return`WebGL ${this.context.webGLVersion}`}get clearBeforeRender(){return this.background.clearBeforeRender}get useContextAlpha(){return this.context.useContextAlpha}get preserveDrawingBuffer(){return this.context.preserveDrawingBuffer}get backgroundColor(){return this.background.color}set backgroundColor(t){this.background.color=t}get backgroundAlpha(){return this.background.alpha}set backgroundAlpha(t){this.background.alpha=t}get powerPreference(){return this.context.powerPreference}generateTexture(t,e){return this.textureGenerator.generateTexture(t,e)}};Cs.extension={type:R.Renderer,priority:1},Cs.__plugins={},Cs.__systems={};let Ps=Cs;L.handleByMap(R.RendererPlugin,Ps.__plugins),L.handleByMap(R.RendererSystem,Ps.__systems),L.add(Ps);class yn extends We{constructor(t,e){const{width:i,height:r}=e||{};super(i,r),this.items=[],this.itemDirtyIds=[];for(let n=0;n<t;n++){const a=new X;this.items.push(a),this.itemDirtyIds.push(-2)}this.length=t,this._load=null,this.baseTexture=null}initFromArray(t,e){for(let i=0;i<this.length;i++)t[i]&&(t[i].castToBaseTexture?this.addBaseTextureAt(t[i].castToBaseTexture(),i):t[i]instanceof We?this.addResourceAt(t[i],i):this.addResourceAt(Ur(t[i],e),i))}dispose(){for(let t=0,e=this.length;t<e;t++)this.items[t].destroy();this.items=null,this.itemDirtyIds=null,this._load=null}addResourceAt(t,e){if(!this.items[e])throw new Error(`Index ${e} is out of bounds`);return t.valid&&!this.valid&&this.resize(t.width,t.height),this.items[e].setResource(t),this}bind(t){if(this.baseTexture!==null)throw new Error("Only one base texture per TextureArray is allowed");super.bind(t);for(let e=0;e<this.length;e++)this.items[e].parentTextureArray=t,this.items[e].on("update",t.update,t)}unbind(t){super.unbind(t);for(let e=0;e<this.length;e++)this.items[e].parentTextureArray=null,this.items[e].off("update",t.update,t)}load(){if(this._load)return this._load;const t=this.items.map(e=>e.resource).filter(e=>e).map(e=>e.load());return this._load=Promise.all(t).then(()=>{const{realWidth:e,realHeight:i}=this.items[0];return this.resize(e,i),this.update(),Promise.resolve(this)}),this._load}}class rh extends yn{constructor(t,e){const{width:i,height:r}=e||{};let n,a;Array.isArray(t)?(n=t,a=t.length):a=t,super(a,{width:i,height:r}),n&&this.initFromArray(n,e)}addBaseTextureAt(t,e){if(t.resource)this.addResourceAt(t.resource,e);else throw new Error("ArrayResource does not support RenderTexture");return this}bind(t){super.bind(t),t.target=Ie.TEXTURE_2D_ARRAY}upload(t,e,i){const{length:r,itemDirtyIds:n,items:a}=this,{gl:o}=t;i.dirtyId<0&&o.texImage3D(o.TEXTURE_2D_ARRAY,0,i.internalFormat,this._width,this._height,r,0,e.format,i.type,null);for(let h=0;h<r;h++){const l=a[h];n[h]<l.dirtyId&&(n[h]=l.dirtyId,l.valid&&o.texSubImage3D(o.TEXTURE_2D_ARRAY,0,0,0,h,l.resource.width,l.resource.height,1,e.format,i.type,l.resource.source))}return!0}}class nh extends he{constructor(t){super(t)}static test(t){const{OffscreenCanvas:e}=globalThis;return e&&t instanceof e?!0:globalThis.HTMLCanvasElement&&t instanceof HTMLCanvasElement}}const ah=class Wi extends yn{constructor(t,e){const{width:i,height:r,autoLoad:n,linkBaseTexture:a}=e||{};if(t&&t.length!==Wi.SIDES)throw new Error(`Invalid length. Got ${t.length}, expected 6`);super(6,{width:i,height:r});for(let o=0;o<Wi.SIDES;o++)this.items[o].target=Ie.TEXTURE_CUBE_MAP_POSITIVE_X+o;this.linkBaseTexture=a!==!1,t&&this.initFromArray(t,e),n!==!1&&this.load()}bind(t){super.bind(t),t.target=Ie.TEXTURE_CUBE_MAP}addBaseTextureAt(t,e,i){if(i===void 0&&(i=this.linkBaseTexture),!this.items[e])throw new Error(`Index ${e} is out of bounds`);if(!this.linkBaseTexture||t.parentTextureArray||Object.keys(t._glTextures).length>0)if(t.resource)this.addResourceAt(t.resource,e);else throw new Error("CubeResource does not support copying of renderTexture.");else t.target=Ie.TEXTURE_CUBE_MAP_POSITIVE_X+e,t.parentTextureArray=this.baseTexture,this.items[e]=t;return t.valid&&!this.valid&&this.resize(t.realWidth,t.realHeight),this.items[e]=t,this}upload(t,e,i){const r=this.itemDirtyIds;for(let n=0;n<Wi.SIDES;n++){const a=this.items[n];(r[n]<a.dirtyId||i.dirtyId<e.dirtyId)&&(a.valid&&a.resource?(a.resource.upload(t,a,i),r[n]=a.dirtyId):r[n]<-1&&(t.gl.texImage2D(a.target,0,i.internalFormat,e.realWidth,e.realHeight,0,e.format,i.type,null),r[n]=-1))}return!0}static test(t){return Array.isArray(t)&&t.length===Wi.SIDES}};ah.SIDES=6;let oh=ah;class Le extends he{constructor(t,e){var i,r;e=e||{};let n,a,o;typeof t=="string"?(n=Le.EMPTY,a=t,o=!0):(n=t,a=null,o=!1),super(n),this.url=a,this.crossOrigin=(i=e.crossOrigin)!=null?i:!0,this.alphaMode=typeof e.alphaMode=="number"?e.alphaMode:null,this.ownsImageBitmap=(r=e.ownsImageBitmap)!=null?r:o,this._load=null,e.autoLoad!==!1&&this.load()}load(){return this._load?this._load:(this._load=new Promise(async(t,e)=>{if(this.url===null){t(this);return}try{const i=await O.ADAPTER.fetch(this.url,{mode:this.crossOrigin?"cors":"no-cors"});if(this.destroyed)return;const r=await i.blob();if(this.destroyed)return;const n=await createImageBitmap(r,{premultiplyAlpha:this.alphaMode===null||this.alphaMode===bt.UNPACK?"premultiply":"none"});if(this.destroyed){n.close();return}this.source=n,this.update(),t(this)}catch(i){if(this.destroyed)return;e(i),this.onError.emit(i)}}),this._load)}upload(t,e,i){return this.source instanceof ImageBitmap?(typeof this.alphaMode=="number"&&(e.alphaMode=this.alphaMode),super.upload(t,e,i)):(this.load(),!1)}dispose(){this.ownsImageBitmap&&this.source instanceof ImageBitmap&&this.source.close(),super.dispose(),this._load=null}static test(t){return!!globalThis.createImageBitmap&&typeof ImageBitmap!="undefined"&&(typeof t=="string"||t instanceof ImageBitmap)}static get EMPTY(){var t;return Le._EMPTY=(t=Le._EMPTY)!=null?t:O.ADAPTER.createCanvas(0,0),Le._EMPTY}}const xn=class nr extends he{constructor(t,e){e=e||{},super(O.ADAPTER.createCanvas()),this._width=0,this._height=0,this.svg=t,this.scale=e.scale||1,this._overrideWidth=e.width,this._overrideHeight=e.height,this._resolve=null,this._crossorigin=e.crossorigin,this._load=null,e.autoLoad!==!1&&this.load()}load(){return this._load?this._load:(this._load=new Promise(t=>{if(this._resolve=()=>{this.update(),t(this)},nr.SVG_XML.test(this.svg.trim())){if(!btoa)throw new Error("Your browser doesn't support base64 conversions.");this.svg=`data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(this.svg)))}`}this._loadSvg()}),this._load)}_loadSvg(){const t=new Image;he.crossOrigin(t,this.svg,this._crossorigin),t.src=this.svg,t.onerror=e=>{this._resolve&&(t.onerror=null,this.onError.emit(e))},t.onload=()=>{if(!this._resolve)return;const e=t.width,i=t.height;if(!e||!i)throw new Error("The SVG image must have width and height defined (in pixels), canvas API needs them.");let r=e*this.scale,n=i*this.scale;(this._overrideWidth||this._overrideHeight)&&(r=this._overrideWidth||this._overrideHeight/i*e,n=this._overrideHeight||this._overrideWidth/e*i),r=Math.round(r),n=Math.round(n);const a=this.source;a.width=r,a.height=n,a._pixiId=`canvas_${ve()}`,a.getContext("2d").drawImage(t,0,0,e,i,0,0,r,n),this._resolve(),this._resolve=null}}static getSize(t){const e=nr.SVG_SIZE.exec(t),i={};return e&&(i[e[1]]=Math.round(parseFloat(e[3])),i[e[5]]=Math.round(parseFloat(e[7]))),i}dispose(){super.dispose(),this._resolve=null,this._crossorigin=null}static test(t,e){return e==="svg"||typeof t=="string"&&t.startsWith("data:image/svg+xml")||typeof t=="string"&&nr.SVG_XML.test(t)}};xn.SVG_XML=/^(<\?xml[^?]+\?>)?\s*(<\!--[^(-->)]*-->)?\s*\<svg/m,xn.SVG_SIZE=/<svg[^>]*(?:\s(width|height)=('|")(\d*(?:\.\d+)?)(?:px)?('|"))[^>]*(?:\s(width|height)=('|")(\d*(?:\.\d+)?)(?:px)?('|"))[^>]*>/i;let Ms=xn;const bn=class ta extends he{constructor(t,e){if(e=e||{},!(t instanceof HTMLVideoElement)){const i=document.createElement("video");e.autoLoad!==!1&&i.setAttribute("preload","auto"),e.playsinline!==!1&&(i.setAttribute("webkit-playsinline",""),i.setAttribute("playsinline","")),e.muted===!0&&(i.setAttribute("muted",""),i.muted=!0),e.loop===!0&&i.setAttribute("loop",""),e.autoPlay!==!1&&i.setAttribute("autoplay",""),typeof t=="string"&&(t=[t]);const r=t[0].src||t[0];he.crossOrigin(i,r,e.crossorigin);for(let n=0;n<t.length;++n){const a=document.createElement("source");let{src:o,mime:h}=t[n];if(o=o||t[n],o.startsWith("data:"))h=o.slice(5,o.indexOf(";"));else if(!o.startsWith("blob:")){const l=o.split("?").shift().toLowerCase(),u=l.slice(l.lastIndexOf(".")+1);h=h||ta.MIME_TYPES[u]||`video/${u}`}a.src=o,h&&(a.type=h),i.appendChild(a)}t=i}super(t),this.noSubImage=!0,this._autoUpdate=!0,this._isConnectedToTicker=!1,this._updateFPS=e.updateFPS||0,this._msToNextUpdate=0,this.autoPlay=e.autoPlay!==!1,this._videoFrameRequestCallback=this._videoFrameRequestCallback.bind(this),this._videoFrameRequestCallbackHandle=null,this._load=null,this._resolve=null,this._reject=null,this._onCanPlay=this._onCanPlay.bind(this),this._onError=this._onError.bind(this),this._onPlayStart=this._onPlayStart.bind(this),this._onPlayStop=this._onPlayStop.bind(this),this._onSeeked=this._onSeeked.bind(this),e.autoLoad!==!1&&this.load()}update(t=0){if(!this.destroyed){if(this._updateFPS){const e=mt.shared.elapsedMS*this.source.playbackRate;this._msToNextUpdate=Math.floor(this._msToNextUpdate-e)}(!this._updateFPS||this._msToNextUpdate<=0)&&(super.update(),this._msToNextUpdate=this._updateFPS?Math.floor(1e3/this._updateFPS):0)}}_videoFrameRequestCallback(){this.update(),this.destroyed?this._videoFrameRequestCallbackHandle=null:this._videoFrameRequestCallbackHandle=this.source.requestVideoFrameCallback(this._videoFrameRequestCallback)}load(){if(this._load)return this._load;const t=this.source;return(t.readyState===t.HAVE_ENOUGH_DATA||t.readyState===t.HAVE_FUTURE_DATA)&&t.width&&t.height&&(t.complete=!0),t.addEventListener("play",this._onPlayStart),t.addEventListener("pause",this._onPlayStop),t.addEventListener("seeked",this._onSeeked),this._isSourceReady()?this._onCanPlay():(t.addEventListener("canplay",this._onCanPlay),t.addEventListener("canplaythrough",this._onCanPlay),t.addEventListener("error",this._onError,!0)),this._load=new Promise((e,i)=>{this.valid?e(this):(this._resolve=e,this._reject=i,t.load())}),this._load}_onError(t){this.source.removeEventListener("error",this._onError,!0),this.onError.emit(t),this._reject&&(this._reject(t),this._reject=null,this._resolve=null)}_isSourcePlaying(){const t=this.source;return!t.paused&&!t.ended}_isSourceReady(){return this.source.readyState>2}_onPlayStart(){this.valid||this._onCanPlay(),this._configureAutoUpdate()}_onPlayStop(){this._configureAutoUpdate()}_onSeeked(){this._autoUpdate&&!this._isSourcePlaying()&&(this._msToNextUpdate=0,this.update(),this._msToNextUpdate=0)}_onCanPlay(){const t=this.source;t.removeEventListener("canplay",this._onCanPlay),t.removeEventListener("canplaythrough",this._onCanPlay);const e=this.valid;this._msToNextUpdate=0,this.update(),this._msToNextUpdate=0,!e&&this._resolve&&(this._resolve(this),this._resolve=null,this._reject=null),this._isSourcePlaying()?this._onPlayStart():this.autoPlay&&t.play()}dispose(){this._configureAutoUpdate();const t=this.source;t&&(t.removeEventListener("play",this._onPlayStart),t.removeEventListener("pause",this._onPlayStop),t.removeEventListener("seeked",this._onSeeked),t.removeEventListener("canplay",this._onCanPlay),t.removeEventListener("canplaythrough",this._onCanPlay),t.removeEventListener("error",this._onError,!0),t.pause(),t.src="",t.load()),super.dispose()}get autoUpdate(){return this._autoUpdate}set autoUpdate(t){t!==this._autoUpdate&&(this._autoUpdate=t,this._configureAutoUpdate())}get updateFPS(){return this._updateFPS}set updateFPS(t){t!==this._updateFPS&&(this._updateFPS=t,this._configureAutoUpdate())}_configureAutoUpdate(){this._autoUpdate&&this._isSourcePlaying()?!this._updateFPS&&this.source.requestVideoFrameCallback?(this._isConnectedToTicker&&(mt.shared.remove(this.update,this),this._isConnectedToTicker=!1,this._msToNextUpdate=0),this._videoFrameRequestCallbackHandle===null&&(this._videoFrameRequestCallbackHandle=this.source.requestVideoFrameCallback(this._videoFrameRequestCallback))):(this._videoFrameRequestCallbackHandle!==null&&(this.source.cancelVideoFrameCallback(this._videoFrameRequestCallbackHandle),this._videoFrameRequestCallbackHandle=null),this._isConnectedToTicker||(mt.shared.add(this.update,this),this._isConnectedToTicker=!0,this._msToNextUpdate=0)):(this._videoFrameRequestCallbackHandle!==null&&(this.source.cancelVideoFrameCallback(this._videoFrameRequestCallbackHandle),this._videoFrameRequestCallbackHandle=null),this._isConnectedToTicker&&(mt.shared.remove(this.update,this),this._isConnectedToTicker=!1,this._msToNextUpdate=0))}static test(t,e){return globalThis.HTMLVideoElement&&t instanceof HTMLVideoElement||ta.TYPES.includes(e)}};bn.TYPES=["mp4","m4v","webm","ogg","ogv","h264","avi","mov"],bn.MIME_TYPES={ogv:"video/ogg",mov:"video/quicktime",m4v:"video/mp4"};let Tn=bn;us.push(Le,Yr,nh,Tn,Ms,mi,oh,rh);class Fd{constructor(){this._glTransformFeedbacks={},this.buffers=[],this.disposeRunner=new St("disposeTransformFeedback")}bindBuffer(t,e){this.buffers[t]=e}destroy(){this.disposeRunner.emit(this,!1)}}const Nd="7.3.2";class Ri{constructor(){this.minX=1/0,this.minY=1/0,this.maxX=-1/0,this.maxY=-1/0,this.rect=null,this.updateID=-1}isEmpty(){return this.minX>this.maxX||this.minY>this.maxY}clear(){this.minX=1/0,this.minY=1/0,this.maxX=-1/0,this.maxY=-1/0}getRectangle(t){return this.minX>this.maxX||this.minY>this.maxY?j.EMPTY:(t=t||new j(0,0,1,1),t.x=this.minX,t.y=this.minY,t.width=this.maxX-this.minX,t.height=this.maxY-this.minY,t)}addPoint(t){this.minX=Math.min(this.minX,t.x),this.maxX=Math.max(this.maxX,t.x),this.minY=Math.min(this.minY,t.y),this.maxY=Math.max(this.maxY,t.y)}addPointMatrix(t,e){const{a:i,b:r,c:n,d:a,tx:o,ty:h}=t,l=i*e.x+n*e.y+o,u=r*e.x+a*e.y+h;this.minX=Math.min(this.minX,l),this.maxX=Math.max(this.maxX,l),this.minY=Math.min(this.minY,u),this.maxY=Math.max(this.maxY,u)}addQuad(t){let e=this.minX,i=this.minY,r=this.maxX,n=this.maxY,a=t[0],o=t[1];e=a<e?a:e,i=o<i?o:i,r=a>r?a:r,n=o>n?o:n,a=t[2],o=t[3],e=a<e?a:e,i=o<i?o:i,r=a>r?a:r,n=o>n?o:n,a=t[4],o=t[5],e=a<e?a:e,i=o<i?o:i,r=a>r?a:r,n=o>n?o:n,a=t[6],o=t[7],e=a<e?a:e,i=o<i?o:i,r=a>r?a:r,n=o>n?o:n,this.minX=e,this.minY=i,this.maxX=r,this.maxY=n}addFrame(t,e,i,r,n){this.addFrameMatrix(t.worldTransform,e,i,r,n)}addFrameMatrix(t,e,i,r,n){const a=t.a,o=t.b,h=t.c,l=t.d,u=t.tx,c=t.ty;let d=this.minX,f=this.minY,p=this.maxX,m=this.maxY,g=a*e+h*i+u,y=o*e+l*i+c;d=g<d?g:d,f=y<f?y:f,p=g>p?g:p,m=y>m?y:m,g=a*r+h*i+u,y=o*r+l*i+c,d=g<d?g:d,f=y<f?y:f,p=g>p?g:p,m=y>m?y:m,g=a*e+h*n+u,y=o*e+l*n+c,d=g<d?g:d,f=y<f?y:f,p=g>p?g:p,m=y>m?y:m,g=a*r+h*n+u,y=o*r+l*n+c,d=g<d?g:d,f=y<f?y:f,p=g>p?g:p,m=y>m?y:m,this.minX=d,this.minY=f,this.maxX=p,this.maxY=m}addVertexData(t,e,i){let r=this.minX,n=this.minY,a=this.maxX,o=this.maxY;for(let h=e;h<i;h+=2){const l=t[h],u=t[h+1];r=l<r?l:r,n=u<n?u:n,a=l>a?l:a,o=u>o?u:o}this.minX=r,this.minY=n,this.maxX=a,this.maxY=o}addVertices(t,e,i,r){this.addVerticesMatrix(t.worldTransform,e,i,r)}addVerticesMatrix(t,e,i,r,n=0,a=n){const o=t.a,h=t.b,l=t.c,u=t.d,c=t.tx,d=t.ty;let f=this.minX,p=this.minY,m=this.maxX,g=this.maxY;for(let y=i;y<r;y+=2){const b=e[y],v=e[y+1],x=o*b+l*v+c,E=u*v+h*b+d;f=Math.min(f,x-n),m=Math.max(m,x+n),p=Math.min(p,E-a),g=Math.max(g,E+a)}this.minX=f,this.minY=p,this.maxX=m,this.maxY=g}addBounds(t){const e=this.minX,i=this.minY,r=this.maxX,n=this.maxY;this.minX=t.minX<e?t.minX:e,this.minY=t.minY<i?t.minY:i,this.maxX=t.maxX>r?t.maxX:r,this.maxY=t.maxY>n?t.maxY:n}addBoundsMask(t,e){const i=t.minX>e.minX?t.minX:e.minX,r=t.minY>e.minY?t.minY:e.minY,n=t.maxX<e.maxX?t.maxX:e.maxX,a=t.maxY<e.maxY?t.maxY:e.maxY;if(i<=n&&r<=a){const o=this.minX,h=this.minY,l=this.maxX,u=this.maxY;this.minX=i<o?i:o,this.minY=r<h?r:h,this.maxX=n>l?n:l,this.maxY=a>u?a:u}}addBoundsMatrix(t,e){this.addFrameMatrix(e,t.minX,t.minY,t.maxX,t.maxY)}addBoundsArea(t,e){const i=t.minX>e.x?t.minX:e.x,r=t.minY>e.y?t.minY:e.y,n=t.maxX<e.x+e.width?t.maxX:e.x+e.width,a=t.maxY<e.y+e.height?t.maxY:e.y+e.height;if(i<=n&&r<=a){const o=this.minX,h=this.minY,l=this.maxX,u=this.maxY;this.minX=i<o?i:o,this.minY=r<h?r:h,this.maxX=n>l?n:l,this.maxY=a>u?a:u}}pad(t=0,e=t){this.isEmpty()||(this.minX-=t,this.maxX+=t,this.minY-=e,this.maxY+=e)}addFramePad(t,e,i,r,n,a){t-=n,e-=a,i+=n,r+=a,this.minX=this.minX<t?this.minX:t,this.maxX=this.maxX>i?this.maxX:i,this.minY=this.minY<e?this.minY:e,this.maxY=this.maxY>r?this.maxY:r}}class it extends Ve{constructor(){super(),this.tempDisplayObjectParent=null,this.transform=new _s,this.alpha=1,this.visible=!0,this.renderable=!0,this.cullable=!1,this.cullArea=null,this.parent=null,this.worldAlpha=1,this._lastSortedIndex=0,this._zIndex=0,this.filterArea=null,this.filters=null,this._enabledFilters=null,this._bounds=new Ri,this._localBounds=null,this._boundsID=0,this._boundsRect=null,this._localBoundsRect=null,this._mask=null,this._maskRefCount=0,this._destroyed=!1,this.isSprite=!1,this.isMask=!1}static mixin(t){const e=Object.keys(t);for(let i=0;i<e.length;++i){const r=e[i];Object.defineProperty(it.prototype,r,Object.getOwnPropertyDescriptor(t,r))}}get destroyed(){return this._destroyed}_recursivePostUpdateTransform(){this.parent?(this.parent._recursivePostUpdateTransform(),this.transform.updateTransform(this.parent.transform)):this.transform.updateTransform(this._tempDisplayObjectParent.transform)}updateTransform(){this._boundsID++,this.transform.updateTransform(this.parent.transform),this.worldAlpha=this.alpha*this.parent.worldAlpha}getBounds(t,e){return t||(this.parent?(this._recursivePostUpdateTransform(),this.updateTransform()):(this.parent=this._tempDisplayObjectParent,this.updateTransform(),this.parent=null)),this._bounds.updateID!==this._boundsID&&(this.calculateBounds(),this._bounds.updateID=this._boundsID),e||(this._boundsRect||(this._boundsRect=new j),e=this._boundsRect),this._bounds.getRectangle(e)}getLocalBounds(t){var e;t||(this._localBoundsRect||(this._localBoundsRect=new j),t=this._localBoundsRect),this._localBounds||(this._localBounds=new Ri);const i=this.transform,r=this.parent;this.parent=null,this._tempDisplayObjectParent.worldAlpha=(e=r==null?void 0:r.worldAlpha)!=null?e:1,this.transform=this._tempDisplayObjectParent.transform;const n=this._bounds,a=this._boundsID;this._bounds=this._localBounds;const o=this.getBounds(!1,t);return this.parent=r,this.transform=i,this._bounds=n,this._bounds.updateID+=this._boundsID-a,o}toGlobal(t,e,i=!1){return i||(this._recursivePostUpdateTransform(),this.parent?this.displayObjectUpdateTransform():(this.parent=this._tempDisplayObjectParent,this.displayObjectUpdateTransform(),this.parent=null)),this.worldTransform.apply(t,e)}toLocal(t,e,i,r){return e&&(t=e.toGlobal(t,i,r)),r||(this._recursivePostUpdateTransform(),this.parent?this.displayObjectUpdateTransform():(this.parent=this._tempDisplayObjectParent,this.displayObjectUpdateTransform(),this.parent=null)),this.worldTransform.applyInverse(t,i)}setParent(t){if(!t||!t.addChild)throw new Error("setParent: Argument must be a Container");return t.addChild(this),t}removeFromParent(){var t;(t=this.parent)==null||t.removeChild(this)}setTransform(t=0,e=0,i=1,r=1,n=0,a=0,o=0,h=0,l=0){return this.position.x=t,this.position.y=e,this.scale.x=i||1,this.scale.y=r||1,this.rotation=n,this.skew.x=a,this.skew.y=o,this.pivot.x=h,this.pivot.y=l,this}destroy(t){this.removeFromParent(),this._destroyed=!0,this.transform=null,this.parent=null,this._bounds=null,this.mask=null,this.cullArea=null,this.filters=null,this.filterArea=null,this.hitArea=null,this.eventMode="auto",this.interactiveChildren=!1,this.emit("destroyed"),this.removeAllListeners()}get _tempDisplayObjectParent(){return this.tempDisplayObjectParent===null&&(this.tempDisplayObjectParent=new hh),this.tempDisplayObjectParent}enableTempParent(){const t=this.parent;return this.parent=this._tempDisplayObjectParent,t}disableTempParent(t){this.parent=t}get x(){return this.position.x}set x(t){this.transform.position.x=t}get y(){return this.position.y}set y(t){this.transform.position.y=t}get worldTransform(){return this.transform.worldTransform}get localTransform(){return this.transform.localTransform}get position(){return this.transform.position}set position(t){this.transform.position.copyFrom(t)}get scale(){return this.transform.scale}set scale(t){this.transform.scale.copyFrom(t)}get pivot(){return this.transform.pivot}set pivot(t){this.transform.pivot.copyFrom(t)}get skew(){return this.transform.skew}set skew(t){this.transform.skew.copyFrom(t)}get rotation(){return this.transform.rotation}set rotation(t){this.transform.rotation=t}get angle(){return this.transform.rotation*po}set angle(t){this.transform.rotation=t*mo}get zIndex(){return this._zIndex}set zIndex(t){this._zIndex=t,this.parent&&(this.parent.sortDirty=!0)}get worldVisible(){let t=this;do{if(!t.visible)return!1;t=t.parent}while(t);return!0}get mask(){return this._mask}set mask(t){if(this._mask!==t){if(this._mask){const e=this._mask.isMaskData?this._mask.maskObject:this._mask;e&&(e._maskRefCount--,e._maskRefCount===0&&(e.renderable=!0,e.isMask=!1))}if(this._mask=t,this._mask){const e=this._mask.isMaskData?this._mask.maskObject:this._mask;e&&(e._maskRefCount===0&&(e.renderable=!1,e.isMask=!0),e._maskRefCount++)}}}}class hh extends it{constructor(){super(...arguments),this.sortDirty=null}}it.prototype.displayObjectUpdateTransform=it.prototype.updateTransform;const Ld=new tt;function Ud(s,t){return s.zIndex===t.zIndex?s._lastSortedIndex-t._lastSortedIndex:s.zIndex-t.zIndex}const lh=class ea extends it{constructor(){super(),this.children=[],this.sortableChildren=ea.defaultSortableChildren,this.sortDirty=!1}onChildrenChange(t){}addChild(...t){if(t.length>1)for(let e=0;e<t.length;e++)this.addChild(t[e]);else{const e=t[0];e.parent&&e.parent.removeChild(e),e.parent=this,this.sortDirty=!0,e.transform._parentID=-1,this.children.push(e),this._boundsID++,this.onChildrenChange(this.children.length-1),this.emit("childAdded",e,this,this.children.length-1),e.emit("added",this)}return t[0]}addChildAt(t,e){if(e<0||e>this.children.length)throw new Error(`${t}addChildAt: The index ${e} supplied is out of bounds ${this.children.length}`);return t.parent&&t.parent.removeChild(t),t.parent=this,this.sortDirty=!0,t.transform._parentID=-1,this.children.splice(e,0,t),this._boundsID++,this.onChildrenChange(e),t.emit("added",this),this.emit("childAdded",t,this,e),t}swapChildren(t,e){if(t===e)return;const i=this.getChildIndex(t),r=this.getChildIndex(e);this.children[i]=e,this.children[r]=t,this.onChildrenChange(i<r?i:r)}getChildIndex(t){const e=this.children.indexOf(t);if(e===-1)throw new Error("The supplied DisplayObject must be a child of the caller");return e}setChildIndex(t,e){if(e<0||e>=this.children.length)throw new Error(`The index ${e} supplied is out of bounds ${this.children.length}`);const i=this.getChildIndex(t);Ce(this.children,i,1),this.children.splice(e,0,t),this.onChildrenChange(e)}getChildAt(t){if(t<0||t>=this.children.length)throw new Error(`getChildAt: Index (${t}) does not exist.`);return this.children[t]}removeChild(...t){if(t.length>1)for(let e=0;e<t.length;e++)this.removeChild(t[e]);else{const e=t[0],i=this.children.indexOf(e);if(i===-1)return null;e.parent=null,e.transform._parentID=-1,Ce(this.children,i,1),this._boundsID++,this.onChildrenChange(i),e.emit("removed",this),this.emit("childRemoved",e,this,i)}return t[0]}removeChildAt(t){const e=this.getChildAt(t);return e.parent=null,e.transform._parentID=-1,Ce(this.children,t,1),this._boundsID++,this.onChildrenChange(t),e.emit("removed",this),this.emit("childRemoved",e,this,t),e}removeChildren(t=0,e=this.children.length){const i=t,r=e,n=r-i;let a;if(n>0&&n<=r){a=this.children.splice(i,n);for(let o=0;o<a.length;++o)a[o].parent=null,a[o].transform&&(a[o].transform._parentID=-1);this._boundsID++,this.onChildrenChange(t);for(let o=0;o<a.length;++o)a[o].emit("removed",this),this.emit("childRemoved",a[o],this,o);return a}else if(n===0&&this.children.length===0)return[];throw new RangeError("removeChildren: numeric values are outside the acceptable range.")}sortChildren(){let t=!1;for(let e=0,i=this.children.length;e<i;++e){const r=this.children[e];r._lastSortedIndex=e,!t&&r.zIndex!==0&&(t=!0)}t&&this.children.length>1&&this.children.sort(Ud),this.sortDirty=!1}updateTransform(){this.sortableChildren&&this.sortDirty&&this.sortChildren(),this._boundsID++,this.transform.updateTransform(this.parent.transform),this.worldAlpha=this.alpha*this.parent.worldAlpha;for(let t=0,e=this.children.length;t<e;++t){const i=this.children[t];i.visible&&i.updateTransform()}}calculateBounds(){this._bounds.clear(),this._calculateBounds();for(let t=0;t<this.children.length;t++){const e=this.children[t];if(!(!e.visible||!e.renderable))if(e.calculateBounds(),e._mask){const i=e._mask.isMaskData?e._mask.maskObject:e._mask;i?(i.calculateBounds(),this._bounds.addBoundsMask(e._bounds,i._bounds)):this._bounds.addBounds(e._bounds)}else e.filterArea?this._bounds.addBoundsArea(e._bounds,e.filterArea):this._bounds.addBounds(e._bounds)}this._bounds.updateID=this._boundsID}getLocalBounds(t,e=!1){const i=super.getLocalBounds(t);if(!e)for(let r=0,n=this.children.length;r<n;++r){const a=this.children[r];a.visible&&a.updateTransform()}return i}_calculateBounds(){}_renderWithCulling(t){const e=t.renderTexture.sourceFrame;if(!(e.width>0&&e.height>0))return;let i,r;this.cullArea?(i=this.cullArea,r=this.worldTransform):this._render!==ea.prototype._render&&(i=this.getBounds(!0));const n=t.projection.transform;if(n&&(r?(r=Ld.copyFrom(r),r.prepend(n)):r=n),i&&e.intersects(i,r))this._render(t);else if(this.cullArea)return;for(let a=0,o=this.children.length;a<o;++a){const h=this.children[a],l=h.cullable;h.cullable=l||!this.cullArea,h.render(t),h.cullable=l}}render(t){var e;if(!(!this.visible||this.worldAlpha<=0||!this.renderable))if(this._mask||(e=this.filters)!=null&&e.length)this.renderAdvanced(t);else if(this.cullable)this._renderWithCulling(t);else{this._render(t);for(let i=0,r=this.children.length;i<r;++i)this.children[i].render(t)}}renderAdvanced(t){var e,i,r;const n=this.filters,a=this._mask;if(n){this._enabledFilters||(this._enabledFilters=[]),this._enabledFilters.length=0;for(let h=0;h<n.length;h++)n[h].enabled&&this._enabledFilters.push(n[h])}const o=n&&((e=this._enabledFilters)==null?void 0:e.length)||a&&(!a.isMaskData||a.enabled&&(a.autoDetect||a.type!==ht.NONE));if(o&&t.batch.flush(),n&&(i=this._enabledFilters)!=null&&i.length&&t.filter.push(this,this._enabledFilters),a&&t.mask.push(this,this._mask),this.cullable)this._renderWithCulling(t);else{this._render(t);for(let h=0,l=this.children.length;h<l;++h)this.children[h].render(t)}o&&t.batch.flush(),a&&t.mask.pop(this),n&&(r=this._enabledFilters)!=null&&r.length&&t.filter.pop()}_render(t){}destroy(t){super.destroy(),this.sortDirty=!1;const e=typeof t=="boolean"?t:t==null?void 0:t.children,i=this.removeChildren(0,this.children.length);if(e)for(let r=0;r<i.length;++r)i[r].destroy(t)}get width(){return this.scale.x*this.getLocalBounds().width}set width(t){const e=this.getLocalBounds().width;e!==0?this.scale.x=t/e:this.scale.x=1,this._width=t}get height(){return this.scale.y*this.getLocalBounds().height}set height(t){const e=this.getLocalBounds().height;e!==0?this.scale.y=t/e:this.scale.y=1,this._height=t}};lh.defaultSortableChildren=!1;let It=lh;It.prototype.containerUpdateTransform=It.prototype.updateTransform,Object.defineProperties(O,{SORTABLE_CHILDREN:{get(){return It.defaultSortableChildren},set(s){It.defaultSortableChildren=s}}});const Ci=new q,kd=new Uint16Array([0,1,2,0,2,3]);class ue extends It{constructor(t){super(),this._anchor=new oe(this._onAnchorUpdate,this,t?t.defaultAnchor.x:0,t?t.defaultAnchor.y:0),this._texture=null,this._width=0,this._height=0,this._tintColor=new Z(16777215),this._tintRGB=null,this.tint=16777215,this.blendMode=H.NORMAL,this._cachedTint=16777215,this.uvs=null,this.texture=t||B.EMPTY,this.vertexData=new Float32Array(8),this.vertexTrimmedData=null,this._transformID=-1,this._textureID=-1,this._transformTrimmedID=-1,this._textureTrimmedID=-1,this.indices=kd,this.pluginName="batch",this.isSprite=!0,this._roundPixels=O.ROUND_PIXELS}_onTextureUpdate(){this._textureID=-1,this._textureTrimmedID=-1,this._cachedTint=16777215,this._width&&(this.scale.x=ne(this.scale.x)*this._width/this._texture.orig.width),this._height&&(this.scale.y=ne(this.scale.y)*this._height/this._texture.orig.height)}_onAnchorUpdate(){this._transformID=-1,this._transformTrimmedID=-1}calculateVertices(){const t=this._texture;if(this._transformID===this.transform._worldID&&this._textureID===t._updateID)return;this._textureID!==t._updateID&&(this.uvs=this._texture._uvs.uvsFloat32),this._transformID=this.transform._worldID,this._textureID=t._updateID;const e=this.transform.worldTransform,i=e.a,r=e.b,n=e.c,a=e.d,o=e.tx,h=e.ty,l=this.vertexData,u=t.trim,c=t.orig,d=this._anchor;let f=0,p=0,m=0,g=0;if(u?(p=u.x-d._x*c.width,f=p+u.width,g=u.y-d._y*c.height,m=g+u.height):(p=-d._x*c.width,f=p+c.width,g=-d._y*c.height,m=g+c.height),l[0]=i*p+n*g+o,l[1]=a*g+r*p+h,l[2]=i*f+n*g+o,l[3]=a*g+r*f+h,l[4]=i*f+n*m+o,l[5]=a*m+r*f+h,l[6]=i*p+n*m+o,l[7]=a*m+r*p+h,this._roundPixels){const y=O.RESOLUTION;for(let b=0;b<l.length;++b)l[b]=Math.round(l[b]*y)/y}}calculateTrimmedVertices(){if(!this.vertexTrimmedData)this.vertexTrimmedData=new Float32Array(8);else if(this._transformTrimmedID===this.transform._worldID&&this._textureTrimmedID===this._texture._updateID)return;this._transformTrimmedID=this.transform._worldID,this._textureTrimmedID=this._texture._updateID;const t=this._texture,e=this.vertexTrimmedData,i=t.orig,r=this._anchor,n=this.transform.worldTransform,a=n.a,o=n.b,h=n.c,l=n.d,u=n.tx,c=n.ty,d=-r._x*i.width,f=d+i.width,p=-r._y*i.height,m=p+i.height;if(e[0]=a*d+h*p+u,e[1]=l*p+o*d+c,e[2]=a*f+h*p+u,e[3]=l*p+o*f+c,e[4]=a*f+h*m+u,e[5]=l*m+o*f+c,e[6]=a*d+h*m+u,e[7]=l*m+o*d+c,this._roundPixels){const g=O.RESOLUTION;for(let y=0;y<e.length;++y)e[y]=Math.round(e[y]*g)/g}}_render(t){this.calculateVertices(),t.batch.setObjectRenderer(t.plugins[this.pluginName]),t.plugins[this.pluginName].render(this)}_calculateBounds(){const t=this._texture.trim,e=this._texture.orig;!t||t.width===e.width&&t.height===e.height?(this.calculateVertices(),this._bounds.addQuad(this.vertexData)):(this.calculateTrimmedVertices(),this._bounds.addQuad(this.vertexTrimmedData))}getLocalBounds(t){return this.children.length===0?(this._localBounds||(this._localBounds=new Ri),this._localBounds.minX=this._texture.orig.width*-this._anchor._x,this._localBounds.minY=this._texture.orig.height*-this._anchor._y,this._localBounds.maxX=this._texture.orig.width*(1-this._anchor._x),this._localBounds.maxY=this._texture.orig.height*(1-this._anchor._y),t||(this._localBoundsRect||(this._localBoundsRect=new j),t=this._localBoundsRect),this._localBounds.getRectangle(t)):super.getLocalBounds.call(this,t)}containsPoint(t){this.worldTransform.applyInverse(t,Ci);const e=this._texture.orig.width,i=this._texture.orig.height,r=-e*this.anchor.x;let n=0;return Ci.x>=r&&Ci.x<r+e&&(n=-i*this.anchor.y,Ci.y>=n&&Ci.y<n+i)}destroy(t){if(super.destroy(t),this._texture.off("update",this._onTextureUpdate,this),this._anchor=null,typeof t=="boolean"?t:t==null?void 0:t.texture){const e=typeof t=="boolean"?t:t==null?void 0:t.baseTexture;this._texture.destroy(!!e)}this._texture=null}static from(t,e){const i=t instanceof B?t:B.from(t,e);return new ue(i)}set roundPixels(t){this._roundPixels!==t&&(this._transformID=-1,this._transformTrimmedID=-1),this._roundPixels=t}get roundPixels(){return this._roundPixels}get width(){return Math.abs(this.scale.x)*this._texture.orig.width}set width(t){const e=ne(this.scale.x)||1;this.scale.x=e*t/this._texture.orig.width,this._width=t}get height(){return Math.abs(this.scale.y)*this._texture.orig.height}set height(t){const e=ne(this.scale.y)||1;this.scale.y=e*t/this._texture.orig.height,this._height=t}get anchor(){return this._anchor}set anchor(t){this._anchor.copyFrom(t)}get tint(){return this._tintColor.value}set tint(t){this._tintColor.setValue(t),this._tintRGB=this._tintColor.toLittleEndianNumber()}get tintValue(){return this._tintColor.toNumber()}get texture(){return this._texture}set texture(t){this._texture!==t&&(this._texture&&this._texture.off("update",this._onTextureUpdate,this),this._texture=t||B.EMPTY,this._cachedTint=16777215,this._textureID=-1,this._textureTrimmedID=-1,t&&(t.baseTexture.valid?this._onTextureUpdate():t.once("update",this._onTextureUpdate,this)))}}const uh=new tt;it.prototype._cacheAsBitmap=!1,it.prototype._cacheData=null,it.prototype._cacheAsBitmapResolution=null,it.prototype._cacheAsBitmapMultisample=null;class Gd{constructor(){this.textureCacheId=null,this.originalRender=null,this.originalRenderCanvas=null,this.originalCalculateBounds=null,this.originalGetLocalBounds=null,this.originalUpdateTransform=null,this.originalDestroy=null,this.originalMask=null,this.originalFilterArea=null,this.originalContainsPoint=null,this.sprite=null}}Object.defineProperties(it.prototype,{cacheAsBitmapResolution:{get(){return this._cacheAsBitmapResolution},set(s){s!==this._cacheAsBitmapResolution&&(this._cacheAsBitmapResolution=s,this.cacheAsBitmap&&(this.cacheAsBitmap=!1,this.cacheAsBitmap=!0))}},cacheAsBitmapMultisample:{get(){return this._cacheAsBitmapMultisample},set(s){s!==this._cacheAsBitmapMultisample&&(this._cacheAsBitmapMultisample=s,this.cacheAsBitmap&&(this.cacheAsBitmap=!1,this.cacheAsBitmap=!0))}},cacheAsBitmap:{get(){return this._cacheAsBitmap},set(s){if(this._cacheAsBitmap===s)return;this._cacheAsBitmap=s;let t;s?(this._cacheData||(this._cacheData=new Gd),t=this._cacheData,t.originalRender=this.render,t.originalRenderCanvas=this.renderCanvas,t.originalUpdateTransform=this.updateTransform,t.originalCalculateBounds=this.calculateBounds,t.originalGetLocalBounds=this.getLocalBounds,t.originalDestroy=this.destroy,t.originalContainsPoint=this.containsPoint,t.originalMask=this._mask,t.originalFilterArea=this.filterArea,this.render=this._renderCached,this.renderCanvas=this._renderCachedCanvas,this.destroy=this._cacheAsBitmapDestroy):(t=this._cacheData,t.sprite&&this._destroyCachedDisplayObject(),this.render=t.originalRender,this.renderCanvas=t.originalRenderCanvas,this.calculateBounds=t.originalCalculateBounds,this.getLocalBounds=t.originalGetLocalBounds,this.destroy=t.originalDestroy,this.updateTransform=t.originalUpdateTransform,this.containsPoint=t.originalContainsPoint,this._mask=t.originalMask,this.filterArea=t.originalFilterArea)}}}),it.prototype._renderCached=function(s){!this.visible||this.worldAlpha<=0||!this.renderable||(this._initCachedDisplayObject(s),this._cacheData.sprite.transform._worldID=this.transform._worldID,this._cacheData.sprite.worldAlpha=this.worldAlpha,this._cacheData.sprite._render(s))},it.prototype._initCachedDisplayObject=function(s){var t,e,i;if((t=this._cacheData)!=null&&t.sprite)return;const r=this.alpha;this.alpha=1,s.batch.flush();const n=this.getLocalBounds(new j,!0);if((e=this.filters)!=null&&e.length){const m=this.filters[0].padding;n.pad(m)}const a=this.cacheAsBitmapResolution||s.resolution;n.ceil(a),n.width=Math.max(n.width,1/a),n.height=Math.max(n.height,1/a);const o=s.renderTexture.current,h=s.renderTexture.sourceFrame.clone(),l=s.renderTexture.destinationFrame.clone(),u=s.projection.transform,c=xe.create({width:n.width,height:n.height,resolution:a,multisample:(i=this.cacheAsBitmapMultisample)!=null?i:s.multisample}),d=`cacheAsBitmap_${ve()}`;this._cacheData.textureCacheId=d,X.addToCache(c.baseTexture,d),B.addToCache(c,d);const f=this.transform.localTransform.copyTo(uh).invert().translate(-n.x,-n.y);this.render=this._cacheData.originalRender,s.render(this,{renderTexture:c,clear:!0,transform:f,skipUpdateTransform:!1}),s.framebuffer.blit(),s.projection.transform=u,s.renderTexture.bind(o,h,l),this.render=this._renderCached,this.updateTransform=this.displayObjectUpdateTransform,this.calculateBounds=this._calculateCachedBounds,this.getLocalBounds=this._getCachedLocalBounds,this._mask=null,this.filterArea=null,this.alpha=r;const p=new ue(c);p.transform.worldTransform=this.transform.worldTransform,p.anchor.x=-(n.x/n.width),p.anchor.y=-(n.y/n.height),p.alpha=r,p._bounds=this._bounds,this._cacheData.sprite=p,this.transform._parentID=-1,this.parent?this.updateTransform():(this.enableTempParent(),this.updateTransform(),this.disableTempParent(null)),this.containsPoint=p.containsPoint.bind(p)},it.prototype._renderCachedCanvas=function(s){!this.visible||this.worldAlpha<=0||!this.renderable||(this._initCachedDisplayObjectCanvas(s),this._cacheData.sprite.worldAlpha=this.worldAlpha,this._cacheData.sprite._renderCanvas(s))},it.prototype._initCachedDisplayObjectCanvas=function(s){var t;if((t=this._cacheData)!=null&&t.sprite)return;const e=this.getLocalBounds(new j,!0),i=this.alpha;this.alpha=1;const r=s.canvasContext.activeContext,n=s._projTransform,a=this.cacheAsBitmapResolution||s.resolution;e.ceil(a),e.width=Math.max(e.width,1/a),e.height=Math.max(e.height,1/a);const o=xe.create({width:e.width,height:e.height,resolution:a}),h=`cacheAsBitmap_${ve()}`;this._cacheData.textureCacheId=h,X.addToCache(o.baseTexture,h),B.addToCache(o,h);const l=uh;this.transform.localTransform.copyTo(l),l.invert(),l.tx-=e.x,l.ty-=e.y,this.renderCanvas=this._cacheData.originalRenderCanvas,s.render(this,{renderTexture:o,clear:!0,transform:l,skipUpdateTransform:!1}),s.canvasContext.activeContext=r,s._projTransform=n,this.renderCanvas=this._renderCachedCanvas,this.updateTransform=this.displayObjectUpdateTransform,this.calculateBounds=this._calculateCachedBounds,this.getLocalBounds=this._getCachedLocalBounds,this._mask=null,this.filterArea=null,this.alpha=i;const u=new ue(o);u.transform.worldTransform=this.transform.worldTransform,u.anchor.x=-(e.x/e.width),u.anchor.y=-(e.y/e.height),u.alpha=i,u._bounds=this._bounds,this._cacheData.sprite=u,this.transform._parentID=-1,this.parent?this.updateTransform():(this.parent=s._tempDisplayObjectParent,this.updateTransform(),this.parent=null),this.containsPoint=u.containsPoint.bind(u)},it.prototype._calculateCachedBounds=function(){this._bounds.clear(),this._cacheData.sprite.transform._worldID=this.transform._worldID,this._cacheData.sprite._calculateBounds(),this._bounds.updateID=this._boundsID},it.prototype._getCachedLocalBounds=function(){return this._cacheData.sprite.getLocalBounds(null)},it.prototype._destroyCachedDisplayObject=function(){this._cacheData.sprite._texture.destroy(!0),this._cacheData.sprite=null,X.removeFromCache(this._cacheData.textureCacheId),B.removeFromCache(this._cacheData.textureCacheId),this._cacheData.textureCacheId=null},it.prototype._cacheAsBitmapDestroy=function(s){this.cacheAsBitmap=!1,this.destroy(s)},it.prototype.name=null,It.prototype.getChildByName=function(s,t){for(let e=0,i=this.children.length;e<i;e++)if(this.children[e].name===s)return this.children[e];if(t)for(let e=0,i=this.children.length;e<i;e++){const r=this.children[e];if(!r.getChildByName)continue;const n=r.getChildByName(s,!0);if(n)return n}return null},it.prototype.getGlobalPosition=function(s=new q,t=!1){return this.parent?this.parent.toGlobal(this.position,s,t):(s.x=this.position.x,s.y=this.position.y),s};var $d=`varying vec2 vTextureCoord;
+`;const sh=Dd,mn=Od;class gn{constructor(t){this.renderer=t}contextChange(t){let e;if(this.renderer.context.webGLVersion===1){const i=t.getParameter(t.FRAMEBUFFER_BINDING);t.bindFramebuffer(t.FRAMEBUFFER,null),e=t.getParameter(t.SAMPLES),t.bindFramebuffer(t.FRAMEBUFFER,i)}else{const i=t.getParameter(t.DRAW_FRAMEBUFFER_BINDING);t.bindFramebuffer(t.DRAW_FRAMEBUFFER,null),e=t.getParameter(t.SAMPLES),t.bindFramebuffer(t.DRAW_FRAMEBUFFER,i)}e>=at.HIGH?this.multisample=at.HIGH:e>=at.MEDIUM?this.multisample=at.MEDIUM:e>=at.LOW?this.multisample=at.LOW:this.multisample=at.NONE}destroy(){}}gn.extension={type:R.RendererSystem,name:"_multisample"},L.add(gn);class Bd{constructor(t){this.buffer=t||null,this.updateID=-1,this.byteLength=-1,this.refCount=0}}class _n{constructor(t){this.renderer=t,this.managedBuffers={},this.boundBufferBases={}}destroy(){this.renderer=null}contextChange(){this.disposeAll(!0),this.gl=this.renderer.gl,this.CONTEXT_UID=this.renderer.CONTEXT_UID}bind(t){const{gl:e,CONTEXT_UID:i}=this,r=t._glBuffers[i]||this.createGLBuffer(t);e.bindBuffer(t.type,r.buffer)}unbind(t){const{gl:e}=this;e.bindBuffer(t,null)}bindBufferBase(t,e){const{gl:i,CONTEXT_UID:r}=this;if(this.boundBufferBases[e]!==t){const n=t._glBuffers[r]||this.createGLBuffer(t);this.boundBufferBases[e]=t,i.bindBufferBase(i.UNIFORM_BUFFER,e,n.buffer)}}bindBufferRange(t,e,i){const{gl:r,CONTEXT_UID:n}=this;i=i||0;const a=t._glBuffers[n]||this.createGLBuffer(t);r.bindBufferRange(r.UNIFORM_BUFFER,e||0,a.buffer,i*256,256)}update(t){const{gl:e,CONTEXT_UID:i}=this,r=t._glBuffers[i]||this.createGLBuffer(t);if(t._updateID!==r.updateID)if(r.updateID=t._updateID,e.bindBuffer(t.type,r.buffer),r.byteLength>=t.data.byteLength)e.bufferSubData(t.type,0,t.data);else{const n=t.static?e.STATIC_DRAW:e.DYNAMIC_DRAW;r.byteLength=t.data.byteLength,e.bufferData(t.type,t.data,n)}}dispose(t,e){if(!this.managedBuffers[t.id])return;delete this.managedBuffers[t.id];const i=t._glBuffers[this.CONTEXT_UID],r=this.gl;t.disposeRunner.remove(this),i&&(e||r.deleteBuffer(i.buffer),delete t._glBuffers[this.CONTEXT_UID])}disposeAll(t){const e=Object.keys(this.managedBuffers);for(let i=0;i<e.length;i++)this.dispose(this.managedBuffers[e[i]],t)}createGLBuffer(t){const{CONTEXT_UID:e,gl:i}=this;return t._glBuffers[e]=new Bd(i.createBuffer()),this.managedBuffers[t.id]=t,t.disposeRunner.add(this),t._glBuffers[e]}}_n.extension={type:R.RendererSystem,name:"buffer"},L.add(_n);class vn{constructor(t){this.renderer=t}render(t,e){const i=this.renderer;let r,n,a,o;if(e&&(r=e.renderTexture,n=e.clear,a=e.transform,o=e.skipUpdateTransform),this.renderingToScreen=!r,i.runners.prerender.emit(),i.emit("prerender"),i.projection.transform=a,!i.context.isLost){if(r||(this.lastObjectRendered=t),!o){const h=t.enableTempParent();t.updateTransform(),t.disableTempParent(h)}i.renderTexture.bind(r),i.batch.currentRenderer.start(),(n!=null?n:i.background.clearBeforeRender)&&i.renderTexture.clear(),t.render(i),i.batch.currentRenderer.flush(),r&&(e.blit&&i.framebuffer.blit(),r.baseTexture.update()),i.runners.postrender.emit(),i.projection.transform=null,i.emit("postrender")}}destroy(){this.renderer=null,this.lastObjectRendered=null}}vn.extension={type:R.RendererSystem,name:"objectRenderer"},L.add(vn);const Cs=class Jn extends Zo{constructor(t){super(),this.type=or.WEBGL,t=Object.assign({},O.RENDER_OPTIONS,t),this.gl=null,this.CONTEXT_UID=0,this.globalUniforms=new Ot({projectionMatrix:new tt},!0);const e={runners:["init","destroy","contextChange","resolutionChange","reset","update","postrender","prerender","resize"],systems:Jn.__systems,priority:["_view","textureGenerator","background","_plugin","startup","context","state","texture","buffer","geometry","framebuffer","transformFeedback","mask","scissor","stencil","projection","textureGC","filter","renderTexture","batch","objectRenderer","_multisample"]};this.setup(e),"useContextAlpha"in t&&(t.premultipliedAlpha=t.useContextAlpha&&t.useContextAlpha!=="notMultiplied",t.backgroundAlpha=t.useContextAlpha===!1?1:t.backgroundAlpha),this._plugin.rendererPlugins=Jn.__plugins,this.options=t,this.startup.run(this.options)}static test(t){return t!=null&&t.forceCanvas?!1:Fa()}render(t,e){this.objectRenderer.render(t,e)}resize(t,e){this._view.resizeView(t,e)}reset(){return this.runners.reset.emit(),this}clear(){this.renderTexture.bind(),this.renderTexture.clear()}destroy(t=!1){this.runners.destroy.items.reverse(),this.emitWithCustomOptions(this.runners.destroy,{_view:t}),super.destroy()}get plugins(){return this._plugin.plugins}get multisample(){return this._multisample.multisample}get width(){return this._view.element.width}get height(){return this._view.element.height}get resolution(){return this._view.resolution}set resolution(t){this._view.resolution=t,this.runners.resolutionChange.emit(t)}get autoDensity(){return this._view.autoDensity}get view(){return this._view.element}get screen(){return this._view.screen}get lastObjectRendered(){return this.objectRenderer.lastObjectRendered}get renderingToScreen(){return this.objectRenderer.renderingToScreen}get rendererLogId(){return`WebGL ${this.context.webGLVersion}`}get clearBeforeRender(){return this.background.clearBeforeRender}get useContextAlpha(){return this.context.useContextAlpha}get preserveDrawingBuffer(){return this.context.preserveDrawingBuffer}get backgroundColor(){return this.background.color}set backgroundColor(t){this.background.color=t}get backgroundAlpha(){return this.background.alpha}set backgroundAlpha(t){this.background.alpha=t}get powerPreference(){return this.context.powerPreference}generateTexture(t,e){return this.textureGenerator.generateTexture(t,e)}};Cs.extension={type:R.Renderer,priority:1},Cs.__plugins={},Cs.__systems={};let Ps=Cs;L.handleByMap(R.RendererPlugin,Ps.__plugins),L.handleByMap(R.RendererSystem,Ps.__systems),L.add(Ps);class yn extends We{constructor(t,e){const{width:i,height:r}=e||{};super(i,r),this.items=[],this.itemDirtyIds=[];for(let n=0;n<t;n++){const a=new X;this.items.push(a),this.itemDirtyIds.push(-2)}this.length=t,this._load=null,this.baseTexture=null}initFromArray(t,e){for(let i=0;i<this.length;i++)t[i]&&(t[i].castToBaseTexture?this.addBaseTextureAt(t[i].castToBaseTexture(),i):t[i]instanceof We?this.addResourceAt(t[i],i):this.addResourceAt(Ur(t[i],e),i))}dispose(){for(let t=0,e=this.length;t<e;t++)this.items[t].destroy();this.items=null,this.itemDirtyIds=null,this._load=null}addResourceAt(t,e){if(!this.items[e])throw new Error(`Index ${e} is out of bounds`);return t.valid&&!this.valid&&this.resize(t.width,t.height),this.items[e].setResource(t),this}bind(t){if(this.baseTexture!==null)throw new Error("Only one base texture per TextureArray is allowed");super.bind(t);for(let e=0;e<this.length;e++)this.items[e].parentTextureArray=t,this.items[e].on("update",t.update,t)}unbind(t){super.unbind(t);for(let e=0;e<this.length;e++)this.items[e].parentTextureArray=null,this.items[e].off("update",t.update,t)}load(){if(this._load)return this._load;const t=this.items.map(e=>e.resource).filter(e=>e).map(e=>e.load());return this._load=Promise.all(t).then(()=>{const{realWidth:e,realHeight:i}=this.items[0];return this.resize(e,i),this.update(),Promise.resolve(this)}),this._load}}class rh extends yn{constructor(t,e){const{width:i,height:r}=e||{};let n,a;Array.isArray(t)?(n=t,a=t.length):a=t,super(a,{width:i,height:r}),n&&this.initFromArray(n,e)}addBaseTextureAt(t,e){if(t.resource)this.addResourceAt(t.resource,e);else throw new Error("ArrayResource does not support RenderTexture");return this}bind(t){super.bind(t),t.target=Ie.TEXTURE_2D_ARRAY}upload(t,e,i){const{length:r,itemDirtyIds:n,items:a}=this,{gl:o}=t;i.dirtyId<0&&o.texImage3D(o.TEXTURE_2D_ARRAY,0,i.internalFormat,this._width,this._height,r,0,e.format,i.type,null);for(let h=0;h<r;h++){const l=a[h];n[h]<l.dirtyId&&(n[h]=l.dirtyId,l.valid&&o.texSubImage3D(o.TEXTURE_2D_ARRAY,0,0,0,h,l.resource.width,l.resource.height,1,e.format,i.type,l.resource.source))}return!0}}class nh extends he{constructor(t){super(t)}static test(t){const{OffscreenCanvas:e}=globalThis;return e&&t instanceof e?!0:globalThis.HTMLCanvasElement&&t instanceof HTMLCanvasElement}}const ah=class Wi extends yn{constructor(t,e){const{width:i,height:r,autoLoad:n,linkBaseTexture:a}=e||{};if(t&&t.length!==Wi.SIDES)throw new Error(`Invalid length. Got ${t.length}, expected 6`);super(6,{width:i,height:r});for(let o=0;o<Wi.SIDES;o++)this.items[o].target=Ie.TEXTURE_CUBE_MAP_POSITIVE_X+o;this.linkBaseTexture=a!==!1,t&&this.initFromArray(t,e),n!==!1&&this.load()}bind(t){super.bind(t),t.target=Ie.TEXTURE_CUBE_MAP}addBaseTextureAt(t,e,i){if(i===void 0&&(i=this.linkBaseTexture),!this.items[e])throw new Error(`Index ${e} is out of bounds`);if(!this.linkBaseTexture||t.parentTextureArray||Object.keys(t._glTextures).length>0)if(t.resource)this.addResourceAt(t.resource,e);else throw new Error("CubeResource does not support copying of renderTexture.");else t.target=Ie.TEXTURE_CUBE_MAP_POSITIVE_X+e,t.parentTextureArray=this.baseTexture,this.items[e]=t;return t.valid&&!this.valid&&this.resize(t.realWidth,t.realHeight),this.items[e]=t,this}upload(t,e,i){const r=this.itemDirtyIds;for(let n=0;n<Wi.SIDES;n++){const a=this.items[n];(r[n]<a.dirtyId||i.dirtyId<e.dirtyId)&&(a.valid&&a.resource?(a.resource.upload(t,a,i),r[n]=a.dirtyId):r[n]<-1&&(t.gl.texImage2D(a.target,0,i.internalFormat,e.realWidth,e.realHeight,0,e.format,i.type,null),r[n]=-1))}return!0}static test(t){return Array.isArray(t)&&t.length===Wi.SIDES}};ah.SIDES=6;let oh=ah;class Le extends he{constructor(t,e){var i,r;e=e||{};let n,a,o;typeof t=="string"?(n=Le.EMPTY,a=t,o=!0):(n=t,a=null,o=!1),super(n),this.url=a,this.crossOrigin=(i=e.crossOrigin)!=null?i:!0,this.alphaMode=typeof e.alphaMode=="number"?e.alphaMode:null,this.ownsImageBitmap=(r=e.ownsImageBitmap)!=null?r:o,this._load=null,e.autoLoad!==!1&&this.load()}load(){return this._load?this._load:(this._load=new Promise(async(t,e)=>{if(this.url===null){t(this);return}try{const i=await O.ADAPTER.fetch(this.url,{mode:this.crossOrigin?"cors":"no-cors"});if(this.destroyed)return;const r=await i.blob();if(this.destroyed)return;const n=await createImageBitmap(r,{premultiplyAlpha:this.alphaMode===null||this.alphaMode===bt.UNPACK?"premultiply":"none"});if(this.destroyed){n.close();return}this.source=n,this.update(),t(this)}catch(i){if(this.destroyed)return;e(i),this.onError.emit(i)}}),this._load)}upload(t,e,i){return this.source instanceof ImageBitmap?(typeof this.alphaMode=="number"&&(e.alphaMode=this.alphaMode),super.upload(t,e,i)):(this.load(),!1)}dispose(){this.ownsImageBitmap&&this.source instanceof ImageBitmap&&this.source.close(),super.dispose(),this._load=null}static test(t){return!!globalThis.createImageBitmap&&typeof ImageBitmap!="undefined"&&(typeof t=="string"||t instanceof ImageBitmap)}static get EMPTY(){var t;return Le._EMPTY=(t=Le._EMPTY)!=null?t:O.ADAPTER.createCanvas(0,0),Le._EMPTY}}const xn=class nr extends he{constructor(t,e){e=e||{},super(O.ADAPTER.createCanvas()),this._width=0,this._height=0,this.svg=t,this.scale=e.scale||1,this._overrideWidth=e.width,this._overrideHeight=e.height,this._resolve=null,this._crossorigin=e.crossorigin,this._load=null,e.autoLoad!==!1&&this.load()}load(){return this._load?this._load:(this._load=new Promise(t=>{if(this._resolve=()=>{this.update(),t(this)},nr.SVG_XML.test(this.svg.trim())){if(!btoa)throw new Error("Your browser doesn't support base64 conversions.");this.svg=`data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(this.svg)))}`}this._loadSvg()}),this._load)}_loadSvg(){const t=new Image;he.crossOrigin(t,this.svg,this._crossorigin),t.src=this.svg,t.onerror=e=>{this._resolve&&(t.onerror=null,this.onError.emit(e))},t.onload=()=>{if(!this._resolve)return;const e=t.width,i=t.height;if(!e||!i)throw new Error("The SVG image must have width and height defined (in pixels), canvas API needs them.");let r=e*this.scale,n=i*this.scale;(this._overrideWidth||this._overrideHeight)&&(r=this._overrideWidth||this._overrideHeight/i*e,n=this._overrideHeight||this._overrideWidth/e*i),r=Math.round(r),n=Math.round(n);const a=this.source;a.width=r,a.height=n,a._pixiId=`canvas_${ve()}`,a.getContext("2d").drawImage(t,0,0,e,i,0,0,r,n),this._resolve(),this._resolve=null}}static getSize(t){const e=nr.SVG_SIZE.exec(t),i={};return e&&(i[e[1]]=Math.round(parseFloat(e[3])),i[e[5]]=Math.round(parseFloat(e[7]))),i}dispose(){super.dispose(),this._resolve=null,this._crossorigin=null}static test(t,e){return e==="svg"||typeof t=="string"&&t.startsWith("data:image/svg+xml")||typeof t=="string"&&nr.SVG_XML.test(t)}};xn.SVG_XML=/^(<\?xml[^?]+\?>)?\s*(<!--[^(-->)]*-->)?\s*\<svg/m,xn.SVG_SIZE=/<svg[^>]*(?:\s(width|height)=('|")(\d*(?:\.\d+)?)(?:px)?('|"))[^>]*(?:\s(width|height)=('|")(\d*(?:\.\d+)?)(?:px)?('|"))[^>]*>/i;let Ms=xn;const bn=class ta extends he{constructor(t,e){if(e=e||{},!(t instanceof HTMLVideoElement)){const i=document.createElement("video");e.autoLoad!==!1&&i.setAttribute("preload","auto"),e.playsinline!==!1&&(i.setAttribute("webkit-playsinline",""),i.setAttribute("playsinline","")),e.muted===!0&&(i.setAttribute("muted",""),i.muted=!0),e.loop===!0&&i.setAttribute("loop",""),e.autoPlay!==!1&&i.setAttribute("autoplay",""),typeof t=="string"&&(t=[t]);const r=t[0].src||t[0];he.crossOrigin(i,r,e.crossorigin);for(let n=0;n<t.length;++n){const a=document.createElement("source");let{src:o,mime:h}=t[n];if(o=o||t[n],o.startsWith("data:"))h=o.slice(5,o.indexOf(";"));else if(!o.startsWith("blob:")){const l=o.split("?").shift().toLowerCase(),u=l.slice(l.lastIndexOf(".")+1);h=h||ta.MIME_TYPES[u]||`video/${u}`}a.src=o,h&&(a.type=h),i.appendChild(a)}t=i}super(t),this.noSubImage=!0,this._autoUpdate=!0,this._isConnectedToTicker=!1,this._updateFPS=e.updateFPS||0,this._msToNextUpdate=0,this.autoPlay=e.autoPlay!==!1,this._videoFrameRequestCallback=this._videoFrameRequestCallback.bind(this),this._videoFrameRequestCallbackHandle=null,this._load=null,this._resolve=null,this._reject=null,this._onCanPlay=this._onCanPlay.bind(this),this._onError=this._onError.bind(this),this._onPlayStart=this._onPlayStart.bind(this),this._onPlayStop=this._onPlayStop.bind(this),this._onSeeked=this._onSeeked.bind(this),e.autoLoad!==!1&&this.load()}update(t=0){if(!this.destroyed){if(this._updateFPS){const e=mt.shared.elapsedMS*this.source.playbackRate;this._msToNextUpdate=Math.floor(this._msToNextUpdate-e)}(!this._updateFPS||this._msToNextUpdate<=0)&&(super.update(),this._msToNextUpdate=this._updateFPS?Math.floor(1e3/this._updateFPS):0)}}_videoFrameRequestCallback(){this.update(),this.destroyed?this._videoFrameRequestCallbackHandle=null:this._videoFrameRequestCallbackHandle=this.source.requestVideoFrameCallback(this._videoFrameRequestCallback)}load(){if(this._load)return this._load;const t=this.source;return(t.readyState===t.HAVE_ENOUGH_DATA||t.readyState===t.HAVE_FUTURE_DATA)&&t.width&&t.height&&(t.complete=!0),t.addEventListener("play",this._onPlayStart),t.addEventListener("pause",this._onPlayStop),t.addEventListener("seeked",this._onSeeked),this._isSourceReady()?this._onCanPlay():(t.addEventListener("canplay",this._onCanPlay),t.addEventListener("canplaythrough",this._onCanPlay),t.addEventListener("error",this._onError,!0)),this._load=new Promise((e,i)=>{this.valid?e(this):(this._resolve=e,this._reject=i,t.load())}),this._load}_onError(t){this.source.removeEventListener("error",this._onError,!0),this.onError.emit(t),this._reject&&(this._reject(t),this._reject=null,this._resolve=null)}_isSourcePlaying(){const t=this.source;return!t.paused&&!t.ended}_isSourceReady(){return this.source.readyState>2}_onPlayStart(){this.valid||this._onCanPlay(),this._configureAutoUpdate()}_onPlayStop(){this._configureAutoUpdate()}_onSeeked(){this._autoUpdate&&!this._isSourcePlaying()&&(this._msToNextUpdate=0,this.update(),this._msToNextUpdate=0)}_onCanPlay(){const t=this.source;t.removeEventListener("canplay",this._onCanPlay),t.removeEventListener("canplaythrough",this._onCanPlay);const e=this.valid;this._msToNextUpdate=0,this.update(),this._msToNextUpdate=0,!e&&this._resolve&&(this._resolve(this),this._resolve=null,this._reject=null),this._isSourcePlaying()?this._onPlayStart():this.autoPlay&&t.play()}dispose(){this._configureAutoUpdate();const t=this.source;t&&(t.removeEventListener("play",this._onPlayStart),t.removeEventListener("pause",this._onPlayStop),t.removeEventListener("seeked",this._onSeeked),t.removeEventListener("canplay",this._onCanPlay),t.removeEventListener("canplaythrough",this._onCanPlay),t.removeEventListener("error",this._onError,!0),t.pause(),t.src="",t.load()),super.dispose()}get autoUpdate(){return this._autoUpdate}set autoUpdate(t){t!==this._autoUpdate&&(this._autoUpdate=t,this._configureAutoUpdate())}get updateFPS(){return this._updateFPS}set updateFPS(t){t!==this._updateFPS&&(this._updateFPS=t,this._configureAutoUpdate())}_configureAutoUpdate(){this._autoUpdate&&this._isSourcePlaying()?!this._updateFPS&&this.source.requestVideoFrameCallback?(this._isConnectedToTicker&&(mt.shared.remove(this.update,this),this._isConnectedToTicker=!1,this._msToNextUpdate=0),this._videoFrameRequestCallbackHandle===null&&(this._videoFrameRequestCallbackHandle=this.source.requestVideoFrameCallback(this._videoFrameRequestCallback))):(this._videoFrameRequestCallbackHandle!==null&&(this.source.cancelVideoFrameCallback(this._videoFrameRequestCallbackHandle),this._videoFrameRequestCallbackHandle=null),this._isConnectedToTicker||(mt.shared.add(this.update,this),this._isConnectedToTicker=!0,this._msToNextUpdate=0)):(this._videoFrameRequestCallbackHandle!==null&&(this.source.cancelVideoFrameCallback(this._videoFrameRequestCallbackHandle),this._videoFrameRequestCallbackHandle=null),this._isConnectedToTicker&&(mt.shared.remove(this.update,this),this._isConnectedToTicker=!1,this._msToNextUpdate=0))}static test(t,e){return globalThis.HTMLVideoElement&&t instanceof HTMLVideoElement||ta.TYPES.includes(e)}};bn.TYPES=["mp4","m4v","webm","ogg","ogv","h264","avi","mov"],bn.MIME_TYPES={ogv:"video/ogg",mov:"video/quicktime",m4v:"video/mp4"};let Tn=bn;us.push(Le,Yr,nh,Tn,Ms,mi,oh,rh);class Fd{constructor(){this._glTransformFeedbacks={},this.buffers=[],this.disposeRunner=new St("disposeTransformFeedback")}bindBuffer(t,e){this.buffers[t]=e}destroy(){this.disposeRunner.emit(this,!1)}}const Nd="7.3.2";class Ri{constructor(){this.minX=1/0,this.minY=1/0,this.maxX=-1/0,this.maxY=-1/0,this.rect=null,this.updateID=-1}isEmpty(){return this.minX>this.maxX||this.minY>this.maxY}clear(){this.minX=1/0,this.minY=1/0,this.maxX=-1/0,this.maxY=-1/0}getRectangle(t){return this.minX>this.maxX||this.minY>this.maxY?j.EMPTY:(t=t||new j(0,0,1,1),t.x=this.minX,t.y=this.minY,t.width=this.maxX-this.minX,t.height=this.maxY-this.minY,t)}addPoint(t){this.minX=Math.min(this.minX,t.x),this.maxX=Math.max(this.maxX,t.x),this.minY=Math.min(this.minY,t.y),this.maxY=Math.max(this.maxY,t.y)}addPointMatrix(t,e){const{a:i,b:r,c:n,d:a,tx:o,ty:h}=t,l=i*e.x+n*e.y+o,u=r*e.x+a*e.y+h;this.minX=Math.min(this.minX,l),this.maxX=Math.max(this.maxX,l),this.minY=Math.min(this.minY,u),this.maxY=Math.max(this.maxY,u)}addQuad(t){let e=this.minX,i=this.minY,r=this.maxX,n=this.maxY,a=t[0],o=t[1];e=a<e?a:e,i=o<i?o:i,r=a>r?a:r,n=o>n?o:n,a=t[2],o=t[3],e=a<e?a:e,i=o<i?o:i,r=a>r?a:r,n=o>n?o:n,a=t[4],o=t[5],e=a<e?a:e,i=o<i?o:i,r=a>r?a:r,n=o>n?o:n,a=t[6],o=t[7],e=a<e?a:e,i=o<i?o:i,r=a>r?a:r,n=o>n?o:n,this.minX=e,this.minY=i,this.maxX=r,this.maxY=n}addFrame(t,e,i,r,n){this.addFrameMatrix(t.worldTransform,e,i,r,n)}addFrameMatrix(t,e,i,r,n){const a=t.a,o=t.b,h=t.c,l=t.d,u=t.tx,c=t.ty;let d=this.minX,f=this.minY,p=this.maxX,m=this.maxY,g=a*e+h*i+u,y=o*e+l*i+c;d=g<d?g:d,f=y<f?y:f,p=g>p?g:p,m=y>m?y:m,g=a*r+h*i+u,y=o*r+l*i+c,d=g<d?g:d,f=y<f?y:f,p=g>p?g:p,m=y>m?y:m,g=a*e+h*n+u,y=o*e+l*n+c,d=g<d?g:d,f=y<f?y:f,p=g>p?g:p,m=y>m?y:m,g=a*r+h*n+u,y=o*r+l*n+c,d=g<d?g:d,f=y<f?y:f,p=g>p?g:p,m=y>m?y:m,this.minX=d,this.minY=f,this.maxX=p,this.maxY=m}addVertexData(t,e,i){let r=this.minX,n=this.minY,a=this.maxX,o=this.maxY;for(let h=e;h<i;h+=2){const l=t[h],u=t[h+1];r=l<r?l:r,n=u<n?u:n,a=l>a?l:a,o=u>o?u:o}this.minX=r,this.minY=n,this.maxX=a,this.maxY=o}addVertices(t,e,i,r){this.addVerticesMatrix(t.worldTransform,e,i,r)}addVerticesMatrix(t,e,i,r,n=0,a=n){const o=t.a,h=t.b,l=t.c,u=t.d,c=t.tx,d=t.ty;let f=this.minX,p=this.minY,m=this.maxX,g=this.maxY;for(let y=i;y<r;y+=2){const b=e[y],v=e[y+1],x=o*b+l*v+c,E=u*v+h*b+d;f=Math.min(f,x-n),m=Math.max(m,x+n),p=Math.min(p,E-a),g=Math.max(g,E+a)}this.minX=f,this.minY=p,this.maxX=m,this.maxY=g}addBounds(t){const e=this.minX,i=this.minY,r=this.maxX,n=this.maxY;this.minX=t.minX<e?t.minX:e,this.minY=t.minY<i?t.minY:i,this.maxX=t.maxX>r?t.maxX:r,this.maxY=t.maxY>n?t.maxY:n}addBoundsMask(t,e){const i=t.minX>e.minX?t.minX:e.minX,r=t.minY>e.minY?t.minY:e.minY,n=t.maxX<e.maxX?t.maxX:e.maxX,a=t.maxY<e.maxY?t.maxY:e.maxY;if(i<=n&&r<=a){const o=this.minX,h=this.minY,l=this.maxX,u=this.maxY;this.minX=i<o?i:o,this.minY=r<h?r:h,this.maxX=n>l?n:l,this.maxY=a>u?a:u}}addBoundsMatrix(t,e){this.addFrameMatrix(e,t.minX,t.minY,t.maxX,t.maxY)}addBoundsArea(t,e){const i=t.minX>e.x?t.minX:e.x,r=t.minY>e.y?t.minY:e.y,n=t.maxX<e.x+e.width?t.maxX:e.x+e.width,a=t.maxY<e.y+e.height?t.maxY:e.y+e.height;if(i<=n&&r<=a){const o=this.minX,h=this.minY,l=this.maxX,u=this.maxY;this.minX=i<o?i:o,this.minY=r<h?r:h,this.maxX=n>l?n:l,this.maxY=a>u?a:u}}pad(t=0,e=t){this.isEmpty()||(this.minX-=t,this.maxX+=t,this.minY-=e,this.maxY+=e)}addFramePad(t,e,i,r,n,a){t-=n,e-=a,i+=n,r+=a,this.minX=this.minX<t?this.minX:t,this.maxX=this.maxX>i?this.maxX:i,this.minY=this.minY<e?this.minY:e,this.maxY=this.maxY>r?this.maxY:r}}class it extends Ve{constructor(){super(),this.tempDisplayObjectParent=null,this.transform=new _s,this.alpha=1,this.visible=!0,this.renderable=!0,this.cullable=!1,this.cullArea=null,this.parent=null,this.worldAlpha=1,this._lastSortedIndex=0,this._zIndex=0,this.filterArea=null,this.filters=null,this._enabledFilters=null,this._bounds=new Ri,this._localBounds=null,this._boundsID=0,this._boundsRect=null,this._localBoundsRect=null,this._mask=null,this._maskRefCount=0,this._destroyed=!1,this.isSprite=!1,this.isMask=!1}static mixin(t){const e=Object.keys(t);for(let i=0;i<e.length;++i){const r=e[i];Object.defineProperty(it.prototype,r,Object.getOwnPropertyDescriptor(t,r))}}get destroyed(){return this._destroyed}_recursivePostUpdateTransform(){this.parent?(this.parent._recursivePostUpdateTransform(),this.transform.updateTransform(this.parent.transform)):this.transform.updateTransform(this._tempDisplayObjectParent.transform)}updateTransform(){this._boundsID++,this.transform.updateTransform(this.parent.transform),this.worldAlpha=this.alpha*this.parent.worldAlpha}getBounds(t,e){return t||(this.parent?(this._recursivePostUpdateTransform(),this.updateTransform()):(this.parent=this._tempDisplayObjectParent,this.updateTransform(),this.parent=null)),this._bounds.updateID!==this._boundsID&&(this.calculateBounds(),this._bounds.updateID=this._boundsID),e||(this._boundsRect||(this._boundsRect=new j),e=this._boundsRect),this._bounds.getRectangle(e)}getLocalBounds(t){var e;t||(this._localBoundsRect||(this._localBoundsRect=new j),t=this._localBoundsRect),this._localBounds||(this._localBounds=new Ri);const i=this.transform,r=this.parent;this.parent=null,this._tempDisplayObjectParent.worldAlpha=(e=r==null?void 0:r.worldAlpha)!=null?e:1,this.transform=this._tempDisplayObjectParent.transform;const n=this._bounds,a=this._boundsID;this._bounds=this._localBounds;const o=this.getBounds(!1,t);return this.parent=r,this.transform=i,this._bounds=n,this._bounds.updateID+=this._boundsID-a,o}toGlobal(t,e,i=!1){return i||(this._recursivePostUpdateTransform(),this.parent?this.displayObjectUpdateTransform():(this.parent=this._tempDisplayObjectParent,this.displayObjectUpdateTransform(),this.parent=null)),this.worldTransform.apply(t,e)}toLocal(t,e,i,r){return e&&(t=e.toGlobal(t,i,r)),r||(this._recursivePostUpdateTransform(),this.parent?this.displayObjectUpdateTransform():(this.parent=this._tempDisplayObjectParent,this.displayObjectUpdateTransform(),this.parent=null)),this.worldTransform.applyInverse(t,i)}setParent(t){if(!t||!t.addChild)throw new Error("setParent: Argument must be a Container");return t.addChild(this),t}removeFromParent(){var t;(t=this.parent)==null||t.removeChild(this)}setTransform(t=0,e=0,i=1,r=1,n=0,a=0,o=0,h=0,l=0){return this.position.x=t,this.position.y=e,this.scale.x=i||1,this.scale.y=r||1,this.rotation=n,this.skew.x=a,this.skew.y=o,this.pivot.x=h,this.pivot.y=l,this}destroy(t){this.removeFromParent(),this._destroyed=!0,this.transform=null,this.parent=null,this._bounds=null,this.mask=null,this.cullArea=null,this.filters=null,this.filterArea=null,this.hitArea=null,this.eventMode="auto",this.interactiveChildren=!1,this.emit("destroyed"),this.removeAllListeners()}get _tempDisplayObjectParent(){return this.tempDisplayObjectParent===null&&(this.tempDisplayObjectParent=new hh),this.tempDisplayObjectParent}enableTempParent(){const t=this.parent;return this.parent=this._tempDisplayObjectParent,t}disableTempParent(t){this.parent=t}get x(){return this.position.x}set x(t){this.transform.position.x=t}get y(){return this.position.y}set y(t){this.transform.position.y=t}get worldTransform(){return this.transform.worldTransform}get localTransform(){return this.transform.localTransform}get position(){return this.transform.position}set position(t){this.transform.position.copyFrom(t)}get scale(){return this.transform.scale}set scale(t){this.transform.scale.copyFrom(t)}get pivot(){return this.transform.pivot}set pivot(t){this.transform.pivot.copyFrom(t)}get skew(){return this.transform.skew}set skew(t){this.transform.skew.copyFrom(t)}get rotation(){return this.transform.rotation}set rotation(t){this.transform.rotation=t}get angle(){return this.transform.rotation*po}set angle(t){this.transform.rotation=t*mo}get zIndex(){return this._zIndex}set zIndex(t){this._zIndex=t,this.parent&&(this.parent.sortDirty=!0)}get worldVisible(){let t=this;do{if(!t.visible)return!1;t=t.parent}while(t);return!0}get mask(){return this._mask}set mask(t){if(this._mask!==t){if(this._mask){const e=this._mask.isMaskData?this._mask.maskObject:this._mask;e&&(e._maskRefCount--,e._maskRefCount===0&&(e.renderable=!0,e.isMask=!1))}if(this._mask=t,this._mask){const e=this._mask.isMaskData?this._mask.maskObject:this._mask;e&&(e._maskRefCount===0&&(e.renderable=!1,e.isMask=!0),e._maskRefCount++)}}}}class hh extends it{constructor(){super(...arguments),this.sortDirty=null}}it.prototype.displayObjectUpdateTransform=it.prototype.updateTransform;const Ld=new tt;function Ud(s,t){return s.zIndex===t.zIndex?s._lastSortedIndex-t._lastSortedIndex:s.zIndex-t.zIndex}const lh=class ea extends it{constructor(){super(),this.children=[],this.sortableChildren=ea.defaultSortableChildren,this.sortDirty=!1}onChildrenChange(t){}addChild(...t){if(t.length>1)for(let e=0;e<t.length;e++)this.addChild(t[e]);else{const e=t[0];e.parent&&e.parent.removeChild(e),e.parent=this,this.sortDirty=!0,e.transform._parentID=-1,this.children.push(e),this._boundsID++,this.onChildrenChange(this.children.length-1),this.emit("childAdded",e,this,this.children.length-1),e.emit("added",this)}return t[0]}addChildAt(t,e){if(e<0||e>this.children.length)throw new Error(`${t}addChildAt: The index ${e} supplied is out of bounds ${this.children.length}`);return t.parent&&t.parent.removeChild(t),t.parent=this,this.sortDirty=!0,t.transform._parentID=-1,this.children.splice(e,0,t),this._boundsID++,this.onChildrenChange(e),t.emit("added",this),this.emit("childAdded",t,this,e),t}swapChildren(t,e){if(t===e)return;const i=this.getChildIndex(t),r=this.getChildIndex(e);this.children[i]=e,this.children[r]=t,this.onChildrenChange(i<r?i:r)}getChildIndex(t){const e=this.children.indexOf(t);if(e===-1)throw new Error("The supplied DisplayObject must be a child of the caller");return e}setChildIndex(t,e){if(e<0||e>=this.children.length)throw new Error(`The index ${e} supplied is out of bounds ${this.children.length}`);const i=this.getChildIndex(t);Ce(this.children,i,1),this.children.splice(e,0,t),this.onChildrenChange(e)}getChildAt(t){if(t<0||t>=this.children.length)throw new Error(`getChildAt: Index (${t}) does not exist.`);return this.children[t]}removeChild(...t){if(t.length>1)for(let e=0;e<t.length;e++)this.removeChild(t[e]);else{const e=t[0],i=this.children.indexOf(e);if(i===-1)return null;e.parent=null,e.transform._parentID=-1,Ce(this.children,i,1),this._boundsID++,this.onChildrenChange(i),e.emit("removed",this),this.emit("childRemoved",e,this,i)}return t[0]}removeChildAt(t){const e=this.getChildAt(t);return e.parent=null,e.transform._parentID=-1,Ce(this.children,t,1),this._boundsID++,this.onChildrenChange(t),e.emit("removed",this),this.emit("childRemoved",e,this,t),e}removeChildren(t=0,e=this.children.length){const i=t,r=e,n=r-i;let a;if(n>0&&n<=r){a=this.children.splice(i,n);for(let o=0;o<a.length;++o)a[o].parent=null,a[o].transform&&(a[o].transform._parentID=-1);this._boundsID++,this.onChildrenChange(t);for(let o=0;o<a.length;++o)a[o].emit("removed",this),this.emit("childRemoved",a[o],this,o);return a}else if(n===0&&this.children.length===0)return[];throw new RangeError("removeChildren: numeric values are outside the acceptable range.")}sortChildren(){let t=!1;for(let e=0,i=this.children.length;e<i;++e){const r=this.children[e];r._lastSortedIndex=e,!t&&r.zIndex!==0&&(t=!0)}t&&this.children.length>1&&this.children.sort(Ud),this.sortDirty=!1}updateTransform(){this.sortableChildren&&this.sortDirty&&this.sortChildren(),this._boundsID++,this.transform.updateTransform(this.parent.transform),this.worldAlpha=this.alpha*this.parent.worldAlpha;for(let t=0,e=this.children.length;t<e;++t){const i=this.children[t];i.visible&&i.updateTransform()}}calculateBounds(){this._bounds.clear(),this._calculateBounds();for(let t=0;t<this.children.length;t++){const e=this.children[t];if(!(!e.visible||!e.renderable))if(e.calculateBounds(),e._mask){const i=e._mask.isMaskData?e._mask.maskObject:e._mask;i?(i.calculateBounds(),this._bounds.addBoundsMask(e._bounds,i._bounds)):this._bounds.addBounds(e._bounds)}else e.filterArea?this._bounds.addBoundsArea(e._bounds,e.filterArea):this._bounds.addBounds(e._bounds)}this._bounds.updateID=this._boundsID}getLocalBounds(t,e=!1){const i=super.getLocalBounds(t);if(!e)for(let r=0,n=this.children.length;r<n;++r){const a=this.children[r];a.visible&&a.updateTransform()}return i}_calculateBounds(){}_renderWithCulling(t){const e=t.renderTexture.sourceFrame;if(!(e.width>0&&e.height>0))return;let i,r;this.cullArea?(i=this.cullArea,r=this.worldTransform):this._render!==ea.prototype._render&&(i=this.getBounds(!0));const n=t.projection.transform;if(n&&(r?(r=Ld.copyFrom(r),r.prepend(n)):r=n),i&&e.intersects(i,r))this._render(t);else if(this.cullArea)return;for(let a=0,o=this.children.length;a<o;++a){const h=this.children[a],l=h.cullable;h.cullable=l||!this.cullArea,h.render(t),h.cullable=l}}render(t){var e;if(!(!this.visible||this.worldAlpha<=0||!this.renderable))if(this._mask||(e=this.filters)!=null&&e.length)this.renderAdvanced(t);else if(this.cullable)this._renderWithCulling(t);else{this._render(t);for(let i=0,r=this.children.length;i<r;++i)this.children[i].render(t)}}renderAdvanced(t){var e,i,r;const n=this.filters,a=this._mask;if(n){this._enabledFilters||(this._enabledFilters=[]),this._enabledFilters.length=0;for(let h=0;h<n.length;h++)n[h].enabled&&this._enabledFilters.push(n[h])}const o=n&&((e=this._enabledFilters)==null?void 0:e.length)||a&&(!a.isMaskData||a.enabled&&(a.autoDetect||a.type!==ht.NONE));if(o&&t.batch.flush(),n&&(i=this._enabledFilters)!=null&&i.length&&t.filter.push(this,this._enabledFilters),a&&t.mask.push(this,this._mask),this.cullable)this._renderWithCulling(t);else{this._render(t);for(let h=0,l=this.children.length;h<l;++h)this.children[h].render(t)}o&&t.batch.flush(),a&&t.mask.pop(this),n&&(r=this._enabledFilters)!=null&&r.length&&t.filter.pop()}_render(t){}destroy(t){super.destroy(),this.sortDirty=!1;const e=typeof t=="boolean"?t:t==null?void 0:t.children,i=this.removeChildren(0,this.children.length);if(e)for(let r=0;r<i.length;++r)i[r].destroy(t)}get width(){return this.scale.x*this.getLocalBounds().width}set width(t){const e=this.getLocalBounds().width;e!==0?this.scale.x=t/e:this.scale.x=1,this._width=t}get height(){return this.scale.y*this.getLocalBounds().height}set height(t){const e=this.getLocalBounds().height;e!==0?this.scale.y=t/e:this.scale.y=1,this._height=t}};lh.defaultSortableChildren=!1;let It=lh;It.prototype.containerUpdateTransform=It.prototype.updateTransform,Object.defineProperties(O,{SORTABLE_CHILDREN:{get(){return It.defaultSortableChildren},set(s){It.defaultSortableChildren=s}}});const Ci=new q,kd=new Uint16Array([0,1,2,0,2,3]);class ue extends It{constructor(t){super(),this._anchor=new oe(this._onAnchorUpdate,this,t?t.defaultAnchor.x:0,t?t.defaultAnchor.y:0),this._texture=null,this._width=0,this._height=0,this._tintColor=new Z(16777215),this._tintRGB=null,this.tint=16777215,this.blendMode=H.NORMAL,this._cachedTint=16777215,this.uvs=null,this.texture=t||B.EMPTY,this.vertexData=new Float32Array(8),this.vertexTrimmedData=null,this._transformID=-1,this._textureID=-1,this._transformTrimmedID=-1,this._textureTrimmedID=-1,this.indices=kd,this.pluginName="batch",this.isSprite=!0,this._roundPixels=O.ROUND_PIXELS}_onTextureUpdate(){this._textureID=-1,this._textureTrimmedID=-1,this._cachedTint=16777215,this._width&&(this.scale.x=ne(this.scale.x)*this._width/this._texture.orig.width),this._height&&(this.scale.y=ne(this.scale.y)*this._height/this._texture.orig.height)}_onAnchorUpdate(){this._transformID=-1,this._transformTrimmedID=-1}calculateVertices(){const t=this._texture;if(this._transformID===this.transform._worldID&&this._textureID===t._updateID)return;this._textureID!==t._updateID&&(this.uvs=this._texture._uvs.uvsFloat32),this._transformID=this.transform._worldID,this._textureID=t._updateID;const e=this.transform.worldTransform,i=e.a,r=e.b,n=e.c,a=e.d,o=e.tx,h=e.ty,l=this.vertexData,u=t.trim,c=t.orig,d=this._anchor;let f=0,p=0,m=0,g=0;if(u?(p=u.x-d._x*c.width,f=p+u.width,g=u.y-d._y*c.height,m=g+u.height):(p=-d._x*c.width,f=p+c.width,g=-d._y*c.height,m=g+c.height),l[0]=i*p+n*g+o,l[1]=a*g+r*p+h,l[2]=i*f+n*g+o,l[3]=a*g+r*f+h,l[4]=i*f+n*m+o,l[5]=a*m+r*f+h,l[6]=i*p+n*m+o,l[7]=a*m+r*p+h,this._roundPixels){const y=O.RESOLUTION;for(let b=0;b<l.length;++b)l[b]=Math.round(l[b]*y)/y}}calculateTrimmedVertices(){if(!this.vertexTrimmedData)this.vertexTrimmedData=new Float32Array(8);else if(this._transformTrimmedID===this.transform._worldID&&this._textureTrimmedID===this._texture._updateID)return;this._transformTrimmedID=this.transform._worldID,this._textureTrimmedID=this._texture._updateID;const t=this._texture,e=this.vertexTrimmedData,i=t.orig,r=this._anchor,n=this.transform.worldTransform,a=n.a,o=n.b,h=n.c,l=n.d,u=n.tx,c=n.ty,d=-r._x*i.width,f=d+i.width,p=-r._y*i.height,m=p+i.height;if(e[0]=a*d+h*p+u,e[1]=l*p+o*d+c,e[2]=a*f+h*p+u,e[3]=l*p+o*f+c,e[4]=a*f+h*m+u,e[5]=l*m+o*f+c,e[6]=a*d+h*m+u,e[7]=l*m+o*d+c,this._roundPixels){const g=O.RESOLUTION;for(let y=0;y<e.length;++y)e[y]=Math.round(e[y]*g)/g}}_render(t){this.calculateVertices(),t.batch.setObjectRenderer(t.plugins[this.pluginName]),t.plugins[this.pluginName].render(this)}_calculateBounds(){const t=this._texture.trim,e=this._texture.orig;!t||t.width===e.width&&t.height===e.height?(this.calculateVertices(),this._bounds.addQuad(this.vertexData)):(this.calculateTrimmedVertices(),this._bounds.addQuad(this.vertexTrimmedData))}getLocalBounds(t){return this.children.length===0?(this._localBounds||(this._localBounds=new Ri),this._localBounds.minX=this._texture.orig.width*-this._anchor._x,this._localBounds.minY=this._texture.orig.height*-this._anchor._y,this._localBounds.maxX=this._texture.orig.width*(1-this._anchor._x),this._localBounds.maxY=this._texture.orig.height*(1-this._anchor._y),t||(this._localBoundsRect||(this._localBoundsRect=new j),t=this._localBoundsRect),this._localBounds.getRectangle(t)):super.getLocalBounds.call(this,t)}containsPoint(t){this.worldTransform.applyInverse(t,Ci);const e=this._texture.orig.width,i=this._texture.orig.height,r=-e*this.anchor.x;let n=0;return Ci.x>=r&&Ci.x<r+e&&(n=-i*this.anchor.y,Ci.y>=n&&Ci.y<n+i)}destroy(t){if(super.destroy(t),this._texture.off("update",this._onTextureUpdate,this),this._anchor=null,typeof t=="boolean"?t:t==null?void 0:t.texture){const e=typeof t=="boolean"?t:t==null?void 0:t.baseTexture;this._texture.destroy(!!e)}this._texture=null}static from(t,e){const i=t instanceof B?t:B.from(t,e);return new ue(i)}set roundPixels(t){this._roundPixels!==t&&(this._transformID=-1,this._transformTrimmedID=-1),this._roundPixels=t}get roundPixels(){return this._roundPixels}get width(){return Math.abs(this.scale.x)*this._texture.orig.width}set width(t){const e=ne(this.scale.x)||1;this.scale.x=e*t/this._texture.orig.width,this._width=t}get height(){return Math.abs(this.scale.y)*this._texture.orig.height}set height(t){const e=ne(this.scale.y)||1;this.scale.y=e*t/this._texture.orig.height,this._height=t}get anchor(){return this._anchor}set anchor(t){this._anchor.copyFrom(t)}get tint(){return this._tintColor.value}set tint(t){this._tintColor.setValue(t),this._tintRGB=this._tintColor.toLittleEndianNumber()}get tintValue(){return this._tintColor.toNumber()}get texture(){return this._texture}set texture(t){this._texture!==t&&(this._texture&&this._texture.off("update",this._onTextureUpdate,this),this._texture=t||B.EMPTY,this._cachedTint=16777215,this._textureID=-1,this._textureTrimmedID=-1,t&&(t.baseTexture.valid?this._onTextureUpdate():t.once("update",this._onTextureUpdate,this)))}}const uh=new tt;it.prototype._cacheAsBitmap=!1,it.prototype._cacheData=null,it.prototype._cacheAsBitmapResolution=null,it.prototype._cacheAsBitmapMultisample=null;class Gd{constructor(){this.textureCacheId=null,this.originalRender=null,this.originalRenderCanvas=null,this.originalCalculateBounds=null,this.originalGetLocalBounds=null,this.originalUpdateTransform=null,this.originalDestroy=null,this.originalMask=null,this.originalFilterArea=null,this.originalContainsPoint=null,this.sprite=null}}Object.defineProperties(it.prototype,{cacheAsBitmapResolution:{get(){return this._cacheAsBitmapResolution},set(s){s!==this._cacheAsBitmapResolution&&(this._cacheAsBitmapResolution=s,this.cacheAsBitmap&&(this.cacheAsBitmap=!1,this.cacheAsBitmap=!0))}},cacheAsBitmapMultisample:{get(){return this._cacheAsBitmapMultisample},set(s){s!==this._cacheAsBitmapMultisample&&(this._cacheAsBitmapMultisample=s,this.cacheAsBitmap&&(this.cacheAsBitmap=!1,this.cacheAsBitmap=!0))}},cacheAsBitmap:{get(){return this._cacheAsBitmap},set(s){if(this._cacheAsBitmap===s)return;this._cacheAsBitmap=s;let t;s?(this._cacheData||(this._cacheData=new Gd),t=this._cacheData,t.originalRender=this.render,t.originalRenderCanvas=this.renderCanvas,t.originalUpdateTransform=this.updateTransform,t.originalCalculateBounds=this.calculateBounds,t.originalGetLocalBounds=this.getLocalBounds,t.originalDestroy=this.destroy,t.originalContainsPoint=this.containsPoint,t.originalMask=this._mask,t.originalFilterArea=this.filterArea,this.render=this._renderCached,this.renderCanvas=this._renderCachedCanvas,this.destroy=this._cacheAsBitmapDestroy):(t=this._cacheData,t.sprite&&this._destroyCachedDisplayObject(),this.render=t.originalRender,this.renderCanvas=t.originalRenderCanvas,this.calculateBounds=t.originalCalculateBounds,this.getLocalBounds=t.originalGetLocalBounds,this.destroy=t.originalDestroy,this.updateTransform=t.originalUpdateTransform,this.containsPoint=t.originalContainsPoint,this._mask=t.originalMask,this.filterArea=t.originalFilterArea)}}}),it.prototype._renderCached=function(s){!this.visible||this.worldAlpha<=0||!this.renderable||(this._initCachedDisplayObject(s),this._cacheData.sprite.transform._worldID=this.transform._worldID,this._cacheData.sprite.worldAlpha=this.worldAlpha,this._cacheData.sprite._render(s))},it.prototype._initCachedDisplayObject=function(s){var t,e,i;if((t=this._cacheData)!=null&&t.sprite)return;const r=this.alpha;this.alpha=1,s.batch.flush();const n=this.getLocalBounds(new j,!0);if((e=this.filters)!=null&&e.length){const m=this.filters[0].padding;n.pad(m)}const a=this.cacheAsBitmapResolution||s.resolution;n.ceil(a),n.width=Math.max(n.width,1/a),n.height=Math.max(n.height,1/a);const o=s.renderTexture.current,h=s.renderTexture.sourceFrame.clone(),l=s.renderTexture.destinationFrame.clone(),u=s.projection.transform,c=xe.create({width:n.width,height:n.height,resolution:a,multisample:(i=this.cacheAsBitmapMultisample)!=null?i:s.multisample}),d=`cacheAsBitmap_${ve()}`;this._cacheData.textureCacheId=d,X.addToCache(c.baseTexture,d),B.addToCache(c,d);const f=this.transform.localTransform.copyTo(uh).invert().translate(-n.x,-n.y);this.render=this._cacheData.originalRender,s.render(this,{renderTexture:c,clear:!0,transform:f,skipUpdateTransform:!1}),s.framebuffer.blit(),s.projection.transform=u,s.renderTexture.bind(o,h,l),this.render=this._renderCached,this.updateTransform=this.displayObjectUpdateTransform,this.calculateBounds=this._calculateCachedBounds,this.getLocalBounds=this._getCachedLocalBounds,this._mask=null,this.filterArea=null,this.alpha=r;const p=new ue(c);p.transform.worldTransform=this.transform.worldTransform,p.anchor.x=-(n.x/n.width),p.anchor.y=-(n.y/n.height),p.alpha=r,p._bounds=this._bounds,this._cacheData.sprite=p,this.transform._parentID=-1,this.parent?this.updateTransform():(this.enableTempParent(),this.updateTransform(),this.disableTempParent(null)),this.containsPoint=p.containsPoint.bind(p)},it.prototype._renderCachedCanvas=function(s){!this.visible||this.worldAlpha<=0||!this.renderable||(this._initCachedDisplayObjectCanvas(s),this._cacheData.sprite.worldAlpha=this.worldAlpha,this._cacheData.sprite._renderCanvas(s))},it.prototype._initCachedDisplayObjectCanvas=function(s){var t;if((t=this._cacheData)!=null&&t.sprite)return;const e=this.getLocalBounds(new j,!0),i=this.alpha;this.alpha=1;const r=s.canvasContext.activeContext,n=s._projTransform,a=this.cacheAsBitmapResolution||s.resolution;e.ceil(a),e.width=Math.max(e.width,1/a),e.height=Math.max(e.height,1/a);const o=xe.create({width:e.width,height:e.height,resolution:a}),h=`cacheAsBitmap_${ve()}`;this._cacheData.textureCacheId=h,X.addToCache(o.baseTexture,h),B.addToCache(o,h);const l=uh;this.transform.localTransform.copyTo(l),l.invert(),l.tx-=e.x,l.ty-=e.y,this.renderCanvas=this._cacheData.originalRenderCanvas,s.render(this,{renderTexture:o,clear:!0,transform:l,skipUpdateTransform:!1}),s.canvasContext.activeContext=r,s._projTransform=n,this.renderCanvas=this._renderCachedCanvas,this.updateTransform=this.displayObjectUpdateTransform,this.calculateBounds=this._calculateCachedBounds,this.getLocalBounds=this._getCachedLocalBounds,this._mask=null,this.filterArea=null,this.alpha=i;const u=new ue(o);u.transform.worldTransform=this.transform.worldTransform,u.anchor.x=-(e.x/e.width),u.anchor.y=-(e.y/e.height),u.alpha=i,u._bounds=this._bounds,this._cacheData.sprite=u,this.transform._parentID=-1,this.parent?this.updateTransform():(this.parent=s._tempDisplayObjectParent,this.updateTransform(),this.parent=null),this.containsPoint=u.containsPoint.bind(u)},it.prototype._calculateCachedBounds=function(){this._bounds.clear(),this._cacheData.sprite.transform._worldID=this.transform._worldID,this._cacheData.sprite._calculateBounds(),this._bounds.updateID=this._boundsID},it.prototype._getCachedLocalBounds=function(){return this._cacheData.sprite.getLocalBounds(null)},it.prototype._destroyCachedDisplayObject=function(){this._cacheData.sprite._texture.destroy(!0),this._cacheData.sprite=null,X.removeFromCache(this._cacheData.textureCacheId),B.removeFromCache(this._cacheData.textureCacheId),this._cacheData.textureCacheId=null},it.prototype._cacheAsBitmapDestroy=function(s){this.cacheAsBitmap=!1,this.destroy(s)},it.prototype.name=null,It.prototype.getChildByName=function(s,t){for(let e=0,i=this.children.length;e<i;e++)if(this.children[e].name===s)return this.children[e];if(t)for(let e=0,i=this.children.length;e<i;e++){const r=this.children[e];if(!r.getChildByName)continue;const n=r.getChildByName(s,!0);if(n)return n}return null},it.prototype.getGlobalPosition=function(s=new q,t=!1){return this.parent?this.parent.toGlobal(this.position,s,t):(s.x=this.position.x,s.y=this.position.y),s};var $d=`varying vec2 vTextureCoord;
 
 uniform sampler2D uSampler;
 uniform float uAlpha;
@@ -8701,7 +8702,8 @@ void main(){
     armor: { name: "Portaplacas (nivel IV)", short: "Placas", w: 3, h: 3, kind: "armor", slot: "armor", kg: 7.2, desc: "Placas cer\xE1micas en pecho y espalda: paran fusil. El abdomen y las extremidades quedan al aire." },
     pack_assault: { name: "Mochila de asalto", short: "Mochila", w: 3, h: 3, kind: "pack", slot: "pack", grid: [5, 4], kg: 1.2 },
     pack_med: { name: "Mochila m\xE9dica", short: "M\xE9dica", w: 3, h: 3, kind: "pack", slot: "pack", grid: [6, 5], kg: 1.6 },
-    pack_mg: { name: "Mochila de munici\xF3n", short: "Munici\xF3n", w: 3, h: 3, kind: "pack", slot: "pack", grid: [5, 5], kg: 1.5 }
+    pack_mg: { name: "Mochila de munici\xF3n", short: "Munici\xF3n", w: 3, h: 3, kind: "pack", slot: "pack", grid: [5, 5], kg: 1.5 },
+    pack_ammo: { name: "Mochila de municionero", short: "Munic.", w: 3, h: 4, kind: "pack", slot: "pack", grid: [7, 6], kg: 1.9 }
   };
   var BOXN = { "556": 60, "762n": 40, "762s": 60, "545": 60, "762r": 40, "9": 50, "12g": 25 };
   for (const a in AMMO) {
@@ -8823,9 +8825,19 @@ void main(){
     }
     // cartuchos sueltos de un calibre (cajas), con preferencia de tipo
     shells(cal, pref) {
+      const am2 = (it) => it.ammo || it.def.ammo;
       let best = null;
-      for (const it of this.all()) if (it.def.kind === "ammo" && it.def.cal === cal && it.count > 0 && (!best || (it.ammo === pref) > (best.ammo === pref))) best = it;
+      for (const it of this.all()) if (it.def.kind === "ammo" && it.def.cal === cal && it.count > 0 && (!best || (am2(it) === pref) > (am2(best) === pref))) best = it;
       return best;
+    }
+    // tipos de munición que llevas para un arma (cargadores de su tipo o cartuchos de su calibre)
+    ammoTypes(w) {
+      const out = [];
+      for (const it of this.all()) {
+        const t = w.tube ? it.def.kind === "ammo" && it.def.cal === "12g" && it.count > 0 ? it.ammo || it.def.ammo : null : it.def.magType === w.magType && it.count > 0 ? it.ammo : null;
+        if (t && !out.includes(t)) out.push(t);
+      }
+      return out;
     }
     shellCount(cal) {
       let n = 0;
@@ -8908,6 +8920,13 @@ void main(){
       stats: { fuego: 3, movilidad: 3, alcance: 5, apoyo: 2 },
       gear: { primary: "w_mk14", pack: "pack_assault", rig: [["mag_m14", 4], ["mag_m14", 2, "m993"]], pockets: [["bandage", 1], ["tourniquet", 1], ["frag", 1], ["mag_glock", 1]], packItems: [["mag_m14", 2], ["ammo_m993", 1], ["ifak", 1], ["bandage", 1], ["painkiller", 1], ["mag_glock", 1]] }
     },
+    ammo: {
+      name: "Municionero",
+      tag: "MUN",
+      desc: "Lleva munici\xF3n para todo el equipo: cargadores de fusil, cintas, cartuchos y 40 mm. Se la pasa a quien va corto (K al lado de un compa\xF1ero).",
+      stats: { fuego: 3, movilidad: 2, alcance: 3, apoyo: 5 },
+      gear: { primary: "w_m4", pack: "pack_ammo", rig: [["mag_stanag", 4], ["frag", 1]], pockets: [["bandage", 1], ["tourniquet", 1], ["mag_glock", 1]], packItems: [["mag_stanag", 6], ["box_m249", 1], ["mag_m14", 3], ["ammo_buck", 2], ["ammo_slug", 1], ["gl40", 4], ["mag_glock", 2], ["ifak", 1]] }
+    },
     assault: {
       name: "Asalto",
       tag: "ASL",
@@ -8916,11 +8935,87 @@ void main(){
       gear: { primary: "w_m1014", pack: "pack_assault", rig: [["ammo_buck", 2], ["ammo_slug", 1], ["frag", 2]], pockets: [["bandage", 1], ["tourniquet", 1], ["frag", 1], ["mag_glock", 1]], packItems: [["ammo_buck", 2], ["ammo_slug", 1], ["ifak", 1], ["bandage", 2], ["mag_glock", 2], ["ammo_jhp9", 1], ["frag", 1]] }
     }
   };
-  var ROLE_ORDER = ["rifle", "mg", "gren", "medic", "dmr", "assault"];
+  var ROLE_ORDER = ["rifle", "mg", "gren", "medic", "dmr", "assault", "ammo"];
+  var gunOf = (a) => a.primary || a.guns && a.guns[0];
+  function spareAmmo(a) {
+    const g = gunOf(a);
+    if (!g || !a.inv) return 99;
+    const w = g.w;
+    if (w.tube) return Math.floor(a.inv.shellCount("12g") / 8);
+    return a.inv.mags(w.magType).length;
+  }
+  function lowAmmo(a) {
+    return a.alive && spareAmmo(a) <= 1;
+  }
+  function suppliesFor(giver, recv) {
+    const g = gunOf(recv);
+    if (!g || !giver.inv) return [];
+    const w = g.w, out = [];
+    for (const it of giver.inv.all()) {
+      if (w.tube ? it.def.kind === "ammo" && it.def.cal === "12g" : it.def.magType === w.magType && it.count > 0) out.push(it);
+    }
+    if (g.gl) {
+      for (const it of giver.inv.all()) if (it.def.magType === "40mm") out.push(it);
+    }
+    return out;
+  }
+  function canSupply(giver, recv) {
+    return giver !== recv && giver.role === "ammo" && recv.inv && suppliesFor(giver, recv).length > 0;
+  }
+  function supply(giver, recv) {
+    let n = 0, nm = 0, ng = 0;
+    for (const it of suppliesFor(giver, recv)) {
+      const gl = it.def.magType === "40mm";
+      if (gl ? ng >= 2 : nm >= 3) continue;
+      const par = it.parent;
+      if (!par) continue;
+      par.remove(it);
+      if (!recv.inv.add(it)) {
+        giver.inv.add(it);
+        break;
+      }
+      n++;
+      if (gl) ng++;
+      else nm++;
+    }
+    if (n) {
+      giver.syncMags?.();
+      recv.syncMags?.();
+    }
+    return n;
+  }
   function squadRoles(playerRole) {
     return ["mg", "medic", "gren", "rifle", "assault", "dmr"].filter((r) => r !== playerRole).slice(0, 3);
   }
-  function buildLoadout(role) {
+  function ammoChoices(role) {
+    const it = mkItem(ROLES[role].gear.primary), w = it.gun?.w;
+    if (!w) return [];
+    const cal = w.tube ? "12g" : CAL[w.magType];
+    if (!cal) return [];
+    return Object.values(AMMO).filter((A) => A.cal === cal && ITEMS["ammo_" + A.id]).map((A) => A.id);
+  }
+  function buildLoadout(role, ammo) {
+    const inv = buildLoadout0(role);
+    if (ammo && ammo !== "mix") setLoadAmmo(inv, ammo);
+    return inv;
+  }
+  function setLoadAmmo(inv, ammo) {
+    const P = inv.slots.primary, w = P?.gun?.w, A = AMMO[ammo];
+    if (!w || !A) return;
+    const cal = w.tube ? "12g" : CAL[w.magType];
+    if (A.cal !== cal) return;
+    for (const it of inv.all()) {
+      if (w.tube) {
+        if (it.def.kind === "ammo" && it.def.cal === "12g" && it.def.ammo !== ammo) {
+          const par = it.parent, x = it.x, y = it.y, rot = it.rot, n = mkItem("ammo_" + ammo);
+          par.remove(it);
+          if (!(par.fits(n, x, y, rot) && par.place(n, x, y, rot))) par.add(n) || inv.add(n);
+        }
+      } else if (it.def.kind === "mag" && it.def.magType === w.magType) it.ammo = ammo;
+    }
+    P.gun.ammo = ammo;
+  }
+  function buildLoadout0(role) {
     const R2 = ROLES[role].gear, inv = new Inventory();
     inv.slots.primary = mkItem(R2.primary);
     inv.slots.sidearm = mkItem("w_g19");
@@ -10680,15 +10775,16 @@ void main(){
         if (gun.tubeLoad) {
           if (t >= 1) {
             gun.reload = -1;
-            const box2 = this.inv && this.inv.shells("12g", gun.ammo);
+            const box2 = this.inv && this.inv.shells("12g", gun.prefAmmo || gun.ammo);
             if (box2) {
               const first = gun.mag + gun.chamber === 0;
               this.inv.consume(box2, 1);
+              const bt = box2.ammo || box2.def.ammo;
               if (first || gun.chamber === 0) {
                 gun.chamber = 1;
-                gun.ammo = box2.ammo;
+                gun.ammo = bt;
               } else gun.mag++;
-              if (first) gun.ammo = box2.ammo;
+              if (first) gun.ammo = bt;
               A?.foley("g19_in", this.x, this.y, 0.9);
               if (gun.empty) A?.foley("m4_bolt", this.x, this.y, 0.8);
             }
@@ -10702,7 +10798,7 @@ void main(){
         } else if (t >= 1) {
           gun.reload = -1;
           if (this.inv && !gun.w.mounted) {
-            const it = this.inv.bestMag(gun.w.magType, gun.ammo);
+            const it = this.inv.bestMag(gun.w.magType, gun.prefAmmo || gun.ammo);
             if (it) {
               const parent = it.parent, px = it.x, py = it.y, pr = it.rot;
               parent.remove(it);
@@ -11259,6 +11355,29 @@ void main(){
     }
     toggle(d, by, kick = false) {
       if (d.busy) return;
+      if (!d.open && d.locked) {
+        if (by && by.team === 1 && !kick) d.locked = false;
+        else if (!kick) {
+          if (by && by.startAct && !by.busy) by.startAct("door", 0.3);
+          this.g.audio?.foley("dryfire", d.cx, d.cy, 0.9);
+          this.g.noise(d.cx, d.cy, 6, "door", by);
+          if (by && by.isPlayer) this.g.hud?.toast("Cerrada con llave \xB7 mant\xE9n F para darle una patada");
+          return;
+        } else {
+          d.lockHP = (d.lockHP ?? (d.mat === SM.DOOR_METAL ? 3 : 2)) - 1;
+          if (d.lockHP > 0) {
+            if (by && by.startAct && !by.busy) by.startAct("kick", 0.5);
+            this.g.audio?.foley("kick", d.cx, d.cy, 1);
+            this.g.noise(d.cx, d.cy, 28, "door", by);
+            if (by && by.isPlayer) {
+              this.g.renderer.cam.shake = 0.1;
+              this.g.hud?.toast("La puerta aguanta");
+            }
+            return;
+          }
+          d.locked = false;
+        }
+      }
       const open = !d.open;
       let sw = d.swing;
       if (open && d.kind !== "shutter" && by) {
@@ -11271,6 +11390,7 @@ void main(){
     }
     // estado aplicado (local o recibido por red): giro, sonido y ruido para la IA
     setState(d, open, sw, kick, by) {
+      if (open) d.locked = false;
       if (d.open === open) return;
       d.open = open;
       d.target = open ? 1 : 0;
@@ -11428,6 +11548,11 @@ void main(){
       if (inp2.locked) {
         mx = my = 0;
       }
+      this.treated = g.actors.some((o) => o !== a && o.alive && o.act && o.act.type === "aid" && o.act.target === a);
+      if (this.treated) {
+        mx = my = 0;
+        a.sprint = false;
+      }
       a.ads = inp2.mouseR && !bandaging && gun.reload < 0.95;
       const walk = inp2.held("AltLeft") || inp2.held("AltRight");
       a.walk = walk && ml > 0;
@@ -11521,6 +11646,33 @@ void main(){
       if (inp2.pressed("Digit3")) {
         if (a.primary && a.primary.gl) a.toggleGL();
         else g.hud?.toast("Tu arma no lleva lanzagranadas");
+      }
+      if (inp2.pressed("KeyJ") && a.inv && !a.mount && !a.gun.w.launcher) {
+        const G2 = a.gun, L = a.inv.ammoTypes(G2.w);
+        const cur = G2.prefAmmo || G2.ammo;
+        if (L.length < 2) g.hud?.toast(L.length ? "Solo llevas " + (AMMO[L[0]]?.name || L[0]) : "No llevas munici\xF3n de recambio para esta arma");
+        else {
+          const nx = L[(L.indexOf(cur) + 1) % L.length];
+          G2.prefAmmo = nx;
+          g.audio?.foley("switch", a.x, a.y, 0.4);
+          g.hud?.toast((G2.w.tube ? "Pr\xF3ximos cartuchos: " : "Pr\xF3xima recarga: ") + (AMMO[nx]?.name || nx));
+        }
+      }
+      if (inp2.pressed("KeyK") && a.role === "ammo" && !a.busy && !a.mount) {
+        const T3 = this.supplyTarget();
+        if (!T3) g.hud?.toast("Nadie a tu lado necesita munici\xF3n que lleves");
+        else {
+          const nm = g.hud?.mateName(T3.o) || "compa\xF1ero";
+          a.act = { type: "aid", supply: true, t: 0, dur: 1.6, target: T3.o, done: () => {
+            if (!T3.o.alive || !a.alive) return;
+            const n = supply(a, T3.o);
+            g.audio?.foley("m4_in", a.x, a.y, 0.6);
+            g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? "cargadores o cajas" : "cargador o caja"} a ${nm}` : `A ${nm} no le cabe nada m\xE1s`);
+            const m = g.squad.find((q) => q.a === T3.o);
+            if (n && m) g.later(0.4, () => m.a.alive && m.callout("\xA1Gracias, munici\xF3n!"));
+          } };
+          g.audio?.foley("gear", a.x, a.y, 0.6);
+        }
       }
       if (inp2.pressed("KeyV")) {
         const P = a.primary;
@@ -11671,6 +11823,20 @@ void main(){
     // altura y distancia de tiro: en vista cenital la altura no se apunta con el ratón. Si hay alguien a la vista en la
     // línea de tiro se le dispara a la altura del pecho; si no, el tiro sale casi horizontal (a la altura del pecho de
     // quien pueda haber detrás), de modo que cualquier bala que cruce a una persona puede herirla
+    // compañero a menos de 2,4 m al que se le puede pasar munición (antes el que va corto)
+    supplyTarget() {
+      const a = this.a, g = this.g;
+      let best = null;
+      for (const m of g.mates || g.squad) {
+        const o = m.a;
+        if (!o.alive || o.remote || !canSupply(a, o)) continue;
+        const d = Math.hypot(o.x - a.x, o.y - a.y);
+        if (d > 2.4) continue;
+        const sc = d - (lowAmmo(o) ? 10 : 0);
+        if (!best || sc < best.sc) best = { o, sc, low: lowAmmo(o) };
+      }
+      return best;
+    }
     closeTarget() {
       const a = this.a, g = this.g;
       let best = null;
@@ -11734,6 +11900,48 @@ void main(){
   // js/sim/ai.js
   var CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
   var FAIR_MAX = 72;
+  function clearRoute(g, x, y, fx, fy) {
+    const W = g.world, i0 = W.idx(x, y);
+    if (i0 < 0) return null;
+    const bid = W.bid[i0];
+    if (!bid || !W.bld[bid]) return null;
+    const B = W.bld[bid];
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const r of B.rects) {
+      x0 = Math.min(x0, r[0]);
+      y0 = Math.min(y0, r[1]);
+      x1 = Math.max(x1, r[2]);
+      y1 = Math.max(y1, r[3]);
+    }
+    const cells = /* @__PURE__ */ new Map();
+    for (let yy = y0 + 0.125; yy < y1; yy += 0.25) for (let xx = x0 + 0.125; xx < x1; xx += 0.25) {
+      const i = W.idx(xx, yy);
+      if (i < 0 || W.bid[i] !== bid || !(W.hi[i] > W.lo[i])) continue;
+      const n = W.navCell(xx, yy);
+      if (!W.nav[n]) continue;
+      const k = Math.floor(xx / 2.5) + "," + Math.floor(yy / 2.5), c = (Math.floor(xx / 2.5) + 0.5) * 2.5, cy = (Math.floor(yy / 2.5) + 0.5) * 2.5, d = Math.hypot(xx - c, yy - cy), o = cells.get(k);
+      if (!o || d < o.d) cells.set(k, { x: xx, y: yy, d });
+    }
+    let pts = [...cells.values()];
+    if (!pts.length) return null;
+    const out = [];
+    let px = fx, py = fy;
+    while (pts.length) {
+      let bi = 0, bd = 1e9;
+      pts.forEach((p2, i) => {
+        const d = Math.hypot(p2.x - px, p2.y - py);
+        if (d < bd) {
+          bd = d;
+          bi = i;
+        }
+      });
+      const p = pts.splice(bi, 1)[0];
+      out.push([p.x, p.y]);
+      px = p.x;
+      py = p.y;
+    }
+    return { bid, pts: out };
+  }
   var DIFF = {
     recluta: { react: 1.6, shooters: 2, team: 3, pause: 2, hear: 16, qrf: 1, qrfGap: 120, aim: 1.7, supp: 1.4 },
     veterano: { react: 1.35, shooters: 3, team: 5, pause: 1.6, hear: 24, qrf: 2, qrfGap: 70, aim: 1.4, supp: 1.25 },
@@ -12637,14 +12845,14 @@ void main(){
       return true;
     }
     // ------------------------------------------------ acción
-    goto(x, y) {
+    goto(x, y, maxExp = 14e3) {
       if (pathBudget <= 0) {
         this.path = null;
         this.thinkT = 0.05;
         return false;
       }
       pathBudget--;
-      const p = this.g.world.findPath(this.a.x, this.a.y, x, y, 14e3);
+      const p = this.g.world.findPath(this.a.x, this.a.y, x, y, maxExp);
       this.path = p && p.length ? p : null;
       this.pi = 0;
       this.stuckT = 0;
@@ -12671,8 +12879,8 @@ void main(){
       sp *= a.health.legFactor();
       const door = g.doors.nearest(a.x + dx / (d || 1) * 0.6, a.y + dy / (d || 1) * 0.6, 0.9);
       if (door && !door.open && !door.busy) {
-        g.doors.toggle(door, a, st === "combat" || st === "reposition");
-        this.waitT = 0.35;
+        g.doors.toggle(door, a, st === "combat" || st === "reposition" || door.locked && a.team === 0);
+        this.waitT = door.locked ? 0.7 : 0.35;
       }
       if (this.waitT > 0 && (st === "combat" || st === "reposition" || st === "investigate" || st === "search" || st === "reinforce" || st === "assist" || this.friendly)) {
         this.waitT -= dt;
@@ -13014,6 +13222,15 @@ void main(){
         this.path = null;
         return;
       }
+      if (type === "clear") {
+        const R2 = clearRoute(this.g, x, y, P.x, P.y);
+        if (!R2) return;
+        this.order = { type: "clear", pts: R2.pts, i: 0, t0: this.g.time + this.idx * 1.1, pt: this.g.time };
+        this.path = null;
+        this.repathT = 0;
+        this.leaderA = by || this.leaderA;
+        return;
+      }
       this.order = { type: type === "regroup" ? "follow" : type, fast: type === "regroup" };
       this.path = null;
       this.repathT = 0;
@@ -13077,6 +13294,64 @@ void main(){
       return m ? m.name : "un compa\xF1ero";
     }
     // médico: va hasta el herido y le aplica lo que necesite, por orden de urgencia
+    // municionero: busca a quien va corto de munición (compañeros y jugadores de esta máquina) y se la lleva
+    supplyThink(t) {
+      const a = this.a, g = this.g;
+      if (!this.supT || !this.supT.alive || !lowAmmo(this.supT) || !canSupply(a, this.supT)) {
+        this.supT = null;
+        if (t - (this.supScanT || -9) > 1.5) {
+          this.supScanT = t;
+          let best = null, bd = 30;
+          for (const o of [...g.humans || [g.player.a], ...g.squad.map((m) => m.a)]) {
+            if (!o || o === a || o.remote || !o.alive || !lowAmmo(o) || !canSupply(a, o)) continue;
+            const d2 = dist(a.x, a.y, o.x, o.y);
+            if (d2 < bd) {
+              bd = d2;
+              best = o;
+            }
+          }
+          if (best) {
+            this.supT = best;
+            this.callout(best === g.player.a ? "Voy, te llevo munici\xF3n." : `Le llevo munici\xF3n a ${this.nameOf(best)}.`);
+          }
+        }
+      }
+      const M = this.supT;
+      if (!M) return false;
+      const d = dist(a.x, a.y, M.x, M.y);
+      if (d > 1.4) {
+        this.state = "reposition";
+        this.status = "Munici\xF3n a " + this.nameOf(M);
+        if (!this.path || this.repathT <= t) {
+          this.goto(M.x, M.y);
+          this.repathT = t + 1;
+        }
+        return true;
+      }
+      if (M.human && M.speed > 0.6) {
+        this.status = "Qu\xE9date quieto";
+        this.path = null;
+        if (t - this.lastCall > 6) {
+          this.lastCall = t;
+          this.callout("Quieto, que te paso munici\xF3n.");
+        }
+        return true;
+      }
+      if (a.busy) return true;
+      this.path = null;
+      this.status = "Pasando munici\xF3n";
+      a.aim = Math.atan2(M.y - a.y, M.x - a.x);
+      a.act = { type: "aid", supply: true, t: 0, dur: 1.6, target: M, done: () => {
+        if (!M.alive || !a.alive) return;
+        const n = supply(a, M);
+        if (n) {
+          this.callout(M === g.player.a ? "Toma, munici\xF3n." : `${this.nameOf(M)}, munici\xF3n.`);
+          if (M === g.player.a) g.hud?.toast(`${this.name} te ha pasado ${n} ${n > 1 ? "cargadores o cajas" : "cargador o caja"}`);
+        }
+        this.supT = null;
+      } };
+      return true;
+    }
     medicThink(t) {
       const a = this.a, P = this.L;
       if (!this.medTarget || !this.medTarget.alive || !treatPlan(this.medTarget.health, a.inv)) {
@@ -13160,6 +13435,7 @@ void main(){
         }
       }
       if (this.role === "medic" && !this.visible && t - this.engageT > 1.5 && this.order.type !== "suppress" && this.medicThink(t)) return;
+      if (this.a.role === "ammo" && !this.visible && t - this.engageT > 1.5 && this.order.type !== "suppress" && this.order.type !== "clear" && this.supplyThink(t)) return;
       if (this.roe === "free" && this.know && t - this.know.t < 8) {
         const since = t - this.lastSeen;
         if (Math.random() < 0.05 && this.wantGrenade(this.know, since)) {
@@ -13232,7 +13508,7 @@ void main(){
           this.state = O.type === "move" ? "reposition" : "follow";
           this.status = "Movi\xE9ndose";
           if (!this.path || this.repathT <= t) {
-            this.goto(O.x, O.y);
+            this.goto(O.x, O.y, 6e4);
             this.repathT = t + 2.5;
           }
         } else {
@@ -13247,6 +13523,36 @@ void main(){
         this.state = "combat";
         this.status = "Suprimiendo";
         this.path = null;
+      } else if (O.type === "clear") {
+        if (t < O.t0) {
+          this.path = null;
+          this.state = engaged ? "combat" : "hold";
+          this.status = "En fila";
+        } else if (O.i >= O.pts.length) {
+          this.order = { type: "hold", x: a.x, y: a.y, dir: a.aim };
+          this.status = "Edificio despejado";
+          if (!this.g.squad.some((m) => m !== this && m.a.alive && m.order.type === "clear")) {
+            if (!this.g._clearSaid || t - this.g._clearSaid > 4) {
+              this.g._clearSaid = t;
+              this.callout("\xA1Edificio despejado!");
+            }
+          }
+        } else {
+          const [px, py] = O.pts[O.i], d = dist(a.x, a.y, px, py);
+          if (d > 6) O.pt = Math.max(O.pt, t - 3);
+          if (d < 1.1 || t - O.pt > 7) {
+            O.i++;
+            O.pt = t;
+            this.path = null;
+          } else {
+            this.state = engaged ? "combat" : "reposition";
+            this.status = engaged ? "En contacto" : "Limpiando " + (O.i + 1) + "/" + O.pts.length;
+            if (!this.path || this.repathT <= t) {
+              this.goto(px, py, 6e4);
+              this.repathT = t + 1.5;
+            }
+          }
+        }
       }
       if (this.roe === "hold" && this.status === "En contacto") this.status = "Alto el fuego";
       if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) {
@@ -13340,6 +13646,9 @@ void main(){
         if (P.crouch && dS < 9) sp = Math.min(sp, 2.7);
         if (dS > 9) sp = Math.max(sp, 4.4);
         sp = Math.min(sp, 5.1);
+      } else if (O.type === "clear" && st === "reposition") {
+        const W = this.g.world, i = W.idx(a.x, a.y);
+        sp = i >= 0 && W.bid[i] ? 1.9 : 3.6;
       } else sp = st === "reposition" ? O.fast || dist(a.x, a.y, P.x, P.y) > 9 ? 4.4 : 3.2 : st === "combat" ? 1.3 : st === "wounded" ? 0.35 : P.crouch ? 1.4 : 2.5;
       let face = this.followPath(dt, sp);
       const tgt = this.tgt, vis = this.visible && tgt && tgt.alive;
@@ -16422,7 +16731,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       part(x, { r: [64, 40, 28, 12, 2], c: "#4a5038" });
     }],
     pack: [[-10, -14, 182, 182], (x, d) => {
-      const base = d.id === "pack_med" ? "#5d634a" : d.id === "pack_mg" ? "#5a5240" : "#7a6c4e";
+      const base = d.id === "pack_med" ? "#5d634a" : d.id === "pack_mg" || d.id === "pack_ammo" ? "#5a5240" : "#7a6c4e";
       part(x, { r: [58, -8, 56, 20, 8], c: "#2a2a24" });
       part(x, { r: [6, 4, 160, 162, 22], c: base, hl: 0.25, sh: 0.5 });
       part(x, { r: [26, 70, 120, 84, 14], c: base, hl: 0.3, sh: 0.45 });
@@ -16438,7 +16747,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         x.fillRect(82, 22, 8, 32);
         x.fillRect(70, 34, 32, 8);
       }
-      if (d.id === "pack_mg") {
+      if (d.id === "pack_mg" || d.id === "pack_ammo") {
         part(x, { r: [60, 22, 52, 30, 4], c: "#4a4434" });
         x.fillStyle = "rgba(230,220,180,0.6)";
         x.font = "11px monospace";
@@ -17113,7 +17422,12 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         if (H.painkT > 0) tags.push(`<span class="tag">Analg\xE9sico ${Math.ceil(H.painkT)} s</span>`);
         if (H.tq.size) tags.push('<span class="tag">Torniquete</span>');
         if (a.supp > 0.35) tags.push('<span class="tag warn">Bajo fuego</span>');
-        if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === "aid" ? "Atendiendo a " + this.mateName(a.act.target) : "Trat\xE1ndote"}</span>`);
+        if (a.act?.supply) tags.push(`<span class="tag">Pasando munici\xF3n a ${this.mateName(a.act.target)}</span>`);
+        else if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === "aid" ? "Atendiendo a " + this.mateName(a.act.target) : "Trat\xE1ndote"}</span>`);
+        if (pc.treated) {
+          const who = g.actors.find((o) => o.act && o.act.type === "aid" && o.act.target === a);
+          tags.push(`<span class="tag warn">${who && who.act.supply ? "Te pasan munici\xF3n" : "Te est\xE1n curando"} \xB7 quieto</span>`);
+        }
         if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? "Recarga en vac\xEDo" : "Recarga t\xE1ctica"}</span>`);
         $2("tags").innerHTML = tags.join("");
         {
@@ -17125,10 +17439,10 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         $2("rnd").textContent = left;
         const cnt = gun.mag + gun.chamber;
         $2("rnd").className = "rnd" + (cnt === 0 ? " out" : cnt <= Math.ceil(gun.w.mag * 0.2) ? " low" : "");
-        $2("mags").innerHTML = gun.mags.slice(0, 12).map((m) => `<span><u style="height:${m / gun.w.mag * 100}%"></u></span>`).join("") + (gun.mags.length > 12 ? `<em>+${gun.mags.length - 12}</em>` : "");
+        $2("mags").innerHTML = gun.w.tube ? `<em>+${gun.mags[0] || 0} cartuchos</em>` : gun.mags.slice(0, 12).map((m) => `<span><u style="height:${Math.min(100, m / gun.w.mag * 100)}%"></u></span>`).join("") + (gun.mags.length > 12 ? `<em>+${gun.mags.length - 12}</em>` : "");
         {
           const gl = !a.glMode && a.primary && a.primary.gl;
-          $2("wCal").textContent = gun.w.cal + (gun.ammo && AMMO[gun.ammo] ? " \xB7 " + AMMO[gun.ammo].name : "") + (gl ? ` \xB7 M203 ${gl.mag + gl.chamber ? "cargado" : "vac\xEDo"} +${gl.mags.length}` : a.glMode ? " \xB7 V vuelve al fusil" : "") + (gun.w.tube ? ` \xB7 ${gun.mags[0] || 0} sueltos` : "");
+          $2("wCal").textContent = (gun.ammo && AMMO[gun.ammo] ? AMMO[gun.ammo].name.startsWith(gun.w.cal) ? AMMO[gun.ammo].name : gun.w.cal + " \xB7 " + AMMO[gun.ammo].name : gun.w.cal) + (gun.prefAmmo && gun.prefAmmo !== gun.ammo && AMMO[gun.prefAmmo] ? " \u2192 " + AMMO[gun.prefAmmo].short : "") + (gl ? ` \xB7 M203 ${gl.mag + gl.chamber ? "cargado" : "vac\xEDo"} +${gl.mags.length}` : a.glMode ? " \xB7 V vuelve al fusil" : "") + (gun.w.tube ? ` \xB7 ${gun.mags[0] || 0} sueltos` : "");
         }
         {
           const h = gun.heat || 0;
@@ -17203,12 +17517,14 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         }
         const d = pc.door;
         let pr = [], alert = false;
-        if (d && a.alive) pr = d.kind === "shutter" ? [["F", d.open ? "Bajar persiana" : "Subir persiana"]] : d.open ? [["F", "Cerrar"]] : d.kind === "door" ? [["F", "Abrir"], ["mant\xE9n F", "Patada"]] : [["F", "Abrir"]];
+        if (d && a.alive && d.locked && !d.open) pr = [["mant\xE9n F", "Patada"], ["", "Cerrada con llave"]];
+        else if (d && a.alive) pr = d.kind === "shutter" ? [["F", d.open ? "Bajar persiana" : "Subir persiana"]] : d.open ? [["F", "Cerrar"]] : d.kind === "door" ? [["F", "Abrir"], ["mant\xE9n F", "Patada"]] : [["F", "Abrir"]];
         if (a.mount) pr = [["Clic", "Disparar"], ["R", "Cambiar cinta"], ["F", "Dejar el arma"]];
         else if (pc.emp && a.alive) pr = [["F", "Usar " + (pc.emp.kind === "dshk" ? "DShK 12,7" : "PKM en tr\xEDpode")]];
         if (!pr.length && a.alive && !a.mount) {
-          const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null;
-          if (pat && pat !== a) pr = [["H", `Atender a ${this.mateName(pat)}${pat.downed ? " \xB7 ca\xEDdo" : pat.health.bleeds.some((q) => q.heavy) ? " \xB7 sangra mucho" : pat.health.bleeds.length ? " \xB7 sangra" : ""}`]];
+          const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null, sup = a.role === "ammo" && !a.busy ? pc.supplyTarget() : null;
+          if (sup && sup.low) pr = [["K", `Dar munici\xF3n a ${this.mateName(sup.o)} \xB7 va corto`]];
+          else if (pat && pat !== a) pr = [["H", `Atender a ${this.mateName(pat)}${pat.downed ? " \xB7 ca\xEDdo" : pat.health.bleeds.some((q) => q.heavy) ? " \xB7 sangra mucho" : pat.health.bleeds.length ? " \xB7 sangra" : ""}`]];
           else {
             const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.lootPileAt && g.lootPileAt(a.x, a.y);
             if (dead) pr = [["Tab", "Registrar el cuerpo"]];
@@ -18643,6 +18959,24 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       }
       const R2 = ROLES[this.o.role];
       $4("mRoleInfo").innerHTML = `<h4>${R2.name}</h4><p>${R2.desc}</p>` + Object.entries(R2.stats).map(([n, v]) => `<div class="st"><span>${STAT_NAME(n)}</span><i>${"<u></u>".repeat(v)}${"<s></s>".repeat(5 - v)}</i></div>`).join("");
+      const ch = ammoChoices(this.o.role);
+      this.o.ammo = this.o.ammo || {};
+      const cur = this.o.ammo[this.o.role] || "mix";
+      if (ch.length > 1) {
+        const box2 = document.createElement("div");
+        box2.className = "mAmmo";
+        box2.innerHTML = "<span>Munici\xF3n principal</span>" + ["mix", ...ch].map((k) => `<button type="button" data-a="${k}" class="${k === cur ? "on" : ""}" title="${k === "mix" ? "La que lleva el rol: sobre todo est\xE1ndar, con algo de perforante o posta y bala" : AMMO[k].d}">${k === "mix" ? "Mezcla del rol" : AMMO[k].name}</button>`).join("") + `<p>${cur === "mix" ? "Llevas la mezcla habitual del rol. En partida, J cambia el tipo que entra en la pr\xF3xima recarga." : AMMO[cur].d}</p>`;
+        box2.onclick = (e) => {
+          const k = e.target.dataset?.a;
+          if (!k) return;
+          this.o.ammo[this.o.role] = k;
+          store.set("ammo", this.o.ammo);
+          this.roles();
+          this.summary();
+          this.onRole && this.onRole(this.o.role);
+        };
+        $4("mRoleInfo").appendChild(box2);
+      }
       this.loadout();
     }
     gunName(k) {
@@ -18654,7 +18988,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
     // vista previa del equipo del rol elegido, en sus rejillas reales
     loadout() {
-      const inv = buildLoadout(this.o.role), C3 = 26, host = $4("mLoad");
+      const inv = buildLoadout(this.o.role, (this.o.ammo || {})[this.o.role]), C3 = 26, host = $4("mLoad");
       host.innerHTML = "";
       const grid = (title, g) => {
         const w = document.createElement("div");
@@ -19708,7 +20042,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         await T3.host();
         this.state = "host";
         this.me = 0;
-        this.players = [{ idx: 0, name: this.name, role: this.opts.role, L: null }];
+        this.players = [{ idx: 0, name: this.name, role: this.opts.role, ammo: this.myAmmo(), L: null }];
         T3.on.msg = (L, m) => this.hostMsg(L, m);
         T3.on.drop = (L) => {
           this.players = this.players.filter((p) => p.L !== L);
@@ -19738,7 +20072,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         let idx = 1;
         while (this.players.some((p) => p.idx === idx)) idx++;
         L.idx = idx;
-        this.players.push({ idx, name: String(m.name || "Operador").slice(0, 14), role: ROLES[m.role] ? m.role : "rifle", L });
+        this.players.push({ idx, name: String(m.name || "Operador").slice(0, 14), role: ROLES[m.role] ? m.role : "rifle", ammo: typeof m.ammo === "string" ? m.ammo.slice(0, 8) : "mix", L });
         this.sendLobby();
         return;
       }
@@ -19746,6 +20080,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         const p = this.players.find((q) => q.L === L);
         if (p && ROLES[m.role]) {
           p.role = m.role;
+          p.ammo = typeof m.ammo === "string" ? m.ammo.slice(0, 8) : "mix";
           this.sendLobby();
         }
         return;
@@ -19762,6 +20097,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       if (this.state !== "host") return;
       this.players[0].name = this.name;
       this.players[0].role = this.opts.role;
+      this.players[0].ammo = this.myAmmo();
       const list = this.players.map((p) => ({ idx: p.idx, name: p.name, role: p.role }));
       for (const p of this.players) if (p.L) p.L.send({ t: "lobby", players: list, you: p.idx, time: this.opts.time, map: this.opts.map, seed: this.opts.seed });
       this.render();
@@ -19787,7 +20123,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
             this.msg("Se cerr\xF3 la conexi\xF3n con el anfitri\xF3n.", true);
           }
         };
-        L.send({ t: "hello", p: PROTO, name: this.name, role: this.opts.role });
+        L.send({ t: "hello", p: PROTO, name: this.name, role: this.opts.role, ammo: this.myAmmo() });
         this.msg(ownServer() ? "Conectado a tu servidor. Esperando al anfitri\xF3n\u2026" : L.relay ? `Conectado por el servidor de retransmisi\xF3n ${L.via} (algo m\xE1s de retardo). Esperando al anfitri\xF3n\u2026` : "Conectado directamente. Esperando al anfitri\xF3n\u2026");
       } catch (e) {
         console.warn(e);
@@ -19818,8 +20154,11 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       }
     }
     // cambios hechos en el menú mientras se está en la sala
+    myAmmo() {
+      return (this.opts.ammo || {})[this.opts.role] || "mix";
+    }
     roleChanged() {
-      if (this.state === "client") this.T.list()[0]?.send({ t: "role", role: this.opts.role });
+      if (this.state === "client") this.T.list()[0]?.send({ t: "role", role: this.opts.role, ammo: this.myAmmo() });
       if (this.state === "host") this.sendLobby();
       this.render();
     }
@@ -19835,7 +20174,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         p.idx = k;
         if (p.L) p.L.idx = k;
       });
-      const roster = ps.map((p) => ({ name: p.name, role: p.role })), squad = this.opts.squad;
+      const roster = ps.map((p) => ({ name: p.name, role: p.role, ammo: p.ammo || "mix" })), squad = this.opts.squad;
       this.state = "started";
       this.T.started = true;
       this.T.peer?.disconnect();
@@ -20603,7 +20942,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   };
   var DT = 1 / 60;
   var rnd2 = (a, b) => a + Math.random() * (b - a);
-  var GAME_KEYS = /* @__PURE__ */ new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyE", "KeyF", "KeyH", "KeyV", "KeyC", "KeyM", "KeyZ", "KeyX", "KeyG", "KeyQ", "KeyB", "KeyT", "KeyN", "KeyL", "Digit4", "Digit5", "Digit6", "Digit7", "Digit1", "Digit2", "Digit3", "KeyY", "KeyI", "ShiftLeft", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "Space", "Tab"]);
+  var GAME_KEYS = /* @__PURE__ */ new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyE", "KeyF", "KeyH", "KeyV", "KeyC", "KeyM", "KeyZ", "KeyX", "KeyG", "KeyQ", "KeyB", "KeyT", "KeyN", "KeyL", "Digit4", "Digit5", "Digit6", "Digit7", "Digit1", "Digit2", "Digit3", "KeyY", "KeyI", "KeyJ", "KeyK", "KeyU", "ShiftLeft", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "Space", "Tab"]);
   var inp = { keys: /* @__PURE__ */ new Set(), press: /* @__PURE__ */ new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) {
     return this.keys.has(k);
   }, pressed(k) {
@@ -20747,6 +21086,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     if (game.running && !inp.locked && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75);
   }, { passive: true });
   var opts = { diff: store.get("diff", "veterano"), time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), role: store.get("role", "rifle"), squad: store.get("squad", null) };
+  opts.ammo = store.get("ammo", {});
+  if (!opts.ammo || typeof opts.ammo !== "object") opts.ammo = {};
   if (!ROLES[opts.role]) opts.role = "rifle";
   if (!Array.isArray(opts.squad) || opts.squad.length !== 3 || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
   function seg2(id, key, cb) {
@@ -20994,6 +21335,11 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     const D2 = mapK === "proc" ? buildProcedural(W, seed) : buildDistrict(W);
     D2.name = D2.name || "Sector Bravo";
     game.D = D2;
+    for (const d of D2.doors) {
+      if (d.kind !== "door" || d.startOpen) continue;
+      const h = Math.imul(seed + 7 ^ Math.imul(d.id + 1, 2654435761), 1597334677) >>> 0;
+      if (h % 100 < 16) d.locked = true;
+    }
     W.computeBlock();
     W.computeDust(fbm);
     W.pack();
@@ -21026,7 +21372,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     })();
     game.ballistics = new Ballistics(game);
     game.explosives = new Explosives(game);
-    const st = D2.start, roster = cfg ? cfg.roster : [{ name: "T\xFA", role: opts.role }], me = cfg ? cfg.me : 0;
+    const st = D2.start, roster = cfg ? cfg.roster : [{ name: "T\xFA", role: opts.role, ammo: opts.ammo[opts.role] }], me = cfg ? cfg.me : 0;
     const snap = (x0, y0) => {
       const n = W.nearestNav(x0, y0, 8);
       return n >= 0 ? [(n % W.nw + 0.5) * 0.25, ((n / W.nw | 0) + 0.5) * 0.25] : [x0, y0];
@@ -21040,7 +21386,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     game.humans = [];
     roster.forEach((p, k) => {
       const [x, y] = spot(k), a = new Actor(game, { team: 0, player: k === me, x, y, dir: st.dir, guns: ["m4", "g19"], kit: "operator", role: p.role, armor: { plate: 3, helmet: 1 } });
-      a.setInventory(buildLoadout(p.role));
+      a.setInventory(buildLoadout(p.role, p.ammo));
       a.human = true;
       a.owner = k;
       a.remote = k !== me;
@@ -21695,6 +22041,14 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     else if (inp.pressed("KeyN")) order = ["suppress", "\xA1Fuego de supresi\xF3n!"];
     else if (inp.pressed("KeyB")) order = ["regroup", "\xA1Reagrupando contigo!"];
     else if (inp.pressed("KeyT")) order = ["roe", ""];
+    else if (inp.pressed("KeyU")) {
+      const R0 = clearRoute(game, inp.wx, inp.wy, P.x, P.y);
+      if (!R0) {
+        H.toast("Apunta a un edificio para que el equipo lo limpie");
+        return;
+      }
+      order = ["clear", "Limpiando el edificio."];
+    }
     if (!order) return;
     H.showOrders();
     if (game.time < (game.orderCD || 0)) {
@@ -21711,16 +22065,16 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       wx = game.mark.x;
       wy = game.mark.y;
     }
-    const ordSit = type === "roe" ? sq[0].roe === "free" ? "order_roe_hold" : "order_roe_free" : "order_" + type;
+    const ordSit = type === "clear" ? "order_move" : type === "roe" ? sq[0].roe === "free" ? "order_roe_hold" : "order_roe_free" : "order_" + type;
     game.audio?.speak("varan", ordSit, P.x, P.y, 0, { headset: true, gain: 0.8 });
-    if (type === "move" || type === "suppress") H.orderMark(wx, wy, type);
+    if (type === "move" || type === "suppress" || type === "clear") H.orderMark(wx, wy, type);
     if (game.net && !game.net.isHost) {
       game.net.toHost({ t: "order", type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P.id });
       return;
     }
     issueOrder(type, wx, wy, P);
   }
-  var ORDER_ACK = { follow: "\xA1Recibido, te seguimos!", hold: "Mantenemos posici\xF3n.", move: "Moviendo a la posici\xF3n.", suppress: "\xA1Fuego de supresi\xF3n!", regroup: "\xA1Reagrupando contigo!" };
+  var ORDER_ACK = { clear: "Entramos a limpiarlo.", follow: "\xA1Recibido, te seguimos!", hold: "Mantenemos posici\xF3n.", move: "Moviendo a la posici\xF3n.", suppress: "\xA1Fuego de supresi\xF3n!", regroup: "\xA1Reagrupando contigo!" };
   function issueOrder(type, wx, wy, by) {
     const sq = game.squad.filter((m) => m.a.alive);
     if (!sq.length) return;
@@ -21730,7 +22084,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     };
     for (const m of sq) m.command(type, wx, wy, by);
     if (type === "roe") say(sq[0].roe === "free" ? "Fuego libre." : "Alto el fuego, solo si nos disparan.", sq[0].roe === "free" ? "roe_free" : "roe_hold");
-    else say(ORDER_ACK[type] || "", "ack_" + type);
+    else say(ORDER_ACK[type] || "", type === "clear" ? "ack_move" : "ack_" + type);
   }
   function step2(dt) {
     game.time += dt;

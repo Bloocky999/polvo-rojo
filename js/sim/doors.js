@@ -28,7 +28,16 @@ export class Doors {
     return best;
   }
   toggle(d, by, kick = false) {
-    if (d.busy) return; const open = !d.open; let sw = d.swing;
+    if (d.busy) return;
+    // cerrada con llave: la milicia la abre (tiene las llaves); el resto solo puede tirarla abajo a patadas
+    if (!d.open && d.locked) {
+      if (by && by.team === 1 && !kick) d.locked = false;
+      else if (!kick) { if (by && by.startAct && !by.busy) by.startAct('door', 0.3); this.g.audio?.foley('dryfire', d.cx, d.cy, 0.9); this.g.noise(d.cx, d.cy, 6, 'door', by); if (by && by.isPlayer) this.g.hud?.toast('Cerrada con llave · mantén F para darle una patada'); return; }
+      else { d.lockHP = (d.lockHP ?? (d.mat === SM.DOOR_METAL ? 3 : 2)) - 1;
+        if (d.lockHP > 0) { if (by && by.startAct && !by.busy) by.startAct('kick', 0.5); this.g.audio?.foley('kick', d.cx, d.cy, 1); this.g.noise(d.cx, d.cy, 28, 'door', by); if (by && by.isPlayer) { this.g.renderer.cam.shake = 0.1; this.g.hud?.toast('La puerta aguanta'); } return; }
+        d.locked = false; }
+    }
+    const open = !d.open; let sw = d.swing;
     if (open && d.kind !== 'shutter' && by) { // abrir hacia el lado contrario a quien empuja
       const nx = d.o === 'h' ? 0 : 1, ny = d.o === 'h' ? 1 : 0, side = (by.x - d.cx) * nx + (by.y - d.cy) * ny;
       sw = side > 0 ? -1 : 1;
@@ -39,6 +48,7 @@ export class Doors {
   }
   // estado aplicado (local o recibido por red): giro, sonido y ruido para la IA
   setState(d, open, sw, kick, by) {
+    if (open) d.locked = false;
     if (d.open === open) return; d.open = open; d.target = open ? 1 : 0; d.kick = !!kick && open; if (sw !== undefined) d.swing = sw;
     const A = this.g.audio, k = d.kind === 'shutter' ? 'shutter' : d.kind === 'gate' ? 'gate' : d.mat === SM.DOOR_METAL ? 'mdoor' : 'door';
     A?.foley(kick ? 'kick' : d.open ? k + '_open' : k + '_close', d.cx, d.cy, 1);

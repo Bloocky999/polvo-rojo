@@ -15,6 +15,7 @@
 //
 // FriendlyAI (equipo Halcón) hereda la percepción y obedece las órdenes del jugador.
 import { clamp, angDiff, rnd, R as RG, dist } from '../core/util.js';
+import { lowAmmo, canSupply, supply } from './items.js';
 
 const CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
 // Dificultad (presión de la milicia):
@@ -26,6 +27,18 @@ const CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
 //    mínima entre ellas · puntería: multiplica el error de puntería
 // distancia máxima a la que la milicia dispara a un jugador: lo que alcanza a ver apuntando con la vista más abierta
 const FAIR_MAX = 72;
+// ruta para limpiar un edificio: puntos transitables bajo su techo, uno cada ~2,5 m, en el orden en que se recorren
+// desde quien da la orden (siempre al más cercano de los que faltan). null si en el punto no hay edificio.
+export function clearRoute(g, x, y, fx, fy) {
+  const W = g.world, i0 = W.idx(x, y); if (i0 < 0) return null; const bid = W.bid[i0]; if (!bid || !W.bld[bid]) return null;
+  const B = W.bld[bid]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const r of B.rects) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }
+  const cells = new Map();
+  for (let yy = y0 + 0.125; yy < y1; yy += 0.25) for (let xx = x0 + 0.125; xx < x1; xx += 0.25) { const i = W.idx(xx, yy); if (i < 0 || W.bid[i] !== bid || !(W.hi[i] > W.lo[i])) continue; const n = W.navCell(xx, yy); if (!W.nav[n]) continue;
+    const k = Math.floor(xx / 2.5) + ',' + Math.floor(yy / 2.5), c = (Math.floor(xx / 2.5) + 0.5) * 2.5, cy = (Math.floor(yy / 2.5) + 0.5) * 2.5, d = Math.hypot(xx - c, yy - cy), o = cells.get(k); if (!o || d < o.d) cells.set(k, { x: xx, y: yy, d }); }
+  let pts = [...cells.values()]; if (!pts.length) return null; const out = []; let px = fx, py = fy;
+  while (pts.length) { let bi = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - px, p.y - py); if (d < bd) { bd = d; bi = i; } }); const p = pts.splice(bi, 1)[0]; out.push([p.x, p.y]); px = p.x; py = p.y; }
+  return { bid, pts: out };
+}
 export const DIFF = {
   recluta: { react: 1.6, shooters: 2, team: 3, pause: 2.0, hear: 16, qrf: 1, qrfGap: 120, aim: 1.7, supp: 1.4 },
   veterano: { react: 1.35, shooters: 3, team: 5, pause: 1.6, hear: 24, qrf: 2, qrfGap: 70, aim: 1.4, supp: 1.25 },
@@ -418,9 +431,9 @@ export class AI {
     S.set(this, t); TS.set(this, t); return true;
   }
   // ------------------------------------------------ acción
-  goto(x, y) {
+  goto(x, y, maxExp = 14000) {
     if (pathBudget <= 0) { this.path = null; this.thinkT = 0.05; return false; }
-    pathBudget--; const p = this.g.world.findPath(this.a.x, this.a.y, x, y, 14000);
+    pathBudget--; const p = this.g.world.findPath(this.a.x, this.a.y, x, y, maxExp);
     this.path = p && p.length ? p : null; this.pi = 0; this.stuckT = 0; return !!this.path;
   }
   // sigue el camino; devuelve la orientación del movimiento o null
@@ -431,7 +444,7 @@ export class AI {
     if (d < 0.32) { this.pi++; if (this.pi >= this.path.length) { this.path = null; a.move(dt, 0, 0, 10, 14); return null; } }
     sp *= a.health.legFactor();
     const door = g.doors.nearest(a.x + (dx / (d || 1)) * 0.6, a.y + (dy / (d || 1)) * 0.6, 0.9);
-    if (door && !door.open && !door.busy) { g.doors.toggle(door, a, st === 'combat' || st === 'reposition'); this.waitT = 0.35; }
+    if (door && !door.open && !door.busy) { g.doors.toggle(door, a, st === 'combat' || st === 'reposition' || (door.locked && a.team === 0)); this.waitT = door.locked ? 0.7 : 0.35; }
     if (this.waitT > 0 && (st === 'combat' || st === 'reposition' || st === 'investigate' || st === 'search' || st === 'reinforce' || st === 'assist' || this.friendly)) { this.waitT -= dt; sp = 0; }
     const vx = (dx / (d || 1)) * sp, vy = (dy / (d || 1)) * sp; a.sprint = sp > 3; a.move(dt, vx, vy, 10, 14);
     if (a.speed < 0.15 && sp > 0) { this.stuckT += dt; if (this.stuckT > 1.2) { this.stuckT = 0; const last = this.path[this.path.length - 1]; this.goto(last[0], last[1]); if (!this.path) this.pi = 0; } } else this.stuckT = 0;
@@ -579,7 +592,7 @@ export class AI {
 // ======================================================================================
 // Escuadra aliada: obedece órdenes del operador (seguir en formación, mantener, moverse a un
 // punto, suprimir una zona, reglas de enfrentamiento) y combate por su cuenta según esas reglas.
-export const ORDERS = { follow: 'Seguidme', hold: 'Mantened posición', move: 'Moveos', suppress: 'Fuego de supresión', regroup: 'Reagrupad' };
+export const ORDERS = { clear: 'Limpiad el edificio', follow: 'Seguidme', hold: 'Mantened posición', move: 'Moveos', suppress: 'Fuego de supresión', regroup: 'Reagrupad' };
 const SLOTS = [[-2.0, 1.7], [-2.0, -1.7], [-3.9, 0.3], [-3.6, 2.9]]; // cuña tras el operador (x atrás, y lateral)
 
 const SHARED_CALL = new Set(['grenade_in', 'contact', 'man_down', 'target_down', 'rpg_in']);
@@ -608,6 +621,7 @@ export class FriendlyAI extends AI {
       const gx = x - c * off[1] - s * off[0], gy = y - s * off[1] + c * off[0]; const nn = this.g.world.nearestNav(gx, gy, 6); const pt = nn >= 0 ? [(nn % this.g.world.nw + 0.5) * 0.25, (((nn / this.g.world.nw) | 0) + 0.5) * 0.25] : [x, y];
       this.order = { type: 'move', x: pt[0], y: pt[1], dir: ang }; this.path = null; this.repathT = 0; return; }
     if (type === 'hold') { this.order = { type: 'hold', x: this.a.x, y: this.a.y, dir: P.aim }; this.path = null; return; }
+    if (type === 'clear') { const R = clearRoute(this.g, x, y, P.x, P.y); if (!R) return; this.order = { type: 'clear', pts: R.pts, i: 0, t0: this.g.time + this.idx * 1.1, pt: this.g.time }; this.path = null; this.repathT = 0; this.leaderA = by || this.leaderA; return; }
     this.order = { type: type === 'regroup' ? 'follow' : type, fast: type === 'regroup' }; this.path = null; this.repathT = 0;
   }
   // puesto en la formación alcanzable EN LÍNEA RECTA desde el operador (misma estancia): si la cuña
@@ -635,6 +649,21 @@ export class FriendlyAI extends AI {
   }
   nameOf(o) { if (o === this.g.player.a) return 'ti'; if (o.human && this.g.net) return this.g.net.nameOf(o); const m = this.g.squad.find((q) => q.a === o); return m ? m.name : 'un compañero'; }
   // médico: va hasta el herido y le aplica lo que necesite, por orden de urgencia
+  // municionero: busca a quien va corto de munición (compañeros y jugadores de esta máquina) y se la lleva
+  supplyThink(t) {
+    const a = this.a, g = this.g;
+    if (!this.supT || !this.supT.alive || !lowAmmo(this.supT) || !canSupply(a, this.supT)) { this.supT = null;
+      if (t - (this.supScanT || -9) > 1.5) { this.supScanT = t; let best = null, bd = 30; for (const o of [...(g.humans || [g.player.a]), ...g.squad.map((m) => m.a)]) { if (!o || o === a || o.remote || !o.alive || !lowAmmo(o) || !canSupply(a, o)) continue; const d = dist(a.x, a.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
+        if (best) { this.supT = best; this.callout(best === g.player.a ? 'Voy, te llevo munición.' : `Le llevo munición a ${this.nameOf(best)}.`); } } }
+    const M = this.supT; if (!M) return false;
+    const d = dist(a.x, a.y, M.x, M.y);
+    if (d > 1.4) { this.state = 'reposition'; this.status = 'Munición a ' + this.nameOf(M); if (!this.path || this.repathT <= t) { this.goto(M.x, M.y); this.repathT = t + 1; } return true; }
+    if (M.human && M.speed > 0.6) { this.status = 'Quédate quieto'; this.path = null; if (t - this.lastCall > 6) { this.lastCall = t; this.callout('Quieto, que te paso munición.'); } return true; }
+    if (a.busy) return true;
+    this.path = null; this.status = 'Pasando munición'; a.aim = Math.atan2(M.y - a.y, M.x - a.x);
+    a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: M, done: () => { if (!M.alive || !a.alive) return; const n = supply(a, M); if (n) { this.callout(M === g.player.a ? 'Toma, munición.' : `${this.nameOf(M)}, munición.`); if (M === g.player.a) g.hud?.toast(`${this.name} te ha pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'}`); } this.supT = null; } };
+    return true;
+  }
   medicThink(t) {
     const a = this.a, P = this.L;
     if (!this.medTarget || !this.medTarget.alive || !treatPlan(this.medTarget.health, a.inv)) { this.medTarget = t - (this.medScanT || -9) > 1 ? (this.medScanT = t, this.findPatient()) : null; if (this.medTarget) this.callout(`Voy a por ${this.nameOf(this.medTarget)}.`, 'medic_go'); }
@@ -658,6 +687,7 @@ export class FriendlyAI extends AI {
     // autotratamiento cuando nadie le dispara
     if ((a.health.bleeds.length || a.health.frac.size) && !this.visible && t - this.engageT > 2) { const pl = treatPlan(a.health, a.inv); if (pl && pl.med !== 'plasma') { this.path = null; if (a.startTreat(a, pl.item, pl.part)) { if (a.health.bleeds.length) this.callout('Me estoy tratando una herida.', 'self_treat'); return; } } }
     if (this.role === 'medic' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.medicThink(t)) return;
+    if (this.a.role === 'ammo' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.order.type !== 'clear' && this.supplyThink(t)) return;
     // granadas: de mano a quien está a cubierto cerca; de 40 mm a posiciones lejanas (granadero)
     if (this.roe === 'free' && this.know && t - this.know.t < 8) { const since = t - this.lastSeen;
       if (Math.random() < 0.05 && this.wantGrenade(this.know, since)) { this.callout('¡Granada fuera!', 'grenade_out'); return; }
@@ -687,9 +717,17 @@ export class FriendlyAI extends AI {
         if (O.fast && dP < 3) this.order = { type: 'follow' }; }
     } else if (O.type === 'move' || O.type === 'hold') {
       const d = dist(a.x, a.y, O.x, O.y);
-      if (d > 0.8) { this.state = O.type === 'move' ? 'reposition' : 'follow'; this.status = 'Moviéndose'; if (!this.path || this.repathT <= t) { this.goto(O.x, O.y); this.repathT = t + 2.5; } }
+      if (d > 0.8) { this.state = O.type === 'move' ? 'reposition' : 'follow'; this.status = 'Moviéndose'; if (!this.path || this.repathT <= t) { this.goto(O.x, O.y, 60000); this.repathT = t + 2.5; } }
       else { this.path = null; this.state = engaged ? 'combat' : 'hold'; this.status = engaged ? 'En contacto' : O.type === 'move' ? 'En posición' : 'Manteniendo'; if (O.type === 'move') { O.type = 'hold'; } }
     } else if (O.type === 'suppress') { this.state = 'combat'; this.status = 'Suprimiendo'; this.path = null; }
+    else if (O.type === 'clear') {
+      // limpiar: en fila (uno detrás de otro, con un segundo de separación), estancia a estancia; si hay contacto, se combate
+      if (t < O.t0) { this.path = null; this.state = engaged ? 'combat' : 'hold'; this.status = 'En fila'; }
+      else if (O.i >= O.pts.length) { this.order = { type: 'hold', x: a.x, y: a.y, dir: a.aim }; this.status = 'Edificio despejado'; if (!this.g.squad.some((m) => m !== this && m.a.alive && m.order.type === 'clear')) { if (!this.g._clearSaid || t - this.g._clearSaid > 4) { this.g._clearSaid = t; this.callout('¡Edificio despejado!'); } } }
+      else { const [px, py] = O.pts[O.i], d = dist(a.x, a.y, px, py);
+        if (d > 6) O.pt = Math.max(O.pt, t - 3); if (d < 1.1 || t - O.pt > 7) { O.i++; O.pt = t; this.path = null; }
+        else { this.state = engaged ? 'combat' : 'reposition'; this.status = engaged ? 'En contacto' : 'Limpiando ' + (O.i + 1) + '/' + O.pts.length; if (!this.path || this.repathT <= t) { this.goto(px, py, 60000); this.repathT = t + 1.5; } } }
+    }
     if (this.roe === 'hold' && this.status === 'En contacto') this.status = 'Alto el fuego';
     if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout('¡Contacto!', 'contact'); }
   }
@@ -720,6 +758,7 @@ export class FriendlyAI extends AI {
     if (O.type === 'follow' && !O.fast && (st === 'follow' || st === 'reposition')) {
       const dS = this.slotD ?? 0, lead = this.lsp > 0.35 ? clamp(this.lsp, 1.1, 5.1) : (P.crouch ? 1.3 : 1.7);
       sp = lead * (1 + clamp((dS - 1.5) / 3.5, 0, 1.1)); if (P.crouch && dS < 9) sp = Math.min(sp, 2.7); if (dS > 9) sp = Math.max(sp, 4.4); sp = Math.min(sp, 5.1);
+    } else if (O.type === 'clear' && st === 'reposition') { const W = this.g.world, i = W.idx(a.x, a.y); sp = i >= 0 && W.bid[i] ? 1.9 : 3.6; // dentro del edificio, paso de limpieza
     } else sp = st === 'reposition' ? (O.fast || dist(a.x, a.y, P.x, P.y) > 9 ? 4.4 : 3.2) : st === 'combat' ? 1.3 : st === 'wounded' ? 0.35 : P.crouch ? 1.4 : 2.5;
     let face = this.followPath(dt, sp);
     const tgt = this.tgt, vis = this.visible && tgt && tgt.alive;

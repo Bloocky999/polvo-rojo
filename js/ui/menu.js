@@ -1,7 +1,8 @@
 import { sectorName } from '../world/procgen.js';
 // Menú principal: ilustración pintada por código (el barrio al atardecer o de noche), pestañas de
 // operación, rol (con el equipo completo en sus rejillas), equipo, ajustes y controles.
-import { ROLES, ROLE_ORDER, squadRoles, buildLoadout, iw, ih } from '../sim/items.js';
+import { ROLES, ROLE_ORDER, squadRoles, buildLoadout, ammoChoices, iw, ih } from '../sim/items.js';
+import { AMMO } from '../sim/weapons.js';
 import { drawIcon, drawGunIcon } from './inventory.js';
 import { RNG, store } from '../core/util.js';
 import { synth, radioize, speaker, LINES, VSR } from '../audio/speech.js';
@@ -129,12 +130,16 @@ export class Menu {
     }
     const R = ROLES[this.o.role];
     $('mRoleInfo').innerHTML = `<h4>${R.name}</h4><p>${R.desc}</p>` + Object.entries(R.stats).map(([n, v]) => `<div class="st"><span>${STAT_NAME(n)}</span><i>${'<u></u>'.repeat(v)}${'<s></s>'.repeat(5 - v)}</i></div>`).join('');
+    // munición del arma principal: la mezcla del rol o un único tipo para todo
+    const ch = ammoChoices(this.o.role); this.o.ammo = this.o.ammo || {}; const cur = this.o.ammo[this.o.role] || 'mix';
+    if (ch.length > 1) { const box = document.createElement('div'); box.className = 'mAmmo'; box.innerHTML = '<span>Munición principal</span>' + ['mix', ...ch].map((k) => `<button type="button" data-a="${k}" class="${k === cur ? 'on' : ''}" title="${k === 'mix' ? 'La que lleva el rol: sobre todo estándar, con algo de perforante o posta y bala' : AMMO[k].d}">${k === 'mix' ? 'Mezcla del rol' : AMMO[k].name}</button>`).join('') + `<p>${cur === 'mix' ? 'Llevas la mezcla habitual del rol. En partida, J cambia el tipo que entra en la próxima recarga.' : AMMO[cur].d}</p>`;
+      box.onclick = (e) => { const k = e.target.dataset?.a; if (!k) return; this.o.ammo[this.o.role] = k; store.set('ammo', this.o.ammo); this.roles(); this.summary(); this.onRole && this.onRole(this.o.role); }; $('mRoleInfo').appendChild(box); }
     this.loadout();
   }
   gunName(k) { try { return buildLoadout(k).slots.primary.def.name; } catch (e) { return ''; } }
   // vista previa del equipo del rol elegido, en sus rejillas reales
   loadout() {
-    const inv = buildLoadout(this.o.role), C = 26, host = $('mLoad'); host.innerHTML = '';
+    const inv = buildLoadout(this.o.role, (this.o.ammo || {})[this.o.role]), C = 26, host = $('mLoad'); host.innerHTML = '';
     const grid = (title, g) => { const w = document.createElement('div'); w.className = 'lg'; w.innerHTML = `<h6>${title}</h6>`; const el = document.createElement('div'); el.className = 'grid mini'; el.style.width = g.w * C + 'px'; el.style.height = g.h * C + 'px'; el.style.backgroundSize = `${C}px ${C}px`;
       for (const it of g.items) { const W = iw(it) * C, H = ih(it) * C, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style.cssText = `position:absolute;left:${it.x * C}px;top:${it.y * C}px;width:${W}px;height:${H}px`; const x = c.getContext('2d'); x.scale(2, 2); drawIcon(x, it, W, H); el.appendChild(c); }
       w.appendChild(el); host.appendChild(w); };

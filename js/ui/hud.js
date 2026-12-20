@@ -47,14 +47,15 @@ export class HUD {
       if (br > 0) tags.push(`<span class="tag bad">${br > 9 ? 'Hemorragia grave' : 'Hemorragia'} · ${Math.round(br * 60)} ml/min</span>`);
       if (a.downed) tags.push('<span class="tag bad">Caído</span>');
       if (H.painEff > 0.45) tags.push('<span class="tag warn">Dolor</span>'); if (H.frac.size) tags.push(`<span class="tag warn">Fractura${H.frac.size > 1 ? 's' : ''}</span>`); if (H.painkT > 0) tags.push(`<span class="tag">Analgésico ${Math.ceil(H.painkT)} s</span>`); if (H.tq.size) tags.push('<span class="tag">Torniquete</span>'); if (a.supp > 0.35) tags.push('<span class="tag warn">Bajo fuego</span>');
-      if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === 'aid' ? 'Atendiendo a ' + this.mateName(a.act.target) : 'Tratándote'}</span>`); if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
+      if (a.act?.supply) tags.push(`<span class="tag">Pasando munición a ${this.mateName(a.act.target)}</span>`); else if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === 'aid' ? 'Atendiendo a ' + this.mateName(a.act.target) : 'Tratándote'}</span>`);
+      if (pc.treated) { const who = g.actors.find((o) => o.act && o.act.type === 'aid' && o.act.target === a); tags.push(`<span class="tag warn">${who && who.act.supply ? 'Te pasan munición' : 'Te están curando'} · quieto</span>`); } if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
       $('tags').innerHTML = tags.join('');
       { const md = a.inv ? a.inv.meds() : {}, n = (k) => (md[k] ? md[k].n : 0); $('kit').textContent = `${ROLES[a.role]?.name || ''} · ${a.grenadeCount} gr · ${n('bandage')} vendas · ${n('tourniquet')} torn. · ${a.inv ? a.inv.weight().toFixed(1) + ' kg' : ''}`; }
       // arma
       $('wName').textContent = a.glMode ? 'M203' : gun.w.name; const left = ammoIn(gun); $('rnd').textContent = left;
       const cnt = gun.mag + gun.chamber; $('rnd').className = 'rnd' + (cnt === 0 ? ' out' : cnt <= Math.ceil(gun.w.mag * 0.2) ? ' low' : '');
-      $('mags').innerHTML = gun.mags.slice(0, 12).map((m) => `<span><u style="height:${(m / gun.w.mag) * 100}%"></u></span>`).join('') + (gun.mags.length > 12 ? `<em>+${gun.mags.length - 12}</em>` : '');
-      { const gl = !a.glMode && a.primary && a.primary.gl; $('wCal').textContent = gun.w.cal + (gun.ammo && AMMO[gun.ammo] ? ' · ' + AMMO[gun.ammo].name : '') + (gl ? ` · M203 ${gl.mag + gl.chamber ? 'cargado' : 'vacío'} +${gl.mags.length}` : a.glMode ? ' · V vuelve al fusil' : '') + (gun.w.tube ? ` · ${gun.mags[0] || 0} sueltos` : ''); }
+      $('mags').innerHTML = gun.w.tube ? `<em>+${gun.mags[0] || 0} cartuchos</em>` : gun.mags.slice(0, 12).map((m) => `<span><u style="height:${Math.min(100, (m / gun.w.mag) * 100)}%"></u></span>`).join('') + (gun.mags.length > 12 ? `<em>+${gun.mags.length - 12}</em>` : '');
+      { const gl = !a.glMode && a.primary && a.primary.gl; $('wCal').textContent = (gun.ammo && AMMO[gun.ammo] ? (AMMO[gun.ammo].name.startsWith(gun.w.cal) ? AMMO[gun.ammo].name : gun.w.cal + ' · ' + AMMO[gun.ammo].name) : gun.w.cal) + (gun.prefAmmo && gun.prefAmmo !== gun.ammo && AMMO[gun.prefAmmo] ? ' → ' + AMMO[gun.prefAmmo].short : '') + (gl ? ` · M203 ${gl.mag + gl.chamber ? 'cargado' : 'vacío'} +${gl.mags.length}` : a.glMode ? ' · V vuelve al fusil' : '') + (gun.w.tube ? ` · ${gun.mags[0] || 0} sueltos` : ''); }
       { const h = gun.heat || 0; $('wHeat').style.width = h * 100 + '%'; $('wHeat').style.background = h > 0.85 ? '#e0644a' : h > 0.6 ? '#d2a654' : '#ecdfc8'; const A = a.act && a.act.type;
         const stt = A === 'clear' ? 'Desencasquillando' : A === 'barrel' ? 'Cambiando cañón' : gun.jam ? 'Encasquillada · R' : gun.hot ? (gun.w.barrel ? 'Al rojo · mantén R' : 'Sobrecalentada') : h > 0.65 ? 'Caliente' : '';
         $('wState').textContent = stt; $('wState').style.color = h > 0.65 && !gun.jam && !gun.hot ? '#e2b866' : ''; $('wHeatRow').classList.toggle('fade', h < 0.22 && !stt); }
@@ -83,13 +84,15 @@ export class HUD {
       for (const m of this.msgs) { m.t -= 0.08; if (m.t < 1) m.el.style.opacity = Math.max(0, m.t); }
       // aviso contextual: tecla + acción
       const d = pc.door; let pr = [], alert = false;
-      if (d && a.alive) pr = d.kind === 'shutter' ? [['F', d.open ? 'Bajar persiana' : 'Subir persiana']] : d.open ? [['F', 'Cerrar']] : d.kind === 'door' ? [['F', 'Abrir'], ['mantén F', 'Patada']] : [['F', 'Abrir']];
+      if (d && a.alive && d.locked && !d.open) pr = [['mantén F', 'Patada'], ['', 'Cerrada con llave']];
+      else if (d && a.alive) pr = d.kind === 'shutter' ? [['F', d.open ? 'Bajar persiana' : 'Subir persiana']] : d.open ? [['F', 'Cerrar']] : d.kind === 'door' ? [['F', 'Abrir'], ['mantén F', 'Patada']] : [['F', 'Abrir']];
       if (a.mount) pr = [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['F', 'Dejar el arma']];
       else if (pc.emp && a.alive) pr = [['F', 'Usar ' + (pc.emp.kind === 'dshk' ? 'DShK 12,7' : 'PKM en trípode')]];
       if (!pr.length && a.alive && !a.mount) {
         // un compañero herido al lado tiene prioridad sobre registrar cuerpos
-        const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null;
-        if (pat && pat !== a) pr = [['H', `Atender a ${this.mateName(pat)}${pat.downed ? ' · caído' : pat.health.bleeds.some((q) => q.heavy) ? ' · sangra mucho' : pat.health.bleeds.length ? ' · sangra' : ''}`]];
+        const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null, sup = a.role === 'ammo' && !a.busy ? pc.supplyTarget() : null;
+        if (sup && sup.low) pr = [['K', `Dar munición a ${this.mateName(sup.o)} · va corto`]];
+        else if (pat && pat !== a) pr = [['H', `Atender a ${this.mateName(pat)}${pat.downed ? ' · caído' : pat.health.bleeds.some((q) => q.heavy) ? ' · sangra mucho' : pat.health.bleeds.length ? ' · sangra' : ''}`]];
         else { const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.lootPileAt && g.lootPileAt(a.x, a.y); if (dead) pr = [['Tab', 'Registrar el cuerpo']]; else if (pile) pr = [['Tab', 'Recoger del suelo']]; }
       }
       if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [['H', 'Curarte'], ['Espacio', 'en el menú: tratar todo']];
