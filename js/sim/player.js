@@ -206,5 +206,5 @@ export class PlayerCtl {
   }
   // el peso del equipo frena: sin penalización hasta 20 kg, −1 % por kilo extra (máx. −25 %)
   weightFactor() { const kg = this.a.inv ? this.a.inv.weight() : 18; return clamp(1 - Math.max(0, kg - 20) * 0.01, 0.75, 1); }
-  targetUnder(wx, wy) { for (const o of this.g.actors) if (o !== this.a && o.alive && Math.hypot(o.x - wx, o.y - wy) < 0.6) return o; return null; }
+  targetUnder(wx, wy) { for (const o of this.g.actors) if (o !== this.a && o.alive && Math.hypot(o.x - wx, o.y - wy) < (o.downed ? 1.0 : 0.6)) return o; return null; }
 }

@@ -132,10 +132,10 @@ export class Actor {
   // altura a la que apunta un tirador situado en (sx,sy,sz): el pecho si se ve; si no, la parte que asoma
   // (la cabeza tras un parapeto bajo). Se cachea un momento por tirador
   aimZFrom(s) {
-    const g = this.g, c = this._az || (this._az = new Map()), e = c.get(s); if (e && g.time - e.t < 0.3) return e.z;
+    const g = this.g, c = this._az || (this._az = new Map()), e = c.get(s); if (e && g.time - e.t < 0.3 && e.h === this.height) return e.z;
     const W = g.world, ez = s.eyeZ || 1.5; let z = this.torsoZ;
     if (!W.los(s.x, s.y, ez, this.x, this.y, z)) { const hz = this.height - 0.12; if (W.los(s.x, s.y, ez, this.x, this.y, hz)) z = hz; }
-    c.set(s, { t: g.time, z }); return z;
+    c.set(s, { t: g.time, z, h: this.height }); return z;
   }
   // asomarse: desplaza ojos, arma y cabeza/hombro hacia un lado (sin atravesar muros)
   get lx() { return this.x + (this.leanX || 0); }

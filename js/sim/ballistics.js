@@ -26,11 +26,17 @@ export class Ballistics {
       let hitA = null, hitT = 2, hitZ = 0;
       if (!this.vis) for (const a of g.actors) {
         if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id))) continue;
-        const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - a.r * a.r;
+        // un herido tumbado ocupa casi lo que mide una persona, no solo el ancho del tronco
+        const rr = a.downed ? 0.55 : a.r;
+        const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
         const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
         // a quemarropa la bala nace ya dentro del cuerpo del otro (la boca del arma queda más allá): eso es un impacto
         let t = (-B - Math.sqrt(disc)) / (2 * A); const inside = Cc <= 0; if (inside) t = 0; if (t < 0 || t > 1 || t >= hitT) continue;
-        let z = az + (bz - az) * t; if (inside && b.dist < 2) z = clamp(z, 0.3, a.height * 0.72); if (z < 0 || z > a.height) continue;
+        let z = az + (bz - az) * t; if (inside && b.dist < 2) z = clamp(z, 0.3, a.height * 0.72);
+        // bala que baja con mucha inclinación (de cerca, o sobre alguien agachado o caído): por el lateral pasa por
+        // encima, pero entra por arriba del cuerpo antes de salir por el otro lado
+        if (z > a.height && bz < az) { const tc = (a.height - 0.01 - az) / (bz - az), t2 = (-B + Math.sqrt(disc)) / (2 * A); if (tc >= t && tc <= Math.min(1, t2) && tc < hitT) { t = tc; z = a.height - 0.01; } }
+        if (z < 0 || z > a.height) continue;
         hitA = a; hitT = t; hitZ = z;
       }
       // cabeza y hombro asomados por un lado
