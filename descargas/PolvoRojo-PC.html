@@ -433,7 +433,9 @@ body.touch .medFig{height:min(70vh,520px)}
           <button class="btn ghost2" id="mpLeave">Salir de la sala</button>
         </div>
         <p id="mpMsg" class="mNote" style="margin:12px 0 0"></p>
-        <p class="mNote" style="margin:8px 0 0">Hace falta internet. El anfitrión simula la milicia: si se va, termina la partida. La pausa no detiene el mundo y el botín de cuerpos y suelo es individual.</p>
+        <div class="mpBtns" style="margin-top:12px"><button class="btn ghost2" id="mpProbe">Probar mi conexión</button></div>
+        <p id="mpProbeOut" class="mNote" style="margin:8px 0 0"></p>
+        <p class="mNote" style="margin:8px 0 0">Hace falta internet. Si no hay conexión directa entre vosotros, la partida pasa sola por un servidor público de retransmisión (algo más de retardo). El anfitrión simula la milicia: si se va, termina la partida. La pausa no detiene el mundo y el botín de cuerpos y suelo es individual.</p>
       </section>
       <section class="mSec">
         <h3>Tu rol</h3>
@@ -8574,7 +8576,7 @@ void main(){
       return this.downed ? 0.25 : this.crouch ? 0.78 : 1.28;
     }
     // ---------------- movimiento con inercia y colisión con la rejilla
-    move(dt, tvx, tvy, acc2 = 14, dec = 18) {
+    move(dt, tvx, tvy, acc2 = 14, dec2 = 18) {
       if (this.mount) {
         this.speed = 0;
         this.vx = this.vy = 0;
@@ -8582,7 +8584,7 @@ void main(){
       }
       this.px = this.x;
       this.py = this.y;
-      const ax = tvx - this.vx, ay = tvy - this.vy, al = Math.hypot(ax, ay), maxA = (tvx || tvy ? acc2 : dec) * dt;
+      const ax = tvx - this.vx, ay = tvy - this.vy, al = Math.hypot(ax, ay), maxA = (tvx || tvy ? acc2 : dec2) * dt;
       if (al > maxA) {
         this.vx += ax / al * maxA;
         this.vy += ay / al * maxA;
@@ -13066,9 +13068,9 @@ void main(){
         const d = (t - st) / 0.09;
         acc2 += Math.exp(-d * d) * (shout ? 0.22 : 0.13);
       }
-      const dec = 1 - 0.14 * (t / total), tail = Math.max(0, (t - (total - 0.38)) / 0.3);
+      const dec2 = 1 - 0.14 * (t / total), tail = Math.max(0, (t - (total - 0.38)) / 0.3);
       const fin = lastPunct === "?" ? 1 + 0.3 * tail * tail : lastPunct === "!" ? 1 - 0.1 * tail : 1 - 0.2 * tail;
-      P0[b] = f0b * dec * (1 + acc2) * fin * (pain ? 1 + 0.25 * Math.sin(t * 9) * Math.exp(-t * 1.5) : 1);
+      P0[b] = f0b * dec2 * (1 + acc2) * fin * (pain ? 1 + 0.25 * Math.sin(t * 9) * Math.exp(-t * 1.5) : 1);
     }
     const R2 = [new Res(), new Res(), new Res(), new Res(), new Res()], BW = shout ? [70, 90, 140, 220] : [85, 100, 150, 220];
     R2[4].set(4300 * K, 300, sr);
@@ -16786,6 +16788,181 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
   };
 
+  // js/net/relay.js
+  var BROKERS = [
+    { url: "wss://demo.tbmq.io/mqtt", user: "demo", name: "TBMQ" },
+    { url: "wss://broker.hivemq.com:8884/mqtt", name: "HiveMQ" },
+    { url: "wss://broker.emqx.io:8084/mqtt", name: "EMQX" }
+  ];
+  function brokerList() {
+    const q = new URLSearchParams(location.search), o = q.get("relay");
+    return o ? [{ url: o, name: "local" }] : BROKERS;
+  }
+  var enc = new TextEncoder();
+  var dec = new TextDecoder();
+  var str = (s) => {
+    const b = enc.encode(s);
+    const o = new Uint8Array(b.length + 2);
+    o[0] = b.length >> 8;
+    o[1] = b.length & 255;
+    o.set(b, 2);
+    return o;
+  };
+  function packet(h, parts) {
+    let n = 0;
+    for (const p of parts) n += p.length;
+    const len = [];
+    let x = n;
+    do {
+      let d = x % 128;
+      x = Math.floor(x / 128);
+      if (x > 0) d |= 128;
+      len.push(d);
+    } while (x > 0);
+    const out = new Uint8Array(1 + len.length + n);
+    out[0] = h;
+    out.set(len, 1);
+    let o = 1 + len.length;
+    for (const p of parts) {
+      out.set(p, o);
+      o += p.length;
+    }
+    return out;
+  }
+  var Mqtt = class {
+    constructor(broker) {
+      this.b = broker;
+      this.ws = null;
+      this.buf = new Uint8Array(0);
+      this.onmsg = null;
+      this.onclose = null;
+      this.pid = 1;
+      this.open = false;
+    }
+    connect(timeout = 6e3) {
+      return new Promise((res, rej) => {
+        let done = false;
+        const fail = (e) => {
+          if (done) return;
+          done = true;
+          try {
+            this.ws && this.ws.close();
+          } catch (x) {
+          }
+          rej(e);
+        };
+        const to = setTimeout(() => fail(new Error("sin respuesta de " + this.b.name)), timeout);
+        try {
+          this.ws = new WebSocket(this.b.url, "mqtt");
+        } catch (e) {
+          clearTimeout(to);
+          return fail(e);
+        }
+        this.ws.binaryType = "arraybuffer";
+        this.ws.onopen = () => {
+          const flags = 2 | (this.b.user ? 128 : 0), id = "pr" + Math.random().toString(36).slice(2, 12);
+          this.ws.send(packet(16, [str("MQTT"), new Uint8Array([4, flags, 0, 30]), str(id), ...this.b.user ? [str(this.b.user)] : []]));
+        };
+        this.ws.onerror = () => fail(new Error("no se pudo conectar con " + this.b.name));
+        this.ws.onclose = () => {
+          const was = this.open;
+          this.open = false;
+          clearInterval(this.ka);
+          if (!done) fail(new Error("conexi\xF3n cerrada por " + this.b.name));
+          else if (was) this.onclose && this.onclose();
+        };
+        this.ws.onmessage = (e) => this.feed(new Uint8Array(e.data), (rc) => {
+          clearTimeout(to);
+          if (done) return;
+          done = true;
+          if (rc === 0) {
+            this.open = true;
+            this.ka = setInterval(() => this.raw(new Uint8Array([192, 0])), 2e4);
+            res(this);
+          } else rej(new Error(this.b.name + " rechaz\xF3 la conexi\xF3n (" + rc + ")"));
+        });
+      });
+    }
+    raw(b) {
+      if (this.ws && this.ws.readyState === 1) {
+        try {
+          this.ws.send(b);
+        } catch (e) {
+        }
+      }
+    }
+    subscribe(topic) {
+      const id = this.pid++ & 65535 || 1;
+      this.raw(packet(130, [new Uint8Array([id >> 8, id & 255]), str(topic), new Uint8Array([0])]));
+    }
+    publish(topic, payload) {
+      this.raw(packet(48, [str(topic), payload]));
+    }
+    close() {
+      this.open = false;
+      this.raw(new Uint8Array([224, 0]));
+      try {
+        this.ws && this.ws.close();
+      } catch (e) {
+      }
+      clearInterval(this.ka);
+    }
+    // los paquetes pueden llegar juntos o partidos entre mensajes del WebSocket
+    feed(chunk, onConnack) {
+      const b = new Uint8Array(this.buf.length + chunk.length);
+      b.set(this.buf);
+      b.set(chunk, this.buf.length);
+      let o = 0;
+      while (o + 2 <= b.length) {
+        let mult = 1, len = 0, i = o + 1, ok = false;
+        for (; i < b.length && i < o + 5; i++) {
+          len += (b[i] & 127) * mult;
+          mult *= 128;
+          if (!(b[i] & 128)) {
+            ok = true;
+            i++;
+            break;
+          }
+        }
+        if (!ok || i + len > b.length) break;
+        const type = b[o] >> 4, body = b.subarray(i, i + len);
+        if (type === 2) onConnack(body[1]);
+        else if (type === 3) {
+          const qos = b[o] >> 1 & 3, tl = body[0] << 8 | body[1], topic = dec.decode(body.subarray(2, 2 + tl));
+          const p = body.subarray(2 + tl + (qos ? 2 : 0));
+          this.onmsg && this.onmsg(topic, p.slice());
+        }
+        o = i + len;
+      }
+      this.buf = b.slice(o);
+    }
+  };
+  var frameJSON = (m) => {
+    const j = enc.encode(JSON.stringify(m));
+    const o = new Uint8Array(j.length + 1);
+    o[0] = 1;
+    o.set(j, 1);
+    return o;
+  };
+  var frameBin = (ab) => {
+    const v = new Uint8Array(ab);
+    const o = new Uint8Array(v.length + 1);
+    o[0] = 2;
+    o.set(v, 1);
+    return o;
+  };
+  function unframe(p) {
+    if (p[0] === 1) {
+      try {
+        return { json: JSON.parse(dec.decode(p.subarray(1))) };
+      } catch (e) {
+        return null;
+      }
+    }
+    if (p[0] === 2) return { bin: p.slice(1).buffer };
+    return null;
+  }
+
   // js/net/transport.js
   var PROTO = "uc-v1";
   var ID_PREFIX = "urbancombat-" + PROTO + "-";
@@ -16804,13 +16981,51 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     });
     return libP;
   }
+  var TURN_EXTRA = [];
+  function iceServers() {
+    let own = [];
+    try {
+      own = JSON.parse(localStorage.getItem("uc2.turn") || "[]");
+    } catch (e) {
+    }
+    return [
+      { urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] },
+      { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" },
+      ...TURN_EXTRA,
+      ...own
+    ];
+  }
   function peerCfg() {
     const q = new URLSearchParams(location.search), h = q.get("peerhost");
     if (h) {
       const [host, port] = h.split(":");
       return { host, port: +(port || 9e3), path: "/", secure: false, debug: 1, config: { iceServers: [] } };
     }
-    return { debug: 1 };
+    return { debug: 1, config: { iceServers: iceServers(), sdpSemantics: "unified-plan" } };
+  }
+  async function probeNetwork(ms = 9e3) {
+    if (!webrtcOK()) return { ok: false };
+    const pc = new RTCPeerConnection({ iceServers: iceServers() }), types = /* @__PURE__ */ new Set(), relays = /* @__PURE__ */ new Set();
+    pc.createDataChannel("prueba");
+    pc.onicecandidate = (e) => {
+      const c = e.candidate;
+      if (!c) return;
+      const t = c.type || (/ typ (\w+)/.exec(c.candidate) || [])[1];
+      if (t) types.add(t);
+      if (t === "relay") relays.add((c.url || "") + " " + (c.protocol || ""));
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((res) => {
+      const to = setTimeout(res, ms);
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === "complete") {
+          clearTimeout(to);
+          res();
+        }
+      };
+    });
+    pc.close();
+    return { ok: true, host: types.has("host"), srflx: types.has("srflx"), relay: types.has("relay"), relays: [...relays] };
   }
   var ERR = {
     "peer-unavailable": "No hay ninguna partida con ese c\xF3digo (o el anfitri\xF3n ya ha empezado y cerrado la sala).",
@@ -16820,7 +17035,9 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     "socket-error": "Se cort\xF3 la conexi\xF3n con el servidor de emparejamiento.",
     "socket-closed": "Se cort\xF3 la conexi\xF3n con el servidor de emparejamiento.",
     "browser-incompatible": "Aqu\xED no se permiten conexiones entre jugadores (WebRTC bloqueado; pasa dentro del artifact de Claude). Usa la APK o la versi\xF3n para PC.",
-    webrtc: "La conexi\xF3n directa entre jugadores ha fallado (red muy restrictiva)."
+    "relay-none": "No se encontr\xF3 ninguna partida con ese c\xF3digo (ni directa ni por los servidores de retransmisi\xF3n). Comprueba el c\xF3digo y que el anfitri\xF3n tenga la sala abierta.",
+    "relay-down": "No se pudo contactar con ning\xFAn servidor: comprueba la conexi\xF3n a internet.",
+    webrtc: "Se encontr\xF3 la partida, pero los dos navegadores no lograron conectarse entre s\xED: alguna de las dos redes no deja conexiones directas y no se alcanz\xF3 ning\xFAn servidor de retransmisi\xF3n (TURN). Pulsad los dos \xABProbar mi conexi\xF3n\xBB."
   };
   var errText = (e) => ERR[e && e.type] || e && e.message || String(e);
   function webrtcOK() {
@@ -16845,6 +17062,9 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.rtt = 0;
       this.closed = false;
     }
+    isOpen() {
+      return !!(this.r && this.r.open);
+    }
     send(m) {
       if (this.r && this.r.open) {
         try {
@@ -16863,6 +17083,33 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       }
     }
   };
+  var RLink = class {
+    constructor(t, conn, base, cid, out) {
+      this.t = t;
+      this.conn = conn;
+      this.base = base;
+      this.cid = cid;
+      this.peerId = "r:" + cid;
+      this.out = out;
+      this.idx = -1;
+      this.lastRx = performance.now();
+      this.rtt = 0;
+      this.closed = false;
+      this.relay = true;
+      this.via = conn.b.name;
+    }
+    isOpen() {
+      return this.conn.open;
+    }
+    send(m) {
+      this.conn.publish(this.out, frameJSON(m));
+    }
+    sendBin(b) {
+      this.conn.publish(this.out, frameBin(b));
+    }
+  };
+  var topicBase = (code) => "polvorojo/v1/" + code + "/";
+  var rid = () => Math.random().toString(36).slice(2, 10);
   var Transport = class {
     constructor() {
       this.peer = null;
@@ -16908,6 +17155,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
     // ---- anfitrión
     async host() {
+      let rtcErr = null;
       for (let k = 0; k < 4; k++) {
         const code = newCode();
         try {
@@ -16916,13 +17164,61 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           break;
         } catch (e) {
           this.destroy();
-          if (e.type !== "unavailable-id" || k === 3) throw e;
+          this.closing = false;
+          if (e.type !== "unavailable-id" || k === 3) {
+            rtcErr = e;
+            break;
+          }
         }
       }
+      if (!this.code) this.code = newCode();
       this.isHost = true;
-      this.peer.on("connection", (c) => this.accept(c));
+      if (this.peer) this.peer.on("connection", (c) => this.accept(c));
+      const n = await this.hostRelay();
+      if (!this.peer && !n) throw rtcErr || { type: "relay-down" };
       this.startHeartbeat();
       return this.code;
+    }
+    // el anfitrión escucha en todos los servidores a la vez: cada invitado entra por el primero que le funcione
+    async hostRelay() {
+      const base = topicBase(this.code);
+      this.mq = [];
+      await Promise.allSettled(brokerList().map(async (b) => {
+        const c = await new Mqtt(b).connect();
+        this.mq.push(c);
+        c.subscribe(base + "h/+");
+        c.onclose = () => {
+          for (const L of [...this.links.values()]) if (L.conn === c) this.drop(L, "servidor ca\xEDdo");
+        };
+        c.onmsg = (topic, p) => {
+          const cid = topic.slice((base + "h/").length), f = unframe(p);
+          if (!f || !cid) return;
+          let L = this.links.get("r:" + cid);
+          if (f.json && f.json.t === "_hi") {
+            if (!L && this.started) return;
+            if (!L) {
+              L = new RLink(this, c, base, cid, base + "c/" + cid);
+              this.links.set(L.peerId, L);
+            }
+            L.send({ t: "_ok" });
+            if (!L.announced) {
+              L.announced = true;
+              this.emit("link", L);
+            }
+            return;
+          }
+          if (!L) return;
+          if (f.json && f.json.t === "_bye") {
+            this.drop(L, "se ha ido");
+            return;
+          }
+          if (f.bin) {
+            L.lastRx = performance.now();
+            this.emit("bin", L, f.bin);
+          } else this.rx(L, f.json);
+        };
+      }));
+      return this.mq.length;
     }
     accept(c) {
       let L = this.links.get(c.peer);
@@ -16941,10 +17237,76 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       c.on("error", (e) => console.warn("canal", ch, e));
     }
     // ---- invitado
-    async join(code) {
+    async join(code, onStatus) {
       code = cleanCode(code);
-      await this.open(null);
       this.code = code;
+      const force = new URLSearchParams(location.search).has("forcerelay");
+      if (!force) {
+        try {
+          onStatus && onStatus("Conectando directamente\u2026");
+          return await this.joinRTC(code);
+        } catch (e) {
+          console.warn("WebRTC no disponible, se usa retransmisi\xF3n:", e && (e.type || e.message));
+          try {
+            this.peer?.destroy();
+          } catch (x) {
+          }
+          this.peer = null;
+          this.links.clear();
+        }
+      }
+      onStatus && onStatus("Sin conexi\xF3n directa: probando por servidor de retransmisi\xF3n\u2026");
+      return await this.joinRelay(code);
+    }
+    async joinRelay(code) {
+      const base = topicBase(code), cid = rid();
+      for (const b of brokerList()) {
+        let c;
+        try {
+          c = await new Mqtt(b).connect();
+        } catch (e) {
+          continue;
+        }
+        const L = new RLink(this, c, base, cid, base + "h/" + cid);
+        L.idx = 0;
+        const ok = await new Promise((res) => {
+          const to = setTimeout(() => res(false), 5e3);
+          c.onmsg = (topic, p) => {
+            const f = unframe(p);
+            if (!f) return;
+            if (f.json && f.json.t === "_ok") {
+              clearTimeout(to);
+              res(true);
+              return;
+            }
+            if (!this.links.has(L.peerId)) return;
+            if (f.json && f.json.t === "_bye") {
+              this.drop(L, "el anfitri\xF3n se ha ido");
+              return;
+            }
+            if (f.bin) {
+              L.lastRx = performance.now();
+              this.emit("bin", L, f.bin);
+            } else this.rx(L, f.json);
+          };
+          c.subscribe(base + "c/" + cid);
+          c.subscribe(base + "all");
+          setTimeout(() => L.send({ t: "_hi" }), 150);
+        });
+        if (!ok) {
+          c.close();
+          continue;
+        }
+        this.mq = [c];
+        c.onclose = () => this.drop(L, "servidor ca\xEDdo");
+        this.links.set(L.peerId, L);
+        this.startHeartbeat();
+        return L;
+      }
+      throw { type: "relay-none" };
+    }
+    async joinRTC(code) {
+      await this.open(null);
       const target = ID_PREFIX + code, L = new Link(this, target);
       L.idx = 0;
       this.links.set(target, L);
@@ -16955,7 +17317,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       });
       u.on("data", (d) => this.rx(L, d));
       await new Promise((res, rej) => {
-        const to = setTimeout(() => rej({ type: "webrtc" }), 2e4);
+        const to = setTimeout(() => rej({ type: "webrtc" }), 1e4);
         this.peer.once("error", (e) => {
           clearTimeout(to);
           rej(e);
@@ -17010,20 +17372,35 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       L.closed = true;
       this.links.delete(L.peerId);
       try {
-        L.r?.close();
-        L.u?.close();
+        if (L.relay) {
+          L.send({ t: "_bye" });
+          if (!this.isHost) L.conn.close();
+        } else {
+          L.r?.close();
+          L.u?.close();
+        }
       } catch (e) {
       }
       this.emit("drop", L, why);
     }
     list() {
-      return [...this.links.values()].filter((L) => !L.closed && L.r && L.r.open);
+      return [...this.links.values()].filter((L) => !L.closed && L.isOpen());
     }
     broadcast(m, except) {
       for (const L of this.list()) if (L !== except) L.send(m);
     }
+    // por retransmisión, una sola publicación por servidor llega a todos sus invitados
     broadcastBin(b, except) {
-      for (const L of this.list()) if (L !== except) L.sendBin(b);
+      const sent = /* @__PURE__ */ new Set();
+      for (const L of this.list()) {
+        if (L === except) continue;
+        if (L.relay && !except) {
+          if (!sent.has(L.conn)) {
+            sent.add(L.conn);
+            L.conn.publish(L.base + "all", frameBin(b));
+          }
+        } else L.sendBin(b);
+      }
     }
     destroy() {
       this.closing = true;
@@ -17031,12 +17408,20 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       for (const L of this.links.values()) {
         L.closed = true;
         try {
-          L.r?.close();
-          L.u?.close();
+          if (L.relay) L.send({ t: "_bye" });
+          else {
+            L.r?.close();
+            L.u?.close();
+          }
         } catch (e) {
         }
       }
       this.links.clear();
+      for (const c of this.mq || []) try {
+        c.close();
+      } catch (e) {
+      }
+      this.mq = [];
       try {
         this.peer?.destroy();
       } catch (e) {
@@ -17076,6 +17461,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       $5("mpHost").onclick = () => this.host();
       $5("mpJoin").onclick = () => this.join();
       $5("mpLeave").onclick = () => this.leave();
+      $5("mpProbe").onclick = () => this.probe();
       $5("mpCopy").onclick = () => {
         try {
           navigator.clipboard.writeText(this.T.code);
@@ -17085,6 +17471,24 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         }
       };
       this.render();
+    }
+    // diagnóstico de la red de este jugador
+    async probe() {
+      const b = $5("mpProbe"), out = $5("mpProbeOut");
+      b.disabled = true;
+      out.textContent = "Probando la conexi\xF3n (unos segundos)\u2026";
+      try {
+        const r = await probeNetwork();
+        if (!r.ok) out.textContent = "Este navegador o esta p\xE1gina no permiten conexiones entre jugadores.";
+        else out.textContent = [
+          r.srflx ? "Conexi\xF3n directa por internet: posible (tu router deja ver tu direcci\xF3n p\xFAblica)." : "Conexi\xF3n directa por internet: no (tu red oculta tu direcci\xF3n; pasa en datos m\xF3viles o routers con CGNAT).",
+          r.relay ? "Retransmisi\xF3n WebRTC (TURN): alcanzada." : "Retransmisi\xF3n WebRTC (TURN): no alcanzada.",
+          r.srflx || r.relay ? "" : "Aun as\xED pod\xE9is jugar: si la conexi\xF3n directa falla, el juego pasa por un servidor de retransmisi\xF3n web, con algo m\xE1s de retardo."
+        ].filter(Boolean).join(" ");
+      } catch (e) {
+        out.textContent = "No se pudo hacer la prueba: " + (e.message || e);
+      }
+      b.disabled = false;
     }
     get name() {
       return ($5("mpName").value || "").trim().slice(0, 14) || "Operador";
@@ -17180,7 +17584,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.msg("Conectando con " + code + "\u2026");
       try {
         const T2 = this.T = new Transport();
-        const L = await T2.join(code);
+        const L = await T2.join(code, (s) => this.msg(s));
         this.state = "client";
         T2.on.msg = (L2, m) => this.clientMsg(m);
         T2.on.drop = () => {
@@ -17190,7 +17594,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           }
         };
         L.send({ t: "hello", p: PROTO, name: this.name, role: this.opts.role });
-        this.msg("Conectado. Esperando al anfitri\xF3n\u2026");
+        this.msg(L.relay ? `Conectado por el servidor de retransmisi\xF3n ${L.via} (algo m\xE1s de retardo). Esperando al anfitri\xF3n\u2026` : "Conectado directamente. Esperando al anfitri\xF3n\u2026");
       } catch (e) {
         console.warn(e);
         this.reset();
@@ -17264,7 +17668,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         $5("mpCopy").hidden = this.state !== "host";
         const L = this.T ? this.T.list() : [];
         $5("mpList").innerHTML = this.players.map((p) => {
-          const lk = this.state === "host" && p.L ? L.find((q) => q === p.L) : null, ping = lk && lk.rtt ? Math.round(lk.rtt) + " ms" : p.idx === 0 ? "anfitri\xF3n" : "";
+          const lk = this.state === "host" && p.L ? L.find((q) => q === p.L) : null, ping = lk && lk.rtt ? Math.round(lk.rtt) + " ms" + (lk.relay ? " \xB7 servidor" : " \xB7 directo") : p.idx === 0 ? "anfitri\xF3n" : "";
           return `<div class="mpRow${p.idx === this.me ? " me" : ""}"><b>${esc(p.name)}</b><span>${esc(ROLES[p.role]?.name || p.role)}</span><small>${ping}</small></div>`;
         }).join("") + (this.players.length < MAX ? `<div class="mpRow empty"><span>${MAX - this.players.length} hueco${MAX - this.players.length > 1 ? "s" : ""} para la IA de Halc\xF3n</span></div>` : "");
       }
@@ -17521,7 +17925,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       } else {
         const me = g.player.a;
         if (this.sendT <= 0) {
-          this.sendT = 1 / 30;
+          this.sendT = this.T.list()[0]?.relay ? 0.05 : 1 / 30;
           const emps = me.mount ? [[g.emplacements.indexOf(me.mount), me.mount.aim]] : [];
           const L = this.T.list()[0];
           if (L) L.sendBin(encode(g.time, me.alive ? [stateOf(me)] : [], emps));
