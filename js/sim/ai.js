@@ -333,7 +333,10 @@ export class AI {
         this.idleActivity(); break;
       case 'patrol':
         if (!this.route) { this.set('idle'); break; }
-        if (!this.path && this.waitT <= 0) { const p = this.route[this.ri]; if (dist(a.x, a.y, p[0], p[1]) < 0.7) { this.ri = (this.ri + 1) % this.route.length; this.waitT = rnd(1.5, 4); this.lookAng = a.aim + rnd(-1, 1); } else this.goto(p[0], p[1]); }
+        // en una patrulla móvil, los demás van detrás del jefe en fila; si el jefe cae o deja de patrullar, siguen ellos la ruta
+        if (this.sp.pl > 0) { const L = this.squad.members.find((m) => m.sp.pl === 0 && m.a.alive && !m.a.downed && m.state === 'patrol');
+          if (L) { const bx = L.a.x - Math.cos(L.a.aim) * 1.5 * this.sp.pl, by = L.a.y - Math.sin(L.a.aim) * 1.5 * this.sp.pl; if (dist(a.x, a.y, bx, by) > 1.4 && (!this.path || (this.repathT || 0) <= this.g.time)) { this.goto(bx, by); this.repathT = this.g.time + 0.8; } else if (dist(a.x, a.y, bx, by) <= 1.4) this.path = null; this.lookAng = L.a.aim + (this.sp.pl % 2 ? 0.9 : -0.9); this.ri = L.ri; break; } }
+        if (!this.path && this.waitT <= 0) { const p = this.route[this.ri]; if (dist(a.x, a.y, p[0], p[1]) < 0.7) { this.ri = (this.ri + 1) % this.route.length; this.waitT = this.sp.pl === 0 ? (Math.random() < 0.12 ? rnd(2, 5) : 0) : rnd(1.5, 4); this.lookAng = a.aim + rnd(-1, 1); } else this.goto(p[0], p[1]); }
         this.waitT -= 0.12; break;
       case 'suspicious': if (this.stateT > rnd(2.2, 3.5)) { if (!a.mount && (this.det > 0.45 || (this.stim && this.stim.type !== 'step'))) { this.set('investigate'); if (this.stim) this.goto(this.stim.x, this.stim.y); const mate = this.squad.members.find((m) => m !== this && m.a.alive && CALM[m.state] && !m.a.mount && dist(m.a.x, m.a.y, a.x, a.y) < 10); if (mate) { mate.set('alert'); mate.alertGoal = this.stim; mate.alertT = 20; } } else this.set(this.prevCalm || 'idle'); } break;
       case 'investigate': if (!this.path && this.stateT > 1) { if (this.stateT > 7) { this.set('alert'); this.alertT = rnd(18, 30); } else if (this.stim && this.stateT < 1.5) this.goto(this.stim.x, this.stim.y); } break;

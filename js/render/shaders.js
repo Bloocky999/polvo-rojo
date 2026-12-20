@@ -401,6 +401,11 @@ void main(){
     vec3 ra; float rh, rs; roofMat(wp,rtype,rtint,ra,rh,rs);
     float hc=k.top; vec3 nr=bevel(wp,hc,roofH(cl1,bid),roofH(cr1,bid),roofH(cu1,bid),roofH(cd1,bid));
     vec2 g2=vec2(dFdx(rh),dFdy(rh))/max(mpp,1e-5)*0.003; nr=normalize(vec3(nr.xy*1.4-g2,1.));
+    // ventanas y puertas de fachada marcadas en el borde del techo, para leerlas desde fuera
+    { int ow=0; // 1 ventana, 2 puerta
+      for(int i=-2;i<=2;i++){ Col q1=col(c+ivec2(i,0)), q2=col(c+ivec2(0,i)); if(q1.door||q2.door) ow=2; else if(ow==0 && (q1.win||q2.win)) ow=1; }
+      if(ow>0){ int ext=0; for(int i=0;i<4;i++){ ivec2 d=ivec2(i==0?5:i==1?-5:0, i==2?5:i==3?-5:0); if(int(texelFetch(uMat,c+d,0).b*255.+.5)!=bid) ext=1; }
+        if(ext==1){ vec3 mk= ow==1 ? vec3(0.50,0.66,0.74) : vec3(0.23,0.14,0.08); float edge = (k.win||k.door) ? 1. : 0.7; ra=mix(ra,mk,0.85*edge); rh=0.; } } }
     ra*=1.-0.3*(1.-nr.z); ra=toLin(ra);
     vec3 cr=shade(ra,nr,vec3(wp,hc+0.02),Lb.r,Lb.b,cl,rs);
     cr=mix(cr*mix(uFogDark,1.,0.55),cr,max(vis,0.55));

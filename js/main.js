@@ -225,6 +225,19 @@ async function boot(cfg) {
     if (keep < 1) { const cells = {}; for (const s of D.spawns) (cells[s.sq] = cells[s.sq] || []).push(s); const out = [];
       for (const k in cells) { const L = cells[k], n = Math.max(1, Math.round(L.length * keep)); const ord = L.filter((s) => s.role === 'leader').concat(L.filter((s) => s.role !== 'leader')); out.push(...ord.slice(0, n)); }
       D.spawns = D.spawns.filter((s) => out.includes(s)); } }
+  // patrullas móviles: pocos grupos pequeños que recorren el mapa por la calle; más en dificultades altas.
+  // Deterministas (semilla y dificultad del anfitrión): en red salen iguales en todas las máquinas
+  { const NP = { recluta: 2, veterano: 3, elite: 4 }[game.diff] ?? 3, SZ = game.diff === 'elite' ? [3, 3] : game.diff === 'recluta' ? [2, 2] : [2, 3];
+    let h = (((typeof seed === 'number' ? seed : 1) || 1) * 2654435761 + (game.diff || '').length * 97) >>> 0; const rr = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9 >>> 0) / 4294967296);
+    const st0 = D.start, ok = (x, y) => { const i = W.idx(x, y); return i >= 0 && !W.bid[i] && W.nav[W.navCell(x, y)] && Math.hypot(x - st0.x, y - st0.y) > 60 && !(Math.hypot(x - st0.x, y - st0.y) < 115 && W.los(x, y, 1.5, st0.x, st0.y, 1.5)); };
+    const pick = (fx, fy, r0, r1) => { for (let t = 0; t < 300; t++) { const x = fx === null ? 6 + rr() * (W.wm - 12) : fx + Math.cos(rr() * 6.283) * (r0 + rr() * (r1 - r0)), y = fx === null ? 6 + rr() * (W.hm - 12) : fy + Math.sin(rr() * 6.283) * (r0 + rr() * (r1 - r0)); if (ok(x, y)) return [x, y]; } return null; };
+    const used = [];
+    for (let p = 0; p < NP; p++) { let s0 = null; for (let t = 0; t < 20 && !s0; t++) { const c = pick(null); if (c && used.every((u) => Math.hypot(u[0] - c[0], u[1] - c[1]) > 40)) s0 = c; } if (!s0) continue; used.push(s0);
+      const wp = [s0]; for (let k = 0; k < 4; k++) { const n = pick(wp[wp.length - 1][0], wp[wp.length - 1][1], 22, 42); if (n) wp.push(n); }
+      if (wp.length < 3) continue; const route = [];
+      for (let k = 0; k < wp.length; k++) { const A = wp[k], B = wp[(k + 1) % wp.length], P = W.findPath(A[0], A[1], B[0], B[1], 400000); if (!P) continue; for (const q of P) { const qx = q[0] ?? q.x, qy = q[1] ?? q.y; const L = route[route.length - 1]; if (!L || Math.hypot(L[0] - qx, L[1] - qy) > 4) route.push([qx, qy]); } }
+      if (route.length < 4) continue; const n = SZ[0] + Math.floor(rr() * (SZ[1] - SZ[0] + 1)), sq = 'Patrulla ' + (p + 1);
+      for (let m = 0; m < n; m++) D.spawns.push({ sq, x: route[0][0] - m * 1.3, y: route[0][1] + (m % 2 ? 0.6 : -0.6), dir: 0, wpn: rr() < 0.65 ? 'akm' : 'ak74', st: 'patrol', route, pl: m, role: m === 0 ? 'leader' : undefined }); } }
   const bySq = {}; for (const s of D.spawns) (bySq[s.sq] = bySq[s.sq] || []).push(s);
   for (const k in bySq) { const L = bySq[k]; if (!L.some((s) => s.role === 'leader')) { const c = L.find((s) => s.mount === undefined && s.wpn !== 'pkm' && s.wpn !== 'svd'); if (c) c.role = 'leader'; } }
   // armas de apoyo de la milicia: en las células de 4 o más, un fusilero pasa a RPK; en las de 5 o más, otro lleva un RPG-7
