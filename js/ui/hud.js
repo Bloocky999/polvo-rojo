@@ -22,58 +22,82 @@ export class HUD {
     const el = document.createElement('div'); el.innerHTML = `<b>${name}</b>${text}`; $('radio').appendChild(el); const m = { el, t: 5 }; this.msgs.push(m);
     while (this.msgs.length > 4) { const o = this.msgs.shift(); o.el.remove(); }
   }
-  orderMark(x, y, type) { this.mark = { x, y, type, t: 1.6 }; }
+  mateName(o) { if (!o) return ''; if (o === this.g.player.a) return 'ti'; const m = (this.g.mates || this.g.squad || []).find((q) => q.a === o); return m ? m.name : 'compañero'; }
+  showOrders() { this.ordT = 4; }
+  orderMark(x, y, type) { this.mark = { x, y, type, t: 1.6 }; this.showOrders(); }
   update(dt, inp) {
     const g = this.g, pc = g.player, a = pc.a, gun = a.gun, H = a.health;
     this.toastT -= dt; if (this.toastT < 0.6) $('toast').style.opacity = Math.max(0, this.toastT / 0.6);
     this.domT -= dt;
     if (this.domT <= 0) {
       this.domT = 0.08;
+      let hurt = false;
       for (const k of ['head', 'thorax', 'stomach', 'armL', 'armR', 'legL', 'legR']) {
-        const f = clamp(H.p[k] / H.max[k], 0, 1), bleed = H.bleeds.some((b) => b.part === k);
-        const c = f <= 0 ? '#2a1412' : bleed ? `rgb(${200},${70 + f * 30 | 0},${60})` : f > 0.8 ? '#8f9c8c' : f > 0.45 ? '#c9a450' : '#c4573f';
+        const f = clamp(H.p[k] / H.max[k], 0, 1), bleed = H.bleeds.some((b) => b.part === k); if (f < 0.97 || bleed) hurt = true;
+        const c = f <= 0 ? '#2a1412' : bleed ? '#c4452e' : f > 0.8 ? '#b9b09a' : f > 0.45 ? '#d2a654' : '#c4573f';
         $('b_' + k).setAttribute('fill', c);
       }
-      $('blood').style.width = clamp((H.blood - 2700) / 2300, 0, 1) * 100 + '%'; $('blood').style.background = H.blood < 3800 ? 'var(--bad)' : 'var(--fg)';
-      $('stam').style.width = pc.stamina * 100 + '%'; $('plate').style.width = clamp(H.plate, 0, 100) + '%';
+      $('body').classList.toggle('hurt', hurt || H.frac.size > 0);
+      // constantes: la sangre siempre; aliento y placa solo cuando cuentan
+      const bl = clamp((H.blood - 2700) / 2300, 0, 1); $('blood').style.width = bl * 100 + '%'; $('blood').style.background = H.blood < 3800 ? '#c4452e' : H.blood < 4500 ? '#d2a654' : '#ecdfc8';
+      $('bloodV').textContent = H.blood < 4950 ? (H.blood / 1000).toFixed(1) + ' l' : '';
+      $('stam').style.width = pc.stamina * 100 + '%'; $('vStam').classList.toggle('fade', pc.stamina > 0.97);
+      $('plate').style.width = clamp(H.plate, 0, 100) + '%'; $('vPlate').classList.toggle('fade', !H.plateClass); $('plate').style.background = H.plate < 35 ? '#d2a654' : '#ecdfc8';
       const tags = []; const br = H.bleedRate();
-      if (br > 0) tags.push(`<span class="tag bad">Hemorragia${br > 9 ? ' grave' : ''}</span>`);
-      if (H.painEff > 0.45) tags.push('<span class="tag warn">Dolor</span>'); if (H.frac.size) tags.push(`<span class="tag warn">Fractura${H.frac.size > 1 ? 's' : ''}</span>`); if (H.painkT > 0) tags.push(`<span class="tag">Analgésico ${Math.ceil(H.painkT)} s</span>`); if (H.tq.size) tags.push('<span class="tag">Torniquete</span>'); if (a.supp > 0.35) tags.push('<span class="tag warn">Suprimido</span>');
-      if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === 'aid' ? 'Atendiendo' : 'Tratando'}</span>`); if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
+      if (br > 0) tags.push(`<span class="tag bad">${br > 9 ? 'Hemorragia grave' : 'Hemorragia'} · ${Math.round(br * 60)} ml/min</span>`);
+      if (a.downed) tags.push('<span class="tag bad">Caído</span>');
+      if (H.painEff > 0.45) tags.push('<span class="tag warn">Dolor</span>'); if (H.frac.size) tags.push(`<span class="tag warn">Fractura${H.frac.size > 1 ? 's' : ''}</span>`); if (H.painkT > 0) tags.push(`<span class="tag">Analgésico ${Math.ceil(H.painkT)} s</span>`); if (H.tq.size) tags.push('<span class="tag">Torniquete</span>'); if (a.supp > 0.35) tags.push('<span class="tag warn">Bajo fuego</span>');
+      if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === 'aid' ? 'Atendiendo a ' + this.mateName(a.act.target) : 'Tratándote'}</span>`); if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
       $('tags').innerHTML = tags.join('');
-      { const md = a.inv ? a.inv.meds() : {}, n = (k) => (md[k] ? md[k].n : 0); $('kit').textContent = `${ROLES[a.role]?.name || ''} · Granadas ${a.grenadeCount} · Vendas ${n('bandage')} · Torn. ${n('tourniquet')} · ${a.inv ? a.inv.weight().toFixed(1) + ' kg' : ''}${a.flashlight ? ' · Linterna' : ''}`; }
-      $('wName').textContent = a.glMode ? 'M203 · lanzagranadas' : gun.w.name; $('wCal').textContent = gun.w.cal; $('rnd').textContent = ammoIn(gun);
-      $('rnd').style.color = gun.mag + gun.chamber <= Math.ceil(gun.w.mag * 0.2) ? 'var(--warn)' : '#eef1ec';
-      $('mags').innerHTML = gun.mags.slice(0, 14).map((m) => `<span><u style="height:${(m / gun.w.mag) * 100}%"></u></span>`).join('') + (gun.mags.length > 14 ? `<em>+${gun.mags.length - 14}</em>` : '');
-      { const gl = !a.glMode && a.primary && a.primary.gl; $('wCal').textContent = gun.w.cal + (gun.ammo && AMMO[gun.ammo] ? ' · ' + AMMO[gun.ammo].name : '') + (gl ? ` · M203 ${gl.mag + gl.chamber ? 'cargado' : 'vacío'} +${gl.mags.length} (V/3)` : a.glMode ? ' · V/3 vuelve al fusil' : '') + (gun.w.tube ? ` · ${gun.mags[0] || 0} sueltos` : ''); }
-      { const h = gun.heat || 0; $('wHeat').style.width = h * 100 + '%'; $('wHeat').style.background = h > 0.85 ? '#e0603a' : h > 0.6 ? '#d6a341' : '#cfd5cd'; const A = a.act && a.act.type;
-        $('wState').textContent = A === 'clear' ? 'Desencasquillando' : A === 'barrel' ? 'Cambiando cañón' : gun.jam ? 'Encasquillada · R' : gun.hot ? (gun.w.barrel ? 'Al rojo · mantén R' : 'Sobrecalentada') : h > 0.65 ? 'Caliente' : ''; $('wState').style.color = h > 0.65 && !gun.jam && !gun.hot ? 'var(--warn)' : ''; }
+      { const md = a.inv ? a.inv.meds() : {}, n = (k) => (md[k] ? md[k].n : 0); $('kit').textContent = `${ROLES[a.role]?.name || ''} · ${a.grenadeCount} gr · ${n('bandage')} vendas · ${n('tourniquet')} torn. · ${a.inv ? a.inv.weight().toFixed(1) + ' kg' : ''}`; }
+      // arma
+      $('wName').textContent = a.glMode ? 'M203' : gun.w.name; const left = ammoIn(gun); $('rnd').textContent = left;
+      const cnt = gun.mag + gun.chamber; $('rnd').className = 'rnd' + (cnt === 0 ? ' out' : cnt <= Math.ceil(gun.w.mag * 0.2) ? ' low' : '');
+      $('mags').innerHTML = gun.mags.slice(0, 12).map((m) => `<span><u style="height:${(m / gun.w.mag) * 100}%"></u></span>`).join('') + (gun.mags.length > 12 ? `<em>+${gun.mags.length - 12}</em>` : '');
+      { const gl = !a.glMode && a.primary && a.primary.gl; $('wCal').textContent = gun.w.cal + (gun.ammo && AMMO[gun.ammo] ? ' · ' + AMMO[gun.ammo].name : '') + (gl ? ` · M203 ${gl.mag + gl.chamber ? 'cargado' : 'vacío'} +${gl.mags.length}` : a.glMode ? ' · V vuelve al fusil' : '') + (gun.w.tube ? ` · ${gun.mags[0] || 0} sueltos` : ''); }
+      { const h = gun.heat || 0; $('wHeat').style.width = h * 100 + '%'; $('wHeat').style.background = h > 0.85 ? '#e0644a' : h > 0.6 ? '#d2a654' : '#ecdfc8'; const A = a.act && a.act.type;
+        const stt = A === 'clear' ? 'Desencasquillando' : A === 'barrel' ? 'Cambiando cañón' : gun.jam ? 'Encasquillada · R' : gun.hot ? (gun.w.barrel ? 'Al rojo · mantén R' : 'Sobrecalentada') : h > 0.65 ? 'Caliente' : '';
+        $('wState').textContent = stt; $('wState').style.color = h > 0.65 && !gun.jam && !gun.hot ? '#e2b866' : ''; $('wHeatRow').classList.toggle('fade', h < 0.22 && !stt); }
       // barra de atajos 4-7
       if (a.inv) { const key = a.inv.quick.map((id) => id + ':' + (id ? a.inv.count((i) => i.def.id === id) : 0)).join('|'); if (key !== this.qKey) { this.qKey = key; const host = $('quick'); host.innerHTML = '';
         a.inv.quick.forEach((id, k) => { const n = id ? a.inv.count((i) => i.def.id === id) : 0, b = document.createElement('div'); b.className = 'qb' + (id && n ? '' : ' none'); b.innerHTML = `<b>${k + 4}</b>`;
           if (id) { let c = this.qIcons[id]; if (!c) { c = document.createElement('canvas'); c.width = c.height = 80; const x = c.getContext('2d'); x.scale(2, 2); drawIcon(x, { def: ITEMS[id], rot: false }, 40, 40); this.qIcons[id] = c; } const cc = document.createElement('canvas'); cc.width = cc.height = 80; cc.getContext('2d').drawImage(c, 0, 0); b.appendChild(cc); b.insertAdjacentHTML('beforeend', `<i>${n}</i>`); }
           host.appendChild(b); }); } }
-      $('wMode').textContent = a.glMode ? 'M203' : gun.w.modes[gun.mode]; $('wStance').textContent = (a.sprint ? 'Corriendo' : a.crouch ? 'Agachado' : 'De pie') + (pc.rest ? ' · Arma apoyada' : '');
+      $('wMode').textContent = a.glMode ? '40 mm' : gun.w.modes[gun.mode]; $('wStance').textContent = (a.sprint ? 'Corriendo' : a.crouch ? 'Agachado' : a.walk ? 'Paso lento' : 'De pie') + (pc.rest ? ' · arma apoyada' : '');
+      // objetivo
       const H2 = g.hostiles || g.ai, alive = H2.filter((x) => x.a.alive).length, tot = H2.length;
       $('objT').textContent = alive ? 'Neutralizar hostiles' : 'Sector despejado';
-      const t = g.time | 0; $('objS').innerHTML = `<b>${tot - alive}</b> / ${tot} neutralizados · ${String((t / 60) | 0).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-      // equipo
+      const t = g.time | 0; $('objS').innerHTML = `<b>${tot - alive}</b>/${tot}`; $('objBar').style.width = (tot ? ((tot - alive) / tot) * 100 : 0) + '%';
+      $('objClock').textContent = `${String((t / 60) | 0).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+      // equipo: estado, munición y, si está herido, qué le pasa y a qué distancia
       const MT = g.mates || g.squad;
       if (MT && MT.length) {
-        $('sqRows').innerHTML = MT.map((m) => { const b = m.a, hh = b.health, f = clamp((hh.blood - 2700) / 2300, 0, 1); const col = !b.alive ? '#3a2220' : b.downed ? 'var(--bad)' : hh.bleeds.length ? 'var(--warn)' : 'var(--ok)';
-          const am = !b.alive ? '—' : m.human ? (b.netAm || '—') : m.am ?? b.gun.mag + b.gun.chamber + '/' + b.gun.mags.length; return `<div class="row"><span class="dot" style="background:${col}"></span><span class="nm">${m.name}<small>${ROLES[b.role]?.tag || ''}</small></span><span class="st">${b.alive ? (b.downed ? 'Caído' : m.status) : 'Baja'}</span><span class="am">${am}</span></div>`; }).join('');
+        $('sqRows').innerHTML = MT.map((m) => { const b = m.a, hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), dm = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+          const col = !b.alive ? '#3a2220' : b.downed ? '#c4452e' : heavy ? '#c4452e' : hh.bleeds.length ? '#d2a654' : '#8fa27f';
+          const med = !b.alive ? '' : b.downed ? `<span class="med">Caído · ${dm} m</span>` : heavy ? `<span class="med">Sangra · ${dm} m</span>` : hh.bleeds.length ? `<span class="med lb">Herido</span>` : '';
+          const am = !b.alive ? '' : m.human ? (b.netAm || '') : m.am ?? b.gun.mag + b.gun.chamber + '/' + b.gun.mags.length;
+          return `<div class="row${b.alive ? '' : ' dead'}"><span class="bar3" style="background:${col}"></span><span><span class="nm">${m.name}<small>${ROLES[b.role]?.tag || ''}</small></span>${med}<span class="st">${b.alive ? (b.downed ? 'Necesita ayuda' : m.status) : 'Baja'}</span></span><span class="am">${am}</span></div>`; }).join('');
+        { const sb = $('squad').getBoundingClientRect(); if (sb.height) $('radio').style.top = Math.round(sb.bottom + 12) + 'px'; }
         const roe = g.squad.find((m) => m.a.alive); if (roe) { $('roe').textContent = roe.roe === 'free' ? 'Fuego libre' : 'Alto el fuego'; $('roe').className = 'roe' + (roe.roe === 'free' ? '' : ' hold'); }
       }
       for (const m of this.msgs) { m.t -= 0.08; if (m.t < 1) m.el.style.opacity = Math.max(0, m.t); }
-      const d = pc.door; let pr = '';
-      if (d && a.alive) pr = d.kind === 'shutter' ? (d.open ? 'F · Bajar persiana' : 'F · Subir persiana') : d.open ? 'F · Cerrar' : (d.kind === 'door' ? 'F · Abrir   ·   mantener F · Patada' : 'F · Abrir');
-      if (a.mount) pr = `${a.mount.w.name} · clic disparar · R cambiar cinta · F o mover: dejar el arma`;
-      else if (pc.emp && a.alive) pr = `F · Usar ${pc.emp.kind === 'dshk' ? 'DShK 12,7' : 'PKM en trípode'}`;
-      if (!pr && a.alive && !a.mount) { const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.lootPileAt && g.lootPileAt(a.x, a.y); if (dead) pr = 'Tab · Registrar el cuerpo'; else if (pile) pr = 'Tab · Recoger del suelo'; }
-      if (!pr && a.alive && H.bleeds.length) pr = `H · Atención médica (Espacio: tratar todo) · pierdes ${Math.round(H.bleedRate() * 60)} ml/min`;
-      if (pc.gHold) pr = 'Suelta G para lanzar · clic izq.+der. cancela';
-      { const near = g.explosives && g.explosives.list.find((o) => o.kind === 'frag' && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) pr = '¡GRANADA CERCA!'; $('prompt').style.color = near ? 'var(--bad)' : ''; }
-      $('prompt').textContent = pr;
+      // aviso contextual: tecla + acción
+      const d = pc.door; let pr = [], alert = false;
+      if (d && a.alive) pr = d.kind === 'shutter' ? [['F', d.open ? 'Bajar persiana' : 'Subir persiana']] : d.open ? [['F', 'Cerrar']] : d.kind === 'door' ? [['F', 'Abrir'], ['mantén F', 'Patada']] : [['F', 'Abrir']];
+      if (a.mount) pr = [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['F', 'Dejar el arma']];
+      else if (pc.emp && a.alive) pr = [['F', 'Usar ' + (pc.emp.kind === 'dshk' ? 'DShK 12,7' : 'PKM en trípode')]];
+      if (!pr.length && a.alive && !a.mount) {
+        // un compañero herido al lado tiene prioridad sobre registrar cuerpos
+        const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null;
+        if (pat && pat !== a) pr = [['H', `Atender a ${this.mateName(pat)}${pat.downed ? ' · caído' : pat.health.bleeds.some((q) => q.heavy) ? ' · sangra mucho' : pat.health.bleeds.length ? ' · sangra' : ''}`]];
+        else { const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.lootPileAt && g.lootPileAt(a.x, a.y); if (dead) pr = [['Tab', 'Registrar el cuerpo']]; else if (pile) pr = [['Tab', 'Recoger del suelo']]; }
+      }
+      if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [['H', 'Curarte'], ['Espacio', 'en el menú: tratar todo']];
+      if (pc.gHold) pr = [['suelta G', 'Lanzar'], ['clic izq.+der.', 'Cancelar']];
+      { const near = g.explosives && g.explosives.list.find((o) => o.kind === 'frag' && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', '¡Granada cerca!']]; alert = true; } }
+      const key = alert + JSON.stringify(pr); if (key !== this.prKey) { this.prKey = key; $('prompt').className = 'hud' + (alert ? ' alert' : ''); $('prompt').innerHTML = pr.map(([k2, t2]) => `<span>${k2 ? `<kbd>${k2}</kbd>` : ''}${t2}</span>`).join(''); }
+      // las órdenes del equipo se enseñan al principio y cuando se usan; luego se apartan
+      this.ordT = (this.ordT ?? 25) - 0.08; $('orders').classList.toggle('fade', this.ordT <= 0 && !g.mapOpen);
       if (g.showFps) { $('fps').hidden = false; $('fps').textContent = (1000 / g.renderer.frameMs).toFixed(0) + ' FPS · ' + Math.round(g.renderer.iw) + '×' + Math.round(g.renderer.ih); } else $('fps').hidden = true;
     }
     this.drawCompass(a.aim); this.drawOverlay(inp);
@@ -115,8 +139,22 @@ export class HUD {
     // línea tenue de puntería del arma hacia el cursor (orientación real con balanceo)
     x.strokeStyle = 'rgba(230,235,225,0.07)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px + Math.cos(a.aim) * 30, py + Math.sin(a.aim) * 30); x.lineTo(px + Math.cos(a.aim) * Math.hypot(mx - px, my - py), py + Math.sin(a.aim) * Math.hypot(mx - px, my - py)); x.stroke();
     for (const m of g.mates || g.squad || []) { const b = m.a; if (!b.alive) continue; const [sx, sy] = R.toScreen(b.x, b.y);
-      x.strokeStyle = b.downed ? 'rgba(200,87,75,0.9)' : 'rgba(147,177,139,0.85)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx - 5, sy - 24); x.lineTo(sx, sy - 19); x.lineTo(sx + 5, sy - 24); x.stroke();
-      x.font = '500 9px "IBM Plex Mono", monospace'; x.textAlign = 'center'; x.fillStyle = 'rgba(205,214,205,0.7)'; x.fillText(m.name.toUpperCase(), sx, sy - 28);
+      const hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), need = b.downed || heavy, bleed = hh.bleeds.length > 0, pulse = 0.55 + 0.45 * Math.sin(g.time * 6);
+      const off = sx < 30 || sy < 40 || sx > innerWidth - 30 || sy > innerHeight - 30;
+      if (off) {
+        // fuera de pantalla: solo los que necesitan ayuda, con flecha en el borde, nombre y distancia
+        if (need) { const cx = innerWidth / 2, cy = innerHeight / 2, an = Math.atan2(sy - cy, sx - cx), k = Math.min(Math.max(50, innerWidth / 2 - 300) / Math.abs(Math.cos(an) || 1e-6), Math.max(50, innerHeight / 2 - 150) / Math.abs(Math.sin(an) || 1e-6)), ex = cx + Math.cos(an) * k, ey = cy + Math.sin(an) * k;
+          x.save(); x.translate(ex, ey); x.rotate(an); x.fillStyle = `rgba(196,69,46,${0.6 + 0.4 * pulse})`; x.beginPath(); x.moveTo(13, 0); x.lineTo(-6, -8); x.lineTo(-2, 0); x.lineTo(-6, 8); x.closePath(); x.fill(); x.restore();
+          x.font = '600 13px "Barlow Condensed", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#ecdfc8'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.fillText(`${m.name} · ${b.downed ? 'caído' : 'sangra'} · ${Math.round(Math.hypot(b.x - a.x, b.y - a.y))} m`, ex - Math.cos(an) * 22, ey - Math.sin(an) * 22 + 4); x.shadowBlur = 0; }
+        continue;
+      }
+      x.strokeStyle = need ? `rgba(196,69,46,${0.7 + 0.3 * pulse})` : 'rgba(236,223,200,0.8)'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(sx - 5, sy - 24); x.lineTo(sx, sy - 19); x.lineTo(sx + 5, sy - 24); x.stroke();
+      x.font = '600 12px "Barlow Condensed", sans-serif'; x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.fillStyle = 'rgba(236,223,200,0.85)'; x.fillText(m.name, sx, sy - 28); x.shadowBlur = 0;
+      // herido: cruz (caído o hemorragia grave) o gota (hemorragia leve) sobre el nombre; de cerca, la tecla
+      if (need || bleed) { const iy = sy - 46;
+        if (need) { x.fillStyle = `rgba(196,69,46,${0.75 + 0.25 * pulse})`; x.fillRect(sx - 2.5, iy - 8, 5, 16); x.fillRect(sx - 8, iy - 2.5, 16, 5); }
+        else { x.fillStyle = 'rgba(210,166,84,0.95)'; x.beginPath(); x.moveTo(sx, iy - 8); x.quadraticCurveTo(sx + 6, iy, sx, iy + 6); x.quadraticCurveTo(sx - 6, iy, sx, iy - 8); x.fill(); }
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 2.4) { x.font = '600 11px "IBM Plex Mono", monospace'; x.fillStyle = '#ecdfc8'; x.fillText('H', sx + 16, iy + 4); x.strokeStyle = 'rgba(236,223,200,.6)'; x.lineWidth = 1; x.strokeRect(sx + 9.5, iy - 6.5, 13, 14); } }
       // contactos que ve el equipo y tú no
       if (m.visible && m.tgt && m.tgt.alive && !m.tgt._vis) { const [ex, ey] = R.toScreen(m.tgt.x, m.tgt.y); x.strokeStyle = 'rgba(214,92,70,0.85)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(ex, ey - 9); x.lineTo(ex + 8, ey + 6); x.lineTo(ex - 8, ey + 6); x.closePath(); x.stroke(); }
       if (m.human) continue;

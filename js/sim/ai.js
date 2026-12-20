@@ -569,6 +569,7 @@ export const ORDERS = { follow: 'Seguidme', hold: 'Mantened posición', move: 'M
 const SLOTS = [[-2.0, 1.7], [-2.0, -1.7], [-3.9, 0.3], [-3.6, 2.9]]; // cuña tras el operador (x atrás, y lateral)
 
 const SHARED_CALL = new Set(['grenade_in', 'contact', 'man_down', 'target_down', 'rpg_in']);
+const R_CALM = ['Aquí estoy, tápame.', 'Rápido, por favor.', 'Gracias, aguanto.'];
 export class FriendlyAI extends AI {
   constructor(game, actor, sp, squad, idx, name) {
     super(game, actor, Object.assign({ st: 'idle', dir: sp.dir || 0 }, sp), squad);
@@ -689,6 +690,8 @@ export class FriendlyAI extends AI {
     if (a.gun.jam && !this.jamCalled) { this.jamCalled = true; this.callout('¡Encasquillada!', 'jam'); } else if (!a.gun.jam) this.jamCalled = false;
     a.low = false; a.blind = false;
     if (a.busy) { a.move(dt, 0, 0, 10, 14); a.crouch = true; a.ads = false; return; }
+    // alguien le está curando: se queda quieto y agachado, vigilando su sector, hasta que termine
+    { const med = g.actors.find((o) => o.alive && o !== a && o.act && o.act.type === 'aid' && o.act.target === a); if (med) { a.move(dt, 0, 0, 10, 14); a.crouch = true; a.ads = false; if (!this.beingT) { this.beingT = 1; if (med === g.player.a) this.callout(R_CALM[(Math.random() * R_CALM.length) | 0], 'ack_hold'); } return; } this.beingT = 0; }
     // disparo de 40 mm: mano al M203, apuntar, disparar, recargar y volver al fusil
     if (!this.glShot && a.glMode && a.gun.reload < 0 && !a.busy && !a.act) { if (a.gun.mag + a.gun.chamber === 0 && a.gun.mags.length) a.startReload(); else a.toggleGL(false); }
     if (this.glShot) { const S = this.glShot; a.move(dt, 0, 0, 10, 14); a.crouch = true;

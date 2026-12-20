@@ -28,69 +28,88 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:12px/1.
 #stage,#stage canvas{position:fixed;inset:0;display:block}
 body.playing{cursor:none}
 #ov{position:fixed;inset:0;pointer-events:none}
-.hud{position:fixed;pointer-events:none;text-transform:uppercase;letter-spacing:.08em;transition:opacity .4s}
-.hud[hidden]{display:none}
 .k{color:var(--dim);font-size:10px;letter-spacing:.14em}
-#obj{left:22px;top:18px;max-width:340px}
-#obj .t{font:600 15px/1.2 var(--cond);letter-spacing:.12em;color:var(--fg)}
-#obj .s{margin-top:4px;color:var(--dim)}
-#obj .s b{color:var(--acc);font-weight:500}
-#compass{left:50%;top:12px;transform:translateX(-50%)}
-#status{left:22px;bottom:20px;display:flex;gap:16px;align-items:flex-end}
-#body{width:66px;height:132px}
-#body path,#body rect,#body circle,#body ellipse{transition:fill .25s;stroke:rgba(0,0,0,.55);stroke-width:1}
-.bars{display:flex;flex-direction:column;gap:7px;min-width:150px}
-.bar{display:flex;flex-direction:column;gap:3px}
-.bar i{display:block;height:3px;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
-.bar i u{position:absolute;inset:0 auto 0 0;background:var(--fg);transition:width .2s}
-.tags{display:flex;gap:6px;flex-wrap:wrap;min-height:18px}
-.tag{font-size:10px;padding:1px 6px;border:1px solid var(--line2);color:var(--fg)}
-.tag.bad{border-color:rgba(200,87,75,.6);color:#e0857a}
-.tag.warn{border-color:rgba(214,163,65,.55);color:var(--warn)}
-#weapon{right:24px;bottom:20px;text-align:right}
-#weapon .nm{font:600 16px/1 var(--cond);letter-spacing:.14em}
-#weapon .cal{color:var(--dim);font-size:10px;margin-top:3px}
-#weapon .ammo{display:flex;align-items:flex-end;justify-content:flex-end;gap:10px;margin-top:6px}
-#weapon .rnd{font:500 46px/0.9 var(--cond);letter-spacing:.02em;color:#eef1ec;font-variant-numeric:tabular-nums}
-#weapon .mags{display:flex;gap:3px;align-items:flex-end;height:26px}
-#weapon .mags span{width:5px;background:rgba(255,255,255,.1);position:relative;height:26px}
-#weapon .mags span u{position:absolute;left:0;right:0;bottom:0;background:#cfd5cd}
-#weapon .mode{margin-top:6px;display:flex;gap:10px;justify-content:flex-end;color:var(--dim);font-size:10px}
-#weapon .mode b{color:var(--fg);font-weight:500}
-#weapon .heat{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:6px}
-#weapon .heat i{display:block;width:120px;height:3px;background:rgba(255,255,255,.08)}
-#weapon .heat u{display:block;height:100%;width:0;background:#cfd5cd;transition:width .2s,background .3s}
-#weapon .heat b{font-size:10px;font-weight:500;color:var(--bad);min-width:0}
-#quick{right:24px;bottom:168px;display:flex;gap:4px}
-#quick .qb{position:relative;width:40px;height:40px;background:rgba(10,12,12,.55);border:1px solid var(--line2)}
-#quick .qb canvas{width:40px;height:40px}
-#quick .qb b{position:absolute;left:3px;top:1px;font-size:10px;color:var(--acc);font-weight:500}
-#quick .qb i{position:absolute;right:3px;bottom:1px;font-size:10px;font-style:normal;color:#fff;text-shadow:0 1px 2px #000}
-#quick .qb.none{opacity:.35}
 .quick{margin-top:6px}.qslot{position:relative;width:46px;height:46px;border:1px dashed var(--line2);background:rgba(255,255,255,.03);display:flex;align-items:center;justify-content:center}
 .qslot.okT{border-color:var(--ok)}.qslot .qk{position:absolute;left:3px;top:1px;font-size:10px;color:var(--acc)}.qslot .qn{position:absolute;right:3px;bottom:1px;font-size:10px;color:#fff}.qslot .qn.none{color:var(--bad)}
-#prompt{left:50%;bottom:118px;transform:translateX(-50%);color:var(--acc);font-size:11px;text-align:center}
-#toast{left:50%;bottom:142px;transform:translateX(-50%);color:var(--fg);font-size:11px;opacity:0}
-#fps{right:12px;top:10px;color:var(--dim);font-size:10px}
-#squad{left:22px;top:92px;width:250px}
-#squad .row{display:grid;grid-template-columns:8px 84px 1fr 44px;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line)}
-#squad .row:last-of-type{border-bottom:0}
-#squad .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
-#squad .nm{font:600 13px/1 var(--cond);letter-spacing:.12em;color:var(--fg)}
-#squad .nm small{margin-left:5px;font:500 9px var(--mono);color:var(--acc)}
-#weapon .mags em{font-style:normal;color:var(--dim);font-size:10px}
-#squad .st{color:var(--dim);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#squad .am{color:var(--dim);font-size:10px;text-align:right;font-variant-numeric:tabular-nums}
-#squad .hd{display:flex;justify-content:space-between;margin-bottom:4px}
-#squad .roe{font-size:10px;color:var(--ok)}
-#squad .roe.hold{color:var(--warn)}
-#radio{left:22px;top:212px;width:300px;display:flex;flex-direction:column;gap:2px;text-transform:none;letter-spacing:.02em}
-#radio div{font-size:11px;color:#c9d2c7;transition:opacity .6s}
-#radio b{color:var(--acc);font-weight:500;text-transform:uppercase;letter-spacing:.1em;margin-right:6px}
-#orders{left:50%;bottom:20px;transform:translateX(-50%);color:var(--dim);font-size:10px;display:flex;gap:12px;white-space:nowrap}
-#orders .sep{width:1px;background:var(--line2)}
-#kit{max-width:250px;line-height:1.5}
-#orders b{color:var(--fg);font-weight:500;margin-right:4px}
+/* ---- HUD: minimalista, de la paleta de la portada; cada pieza aparece cuando importa ---- */
+.hud{position:fixed;pointer-events:none;transition:opacity .35s;color:#ecdfc8;font:500 13px/1.35 'Barlow',sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.35)}
+.hud[hidden]{display:none}
+.hud .fade,.hud.fade{opacity:0}
+.hud kbd{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;margin-right:6px;border:1px solid rgba(236,223,200,.55);border-bottom-width:2px;border-radius:3px;font:600 11px/1 'IBM Plex Mono',monospace;color:#ecdfc8;background:rgba(27,19,16,.55);text-shadow:none;box-sizing:border-box}
+#obj{left:24px;top:18px;width:250px}
+#obj .oSec{display:flex;justify-content:space-between;font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;color:#c2a477}
+#obj .oT{margin-top:6px;font:600 19px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+#obj .oProg{display:flex;align-items:center;gap:10px;margin-top:7px;font:500 12px/1 'IBM Plex Mono',monospace;color:rgba(236,223,200,.7)}
+#obj .oProg i{flex:1;height:2px;background:rgba(236,223,200,.16);position:relative}
+#obj .oProg u{position:absolute;inset:0 auto 0 0;background:#c2a477;transition:width .4s}
+#obj .oProg b{color:#ecdfc8;font-weight:500}
+#compass{left:50%;top:10px;transform:translateX(-50%);opacity:.9}
+#status{left:24px;bottom:22px;display:flex;gap:14px;align-items:flex-end}
+#body{width:46px;height:92px;transition:opacity .5s;opacity:.5}
+#body.hurt{opacity:1}
+#body path,#body rect,#body circle,#body ellipse{transition:fill .25s;stroke:rgba(0,0,0,.6);stroke-width:1.2}
+.hVit{display:flex;flex-direction:column;gap:6px;width:190px}
+.vRow{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:8px;transition:opacity .4s,max-height .4s;max-height:20px;overflow:hidden}
+.vRow.fade{opacity:0;max-height:0}
+.vK{font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;color:rgba(236,223,200,.7)}
+.vRow i{display:block;height:3px;background:rgba(236,223,200,.14);position:relative;overflow:hidden}
+.vRow i u{position:absolute;inset:0 auto 0 0;background:#ecdfc8;transition:width .2s,background .3s}
+.vRow b{font:500 11px/1 'IBM Plex Mono',monospace;color:rgba(236,223,200,.75);font-weight:400}
+.tags{display:flex;gap:5px;flex-wrap:wrap}
+.tag{font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;padding:3px 7px;border-radius:2px;background:rgba(27,19,16,.6);color:#ecdfc8}
+.tag.bad{background:rgba(181,65,42,.85);color:#fff1e6}
+.tag.warn{background:rgba(194,164,119,.85);color:#1b1310;text-shadow:none}
+.kit{font:500 11px/1.3 'IBM Plex Mono',monospace;color:rgba(236,223,200,.55)}
+#weapon{right:26px;bottom:22px;text-align:right;min-width:210px}
+#weapon .wTop{display:flex;justify-content:flex-end;align-items:baseline;gap:10px}
+#weapon .nm{font:600 17px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em}
+#weapon .wMode{font:600 11px/1 'IBM Plex Mono',monospace;padding:3px 6px;border:1px solid rgba(236,223,200,.4);border-radius:2px;color:rgba(236,223,200,.85);text-shadow:none}
+#weapon .ammo{display:flex;align-items:flex-end;justify-content:flex-end;gap:12px;margin-top:4px}
+#weapon .rnd{font:600 54px/0.86 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;transition:color .2s}
+#weapon .rnd.low{color:#e2b866}#weapon .rnd.out{color:#e0644a}
+#weapon .mags{display:flex;gap:3px;align-items:flex-end;height:30px}
+#weapon .mags span{width:5px;height:30px;background:rgba(236,223,200,.14);position:relative}
+#weapon .mags span u{position:absolute;left:0;right:0;bottom:0;background:#ecdfc8}
+#weapon .mags em{font:500 11px 'IBM Plex Mono',monospace;color:rgba(236,223,200,.6);font-style:normal}
+#weapon .cal{margin-top:5px;font:500 11px/1.3 'IBM Plex Mono',monospace;color:rgba(236,223,200,.55)}
+#weapon .heat{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:5px;transition:opacity .4s}
+#weapon .heat i{display:block;width:110px;height:3px;background:rgba(236,223,200,.14)}
+#weapon .heat u{display:block;height:100%;width:0;background:#ecdfc8;transition:width .2s,background .3s}
+#weapon .heat b{font:600 12px/1 'Barlow Condensed',sans-serif;color:#e0644a}
+#weapon .stance{margin-top:5px;font:600 12px/1 'Barlow Condensed',sans-serif;color:rgba(236,223,200,.6)}
+#quick{right:26px;bottom:178px;display:flex;gap:5px}
+#quick .qb{position:relative;width:40px;height:40px;background:rgba(27,19,16,.5);border:1px solid rgba(236,223,200,.22);border-radius:2px}
+#quick .qb canvas{width:40px;height:40px}
+#quick .qb b{position:absolute;left:3px;top:2px;font:600 10px 'IBM Plex Mono',monospace;color:#c2a477}
+#quick .qb i{position:absolute;right:3px;bottom:1px;font:600 11px 'IBM Plex Mono',monospace;font-style:normal;color:#fff}
+#quick .qb.none{opacity:.3}
+#prompt{left:50%;bottom:120px;transform:translateX(-50%);display:flex;gap:18px;align-items:center;font:600 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;white-space:nowrap}
+#prompt>span{display:inline-flex;align-items:center}
+#prompt.alert{color:#ff8a6e;font-size:20px;letter-spacing:.06em}
+#prompt .sub{font:500 12px/1 'IBM Plex Mono',monospace;color:rgba(236,223,200,.65)}
+#toast{left:50%;top:76px;transform:translateX(-50%);font:600 16px/1.2 'Barlow Condensed',sans-serif;letter-spacing:.03em;opacity:0;padding:7px 14px;background:rgba(27,19,16,.6);border-left:2px solid #b5412a;text-shadow:none;white-space:nowrap}
+#fps{right:12px;top:10px;font:500 11px 'IBM Plex Mono',monospace;color:rgba(236,223,200,.6)}
+#squad{left:24px;top:108px;width:250px}
+#squad .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;color:#c2a477}
+#squad .roe{font:600 12px/1 'Barlow Condensed',sans-serif;color:rgba(236,223,200,.7)}
+#squad .roe.hold{color:#e2b866}
+#squad .row{display:grid;grid-template-columns:3px 1fr auto;gap:9px;align-items:center;padding:4px 0}
+#squad .bar3{width:3px;height:26px;border-radius:1px;background:#8fa27f}
+#squad .nm{font:600 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+#squad .nm small{margin-left:6px;font:600 11px 'Barlow Condensed',sans-serif;color:#c2a477}
+#squad .st{display:block;margin-top:2px;font:400 12px/1 'Barlow',sans-serif;color:rgba(236,223,200,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+#squad .am{font:500 11px 'IBM Plex Mono',monospace;color:rgba(236,223,200,.6);text-align:right}
+#squad .med{font:600 11px/1 'Barlow Condensed',sans-serif;padding:2px 5px;border-radius:2px;background:#b5412a;color:#fff1e6;text-shadow:none;margin-left:6px}
+#squad .med.lb{background:rgba(194,164,119,.9);color:#1b1310}
+#squad .row.dead{opacity:.4}
+#radio{left:24px;top:236px;width:320px;display:flex;flex-direction:column;gap:3px}
+#radio div{font:400 13px/1.3 'Barlow',sans-serif;transition:opacity .6s}
+#radio b{color:#c2a477;font:600 13px 'Barlow Condensed',sans-serif;letter-spacing:.03em;margin-right:7px}
+#orders{left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:14px;white-space:nowrap;font:600 13px/1 'Barlow Condensed',sans-serif;color:rgba(236,223,200,.8);transition:opacity .5s,transform .5s}
+#orders.fade{opacity:0;transform:translate(-50%,8px)}
+#orders>span{display:inline-flex;align-items:center}
+#orders .sep{width:1px;height:16px;background:rgba(236,223,200,.25)}
+@media (max-width:900px){#squad{top:96px;width:210px}#radio{top:220px;width:260px}#weapon .rnd{font-size:44px}}
 /* pantallas */
 .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 700px at 30% 40%,rgba(40,34,24,.55),rgba(5,6,6,.96));z-index:10}
 .screen[hidden]{display:none}
@@ -195,6 +214,20 @@ input[type=range]{width:160px;accent-color:#c9b27b}
 body.mpClient .hostOnly .mTimes,body.mpClient .hostOnly .mTeam{opacity:.45;pointer-events:none}
 body.mpClient .hostOnly .mHostNote{display:block}
 .mBrief{padding:18px 0;color:#d9cbb2}
+.mMap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(220px,1fr);gap:20px;max-width:860px;align-items:start}
+.mMapPrev{position:relative;aspect-ratio:200/128;border:1px solid var(--rule);background:#0e0907}
+.mMapPrev canvas{width:100%;height:100%;display:block}
+.mMapBusy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(14,9,7,.55);color:var(--sand);font:500 16px 'Barlow Condensed',sans-serif;letter-spacing:.08em}
+.mMapBusy[hidden]{display:none}
+.mMapSide .seg{margin-bottom:14px}
+.mMapName{font:600 26px/1.1 'Barlow Condensed',sans-serif;color:var(--bone)}
+.mMapZones{margin:4px 0 14px;color:var(--smoke);font-size:14px;max-width:34ch}
+.mSeedRow{display:flex;gap:8px;align-items:center;margin-bottom:10px;color:var(--smoke);font-size:14px}
+.mSeedRow input{width:7.2em;background:none;border:1px solid var(--rule);color:var(--bone);font:500 15px 'IBM Plex Mono',monospace;padding:7px 8px}
+.mSeedRow input:focus{outline:none;border-color:var(--sand)}
+.btn.sm{font-size:13px;letter-spacing:.14em;padding:8px 12px}
+body.mpClient .hostOnly .mMapSide{opacity:.45;pointer-events:none}
+.mMap.bravo #mSeedRow,.mMap.bravo #mSeedLockRow{display:none}
 .mBrief summary{cursor:pointer;font:600 20px 'Barlow Condensed',sans-serif;color:var(--sand)}
 .mBrief p{max-width:68ch;margin:10px 0 0}
 /* barra inferior */
@@ -235,6 +268,7 @@ body.mpClient .hostOnly .mHostNote{display:block}
  .mHead{padding:10px 16px;gap:10px}.mHead h2{font-size:22px;min-width:0}.mMode{min-width:0}.mBody{padding:0 16px 16px}.mSec{padding:14px 0}
  .mRoleWrap{grid-template-columns:1fr;gap:12px}.mRoles{flex-direction:row;overflow-x:auto;gap:4px}.rr{grid-template-columns:1fr;border-left:0;border-bottom:3px solid transparent;min-width:120px}.rr.on{border-bottom-color:var(--oxide)}.rr canvas{display:none}
  .mRoleInfo h4{font-size:26px}.mRoleInfo p{font-size:14px}
+ .mMap{grid-template-columns:1fr}
  .mTeam,.mpGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.mpGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tm p{display:none}
  .mFootBar{padding:8px 16px;gap:12px}.mSum{font-size:14px}.btn.mGo{font-size:19px;padding:10px 24px;min-width:160px}
 }
@@ -361,13 +395,42 @@ body.touch .medFig{height:min(70vh,520px)}
 @media (max-height:520px){
  .invCols{gap:12px}
 }
+/* ---- menús en partida (inventario, médico): misma paleta y tipografía que la portada y el HUD ---- */
+.ui{--fg:#ecdfc8;--dim:rgba(236,223,200,.56);--acc:#c2a477;--line:rgba(236,223,200,.11);--line2:rgba(236,223,200,.24);--bad:#c4452e;--warn:#d2a654;--ok:#8fa27f;background:linear-gradient(90deg,rgba(20,13,10,.94),rgba(20,13,10,.84));backdrop-filter:blur(3px);color:var(--fg);font:400 13px/1.4 'Barlow',sans-serif;padding:22px 30px}
+.uiHead>b{font:600 26px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:none}
+.uiHint{font:400 12px/1.3 'Barlow',sans-serif}.uiHint b{font-family:'IBM Plex Mono',monospace;font-size:11px;padding:1px 5px;border:1px solid var(--line2);border-radius:3px;margin:0 2px}
+.invCol h5,.medInfo h5,.medItems h5{font:600 14px/1 'Barlow Condensed',sans-serif;letter-spacing:.03em;text-transform:none;color:var(--acc);margin:10px 0 4px}
+.medPats button{font:600 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:none;border-radius:3px;color:var(--dim);border-color:var(--line2)}
+.medPats button.on{background:var(--fg);color:#1b1310;border-color:var(--fg)}
+.medPats button.sv4,.medPats button.sv3{border-color:var(--bad);color:#ffb3a1}.medPats button.on.sv4,.medPats button.on.sv3{background:var(--bad);color:#fff1e6;border-color:var(--bad)}
+.vit span{font:500 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.03em;text-transform:none}.vit b{font:600 24px/1 'Barlow Condensed',sans-serif}.vit em{font:400 12px 'Barlow',sans-serif;font-style:normal}
+.vit i u{background:var(--bad)}
+#medZone h5{font:600 16px/1.1 'Barlow Condensed',sans-serif;color:var(--fg);text-transform:none;letter-spacing:.02em;margin:6px 0 4px}#medZone p{margin:2px 0;color:var(--dim)}
+#medAuto{font:600 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:none;background:var(--fg);color:#1b1310;border:0;border-radius:3px;padding:12px 14px}
+#medAuto:disabled{background:rgba(236,223,200,.12);color:var(--dim)}
+#medLog p{margin:3px 0;color:var(--dim)}#medLog p:first-child{color:var(--fg)}
+.zl b{font:600 17px/1 'Barlow Condensed',sans-serif}.ic{font:600 11px/1.3 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:none;padding:1px 5px;border-radius:2px}
+.ic.hb{background:var(--bad)}.ic.lb{background:rgba(196,69,46,.6)}.ic.fr{background:#9a7a3a}
+.mi{border-radius:3px;border-color:var(--line);background:rgba(236,223,200,.03)}
+.mi b{font:600 16px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em}.mi span{font:400 12px/1.35 'Barlow',sans-serif}.mi em{font:500 11px/1.3 'IBM Plex Mono',monospace}
+.mi.ok{border-color:rgba(236,223,200,.22)}.mi.ok:hover{background:rgba(236,223,200,.07)}
+.mi.rec{border-color:var(--acc);background:rgba(194,164,119,.12)}
+.slotL{font:600 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.03em;text-transform:none}
+.eqStat{font:400 12px 'Barlow',sans-serif}.eqStat b{margin-left:6px}
+.invTip,.invMenu{background:#1b1310;border-color:rgba(236,223,200,.24);color:#ecdfc8;font:400 12px/1.4 'Barlow',sans-serif}
+.invTip b{font:600 16px 'Barlow Condensed',sans-serif;letter-spacing:.02em}.invTip span{color:#c2a477}.invTip p{color:rgba(236,223,200,.75)}
+.invMenu button:hover{background:rgba(194,164,119,.18)}
 </style>
 </head>
 <body>
 <div id="stage"></div>
 <canvas id="ov"></canvas>
 
-<div id="obj" class="hud" hidden><div class="k" id="objK">SECTOR BRAVO · 17:40</div><div class="t" id="objT">Neutralizar hostiles</div><div class="s" id="objS"></div></div>
+<div id="obj" class="hud" hidden>
+  <div class="oSec"><span id="objK">Sector Bravo</span><span id="objClock"></span></div>
+  <div class="oT" id="objT">Neutralizar hostiles</div>
+  <div class="oProg"><i><u id="objBar"></u></i><span id="objS"></span></div>
+</div>
 <div id="compass" class="hud" hidden><canvas id="cmp" width="460" height="40"></canvas></div>
 <div id="status" class="hud" hidden>
   <svg id="body" viewBox="0 0 66 132" aria-label="Estado físico">
@@ -379,27 +442,28 @@ body.touch .medFig{height:min(70vh,520px)}
     <rect id="b_legL" x="20" y="70" width="12" height="58" rx="5"/>
     <rect id="b_legR" x="34" y="70" width="12" height="58" rx="5"/>
   </svg>
-  <div class="bars">
+  <div class="hVit">
     <div class="tags" id="tags"></div>
-    <div class="bar"><span class="k">Sangre</span><i><u id="blood"></u></i></div>
-    <div class="bar"><span class="k">Resistencia</span><i><u id="stam"></u></i></div>
-    <div class="bar"><span class="k">Placas</span><i><u id="plate"></u></i></div>
-    <div class="k" id="kit">Vendas 4 · Linterna OFF</div>
+    <div class="vRow" id="vBlood"><span class="vK">Sangre</span><i><u id="blood"></u></i><b id="bloodV"></b></div>
+    <div class="vRow" id="vStam"><span class="vK">Aliento</span><i><u id="stam"></u></i></div>
+    <div class="vRow" id="vPlate"><span class="vK">Placa</span><i><u id="plate"></u></i></div>
+    <div class="kit" id="kit"></div>
   </div>
 </div>
 <div id="weapon" class="hud" hidden>
-  <div class="nm" id="wName">M4A1</div><div class="cal" id="wCal">5.56×45 mm</div>
+  <div class="wTop"><span class="nm" id="wName">M4A1</span><span class="wMode" id="wMode">Auto</span></div>
   <div class="ammo"><div class="mags" id="mags"></div><div class="rnd" id="rnd">30</div></div>
-  <div class="heat"><span class="k">Cañón</span><i><u id="wHeat"></u></i><b id="wState"></b></div>
-  <div class="mode"><span id="wStance">De pie</span><span>Modo <b id="wMode">AUTO</b></span></div>
+  <div class="cal" id="wCal">5.56×45 mm</div>
+  <div class="heat" id="wHeatRow"><b id="wState"></b><i><u id="wHeat"></u></i></div>
+  <div class="stance" id="wStance">De pie</div>
 </div>
 <div id="prompt" class="hud" hidden></div>
 <div id="quick" class="hud" hidden></div>
 <div id="toast" class="hud"></div>
 <div id="fps" class="hud" hidden></div>
-<div id="squad" class="hud" hidden><div class="hd"><span class="k">Equipo Halcón</span><span class="roe" id="roe">Fuego libre</span></div><div id="sqRows"></div></div>
+<div id="squad" class="hud" hidden><div class="hd"><span>Halcón</span><span class="roe" id="roe">Fuego libre</span></div><div id="sqRows"></div></div>
 <div id="radio" class="hud" hidden></div>
-<div id="orders" class="hud" hidden><span><b>Z</b>Seguir</span><span><b>X</b>Mantener</span><span><b>Y</b>Mover</span><span><b>N</b>Suprimir</span><span><b>B</b>Reagrupar</span><span><b>T</b>Fuego</span><span class="sep"></span><span><b>Tab</b>Inventario</span><span><b>H</b>Médico</span><span><b>G</b>Granada</span></div>
+<div id="orders" class="hud" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>N</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>T</kbd>Fuego</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
 <div id="mapov" hidden><canvas id="map"></canvas></div>
 
 <section id="scrStart" class="screen menu">
@@ -449,13 +513,27 @@ body.touch .medFig{height:min(70vh,520px)}
         <p class="mHostNote">La elige el anfitrión.</p>
       </section>
       <section class="mSec hostOnly">
+        <h3>Mapa</h3>
+        <div class="mMap">
+          <div class="mMapPrev"><canvas id="mMapCv" width="600" height="384" aria-label="Plano del sector"></canvas><span id="mMapBusy" class="mMapBusy" hidden>Generando…</span></div>
+          <div class="mMapSide">
+            <div class="seg" id="optMap"><button data-v="proc">Generado</button><button data-v="bravo">Sector Bravo</button></div>
+            <div id="mMapName" class="mMapName"></div>
+            <p id="mMapZones" class="mMapZones"></p>
+            <div class="mSeedRow" id="mSeedRow"><label for="mSeedIn">Semilla</label><input id="mSeedIn" inputmode="numeric" maxlength="9" autocomplete="off" spellcheck="false"><button class="btn ghost sm" id="mReroll">Otro</button></div>
+            <label class="chk" id="mSeedLockRow"><input type="checkbox" id="mSeedLock"> Repetir este mapa en la próxima partida</label>
+          </div>
+        </div>
+        <p class="mHostNote">Lo elige el anfitrión.</p>
+      </section>
+      <section class="mSec hostOnly">
         <h3>Equipo Halcón</h3>
         <p class="mNote">Tus tres compañeros de IA. En cooperativo ocupan los puestos que no llevan jugadores.</p>
         <div id="mTeam" class="mTeam"></div>
         <p class="mHostNote">Lo elige el anfitrión.</p>
       </section>
       <details class="mBrief"><summary>Informe de la misión</summary>
-        <p>Una milicia armada controla el sector Bravo: viviendas con patio, la calle del mercado, la fila de tiendas, la zona industrial y la gasolinera. Varias PKM en trípode y una DShK de 12,7 mm defienden sus posiciones; al sur, el cauce seco del wadi separa el barrio del depósito de combustible.</p>
+        <p id="mBriefMap">Una milicia armada controla el sector Bravo: viviendas con patio, la calle del mercado, la fila de tiendas, la zona industrial y la gasolinera. Varias PKM en trípode y una DShK de 12,7 mm defienden sus posiciones; al sur, el cauce seco del wadi separa el barrio del depósito de combustible.</p>
         <p>Entras por el extremo este de la avenida y tienes que neutralizar a todos los hostiles. No hay reabastecimiento: lo que lleves encima y lo que quites a los muertos.</p>
         <p>Los hostiles solo saben lo que ven y oyen. Se organizan en células con un jefe que pide refuerzos por radio, emboscan, disparan a ciegas, lanzan granadas y rescatan a sus heridos. El ladrillo y el bloque paran casi todo; la chapa, la madera y las puertas no.</p>
       </details>
@@ -3695,6 +3773,1679 @@ void main(void)\r
     return out;
   }
 
+  // js/world/procgen.js
+  var T2 = 0.25;
+  var sn = (v, s = 0.5) => Math.round(v / s) * s;
+  var NRM = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
+  var ANG = { n: -Math.PI / 2, s: Math.PI / 2, e: 0, w: Math.PI };
+  var OPP = { n: "s", s: "n", e: "w", w: "e" };
+  var SIDES = ["n", "s", "e", "w"];
+  var hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  var inside = (a, b) => a[0] >= b[0] - 1e-6 && a[1] >= b[1] - 1e-6 && a[2] <= b[2] + 1e-6 && a[3] <= b[3] + 1e-6;
+  var grow = (r, g) => [r[0] - g, r[1] - g, r[2] + g, r[3] + g];
+  var onSide = (rr2, r, s) => Math.abs(s === "n" ? rr2[1] - r[1] : s === "s" ? rr2[3] - r[3] : s === "w" ? rr2[0] - r[0] : rr2[2] - r[2]) < 0.01;
+  var seg = (r, s) => s === "n" ? { o: "h", c: r[1], a: r[0], b: r[2] } : s === "s" ? { o: "h", c: r[3], a: r[0], b: r[2] } : s === "w" ? { o: "v", c: r[0], a: r[1], b: r[3] } : { o: "v", c: r[2], a: r[1], b: r[3] };
+  var rotWall = (s) => {
+    const [nx, ny] = NRM[OPP[s]];
+    return Math.atan2(-nx, ny);
+  };
+  var rotHead = (s) => {
+    const [nx, ny] = NRM[OPP[s]];
+    return Math.atan2(-ny, -nx);
+  };
+  var SECTORS = ["Alfa", "Charlie", "Delta", "Eco", "Foxtrot", "Golf", "Hotel", "India", "Kilo", "Lima", "Mike", "\xD3scar", "Sierra", "Tango", "V\xEDctor", "Zul\xFA"];
+  var sectorName = (seed) => "Sector " + SECTORS[(seed >>> 0) % SECTORS.length];
+  function buildProcedural(world, seed) {
+    seed = seed >>> 0;
+    const W = world, R2 = new RNG((seed ^ 1540483477) >>> 0 || 7);
+    const out = { props: [], doors: [], lights: [], emitters: [], spawns: [], marks: [], emplacements: [], labels: [], start: null, seed, name: sectorName(seed), zones: [], dbg: { rooms: [] } };
+    const KEEP = [];
+    const P = (type, x, y, rot = 0, o = {}) => {
+      const inst = placeProp(W, Object.assign({ type, x, y, rot, v: R2.int(0, 999) }, o));
+      out.props.push(inst);
+      return inst;
+    };
+    const L = (x, y, z, r, color, int, o = {}) => out.lights.push(Object.assign({ x, y, z, r, color, int }, o));
+    const E = (key, x, y, gain2 = 1) => out.emitters.push({ key, x, y, gain: gain2 });
+    const M = (type, x, y, w = 1, h = 1, rot = 0, o = {}) => out.marks.push(Object.assign({ type, x, y, w, h, rot }, o));
+    const wallSeg = (x0, y0, x1, y1, h, mat, pal) => W.solid(x0, y0, x1, y1, h, mat, pal);
+    const foot = (type, x, y, rot, o = {}) => {
+      const d = CAT[type], s = o.scale || 1, w = (o.w || d.w) * s, dd = (o.d || d.d) * s;
+      const c = Math.abs(Math.cos(rot)), si = Math.abs(Math.sin(rot));
+      const hx3 = (w * c + dd * si) / 2, hy = (w * si + dd * c) / 2;
+      return [x - hx3, y - hy, x + hx3, y + hy];
+    };
+    const areaFree = (r) => {
+      if (r[0] < 0.3 || r[1] < 0.3 || r[2] > W.wm - 0.3 || r[3] > W.hm - 0.3) return false;
+      for (const k of KEEP) if (hit(r, k)) return false;
+      let ok = true;
+      W.rect(r[0], r[1], r[2], r[3], (i) => {
+        if (ok && (W.flag[i] & 4 || W.top[i] > 0.05 && !(W.hi[i] > W.lo[i] && W.lo[i] < 0.05))) ok = false;
+      });
+      return ok;
+    };
+    const tryP = (type, x, y, rot = 0, o = {}) => {
+      const d = CAT[type];
+      if (d.h > 0 && !areaFree(grow(foot(type, x, y, rot, o), 0.05))) return null;
+      return P(type, x, y, rot, o);
+    };
+    const scatter = (r, type, n, o = {}, rotF) => {
+      let k = 0;
+      for (let t = 0; t < n * 12 && k < n; t++) {
+        const rot = rotF ? rotF() : R2.pick([0, Math.PI / 2, R2.range(0, 6.28)]);
+        const f = foot(type, 0, 0, rot, o), hx3 = f[2], hy = f[3];
+        if (r[2] - r[0] < 2 * hx3 + 0.2 || r[3] - r[1] < 2 * hy + 0.2) return k;
+        if (tryP(type, R2.range(r[0] + hx3 + 0.1, r[2] - hx3 - 0.1), R2.range(r[1] + hy + 0.1, r[3] - hy - 0.1), rot, typeof o === "function" ? o() : o)) k++;
+      }
+      return k;
+    };
+    function door(x, y, o, w, mat = SM.DOOR_WOOD, swing = 1, kind = "door", open = false, t = T2) {
+      const id = out.doors.length;
+      const r = o === "h" ? [x - w / 2, y - t / 2, x + w / 2, y + t / 2] : [x - t / 2, y - w / 2, x + t / 2, y + w / 2];
+      W.doorCells(r[0], r[1], r[2], r[3], id, mat);
+      const hinge = o === "h" ? [x - w / 2, y] : [x, y - w / 2];
+      out.doors.push({ id, rect: r, o, w, mat, swing, kind, hinge, open: false, ang: 0, target: 0, startOpen: open, hp: mat === SM.DOOR_WOOD ? 3 : 99 });
+      keepDoor(x, y, o, w);
+    }
+    const keepDoor = (x, y, o, w) => {
+      const a = w / 2 + 0.3, p = w + 0.3;
+      KEEP.push(o === "h" ? [x - a, y - p, x + a, y + p] : [x - p, y - a, x + p, y + a]);
+    };
+    const keepWin = (x, y, o, w) => {
+      const a = w / 2 + 0.25, p = 0.95;
+      KEEP.push(o === "h" ? [x - a, y - p, x + a, y + p] : [x - p, y - a, x + p, y + a]);
+    };
+    function parapets(bid, h, p) {
+      if (p <= 0) return;
+      const B = W.bld[bid];
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const r of B.rects) {
+        x0 = Math.min(x0, r[0]);
+        y0 = Math.min(y0, r[1]);
+        x1 = Math.max(x1, r[2]);
+        y1 = Math.max(y1, r[3]);
+      }
+      const gw = W.gw, ring = [];
+      W.rect(x0, y0, x1, y1, (i, x, y) => {
+        if (W.bid[i] !== bid) return;
+        let edge = false;
+        for (let dy = -2; dy <= 2 && !edge; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const X = x + dx, Y = y + dy;
+          if (X < 0 || Y < 0 || X >= gw || Y >= W.gh || W.bid[Y * gw + X] !== bid) {
+            edge = true;
+            break;
+          }
+        }
+        if (edge && W.top[i] >= h && !(W.hi[i] > W.lo[i] && W.lo[i] < 0.05)) ring.push(i);
+      });
+      for (const i of ring) W.top[i] = h + p;
+    }
+    const EMP = (kind, x, y, dir, arc, ring = 1.55) => {
+      const id = out.emplacements.length;
+      out.emplacements.push({ id, kind, x, y, dir, arc });
+      const n = 7;
+      for (let k = 0; k < n; k++) {
+        const a = dir - Math.PI * 0.62 + k * (Math.PI * 1.24 / (n - 1));
+        P("sandbags", x + Math.cos(a) * ring, y + Math.sin(a) * ring, a + Math.PI / 2, { w: 1 });
+      }
+      P("ammo", x - Math.cos(dir) * 1.1 + Math.cos(dir + 1.6) * 0.7, y - Math.sin(dir) * 1.1 + Math.sin(dir + 1.6) * 0.7, dir);
+      KEEP.push([x - ring - 0.6, y - ring - 0.6, x + ring + 0.6, y + ring + 0.6]);
+      return id;
+    };
+    const hx2 = (x0, y0, x1, y1) => {
+      const horiz = x1 - x0 > y1 - y0;
+      const n = Math.max(1, Math.round((horiz ? x1 - x0 : y1 - y0) / 1.05));
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        P("hesco", horiz ? x0 + (x1 - x0) * t : (x0 + x1) / 2, horiz ? (y0 + y1) / 2 : y0 + (y1 - y0) * t, 0);
+      }
+    };
+    let cellN = 0;
+    const cellName = () => String.fromCharCode(65 + cellN++ % 26) + (cellN > 26 ? cellN : "");
+    const S = (sq, x, y, dir, wpn, st, route, o = {}) => out.spawns.push(Object.assign({ sq, x, y, dir, wpn, st, route }, o));
+    const rifle = () => R2.chance(0.65) ? "akm" : "ak74";
+    function bsp(r, minS, maxS, outR) {
+      const w = r[2] - r[0], h = r[3] - r[1];
+      if (w <= maxS && h <= maxS || Math.max(w, h) < minS * 2) {
+        outR.push(r);
+        return;
+      }
+      const vert = w > h ? true : w < h ? false : R2.chance(0.5), a = vert ? r[0] : r[1], Ln = vert ? w : h;
+      let c = sn(a + R2.range(minS, Ln - minS));
+      c = Math.min(Math.max(c, Math.ceil((a + minS) * 2) / 2), Math.floor((a + Ln - minS) * 2) / 2);
+      if (vert) {
+        bsp([r[0], r[1], c, r[3]], minS, maxS, outR);
+        bsp([c, r[1], r[2], r[3]], minS, maxS, outR);
+      } else {
+        bsp([r[0], r[1], r[2], c], minS, maxS, outR);
+        bsp([r[0], c, r[2], r[3]], minS, maxS, outR);
+      }
+    }
+    function strip(r, alongX, minS, maxS) {
+      const res = [], a0 = alongX ? r[0] : r[1], a1 = alongX ? r[2] : r[3];
+      let a = a0;
+      while (a1 - a > maxS) {
+        let b = sn(a + R2.range(minS, maxS));
+        if (a1 - b < minS) b = sn((a + a1) / 2);
+        res.push(alongX ? [a, r[1], b, r[3]] : [r[0], a, r[2], b]);
+        a = b;
+      }
+      res.push(alongX ? [a, r[1], a1, r[3]] : [r[0], a, r[2], a1]);
+      return res;
+    }
+    function shared(a, b) {
+      if (Math.abs(a[2] - b[0]) < 0.01 || Math.abs(b[2] - a[0]) < 0.01) {
+        const c = Math.abs(a[2] - b[0]) < 0.01 ? a[2] : a[0], lo = Math.max(a[1], b[1]), hi = Math.min(a[3], b[3]);
+        return hi - lo > 0 ? { o: "v", c, lo, hi } : null;
+      }
+      if (Math.abs(a[3] - b[1]) < 0.01 || Math.abs(b[3] - a[1]) < 0.01) {
+        const c = Math.abs(a[3] - b[1]) < 0.01 ? a[3] : a[1], lo = Math.max(a[0], b[0]), hi = Math.min(a[2], b[2]);
+        return hi - lo > 0 ? { o: "h", c, lo, hi } : null;
+      }
+      return null;
+    }
+    const doorOn = (sh, w, ext) => {
+      const m = 0.6 + w / 2;
+      if (sh.hi - sh.lo < 2 * m) return null;
+      const p = sn(R2.range(sh.lo + m, sh.hi - m), 0.25);
+      return sh.o === "v" ? { x: sh.c, y: p, o: "v", w, ext } : { x: p, y: sh.c, o: "h", w, ext };
+    };
+    function plan(r, front, kind, blind = []) {
+      const back = OPP[front], vertF = front === "n" || front === "s", rooms = [];
+      const D2 = vertF ? r[3] - r[1] : r[2] - r[0], Lw = vertF ? r[2] - r[0] : r[3] - r[1];
+      let ent = -1, hall = -1;
+      if (kind === "apt" && D2 >= 9 && Lw >= 9) {
+        const cw = 2, mid = sn((vertF ? r[0] + r[2] : r[1] + r[3]) / 2 - cw / 2);
+        const C3 = vertF ? [mid, r[1], mid + cw, r[3]] : [r[0], mid, r[2], mid + cw];
+        rooms.push({ r: C3, type: "hall" });
+        hall = ent = 0;
+        const A = vertF ? [r[0], r[1], mid, r[3]] : [r[0], r[1], r[2], mid], B = vertF ? [mid + cw, r[1], r[2], r[3]] : [r[0], mid + cw, r[2], r[3]];
+        for (const side of [A, B]) for (const q of strip(side, !vertF, 3.2, 5.6)) rooms.push({ r: q });
+      } else if ((kind === "shop" || kind === "garage") && D2 >= 7.5) {
+        const sd = sn(Math.min(D2 - 3, kind === "garage" ? R2.range(7, 9) : R2.range(5, 6.5)));
+        const F2 = front === "s" ? [r[0], r[3] - sd, r[2], r[3]] : front === "n" ? [r[0], r[1], r[2], r[1] + sd] : front === "w" ? [r[0], r[1], r[0] + sd, r[3]] : [r[2] - sd, r[1], r[2], r[3]];
+        const Bk = front === "s" ? [r[0], r[1], r[2], r[3] - sd] : front === "n" ? [r[0], r[1] + sd, r[2], r[3]] : front === "w" ? [r[0] + sd, r[1], r[2], r[3]] : [r[0], r[1], r[2] - sd, r[3]];
+        rooms.push({ r: F2, type: kind });
+        ent = 0;
+        const q = [];
+        bsp(Bk, 2.8, 5.2, q);
+        for (const x of q) rooms.push({ r: x });
+      } else {
+        const q = [];
+        bsp(r, kind === "guard" ? 9 : 2.9, kind === "villa" ? 7 : kind === "barracks" ? 6.5 : 5.8, q);
+        for (const x of q) rooms.push({ r: x });
+      }
+      const area = (rm) => (rm.r[2] - rm.r[0]) * (rm.r[3] - rm.r[1]);
+      if (ent < 0) {
+        let best = -1;
+        rooms.forEach((rm, i) => {
+          if (onSide(rm.r, r, front) && area(rm) > best) {
+            best = area(rm);
+            ent = i;
+          }
+        });
+      }
+      const doors = [], adj = [];
+      for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) {
+        const sh = shared(rooms[i].r, rooms[j].r);
+        if (sh && sh.hi - sh.lo >= 2.2) adj.push([i, j, sh]);
+      }
+      const seen2 = /* @__PURE__ */ new Set([ent]), used2 = /* @__PURE__ */ new Set();
+      if (hall >= 0) {
+        for (const e of adj) if (e[0] === hall || e[1] === hall) {
+          const d = doorOn(e[2], 0.95);
+          if (d) {
+            doors.push(d);
+            seen2.add(e[0]);
+            seen2.add(e[1]);
+            used2.add(e);
+          }
+        }
+      }
+      for (let guard = 0; seen2.size < rooms.length && guard < 200; guard++) {
+        const cand = adj.filter((e2) => !used2.has(e2) && seen2.has(e2[0]) !== seen2.has(e2[1]));
+        if (!cand.length) break;
+        const e = R2.pick(cand), d = doorOn(e[2], 0.95);
+        used2.add(e);
+        if (!d) continue;
+        doors.push(d);
+        seen2.add(e[0]);
+        seen2.add(e[1]);
+      }
+      let extra = 0;
+      for (const e of adj) if (!used2.has(e) && extra < 2 && R2.chance(kind === "villa" ? 0.4 : 0.2)) {
+        const d = doorOn(e[2], 0.95);
+        if (d) {
+          doors.push(d);
+          extra++;
+        }
+      }
+      const rest = rooms.map((rm, i) => i).filter((i) => i !== ent && i !== hall).sort((a, b) => area(rooms[b]) - area(rooms[a]));
+      if (rooms[ent] && !rooms[ent].type) rooms[ent].type = kind === "shop" ? "shop" : kind === "garage" ? "garage" : kind === "barracks" ? "bunk" : kind === "farm" ? "stable" : kind === "office" || kind === "guard" ? "office" : "living";
+      const order = { house: ["kitchen", "bedroom", "bedroom", "storage", "bedroom"], apt: ["living", "kitchen", "bedroom", "bedroom", "storage", "living", "bedroom", "kitchen"], shop: ["storage", "office", "bedroom"], villa: ["command", "bedroom", "kitchen", "militia", "bedroom", "storage"], barracks: ["command", "storage", "bunk"], farm: ["living", "bedroom", "storage"], office: ["storage", "office"], garage: ["office", "storage"], guard: ["office"] }[kind] || ["storage"];
+      rest.forEach((i, k) => {
+        const a = area(rooms[i]);
+        let t = order[k % order.length];
+        if (a < 7.5 && t !== "kitchen") t = "storage";
+        if (t === "kitchen" && a < 6) t = "storage";
+        rooms[i].type = t;
+      });
+      const ext = (side, w) => {
+        const cands = rooms.map((rm, i) => i).filter((i) => onSide(rooms[i].r, r, side));
+        if (!cands.length) return null;
+        const pref = side === front ? cands.includes(ent) ? [ent] : [] : hall >= 0 && cands.includes(hall) ? [hall] : [];
+        for (const i of pref.concat(shuffle(cands.filter((c) => !pref.includes(c))))) {
+          const s = seg(rooms[i].r, side);
+          if (i === hall) return { x: s.o === "h" ? (s.a + s.b) / 2 : s.c, y: s.o === "h" ? s.c : (s.a + s.b) / 2, o: s.o, w: Math.min(w, 1.2), ext: side, room: i };
+          for (const ww of [w, Math.min(w, 1.8), 1, 0.95]) {
+            const d = doorOn({ o: s.o, c: s.c, lo: s.a, hi: s.b }, ww, side);
+            if (d) {
+              d.room = i;
+              return d;
+            }
+          }
+        }
+        return null;
+      };
+      let fd = ext(front, kind === "shop" ? R2.pick([1.8, 2, 2.4]) : kind === "garage" ? 3.2 : kind === "villa" ? 1.6 : R2.pick([1, 1, 1.1, 1.2]));
+      if (!fd) {
+        for (const s2 of SIDES) if (s2 !== front && !blind.includes(s2) && !fd) fd = ext(s2, 1);
+      }
+      if (fd) {
+        if ((kind === "shop" || kind === "garage") && fd.w >= 1.8) {
+          fd.kind = "shutter";
+          fd.mat = SM.DOOR_METAL;
+          fd.open = R2.chance(kind === "garage" ? 0.7 : 0.45);
+        } else fd.mat = R2.chance(0.45) ? SM.DOOR_METAL : SM.DOOR_WOOD;
+        doors.push(fd);
+      }
+      let bd = null;
+      if (!blind.includes(back) && (kind === "apt" || kind === "barracks" || R2.chance(kind === "shop" ? 0.8 : 0.6))) {
+        bd = ext(back, 1);
+        if (bd) {
+          bd.mat = SM.DOOR_METAL;
+          doors.push(bd);
+        }
+      }
+      const wins = [];
+      for (const rm of rooms) for (const s of SIDES) {
+        if (!onSide(rm.r, r, s) || blind.includes(s)) continue;
+        const g = seg(rm.r, s), Ls = g.b - g.a, shopF = rm.type === "shop" && s === front;
+        const n = Ls < 2.6 ? 0 : Ls < 5.6 ? 1 : 2;
+        if (!n || rm.type === "hall" && s !== front && s !== back) continue;
+        for (let k = 0; k < n; k++) {
+          const p = sn(g.a + Ls * (k + 0.5) / n, 0.25), ww = shopF ? R2.pick([1.4, 1.6, 1.8]) : kind === "barracks" || kind === "guard" ? 1 : R2.pick([1, 1.2, 1.2, 1.4]);
+          if (doors.some((d) => d.o === g.o && Math.abs((d.o === "h" ? d.y : d.x) - g.c) < 0.01 && Math.abs((d.o === "h" ? d.x : d.y) - p) < (d.w + ww) / 2 + 0.35)) continue;
+          if (p - ww / 2 < g.a + 0.45 || p + ww / 2 > g.b - 0.45) continue;
+          wins.push(g.o === "h" ? { x: p, y: g.c, o: "h", w: ww, sill: shopF ? 0.6 : 1, head: shopF ? 2.2 : 2.1, side: s } : { x: g.c, y: p, o: "v", w: ww, sill: shopF ? 0.6 : 1, head: shopF ? 2.2 : 2.1, side: s });
+        }
+      }
+      return { r, front, kind, rooms, doors, wins };
+    }
+    const FLOOR = { garage: [GM.GARAGE], living: [GM.TERRAZZO, GM.TILE], bedroom: [GM.TILE, GM.WOODF], kitchen: [GM.TILE], storage: [GM.TILE, GM.SLAB], hall: [GM.TERRAZZO], shop: [GM.TERRAZZO, GM.TILE], command: [GM.TILE, GM.TERRAZZO], militia: [GM.TILE], bunk: [GM.TILE], office: [GM.TILE], stable: [GM.DIRT] };
+    let bCount = 0;
+    const PLANS2 = [];
+    function raise(pl, st = {}) {
+      const wh = st.wallH || 3, mat = st.mat || SM.PLASTER, pal = st.pal ?? 0;
+      for (const rm of pl.rooms) {
+        const f = FLOOR[rm.type] || [GM.TILE];
+        rm.gm = st.floor ?? R2.pick(f);
+        W.ground(rm.r[0], rm.r[1], rm.r[2], rm.r[3], rm.gm, R2.int(0, 3));
+      }
+      for (const rm of pl.rooms) {
+        const r = rm.r;
+        wallSeg(r[0] - T2 / 2, r[1] - T2 / 2, r[2] + T2 / 2, r[1] + T2 / 2, wh, mat, pal);
+        wallSeg(r[0] - T2 / 2, r[3] - T2 / 2, r[2] + T2 / 2, r[3] + T2 / 2, wh, mat, pal);
+        wallSeg(r[0] - T2 / 2, r[1] - T2 / 2, r[0] + T2 / 2, r[3] + T2 / 2, wh, mat, pal);
+        wallSeg(r[2] - T2 / 2, r[1] - T2 / 2, r[2] + T2 / 2, r[3] + T2 / 2, wh, mat, pal);
+      }
+      for (const w of pl.wins) {
+        if (w.o === "h") W.window(w.x - w.w / 2, w.y - T2 / 2, w.x + w.w / 2, w.y + T2 / 2, w.sill, w.head);
+        else W.window(w.x - T2 / 2, w.y - w.w / 2, w.x + T2 / 2, w.y + w.w / 2, w.sill, w.head);
+        keepWin(w.x, w.y, w.o, w.w);
+      }
+      for (const d of pl.doors) {
+        if (st.ruin) {
+          if (d.o === "h") W.opening(d.x - d.w / 2, d.y - T2 / 2, d.x + d.w / 2, d.y + T2 / 2, 2.3);
+          else W.opening(d.x - T2 / 2, d.y - d.w / 2, d.x + T2 / 2, d.y + d.w / 2, 2.3);
+          keepDoor(d.x, d.y, d.o, d.w);
+        } else door(d.x, d.y, d.o, d.w, d.mat || SM.DOOR_WOOD, R2.chance(0.5) ? 1 : -1, d.kind || "door", d.open || !d.ext && R2.chance(0.3));
+      }
+      let bid = 0;
+      if (!st.noRoof && bCount < 230) {
+        bid = W.addBuilding({ roof: st.roof ?? 0, tint: st.tint ?? R2.int(0, 2), name: st.name || "Edificio" });
+        bCount++;
+        for (const rm of pl.rooms) W.roof(bid, rm.r[0] - T2 / 2, rm.r[1] - T2 / 2, rm.r[2] + T2 / 2, rm.r[3] + T2 / 2, st.h || 3.2, 0);
+        parapets(bid, st.h || 3.2, st.parapet ?? 0.35);
+      }
+      pl.bid = bid;
+      pl.posts = [];
+      PLANS2.push(pl);
+      for (const rm of pl.rooms) furnish(pl, rm, st);
+      return pl;
+    }
+    function furnish(pl, rm, st) {
+      const r = rm.r, I = [r[0] + 0.13, r[1] + 0.13, r[2] - 0.13, r[3] - 0.13], w = I[2] - I[0], h = I[3] - I[1];
+      const keep = [], doorPts = [], winPosts = [];
+      for (const d of pl.doors) {
+        const onWall = d.o === "h" ? Math.abs(d.y - r[1]) < 0.01 || Math.abs(d.y - r[3]) < 0.01 : Math.abs(d.x - r[0]) < 0.01 || Math.abs(d.x - r[2]) < 0.01;
+        const along = d.o === "h" ? d.x > r[0] && d.x < r[2] : d.y > r[1] && d.y < r[3];
+        if (!onWall || !along) continue;
+        const a = d.w / 2 + 0.3, p = d.w + 0.3;
+        keep.push(d.o === "h" ? [d.x - a, d.y - p, d.x + a, d.y + p] : [d.x - p, d.y - a, d.x + p, d.y + a]);
+        const into = d.o === "h" ? Math.abs(d.y - r[1]) < 0.01 ? 1 : -1 : Math.abs(d.x - r[0]) < 0.01 ? 1 : -1;
+        doorPts.push(d.o === "h" ? [d.x, d.y + into * 0.5, d] : [d.x + into * 0.5, d.y, d]);
+      }
+      for (const wn of pl.wins) {
+        const onWall = wn.o === "h" ? Math.abs(wn.y - r[1]) < 0.01 || Math.abs(wn.y - r[3]) < 0.01 : Math.abs(wn.x - r[0]) < 0.01 || Math.abs(wn.x - r[2]) < 0.01;
+        const along = wn.o === "h" ? wn.x > r[0] && wn.x < r[2] : wn.y > r[1] && wn.y < r[3];
+        if (!onWall || !along) continue;
+        const a = wn.w / 2 + 0.25, p = 0.95;
+        keep.push(wn.o === "h" ? [wn.x - a, wn.y - p, wn.x + a, wn.y + p] : [wn.x - p, wn.y - a, wn.x + p, wn.y + a]);
+        const [nx, ny] = NRM[wn.side];
+        winPosts.push({ x: wn.x - nx * 0.6, y: wn.y - ny * 0.6, dir: ANG[wn.side], kind: "window", side: wn.side, sill: wn.sill });
+      }
+      const items = [];
+      const blocked = (rc, soft = true) => {
+        if (!inside(rc, I)) return true;
+        for (const k of keep) if (hit(rc, k)) return true;
+        for (const it of items) if (it.solid && hit(rc, grow(it.rect, 0.06))) return true;
+        if (soft) {
+          for (const it of items) if (it.clear && hit(rc, it.clear)) return true;
+        }
+        return false;
+      };
+      const add2 = (type, x, y, rot, o, rect, extra = {}) => {
+        const it = Object.assign({ type, x, y, rot, o, rect, solid: CAT[type].h > 0 }, extra);
+        items.push(it);
+        return it;
+      };
+      function wall(type, o = {}, mode = "wall", clear = 0, sides = null, fit2 = null) {
+        const d = CAT[type];
+        for (const s of shuffle(sides || SIDES)) {
+          const g = s === "n" || s === "s" ? [I[0], I[2]] : [I[1], I[3]], wallLen = g[1] - g[0];
+          const lens = fit2 ? [] : [o.w || d.w];
+          if (fit2) for (let Lx = Math.min(fit2[1], wallLen - 0.4); Lx >= fit2[0]; Lx -= 0.4) lens.push(sn(Lx, 0.1));
+          for (const len of lens) {
+            const oo = fit2 ? Object.assign({}, o, { w: len }) : o, ww = oo.w || d.w, dd = oo.d || d.d;
+            const La = mode === "wall" ? ww : dd, Dp = mode === "wall" ? dd : ww;
+            if (La > wallLen) continue;
+            const cands = [];
+            for (let c = g[0] + La / 2 + 0.02; c <= g[1] - La / 2 - 0.02 + 1e-6; c += 0.25) cands.push(c);
+            for (const c of shuffle(cands)) {
+              let rc, cl = null;
+              if (s === "n") {
+                rc = [c - La / 2, I[1], c + La / 2, I[1] + Dp];
+                if (clear) cl = [rc[0], rc[3], rc[2], rc[3] + clear];
+              } else if (s === "s") {
+                rc = [c - La / 2, I[3] - Dp, c + La / 2, I[3]];
+                if (clear) cl = [rc[0], rc[1] - clear, rc[2], rc[1]];
+              } else if (s === "w") {
+                rc = [I[0], c - La / 2, I[0] + Dp, c + La / 2];
+                if (clear) cl = [rc[2], rc[1], rc[2] + clear, rc[3]];
+              } else {
+                rc = [I[2] - Dp, c - La / 2, I[2], c + La / 2];
+                if (clear) cl = [rc[0] - clear, rc[1], rc[0], rc[3]];
+              }
+              if (blocked(rc) || cl && blocked(cl, false)) continue;
+              const x = (rc[0] + rc[2]) / 2, y = (rc[1] + rc[3]) / 2;
+              return add2(type, x, y, mode === "wall" ? rotWall(s) : rotHead(s), oo, rc, { clear: cl, side: s });
+            }
+          }
+        }
+        return null;
+      }
+      function center(type, o = {}, rot = null, jit = 0.6) {
+        const d = CAT[type];
+        const r0 = rot ?? (w >= h ? 0 : Math.PI / 2);
+        for (let k = 0; k < 14; k++) {
+          const x = (I[0] + I[2]) / 2 + (k ? R2.range(-jit, jit) * w * 0.3 : 0), y = (I[1] + I[3]) / 2 + (k ? R2.range(-jit, jit) * h * 0.3 : 0);
+          const rc = foot(type, x, y, r0, o);
+          if (d.h === 0) {
+            if (!inside(rc, I) || keep.some((q, i) => i < doorPts.length && hit(rc, q))) continue;
+            return add2(type, x, y, r0, o, rc);
+          }
+          if (blocked(grow(rc, 0.45))) continue;
+          return add2(type, x, y, r0, o, rc);
+        }
+        return null;
+      }
+      function loose(type, n, o = {}) {
+        let c = 0;
+        for (let k = 0; k < n * 10 && c < n; k++) {
+          const rot = R2.pick([0, Math.PI / 2, R2.range(-0.3, 0.3)]);
+          const f = foot(type, 0, 0, rot, o);
+          if (w < 2 * f[2] + 0.2 || h < 2 * f[3] + 0.2) continue;
+          const x = R2.range(I[0] + f[2] + 0.05, I[2] - f[2] - 0.05), y = R2.range(I[1] + f[3] + 0.05, I[3] - f[3] - 0.05);
+          const rc = foot(type, x, y, rot, o);
+          if (blocked(grow(rc, 0.08))) continue;
+          add2(type, x, y, rot, o, rc);
+          c++;
+        }
+        return c;
+      }
+      function table2(tw, td, extra = {}) {
+        const t = center("table", Object.assign({ w: tw, d: td }, extra));
+        if (!t) return null;
+        const horiz = Math.abs(Math.cos(t.rot)) > 0.5;
+        const spots = horiz ? [[-tw / 4, td / 2 + 0.3, -Math.PI / 2], [tw / 4, -td / 2 - 0.3, Math.PI / 2], [tw / 4, td / 2 + 0.3, -Math.PI / 2]] : [[td / 2 + 0.3, -tw / 4, Math.PI], [-td / 2 - 0.3, tw / 4, 0]];
+        for (const [dx, dy, a] of spots) {
+          const x = t.x + dx, y = t.y + dy, rc = foot("chair", x, y, 0);
+          if (!blocked(rc)) add2("chair", x, y, a + Math.PI / 2, {}, rc);
+        }
+        return t;
+      }
+      const mil = st.mil || rm.type === "militia" || rm.type === "command";
+      const rug2 = () => {
+        if (w > 2.6 && h > 2.2) center("rug", { w: sn(Math.min(3.6, w - 1.2), 0.2), d: sn(Math.min(2.6, h - 1.2), 0.2) }, w >= h ? 0 : Math.PI / 2, 0.2);
+      };
+      switch (rm.type) {
+        case "living":
+          rug2();
+          wall("cushions", {}, "wall", 0, null, [1.8, 4.2]);
+          if (R2.chance(0.6)) wall("cushions", {}, "wall", 0, null, [1.6, 3.2]);
+          else wall("sofa", {}, "wall", 0.4);
+          center("low_table", {}, null, 0.1);
+          wall("tv", {}, "wall", 0.5);
+          if (R2.chance(0.4)) wall("armchair");
+          if (R2.chance(0.3)) wall("shelf", {}, "wall", 0.4);
+          break;
+        case "bedroom":
+          wall("bed", {}, "head", 0.3);
+          if (R2.chance(0.5)) wall(R2.pick(["bed", "mattress"]), {}, "head", 0.2);
+          wall("wardrobe", {}, "wall", 0.6);
+          if (R2.chance(0.5)) rug2();
+          if (R2.chance(0.4)) loose("bags", 1);
+          break;
+        case "kitchen":
+          wall("counter", { kitchen: 1 }, "wall", 0.7, null, [1.8, 3.6]);
+          wall("fridge", {}, "wall", 0.6);
+          if (w > 2.8 && h > 2.8) table2(sn(Math.min(1.6, w - 1.8), 0.2), 0.8);
+          if (R2.chance(0.7)) wall("gascyl");
+          if (R2.chance(0.4)) wall("shelf", {}, "wall", 0.4);
+          break;
+        case "storage": {
+          const n = Math.min(6, Math.round(w * h / 4));
+          wall("shelf", {}, "wall", 0.4);
+          for (let k = 0; k < n; k++) wall(R2.pick(["crate", "crate_s", "boxes", "barrel", "bags", "crate", "tires"]), {}, "wall");
+          if (mil) {
+            wall("ammo");
+            wall("ammo");
+          }
+          break;
+        }
+        case "hall":
+          if (R2.chance(0.4)) wall("shelf", { w: 0.8 }, "wall", 0.5);
+          if (R2.chance(0.3)) wall("crate_s");
+          break;
+        case "shop": {
+          const s0 = OPP[pl.front];
+          wall("shop_counter", {}, "wall", 0.8, [s0], [1.6, 3]) || wall("shop_counter", {}, "wall", 0.8, null, [1.6, 3]);
+          wall("shop_shelf", {}, "wall", 0.9, null, [1.8, 4.2]);
+          wall("shop_shelf", {}, "wall", 0.9, null, [1.6, 3.6]);
+          wall("fridge", {}, "wall", 0.6);
+          loose(R2.pick(["boxes", "crate_s"]), 2);
+          if (R2.chance(0.4)) {
+            const t = center("table_p", {}, 0, 0.5);
+            if (t) for (const a of [0.3, 3.3]) loose("chair_p", 1);
+          }
+          break;
+        }
+        case "command":
+          table2(sn(Math.min(2.2, w - 1.8), 0.2), 1, { maps: 1 });
+          wall("radio_desk", { w: 1.4 }, "wall", 0.6);
+          wall("ammo");
+          wall("ammo");
+          wall("cabinet", {}, "wall", 0.5);
+          E("radio", (I[0] + I[2]) / 2, (I[1] + I[3]) / 2, 0.5);
+          break;
+        case "militia":
+          for (let k = 0; k < 4; k++) wall("mattress", {}, "head", 0.15);
+          wall("ammo");
+          if (R2.chance(0.6)) wall("ammo");
+          rug2();
+          loose("bags", 1);
+          break;
+        case "bunk":
+          for (let k = 0; k < 4; k++) wall("bunk", {}, "head", 0.4);
+          wall("cabinet", {}, "wall", 0.5);
+          wall("cabinet", {}, "wall", 0.5);
+          break;
+        case "office":
+          wall("desk", {}, "wall", 0.8);
+          {
+            const dk = items[items.length - 1];
+            if (dk && dk.type === "desk") {
+              const [nx, ny] = NRM[OPP[dk.side]];
+              const x = dk.x + nx * 0.75, y = dk.y + ny * 0.75, rc = foot("office_chair", x, y, 0);
+              if (!blocked(rc)) add2("office_chair", x, y, 0, {}, rc);
+            }
+          }
+          wall("cabinet", {}, "wall", 0.5);
+          wall("shelf", {}, "wall", 0.4);
+          if (mil) wall("ammo");
+          break;
+        case "garage":
+          if (w > 5.4 && h > 4) center(R2.chance(0.5) ? "car_sedan" : "lift", { color: R2.int(0, 6), hood: 1 }, w >= h ? 0 : Math.PI / 2, 0.15);
+          wall("workbench", {}, "wall", 0.7, null, [1.4, 3]);
+          wall("toolchest", {}, "wall", 0.5);
+          wall("tires");
+          wall("tires");
+          wall("barrel");
+          loose("engine_block", 1);
+          break;
+        case "stable":
+          loose("haybale", 3);
+          wall("crate");
+          wall("bags");
+          wall("gascyl");
+          break;
+      }
+      const ok = () => {
+        if (doorPts.length < 1) return true;
+        const J = grow(I, -0.45), jw = J[2] - J[0], jh = J[3] - J[1];
+        if (jw <= 0.1 || jh <= 0.1) return true;
+        const cs = 0.125, nx = Math.max(1, Math.floor(jw / cs)), ny = Math.max(1, Math.floor(jh / cs)), g = new Uint8Array(nx * ny);
+        for (const it of items) if (it.solid) {
+          const e = grow(it.rect, 0.55);
+          for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+            const px = J[0] + (x + 0.5) * cs, py = J[1] + (y + 0.5) * cs;
+            if (px > e[0] && px < e[2] && py > e[1] && py < e[3]) g[y * nx + x] = 1;
+          }
+        }
+        const cell = (p) => [Math.min(nx - 1, Math.max(0, Math.floor((p[0] - J[0]) / cs))), Math.min(ny - 1, Math.max(0, Math.floor((p[1] - J[1]) / cs)))];
+        const [sx, sy] = cell(doorPts[0]);
+        if (g[sy * nx + sx]) return false;
+        const q = [sy * nx + sx], seen2 = new Uint8Array(nx * ny);
+        seen2[q[0]] = 1;
+        while (q.length) {
+          const c = q.pop(), x = c % nx, y = c / nx | 0;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const X = x + dx, Y = y + dy;
+            if (X < 0 || Y < 0 || X >= nx || Y >= ny) continue;
+            const k = Y * nx + X;
+            if (!seen2[k] && !g[k]) {
+              seen2[k] = 1;
+              q.push(k);
+            }
+          }
+        }
+        rm.free = [];
+        for (let k = 0; k < nx * ny; k += 2) if (seen2[k]) rm.free.push([J[0] + (k % nx + 0.5) * cs, J[1] + ((k / nx | 0) + 0.5) * cs]);
+        return doorPts.every((p) => {
+          const [x, y] = cell(p);
+          return seen2[y * nx + x];
+        });
+      };
+      let guard = 0;
+      while (!ok() && guard++ < 30) {
+        let k = items.length - 1;
+        while (k >= 0 && !items[k].solid) k--;
+        if (k < 0) break;
+        items.splice(k, 1);
+      }
+      rm.ok = ok();
+      for (const it of items) P(it.type, it.x, it.y, it.rot, it.o);
+      out.dbg.rooms.push({ r: I, keep, furn: items.filter((it) => it.solid).map((it) => it.rect), ok: rm.ok, doors: doorPts.length, type: rm.type });
+      for (const p of winPosts) pl.posts.push(Object.assign(p, { room: rm }));
+      if (rm.free && rm.free.length) for (let k = 0; k < 2; k++) {
+        const f = R2.pick(rm.free);
+        const tgt = doorPts.length ? R2.pick(doorPts) : null;
+        pl.posts.push({ x: f[0], y: f[1], dir: tgt ? Math.atan2(tgt[1] - f[1], tgt[0] - f[0]) : R2.range(-3, 3), kind: "room", room: rm });
+      }
+      if (R2.chance(rm.type === "living" || rm.type === "command" || rm.type === "shop" || rm.type === "hall" ? 0.45 : 0.12)) L((I[0] + I[2]) / 2, (I[1] + I[3]) / 2, 2.6, Math.max(5, Math.min(9, Math.max(w, h) + 1)), rm.type === "shop" || rm.type === "hall" ? [0.85, 0.95, 1] : [1, 0.8, 0.52], 0.95, { night: 1, kind: rm.type === "shop" || rm.type === "hall" ? "tube" : "bulb" });
+    }
+    function shuffle(a) {
+      a = a.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(R2.next() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    function ruinate(pl) {
+      for (const rm of pl.rooms) {
+        const r = rm.r;
+        W.ground(r[0] + 0.2, r[1] + 0.2, r[2] - 0.2, r[3] - 0.2, R2.chance(0.5) ? GM.RUBBLE : GM.TILE, R2.int(0, 3));
+        for (const s of SIDES) {
+          const g = seg(r, s);
+          let a = g.a;
+          while (a < g.b - 0.6) {
+            const b = Math.min(g.b, a + R2.range(0.8, 3));
+            const h = R2.chance(0.45) ? R2.range(0.7, 2.2) : 3;
+            const rc = g.o === "h" ? [a, g.c - T2 / 2, b, g.c + T2 / 2] : [g.c - T2 / 2, a, g.c + T2 / 2, b];
+            const holes = pl.doors.concat(pl.wins).some((d) => hit(rc, d.o === "h" ? [d.x - d.w / 2 - 0.1, d.y - 0.3, d.x + d.w / 2 + 0.1, d.y + 0.3] : [d.x - 0.3, d.y - d.w / 2 - 0.1, d.x + 0.3, d.y + d.w / 2 + 0.1]));
+            if (!holes && h < 3) W.rect(rc[0], rc[1], rc[2], rc[3], (i) => {
+              if (W.top[i] > h) W.top[i] = h;
+            });
+            a = b;
+          }
+        }
+        if (R2.chance(0.6)) {
+          const rc = rm.free && rm.free.length ? R2.pick(rm.free) : null;
+          if (rc) tryP("rubble", rc[0], rc[1], R2.range(0, 3), { scale: R2.range(0.5, 0.8) });
+        }
+      }
+    }
+    const AY = sn(R2.range(40, 86));
+    const av0 = AY - 7.5, av1 = AY + 7.5, X_DEP = 176;
+    const xs = [];
+    {
+      const want2 = R2.int(2, 3);
+      for (let t = 0; t < 200 && xs.length < want2; t++) {
+        const x = sn(R2.range(22, 156));
+        if (xs.every((o) => Math.abs(o.x - x) >= 38)) xs.push({ x, n: true, s: true });
+      }
+      xs.sort((a, b) => a.x - b.x);
+      xs.forEach((c, i) => {
+        if (i && R2.chance(0.35)) {
+          if (R2.chance(0.5)) c.n = false;
+          else c.s = false;
+        }
+      });
+    }
+    const halfN = { y0: 0, y1: av0 }, halfS = { y0: av1, y1: W.hm };
+    for (const H of [halfN, halfS]) {
+      const hh = H.y1 - H.y0;
+      if (hh >= 44) {
+        const wadi = H === halfS ? R2.chance(0.4) : R2.chance(0.15);
+        const c = sn(H.y0 + hh * R2.range(0.4, 0.6));
+        H.lane = { y: c, w: wadi ? 12 : 6, wadi, market: !wadi && R2.chance(0.6) };
+      }
+    }
+    W.ground(0, 0, W.wm, W.hm, GM.DIRT, 0);
+    for (const H of [halfN, halfS]) if (H.lane) {
+      const ln = H.lane, y0 = ln.y - ln.w / 2, y1 = ln.y + ln.w / 2;
+      if (ln.wadi) {
+        W.ground(0, y0, X_DEP, y1, GM.SAND, 0);
+        for (let k = 0; k < 40; k++) {
+          const x = R2.range(1, X_DEP - 1), y = R2.range(y0 + 1, y1 - 1);
+          W.ground(x - R2.range(0.8, 2.5), y - R2.range(0.4, 1.2), x + R2.range(0.8, 2.5), y + R2.range(0.4, 1.2), GM.GRAVEL, R2.int(0, 2));
+        }
+        for (const yb of [y0 + 0.2, y1 - 0.55]) for (let x = 0; x < X_DEP - 4; x += 9) {
+          if (R2.next() < 0.3 || xs.some((c) => Math.abs(c.x - x - 3) < 12)) continue;
+          wallSeg(x, yb, x + R2.range(4.5, 8), yb + 0.35, R2.range(0.6, 1.1), SM.STONE, 0);
+        }
+        for (let k = 0; k < 14; k++) tryP("rocks", R2.range(2, X_DEP - 2), R2.range(y0 + 1.5, y1 - 1.5), R2.range(0, 6), { scale: R2.range(0.6, 1.3) });
+        for (let k = 0; k < 8; k++) tryP("shrub", R2.range(2, X_DEP - 2), R2.range(y0 + 1, y1 - 1), R2.range(0, 6), { scale: R2.range(0.5, 0.9) });
+        if (R2.chance(0.7)) tryP("car_wreck", R2.range(10, 150), ln.y + R2.range(-2, 2), R2.range(0, 3));
+        out.labels.push(["WADI", R2.range(30, 120), ln.y]);
+      } else {
+        W.ground(0, y0, X_DEP, y1, GM.DIRT, 0);
+        W.ground(0, ln.y - 0.9, X_DEP, ln.y + 0.9, GM.PAVER, 1);
+        for (let k = 0; k < 12; k++) M("stain", R2.range(1, X_DEP - 1), ln.y + R2.range(-2.5, 2.5), R2.range(0.6, 2), R2.range(0.5, 1.4), R2.range(0, 3));
+      }
+    }
+    W.ground(0, av0, W.wm, av1, GM.PAVER, 0);
+    W.ground(0, AY - 4.5, W.wm, AY + 4.5, GM.ASPHALT, 0);
+    const gapX = (x) => xs.some((c) => Math.abs(c.x - x) < 6.6);
+    for (let x = 0; x < W.wm; x += 0.5) {
+      if (gapX(x + 0.25)) continue;
+      for (const [y0, y1] of [[AY - 4.7, AY - 4.5], [AY + 4.5, AY + 4.7]]) {
+        W.ground(x, y0, x + 0.5, y1, GM.CURB, 1);
+        W.prop(x, y0, x + 0.5, y1, 0.15, SM.STONE);
+      }
+    }
+    for (let x = 1; x < W.wm - 1; x += 6) if (!gapX(x + 1.5)) M("dash", x + 1.5, AY, 3, 0.15);
+    for (let k = 0; k < 30; k++) M("oil", R2.range(2, W.wm - 2), AY + R2.range(-3.6, 3.6), R2.range(0.5, 1.6), R2.range(0.4, 1), R2.range(0, 3));
+    for (let k = 0; k < 10; k++) M("tire", R2.range(5, W.wm - 5), AY + R2.range(-3, 3), R2.range(4, 9), 0.25, R2.range(-0.08, 0.08));
+    for (const c of xs) {
+      const spans = [];
+      if (c.n) spans.push([0, av0]);
+      if (c.s) spans.push([av1, W.hm]);
+      for (const [y0, y1] of spans) {
+        W.ground(c.x - 6.5, y0, c.x + 6.5, y1, GM.PAVER, 1);
+        W.ground(c.x - 3.5, y0, c.x + 3.5, y1, GM.ASPHALT, 2);
+        for (const lx of [c.x - 3.7, c.x + 3.5]) {
+          W.ground(lx, y0, lx + 0.2, y1, GM.CURB, 2);
+          W.prop(lx, y0, lx + 0.2, y1, 0.15, SM.STONE);
+        }
+        for (let y = y0 + 2; y < y1 - 3; y += 6) M("dash", c.x, y + 1.5, 0.15, 3);
+        const lanes = [halfN.lane, halfS.lane].filter((l) => l && l.y > y0 && l.y < y1);
+        for (const l of lanes) if (l.wadi) {
+          const y0b = l.y - l.w / 2 + 2, y1b = l.y + l.w / 2 - 2;
+          wallSeg(c.x - 6.9, y0b, c.x - 6.55, y1b, 1.05, SM.CONCRETE, 3);
+          wallSeg(c.x + 6.55, y0b, c.x + 6.9, y1b, 1.05, SM.CONCRETE, 3);
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        M("zebra", c.x - 8.4, AY - 3.8 + i * 1.05, 2.4, 0.5);
+        M("zebra", c.x + 8.4, AY - 3.8 + i * 1.05, 2.4, 0.5);
+        if (c.n) M("zebra", c.x - 2.9 + i * 0.85, av0 - 1.4, 0.45, 2.2);
+        if (c.s) M("zebra", c.x - 2.9 + i * 0.85, av1 + 1.4, 0.45, 2.2);
+      }
+      M("manhole", c.x + R2.range(-2, 2), AY + R2.range(-2, 2), 0.7, 0.7);
+    }
+    for (let x = 10; x < X_DEP; x += 22) if (!gapX(x)) {
+      M("drain", x, AY - 4.15, 0.9, 0.35);
+      M("drain", x + 8, AY + 4.15, 0.9, 0.35);
+    }
+    const blocks = [];
+    for (const H of [halfN, halfS]) {
+      const ys = [];
+      const yA = H === halfN ? 0.6 : av1 + 0.5, yB = H === halfN ? av0 - 0.5 : W.hm - 0.6;
+      if (H.lane) {
+        ys.push([yA, H.lane.y - H.lane.w / 2 - 0.5, H === halfN ? "edge" : "av", "lane"]);
+        ys.push([H.lane.y + H.lane.w / 2 + 0.5, yB, "lane", H === halfN ? "av" : "edge"]);
+      } else ys.push([yA, yB, H === halfN ? "edge" : "av", H === halfN ? "av" : "edge"]);
+      const cuts = xs.filter((c) => H === halfN ? c.n : c.s).map((c) => c.x);
+      const xr = [];
+      let x0 = 0.6;
+      for (const cx of cuts) {
+        xr.push([x0, cx - 7, x0 < 1 ? "edge" : "st", "st"]);
+        x0 = cx + 7;
+      }
+      xr.push([x0, X_DEP - 1, x0 < 1 ? "edge" : "st", "dep"]);
+      for (const [y0, y1, tn, ts] of ys) for (const [a, b, tw, te] of xr) if (b - a > 6 && y1 - y0 > 6) blocks.push({ r: [sn(a, 0.5), sn(y0, 0.5), sn(b, 0.5), sn(y1, 0.5)], sides: { n: tn, s: ts, w: tw, e: te }, half: H === halfN ? "N" : "S", lane: H.lane });
+    }
+    for (const B of blocks) {
+      B.w = B.r[2] - B.r[0];
+      B.h = B.r[3] - B.r[1];
+      B.cx = (B.r[0] + B.r[2]) / 2;
+      B.cy = (B.r[1] + B.r[3]) / 2;
+      B.av = SIDES.find((s) => B.sides[s] === "av") || null;
+      B.min = Math.min(B.w, B.h);
+    }
+    const free = () => blocks.filter((b) => !b.theme);
+    const CAP = { checkpoint: [38, 26], gas: [44, 30], industrial: [62, 40], construction: [36, 30] };
+    const mkBlock = (r, sides, lane, half) => {
+      const B = { r: r.map((v) => sn(v)), sides, lane, half };
+      B.w = B.r[2] - B.r[0];
+      B.h = B.r[3] - B.r[1];
+      B.cx = (B.r[0] + B.r[2]) / 2;
+      B.cy = (B.r[1] + B.r[3]) / 2;
+      B.av = SIDES.find((s) => sides[s] === "av") || null;
+      B.min = Math.min(B.w, B.h);
+      return B;
+    };
+    function carve(b, t) {
+      const cap = CAP[t];
+      if (!cap) return;
+      const [cw, ch] = cap, r = b.r, ys = b.av || (b.sides.s === "st" || b.sides.s === "lane" ? "s" : "n"), xe = t === "checkpoint" ? "e" : b.sides.e === "st" ? "e" : b.sides.w === "st" ? "w" : R2.pick(["e", "w"]);
+      const cutX = b.w > cw + 12, cutY = b.h > ch + 12;
+      if (!cutX && !cutY) return;
+      const S2 = r.slice();
+      if (cutX) {
+        if (xe === "e") S2[0] = r[2] - cw;
+        else S2[2] = r[0] + cw;
+      }
+      if (cutY) {
+        if (ys === "s") S2[1] = r[3] - ch;
+        else S2[3] = r[1] + ch;
+      }
+      const sides = (rc, cut) => {
+        const o = {};
+        for (const s2 of SIDES) o[s2] = cut.includes(s2) ? "cut" : onSide(rc, r, s2) ? b.sides[s2] : "cut";
+        return o;
+      };
+      if (cutX) {
+        const A = xe === "e" ? [r[0], S2[1], S2[0] - 1, S2[3]] : [S2[2] + 1, S2[1], r[2], S2[3]];
+        blocks.push(mkBlock(A, sides(A, [xe === "e" ? "e" : "w"]), b.lane, b.half));
+      }
+      if (cutY) {
+        const Bk = ys === "s" ? [r[0], r[1], r[2], S2[1] - 1] : [r[0], S2[3] + 1, r[2], r[3]];
+        blocks.push(mkBlock(Bk, sides(Bk, [ys === "s" ? "s" : "n"]), b.lane, b.half));
+      }
+      b.r = S2.map((v) => sn(v));
+      b.w = b.r[2] - b.r[0];
+      b.h = b.r[3] - b.r[1];
+      b.cx = (b.r[0] + b.r[2]) / 2;
+      b.cy = (b.r[1] + b.r[3]) / 2;
+      b.min = Math.min(b.w, b.h);
+      for (const s2 of SIDES) if (!onSide(b.r, r, s2)) b.sides[s2] = "cut";
+    }
+    const take = (b, t) => {
+      if (b) {
+        b.theme = t;
+        carve(b, t);
+      }
+      return b;
+    };
+    for (const b of blocks) if (b.min < 11) b.theme = "park";
+    take(free().filter((b) => b.av && b.cx > 70 && b.min >= 14 && b.w >= 18).sort((a, b) => Math.abs(a.cx - 120) - Math.abs(b.cx - 120))[0], "checkpoint");
+    take(shuffle(free().filter((b) => b.min >= 24 && b.cx < 80).sort((a, b) => a.cx - b.cx).slice(0, 2))[0] || free().filter((b) => b.min >= 22).sort((a, b) => a.cx - b.cx)[0], "compound");
+    take(shuffle(free().filter((b) => b.min >= 22 && !b.av))[0] || shuffle(free().filter((b) => b.min >= 22))[0], "industrial");
+    if (R2.chance(0.85)) take(shuffle(free().filter((b) => b.av && b.min >= 20 && b.cx > 50))[0], "gas");
+    for (const b of free()) if (b.cx > 132 && !b.av && b.min >= 11) b.theme = "farm";
+    for (const b of free()) if (b.min < 11) b.theme = "park";
+    if (R2.chance(0.75)) take(shuffle(free().filter((b) => b.min >= 16 && b.min < 40))[0], "construction");
+    for (const b of free()) b.theme = b.av ? "commercial" : "residential";
+    function frame2(rc, f) {
+      const [x0, y0, x1, y1] = rc;
+      if (f === "s") return { L: x1 - x0, D: y1 - y0, rect: (u0, v0, u1, v1) => [x0 + u0, y1 - v1, x0 + u1, y1 - v0], pt: (u, v) => [x0 + u, y1 - v], F: "s", B: "n", l: "w", r: "e" };
+      if (f === "n") return { L: x1 - x0, D: y1 - y0, rect: (u0, v0, u1, v1) => [x0 + u0, y0 + v0, x0 + u1, y0 + v1], pt: (u, v) => [x0 + u, y0 + v], F: "n", B: "s", l: "w", r: "e" };
+      if (f === "w") return { L: y1 - y0, D: x1 - x0, rect: (u0, v0, u1, v1) => [x0 + v0, y0 + u0, x0 + v1, y0 + u1], pt: (u, v) => [x0 + v, y0 + u], F: "w", B: "e", l: "n", r: "s" };
+      return { L: y1 - y0, D: x1 - x0, rect: (u0, v0, u1, v1) => [x1 - v1, y0 + u0, x1 - v0, y0 + u1], pt: (u, v) => [x1 - v, y0 + u], F: "e", B: "w", l: "n", r: "s" };
+    }
+    const WT = { av: 3, st: 2, lane: 1.6 };
+    const frontOf = (B) => {
+      let best = null, bs = -1;
+      for (const s of SIDES) {
+        const t = WT[B.sides[s]];
+        if (!t) continue;
+        const len = s === "n" || s === "s" ? B.w : B.h, sc = len * (1 + t * 0.15) + (B.sides[s] === "av" ? 25 : 0);
+        if (sc > bs) {
+          bs = sc;
+          best = s;
+        }
+      }
+      return best || "s";
+    };
+    const STYLE = () => R2.pick([{ mat: SM.PLASTER, pal: R2.pick([0, 1, 2, 3, 6]) }, { mat: SM.PLASTER, pal: R2.pick([0, 3]) }, { mat: SM.BLOCK, pal: 7 }, { mat: SM.ADOBE, pal: R2.pick([0, 1]) }]);
+    function courtyard(rc, gateSide, wallMat = SM.ADOBE, open = []) {
+      W.ground(rc[0], rc[1], rc[2], rc[3], R2.pick([GM.TILE, GM.DIRT, GM.DIRT]), 3);
+      const ht = R2.range(2.2, 2.6), t = 0.36;
+      PLANS2.push({ r: rc, rooms: [{ r: rc, yard: true }], posts: [], t });
+      for (const s of SIDES) {
+        if (open.includes(s)) continue;
+        const g = seg(rc, s);
+        if (g.o === "h") wallSeg(g.a - t / 2, g.c - t / 2, g.b + t / 2, g.c + t / 2, ht, wallMat, 0);
+        else wallSeg(g.c - t / 2, g.a - t / 2, g.c + t / 2, g.b + t / 2, ht, wallMat, 0);
+      }
+      if (gateSide) {
+        const g = seg(rc, gateSide), Ls = g.b - g.a;
+        if (Ls > 3.4) {
+          const wd = Ls > 5 ? R2.pick([1, 2.4]) : 1, p = sn(R2.range(g.a + 0.7 + wd / 2, g.b - 0.7 - wd / 2), 0.25);
+          door(g.o === "h" ? p : g.c, g.o === "h" ? g.c : p, g.o, wd, wd > 2 ? SM.DOOR_METAL : SM.DOOR_WOOD, R2.chance(0.5) ? 1 : -1, wd > 2 ? "gate" : "door", false, t);
+        }
+      }
+      const inr = grow(rc, -0.3);
+      if (R2.chance(0.6)) tryP(R2.pick(["olive", "palm"]), (inr[0] + inr[2]) / 2 + R2.range(-1, 1), (inr[1] + inr[3]) / 2 + R2.range(-1, 1), R2.range(0, 6));
+      for (const t2 of shuffle(["water_tank", "table_p", "motorbike", "barrel", "generator", "crate", "chair_p", "gascyl"]).slice(0, R2.int(2, 4))) {
+        const p = scatter(inr, t2, 1);
+        if (p && t2 === "generator" && R2.chance(0.5)) E("generator", (inr[0] + inr[2]) / 2, (inr[1] + inr[3]) / 2, 0.6);
+      }
+      if (R2.chance(0.35) && inr[2] - inr[0] > 5) P("laundry", (inr[0] + inr[2]) / 2, (inr[1] + inr[3]) / 2, inr[2] - inr[0] > inr[3] - inr[1] ? 0 : Math.PI / 2, { w: Math.min(6, Math.max(inr[2] - inr[0], inr[3] - inr[1]) - 1) });
+    }
+    function lotRow(fr0, v0, v1, kinds, opt = {}) {
+      const fr = opt.frontAt ? Object.assign({}, fr0, { rect: (u0, a, u1, b) => fr0.rect(u0, v1 - b, u1, v1 - a), pt: (u2, v) => fr0.pt(u2, v1 - v), F: fr0.B, B: fr0.F }) : fr0;
+      const res = [];
+      let u = 0.5, prevAbut = false;
+      const Lr = fr.L - 0.5;
+      while (Lr - u >= 6) {
+        let lw = sn(R2.range(opt.minW || 8, opt.maxW || 13));
+        if (Lr - u - lw < 6) lw = sn(Lr - u, 0.5);
+        if (lw < 6) break;
+        const alley = Lr - u - lw > 9 && R2.chance(opt.alley ?? 0.35) ? 2.5 : 0, rowD = v1 - v0;
+        const blind = [];
+        if (prevAbut) blind.push(fr.l);
+        if (!alley && Lr - u - lw >= 6) blind.push(fr.r);
+        const kind = R2.pick(kinds), vacant = !opt.noVacant && R2.chance(0.08);
+        if (vacant) {
+          const rc = fr.rect(u, v0, u + lw, v1);
+          W.ground(rc[0], rc[1], rc[2], rc[3], GM.SAND, 0);
+          scatter(grow(rc, -0.5), R2.pick(["rubble", "trash", "car_wreck", "tires"]), R2.int(1, 3));
+          prevAbut = false;
+          u += lw + alley;
+          continue;
+        }
+        const bd = sn(Math.min(rowD - 0.5, kind === "shop" ? R2.range(8.5, 11) : R2.range(7.5, 11.5))), setb = sn(Math.min(R2.range(0.5, 1.5), rowD - bd - 0.5 > 0 ? rowD - bd : 0.5));
+        const yard = rowD - setb - bd >= 4;
+        const brc = fr.rect(u, v0 + setb, u + lw, v0 + setb + bd);
+        const pl = plan(brc, fr.F, kind, blind.map((s) => s));
+        const ruin = kind === "house" && R2.chance(opt.ruin ?? 0.1);
+        if (yard && !pl.doors.some((d) => d.ext === fr.B)) {
+          const bd2 = (() => {
+            const cands = pl.rooms.filter((rm) => onSide(rm.r, brc, fr.B));
+            for (const rm of shuffle(cands)) {
+              const g = seg(rm.r, fr.B), d = doorOn({ o: g.o, c: g.c, lo: g.a, hi: g.b }, 1, fr.B);
+              if (d) {
+                d.mat = SM.DOOR_WOOD;
+                return d;
+              }
+            }
+            return null;
+          })();
+          if (bd2) {
+            pl.doors.push(bd2);
+            pl.wins = pl.wins.filter((wn) => !(wn.o === bd2.o && Math.abs((wn.o === "h" ? wn.y : wn.x) - (bd2.o === "h" ? bd2.y : bd2.x)) < 0.01 && Math.abs((wn.o === "h" ? wn.x : wn.y) - (bd2.o === "h" ? bd2.x : bd2.y)) < (wn.w + bd2.w) / 2 + 0.35));
+          }
+        }
+        const st = Object.assign(STYLE(), { name: opt.name || "Casa", ruin, noRoof: ruin, mil: opt.mil && R2.chance(0.5) });
+        raise(pl, st);
+        if (ruin) ruinate(pl);
+        if (yard) {
+          const crc = fr.rect(u, v0 + setb + bd, u + lw, v1);
+          const gate = alley && R2.chance(0.6) ? fr.r : opt.backStreet ? fr.B : prevAbut === false && u > 1 && R2.chance(0.5) ? fr.l : null;
+          courtyard(crc, gate, st.mat === SM.BLOCK ? SM.BLOCK : SM.ADOBE, [fr.F]);
+        } else if (rowD - setb - bd > 0.6) {
+          const crc = fr.rect(u, v0 + setb + bd, u + lw, v1);
+          W.ground(crc[0], crc[1], crc[2], crc[3], GM.DIRT, 2);
+        }
+        if (!ruin && R2.chance(0.3)) {
+          const s = R2.pick([fr.l, fr.r].filter((s2) => !blind.includes(s2)));
+          if (s) {
+            const g = seg(brc, s), [nx, ny] = NRM[s], p = R2.range(g.a + 1, g.b - 1);
+            tryP("ac_unit", g.o === "h" ? p : g.c + nx * 0.36, g.o === "h" ? g.c + ny * 0.36 : p, rotWall(OPP[s]));
+          }
+        }
+        res.push(pl);
+        prevAbut = !alley;
+        u += lw + alley;
+      }
+      return res;
+    }
+    const cells = [];
+    const postSort = (posts, side) => posts.filter((p) => p.kind === "window").sort((a, b) => (b.side === side ? 1 : 0) - (a.side === side ? 1 : 0) + R2.range(-0.3, 0.3));
+    const garrison = (sq, bl, n, side, o = {}) => {
+      const posts = shuffle(bl.flatMap((pl) => pl.posts));
+      const win = postSort(posts, side);
+      const rest = posts.filter((p) => p.kind === "room");
+      let k = 0;
+      for (const p of win.concat(rest)) {
+        if (k >= n) break;
+        if (out.spawns.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 1.4)) continue;
+        S(sq, p.x, p.y, p.dir, o.wpn && k === 0 ? o.wpn : rifle(), "idle", null, p.kind === "window" && p.sill < 0.8 ? { crouch: 1 } : {});
+        k++;
+      }
+      return k;
+    };
+    const zone = (b, name) => {
+      out.labels.push([name, b.r[0] + 1, b.r[1] + 2.4]);
+      out.zones.push(name);
+    };
+    function residential(b) {
+      const f = frontOf(b), fr = frame2(b.r, f), sq = cellName();
+      const backT = b.sides[OPP[f]], backOK = backT === "st" || backT === "av" || backT === "lane", two = fr.D >= (backOK ? 27 : 31);
+      const d1 = two ? sn(backOK ? fr.D / 2 : Math.min(15, (fr.D - 4) / 2)) : fr.D;
+      const row1 = lotRow(fr, 0, d1, ["house", "house", "house", "apt"], { backStreet: !two && backOK, mil: true });
+      let row2 = [];
+      if (two && backOK) {
+        const fb = frame2(b.r, OPP[f]);
+        row2 = lotRow(fb, 0, fr.D - d1, ["house", "house", "apt"], { mil: true });
+      } else if (two) {
+        const a = fr.rect(0, d1, fr.L, d1 + 4);
+        W.ground(a[0], a[1], a[2], a[3], GM.DIRT, 1);
+        KEEP.push(a);
+        for (let k = 0; k < 4; k++) M("stain", R2.range(a[0], a[2]), R2.range(a[1], a[3]), R2.range(0.6, 1.6), R2.range(0.5, 1.2), R2.range(0, 3));
+        const fa = Object.assign({}, fr, { rect: (u0, v0, u1, v1) => fr.rect(u0, d1 + 4 + v0, u1, d1 + 4 + v1), pt: (u, v) => fr.pt(u, d1 + 4 + v), F: fr.B, B: fr.F });
+        const fb = frame2(b.r, OPP[f]);
+        row2 = lotRow(Object.assign({}, fb, { rect: (u0, v0, u1, v1) => fb.rect(u0, v0, u1, v1), pt: fb.pt }), 0, fr.D - d1 - 4, ["house", "house", "apt"], { mil: true, frontAt: f });
+      }
+      const all = row1.concat(row2);
+      const ls = SIDES.find((s) => b.sides[s] === "lane");
+      if (ls && b.lane && b.lane.market) {
+        const g = seg(b.r, ls), [nx, ny] = NRM[ls];
+        for (let p = g.a + 3; p < g.b - 3; p += R2.range(3.2, 5.5)) tryP("stall", g.o === "h" ? p : g.c + nx * 1.4, g.o === "h" ? g.c + ny * 1.4 : p, ls === "n" ? Math.PI : ls === "s" ? 0 : ls === "w" ? Math.PI / 2 : -Math.PI / 2, { col: R2.int(0, 3), goods: R2.int(0, 3) });
+        E("flap", g.o === "h" ? (g.a + g.b) / 2 : g.c, g.o === "h" ? g.c : (g.a + g.b) / 2, 0.6);
+      }
+      zone(b, ls && b.lane && b.lane.market ? "MERCADO" : "VIVIENDAS");
+      cells.push({ pri: 2, n: Math.min(6, 3 + Math.floor(all.length / 3)), fill: (n) => garrison(sq, shuffle(all).slice(0, 4), n, f) });
+    }
+    function commercial(b) {
+      const f = b.av, fr = frame2(b.r, f), sq = cellName();
+      const sd = sn(Math.min(fr.D - 1, R2.range(9.5, 12)));
+      const shops = lotRow(fr, 0, sd, ["shop"], { minW: 6.5, maxW: 8.5, alley: 0.12, noVacant: true, name: "Tienda" });
+      for (const pl of shops) {
+        const g = seg(pl.r, f), [nx, ny] = NRM[f];
+        const wd = g.b - g.a - 0.4;
+        P("awning", g.o === "h" ? (g.a + g.b) / 2 : g.c + nx * 0.95, g.o === "h" ? g.c + ny * 0.95 : (g.a + g.b) / 2, f === "s" || f === "n" ? 0 : Math.PI / 2, { w: wd, d: 1.75, col: R2.int(0, 2) });
+      }
+      let back = [];
+      if (fr.D - sd >= 12) {
+        const fb = frame2(b.r, OPP[f]);
+        back = lotRow(fb, 0, fr.D - sd - 0.5, ["house", "house", "apt"], { mil: true });
+      } else if (fr.D - sd > 1) {
+        const rc = fr.rect(0, sd, fr.L, fr.D);
+        W.ground(rc[0], rc[1], rc[2], rc[3], GM.DIRT, 1);
+        scatter(grow(rc, -0.6), R2.pick(["crate", "pallet", "barrel", "dumpster"]), 3);
+      }
+      zone(b, "TIENDAS");
+      cells.push({ pri: 2, n: 5, fill: (n) => {
+        let k = garrison(sq, shuffle(shops).slice(0, 4), n - 1, f);
+        if (k < n) {
+          const g = seg(b.r, f), [nx, ny] = NRM[f], a = [g.o === "h" ? g.a + 2 : g.c + nx * 2.2, g.o === "h" ? g.c + ny * 2.2 : g.a + 2], c = [g.o === "h" ? g.b - 2 : g.c + nx * 2.2, g.o === "h" ? g.c + ny * 2.2 : g.b - 2];
+          S(sq, a[0], a[1], 0, rifle(), "patrol", [a, c]);
+          k++;
+        }
+        return k + garrison(sq, back.slice(0, 2), Math.max(0, n - k), OPP[f]);
+      } });
+    }
+    function checkpoint(b) {
+      const f = b.av, r = grow(b.r, -1), sq = cellName(), [nx, ny] = NRM[f], east = 0;
+      W.ground(r[0], r[1], r[2], r[3], GM.DIRT, 0);
+      const g = seg(r, f), gap0 = sn(g.b - 9), gap1 = gap0 + 5;
+      for (const s of SIDES) {
+        const q = seg(r, s);
+        if (s === f) {
+          if (q.o === "h") {
+            hx2(q.a, q.c - 0.5, gap0, q.c + 0.5);
+            hx2(gap1, q.c - 0.5, q.b, q.c + 0.5);
+          } else {
+            hx2(q.c - 0.5, q.a, q.c + 0.5, gap0);
+            hx2(q.c - 0.5, gap1, q.c + 0.5, q.b);
+          }
+        } else if (q.o === "h") hx2(q.a, q.c - 0.5, q.b, q.c + 0.5);
+        else hx2(q.c - 0.5, q.a, q.c + 0.5, q.b);
+      }
+      KEEP.push(g.o === "h" ? [gap0, g.c - 3, gap1, g.c + 3] : [g.c - 3, gap0, g.c + 3, gap1]);
+      const ey = f === "s" ? b.r[3] + 2 : b.r[1] - 2, ex = b.r[2] - 3.2;
+      const emp = EMP("pkm", ex, ey, east, f === "s" ? [-0.5, 1.15] : [-1.15, 0.5], 1.45);
+      for (const [dx, dy, a] of [[-10, f === "s" ? 2.5 : -2.5, 0.1], [-4, f === "s" ? 7 : -7, -0.08], [-7, f === "s" ? 5 : -5, Math.PI / 2]]) P("jersey", ex + dx, ey + dy, a);
+      const inr = grow(r, -1.6), bw = Math.min(14, inr[2] - inr[0] - 1), bh = Math.min(9, inr[3] - inr[1] - 1);
+      const bx0 = sn(f === "s" || f === "n" ? inr[0] + 0.5 : inr[0] + 0.5), by0 = sn(f === "s" ? inr[1] + 0.5 : f === "n" ? inr[3] - bh - 0.5 : inr[1] + 0.5);
+      const pl = raise(plan([bx0, by0, sn(bx0 + bw), sn(by0 + bh)], f, "barracks"), { mat: SM.BLOCK, pal: 7, tint: 1, name: "Cuartel", mil: true });
+      const yard = f === "s" ? [inr[0], by0 + bh + 1, inr[2], inr[3]] : f === "n" ? [inr[0], inr[1], inr[2], by0 - 1] : [bx0 + bw + 1, inr[1], inr[2], inr[3]];
+      tryP("technical", yard[2] - 4, (yard[1] + yard[3]) / 2, R2.range(-0.1, 0.1), { color: 6 });
+      const gx = yard[0] + 2, gy = yard[1] + 1.5;
+      if (tryP("generator", gx, gy, 0)) E("generator", gx, gy, 0.9);
+      scatter(yard, "barrel", 3);
+      scatter(yard, "crate", 2);
+      scatter(yard, "ammo", 2);
+      const fx = (yard[0] + yard[2]) / 2, fy = (yard[1] + yard[3]) / 2;
+      if (tryP("barrel", fx, fy, 0, { fire: 1 })) {
+        L(fx, fy, 1.3, 6, [1, 0.55, 0.2], 1.2, { fire: 1 });
+        E("fire", fx, fy, 0.6);
+      }
+      L(ex - 3, ey - ny * 3, 4.5, 16, [0.95, 0.97, 1], 1.5, { night: 1, kind: "flood", spot: [1, 0.2, 0.55] });
+      P("sign", b.r[2] - 0.6, f === "s" ? b.r[3] + 0.5 : b.r[1] - 0.5, 0);
+      zone(b, "PUESTO DE CONTROL");
+      cells.push({ pri: 0, n: 6, fill: (n) => {
+        S(sq, ex - 0.6, ey, east, "akm", "idle", null, { mount: emp, crouch: 1 });
+        let k = 1;
+        if (k < n) {
+          S(sq, gap0 + 1, g.c - ny * 1.6, east, "akm", "idle", null, { crouch: 1 });
+          k++;
+        }
+        if (k < n) {
+          S(sq, ex - 8, ey + (f === "s" ? 2.5 : -2.5) - ny * 0.9, east, "svd", "idle", null, { crouch: 1 });
+          k++;
+        }
+        k += garrison(sq, [pl], Math.min(2, n - k), f);
+        if (k < n) {
+          const a = [yard[0] + 1, yard[1] + 1], c = [yard[2] - 1, yard[3] - 1];
+          S(sq, a[0], a[1], 0, rifle(), "patrol", [a, [c[0], a[1]], c, [a[0], c[1]]]);
+          k++;
+        }
+        return k;
+      } });
+    }
+    function compound(b) {
+      const f = frontOf(b), r = grow(b.r, -1), sq = cellName(), cw = 0.35, ch = 2.8;
+      W.ground(r[0], r[1], r[2], r[3], GM.DIRT, 1);
+      const g = seg(r, f), gp = sn((g.a + g.b) / 2 + R2.range(-3, 3)), gw = 4.8;
+      for (const s of SIDES) {
+        const q = seg(r, s);
+        const pieces = s === f ? [[q.a, gp - gw / 2], [gp + gw / 2, q.b]] : [[q.a, q.b]];
+        for (const [a, c] of pieces) if (q.o === "h") wallSeg(a, q.c - cw / 2, c, q.c + cw / 2, ch, SM.CONCRETE, 1);
+        else wallSeg(q.c - cw / 2, a, q.c + cw / 2, c, ch, SM.CONCRETE, 1);
+      }
+      door(g.o === "h" ? gp : g.c, g.o === "h" ? g.c : gp, g.o, gw, SM.DOOR_METAL, 1, "gate", true, 0.36);
+      {
+        const q = seg(r, OPP[f]), p = sn((q.a + q.b) / 2 + R2.range(-4, 4));
+        door(q.o === "h" ? p : q.c, q.o === "h" ? q.c : p, q.o, 1.2, SM.DOOR_METAL, -1, "door", false, 0.36);
+      }
+      const fr = frame2(r, f), vw = sn(Math.min(26, fr.L - 12)), vd = sn(Math.min(14, fr.D - 16)), u0 = sn((fr.L - vw) / 2), v0 = sn(fr.D - vd - 4);
+      const vrc = fr.rect(u0, v0, u0 + vw, v0 + vd);
+      W.ground(...grow(vrc, 1.2), GM.TILE, 1);
+      const villa = raise(plan(vrc, f, "villa"), { mat: SM.PLASTER, pal: 3, tint: 1, h: 3.4, wallH: 3.2, name: "Villa", mil: true });
+      const ug = gp - (f === "w" || f === "e" ? r[1] : r[0]), gu0 = ug + 4.5 + 5 < fr.L - 0.5 ? ug + 4.5 : ug - 9.5;
+      const grc = fr.rect(sn(gu0), 1.5, sn(gu0) + 5, 6.5);
+      const guard = raise(plan(grc, fr.B, "guard"), { mat: SM.BLOCK, pal: 7, tint: 1, h: 2.9, wallH: 2.6, name: "Guardia", mil: true });
+      const [ex, ey] = fr.pt(ug, 7.5), toGate = ANG[f];
+      const emp = EMP("dshk", ex, ey, toGate, [-0.75, 0.75], 1.6);
+      const yard = grow(r, -0.8);
+      for (const t2 of ["palm", "palm", "palm", "olive", "water_tank", "water_tank", "generator", "barrel", "barrel"]) scatter(yard, t2, 1);
+      scatter(yard, "car_suv", 1, { color: 0 }, () => R2.pick([0, Math.PI / 2]));
+      scatter(yard, "technical", 1, { color: 6 }, () => R2.pick([0, Math.PI / 2]));
+      E("generator", (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0.5);
+      for (const [cx, cy] of [[r[0] + 2, r[1] + 2], [r[2] - 2, r[1] + 2], [r[0] + 2, r[3] - 2], [r[2] - 2, r[3] - 2]]) L(cx, cy, 6.5, 14, [1, 0.75, 0.42], 1.3, { night: 1, kind: "lamp" });
+      zone(b, "COMPLEJO");
+      cells.push({ pri: 0, n: 7, fill: (n) => {
+        S(sq, ex, ey, toGate, "akm", "idle", null, { mount: emp });
+        let k = 1;
+        const gp2 = guard.posts.find((p) => p.kind === "room");
+        if (gp2 && k < n) {
+          S(sq, gp2.x, gp2.y, gp2.dir, "akm", "idle", null, { role: "leader" });
+          k++;
+        }
+        if (k < n) {
+          const p = villa.posts.find((q) => q.kind === "room");
+          if (p) {
+            S(sq, p.x, p.y, p.dir, "pkm", "idle", null, { crouch: 1 });
+            k++;
+          }
+        }
+        k += garrison(sq, [villa], Math.min(2, n - k), f);
+        if (k < n) {
+          const a = [yard[0] + 1.5, yard[1] + 1.5], c = [yard[2] - 1.5, yard[3] - 1.5];
+          S(sq, a[0], a[1], 0, rifle(), "patrol", [a, [c[0], a[1]], c, [a[0], c[1]]]);
+          k++;
+        }
+        return k;
+      } });
+    }
+    function industrial(b) {
+      const f = frontOf(b), r = grow(b.r, -1), sq = cellName(), iw2 = 0.3, ih2 = 2.8;
+      W.ground(r[0], r[1], r[2], r[3], GM.SLAB, 0);
+      const g = seg(r, f), gp = sn(g.a + (g.b - g.a) * R2.range(0.25, 0.75)), gw = 6;
+      for (const s of SIDES) {
+        const q = seg(r, s);
+        const pieces = s === f ? [[q.a, gp - gw / 2], [gp + gw / 2, q.b]] : [[q.a, q.b]];
+        for (const [a, c] of pieces) if (q.o === "h") wallSeg(a, q.c - iw2 / 2, c, q.c + iw2 / 2, ih2, SM.BLOCK, 7);
+        else wallSeg(q.c - iw2 / 2, a, q.c + iw2 / 2, c, ih2, SM.BLOCK, 7);
+      }
+      KEEP.push(g.o === "h" ? [gp - gw / 2, g.c - 4, gp + gw / 2, g.c + 4] : [g.c - 4, gp - gw / 2, g.c + 4, gp + gw / 2]);
+      const fr = frame2(r, f), nw2 = sn(Math.min(26, fr.L * 0.6)), nd = sn(Math.min(20, fr.D - 9)), u0 = sn(fr.L - nw2 - 1.5 > gp - (f === "w" || f === "e" ? r[1] : r[0]) ? fr.L - nw2 - 1.5 : 1.5), v0 = sn(fr.D - nd - 1.5);
+      const N = fr.rect(u0, v0, u0 + nw2, v0 + nd);
+      const ow = 6, od = 5.5, ofs = f;
+      const Orc = ofs === "n" || ofs === "w" ? [N[0], N[1], N[0] + ow, N[1] + od] : ofs === "s" ? [N[0], N[3] - od, N[0] + ow, N[3]] : [N[2] - ow, N[1], N[2], N[1] + od];
+      const off = { r: Orc, type: "office" };
+      const pg = seg(N, f), op = sn(Math.min(pg.b - 2.8, pg.a + Math.max(9.6, (pg.b - pg.a) * 0.62)));
+      W.ground(N[0], N[1], N[2], N[3], GM.GARAGE, 0);
+      for (const s of SIDES) {
+        const q = seg(N, s);
+        if (q.o === "h") wallSeg(q.a - T2 / 2, q.c - T2 / 2, q.b + T2 / 2, q.c + T2 / 2, 6, SM.SHEET, 0);
+        else wallSeg(q.c - T2 / 2, q.a - T2 / 2, q.c + T2 / 2, q.b + T2 / 2, 6, SM.SHEET, 0);
+      }
+      const doorsN = [], winsN = [];
+      const opn = pg.o === "h" ? [op, pg.c] : [pg.c, op];
+      if (pg.o === "h") W.opening(op - 2.1, pg.c - T2 / 2, op + 2.1, pg.c + T2 / 2, 4.6);
+      else W.opening(pg.c - T2 / 2, op - 2.1, pg.c + T2 / 2, op + 2.1, 4.6);
+      keepDoor(opn[0], opn[1], pg.o, 4.2);
+      doorsN.push({ x: opn[0], y: opn[1], o: pg.o, w: 4.2 });
+      const side2 = fr.l === ofs ? fr.r : fr.r === ofs ? fr.l : fr.r;
+      {
+        const q = seg(N, side2), p = sn((q.a + q.b) / 2);
+        const d = { x: q.o === "h" ? p : q.c, y: q.o === "h" ? q.c : p, o: q.o, w: 1 };
+        door(d.x, d.y, d.o, 1, SM.DOOR_METAL, 1);
+        doorsN.push(d);
+      }
+      for (const s of [fr.B, side2]) {
+        const q = seg(N, s);
+        for (const t2 of [0.3, 0.7]) {
+          const p = sn(q.a + (q.b - q.a) * t2);
+          if (doorsN.some((d) => Math.hypot(d.x - (q.o === "h" ? p : q.c), d.y - (q.o === "h" ? q.c : p)) < 2.5)) continue;
+          if (q.o === "h") W.window(p - 1, q.c - T2 / 2, p + 1, q.c + T2 / 2, 3.2, 4.4);
+          else W.window(q.c - T2 / 2, p - 1, q.c + T2 / 2, p + 1, 3.2, 4.4);
+          winsN.push({ x: q.o === "h" ? p : q.c, y: q.o === "h" ? q.c : p, o: q.o, w: 2, sill: 3.2, head: 4.4, side: s });
+        }
+      }
+      W.ground(Orc[0], Orc[1], Orc[2], Orc[3], GM.TILE, 2);
+      for (const s of SIDES.filter((s2) => !onSide(Orc, N, s2))) {
+        const q = seg(Orc, s);
+        if (q.o === "h") wallSeg(q.a - T2 / 2, q.c - T2 / 2, q.b + T2 / 2, q.c + T2 / 2, 3, SM.BLOCK, 4);
+        else wallSeg(q.c - T2 / 2, q.a - T2 / 2, q.c + T2 / 2, q.b + T2 / 2, 3, SM.BLOCK, 4);
+      }
+      const inSides = SIDES.filter((s) => !onSide(Orc, N, s));
+      const ds = inSides[0], ws = inSides[1] || inSides[0];
+      {
+        const q = seg(Orc, ds), p = sn((q.a + q.b) / 2);
+        const d = { x: q.o === "h" ? p : q.c, y: q.o === "h" ? q.c : p, o: q.o, w: 1 };
+        door(d.x, d.y, d.o, 1, SM.DOOR_WOOD, -1);
+        doorsN.push(d);
+      }
+      {
+        const q = seg(Orc, ws), p = sn(q.a + (q.b - q.a) * (ws === ds ? 0.2 : 0.5));
+        if (q.o === "h") W.window(p - 0.9, q.c - T2 / 2, p + 0.9, q.c + T2 / 2, 1, 2.1);
+        else W.window(q.c - T2 / 2, p - 0.9, q.c + T2 / 2, p + 0.9, 1, 2.1);
+        winsN.push({ x: q.o === "h" ? p : q.c, y: q.o === "h" ? q.c : p, o: q.o, w: 1.8, sill: 1, head: 2.1, side: ws });
+        keepWin(q.o === "h" ? p : q.c, q.o === "h" ? q.c : p, q.o, 1.8);
+      }
+      const bid = W.addBuilding({ roof: 1, tint: 0, name: "Nave" });
+      bCount++;
+      W.roof(bid, N[0] - T2 / 2, N[1] - T2 / 2, N[2] + T2 / 2, N[3] + T2 / 2, 6.4, 0);
+      parapets(bid, 6.4, 0.2);
+      for (const wn of winsN) keepWin(wn.x, wn.y, wn.o, wn.w);
+      const npl = { r: N, front: f, rooms: [off], doors: doorsN, wins: winsN, posts: [] };
+      PLANS2.push({ r: N, rooms: [{ r: N }], posts: [] });
+      furnish(npl, off, { mil: true });
+      const hall = grow(N, -0.13), rack2 = CAT.rack, horiz = hall[2] - hall[0] >= hall[3] - hall[1];
+      const okR = (rc) => !hit(rc, grow(Orc, 1)) && !KEEP.some((k) => hit(rc, k)) && inside(rc, hall);
+      const mainAisle = pg.o === "h" ? [op - 2.6, hall[1], op + 2.6, hall[3]] : [hall[0], op - 2.6, hall[2], op + 2.6];
+      for (let a = (horiz ? hall[1] : hall[0]) + 2.6; a < (horiz ? hall[3] : hall[2]) - 2.2; a += 3.6) for (let c = (horiz ? hall[0] : hall[1]) + 2.4; c < (horiz ? hall[2] : hall[3]) - 2.4; c += rack2.w + 0.15) {
+        const x = horiz ? c : a, y = horiz ? a : c, rc = foot("rack", x, y, horiz ? 0 : Math.PI / 2);
+        if (!okR(grow(rc, 0.4)) || hit(rc, mainAisle)) continue;
+        P("rack", x, y, horiz ? 0 : Math.PI / 2, { goods: R2.int(0, 3) });
+        KEEP.push(rc);
+      }
+      KEEP.push(mainAisle);
+      if (horiz) {
+        KEEP.push([hall[0] + 0.7, hall[1], hall[0] + 2.35, hall[3]], [hall[2] - 2.35, hall[1], hall[2] - 0.7, hall[3]]);
+      } else {
+        KEEP.push([hall[0], hall[1] + 0.7, hall[2], hall[1] + 2.35], [hall[0], hall[3] - 2.35, hall[2], hall[3] - 0.7]);
+      }
+      const nfree = [];
+      for (let k = 0; k < 60; k++) {
+        const x = R2.range(hall[0] + 1, hall[2] - 1), y = R2.range(hall[1] + 1, hall[3] - 1);
+        if (areaFree([x - 0.6, y - 0.6, x + 0.6, y + 0.6]) && !hit([x, y, x, y], Orc)) nfree.push([x, y]);
+      }
+      for (const t2 of ["forklift", "pallet", "boxes", "barrel", "barrel", "crate", "crate"]) scatter(hall, t2, 1);
+      for (let k = 0; k < 4; k++) {
+        const [x, y] = [hall[0] + (hall[2] - hall[0]) * (k % 2 ? 0.3 : 0.7), hall[1] + (hall[3] - hall[1]) * (k < 2 ? 0.3 : 0.7)];
+        L(x, y, 5.6, 11, [0.82, 0.92, 1], 1.1, { night: 1, kind: "tube", bid });
+      }
+      E("hum", (N[0] + N[2]) / 2, (N[1] + N[3]) / 2, 0.5);
+      const gu = gp - (f === "w" || f === "e" ? r[1] : r[0]) + (gp - (f === "w" || f === "e" ? r[1] : r[0]) < fr.L / 2 ? 4 : -7.2);
+      const grc = fr.rect(sn(gu), 1.2, sn(gu) + 3, 4);
+      const gpl = raise(plan(grc, f, "guard"), { mat: SM.BLOCK, pal: 7, tint: 1, h: 2.9, wallH: 2.6, name: "Garita", mil: true });
+      const ygate = fr.pt(gp - (f === "w" || f === "e" ? r[1] : r[0]), 0);
+      for (let k = 0; k < 7; k++) {
+        const vert = R2.chance(0.5);
+        scatter(grow(r, -1), "container", 1, { col: R2.int(0, 3), h: k < 2 ? 5.2 : 2.6, stacked: k < 2 }, () => vert ? Math.PI / 2 : 0);
+      }
+      scatter(grow(r, -1), "dumpster", 1);
+      scatter(grow(r, -1), "pallet", 2);
+      scatter(grow(r, -1), "barrel", 3);
+      for (const [cx, cy] of [fr.pt(4, fr.D - 3), fr.pt(fr.L - 4, 3), fr.pt(gp - (f === "w" || f === "e" ? r[1] : r[0]), 6)]) L(cx, cy, 6.5, 14, [1, 0.75, 0.42], 1.3, { night: 1, kind: "lamp" });
+      zone(b, "ZONA INDUSTRIAL");
+      cells.push({ pri: 1, n: 5, fill: (n) => {
+        let k = garrison(sq, [gpl], 1, f);
+        for (let i = 0; i < 2 && k < n; i++) {
+          const p = R2.pick(nfree.length ? nfree : [[(N[0] + N[2]) / 2, (N[1] + N[3]) / 2]]);
+          S(sq, p[0], p[1], R2.range(-3, 3), i ? "pkm" : rifle(), "idle", null, i ? { crouch: 1 } : {});
+          k++;
+        }
+        k += garrison(sq, [npl], Math.min(1, n - k), f);
+        if (k < n) {
+          const a = [r[0] + 2, r[1] + 2], c = [r[2] - 2, r[3] - 2];
+          S(sq, a[0], a[1], 0, rifle(), "patrol", [a, [c[0], a[1]], c, [a[0], c[1]]]);
+          k++;
+        }
+        return k;
+      } });
+    }
+    function gas(b) {
+      const f = b.av, fr = frame2(b.r, f), sq = cellName();
+      W.ground(b.r[0], b.r[1], b.r[2], b.r[3], GM.SLAB, 1);
+      const cu = sn(R2.range(2, Math.max(2.5, fr.L - 16))), C3 = fr.rect(cu, 2, cu + 12, 9.5), cx = (C3[0] + C3[2]) / 2, cy = (C3[1] + C3[3]) / 2;
+      for (const [x, y] of [[C3[0] + 0.8, C3[1] + 0.8], [C3[2] - 0.8, C3[1] + 0.8], [C3[0] + 0.8, C3[3] - 0.8], [C3[2] - 0.8, C3[3] - 0.8]]) W.solid(x - 0.2, y - 0.2, x + 0.2, y + 0.2, 4.8, SM.CONCRETE, 3);
+      const isl = f === "s" || f === "n" ? [cx - 3.5, cy - 0.7, cx + 3.5, cy + 0.7] : [cx - 0.7, cy - 3.5, cx + 0.7, cy + 3.5];
+      W.ground(...isl, GM.CURB, 2);
+      W.prop(...isl, 0.15, SM.STONE);
+      const canopy = W.addBuilding({ roof: 3, tint: 0, name: "Marquesina" });
+      bCount++;
+      W.roof(canopy, C3[0], C3[1], C3[2], C3[3], 4.8, 0);
+      for (const k of [-1.5, 1.5]) P("pump", f === "s" || f === "n" ? cx + k : cx, f === "s" || f === "n" ? cy : cy + k, f === "s" || f === "n" ? 0 : Math.PI / 2);
+      for (const [x, y] of [[C3[0] + 3, C3[1] + 2], [C3[2] - 3, C3[3] - 2]]) L(x, y, 4.6, 10, [0.9, 0.97, 1], 1.2, { night: 1, kind: "tube", bid: canopy });
+      const [sx, sy] = fr.pt(cu + 13.5, 0.6);
+      P("sign", sx, sy, 0);
+      const k0 = fr.rect(cu + 1, 11, cu + 10, Math.min(16, fr.D - 1));
+      const kio = raise(plan(k0, f, "shop"), { mat: SM.PLASTER, pal: 3, name: "Quiosco" });
+      let shop = null;
+      if (fr.L - cu - 13 > 12) {
+        const tw = sn(Math.min(16, fr.L - cu - 14)), td = sn(Math.min(13, fr.D - 4));
+        const t0 = fr.rect(cu + 13.5, 2, cu + 13.5 + tw, 2 + td);
+        shop = raise(plan(t0, f, "garage"), { mat: SM.BLOCK, pal: 7, tint: 1, wallH: 4, h: 4.4, name: "Taller", floor: GM.GARAGE });
+      }
+      if (R2.chance(0.6)) scatter(grow(C3, -0.8), "car_sedan", 1, { color: R2.int(0, 6) }, () => f === "s" || f === "n" ? 0 : Math.PI / 2);
+      const rest = cu > 14 ? fr.rect(0.5, 2, cu - 1, fr.D - 1) : null;
+      if (rest) {
+        W.ground(rest[0], rest[1], rest[2], rest[3], GM.ASPHALT, 1);
+        for (let k = 0; k < 6; k++) scatter(grow(rest, -0.5), R2.pick(["car_sedan", "car_suv", "car_pickup", "car_van"]), 1, { color: R2.int(0, 6) }, () => (f === "s" || f === "n" ? Math.PI / 2 : 0) + R2.range(-0.05, 0.05));
+        if (R2.chance(0.6)) {
+          const p = scatter(grow(rest, -1), "car_wreck", 1, { fire: 1 });
+          if (p) {
+            const pp = out.props[out.props.length - 1];
+            L(pp.x, pp.y, 1.2, 8, [1, 0.55, 0.18], 1.6, { fire: 1 });
+            E("fire", pp.x, pp.y, 1);
+          }
+        }
+      }
+      scatter(grow(b.r, -1), "tires", 3);
+      scatter(grow(b.r, -1), "barrel", 2);
+      zone(b, "GASOLINERA");
+      cells.push({ pri: 1, n: 4, fill: (n) => garrison(sq, [kio].concat(shop ? [shop] : []), n, f) });
+    }
+    function farm(b) {
+      const sq = cellName(), r = b.r;
+      W.ground(r[0], r[1], r[2], r[3], GM.DIRT, 2);
+      for (let y = r[1] + 4; y < r[3] - 2; y += 6) W.ground(r[0], y - 0.35, r[2], y + 0.35, GM.GRASS, 0);
+      for (const s of SIDES) {
+        const q = seg(r, s);
+        let a = q.a + R2.range(0, 2);
+        while (a < q.b - 2) {
+          const c = Math.min(q.b - 0.5, a + R2.range(4, 8));
+          if (q.o === "h") wallSeg(a, q.c - 0.17, c, q.c + 0.17, 1.15, SM.ADOBE, 0);
+          else wallSeg(q.c - 0.17, a, q.c + 0.17, c, 1.15, SM.ADOBE, 0);
+          a = c + R2.range(2.6, 4.5);
+        }
+      }
+      const fw = Math.min(14, b.w - 4), fd = Math.min(11, b.h - 4), corner = R2.pick([[r[0] + 2, r[1] + 2], [r[2] - 2 - fw, r[3] - 2 - fd]]);
+      const frc = [sn(corner[0]), sn(corner[1]), sn(corner[0] + fw), sn(corner[1] + fd)];
+      const fside = frc[0] < b.cx ? "e" : "w";
+      const fh = raise(plan(frc, fside, "farm"), { mat: SM.ADOBE, pal: 1, tint: 2, h: 3, wallH: 2.8, name: "Granja" });
+      for (let y = r[1] + 3; y < r[3] - 2; y += 6) for (let x = r[0] + 3; x < r[2] - 2; x += 6) {
+        if (R2.next() < 0.2) continue;
+        tryP("palm", x + R2.range(-0.8, 0.8), y + R2.range(-0.8, 0.8), R2.range(0, 6));
+      }
+      for (let k = 0; k < 5; k++) scatter(grow(r, -1), "haybale", 1, {}, () => R2.range(0, 3));
+      scatter(grow(r, -1), "car_pickup", 1, { color: 5 });
+      scatter(grow(r, -1), "water_tank", 1);
+      scatter(grow(r, -1), "shrub", 4, () => ({ scale: R2.range(0.6, 1.1) }));
+      L((frc[0] + frc[2]) / 2, (frc[1] + frc[3]) / 2, 2.6, 6, [1, 0.75, 0.45], 0.9, { night: 1, kind: "lantern" });
+      zone(b, "PALMERAL");
+      cells.push({ pri: 3, n: 4, fill: (n) => {
+        const pts = [[r[0] + 2.5, r[1] + 2.5], [r[2] - 2.5, r[1] + 2.5], [r[2] - 2.5, r[3] - 2.5], [r[0] + 2.5, r[3] - 2.5]];
+        let k = 0;
+        S(sq, pts[0][0], pts[0][1], 0, rifle(), "patrol", pts);
+        k++;
+        if (k < n) {
+          S(sq, pts[0][0] + 1, pts[0][1] + 0.6, 0, rifle(), "patrol", pts.map(([x, y]) => [x + 1, y + 0.6]), { follow: 1 });
+          k++;
+        }
+        return k + garrison(sq, [fh], n - k, fside);
+      } });
+    }
+    function construction(b) {
+      const sq = cellName(), r = grow(b.r, -0.5), f = frontOf(b);
+      W.ground(r[0], r[1], r[2], r[3], GM.DIRT, 0);
+      const g = seg(r, f), gp = sn((g.a + g.b) / 2), gw = 4;
+      for (const s of SIDES) {
+        const q = seg(r, s);
+        const pieces = s === f ? [[q.a, gp - gw / 2], [gp + gw / 2, q.b]] : [[q.a, q.b]];
+        for (const [a, c] of pieces) if (q.o === "h") W.solid(a, q.c - 0.06, c, q.c + 0.06, 2, SM.FENCE);
+        else W.solid(q.c - 0.06, a, q.c + 0.06, c, 2, SM.FENCE);
+      }
+      KEEP.push(g.o === "h" ? [gp - gw / 2, g.c - 3, gp + gw / 2, g.c + 3] : [g.c - 3, gp - gw / 2, g.c + 3, gp + gw / 2]);
+      const S0 = grow(r, -2.5), sw = Math.min(S0[2] - S0[0], 20), shh = Math.min(S0[3] - S0[1], 20), s0 = [S0[0], S0[1], S0[0] + sw, S0[1] + shh];
+      W.ground(s0[0], s0[1], s0[2], s0[3], GM.SLAB, 2);
+      const nxC = Math.max(2, Math.round(sw / 4.6)), nyC = Math.max(2, Math.round(shh / 4.6));
+      for (let i = 0; i <= nxC; i++) for (let j = 0; j <= nyC; j++) {
+        const x = s0[0] + sw * i / nxC, y = s0[1] + shh * j / nyC;
+        W.solid(x - 0.2, y - 0.2, x + 0.2, y + 0.2, 3.4, SM.CONCRETE, 3);
+      }
+      for (let k = 0; k < 5; k++) {
+        const i = R2.int(0, nxC - 1), j = R2.int(0, nyC), x0 = s0[0] + sw * i / nxC, x1 = s0[0] + sw * (i + 1) / nxC, y = s0[1] + shh * j / nyC;
+        const hh = R2.pick([1, 1.4, 2.2, 3]);
+        if (R2.chance(0.5)) wallSeg(x0 + 0.2, y - 0.125, x1 - 0.2, y + 0.125, hh, SM.BLOCK, 7);
+        else {
+          const yy0 = s0[1] + shh * Math.min(j, nyC - 1) / nyC, yy1 = yy0 + shh / nyC;
+          wallSeg(x0 - 0.125, yy0 + 0.2, x0 + 0.125, yy1 - 0.2, hh, SM.BLOCK, 7);
+        }
+      }
+      const slab = W.addBuilding({ roof: 0, tint: 3, name: "Forjado" });
+      bCount++;
+      W.roof(slab, s0[0] - 0.2, s0[1] - 0.2, s0[0] + sw * 0.55, s0[1] + shh * 0.55, 3.4, 0);
+      for (const t2 of ["scaffold", "mixer", "sandpile", "gravel", "bags", "bags", "planks", "wheelbarrow", "pallet", "rubble"]) scatter(grow(r, -1), t2, 1, t2 === "rubble" ? { scale: 0.7 } : {});
+      zone(b, "OBRA");
+      cells.push({ pri: 3, n: 3, fill: (n) => {
+        const a = [s0[0] + 1, s0[1] + 1], c = [s0[2] - 1, s0[3] - 1];
+        S(sq, a[0], a[1], 0, rifle(), "patrol", [a, [c[0], a[1]], c, [a[0], c[1]]]);
+        if (n > 1) S(sq, (s0[0] + s0[2]) / 2, (s0[1] + s0[3]) / 2, ANG[f], R2.chance(0.4) ? "svd" : rifle(), "idle", null, { crouch: 1 });
+        if (n > 2) S(sq, s0[2] - 1, s0[1] + 1, ANG[f], rifle(), "idle", null);
+        return Math.min(n, 3);
+      } });
+    }
+    function park(b) {
+      const r = grow(b.r, -0.5);
+      W.ground(r[0], r[1], r[2], r[3], R2.chance(0.5) ? GM.SAND : GM.DIRT, 1);
+      for (let k = 0; k < Math.round(b.w * b.h / 60); k++) scatter(r, R2.pick(["palm", "shrub", "shrub", "olive"]), 1);
+      scatter(r, "bench", 1);
+      if (R2.chance(0.5)) scatter(r, R2.pick(["car_wreck", "trash", "rubble"]), 1);
+      for (let k = 0; k < 10; k++) {
+        const x = R2.range(r[0], r[2]), y = R2.range(r[1], r[3]);
+        if (fbm(x * 0.4, y * 0.4, 2, 4) > 0.5) W.ground(x - 0.8, y - 0.6, x + 0.8, y + 0.6, GM.GRASS, 0);
+      }
+    }
+    const TH = { residential, commercial, checkpoint, compound, industrial, gas, farm, construction, park };
+    for (const b of blocks.sort((a, c) => ["checkpoint", "compound", "industrial", "gas", "construction", "commercial", "residential", "farm", "park"].indexOf(a.theme) - ["checkpoint", "compound", "industrial", "gas", "construction", "commercial", "residential", "farm", "park"].indexOf(c.theme))) TH[b.theme](b);
+    for (let x = 6; x < X_DEP; x += 14) if (!gapX(x)) {
+      tryP("lamp", x, AY - 5.55, Math.PI / 2);
+      L(x, AY - 4.6, 6.8, 15, [1, 0.68, 0.33], 1.25, { night: 1, kind: "lamp" });
+    }
+    for (let x = 13; x < X_DEP; x += 14) if (!gapX(x)) {
+      tryP("lamp", x, AY + 5.55, -Math.PI / 2);
+      L(x, AY + 4.6, 6.8, 15, [1, 0.68, 0.33], 1.25, { night: 1, kind: "lamp" });
+    }
+    for (let x = 3; x < W.wm; x += 12) if (!gapX(x)) tryP("pole", x, AY - 7.1, 0, { cable: 12 });
+    for (let x = 9; x < X_DEP; x += R2.range(9, 16)) if (!gapX(x)) tryP("palm", x, AY + 6.6, R2.range(0, 6));
+    for (const c of xs) for (const [y0, y1] of [c.n ? [2, av0 - 2] : null, c.s ? [av1 + 2, W.hm - 2] : null].filter(Boolean)) for (let y = y0 + 4; y < y1; y += 18) {
+      tryP("lamp", c.x - 5, y, 0);
+      L(c.x - 4.1, y, 6.8, 14, [1, 0.68, 0.33], 1.15, { night: 1, kind: "lamp" });
+    }
+    for (let k = 0; k < 9; k++) {
+      const x = R2.range(4, 148), lane = R2.pick([-2.4, 2.4]);
+      if (gapX(x)) continue;
+      const t2 = R2.pick(["car_sedan", "car_sedan", "car_suv", "car_pickup", "car_wreck", "car_van"]);
+      tryP(t2, x, AY + lane + R2.range(-0.4, 0.4), (lane < 0 ? Math.PI : 0) + R2.range(-0.15, 0.15), { color: R2.int(0, 6), crashed: R2.chance(0.2) ? 1 : 0 });
+    }
+    for (const c of xs) for (let k = 0; k < 3; k++) {
+      const y = R2.chance(0.5) && c.n ? R2.range(4, av0 - 10) : c.s ? R2.range(av1 + 10, W.hm - 4) : null;
+      if (y === null) continue;
+      tryP(R2.pick(["car_sedan", "car_wreck", "car_van"]), c.x + R2.pick([-1.9, 1.9]), y, Math.PI / 2 + R2.range(-0.08, 0.08), { color: R2.int(0, 6) });
+    }
+    for (let k = 0; k < 8; k++) tryP(R2.pick(["trash", "trash", "tires", "jersey", "dumpster"]), R2.range(3, X_DEP - 3), R2.pick([AY - 6.4, AY + 6.4]), R2.range(0, 3));
+    {
+      const bx = 152;
+      P("bus_wreck", bx, AY + 1.6, 0.33);
+      P("container", bx + 6.4, AY - 2.5, -0.28, { col: 1 });
+      P("jersey", bx - 6.2, AY - 2.6, 0.5);
+      P("jersey", bx + 10.5, AY + 2.4, -0.4);
+      P("tires", bx + 3.6, AY - 1.6);
+      P("tires", bx + 4.3, AY - 1);
+      M("stain", bx, AY + 1.6, 10, 4, 0.33);
+    }
+    {
+      const dy = AY - 44;
+      W.ground(X_DEP, 30 + dy, 200, 60 + dy, GM.DIRT, 1);
+      W.ground(X_DEP, av0, 200, av1, GM.PAVER, 0);
+      W.ground(X_DEP, AY - 4.5, 200, AY + 4.5, GM.ASPHALT, 0);
+      for (let y = 30.5; y < 37; y += 1.05) P("hesco", 181.5, y + 0.52 + dy, Math.PI / 2);
+      for (let y = 51; y < 58; y += 1.05) P("hesco", 181.5, y + 0.52 + dy, Math.PI / 2);
+      for (let x = 182; x < 199; x += 1.05) {
+        P("hesco", x + 0.52, 30.3 + dy, 0);
+        P("hesco", x + 0.52, 58.4 + dy, 0);
+      }
+      for (let y = 45.6; y < 51.4; y += 1.05) P("hesco", 186, y + 0.52 + dy, Math.PI / 2);
+      P("car_suv", 189, 41.4 + dy, Math.PI, { color: 7 });
+      P("car_suv", 192.6, 47.8 + dy, Math.PI + 0.05, { color: 7 });
+      P("car_pickup", 195, 54 + dy, -Math.PI / 2, { color: 7 });
+      P("sandbags", 183, 42 + dy, Math.PI / 2);
+      P("sandbags", 183, 43.2 + dy, Math.PI / 2);
+      P("sandbags", 183, 46.4 + dy, Math.PI / 2);
+      P("crate", 196.5, 35 + dy);
+      P("ammo", 197.4, 35.6 + dy);
+      P("ammo", 196.2, 36.2 + dy);
+      P("generator", 197.5, 56 + dy, 0);
+      for (const [x, y] of [[186, 33], [196, 33], [186, 56]]) P("palm", x, y + dy, R2.range(0, 6));
+      out.labels.push(["DESPLIEGUE", 184, 29 + dy]);
+      out.labels.push(["AVENIDA", 20, AY + 1]);
+      out.start = { x: 195.4, y: AY + 0.6, dir: Math.PI };
+    }
+    const BUDGET = 56;
+    let used = 0;
+    cells.sort((a, b) => a.pri - b.pri);
+    const want = cells.reduce((s, c) => s + c.n, 0), scale = Math.min(1, BUDGET / Math.max(1, want));
+    for (const c of cells) {
+      const n = Math.max(2, Math.round(c.n * scale));
+      if (used + 2 > BUDGET + 2) break;
+      used += c.fill(Math.min(n, BUDGET + 2 - used));
+    }
+    for (const c of xs) {
+      if (used >= BUDGET) break;
+      const sq = cellName(), ys = c.n ? [4, av0 - 3] : [av1 + 3, W.hm - 4];
+      const a = [c.x - 5.3, ys[0]], b2 = [c.x - 5.3, ys[1]];
+      S(sq, a[0], a[1], Math.PI / 2, rifle(), "patrol", [a, b2]);
+      S(sq, a[0] + 0.9, a[1] - 0.5, Math.PI / 2, rifle(), "patrol", [[a[0] + 0.9, a[1] - 0.5], [b2[0] + 0.9, b2[1] - 0.5]], { follow: 1 });
+      used += 2;
+    }
+    W.computeBlock();
+    W.buildNav();
+    const nw = W.nw, nh = W.nh;
+    let seen = null;
+    const flood = () => {
+      seen = new Uint8Array(nw * nh);
+      const s0 = W.nearestNav(out.start.x, out.start.y, 8);
+      if (s0 < 0) return;
+      const q = [s0];
+      seen[s0] = 1;
+      while (q.length) {
+        const c = q.pop(), x = c % nw, y = c / nw | 0;
+        if (x > 0 && !seen[c - 1] && W.nav[c - 1]) {
+          seen[c - 1] = 1;
+          q.push(c - 1);
+        }
+        if (x < nw - 1 && !seen[c + 1] && W.nav[c + 1]) {
+          seen[c + 1] = 1;
+          q.push(c + 1);
+        }
+        if (y > 0 && !seen[c - nw] && W.nav[c - nw]) {
+          seen[c - nw] = 1;
+          q.push(c - nw);
+        }
+        if (y < nh - 1 && !seen[c + nw] && W.nav[c + nw]) {
+          seen[c + nw] = 1;
+          q.push(c + nw);
+        }
+      }
+    };
+    const reach = (x, y, r = 4) => {
+      const n = W.nearestNav(x, y, r);
+      return n >= 0 && seen[n] === 1;
+    };
+    flood();
+    out.repaired = 0;
+    for (const pl of PLANS2) {
+      const inReach = (rm) => {
+        if (rm.yard) {
+          for (let y = rm.r[1] + 0.6; y < rm.r[3] - 0.5; y += 0.75) for (let x = rm.r[0] + 0.6; x < rm.r[2] - 0.5; x += 0.75) if (W.nav[W.navCell(x, y)] && seen[W.navCell(x, y)] === 1) return true;
+          return false;
+        }
+        let any = false;
+        for (let y = rm.r[1] + 0.25; y < rm.r[3] - 0.2; y += 0.25) for (let x = rm.r[0] + 0.25; x < rm.r[2] - 0.2; x += 0.25) {
+          const n = W.navCell(x, y);
+          if (W.nav[n]) {
+            any = true;
+            if (seen[n] === 1) return true;
+          }
+        }
+        return !any;
+      };
+      const sealed = () => pl.rooms.some((rm) => !inReach(rm));
+      if (!sealed()) continue;
+      (out.repairLog = out.repairLog || []).push((pl.kind || (pl.t ? "patio" : "nave")) + ":" + pl.rooms.filter((rm) => !inReach(rm)).length + "/" + pl.rooms.length);
+      let done = false;
+      for (const rm of shuffle(pl.rooms).sort((p2, q2) => (inReach(p2) ? 1 : 0) - (inReach(q2) ? 1 : 0))) {
+        if (done) break;
+        for (const s of shuffle(SIDES)) {
+          if (done || !onSide(rm.r, pl.r, s)) continue;
+          const g = seg(rm.r, s), [nx, ny] = NRM[s];
+          for (let p = g.a + 1.1; p <= g.b - 1.1 && !done; p += 0.5) {
+            const x = g.o === "h" ? p : g.c, y = g.o === "h" ? g.c : p, wr = g.o === "h" ? [p - 0.6, g.c - 0.2, p + 0.6, g.c + 0.2] : [g.c - 0.2, p - 0.6, g.c + 0.2, p + 0.6];
+            if (pl.t) {
+              let wall = true;
+              W.rect(x - 0.05, y - 0.05, x + 0.05, y + 0.05, (i) => {
+                if (W.top[i] < 2) wall = false;
+              });
+              if (!wall) continue;
+            }
+            let bad = false;
+            W.rect(wr[0], wr[1], wr[2], wr[3], (i) => {
+              if (W.flag[i] & 4) bad = true;
+            });
+            if (bad) continue;
+            const o = [x + nx * 0.9, y + ny * 0.9], ii = [x - nx * 0.9, y - ny * 0.9];
+            if (!reach(o[0], o[1], 2)) continue;
+            const zone2 = (c) => g.o === "h" ? [c[0] - 0.8, c[1] - 0.55, c[0] + 0.8, c[1] + 0.55] : [c[0] - 0.55, c[1] - 0.8, c[0] + 0.55, c[1] + 0.8], inr = zone2(ii), outr = zone2(o);
+            const clearOf = (r2) => {
+              let ok = true;
+              W.rect(r2[0], r2[1], r2[2], r2[3], (i) => {
+                if (W.flag[i] & 4 || (W.hi[i] > W.lo[i] ? W.lo[i] > 0.05 : W.top[i] > 0.05)) ok = false;
+              });
+              return ok;
+            };
+            if (!clearOf(inr) || !clearOf(outr)) continue;
+            door(x, y, g.o, 0.95, pl.t ? SM.DOOR_WOOD : SM.DOOR_METAL, 1, "door", false, pl.t || T2);
+            const a = [Math.min(x, ii[0], o[0]) - 2, Math.min(y, ii[1], o[1]) - 2, Math.max(x, ii[0], o[0]) + 2, Math.max(y, ii[1], o[1]) + 2];
+            W.computeBlock(a[0], a[1], a[2], a[3]);
+            W.buildNav(a[0], a[1], a[2], a[3]);
+            flood();
+            out.repaired++;
+            done = !sealed();
+          }
+        }
+      }
+    }
+    for (const H of [halfN, halfS]) if (H.lane && !H.lane.wadi && used < BUDGET) {
+      const sq = cellName(), a = [R2.range(8, 40), H.lane.y + 1.6], b2 = [R2.range(90, 140), H.lane.y + 1.6];
+      S(sq, a[0], a[1], 0, rifle(), "patrol", [a, b2]);
+      S(sq, a[0] - 0.9, a[1] - 0.5, 0, rifle(), "patrol", [[a[0] - 0.9, a[1] - 0.5], [b2[0] - 0.9, b2[1] - 0.5]], { follow: 1 });
+      used += 2;
+    }
+    const st0 = out.start;
+    out.spawns = out.spawns.filter((s) => {
+      const d = Math.hypot(s.x - st0.x, s.y - st0.y);
+      return d >= 55 && !(d < 115 && W.los(s.x, s.y, 1.5, st0.x, st0.y, 1.5)) && (s.mount !== void 0 || reach(s.x, s.y, 8));
+    });
+    out.blocks = blocks.map((b) => ({ r: b.r, theme: b.theme }));
+    out.plans = PLANS2;
+    out.keep = KEEP;
+    return out;
+  }
+
+  // js/ui/mapview.js
+  var GCOL = [];
+  GCOL[GM.SAND] = [196, 176, 136];
+  GCOL[GM.DIRT] = [168, 144, 108];
+  GCOL[GM.GRAVEL] = [150, 140, 124];
+  GCOL[GM.ASPHALT] = [58, 55, 52];
+  GCOL[GM.PAVER] = [138, 130, 118];
+  GCOL[GM.CURB] = [160, 154, 144];
+  GCOL[GM.SLAB] = [150, 146, 138];
+  GCOL[GM.TILE] = [214, 200, 174];
+  GCOL[GM.WOODF] = [176, 140, 98];
+  GCOL[GM.GRASS] = [112, 122, 70];
+  GCOL[GM.RUBBLE] = [140, 126, 106];
+  GCOL[GM.GARAGE] = [140, 138, 130];
+  GCOL[GM.TERRAZZO] = [222, 210, 186];
+  GCOL[GM.THRESH] = [200, 190, 170];
+  function drawPlan(cv, W, D2) {
+    const w = cv.width, h = cv.height, x = cv.getContext("2d"), img = x.createImageData(w, h), px = img.data;
+    const sx = W.wm / w, sy = W.hm / h;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const k = W.idx((i + 0.5) * sx, (j + 0.5) * sy);
+      let c = [20, 14, 11];
+      if (k >= 0) {
+        const top = W.top[k], gap = W.hi[k] > W.lo[k], lo = W.lo[k], f = W.flag[k];
+        c = GCOL[W.gmat[k]] || [160, 140, 110];
+        if (f & 4) c = [181, 65, 42];
+        else if (f & 1) c = [150, 196, 204];
+        else if (!gap && top > 2.3) c = [34, 25, 21];
+        else if ((gap ? lo : top) > 0.05) {
+          const m = 0.62;
+          c = [c[0] * m, c[1] * m, c[2] * m];
+        } else if (W.bid[k] && gap) {
+          c = [c[0] * 0.98, c[1] * 0.96, c[2] * 0.93];
+        }
+      }
+      const o = (j * w + i) * 4;
+      px[o] = c[0];
+      px[o + 1] = c[1];
+      px[o + 2] = c[2];
+      px[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    const s = w / W.wm;
+    x.save();
+    x.font = `600 ${Math.round(4 * s + 1)}px 'Barlow Condensed', sans-serif`;
+    x.textBaseline = "middle";
+    const placed = [];
+    for (const [t, X, Y] of D2.labels || []) {
+      if (t === "DESPLIEGUE") continue;
+      const tw = x.measureText(t).width, r = [X * s - 3, Y * s - 8, X * s + tw + 3, Y * s + 8];
+      if (placed.some((q) => r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3])) continue;
+      placed.push(r);
+      x.fillStyle = "rgba(18,12,10,.66)";
+      x.fillRect(r[0], r[1], r[2] - r[0], 16);
+      x.fillStyle = "#ecdfc8";
+      x.fillText(t, X * s, Y * s);
+    }
+    const st = D2.start;
+    x.translate(st.x * s, st.y * s);
+    x.fillStyle = "#b5412a";
+    x.beginPath();
+    x.moveTo(-9, 0);
+    x.lineTo(5, -7);
+    x.lineTo(5, 7);
+    x.closePath();
+    x.fill();
+    x.strokeStyle = "#ecdfc8";
+    x.lineWidth = 1.5;
+    x.stroke();
+    x.restore();
+  }
+
   // js/render/shaders.js
   var VS = `#version 300 es
 precision highp float;
@@ -6751,12 +8502,12 @@ void main(){
       sp.scale.set(6e-4, 5e-4);
       this.R.lowProps.addChild(sp);
       let t = 0;
-      const T2 = 14;
+      const T3 = 14;
       this.dyn.push({ update: (dt) => {
         t += dt;
-        const s = size * Math.min(1, Math.sqrt(t / T2)) / 128 + 5e-4;
+        const s = size * Math.min(1, Math.sqrt(t / T3)) / 128 + 5e-4;
         sp.scale.set(s * 1.2, s);
-        if (t >= T2) {
+        if (t >= T3) {
           this.decal(this.T.pool, x, y, size, sp.rotation, 4851206, 0.88, 1.2);
           sp.destroy();
           return true;
@@ -7691,8 +9442,8 @@ void main(){
       if (this.upperTwist) this.upper.rotation += this.upperTwist;
       this.gun.position.set(gx, gy);
       this.gun.rotation = gr;
-      const sx = this.gun.scale.x, cs = Math.cos(gr), sn = Math.sin(gr), T2 = (p) => [gx + p[0] * sx * cs - p[1] * sn, gy + p[0] * sx * sn + p[1] * cs];
-      let hr = T2(grip), hl = T2(sup);
+      const sx = this.gun.scale.x, cs = Math.cos(gr), sn2 = Math.sin(gr), T3 = (p) => [gx + p[0] * sx * cs - p[1] * sn2, gy + p[0] * sx * sn2 + p[1] * cs];
+      let hr = T3(grip), hl = T3(sup);
       if (act && (act.type === "bandage" || act.type === "aid")) {
         hr = freeR;
         hl = freeL;
@@ -7889,8 +9640,8 @@ void main(){
         }
         case "stagger": {
           this.stag = { v: mul(d, 0.9 + Math.random() * 0.6), T: 0.35 + Math.random() * 0.4 };
-          const T2 = this.stag.T;
-          this.mus = { t: lin(T2, T2 + 0.22), l: lin(T2, T2 + 0.12), a: lin(T2 * 0.5, T2), p: lin(T2, T2 + 0.1) };
+          const T3 = this.stag.T;
+          this.mus = { t: lin(T3, T3 + 0.22), l: lin(T3, T3 + 0.12), a: lin(T3 * 0.5, T3), p: lin(T3, T3 + 0.1) };
           this.release = () => {
             const b = Math.random() < 0.6 ? d : fw, ra = (Math.random() - 0.5) * 1, dir = [b[0] * Math.cos(ra) - b[1] * Math.sin(ra), b[0] * Math.sin(ra) + b[1] * Math.cos(ra)];
             for (const n2 of ["head", "neck", "shL", "shR"]) kick(n2, mul(dir, 1.5));
@@ -8130,14 +9881,14 @@ void main(){
       const P = this.P, S = 100, q = (n2) => P[IX[n2]];
       const n = this.normal(), up = n[2] * this.sgn / (Math.hypot(n[0], n[1], n[2]) || 1);
       const items = [];
-      const seg2 = (a, b, w, col, zAdd = 0) => items.push({ z: (q(a).z + q(b).z) / 2 + zAdd, f: () => {
+      const seg3 = (a, b, w, col, zAdd = 0) => items.push({ z: (q(a).z + q(b).z) / 2 + zAdd, f: () => {
         const A = q(a), B = q(b);
         g.lineStyle(w * (1 + A.z * 0.06), col, 1).moveTo(A.x * S, A.y * S).lineTo(B.x * S, B.y * S);
       } });
       const pants = k.pants, pantsD = shade(k.pants, 0.82), uni = k.uni, uniD = shade(k.uni, 0.8);
       for (const sd of ["L", "R"]) {
-        seg2("hip" + sd, "kn" + sd, 13.5, sd === "L" ? pantsD : pants);
-        seg2("kn" + sd, "ft" + sd, 11, sd === "L" ? pantsD : pants);
+        seg3("hip" + sd, "kn" + sd, 13.5, sd === "L" ? pantsD : pants);
+        seg3("kn" + sd, "ft" + sd, 11, sd === "L" ? pantsD : pants);
         items.push({ z: q("ft" + sd).z + 0.01, f: () => {
           const K = q("kn" + sd), F2 = q("ft" + sd);
           const a = Math.atan2(F2.y - K.y, F2.x - K.x), len = Math.hypot(F2.x - K.x, F2.y - K.y);
@@ -8145,8 +9896,8 @@ void main(){
           g.lineStyle(0).beginFill(k.boot).drawEllipse(F2.x * S, F2.y * S, 6.5, 6).endFill();
           g.beginFill(k.boot).drawCircle(F2.x * S + Math.cos(a) * bl * 0.4, F2.y * S + Math.sin(a) * bl * 0.4, 5.6).endFill();
         } });
-        seg2("sh" + sd, "el" + sd, 9.5, sd === "L" ? uniD : uni, 0.02);
-        seg2("el" + sd, "h" + sd, 8.5, sd === "L" ? uniD : uni, 0.02);
+        seg3("sh" + sd, "el" + sd, 9.5, sd === "L" ? uniD : uni, 0.02);
+        seg3("el" + sd, "h" + sd, 8.5, sd === "L" ? uniD : uni, 0.02);
         items.push({ z: q("h" + sd).z + 0.03, f: () => {
           const H2 = q("h" + sd);
           g.lineStyle(0).beginFill(k.glove).drawCircle(H2.x * S, H2.y * S, 4.4).endFill();
@@ -8176,8 +9927,8 @@ void main(){
         const rect = (c, rs, ru, col, rr2 = 0.25) => {
           const pts = [];
           for (let k2 = 0; k2 < 20; k2++) {
-            const t = k2 / 20 * 6.2832, cs = Math.cos(t), sn = Math.sin(t);
-            const e = 1 - rr2, ls = Math.sign(cs) * Math.pow(Math.abs(cs), e) * rs, lu = Math.sign(sn) * Math.pow(Math.abs(sn), e) * ru;
+            const t = k2 / 20 * 6.2832, cs = Math.cos(t), sn2 = Math.sin(t);
+            const e = 1 - rr2, ls = Math.sign(cs) * Math.pow(Math.abs(cs), e) * rs, lu = Math.sign(sn2) * Math.pow(Math.abs(sn2), e) * ru;
             pts.push(c[0] + ls * sx - lu * sy, c[1] + ls * sy + lu * sx);
           }
           g.beginFill(col).drawPolygon(pts).endFill();
@@ -8774,8 +10525,8 @@ void main(){
         return;
       }
       const H = this.health, dx = this.x - sx, dy = this.y - sy, d = Math.hypot(dx, dy) || 1;
-      const T2 = { head: 30, thorax: 75, stomach: 60, armL: 40, armR: 40, legL: 55, legR: 55 };
-      for (const p in T2) H.p[p] -= T2[p] * k * (this.downed ? 0.7 : 1);
+      const T3 = { head: 30, thorax: 75, stomach: 60, armL: 40, armR: 40, legL: 55, legR: 55 };
+      for (const p in T3) H.p[p] -= T3[p] * k * (this.downed ? 0.7 : 1);
       if (k > 0.25) {
         const pt = Math.random() < 0.5 ? "stomach" : Math.random() < 0.5 ? "legL" : "legR", rate = 5 + 10 * k, ex = H.bleeds.find((b) => b.part === pt);
         if (ex) {
@@ -9889,9 +11640,9 @@ void main(){
     pathBudget = 4;
   };
   var isEnemy = (a, b) => !!b && b.team !== void 0 && a.team !== void 0 && a.team !== b.team;
-  function litOf(g, T2) {
-    if (g.night) return clamp(0.18 + (T2.flashlight || T2._torchOn ? 0.95 : 0) + (T2.litT > 0 ? 1 : 0) + (T2.lampLight || 0), 0, 1.2);
-    return T2.indoor ? 0.55 : 0.72 + 0.28 * (T2.sunlit ?? 1);
+  function litOf(g, T3) {
+    if (g.night) return clamp(0.18 + (T3.flashlight || T3._torchOn ? 0.95 : 0) + (T3.litT > 0 ? 1 : 0) + (T3.lampLight || 0), 0, 1.2);
+    return T3.indoor ? 0.55 : 0.72 + 0.28 * (T3.sunlit ?? 1);
   }
   var Squad = class {
     constructor(g, name) {
@@ -10100,39 +11851,39 @@ void main(){
       this.visible = false;
       let best = null, bestD = 1e9, glimpse = null, maxDet = 0;
       const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, night = g.night;
-      for (const T2 of this.enemies()) {
-        let det = this.dets.get(T2) || 0;
-        const d = dist(a.x, a.y, T2.x, T2.y), lit = clamp(litOf(g, T2) * (night ? this.nightEyes : 1), 0, 1.3);
+      for (const T3 of this.enemies()) {
+        let det = this.dets.get(T3) || 0;
+        const d = dist(a.x, a.y, T3.x, T3.y), lit = clamp(litOf(g, T3) * (night ? this.nightEyes : 1), 0, 1.3);
         const maxR = night ? 12 + 70 * clamp(lit - 0.15, 0, 1) : 120;
         let seenNow = false;
         if (d <= maxR) {
-          const off = Math.abs(angDiff(Math.atan2(T2.y - a.y, T2.x - a.x), a.aim));
-          const moving = T2.speed > 0.5, fov = d < 1.8 ? 1 : off < 0.6 ? 1 : off < 1.15 ? 0.45 : off < 1.75 ? moving ? 0.15 : 0.03 : 0;
+          const off = Math.abs(angDiff(Math.atan2(T3.y - a.y, T3.x - a.x), a.aim));
+          const moving = T3.speed > 0.5, fov = d < 1.8 ? 1 : off < 0.6 ? 1 : off < 1.15 ? 0.45 : off < 1.75 ? moving ? 0.15 : 0.03 : 0;
           if (fov > 0) {
-            const head = W.los(a.x, a.y, ez, T2.lx, T2.ly, T2.height - 0.12), torso = Math.abs(T2.lean || 0) > 0.4 ? false : W.los(a.x, a.y, ez, T2.x, T2.y, T2.torsoZ);
+            const head = W.los(a.x, a.y, ez, T3.lx, T3.ly, T3.height - 0.12), torso = Math.abs(T3.lean || 0) > 0.4 ? false : W.los(a.x, a.y, ez, T3.x, T3.y, T3.torsoZ);
             if (head || torso) {
               seenNow = true;
               const expo = head && torso ? 1 : 0.45;
-              const motion = T2.speed > 3 ? 1.8 : moving ? 1 : 0.38, stance = T2.downed ? 0.4 : T2.crouch ? 0.6 : 1;
-              const fire = g.time - T2.lastShot < 1 ? 4 : 1, conceal = W.solidAt(W.idx(T2.x, T2.y), 0.6) === 13 ? 0.45 : 1;
+              const motion = T3.speed > 3 ? 1.8 : moving ? 1 : 0.38, stance = T3.downed ? 0.4 : T3.crouch ? 0.6 : 1;
+              const fire = g.time - T3.lastShot < 1 ? 4 : 1, conceal = W.solidAt(W.idx(T3.x, T3.y), 0.6) === 13 ? 0.45 : 1;
               const rate = 3.3 / (1 + (d / 18) ** 2) * fov * expo * lit * motion * stance * conceal * att * fire;
               det = Math.min(1.35, det + rate * dt);
-              const dm = this.friendly && g.mark && g.mark.actor === T2 ? d * 0.25 : d;
+              const dm = this.friendly && g.mark && g.mark.actor === T3 ? d * 0.25 : d;
               if (det >= 1 && dm < bestD) {
-                best = T2;
+                best = T3;
                 bestD = dm;
               } else if (det > 0.3 && det > maxDet) {
-                glimpse = T2;
+                glimpse = T3;
                 maxDet = det;
               }
             }
           }
         }
         if (!seenNow) det = Math.max(0, det - dt * (this.state === "combat" ? 0.08 : 0.25));
-        if (det > 0) this.dets.set(T2, det);
-        else this.dets.delete(T2);
+        if (det > 0) this.dets.set(T3, det);
+        else this.dets.delete(T3);
       }
-      for (const T2 of this.dets.keys()) if (!T2.alive) this.dets.delete(T2);
+      for (const T3 of this.dets.keys()) if (!T3.alive) this.dets.delete(T3);
       this.det = best ? 1 : maxDet;
       if (best) {
         this.visible = true;
@@ -10148,10 +11899,10 @@ void main(){
         this.say("suspicious", 0.6);
       }
     }
-    spot(T2) {
+    spot(T3) {
       const first = !this.know || !this.know.seen || this.g.time - this.know.t > 6, gap = this.g.time - (this.lastSeen ?? -99);
-      const rk = this.friendly ? 1 : D(this.g).react, dT = dist(this.a.x, this.a.y, T2.x, T2.y);
-      this.know = { x: T2.x, y: T2.y, vx: T2.vx, vy: T2.vy, t: this.g.time, seen: true, conf: 1, who: T2 };
+      const rk = this.friendly ? 1 : D(this.g).react, dT = dist(this.a.x, this.a.y, T3.x, T3.y);
+      this.know = { x: T3.x, y: T3.y, vx: T3.vx, vy: T3.vy, t: this.g.time, seen: true, conf: 1, who: T3 };
       this.lastSeen = this.g.time;
       if (gap > 1.2 && (this.state === "combat" || this.state === "reposition")) this.reactT = Math.max(this.reactT, rnd(0.35, 0.75) * rk + dT / 120);
       if (this.state !== "combat" && this.state !== "reposition" && this.state !== "flee" && this.state !== "wounded" && this.state !== "assist" && this.state !== "withdraw") {
@@ -10769,9 +12520,9 @@ void main(){
       }
     }
     // turnos de tiro contra un mismo objetivo: cada tirador mantiene su turno mientras siga disparando (2 s de margen)
-    takeTurn(T2) {
-      const t = this.g.time, S = T2._shooters || (T2._shooters = /* @__PURE__ */ new Map());
-      for (const [ai, tt] of S) if (t - tt > 2 || !ai.a.alive || ai.tgt !== T2) S.delete(ai);
+    takeTurn(T3) {
+      const t = this.g.time, S = T3._shooters || (T3._shooters = /* @__PURE__ */ new Map());
+      for (const [ai, tt] of S) if (t - tt > 2 || !ai.a.alive || ai.tgt !== T3) S.delete(ai);
       if (!S.has(this) && S.size >= D(this.g).shooters) return false;
       const TS = this.g._teamShooters || (this.g._teamShooters = /* @__PURE__ */ new Map());
       for (const [ai, tt] of TS) if (t - tt > 2 || !ai.a.alive) TS.delete(ai);
@@ -10987,13 +12738,13 @@ void main(){
           this.burstCD = rnd(0.6, 1.2);
           return;
         }
-        const T3 = this.tgt;
-        if (T3 && T3.alive && !this.takeTurn(T3)) {
+        const T4 = this.tgt;
+        if (T4 && T4.alive && !this.takeTurn(T4)) {
           this.burstCD = rnd(0.5, 1.2);
           return;
         }
-        this.aimErr = Math.max(this.aimErr, (T3 && T3 !== this._aimT ? 0.16 : 0.06) * D(g).aim);
-        this._aimT = T3;
+        this.aimErr = Math.max(this.aimErr, (T4 && T4 !== this._aimT ? 0.16 : 0.06) * D(g).aim);
+        this._aimT = T4;
         this.burst = semi ? 1 : heavy ? R.int(mounted ? 9 : 6, mounted ? 22 : 14) : blind ? R.int(4, 9) : a.downed ? 1 : this.role === "leader" ? R.int(2, 4) : R.int(3, 7);
         this.peek = 0.8;
         this.burstCD = 0;
@@ -11009,8 +12760,8 @@ void main(){
         spread += far + latV * 8e-3 * Math.min(1, d / 25);
       }
       if (blind) spread = 0.13 + Math.random() * 0.05;
-      const T2 = this.P;
-      if (a.fire(spread, vis && T2 ? T2.aimZFrom(a) : 1.1, d)) {
+      const T3 = this.P;
+      if (a.fire(spread, vis && T3 ? T3.aimZFrom(a) : 1.1, d)) {
         if (sq.ambush && !sq.engaged) {
           this.voiceT = 0;
           this.say("ambush_go", 1);
@@ -11018,8 +12769,8 @@ void main(){
         this.burst--;
         sq.engaged = true;
         sq.ambush = false;
-        if (T2 && T2._shooters && T2._shooters.has(this)) {
-          T2._shooters.set(this, g.time);
+        if (T3 && T3._shooters && T3._shooters.has(this)) {
+          T3._shooters.set(this, g.time);
           g._teamShooters?.set(this, g.time);
         }
         if (this.burst <= 0) {
@@ -11063,6 +12814,7 @@ void main(){
   };
   var SLOTS = [[-2, 1.7], [-2, -1.7], [-3.9, 0.3], [-3.6, 2.9]];
   var SHARED_CALL = /* @__PURE__ */ new Set(["grenade_in", "contact", "man_down", "target_down", "rpg_in"]);
+  var R_CALM = ["Aqu\xED estoy, t\xE1pame.", "R\xE1pido, por favor.", "Gracias, aguanto."];
   var FriendlyAI = class extends AI {
     constructor(game2, actor, sp, squad, idx, name) {
       super(game2, actor, Object.assign({ st: "idle", dir: sp.dir || 0 }, sp), squad);
@@ -11419,6 +13171,20 @@ void main(){
         a.ads = false;
         return;
       }
+      {
+        const med = g.actors.find((o) => o.alive && o !== a && o.act && o.act.type === "aid" && o.act.target === a);
+        if (med) {
+          a.move(dt, 0, 0, 10, 14);
+          a.crouch = true;
+          a.ads = false;
+          if (!this.beingT) {
+            this.beingT = 1;
+            if (med === g.player.a) this.callout(R_CALM[Math.random() * R_CALM.length | 0], "ack_hold");
+          }
+          return;
+        }
+        this.beingT = 0;
+      }
       if (!this.glShot && a.glMode && a.gun.reload < 0 && !a.busy && !a.act) {
         if (a.gun.mag + a.gun.chamber === 0 && a.gun.mags.length) a.startReload();
         else a.toggleGL(false);
@@ -11710,7 +13476,7 @@ void main(){
     }
     set(type, f, q, sr, gdb = 0) {
       f = Math.min(Math.max(f, 10), sr * 0.49);
-      const w = 2 * Math.PI * f / sr, cs = Math.cos(w), sn = Math.sin(w), al = sn / (2 * q), A = Math.pow(10, gdb / 40);
+      const w = 2 * Math.PI * f / sr, cs = Math.cos(w), sn2 = Math.sin(w), al = sn2 / (2 * q), A = Math.pow(10, gdb / 40);
       let b0, b1, b2, a0, a1, a2;
       switch (type) {
         case "lp":
@@ -12260,20 +14026,20 @@ void main(){
     return fade(norm(a, 0.92), sr, 1e-3, 0.03);
   }
   function foley(key, sr, r) {
-    const T2 = (d) => f32(d * sr | 0), thud = (f, tau, g) => burst(sr, r, 0.15 * sr | 0, "lp", f, 0.8, 1e-3, tau, g)[0];
+    const T3 = (d) => f32(d * sr | 0), thud = (f, tau, g) => burst(sr, r, 0.15 * sr | 0, "lp", f, 0.8, 1e-3, tau, g)[0];
     switch (key) {
       case "m4_out":
         return seq(sr, 0.35, [[clk(sr, r, 3600, 0.012), 0, 0.8], [friction(sr, r, 0.12, 1400, 2300, 2), 0.02, 0.7]]);
       case "m4_in":
         return seq(sr, 0.35, [[friction(sr, r, 0.08, 1800, 2100, 2), 0, 0.5], [clk(sr, r, 1500, 0.03), 0.08, 1], [thud(350, 0.015, 0.8), 0.08, 1]]);
       case "m4_bolt":
-        return seq(sr, 0.45, [[clk(sr, r, 1800, 0.06), 0, 1], [burst(sr, r, 0.03 * sr | 0, "bp", 1200, 1, 2e-4, 8e-3, 1)[0], 0, 1], [sweep(T2(0.25), sr, 4800, 4700, 0.12, 0.15), 0, 1]]);
+        return seq(sr, 0.45, [[clk(sr, r, 1800, 0.06), 0, 1], [burst(sr, r, 0.03 * sr | 0, "bp", 1200, 1, 2e-4, 8e-3, 1)[0], 0, 1], [sweep(T3(0.25), sr, 4800, 4700, 0.12, 0.15), 0, 1]]);
       case "ak_out":
         return seq(sr, 0.4, [[clk(sr, r, 1100, 0.04), 0, 1], [friction(sr, r, 0.15, 900, 1500, 1.5), 0.03, 0.8]]);
       case "ak_in":
         return seq(sr, 0.4, [[friction(sr, r, 0.1, 1e3, 1300, 1.5), 0, 0.6], [clk(sr, r, 1300, 0.05), 0.1, 1], [thud(300, 0.02, 1), 0.1, 1]]);
       case "ak_bolt":
-        return seq(sr, 0.55, [[friction(sr, r, 0.12, 1e3, 1600, 2), 0, 0.7], [clk(sr, r, 1100, 0.07), 0.16, 1], [thud(300, 0.03, 1), 0.16, 1], [sweep(T2(0.3), sr, 3800, 3700, 0.14, 0.12), 0.16, 1]]);
+        return seq(sr, 0.55, [[friction(sr, r, 0.12, 1e3, 1600, 2), 0, 0.7], [clk(sr, r, 1100, 0.07), 0.16, 1], [thud(300, 0.03, 1), 0.16, 1], [sweep(T3(0.3), sr, 3800, 3700, 0.14, 0.12), 0.16, 1]]);
       case "g19_out":
         return seq(sr, 0.3, [[clk(sr, r, 4200, 0.01), 0, 0.7], [friction(sr, r, 0.07, 2e3, 2600, 2), 0.02, 0.5]]);
       case "g19_in":
@@ -13021,9 +14787,9 @@ void main(){
       this.c = 0;
     }
     set(f, bw, sr) {
-      const T2 = 1 / sr;
-      this.c = -Math.exp(-TAU2 * bw * T2);
-      this.b = 2 * Math.exp(-Math.PI * bw * T2) * Math.cos(TAU2 * f * T2);
+      const T3 = 1 / sr;
+      this.c = -Math.exp(-TAU2 * bw * T3);
+      this.b = 2 * Math.exp(-Math.PI * bw * T3) * Math.cos(TAU2 * f * T3);
       this.a = 1 - this.b - this.c;
     }
     p(x) {
@@ -13076,13 +14842,13 @@ void main(){
     const sr = VSR, rnd3 = rng(seed * 7919 + 13), shout = mode === "s", whisper = mode === "w", pain = mode === "p";
     const rate = spk.rate * (shout ? 1.08 : whisper ? 0.92 : 1);
     const segs = tokens2segs(lang, toks, rate);
-    let T2 = 0.04;
+    let T3 = 0.04;
     for (const s of segs) {
-      s.t0 = T2;
-      T2 += s.d;
-      s.t1 = T2;
+      s.t0 = T3;
+      T3 += s.d;
+      s.t1 = T3;
     }
-    const total = T2 + 0.12, n = Math.ceil(total * sr);
+    const total = T3 + 0.12, n = Math.ceil(total * sr);
     const out = new Float32Array(n), K = spk.vtl * (shout ? 1.03 : 1);
     const BL = 32, nb = Math.ceil(n / BL) + 1;
     const F2 = [0, 1, 2, 3].map(() => new Float32Array(nb)), AV = new Float32Array(nb), AH = new Float32Array(nb), P0 = new Float32Array(nb), TR = new Float32Array(nb);
@@ -13698,9 +15464,9 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           e.sd.gain.setTargetAtTime(Math.sqrt(P2.g) * e.gain * 0.12, t, 0.2);
         }
       }
-      const inside = st.indoor;
-      this.windG.gain.setTargetAtTime(inside ? 0.05 : st.night ? 0.16 : 0.26, t, 0.6);
-      this.windLP.frequency.setTargetAtTime(inside ? 700 : 7e3, t, 0.6);
+      const inside2 = st.indoor;
+      this.windG.gain.setTargetAtTime(inside2 ? 0.05 : st.night ? 0.16 : 0.26, t, 0.6);
+      this.windLP.frequency.setTargetAtTime(inside2 ? 700 : 7e3, t, 0.6);
       if (this.wind) this.wind.parameters.get("amount").setTargetAtTime(st.night ? 0.35 : 0.6, t, 2);
       const P = st.player;
       if (P) {
@@ -13716,36 +15482,36 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           this.heartT = 1.05 - P.heart * 0.45;
         }
       }
-      const T2 = this.timers;
-      for (const k in T2) T2[k] -= dt;
-      if (!st.night && T2.birds <= 0) {
-        T2.birds = rnd(2.5, 8);
+      const T3 = this.timers;
+      for (const k in T3) T3[k] -= dt;
+      if (!st.night && T3.birds <= 0) {
+        T3.birds = rnd(2.5, 8);
         const trees = st.trees;
         if (trees.length) {
           const tr = trees[R.int(0, trees.length - 1)];
           if (dist(tr.x, tr.y, L.x, L.y) < 45) this.play("birds", tr.x, tr.y, { gain: 0.55, wet: 0.3, z: 5 });
         }
       }
-      if (st.night && T2.crick <= 0) {
-        T2.crick = rnd(0.8, 2.5);
+      if (st.night && T3.crick <= 0) {
+        T3.crick = rnd(0.8, 2.5);
         const a = rnd(0, 6.28), r = rnd(6, 25);
         this.play("cricket", L.x + Math.cos(a) * r, L.y + Math.sin(a) * r, { gain: 0.35, wet: 0.2, z: 0 });
       }
-      if (st.night && T2.dog <= 0) {
-        T2.dog = rnd(14, 35);
+      if (st.night && T3.dog <= 0) {
+        T3.dog = rnd(14, 35);
         this.far("dog", rnd(0, 6.28), 0.12, 900);
       }
-      if (T2.battle <= 0) {
-        T2.battle = rnd(7, 22);
+      if (T3.battle <= 0) {
+        T3.battle = rnd(7, 22);
         const a = rnd(0, 6.28), w = R.pick(["akm", "akm", "pkm", "ak74", "m4"]), n = R.int(2, 9), gap = 60 / (w === "pkm" ? 680 : 600), g = rnd(0.05, 0.16);
         for (let k = 0; k < n; k++) this.far("gund_" + w, a, g * rnd(0.8, 1.1), rnd(700, 1500), k * gap * rnd(0.9, 1.3));
       }
-      if (T2.boom <= 0) {
-        T2.boom = rnd(40, 100);
+      if (T3.boom <= 0) {
+        T3.boom = rnd(40, 100);
         this.far("boom", rnd(0, 6.28), rnd(0.12, 0.3), 600);
       }
-      if (T2.heli <= 0) {
-        T2.heli = rnd(80, 160);
+      if (T3.heli <= 0) {
+        T3.heli = rnd(80, 160);
         this.heli();
       }
     }
@@ -14901,27 +16667,27 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       }
       document.querySelectorAll(".hl").forEach((h) => h.remove());
       document.querySelectorAll(".slot.okT,.slot.badT").forEach((s) => s.classList.remove("okT", "badT"));
-      const T2 = this.target(e);
-      if (!T2) return;
-      if (T2.grid && g) {
-        const r = T2.gEl.getBoundingClientRect();
-        g.style.left = r.left + T2.x * CELL2 + "px";
-        g.style.top = r.top + T2.y * CELL2 + "px";
+      const T3 = this.target(e);
+      if (!T3) return;
+      if (T3.grid && g) {
+        const r = T3.gEl.getBoundingClientRect();
+        g.style.left = r.left + T3.x * CELL2 + "px";
+        g.style.top = r.top + T3.y * CELL2 + "px";
       }
-      if (T2.grid) {
+      if (T3.grid) {
         const h = document.createElement("div");
-        h.className = "hl " + (T2.ok ? "ok" : "bad");
-        h.style.left = T2.x * CELL2 + "px";
-        h.style.top = T2.y * CELL2 + "px";
-        h.style.width = T2.w * CELL2 + "px";
-        h.style.height = T2.h * CELL2 + "px";
-        T2.gEl.appendChild(h);
-      } else if (T2.slot) T2.el.classList.add(D2.it.def.slot === T2.slot ? "okT" : "badT");
+        h.className = "hl " + (T3.ok ? "ok" : "bad");
+        h.style.left = T3.x * CELL2 + "px";
+        h.style.top = T3.y * CELL2 + "px";
+        h.style.width = T3.w * CELL2 + "px";
+        h.style.height = T3.h * CELL2 + "px";
+        T3.gEl.appendChild(h);
+      } else if (T3.slot) T3.el.classList.add(D2.it.def.slot === T3.slot ? "okT" : "badT");
     }
     onUp(e) {
       const D2 = this.drag;
       if (!D2) return;
-      const T2 = this.target(e);
+      const T3 = this.target(e);
       this.drag = null;
       this.ghost();
       document.querySelectorAll(".hl").forEach((h) => h.remove());
@@ -14931,29 +16697,29 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       }
       const it = D2.it;
       const from = this.where(it);
-      if (T2 && T2.fillMag) {
-        const n = this.fillMag(T2.fillMag, it);
+      if (T3 && T3.fillMag) {
+        const n = this.fillMag(T3.fillMag, it);
         this.g.hud?.toast(n ? `+${n} cartuchos en el cargador` : "No caben o son de otro calibre/tipo");
         D2.el.style.opacity = "";
         this.after();
         this.render();
         return;
       }
-      if (T2 && T2.quick !== void 0) {
+      if (T3 && T3.quick !== void 0) {
         if (it.def.kind === "med" || it.def.kind === "grenade") {
-          this.inv.quick[T2.quick] = it.def.id;
+          this.inv.quick[T3.quick] = it.def.id;
           this.g.audio?.foley("switch", this.g.player.a.x, this.g.player.a.y, 0.4);
         } else this.g.hud?.toast("Solo material m\xE9dico o granadas");
         D2.el.style.opacity = "";
         this.render();
         return;
       }
-      if (T2 && T2.grid && T2.ok) {
+      if (T3 && T3.grid && T3.ok) {
         this.detach(it, from);
-        T2.grid.place(it, T2.x, T2.y, D2.rot);
+        T3.grid.place(it, T3.x, T3.y, D2.rot);
         this.after();
-      } else if (T2 && T2.slot && it.def.slot === T2.slot) this.equip(it, T2.slot, from);
-      else if (T2 && T2.drop) {
+      } else if (T3 && T3.slot && it.def.slot === T3.slot) this.equip(it, T3.slot, from);
+      else if (T3 && T3.drop) {
         this.detach(it, from);
         this.toGround(it);
         this.after();
@@ -15176,8 +16942,18 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         o.el.remove();
       }
     }
+    mateName(o) {
+      if (!o) return "";
+      if (o === this.g.player.a) return "ti";
+      const m = (this.g.mates || this.g.squad || []).find((q) => q.a === o);
+      return m ? m.name : "compa\xF1ero";
+    }
+    showOrders() {
+      this.ordT = 4;
+    }
     orderMark(x, y, type) {
       this.mark = { x, y, type, t: 1.6 };
+      this.showOrders();
     }
     update(dt, inp2) {
       const g = this.g, pc = g.player, a = pc.a, gun = a.gun, H = a.health;
@@ -15186,51 +16962,63 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.domT -= dt;
       if (this.domT <= 0) {
         this.domT = 0.08;
+        let hurt = false;
         for (const k of ["head", "thorax", "stomach", "armL", "armR", "legL", "legR"]) {
           const f = clamp(H.p[k] / H.max[k], 0, 1), bleed = H.bleeds.some((b) => b.part === k);
-          const c = f <= 0 ? "#2a1412" : bleed ? `rgb(${200},${70 + f * 30 | 0},${60})` : f > 0.8 ? "#8f9c8c" : f > 0.45 ? "#c9a450" : "#c4573f";
+          if (f < 0.97 || bleed) hurt = true;
+          const c = f <= 0 ? "#2a1412" : bleed ? "#c4452e" : f > 0.8 ? "#b9b09a" : f > 0.45 ? "#d2a654" : "#c4573f";
           $2("b_" + k).setAttribute("fill", c);
         }
-        $2("blood").style.width = clamp((H.blood - 2700) / 2300, 0, 1) * 100 + "%";
-        $2("blood").style.background = H.blood < 3800 ? "var(--bad)" : "var(--fg)";
+        $2("body").classList.toggle("hurt", hurt || H.frac.size > 0);
+        const bl = clamp((H.blood - 2700) / 2300, 0, 1);
+        $2("blood").style.width = bl * 100 + "%";
+        $2("blood").style.background = H.blood < 3800 ? "#c4452e" : H.blood < 4500 ? "#d2a654" : "#ecdfc8";
+        $2("bloodV").textContent = H.blood < 4950 ? (H.blood / 1e3).toFixed(1) + " l" : "";
         $2("stam").style.width = pc.stamina * 100 + "%";
+        $2("vStam").classList.toggle("fade", pc.stamina > 0.97);
         $2("plate").style.width = clamp(H.plate, 0, 100) + "%";
+        $2("vPlate").classList.toggle("fade", !H.plateClass);
+        $2("plate").style.background = H.plate < 35 ? "#d2a654" : "#ecdfc8";
         const tags = [];
         const br = H.bleedRate();
-        if (br > 0) tags.push(`<span class="tag bad">Hemorragia${br > 9 ? " grave" : ""}</span>`);
+        if (br > 0) tags.push(`<span class="tag bad">${br > 9 ? "Hemorragia grave" : "Hemorragia"} \xB7 ${Math.round(br * 60)} ml/min</span>`);
+        if (a.downed) tags.push('<span class="tag bad">Ca\xEDdo</span>');
         if (H.painEff > 0.45) tags.push('<span class="tag warn">Dolor</span>');
         if (H.frac.size) tags.push(`<span class="tag warn">Fractura${H.frac.size > 1 ? "s" : ""}</span>`);
         if (H.painkT > 0) tags.push(`<span class="tag">Analg\xE9sico ${Math.ceil(H.painkT)} s</span>`);
         if (H.tq.size) tags.push('<span class="tag">Torniquete</span>');
-        if (a.supp > 0.35) tags.push('<span class="tag warn">Suprimido</span>');
-        if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === "aid" ? "Atendiendo" : "Tratando"}</span>`);
+        if (a.supp > 0.35) tags.push('<span class="tag warn">Bajo fuego</span>');
+        if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === "aid" ? "Atendiendo a " + this.mateName(a.act.target) : "Trat\xE1ndote"}</span>`);
         if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? "Recarga en vac\xEDo" : "Recarga t\xE1ctica"}</span>`);
         $2("tags").innerHTML = tags.join("");
         {
           const md = a.inv ? a.inv.meds() : {}, n = (k) => md[k] ? md[k].n : 0;
-          $2("kit").textContent = `${ROLES[a.role]?.name || ""} \xB7 Granadas ${a.grenadeCount} \xB7 Vendas ${n("bandage")} \xB7 Torn. ${n("tourniquet")} \xB7 ${a.inv ? a.inv.weight().toFixed(1) + " kg" : ""}${a.flashlight ? " \xB7 Linterna" : ""}`;
+          $2("kit").textContent = `${ROLES[a.role]?.name || ""} \xB7 ${a.grenadeCount} gr \xB7 ${n("bandage")} vendas \xB7 ${n("tourniquet")} torn. \xB7 ${a.inv ? a.inv.weight().toFixed(1) + " kg" : ""}`;
         }
-        $2("wName").textContent = a.glMode ? "M203 \xB7 lanzagranadas" : gun.w.name;
-        $2("wCal").textContent = gun.w.cal;
-        $2("rnd").textContent = ammoIn(gun);
-        $2("rnd").style.color = gun.mag + gun.chamber <= Math.ceil(gun.w.mag * 0.2) ? "var(--warn)" : "#eef1ec";
-        $2("mags").innerHTML = gun.mags.slice(0, 14).map((m) => `<span><u style="height:${m / gun.w.mag * 100}%"></u></span>`).join("") + (gun.mags.length > 14 ? `<em>+${gun.mags.length - 14}</em>` : "");
+        $2("wName").textContent = a.glMode ? "M203" : gun.w.name;
+        const left = ammoIn(gun);
+        $2("rnd").textContent = left;
+        const cnt = gun.mag + gun.chamber;
+        $2("rnd").className = "rnd" + (cnt === 0 ? " out" : cnt <= Math.ceil(gun.w.mag * 0.2) ? " low" : "");
+        $2("mags").innerHTML = gun.mags.slice(0, 12).map((m) => `<span><u style="height:${m / gun.w.mag * 100}%"></u></span>`).join("") + (gun.mags.length > 12 ? `<em>+${gun.mags.length - 12}</em>` : "");
         {
           const gl = !a.glMode && a.primary && a.primary.gl;
-          $2("wCal").textContent = gun.w.cal + (gun.ammo && AMMO[gun.ammo] ? " \xB7 " + AMMO[gun.ammo].name : "") + (gl ? ` \xB7 M203 ${gl.mag + gl.chamber ? "cargado" : "vac\xEDo"} +${gl.mags.length} (V/3)` : a.glMode ? " \xB7 V/3 vuelve al fusil" : "") + (gun.w.tube ? ` \xB7 ${gun.mags[0] || 0} sueltos` : "");
+          $2("wCal").textContent = gun.w.cal + (gun.ammo && AMMO[gun.ammo] ? " \xB7 " + AMMO[gun.ammo].name : "") + (gl ? ` \xB7 M203 ${gl.mag + gl.chamber ? "cargado" : "vac\xEDo"} +${gl.mags.length}` : a.glMode ? " \xB7 V vuelve al fusil" : "") + (gun.w.tube ? ` \xB7 ${gun.mags[0] || 0} sueltos` : "");
         }
         {
           const h = gun.heat || 0;
           $2("wHeat").style.width = h * 100 + "%";
-          $2("wHeat").style.background = h > 0.85 ? "#e0603a" : h > 0.6 ? "#d6a341" : "#cfd5cd";
+          $2("wHeat").style.background = h > 0.85 ? "#e0644a" : h > 0.6 ? "#d2a654" : "#ecdfc8";
           const A = a.act && a.act.type;
-          $2("wState").textContent = A === "clear" ? "Desencasquillando" : A === "barrel" ? "Cambiando ca\xF1\xF3n" : gun.jam ? "Encasquillada \xB7 R" : gun.hot ? gun.w.barrel ? "Al rojo \xB7 mant\xE9n R" : "Sobrecalentada" : h > 0.65 ? "Caliente" : "";
-          $2("wState").style.color = h > 0.65 && !gun.jam && !gun.hot ? "var(--warn)" : "";
+          const stt = A === "clear" ? "Desencasquillando" : A === "barrel" ? "Cambiando ca\xF1\xF3n" : gun.jam ? "Encasquillada \xB7 R" : gun.hot ? gun.w.barrel ? "Al rojo \xB7 mant\xE9n R" : "Sobrecalentada" : h > 0.65 ? "Caliente" : "";
+          $2("wState").textContent = stt;
+          $2("wState").style.color = h > 0.65 && !gun.jam && !gun.hot ? "#e2b866" : "";
+          $2("wHeatRow").classList.toggle("fade", h < 0.22 && !stt);
         }
         if (a.inv) {
-          const key = a.inv.quick.map((id) => id + ":" + (id ? a.inv.count((i) => i.def.id === id) : 0)).join("|");
-          if (key !== this.qKey) {
-            this.qKey = key;
+          const key2 = a.inv.quick.map((id) => id + ":" + (id ? a.inv.count((i) => i.def.id === id) : 0)).join("|");
+          if (key2 !== this.qKey) {
+            this.qKey = key2;
             const host = $2("quick");
             host.innerHTML = "";
             a.inv.quick.forEach((id, k) => {
@@ -15257,20 +17045,27 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
             });
           }
         }
-        $2("wMode").textContent = a.glMode ? "M203" : gun.w.modes[gun.mode];
-        $2("wStance").textContent = (a.sprint ? "Corriendo" : a.crouch ? "Agachado" : "De pie") + (pc.rest ? " \xB7 Arma apoyada" : "");
+        $2("wMode").textContent = a.glMode ? "40 mm" : gun.w.modes[gun.mode];
+        $2("wStance").textContent = (a.sprint ? "Corriendo" : a.crouch ? "Agachado" : a.walk ? "Paso lento" : "De pie") + (pc.rest ? " \xB7 arma apoyada" : "");
         const H2 = g.hostiles || g.ai, alive = H2.filter((x) => x.a.alive).length, tot = H2.length;
         $2("objT").textContent = alive ? "Neutralizar hostiles" : "Sector despejado";
         const t = g.time | 0;
-        $2("objS").innerHTML = `<b>${tot - alive}</b> / ${tot} neutralizados \xB7 ${String(t / 60 | 0).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+        $2("objS").innerHTML = `<b>${tot - alive}</b>/${tot}`;
+        $2("objBar").style.width = (tot ? (tot - alive) / tot * 100 : 0) + "%";
+        $2("objClock").textContent = `${String(t / 60 | 0).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
         const MT2 = g.mates || g.squad;
         if (MT2 && MT2.length) {
           $2("sqRows").innerHTML = MT2.map((m) => {
-            const b = m.a, hh = b.health, f = clamp((hh.blood - 2700) / 2300, 0, 1);
-            const col = !b.alive ? "#3a2220" : b.downed ? "var(--bad)" : hh.bleeds.length ? "var(--warn)" : "var(--ok)";
-            const am2 = !b.alive ? "\u2014" : m.human ? b.netAm || "\u2014" : m.am ?? b.gun.mag + b.gun.chamber + "/" + b.gun.mags.length;
-            return `<div class="row"><span class="dot" style="background:${col}"></span><span class="nm">${m.name}<small>${ROLES[b.role]?.tag || ""}</small></span><span class="st">${b.alive ? b.downed ? "Ca\xEDdo" : m.status : "Baja"}</span><span class="am">${am2}</span></div>`;
+            const b = m.a, hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), dm = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+            const col = !b.alive ? "#3a2220" : b.downed ? "#c4452e" : heavy ? "#c4452e" : hh.bleeds.length ? "#d2a654" : "#8fa27f";
+            const med = !b.alive ? "" : b.downed ? `<span class="med">Ca\xEDdo \xB7 ${dm} m</span>` : heavy ? `<span class="med">Sangra \xB7 ${dm} m</span>` : hh.bleeds.length ? `<span class="med lb">Herido</span>` : "";
+            const am2 = !b.alive ? "" : m.human ? b.netAm || "" : m.am ?? b.gun.mag + b.gun.chamber + "/" + b.gun.mags.length;
+            return `<div class="row${b.alive ? "" : " dead"}"><span class="bar3" style="background:${col}"></span><span><span class="nm">${m.name}<small>${ROLES[b.role]?.tag || ""}</small></span>${med}<span class="st">${b.alive ? b.downed ? "Necesita ayuda" : m.status : "Baja"}</span></span><span class="am">${am2}</span></div>`;
           }).join("");
+          {
+            const sb = $2("squad").getBoundingClientRect();
+            if (sb.height) $2("radio").style.top = Math.round(sb.bottom + 12) + "px";
+          }
           const roe = g.squad.find((m) => m.a.alive);
           if (roe) {
             $2("roe").textContent = roe.roe === "free" ? "Fuego libre" : "Alto el fuego";
@@ -15282,23 +17077,36 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           if (m.t < 1) m.el.style.opacity = Math.max(0, m.t);
         }
         const d = pc.door;
-        let pr = "";
-        if (d && a.alive) pr = d.kind === "shutter" ? d.open ? "F \xB7 Bajar persiana" : "F \xB7 Subir persiana" : d.open ? "F \xB7 Cerrar" : d.kind === "door" ? "F \xB7 Abrir   \xB7   mantener F \xB7 Patada" : "F \xB7 Abrir";
-        if (a.mount) pr = `${a.mount.w.name} \xB7 clic disparar \xB7 R cambiar cinta \xB7 F o mover: dejar el arma`;
-        else if (pc.emp && a.alive) pr = `F \xB7 Usar ${pc.emp.kind === "dshk" ? "DShK 12,7" : "PKM en tr\xEDpode"}`;
-        if (!pr && a.alive && !a.mount) {
-          const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.lootPileAt && g.lootPileAt(a.x, a.y);
-          if (dead) pr = "Tab \xB7 Registrar el cuerpo";
-          else if (pile) pr = "Tab \xB7 Recoger del suelo";
+        let pr = [], alert = false;
+        if (d && a.alive) pr = d.kind === "shutter" ? [["F", d.open ? "Bajar persiana" : "Subir persiana"]] : d.open ? [["F", "Cerrar"]] : d.kind === "door" ? [["F", "Abrir"], ["mant\xE9n F", "Patada"]] : [["F", "Abrir"]];
+        if (a.mount) pr = [["Clic", "Disparar"], ["R", "Cambiar cinta"], ["F", "Dejar el arma"]];
+        else if (pc.emp && a.alive) pr = [["F", "Usar " + (pc.emp.kind === "dshk" ? "DShK 12,7" : "PKM en tr\xEDpode")]];
+        if (!pr.length && a.alive && !a.mount) {
+          const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null;
+          if (pat && pat !== a) pr = [["H", `Atender a ${this.mateName(pat)}${pat.downed ? " \xB7 ca\xEDdo" : pat.health.bleeds.some((q) => q.heavy) ? " \xB7 sangra mucho" : pat.health.bleeds.length ? " \xB7 sangra" : ""}`]];
+          else {
+            const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.lootPileAt && g.lootPileAt(a.x, a.y);
+            if (dead) pr = [["Tab", "Registrar el cuerpo"]];
+            else if (pile) pr = [["Tab", "Recoger del suelo"]];
+          }
         }
-        if (!pr && a.alive && H.bleeds.length) pr = `H \xB7 Atenci\xF3n m\xE9dica (Espacio: tratar todo) \xB7 pierdes ${Math.round(H.bleedRate() * 60)} ml/min`;
-        if (pc.gHold) pr = "Suelta G para lanzar \xB7 clic izq.+der. cancela";
+        if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [["H", "Curarte"], ["Espacio", "en el men\xFA: tratar todo"]];
+        if (pc.gHold) pr = [["suelta G", "Lanzar"], ["clic izq.+der.", "Cancelar"]];
         {
           const near = g.explosives && g.explosives.list.find((o) => o.kind === "frag" && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9);
-          if (near) pr = "\xA1GRANADA CERCA!";
-          $2("prompt").style.color = near ? "var(--bad)" : "";
+          if (near) {
+            pr = [["", "\xA1Granada cerca!"]];
+            alert = true;
+          }
         }
-        $2("prompt").textContent = pr;
+        const key = alert + JSON.stringify(pr);
+        if (key !== this.prKey) {
+          this.prKey = key;
+          $2("prompt").className = "hud" + (alert ? " alert" : "");
+          $2("prompt").innerHTML = pr.map(([k2, t2]) => `<span>${k2 ? `<kbd>${k2}</kbd>` : ""}${t2}</span>`).join("");
+        }
+        this.ordT = (this.ordT ?? 25) - 0.08;
+        $2("orders").classList.toggle("fade", this.ordT <= 0 && !g.mapOpen);
         if (g.showFps) {
           $2("fps").hidden = false;
           $2("fps").textContent = (1e3 / g.renderer.frameMs).toFixed(0) + " FPS \xB7 " + Math.round(g.renderer.iw) + "\xD7" + Math.round(g.renderer.ih);
@@ -15447,17 +17255,70 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         const b = m.a;
         if (!b.alive) continue;
         const [sx, sy] = R2.toScreen(b.x, b.y);
-        x.strokeStyle = b.downed ? "rgba(200,87,75,0.9)" : "rgba(147,177,139,0.85)";
-        x.lineWidth = 1.5;
+        const hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), need = b.downed || heavy, bleed = hh.bleeds.length > 0, pulse = 0.55 + 0.45 * Math.sin(g.time * 6);
+        const off = sx < 30 || sy < 40 || sx > innerWidth - 30 || sy > innerHeight - 30;
+        if (off) {
+          if (need) {
+            const cx = innerWidth / 2, cy = innerHeight / 2, an = Math.atan2(sy - cy, sx - cx), k = Math.min(Math.max(50, innerWidth / 2 - 300) / Math.abs(Math.cos(an) || 1e-6), Math.max(50, innerHeight / 2 - 150) / Math.abs(Math.sin(an) || 1e-6)), ex = cx + Math.cos(an) * k, ey = cy + Math.sin(an) * k;
+            x.save();
+            x.translate(ex, ey);
+            x.rotate(an);
+            x.fillStyle = `rgba(196,69,46,${0.6 + 0.4 * pulse})`;
+            x.beginPath();
+            x.moveTo(13, 0);
+            x.lineTo(-6, -8);
+            x.lineTo(-2, 0);
+            x.lineTo(-6, 8);
+            x.closePath();
+            x.fill();
+            x.restore();
+            x.font = '600 13px "Barlow Condensed", sans-serif';
+            x.textAlign = "center";
+            x.fillStyle = "#ecdfc8";
+            x.shadowColor = "rgba(0,0,0,.8)";
+            x.shadowBlur = 3;
+            x.fillText(`${m.name} \xB7 ${b.downed ? "ca\xEDdo" : "sangra"} \xB7 ${Math.round(Math.hypot(b.x - a.x, b.y - a.y))} m`, ex - Math.cos(an) * 22, ey - Math.sin(an) * 22 + 4);
+            x.shadowBlur = 0;
+          }
+          continue;
+        }
+        x.strokeStyle = need ? `rgba(196,69,46,${0.7 + 0.3 * pulse})` : "rgba(236,223,200,0.8)";
+        x.lineWidth = 1.6;
         x.beginPath();
         x.moveTo(sx - 5, sy - 24);
         x.lineTo(sx, sy - 19);
         x.lineTo(sx + 5, sy - 24);
         x.stroke();
-        x.font = '500 9px "IBM Plex Mono", monospace';
+        x.font = '600 12px "Barlow Condensed", sans-serif';
         x.textAlign = "center";
-        x.fillStyle = "rgba(205,214,205,0.7)";
-        x.fillText(m.name.toUpperCase(), sx, sy - 28);
+        x.shadowColor = "rgba(0,0,0,.8)";
+        x.shadowBlur = 3;
+        x.fillStyle = "rgba(236,223,200,0.85)";
+        x.fillText(m.name, sx, sy - 28);
+        x.shadowBlur = 0;
+        if (need || bleed) {
+          const iy = sy - 46;
+          if (need) {
+            x.fillStyle = `rgba(196,69,46,${0.75 + 0.25 * pulse})`;
+            x.fillRect(sx - 2.5, iy - 8, 5, 16);
+            x.fillRect(sx - 8, iy - 2.5, 16, 5);
+          } else {
+            x.fillStyle = "rgba(210,166,84,0.95)";
+            x.beginPath();
+            x.moveTo(sx, iy - 8);
+            x.quadraticCurveTo(sx + 6, iy, sx, iy + 6);
+            x.quadraticCurveTo(sx - 6, iy, sx, iy - 8);
+            x.fill();
+          }
+          if (Math.hypot(b.x - a.x, b.y - a.y) < 2.4) {
+            x.font = '600 11px "IBM Plex Mono", monospace';
+            x.fillStyle = "#ecdfc8";
+            x.fillText("H", sx + 16, iy + 4);
+            x.strokeStyle = "rgba(236,223,200,.6)";
+            x.lineWidth = 1;
+            x.strokeRect(sx + 9.5, iy - 6.5, 13, 14);
+          }
+        }
         if (m.visible && m.tgt && m.tgt.alive && !m.tgt._vis) {
           const [ex, ey] = R2.toScreen(m.tgt.x, m.tgt.y);
           x.strokeStyle = "rgba(214,92,70,0.85)";
@@ -15651,7 +17512,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     // ------------------------------------------------ lanzamientos
     throwGrenade(owner, tx, ty) {
       const a = owner, d = clamp(dist(a.x, a.y, tx, ty), 2, 32), ang = Math.atan2(ty - a.y, tx - a.x);
-      const z0 = a.crouch ? 1.15 : 1.65, T2 = 0.42 + d / 17, vh = d / T2, vz = (0.5 * G * T2 * T2 - z0) / T2;
+      const z0 = a.crouch ? 1.15 : 1.65, T3 = 0.42 + d / 17, vh = d / T3, vz = (0.5 * G * T3 * T3 - z0) / T3;
       this.add({ kind: "frag", x: a.x + Math.cos(ang) * 0.35, y: a.y + Math.sin(ang) * 0.35, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz, fuse: 3.9 + rnd(0, 0.5), owner });
       this.g.noise(a.x, a.y, 10, "step", a);
     }
@@ -15739,21 +17600,21 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
             const i = W.idx(x, y);
             return i < 0 || !!W.solidAt(i, Math.max(0.05, z));
           };
-          let hit = false;
+          let hit2 = false;
           if (solid(nx, o.y, nz)) {
             o.vx = -o.vx * 0.35;
             o.vy *= 0.7;
-            hit = true;
+            hit2 = true;
           } else o.x = nx;
           if (solid(o.x, ny, nz)) {
             o.vy = -o.vy * 0.35;
             o.vx *= 0.7;
-            hit = true;
+            hit2 = true;
           } else o.y = ny;
           const gz = 0.04;
           if (nz <= gz) {
             if (o.vz < -1.2) {
-              hit = true;
+              hit2 = true;
             }
             o.z = gz;
             o.vz = Math.abs(o.vz) > 1.2 ? -o.vz * 0.28 : 0;
@@ -15761,7 +17622,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
             o.vx *= f;
             o.vy *= f;
           } else o.z = nz;
-          if (hit && Math.hypot(o.vx, o.vy, o.vz) > 1.4 && o.t - (o.lastB || 0) > 0.08) {
+          if (hit2 && Math.hypot(o.vx, o.vy, o.vz) > 1.4 && o.t - (o.lastB || 0) > 0.08) {
             o.lastB = o.t;
             this.g.audio?.play("gren_bounce", o.x, o.y, { gain: 0.7, wet: 0.3, z: o.z });
             this.g.noise(o.x, o.y, 9, "impact", null);
@@ -15793,45 +17654,45 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       }
       const x1 = x0 + o.vx * dt, y1 = y0 + o.vy * dt, z1 = z0 + o.vz * dt;
       o.flown += Math.hypot(x1 - x0, y1 - y0);
-      let hit = null;
+      let hit2 = null;
       W.trace(x0, y0, x1, y1, (i, t0, t1) => {
         if (i < 0) {
-          hit = { t: t0, out: true };
+          hit2 = { t: t0, out: true };
           return true;
         }
         const z = z0 + (z1 - z0) * t0;
         if (z <= 0.02) {
-          hit = { t: t0 };
+          hit2 = { t: t0 };
           return true;
         }
         if (W.solidAt(i, z)) {
-          hit = { t: Math.max(0, t0 - 0.02) };
+          hit2 = { t: Math.max(0, t0 - 0.02) };
           return true;
         }
         return false;
       });
-      if (!hit) for (const a of this.g.actors) {
+      if (!hit2) for (const a of this.g.actors) {
         if (!a.alive || a === o.owner) continue;
         const d = dist(a.x, a.y, x1, y1), z = z1;
         if (d < 0.4 && z < a.height) {
-          hit = { t: 1, actor: a };
+          hit2 = { t: 1, actor: a };
           break;
         }
       }
-      if (!hit && z1 <= 0.02) hit = { t: clamp(z0 / Math.max(1e-4, z0 - z1), 0, 1) };
-      if (!hit) {
+      if (!hit2 && z1 <= 0.02) hit2 = { t: clamp(z0 / Math.max(1e-4, z0 - z1), 0, 1) };
+      if (!hit2) {
         o.x = x1;
         o.y = y1;
         o.z = z1;
         if (Math.random() < 0.3) this.g.fx.smokeTrail?.(o.x, o.y);
         return;
       }
-      const hx2 = x0 + (x1 - x0) * hit.t, hy = y0 + (y1 - y0) * hit.t, hz = Math.max(0.05, z0 + (z1 - z0) * hit.t);
+      const hx2 = x0 + (x1 - x0) * hit2.t, hy = y0 + (y1 - y0) * hit2.t, hz = Math.max(0.05, z0 + (z1 - z0) * hit2.t);
       this.remove(o);
-      if (hit.out || o.vis) return;
+      if (hit2.out || o.vis) return;
       if (o.flown < (o.kind === "rpg" ? 5 : 14)) {
         this.g.audio?.impact("metal", hx2, hy, hz, false);
-        if (hit.actor) hit.actor.takeHit("thorax", 25, 600, o.vx / 76, o.vy / 76, o.owner);
+        if (hit2.actor) hit2.actor.takeHit("thorax", 25, 600, o.vx / 76, o.vy / 76, o.owner);
         if (this.g.net?.isHost) this.g.net.T.broadcast({ t: "dud", nid: o.nid, x: +hx2.toFixed(2), y: +hy.toFixed(2) });
         return;
       }
@@ -15957,7 +17818,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     legR: '<path d="M136 212 Q118 218 102 214 L106 300 Q108 340 110 372 L132 372 Q136 300 136 212 Z"/>'
   };
   var LBL = { head: [100, 18], thorax: [100, 108], stomach: [100, 182], armL: [16, 150], armR: [184, 150], legL: [62, 292], legR: [138, 292] };
-  var MedicalUI = class {
+  var MedicalUI = class _MedicalUI {
     constructor(game2) {
       this.g = game2;
       this.open = false;
@@ -15968,7 +17829,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       root.id = "medUI";
       root.className = "ui";
       root.hidden = true;
-      root.innerHTML = `<div class="uiHead"><b>Atenci\xF3n m\xE9dica</b><span id="medPats" class="medPats"></span><span class="uiHint">Elige zona y objeto, o arrastra el objeto a la zona \xB7 <b>Espacio</b> tratar todo \xB7 <b>H</b>/<b>Esc</b> cerrar</span></div>
+      root.innerHTML = `<div class="uiHead"><b>Atenci\xF3n m\xE9dica</b><span id="medPats" class="medPats"></span><span class="uiHint">Elige zona y objeto, o arrastra el objeto a la zona \xB7 <b>Espacio</b> tratar todo \xB7 <b>H</b>/<b>Esc</b> cerrar \xB7 compa\xF1eros a menos de 2,4 m</span></div>
       <div class="medBody">
         <div class="medFig"><svg id="medSvg" viewBox="0 0 200 380">${Object.entries(SHAPES).map(([k, s]) => s.replace("/>", ` data-z="${k}" class="mz"/>`)).join("")}</svg><div id="medLbl"></div></div>
         <div class="medInfo"><div id="medVit"></div><div id="medZone"></div><button class="btn" id="medAuto"></button><div class="medProg"><u id="medProg"></u></div><div id="medLog"></div></div>
@@ -16015,16 +17876,35 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       for (const m of this.g.mates || this.g.squad) if (m.a.alive && Math.hypot(m.a.x - a.x, m.a.y - a.y) < 2.4) L.push(m.a);
       return L;
     }
+    // gravedad para decidir a quién se atiende primero: caído > hemorragia grave > hemorragia > fractura o daño
+    static sev(o) {
+      const H = o.health;
+      return !o.alive ? 0 : o.downed ? 4 : H.bleeds.some((b) => b.heavy) ? 3 : H.bleeds.length ? 2 : H.frac.size ? 1 : Object.keys(H.p).some((k) => H.p[k] < H.max[k] * 0.6) ? 0.5 : 0;
+    }
+    // el compañero cercano que más lo necesita; tú primero solo si lo tuyo es al menos igual de grave
+    bestPatient() {
+      const a = this.g.player.a, me = _MedicalUI.sev(a);
+      let best = null, bs = 0;
+      for (const o of this.patients()) {
+        if (o === a) continue;
+        const s2 = _MedicalUI.sev(o);
+        if (s2 > bs) {
+          bs = s2;
+          best = o;
+        }
+      }
+      return best && bs > me ? best : a;
+    }
     nameOf(o) {
       if (o === this.g.player.a) return "T\xFA";
       const m = (this.g.mates || this.g.squad).find((q) => q.a === o);
       return m ? m.name : "\u2014";
     }
-    show(pref) {
+    show(pref, who) {
       this.open = true;
       this.root.hidden = false;
       document.body.classList.add("ui-open");
-      this.patient = this.g.player.a;
+      this.patient = who || this.bestPatient();
       const pl = treatPlan(this.patient.health, this.g.player.a.inv);
       this.zone = pl ? pl.part : this.zone || "thorax";
       this.pref = pref || null;
@@ -16118,7 +17998,10 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
     render() {
       const a = this.g.player.a, P = this.patient, H = P.health, inv = a.inv, meds = inv.meds(), plan = treatPlan(H, inv);
-      $3("medPats").innerHTML = this.patients().map((o, i) => `<button data-i="${i}" class="${o === P ? "on" : ""}">${this.nameOf(o)}${o.downed ? " \xB7 ca\xEDdo" : o.health.bleeds.length ? " \xB7 sangra" : ""}</button>`).join("");
+      $3("medPats").innerHTML = this.patients().map((o, i) => {
+        const sv = _MedicalUI.sev(o);
+        return `<button data-i="${i}" class="${o === P ? "on" : ""} sv${Math.ceil(sv)}">${this.nameOf(o)}${o.downed ? " \xB7 ca\xEDdo" : o.health.bleeds.some((b) => b.heavy) ? " \xB7 sangra mucho" : o.health.bleeds.length ? " \xB7 sangra" : o.health.frac.size ? " \xB7 fractura" : ""}</button>`;
+      }).join("");
       $3("medPats").querySelectorAll("button").forEach((b) => b.onclick = () => {
         this.patient = this.patients()[+b.dataset.i];
         const pl = treatPlan(this.patient.health, inv);
@@ -16128,11 +18011,11 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       const lbl = [];
       for (const z2 in ZN) {
         const el = this.root.querySelector(`[data-z="${z2}"]`), f = Math.max(0, H.p[z2]) / H.max[z2], dead = H.destroyed(z2), hb = H.heavy(z2), lb = H.light(z2), fr = H.frac.has(z2), tq = H.tq.has(z2);
-        el.style.fill = dead ? "#1c1414" : f > 0.8 ? "#6f7d6c" : f > 0.45 ? "#a88a46" : "#a5473c";
+        el.style.fill = dead ? "#1c1414" : f > 0.8 ? "#8a8270" : f > 0.45 ? "#b99045" : "#b4503a";
         el.classList.toggle("sel", z2 === this.zone);
         el.classList.toggle("hb", hb);
         el.classList.toggle("lb", lb && !hb);
-        const [x, y] = LBL[z2], icons = `${hb ? '<i class="ic hb">HEMORRAGIA GRAVE</i>' : lb ? '<i class="ic lb">Hemorragia</i>' : ""}${fr ? '<i class="ic fr">Fractura</i>' : ""}${tq ? '<i class="ic tq">Torniquete</i>' : ""}${dead ? '<i class="ic dd">Destruida</i>' : ""}`;
+        const [x, y] = LBL[z2], icons = `${hb ? '<i class="ic hb">Hemorragia grave</i>' : lb ? '<i class="ic lb">Hemorragia</i>' : ""}${fr ? '<i class="ic fr">Fractura</i>' : ""}${tq ? '<i class="ic tq">Torniquete</i>' : ""}${dead ? '<i class="ic dd">Destruida</i>' : ""}`;
         lbl.push(`<div class="zl ${z2 === this.zone ? "sel" : ""}" style="left:${x / 200 * 100}%;top:${y / 380 * 100}%"><b>${Math.max(0, Math.round(H.p[z2]))}<small>/${Math.round(H.max[z2])}</small></b>${icons}</div>`);
       }
       $3("medLbl").innerHTML = lbl.join("");
@@ -16531,7 +18414,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     summary() {
       const R2 = ROLES[this.o.role], t = this.o.time === "night" ? "de noche" : "al atardecer";
       const ls = this.lobbyState;
-      $4("mSum").textContent = this.mode === "coop" ? `Vas de ${R2.name.toLowerCase()}.` + (ls === "host" ? " Como anfitri\xF3n, eliges la hora y el equipo IA." : ls === "client" ? " La hora y el equipo IA los elige el anfitri\xF3n." : "") : `Vas de ${R2.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES[i]).join(", ").replace(/, ([^,]*)$/, " y $1")}, ${t}.`;
+      $4("mSum").textContent = this.mode === "coop" ? `Vas de ${R2.name.toLowerCase()}.` + (ls === "host" ? " Como anfitri\xF3n, eliges el mapa, la hora y el equipo IA." : ls === "client" ? " El mapa, la hora y el equipo IA los elige el anfitri\xF3n." : "") : `Vas de ${R2.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES[i]).join(", ").replace(/, ([^,]*)$/, " y $1")}, ${t}, en el ${this.o.map === "bravo" ? "sector Bravo" : sectorName(this.o.seed).toLowerCase()}.`;
     }
     roles() {
       const host = $4("mRoles");
@@ -17627,13 +19510,13 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.busy(true);
       this.msg("Creando la sala\u2026");
       try {
-        const T2 = this.T = new Transport();
-        await T2.host();
+        const T3 = this.T = new Transport();
+        await T3.host();
         this.state = "host";
         this.me = 0;
         this.players = [{ idx: 0, name: this.name, role: this.opts.role, L: null }];
-        T2.on.msg = (L, m) => this.hostMsg(L, m);
-        T2.on.drop = (L) => {
+        T3.on.msg = (L, m) => this.hostMsg(L, m);
+        T3.on.drop = (L) => {
           this.players = this.players.filter((p) => p.L !== L);
           this.sendLobby();
         };
@@ -17686,7 +19569,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.players[0].name = this.name;
       this.players[0].role = this.opts.role;
       const list = this.players.map((p) => ({ idx: p.idx, name: p.name, role: p.role }));
-      for (const p of this.players) if (p.L) p.L.send({ t: "lobby", players: list, you: p.idx, time: this.opts.time });
+      for (const p of this.players) if (p.L) p.L.send({ t: "lobby", players: list, you: p.idx, time: this.opts.time, map: this.opts.map, seed: this.opts.seed });
       this.render();
     }
     // ---------------------------------------------------------------- invitado
@@ -17700,11 +19583,11 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.busy(true);
       this.msg("Conectando con " + code + "\u2026");
       try {
-        const T2 = this.T = new Transport();
-        const L = await T2.join(code, (s) => this.msg(s));
+        const T3 = this.T = new Transport();
+        const L = await T3.join(code, (s) => this.msg(s));
         this.state = "client";
-        T2.on.msg = (L2, m) => this.clientMsg(m);
-        T2.on.drop = () => {
+        T3.on.msg = (L2, m) => this.clientMsg(m);
+        T3.on.drop = () => {
           if (this.state === "client") {
             this.reset();
             this.msg("Se cerr\xF3 la conexi\xF3n con el anfitri\xF3n.", true);
@@ -17725,6 +19608,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         this.players = m.players;
         this.me = m.you;
         this.time = m.time;
+        if (m.map) this.onHost?.(m);
         this.render();
         return;
       }
@@ -17734,8 +19618,9 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         return;
       }
       if (m.t === "start") {
+        if (this.state === "started") return;
         this.state = "started";
-        this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff }, this.T);
+        this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff, map: m.map, seed: m.seed }, this.T);
       }
     }
     // cambios hechos en el menú mientras se está en la sala
@@ -17760,8 +19645,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.state = "started";
       this.T.started = true;
       this.T.peer?.disconnect();
-      for (const p of ps) if (p.L) p.L.send({ t: "start", roster, you: p.idx, time: this.opts.time, squad, diff: this.opts.diff });
-      this.onStart({ roster, me: 0, time: this.opts.time, squad, diff: this.opts.diff }, this.T);
+      for (const p of ps) if (p.L) p.L.send({ t: "start", roster, you: p.idx, time: this.opts.time, squad, diff: this.opts.diff, map: this.opts.map, seed: this.opts.seed });
+      this.onStart({ roster, me: 0, time: this.opts.time, squad, diff: this.opts.diff, map: this.opts.map, seed: this.opts.seed }, this.T);
       return true;
     }
     leave() {
@@ -17934,9 +19819,9 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   };
   var NetGame = class {
     // T: Transport ya conectado · roster: [{ name, role }] (índice 0 = anfitrión) · me: mi índice · hooks: funciones de main.js
-    constructor(game2, T2, roster, me, hooks) {
+    constructor(game2, T3, roster, me, hooks) {
       this.g = game2;
-      this.T = T2;
+      this.T = T3;
       this.roster = roster;
       this.me = me;
       this.isHost = me === 0;
@@ -17952,22 +19837,22 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.loaded = /* @__PURE__ */ new Set();
       this.started = false;
       this.stats = { rx: 0, tx: 0 };
-      T2.started = true;
-      T2.on.msg = (L, m) => {
+      T3.started = true;
+      T3.on.msg = (L, m) => {
         try {
           this.onMsg(L, m);
         } catch (e) {
           console.error("red: mensaje", m && m.t, e);
         }
       };
-      T2.on.bin = (L, b) => {
+      T3.on.bin = (L, b) => {
         try {
           this.onBin(L, b);
         } catch (e) {
           console.error("red: instant\xE1nea", e);
         }
       };
-      T2.on.drop = (L, why) => this.onDrop(L, why);
+      T3.on.drop = (L, why) => this.onDrop(L, why);
     }
     get name() {
       return this.roster[this.me].name;
@@ -18670,7 +20555,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   var opts = { diff: store.get("diff", "veterano"), time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), role: store.get("role", "rifle"), squad: store.get("squad", null) };
   if (!ROLES[opts.role]) opts.role = "rifle";
   if (!Array.isArray(opts.squad) || opts.squad.length !== 3 || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
-  function seg(id, key, cb) {
+  function seg2(id, key, cb) {
     const el = $6(id);
     for (const b of el.querySelectorAll("button")) {
       b.classList.toggle("on", b.dataset.v === opts[key]);
@@ -18682,14 +20567,25 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       };
     }
   }
+  opts.map = store.get("map", "proc");
+  opts.seedLock = store.get("seedLock", false);
+  opts.seed = store.get("seed", 0) >>> 0;
+  if (!opts.seed || !opts.seedLock && opts.seed === store.get("seedUsed", -1) >>> 0) {
+    opts.seed = Math.random() * 1e9 >>> 0 || 1;
+    store.set("seed", opts.seed);
+  }
   var menu = new Menu(opts);
-  seg("optTime", "time", () => {
+  seg2("optTime", "time", () => {
     menu.paint();
     lobby?.roleChanged();
   });
-  seg("optQ", "q");
-  seg("optDiff", "diff");
-  seg("optQ2", "q", (v) => game.renderer?.setQuality(v));
+  seg2("optQ", "q");
+  seg2("optDiff", "diff");
+  seg2("optMap", "map", () => {
+    mapPreview();
+    lobby?.roleChanged();
+  });
+  seg2("optQ2", "q", (v) => game.renderer?.setQuality(v));
   for (const [id, k] of [["vMaster", "master"], ["vSfx", "sfx"], ["vAmb", "amb"]]) {
     const el = $6(id);
     el.value = opts.vol[k];
@@ -18723,8 +20619,62 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   game.noise = (x, y, r, type, src, b) => {
     for (const ai of game.ai) ai.hear(x, y, r, type, src, b);
   };
-  var lobby = new Lobby(opts, (cfg, T2) => startNet(cfg, T2), updateGo);
+  var mapT = 0;
+  function mapPreview() {
+    const box2 = $6("optMap").closest(".mMap"), proc = opts.map !== "bravo";
+    for (const b of $6("optMap").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === (proc ? "proc" : "bravo"));
+    box2.classList.toggle("bravo", !proc);
+    $6("mSeedIn").value = opts.seed;
+    $6("mSeedLock").checked = !!opts.seedLock;
+    $6("mMapBusy").hidden = false;
+    clearTimeout(mapT);
+    mapT = setTimeout(() => {
+      try {
+        const W = new World(200, 128), D2 = proc ? buildProcedural(W, opts.seed) : buildDistrict(W);
+        if (!D2.name) D2.name = "Sector Bravo";
+        drawPlan($6("mMapCv"), W, D2);
+        const zones = proc ? [...new Set(D2.zones)].map((z) => z.toLowerCase()) : ["viviendas", "mercado", "tiendas", "zona industrial", "gasolinera", "puesto de control", "obra", "complejo", "palmeral", "wadi", "dep\xF3sito"];
+        $6("mMapName").textContent = D2.name;
+        $6("mMapZones").textContent = zones.length ? zones.join(", ").replace(/^./, (c) => c.toUpperCase()) + "." : "";
+        $6("mBriefMap").textContent = proc ? `Una milicia armada controla el ${D2.name.toLowerCase()}, un barrio que no has pisado nunca: ${zones.join(", ")}. ${D2.emplacements.length > 1 ? "Ametralladoras en tr\xEDpode defienden sus posiciones" : "Una ametralladora en tr\xEDpode defiende su posici\xF3n principal"}. El plano del men\xFA es todo lo que sabes; d\xF3nde est\xE1n y cu\xE1ntos son, lo descubrir\xE1s dentro.` : "Una milicia armada controla el sector Bravo: viviendas con patio, la calle del mercado, la fila de tiendas, la zona industrial y la gasolinera. Varias PKM en tr\xEDpode y una DShK de 12,7 mm defienden sus posiciones; al sur, el cauce seco del wadi separa el barrio del dep\xF3sito de combustible.";
+      } catch (e) {
+        console.error(e);
+        $6("mMapName").textContent = "No se pudo generar el plano: " + e.message;
+      }
+      $6("mMapBusy").hidden = true;
+      menu.summary?.();
+    }, 60);
+  }
+  $6("mReroll").onclick = () => {
+    opts.seed = Math.random() * 1e9 >>> 0 || 1;
+    store.set("seed", opts.seed);
+    mapPreview();
+    lobby?.roleChanged();
+  };
+  $6("mSeedIn").onchange = () => {
+    const v = parseInt($6("mSeedIn").value.replace(/\D/g, ""), 10);
+    if (v > 0) {
+      opts.seed = v >>> 0;
+      store.set("seed", opts.seed);
+    }
+    mapPreview();
+    lobby?.roleChanged();
+  };
+  $6("mSeedLock").onchange = () => {
+    opts.seedLock = $6("mSeedLock").checked;
+    store.set("seedLock", opts.seedLock);
+  };
+  requestAnimationFrame(() => mapPreview());
+  var lobby = new Lobby(opts, (cfg, T3) => startNet(cfg, T3), updateGo);
   menu.onRole = () => lobby.roleChanged();
+  lobby.onHost = (m) => {
+    const mp = m.map === "bravo" ? "bravo" : "proc", sd = m.seed >>> 0;
+    if (mp !== opts.map || sd !== opts.seed) {
+      opts.map = mp;
+      opts.seed = sd;
+      mapPreview();
+    }
+  };
   $6("mpName").addEventListener("change", () => lobby.nameChanged());
   function updateGo(L) {
     const b = $6("go");
@@ -18777,7 +20727,11 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       game.booting = false;
     }
   };
-  async function startNet(cfg, T2) {
+  async function startNet(cfg, T3) {
+    if (game.net) {
+      console.warn("red: arranque duplicado ignorado");
+      return;
+    }
     if ($6("optFs")?.checked !== false) {
       game.fsWanted = true;
       enterLock();
@@ -18791,8 +20745,10 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     $6("restart").textContent = "Abandonar la partida";
     opts.time = cfg.time;
     if (cfg.diff) opts.diff = cfg.diff;
+    opts.map = cfg.map === "proc" ? "proc" : "bravo";
+    opts.seed = cfg.seed >>> 0 || 1;
     if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
-    game.net = new NetGame(game, T2, cfg.roster, cfg.me, NET_HOOKS);
+    game.net = new NetGame(game, T3, cfg.roster, cfg.me, NET_HOOKS);
     try {
       await boot(cfg);
     } catch (e) {
@@ -18836,10 +20792,13 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     game.night = env2.night;
     game.audio = new AudioEngine(game);
     const audioP = game.audio.init((p, k) => prog(0.45 + p * 0.45, "Sintetizando sonido \xB7 " + k));
-    prog(0.02, "Construyendo el distrito");
+    const mapK = opts.map === "bravo" ? "bravo" : "proc", seed = opts.seed >>> 0;
+    if (mapK === "proc" && !opts.seedLock) store.set("seedUsed", seed);
+    prog(0.02, mapK === "proc" ? "Generando " + sectorName(seed).toLowerCase() : "Construyendo el distrito");
     await tick();
     const W = game.world = new World(200, 128);
-    const D2 = buildDistrict(W);
+    const D2 = mapK === "proc" ? buildProcedural(W, seed) : buildDistrict(W);
+    D2.name = D2.name || "Sector Bravo";
     game.D = D2;
     W.computeBlock();
     W.computeDust(fbm);
@@ -18881,8 +20840,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     const SLOTS2 = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4, 0.2]];
     const spot = (k) => {
       if (!k) return [st.x, st.y];
-      const o = SLOTS2[k], c = Math.cos(st.dir), sn = Math.sin(st.dir);
-      return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c);
+      const o = SLOTS2[k], c = Math.cos(st.dir), sn2 = Math.sin(st.dir);
+      return snap(st.x + o[0] * c - o[1] * sn2, st.y + o[0] * sn2 + o[1] * c);
     };
     game.humans = [];
     roster.forEach((p, k) => {
@@ -19023,7 +20982,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     R2.cam.y = pa.y;
     R2.cam.zoom = 1;
     game.zoomT = 1;
-    $6("objK").textContent = "SECTOR BRAVO \xB7 " + env2.label;
+    $6("objK").textContent = D2.name + " \xB7 " + env2.label;
     prog(1, "Listo");
     await tick();
     if (!N) {
@@ -19034,13 +20993,14 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       prog(1, "Esperando al anfitri\xF3n\u2026");
       N.toHost({ t: "loaded" });
     } else {
+      game.hostReady = true;
       game.waitT = setTimeout(() => maybeGo(true), 9e4);
       maybeGo();
     }
   }
   function maybeGo(force) {
     const N = game.net;
-    if (!N || !N.isHost || game.running || game.ended || !game.player) return;
+    if (!N || !N.isHost || game.running || game.ended || !game.player || !game.hostReady) return;
     const need = N.T.list().map((L) => L.idx), ready = need.filter((i) => N.loaded.has(i)).length;
     if (ready < need.length && !force) {
       prog(1, `Esperando a que carguen los dem\xE1s (${ready}/${need.length})\u2026`);
@@ -19422,7 +21382,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     $6("scrPause").hidden = true;
     const pc = game.player, t = game.time | 0;
     $6("endT").textContent = win ? "SECTOR DESPEJADO" : game.net ? why && /conexión|anfitrión/.test(why) ? "PARTIDA INTERRUMPIDA" : "EQUIPO CA\xCDDO" : "OPERADOR CA\xCDDO";
-    $6("endS").textContent = win ? "Todos los hostiles del sector Bravo han sido neutralizados." : why ? why : "Causa: " + (pc.a.health.cause || "heridas") + ".";
+    $6("endS").textContent = win ? "Todos los hostiles del " + (game.D?.name || "Sector Bravo").toLowerCase() + " han sido neutralizados." : why ? why : "Causa: " + (pc.a.health.cause || "heridas") + ".";
     const acc2 = pc.shots ? Math.round(game.stats.hits / pc.shots * 100) : 0;
     $6("endStats").innerHTML = [["Tiempo", `${t / 60 | 0}:${String(t % 60).padStart(2, "0")}`], ["Disparos", pc.shots], ["Impactos", game.stats.hits], ["Precisi\xF3n", acc2 + " %"], ["Hostiles neutralizados", `${game.hostiles.filter((x) => !x.a.alive).length} / ${game.hostiles.length}`], ["Equipo", `${(game.mates || game.squad).filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} / ${(game.mates || game.squad).length + 1} en pie`], ["Bajas propias", pc.kills], ["Da\xF1o recibido", Math.round(pc.dmgTaken)], ["Sangre", Math.max(0, Math.round(pc.a.health.blood)) + " ml"], ["Material m\xE9dico usado", pc.a.medUsed || 0]].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("");
     $6("scrEnd").hidden = false;
@@ -19542,6 +21502,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     else if (inp.pressed("KeyB")) order = ["regroup", "\xA1Reagrupando contigo!"];
     else if (inp.pressed("KeyT")) order = ["roe", ""];
     if (!order) return;
+    H.showOrders();
     if (game.time < (game.orderCD || 0)) {
       if (game.time - (game.orderWarnT ?? -9) > 1) {
         game.orderWarnT = game.time;
@@ -19604,9 +21565,9 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     for (const k in game.squads) game.squads[k].update(dt);
     game.fsq?.update(dt);
     for (let i = game.timers.length - 1; i >= 0; i--) if (game.time >= game.timers[i].t) {
-      const T2 = game.timers[i];
+      const T3 = game.timers[i];
       game.timers.splice(i, 1);
-      T2.f();
+      T3.f();
     }
     game.ballistics.update(dt);
     game.explosives.update(dt);
@@ -19660,8 +21621,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     cam.kick = kk * Math.exp(-rt2 * 18);
     for (let b = 1; b < W.bld.length; b++) {
       const B = W.bld[b];
-      const inside = B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05);
-      B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt2 * 7);
+      const inside2 = B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05);
+      B.alpha += ((inside2 ? 0 : 1) - B.alpha) * Math.min(1, rt2 * 7);
       const c = game.roofProps[b];
       if (c) c.alpha = B.alpha;
     }

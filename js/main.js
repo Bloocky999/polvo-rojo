@@ -1,6 +1,8 @@
 // Arranque, menús, bucle de juego con paso fijo (60 Hz) e integración de todos los sistemas.
 import { World, F_WIN, F_GLASS } from './world/grid.js';
 import { buildDistrict } from './world/district.js';
+import { buildProcedural, sectorName } from './world/procgen.js';
+import { drawPlan } from './ui/mapview.js';
 import { removeProp } from './world/props.js';
 import { SM, GM, SMP } from './world/materials.js';
 import { Renderer } from './render/renderer.js';
@@ -83,7 +85,10 @@ addEventListener('wheel', (e) => { if (game.running && !inp.locked && !e.ctrlKey
 const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
 if (!ROLES[opts.role]) opts.role = 'rifle'; if (!Array.isArray(opts.squad) || opts.squad.length !== 3 || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
 function seg(id, key, cb) { const el = $(id); for (const b of el.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.v === opts[key]); b.onclick = () => { opts[key] = b.dataset.v; store.set(key, opts[key]); for (const c of el.querySelectorAll('button')) c.classList.toggle('on', c === b); cb && cb(opts[key]); }; } }
-const menu = new Menu(opts); seg('optTime', 'time', () => { menu.paint(); lobby?.roleChanged(); }); seg('optQ', 'q'); seg('optDiff', 'diff'); seg('optQ2', 'q', (v) => game.renderer?.setQuality(v));
+// mapa: generado (nueva semilla en cada partida, salvo que se pida repetir) o el sector Bravo
+opts.map = store.get('map', 'proc'); opts.seedLock = store.get('seedLock', false); opts.seed = store.get('seed', 0) >>> 0;
+if (!opts.seed || (!opts.seedLock && opts.seed === store.get('seedUsed', -1) >>> 0)) { opts.seed = (Math.random() * 1e9) >>> 0 || 1; store.set('seed', opts.seed); }
+const menu = new Menu(opts); seg('optTime', 'time', () => { menu.paint(); lobby?.roleChanged(); }); seg('optQ', 'q'); seg('optDiff', 'diff'); seg('optMap', 'map', () => { mapPreview(); lobby?.roleChanged(); }); seg('optQ2', 'q', (v) => game.renderer?.setQuality(v));
 for (const [id, k] of [['vMaster', 'master'], ['vSfx', 'sfx'], ['vAmb', 'amb']]) { const el = $(id); el.value = opts.vol[k]; el.oninput = () => { opts.vol[k] = +el.value; store.set('vol', opts.vol); game.audio?.setVolumes(opts.vol); }; }
 $('optFps').checked = opts.fps; $('optFps').onchange = () => { opts.fps = $('optFps').checked; store.set('fps', opts.fps); game.showFps = opts.fps; };
 $('resume').onclick = () => { if (game.fsWanted) enterLock(); togglePause(false); }; $('restart').onclick = leave; $('again').onclick = leave;
@@ -96,9 +101,32 @@ window.__game = game;
 game.later = (d, f) => game.timers.push({ t: game.time + d, f });
 game.noise = (x, y, r, type, src, b) => { for (const ai of game.ai) ai.hear(x, y, r, type, src, b); };
 
+// plano del mapa en el menú (se genera aparte, sin tocar la partida)
+let mapT = 0;
+function mapPreview() {
+  const box = $('optMap').closest('.mMap'), proc = opts.map !== 'bravo'; for (const b of $('optMap').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === (proc ? 'proc' : 'bravo')); box.classList.toggle('bravo', !proc); $('mSeedIn').value = opts.seed; $('mSeedLock').checked = !!opts.seedLock;
+  $('mMapBusy').hidden = false; clearTimeout(mapT);
+  mapT = setTimeout(() => {
+    try {
+      const W = new World(200, 128), D = proc ? buildProcedural(W, opts.seed) : buildDistrict(W); if (!D.name) D.name = 'Sector Bravo';
+      drawPlan($('mMapCv'), W, D);
+      const zones = proc ? [...new Set(D.zones)].map((z) => z.toLowerCase()) : ['viviendas', 'mercado', 'tiendas', 'zona industrial', 'gasolinera', 'puesto de control', 'obra', 'complejo', 'palmeral', 'wadi', 'depósito'];
+      $('mMapName').textContent = D.name; $('mMapZones').textContent = zones.length ? zones.join(', ').replace(/^./, (c) => c.toUpperCase()) + '.' : '';
+      $('mBriefMap').textContent = proc ? `Una milicia armada controla el ${D.name.toLowerCase()}, un barrio que no has pisado nunca: ${zones.join(', ')}. ${D.emplacements.length > 1 ? 'Ametralladoras en trípode defienden sus posiciones' : 'Una ametralladora en trípode defiende su posición principal'}. El plano del menú es todo lo que sabes; dónde están y cuántos son, lo descubrirás dentro.` : 'Una milicia armada controla el sector Bravo: viviendas con patio, la calle del mercado, la fila de tiendas, la zona industrial y la gasolinera. Varias PKM en trípode y una DShK de 12,7 mm defienden sus posiciones; al sur, el cauce seco del wadi separa el barrio del depósito de combustible.';
+    } catch (e) { console.error(e); $('mMapName').textContent = 'No se pudo generar el plano: ' + e.message; }
+    $('mMapBusy').hidden = true; menu.summary?.();
+  }, 60);
+}
+$('mReroll').onclick = () => { opts.seed = (Math.random() * 1e9) >>> 0 || 1; store.set('seed', opts.seed); mapPreview(); lobby?.roleChanged(); };
+$('mSeedIn').onchange = () => { const v = parseInt($('mSeedIn').value.replace(/\D/g, ''), 10); if (v > 0) { opts.seed = v >>> 0; store.set('seed', opts.seed); } mapPreview(); lobby?.roleChanged(); };
+$('mSeedLock').onchange = () => { opts.seedLock = $('mSeedLock').checked; store.set('seedLock', opts.seedLock); };
+requestAnimationFrame(() => mapPreview());
+
 // ---- multijugador: sala de espera en la pestaña «Multijugador»
 const lobby = new Lobby(opts, (cfg, T) => startNet(cfg, T), updateGo);
-menu.onRole = () => lobby.roleChanged(); $('mpName').addEventListener('change', () => lobby.nameChanged());
+menu.onRole = () => lobby.roleChanged();
+// el invitado ve el mapa que ha elegido el anfitrión
+lobby.onHost = (m) => { const mp = m.map === 'bravo' ? 'bravo' : 'proc', sd = m.seed >>> 0; if (mp !== opts.map || sd !== opts.seed) { opts.map = mp; opts.seed = sd; mapPreview(); } }; $('mpName').addEventListener('change', () => lobby.nameChanged());
 function updateGo(L) {
   const b = $('go'); document.body.classList.toggle('mpClient', L.state === 'client'); menu.setRoomOpen(L.state !== 'idle'); menu.lobbyState = L.state; menu.summary(); if (game.booting) return;
   if (L.state === 'host') { b.disabled = false; b.textContent = `Desplegar con ${L.players.length} jugador${L.players.length > 1 ? 'es' : ''}`; }
@@ -117,10 +145,12 @@ $('go').onclick = async () => {
   try { await boot(null); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); $('go').disabled = false; $('go').textContent = 'Reintentar'; game.booting = false; }
 };
 async function startNet(cfg, T) {
+  // una partida en red se arranca una sola vez (un segundo arranque dejaría la conexión en manos de una capa de red sin personajes)
+  if (game.net) { console.warn('red: arranque duplicado ignorado'); return; }
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
   game.booting = true; $('go').disabled = true; $('go').textContent = 'Preparando…'; document.body.classList.add('netGame'); lockMenu();
   $('resume').textContent = 'Volver a la partida'; $('restart').textContent = 'Abandonar la partida';
-  opts.time = cfg.time; if (cfg.diff) opts.diff = cfg.diff; if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
+  opts.time = cfg.time; if (cfg.diff) opts.diff = cfg.diff; opts.map = cfg.map === 'proc' ? 'proc' : 'bravo'; opts.seed = (cfg.seed >>> 0) || 1; if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
   game.net = new NetGame(game, T, cfg.roster, cfg.me, NET_HOOKS);
   try { await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); }
 }
@@ -141,8 +171,10 @@ async function boot(cfg) {
   // dificultad: en red manda la del anfitrión, que es quien simula la milicia
   const env = ENV[cfg ? cfg.time : opts.time]; game.diff = opts.diff; game.env = env; game.night = env.night;
   game.audio = new AudioEngine(game); const audioP = game.audio.init((p, k) => prog(0.45 + p * 0.45, 'Sintetizando sonido · ' + k));
-  prog(0.02, 'Construyendo el distrito'); await tick();
-  const W = (game.world = new World(200, 128)); const D = buildDistrict(W); game.D = D;
+  // mapa: el sector Bravo o uno generado con la semilla (en red, la del anfitrión: el mismo plano en todas las máquinas)
+  const mapK = opts.map === 'bravo' ? 'bravo' : 'proc', seed = opts.seed >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
+  prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : 'Construyendo el distrito'); await tick();
+  const W = (game.world = new World(200, 128)); const D = mapK === 'proc' ? buildProcedural(W, seed) : buildDistrict(W); D.name = D.name || 'Sector Bravo'; game.D = D;
   W.computeBlock(); W.computeDust(fbm); W.pack(); W.buildNav(); W.airVersion = 1;
   prog(0.12, 'Inicializando WebGL'); await tick();
   const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env);
@@ -232,15 +264,16 @@ async function boot(cfg) {
   if (!client) game.events.on('impact', (x, y, m, b) => propHit(x, y, b));
   if (N) N.attach();
   R.cam.x = pa.x - 6; R.cam.y = pa.y; R.cam.zoom = 1; game.zoomT = 1;
-  $('objK').textContent = 'SECTOR BRAVO · ' + env.label;
+  $('objK').textContent = D.name + ' · ' + env.label;
   prog(1, 'Listo'); await tick();
   if (!N) { startRunning(); return; }
   // en red: todos empiezan a la vez cuando han terminado de cargar
   if (client) { prog(1, 'Esperando al anfitrión…'); N.toHost({ t: 'loaded' }); }
-  else { game.waitT = setTimeout(() => maybeGo(true), 90000); maybeGo(); }
+  else { game.hostReady = true; game.waitT = setTimeout(() => maybeGo(true), 90000); maybeGo(); }
 }
 function maybeGo(force) {
-  const N = game.net; if (!N || !N.isHost || game.running || game.ended || !game.player) return;
+  // el anfitrión solo arranca cuando él mismo ha terminado de cargar (red enganchada, sonido, emisores)
+  const N = game.net; if (!N || !N.isHost || game.running || game.ended || !game.player || !game.hostReady) return;
   const need = N.T.list().map((L) => L.idx), ready = need.filter((i) => N.loaded.has(i)).length;
   if (ready < need.length && !force) { prog(1, `Esperando a que carguen los demás (${ready}/${need.length})…`); return; }
   clearTimeout(game.waitT); N.T.broadcast({ t: 'go' }); startRunning();
@@ -364,7 +397,7 @@ function endGame(win, why) {
   if (game.ended) return; game.ended = true; game.running = false; game.hud.show(false); closeUI(); $('scrPause').hidden = true;
   const pc = game.player, t = game.time | 0;
   $('endT').textContent = win ? 'SECTOR DESPEJADO' : game.net ? (why && /conexión|anfitrión/.test(why) ? 'PARTIDA INTERRUMPIDA' : 'EQUIPO CAÍDO') : 'OPERADOR CAÍDO';
-  $('endS').textContent = win ? 'Todos los hostiles del sector Bravo han sido neutralizados.' : why ? why : 'Causa: ' + (pc.a.health.cause || 'heridas') + '.';
+  $('endS').textContent = win ? 'Todos los hostiles del ' + (game.D?.name || 'Sector Bravo').toLowerCase() + ' han sido neutralizados.' : why ? why : 'Causa: ' + (pc.a.health.cause || 'heridas') + '.';
   const acc = pc.shots ? Math.round((game.stats.hits / pc.shots) * 100) : 0;
   $('endStats').innerHTML = [['Tiempo', `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`], ['Disparos', pc.shots], ['Impactos', game.stats.hits], ['Precisión', acc + ' %'], ['Hostiles neutralizados', `${game.hostiles.filter((x) => !x.a.alive).length} / ${game.hostiles.length}`], ['Equipo', `${(game.mates || game.squad).filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} / ${(game.mates || game.squad).length + 1} en pie`], ['Bajas propias', pc.kills], ['Daño recibido', Math.round(pc.dmgTaken)], ['Sangre', Math.max(0, Math.round(pc.a.health.blood)) + ' ml'], ['Material médico usado', pc.a.medUsed || 0]].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   $('scrEnd').hidden = false; document.body.classList.remove('playing');
@@ -428,6 +461,7 @@ function squadOrders() {
   else if (inp.pressed('KeyB')) order = ['regroup', '¡Reagrupando contigo!'];
   else if (inp.pressed('KeyT')) order = ['roe', ''];
   if (!order) return;
+  H.showOrders();
   // sin ráfagas de órdenes: una cada 1,5 s (el equipo necesita oír y acusar la anterior)
   if (game.time < (game.orderCD || 0)) { if (game.time - (game.orderWarnT ?? -9) > 1) { game.orderWarnT = game.time; H.toast('Espera a que el equipo acuse la orden anterior'); } return; }
   game.orderCD = game.time + 1.5;

@@ -1,3 +1,4 @@
+import { sectorName } from '../world/procgen.js';
 // Menú principal: ilustración pintada por código (el barrio al atardecer o de noche), pestañas de
 // operación, rol (con el equipo completo en sus rejillas), equipo, ajustes y controles.
 import { ROLES, ROLE_ORDER, squadRoles, buildLoadout, iw, ih } from '../sim/items.js';
@@ -115,7 +116,7 @@ export class Menu {
   paintTimes() { document.querySelectorAll('#optTime canvas').forEach((c) => { c.style.width = '100%'; paintHero(c, c.dataset.night === '1'); }); }
   summary() {
     const R = ROLES[this.o.role], t = this.o.time === 'night' ? 'de noche' : 'al atardecer';
-    const ls = this.lobbyState; $('mSum').textContent = this.mode === 'coop' ? `Vas de ${R.name.toLowerCase()}.` + (ls === 'host' ? ' Como anfitrión, eliges la hora y el equipo IA.' : ls === 'client' ? ' La hora y el equipo IA los elige el anfitrión.' : '') : `Vas de ${R.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES[i]).join(', ').replace(/, ([^,]*)$/, ' y $1')}, ${t}.`;
+    const ls = this.lobbyState; $('mSum').textContent = this.mode === 'coop' ? `Vas de ${R.name.toLowerCase()}.` + (ls === 'host' ? ' Como anfitrión, eliges el mapa, la hora y el equipo IA.' : ls === 'client' ? ' El mapa, la hora y el equipo IA los elige el anfitrión.' : '') : `Vas de ${R.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES[i]).join(', ').replace(/, ([^,]*)$/, ' y $1')}, ${t}, en el ${this.o.map === 'bravo' ? 'sector Bravo' : sectorName(this.o.seed).toLowerCase()}.`;
   }
   roles() {
     const host = $('mRoles'); host.innerHTML = '';
