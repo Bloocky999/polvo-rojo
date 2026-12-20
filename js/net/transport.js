@@ -4,6 +4,7 @@
 // Por cada pareja anfitrión-invitado hay dos canales:
 //   · «r»: fiable y ordenado, mensajes JSON (eventos: disparos, puertas, daño, voces…)
 //   · «u»: sin orden y en binario (instantáneas de posición, 20 por segundo)
+import { Mqtt, brokerList, frameJSON, frameBin, unframe } from './relay.js';
 export const PROTO = 'uc-v1';
 const ID_PREFIX = 'urbancombat-' + PROTO + '-';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -53,6 +54,8 @@ const ERR = {
   'socket-error': 'Se cortó la conexión con el servidor de emparejamiento.',
   'socket-closed': 'Se cortó la conexión con el servidor de emparejamiento.',
   'browser-incompatible': 'Aquí no se permiten conexiones entre jugadores (WebRTC bloqueado; pasa dentro del artifact de Claude). Usa la APK o la versión para PC.',
+  'relay-none': 'No se encontró ninguna partida con ese código (ni directa ni por los servidores de retransmisión). Comprueba el código y que el anfitrión tenga la sala abierta.',
+  'relay-down': 'No se pudo contactar con ningún servidor: comprueba la conexión a internet.',
   webrtc: 'Se encontró la partida, pero los dos navegadores no lograron conectarse entre sí: alguna de las dos redes no deja conexiones directas y no se alcanzó ningún servidor de retransmisión (TURN). Pulsad los dos «Probar mi conexión».',
 };
 export const errText = (e) => ERR[e && e.type] || (e && e.message) || String(e);
@@ -62,10 +65,20 @@ function webrtcOK() { try { if (!window.RTCPeerConnection) return false; const p
 // un jugador remoto: sus dos canales y su estado de conexión
 class Link {
   constructor(t, peerId) { this.t = t; this.peerId = peerId; this.r = null; this.u = null; this.idx = -1; this.lastRx = performance.now(); this.rtt = 0; this.closed = false; }
+  isOpen() { return !!(this.r && this.r.open); }
   send(m) { if (this.r && this.r.open) { try { this.r.send(m); } catch (e) { console.warn('envío fallido', e); } } }
   sendBin(b) { const c = this.u && this.u.open ? this.u : null; if (!c) return; try { c.send(b); } catch (e) { /* canal lleno o cerrado: la siguiente instantánea lo corrige */ } }
 }
 
+// jugador conectado por un servidor de retransmisión MQTT
+class RLink {
+  constructor(t, conn, base, cid, out) { this.t = t; this.conn = conn; this.base = base; this.cid = cid; this.peerId = 'r:' + cid; this.out = out; this.idx = -1; this.lastRx = performance.now(); this.rtt = 0; this.closed = false; this.relay = true; this.via = conn.b.name; }
+  isOpen() { return this.conn.open; }
+  send(m) { this.conn.publish(this.out, frameJSON(m)); }
+  sendBin(b) { this.conn.publish(this.out, frameBin(b)); }
+}
+const topicBase = (code) => 'polvorojo/v1/' + code + '/';
+const rid = () => Math.random().toString(36).slice(2, 10);
 export class Transport {
   constructor() { this.peer = null; this.links = new Map(); this.isHost = false; this.code = ''; this.on = {}; this.hb = null; }
   emit(k, ...a) { const f = this.on[k]; if (f) try { f(...a); } catch (e) { console.error('red/' + k, e); } }
@@ -81,10 +94,29 @@ export class Transport {
   }
   // ---- anfitrión
   async host() {
-    for (let k = 0; k < 4; k++) { const code = newCode(); try { await this.open(ID_PREFIX + code); this.code = code; break; } catch (e) { this.destroy(); if (e.type !== 'unavailable-id' || k === 3) throw e; } }
+    let rtcErr = null;
+    for (let k = 0; k < 4; k++) { const code = newCode(); try { await this.open(ID_PREFIX + code); this.code = code; break; } catch (e) { this.destroy(); this.closing = false; if (e.type !== 'unavailable-id' || k === 3) { rtcErr = e; break; } } }
+    if (!this.code) this.code = newCode(); // sin WebRTC: la sala vive solo en los servidores de retransmisión
     this.isHost = true;
-    this.peer.on('connection', (c) => this.accept(c));
+    if (this.peer) this.peer.on('connection', (c) => this.accept(c));
+    const n = await this.hostRelay();
+    if (!this.peer && !n) throw rtcErr || { type: 'relay-down' };
     this.startHeartbeat(); return this.code;
+  }
+  // el anfitrión escucha en todos los servidores a la vez: cada invitado entra por el primero que le funcione
+  async hostRelay() {
+    const base = topicBase(this.code); this.mq = [];
+    await Promise.allSettled(brokerList().map(async (b) => {
+      const c = await new Mqtt(b).connect(); this.mq.push(c);
+      c.subscribe(base + 'h/+');
+      c.onclose = () => { for (const L of [...this.links.values()]) if (L.conn === c) this.drop(L, 'servidor caído'); };
+      c.onmsg = (topic, p) => { const cid = topic.slice((base + 'h/').length), f = unframe(p); if (!f || !cid) return;
+        let L = this.links.get('r:' + cid);
+        if (f.json && f.json.t === '_hi') { if (!L && this.started) return; if (!L) { L = new RLink(this, c, base, cid, base + 'c/' + cid); this.links.set(L.peerId, L); } L.send({ t: '_ok' }); if (!L.announced) { L.announced = true; this.emit('link', L); } return; }
+        if (!L) return; if (f.json && f.json.t === '_bye') { this.drop(L, 'se ha ido'); return; }
+        if (f.bin) { L.lastRx = performance.now(); this.emit('bin', L, f.bin); } else this.rx(L, f.json); };
+    }));
+    return this.mq.length;
   }
   accept(c) {
     let L = this.links.get(c.peer); if (!L) { L = new Link(this, c.peer); this.links.set(c.peer, L); }
@@ -95,14 +127,41 @@ export class Transport {
     c.on('error', (e) => console.warn('canal', ch, e));
   }
   // ---- invitado
-  async join(code) {
-    code = cleanCode(code); await this.open(null); this.code = code;
+  async join(code, onStatus) {
+    code = cleanCode(code); this.code = code;
+    const force = new URLSearchParams(location.search).has('forcerelay');
+    if (!force) { try { onStatus && onStatus('Conectando directamente…'); return await this.joinRTC(code); } catch (e) { console.warn('WebRTC no disponible, se usa retransmisión:', e && (e.type || e.message)); try { this.peer?.destroy(); } catch (x) {} this.peer = null; this.links.clear(); } }
+    onStatus && onStatus('Sin conexión directa: probando por servidor de retransmisión…');
+    return await this.joinRelay(code);
+  }
+  async joinRelay(code) {
+    const base = topicBase(code), cid = rid();
+    for (const b of brokerList()) {
+      let c; try { c = await new Mqtt(b).connect(); } catch (e) { continue; }
+      const L = new RLink(this, c, base, cid, base + 'h/' + cid); L.idx = 0;
+      const ok = await new Promise((res) => {
+        const to = setTimeout(() => res(false), 5000);
+        c.onmsg = (topic, p) => { const f = unframe(p); if (!f) return;
+          if (f.json && f.json.t === '_ok') { clearTimeout(to); res(true); return; }
+          if (!this.links.has(L.peerId)) return;
+          if (f.json && f.json.t === '_bye') { this.drop(L, 'el anfitrión se ha ido'); return; }
+          if (f.bin) { L.lastRx = performance.now(); this.emit('bin', L, f.bin); } else this.rx(L, f.json); };
+        c.subscribe(base + 'c/' + cid); c.subscribe(base + 'all');
+        setTimeout(() => L.send({ t: '_hi' }), 150);
+      });
+      if (!ok) { c.close(); continue; }
+      this.mq = [c]; c.onclose = () => this.drop(L, 'servidor caído'); this.links.set(L.peerId, L); this.startHeartbeat(); return L;
+    }
+    throw { type: 'relay-none' };
+  }
+  async joinRTC(code) {
+    await this.open(null);
     const target = ID_PREFIX + code, L = new Link(this, target); L.idx = 0; this.links.set(target, L);
     const r = this.peer.connect(target, { label: 'r', reliable: true, serialization: 'json' });
     const u = this.peer.connect(target, { label: 'u', reliable: false, serialization: 'raw' });
     u.on('open', () => { L.u = u; }); u.on('data', (d) => this.rx(L, d));
     await new Promise((res, rej) => {
-      const to = setTimeout(() => rej({ type: 'webrtc' }), 30000);
+      const to = setTimeout(() => rej({ type: 'webrtc' }), 10000);
       this.peer.once('error', (e) => { clearTimeout(to); rej(e); });
       r.on('open', () => { clearTimeout(to); L.r = r; this.watch(L, r); res(); });
       r.on('data', (d) => this.rx(L, d)); r.on('close', () => this.drop(L, 'cerrado'));
@@ -122,9 +181,10 @@ export class Transport {
   // (si este mismo hilo ha estado ocupado, p. ej. cargando el mapa, los mensajes recibidos aún no se han procesado: no cuenta)
   startHeartbeat() { clearInterval(this.hb); let last = performance.now(); this.hb = setInterval(() => { const now = performance.now(), stalled = now - last > 2500; last = now;
     for (const L of [...this.links.values()]) { if (L.closed) continue; if (stalled) L.lastRx = now; L.send({ t: '_ping', s: now }); if (now - L.lastRx > 15000) this.drop(L, 'sin respuesta'); } }, 1000); }
-  drop(L, why) { if (L.closed) return; L.closed = true; this.links.delete(L.peerId); try { L.r?.close(); L.u?.close(); } catch (e) {} this.emit('drop', L, why); }
-  list() { return [...this.links.values()].filter((L) => !L.closed && L.r && L.r.open); }
+  drop(L, why) { if (L.closed) return; L.closed = true; this.links.delete(L.peerId); try { if (L.relay) { L.send({ t: '_bye' }); if (!this.isHost) L.conn.close(); } else { L.r?.close(); L.u?.close(); } } catch (e) {} this.emit('drop', L, why); }
+  list() { return [...this.links.values()].filter((L) => !L.closed && L.isOpen()); }
   broadcast(m, except) { for (const L of this.list()) if (L !== except) L.send(m); }
-  broadcastBin(b, except) { for (const L of this.list()) if (L !== except) L.sendBin(b); }
-  destroy() { this.closing = true; clearInterval(this.hb); for (const L of this.links.values()) { L.closed = true; try { L.r?.close(); L.u?.close(); } catch (e) {} } this.links.clear(); try { this.peer?.destroy(); } catch (e) {} this.peer = null; this.closing = false; }
+  // por retransmisión, una sola publicación por servidor llega a todos sus invitados
+  broadcastBin(b, except) { const sent = new Set(); for (const L of this.list()) { if (L === except) continue; if (L.relay && !except) { if (!sent.has(L.conn)) { sent.add(L.conn); L.conn.publish(L.base + 'all', frameBin(b)); } } else L.sendBin(b); } }
+  destroy() { this.closing = true; clearInterval(this.hb); for (const L of this.links.values()) { L.closed = true; try { if (L.relay) L.send({ t: '_bye' }); else { L.r?.close(); L.u?.close(); } } catch (e) {} } this.links.clear(); for (const c of this.mq || []) try { c.close(); } catch (e) {} this.mq = []; try { this.peer?.destroy(); } catch (e) {} this.peer = null; this.closing = false; }
 }

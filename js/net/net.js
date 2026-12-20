@@ -102,7 +102,7 @@ export class NetGame {
       if (this.hpT <= 0) { this.hpT = 0.5; for (const a of [g.player.a, ...g.squad.map((m) => m.a)]) if (a.alive) this.T.broadcast({ t: 'hp', id: a.id, h: packHealth(a), am: ammoStr(a) }); }
     } else {
       const me = g.player.a;
-      if (this.sendT <= 0) { this.sendT = 1 / 30; const emps = me.mount ? [[g.emplacements.indexOf(me.mount), me.mount.aim]] : []; const L = this.T.list()[0]; if (L) L.sendBin(encode(g.time, me.alive ? [stateOf(me)] : [], emps)); }
+      if (this.sendT <= 0) { this.sendT = this.T.list()[0]?.relay ? 0.05 : 1 / 30; const emps = me.mount ? [[g.emplacements.indexOf(me.mount), me.mount.aim]] : []; const L = this.T.list()[0]; if (L) L.sendBin(encode(g.time, me.alive ? [stateOf(me)] : [], emps)); }
       if (this.hpT <= 0) { this.hpT = 0.5; if (me.alive) this.toHost({ t: 'hp', id: me.id, h: packHealth(me), am: ammoStr(me) }); }
     }
   }

@@ -27,8 +27,9 @@ export class Lobby {
       if (!r.ok) out.textContent = 'Este navegador o esta página no permiten conexiones entre jugadores.';
       else out.textContent = [
         r.srflx ? 'Conexión directa por internet: posible (tu router deja ver tu dirección pública).' : 'Conexión directa por internet: no (tu red oculta tu dirección; pasa en datos móviles o routers con CGNAT).',
-        r.relay ? 'Servidor de retransmisión (TURN): alcanzado. Debería conectar aunque la otra red sea restrictiva.' : 'Servidor de retransmisión (TURN): no alcanzado. Si a la otra persona tampoco le sale la conexión directa, no podréis conectar.',
-      ].join(' ');
+        r.relay ? 'Retransmisión WebRTC (TURN): alcanzada.' : 'Retransmisión WebRTC (TURN): no alcanzada.',
+        r.srflx || r.relay ? '' : 'Aun así podéis jugar: si la conexión directa falla, el juego pasa por un servidor de retransmisión web, con algo más de retardo.',
+      ].filter(Boolean).join(' ');
     } catch (e) { out.textContent = 'No se pudo hacer la prueba: ' + (e.message || e); }
     b.disabled = false;
   }
@@ -67,9 +68,9 @@ export class Lobby {
     if (this.active) return; const code = cleanCode($('mpCode').value); if (code.length !== 5) { this.msg('El código tiene 5 letras.', true); return; }
     this.busy(true); this.msg('Conectando con ' + code + '…');
     try {
-      const T = (this.T = new Transport()); const L = await T.join(code); this.state = 'client';
+      const T = (this.T = new Transport()); const L = await T.join(code, (s) => this.msg(s)); this.state = 'client';
       T.on.msg = (L2, m) => this.clientMsg(m); T.on.drop = () => { if (this.state === 'client') { this.reset(); this.msg('Se cerró la conexión con el anfitrión.', true); } };
-      L.send({ t: 'hello', p: PROTO, name: this.name, role: this.opts.role }); this.msg('Conectado. Esperando al anfitrión…');
+      L.send({ t: 'hello', p: PROTO, name: this.name, role: this.opts.role }); this.msg(L.relay ? `Conectado por el servidor de retransmisión ${L.via} (algo más de retardo). Esperando al anfitrión…` : 'Conectado directamente. Esperando al anfitrión…');
     } catch (e) { console.warn(e); this.reset(); this.msg('No se pudo unir: ' + errText(e), true); }
     this.busy(false); this.render();
   }
@@ -97,7 +98,7 @@ export class Lobby {
     if (on) {
       $('mpCodeShow').textContent = this.T?.code || ''; $('mpCopy').hidden = this.state !== 'host';
       const L = this.T ? this.T.list() : [];
-      $('mpList').innerHTML = this.players.map((p) => { const lk = this.state === 'host' && p.L ? L.find((q) => q === p.L) : null, ping = lk && lk.rtt ? Math.round(lk.rtt) + ' ms' : p.idx === 0 ? 'anfitrión' : '';
+      $('mpList').innerHTML = this.players.map((p) => { const lk = this.state === 'host' && p.L ? L.find((q) => q === p.L) : null, ping = lk && lk.rtt ? Math.round(lk.rtt) + ' ms' + (lk.relay ? ' · servidor' : ' · directo') : p.idx === 0 ? 'anfitrión' : '';
         return `<div class="mpRow${p.idx === this.me ? ' me' : ''}"><b>${esc(p.name)}</b><span>${esc(ROLES[p.role]?.name || p.role)}</span><small>${ping}</small></div>`; }).join('') + (this.players.length < MAX ? `<div class="mpRow empty"><span>${MAX - this.players.length} hueco${MAX - this.players.length > 1 ? 's' : ''} para la IA de Halcón</span></div>` : '');
     }
     this.onChange(this);
