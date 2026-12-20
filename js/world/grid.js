@@ -135,6 +135,8 @@ export class World {
       if (this.opaqueSeg(i, az + (bz - az) * t0, az + (bz - az) * t1)) { ok = false; return true; }
       return false;
     });
+    // hojas de puerta abiertas (las pone el juego): tapan la vista igual que una pared fina
+    if (ok && this.leafBlock && this.leafBlock(ax, ay, az, bx, by, bz)) ok = false;
     return ok;
   }
   // Número de obstáculos acústicos entre dos puntos y transmisión resultante (a altura de oído)

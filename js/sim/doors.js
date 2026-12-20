@@ -22,6 +22,19 @@ export class Doors {
       d._phys = d.ang > 0.25;
     }
   }
+  // hojas abiertas (o entreabiertas) como paneles: cubren de balas y de la vista. Se recalculan cada fotograma
+  leaves() { if (this._lf === this.g.time) return this._L; this._lf = this.g.time; const L = (this._L = []);
+    for (const d of this.list) { if (d.kind === 'shutter' || !d._phys) continue; const r = d.base + d.swing * d.ang * (d.kind === 'gate' ? 1.65 : 1.6), hx = d.hinge[0], hy = d.hinge[1], ex = hx + Math.cos(r) * d.w, ey = hy + Math.sin(r) * d.w;
+      L.push({ d, hx, hy, ex, ey, x0: Math.min(hx, ex), x1: Math.max(hx, ex), y0: Math.min(hy, ey), y1: Math.max(hy, ey), h: d.kind === 'gate' ? 2.2 : 2.05 }); } return L; }
+  // primer panel que corta el tramo a-b (por debajo de su altura); null si ninguno
+  leafHit(ax, ay, az, bx, by, bz, skip) {
+    let best = null; const rx = bx - ax, ry = by - ay, mx0 = Math.min(ax, bx), mx1 = Math.max(ax, bx), my0 = Math.min(ay, by), my1 = Math.max(ay, by);
+    for (const l of this.leaves()) { if (l.x1 < mx0 || l.x0 > mx1 || l.y1 < my0 || l.y0 > my1 || (skip && skip.has(l.d.id))) continue;
+      const sx = l.ex - l.hx, sy = l.ey - l.hy, den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) continue;
+      const qx = l.hx - ax, qy = l.hy - ay, t = (qx * sy - qy * sx) / den, u = (qx * ry - qy * rx) / den; if (t < 0 || t > 1 || u < 0 || u > 1 || (best && t >= best.t)) continue;
+      const z = az + (bz - az) * t; if (z <= 0 || z > l.h) continue; const n = Math.hypot(sx, sy); let nx = -sy / n, ny = sx / n; if (nx * rx + ny * ry > 0) { nx = -nx; ny = -ny; }
+      best = { t, x: ax + rx * t, y: ay + ry * t, z, m: l.d.mat, id: l.d.id, nx, ny }; }
+    return best; }
   nearest(x, y, maxD = 1.6, facing) {
     let best = null, bd = maxD;
     for (const d of this.list) { const dd = Math.hypot(d.cx - x, d.cy - y) - d.w * 0.3; if (dd < bd) { bd = dd; best = d; } }
@@ -40,7 +53,8 @@ export class Doors {
     const open = !d.open; let sw = d.swing;
     if (open && d.kind !== 'shutter' && by) { // abrir hacia el lado contrario a quien empuja
       const nx = d.o === 'h' ? 0 : 1, ny = d.o === 'h' ? 1 : 0, side = (by.x - d.cx) * nx + (by.y - d.cy) * ny;
-      sw = side > 0 ? -1 : 1;
+      // la hoja horizontal gira hacia +y con giro positivo; la vertical (bisagra arriba) hacia -x
+      sw = d.o === 'h' ? (side > 0 ? -1 : 1) : (side > 0 ? 1 : -1);
     }
     if (by && by.startAct && !by.busy) by.startAct(kick ? 'kick' : 'door', kick ? 0.5 : 0.45);
     this.setState(d, open, sw, kick, by);

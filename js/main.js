@@ -183,7 +183,7 @@ async function boot(cfg) {
   const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env);
   prog(0.18, 'Pintando objetos y vehículos'); await tick();
   game.fx = new FX(game); createProps(D.props); await tick();
-  game.doors = new Doors(game, D.doors); W.computeBlock(); W.pack(); W.buildNav();
+  game.doors = new Doors(game, D.doors); W.leafBlock = (ax, ay, az, bx, by, bz) => !!game.doors.leafHit(ax, ay, az, bx, by, bz, null); W.computeBlock(); W.pack(); W.buildNav();
   stampMarks(D.marks);
   prog(0.32, 'Horneando luz solar y sombras'); await tick();
   R.bakeAll(); W.bakeDirty.length = 0; W.dirty = null;

@@ -48,8 +48,10 @@ export class Ballistics {
         const z = az + (bz - az) * t; if (z < a.height * 0.6 || z > a.height) continue;
         hitA = a; hitT = t; hitZ = z;
       }
+      // hoja de puerta abierta delante: es un panel fino de madera o chapa
+      let dHit = g.doors ? g.doors.leafHit(ax, ay, az, bx, by, bz, b.doorIds) : null; if (dHit && hitA && dHit.t >= hitT) dHit = null;
       // 2) celdas atravesadas
-      let stopT = hitA ? hitT : 1, ended = false, rico = null, enterPt = null;
+      let stopT = Math.min(hitA ? hitT : 1, dHit ? dHit.t : 1), ended = false, rico = null, enterPt = null;
       let lastI = W.idx(ax, ay);
       W.trace(ax, ay, bx, by, (ci, t0, t1) => {
         if (t0 > stopT) return true;
@@ -81,6 +83,8 @@ export class Ballistics {
       if (!b.w.frag) this.crack(b, ax, ay, az, nx, ny, nz);
       b.dist += len * tEnd; b.x = nx; b.y = ny; b.z = nz; rem -= len * tEnd;
       if (rico) { this.ricochet(b, rico); continue; }
+      if (dHit && !ended && tEnd >= dHit.t - 1e-6) { (b.doorIds || (b.doorIds = new Set())).add(dHit.id); this.hitSurface(b, dHit.x, dHit.y, dHit.z, dHit.m, dHit.nx, dHit.ny);
+        b.E -= SMP[dHit.m].res * 0.12 * (b.w.pen || 1); if (b.E <= 0) return false; continue; }
       if (hitA && !ended && tEnd >= hitT - 1e-6) { if (!this.hitActor(b, hitA, hitZ)) return false; continue; }
       if (ended) return false;
     }
