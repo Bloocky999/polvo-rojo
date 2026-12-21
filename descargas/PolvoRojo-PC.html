@@ -9493,12 +9493,13 @@ void main(){
       fx.clear();
       this.gun.scale.set(1, 1);
       this.upperTwist = 0;
-      let gx = 2 - this.ads * 1 - this.sprint * 5, gy = 5 - this.ads * 3.5, gr = -this.sprint * 0.18, rec = a.recoil || 0;
+      let gx = 2 - this.ads * 1 + this.sprint * 1, gy = 5 - this.ads * 3.5 + this.sprint * 6, gr = -this.sprint * 0.85, rec = a.recoil || 0;
       if (G2.pistol) {
         gx = 0;
         gy = 0;
-        gr = -this.sprint * 0.15;
+        gr = -this.sprint * 0.6;
       }
+      this.gun.scale.x = 1 - this.sprint * 0.2;
       const lw = this.lowT;
       gr += lw * 0.62;
       gx -= lw * 3;

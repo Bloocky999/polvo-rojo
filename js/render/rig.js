@@ -226,8 +226,10 @@ export class Rig {
     }
     const fx = this.fxG; fx.clear(); this.gun.scale.set(1, 1); this.upperTwist = 0;
     // arma
-    let gx = 2 - this.ads * 1 - this.sprint * 5, gy = 5 - this.ads * 3.5, gr = -this.sprint * 0.18, rec = a.recoil || 0;
-    if (G.pistol) { gx = 0; gy = 0; gr = -this.sprint * 0.15; }
+    let gx = 2 - this.ads * 1 + this.sprint * 1, gy = 5 - this.ads * 3.5 + this.sprint * 6, gr = -this.sprint * 0.85, rec = a.recoil || 0;
+    if (G.pistol) { gx = 0; gy = 0; gr = -this.sprint * 0.6; }
+    // corriendo, el arma va pegada al pecho, cruzada y con el cañón algo caído (en planta se ve más corta)
+    this.gun.scale.x = 1 - this.sprint * 0.2;
     // en bajo (patrulla, charla): cañón hacia abajo y cruzado
     const lw = this.lowT; gr += lw * 0.62; gx -= lw * 3; gy += lw * 4;
     if (a.blind) { gx += 9; gy -= 2; gr += (Math.random() - 0.5) * 0.2; }
