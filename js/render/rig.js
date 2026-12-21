@@ -163,12 +163,12 @@ export class Rig {
     this.k = kit; this.gunId = gunId;
     this.root = new PX.Container(); this.root.scale.set(0.01);
     this.shadow = new PX.Sprite(getShadowTex()); this.shadow.anchor.set(0.5); this.shadow.scale.set(0.95, 0.75);
-    this.legs = new PX.Graphics(); this.upper = new PX.Container(); this.torso = new PX.Graphics(); this.arms = new PX.Graphics();
+    this.legs = new PX.Graphics(); this.waist = new PX.Graphics(); this.upper = new PX.Container(); this.torso = new PX.Graphics(); this.arms = new PX.Graphics();
     this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.gun.addChild(this.gunG); this.head = new PX.Graphics();
     this.magHand = new PX.Graphics(); this.magHand.beginFill(0x161616).drawRoundedRect(-3, -1.6, 7, 3.2, 1).endFill(); this.magHand.visible = false;
     this.fxG = new PX.Graphics();
     this.upper.addChild(this.torso, this.gun, this.arms, this.magHand, this.head, this.fxG);
-    this.root.addChild(this.legs, this.upper);
+    this.root.addChild(this.legs, this.waist, this.upper);
     drawTorso(this.torso, kit, gunId); drawHead(this.head, kit); drawGun(this.gunG, gunId);
     this.legAng = 0; this.ph = 0; this.flinch = 0; this.deadT = -1; this.ads = 0; this.sprint = 0; this.crouch = 0;
   }
@@ -194,6 +194,17 @@ export class Rig {
     this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * 0.55 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
     this.upper.scale.set(1 - this.crouch * 0.07);
     this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0);
+    // inclinado: la pelvis y los pies siguen en su sitio, el tronco se dobla por la cintura y la cabeza es lo que más se va
+    const lnx = (a.leanX || 0) * 100, lny = (a.leanY || 0) * 100, ln = Math.hypot(lnx, lny), wg = this.waist; wg.clear(); let hlx = 0, hly = 0;
+    if (ln > 1) {
+      const ca = Math.cos(a.aim), sa = Math.sin(a.aim), fw = lnx * ca + lny * sa, sd = -lnx * sa + lny * ca, K = 1 / 42;
+      const ux = this.upper.x + lnx * 0.78, uy = this.upper.y + lny * 0.78; this.upper.position.set(ux, uy);
+      this.upper.scale.set((1 - this.crouch * 0.07) * (1 - 0.1 * Math.min(1, Math.abs(fw) * K)), (1 - this.crouch * 0.07) * (1 - 0.18 * Math.min(1, Math.abs(sd) * K)));
+      hlx = fw * 0.22; hly = sd * 0.22;
+      // costado y riñones a la vista entre la pelvis y el pecho
+      const n = 7, rot = a.aim; for (let i = 0; i <= n; i++) { const t = i / n, cx = ux * t, cy = uy * t, rx = 11.5 + t * 1.5, ry = 16 + t * 5; const pts = []; for (let q = 0; q < 18; q++) { const o = q / 18 * 6.2832, ex = Math.cos(o) * rx, ey = Math.sin(o) * ry, c = Math.cos(rot), s = Math.sin(rot); pts.push(cx + ex * c - ey * s, cy + ex * s + ey * c); }
+        wg.beginFill(shade(k.uni, 0.62 + t * 0.26)).drawPolygon(pts).endFill(); if (i === 1) wg.lineStyle(1.6, shade(k.pants, 0.6)).drawPolygon(pts).lineStyle(0); }
+    }
     const fx = this.fxG; fx.clear(); this.gun.scale.set(1, 1); this.upperTwist = 0;
     // arma
     let gx = 2 - this.ads * 1, gy = 5 - this.ads * 3.5, gr = -this.sprint * 1.05, rec = a.recoil || 0;
@@ -267,7 +278,7 @@ export class Rig {
     let hr = T(grip), hl = T(sup);
     if (act && (act.type === 'bandage' || act.type === 'aid')) { hr = freeR; hl = freeL; }
     else { if (freeL) hl = freeL; if (freeR) hr = freeR; }
-    this.head.position.set(head[0], head[1]); this.head.rotation = headRot;
+    this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot;
     this.drawArms([4, 18], hr, 1, [4, -18], hl, -1);
   }
   drawArms(sR, hR, sideR, sL, hL, sideL) {
@@ -292,6 +303,7 @@ export class Rig {
     this.legs.visible = false; this.upper.visible = false; this.root.scale.set(0.01);
   }
   updateDead(a) {
+    this.waist.clear();
     this.deadT += a.dt; const R = this.rag; if (!R) return;
     if (!R.asleep) {
       R.update(a.dt, (ev) => this.onRagEvent && this.onRagEvent(ev, R));

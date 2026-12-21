@@ -5,6 +5,8 @@
 import { SMP, GROUND_HIT, SM } from '../world/materials.js';
 import { clamp, rnd } from '../core/util.js';
 
+// cuerpo inclinado: [fracción del desplazamiento, radio, altura desde, altura hasta (fracción de la estatura)]
+const LEAN_PARTS = [[0.7, 0.24, 0.5, 0.88], [1, 0.15, 0.84, 1]];
 export class Ballistics {
   // vis: en un invitado las balas son solo visuales (no hieren ni rompen nada; eso lo decide el anfitrión)
   constructor(game) { this.g = game; this.list = []; this.vis = false; }
@@ -27,26 +29,30 @@ export class Ballistics {
       if (!this.vis) for (const a of g.actors) {
         if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id))) continue;
         // un herido tumbado ocupa casi lo que mide una persona, no solo el ancho del tronco
-        const rr = a.downed ? 0.55 : a.r;
+        // inclinado, aquí solo quedan piernas y caderas: el tronco y la cabeza se comprueban aparte, donde están de verdad
+        const rr = a.downed ? 0.55 : a.r, top = Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) > 0.1 ? a.height * 0.55 : a.height;
         const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
         const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
         // a quemarropa la bala nace ya dentro del cuerpo del otro (la boca del arma queda más allá): eso es un impacto
         let t = (-B - Math.sqrt(disc)) / (2 * A); const inside = Cc <= 0; if (inside) t = 0; if (t < 0 || t > 1 || t >= hitT) continue;
-        let z = az + (bz - az) * t; if (inside && b.dist < 2) z = clamp(z, 0.3, a.height * 0.72);
+        let z = az + (bz - az) * t; if (inside && b.dist < 2) z = clamp(z, 0.3, top * 0.72);
         // bala que baja con mucha inclinación (de cerca, o sobre alguien agachado o caído): por el lateral pasa por
         // encima, pero entra por arriba del cuerpo antes de salir por el otro lado
-        if (z > a.height && bz < az) { const tc = (a.height - 0.01 - az) / (bz - az), t2 = (-B + Math.sqrt(disc)) / (2 * A); if (tc >= t && tc <= Math.min(1, t2) && tc < hitT) { t = tc; z = a.height - 0.01; } }
-        if (z < 0 || z > a.height) continue;
+        if (z > top && bz < az) { const tc = (top - 0.01 - az) / (bz - az), t2 = (-B + Math.sqrt(disc)) / (2 * A); if (tc >= t && tc <= Math.min(1, t2) && tc < hitT) { t = tc; z = top - 0.01; } }
+        if (z < 0 || z > top) continue;
         hitA = a; hitT = t; hitZ = z;
       }
-      // cabeza y hombro asomados por un lado
+      // inclinado: tronco (a medio camino) y cabeza (en el extremo), fuera de la vertical de los pies
       if (!this.vis) for (const a of g.actors) {
-        if (!a.alive || !a.leanX && !a.leanY || (a === b.owner && b.dist < 2)) continue; const cx = a.lx, cy = a.ly, rr = 0.16;
-        const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
-        const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
-        const t = (-B - Math.sqrt(disc)) / (2 * A); if (t < 0 || t > 1 || t >= hitT) continue;
-        const z = az + (bz - az) * t; if (z < a.height * 0.6 || z > a.height) continue;
-        hitA = a; hitT = t; hitZ = z;
+        if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id))) continue;
+        for (const [k, rr, z0, z1] of LEAN_PARTS) { const cx = a.x + a.leanX * k, cy = a.y + a.leanY * k;
+          const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
+          const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
+          let t = (-B - Math.sqrt(disc)) / (2 * A); if (Cc <= 0) t = 0; if (t < 0 || t > 1 || t >= hitT) continue;
+          let z = az + (bz - az) * t; if (Cc <= 0 && b.dist < 2) z = clamp(z, a.height * z0, a.height * z1);
+          if (z > a.height * z1 && bz < az) { const tc = (a.height * z1 - 0.01 - az) / (bz - az), t2 = (-B + Math.sqrt(disc)) / (2 * A); if (tc >= t && tc <= Math.min(1, t2) && tc < hitT) { t = tc; z = a.height * z1 - 0.01; } }
+          if (z < a.height * z0 || z > a.height * z1) continue;
+          hitA = a; hitT = t; hitZ = z; }
       }
       // hoja de puerta abierta delante: es un panel fino de madera o chapa
       let dHit = g.doors ? g.doors.leafHit(ax, ay, az, bx, by, bz, b.doorIds) : null; if (dHit && hitA && dHit.t >= hitT) dHit = null;
@@ -120,7 +126,7 @@ export class Ballistics {
     (b.hitIds || (b.hitIds = new Set())).add(a.id); // una bala alcanza a cada cuerpo una sola vez
     const h = a.height, rel = z / h;
     // zona por altura y desplazamiento lateral respecto al eje del cuerpo
-    const lat = ((b.x - a.x) * Math.sin(a.aim) - (b.y - a.y) * Math.cos(a.aim));
+    const lk = rel > 0.86 ? 1 : rel > 0.5 ? 0.7 : 0, lat = ((b.x - a.x - (a.leanX || 0) * lk) * Math.sin(a.aim) - (b.y - a.y - (a.leanY || 0) * lk) * Math.cos(a.aim));
     let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');
     if ((part === 'thorax' || part === 'stomach') && Math.abs(lat) > 0.17) part = lat > 0 ? 'armR' : 'armL';
     if (a.downed) part = Math.random() < 0.5 ? 'thorax' : Math.random() < 0.5 ? 'stomach' : 'legL';

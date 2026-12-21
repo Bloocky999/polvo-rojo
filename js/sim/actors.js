@@ -137,13 +137,14 @@ export class Actor {
     if (!W.los(s.x, s.y, ez, this.x, this.y, z)) { const hz = this.height - 0.12; if (W.los(s.x, s.y, ez, this.x, this.y, hz)) z = hz; }
     c.set(s, { t: g.time, z, h: this.height }); return z;
   }
-  // asomarse: desplaza ojos, arma y cabeza/hombro hacia un lado (sin atravesar muros)
+  // inclinarse: los pies no se mueven; de cintura para arriba el cuerpo va a la izquierda o derecha DE LA PANTALLA,
+  // se mire a donde se mire (ojos, arma, cabeza y tronco; sin atravesar muros)
   get lx() { return this.x + (this.leanX || 0); }
   get ly() { return this.y + (this.leanY || 0); }
   updateLean(dt) {
     const tgt = this.alive && !this.mount && !this.downed && !this.sprint ? this.leanT || 0 : 0; this.lean = (this.lean || 0) + (tgt - (this.lean || 0)) * Math.min(1, dt * 9);
     if (Math.abs(this.lean) < 0.01 && !tgt) { this.leanX = this.leanY = 0; return; }
-    const W = this.g.world, px = Math.cos(this.aim + Math.PI / 2), py = Math.sin(this.aim + Math.PI / 2), want = Math.abs(this.lean) * 0.42, sg = Math.sign(this.lean), z = this.crouch ? 0.95 : 1.4;
+    const W = this.g.world, px = 1, py = 0, want = Math.abs(this.lean) * 0.42, sg = Math.sign(this.lean), z = this.crouch ? 0.95 : 1.4;
     let lim = want; for (let s = 0.05; s <= want + 0.14; s += 0.05) { const i = W.idx(this.x + px * sg * s, this.y + py * sg * s); if (i < 0 || W.solidAt(i, z)) { lim = Math.max(0, s - 0.16); break; } }
     const d = sg * Math.min(want, lim); this.leanX = px * d; this.leanY = py * d;
   }
@@ -403,7 +404,7 @@ export class Actor {
   render(dt, alpha) {
     const x = lerp(this.px, this.x, alpha), y = lerp(this.py, this.y, alpha);
     const gun = this.gun;
-    this.rig.update({ act: this.act, low: this.low && !this.ads, blind: this.blind, hurt: this.downed && this.lastHit ? this.lastHit.part : null, mountHands: this.mount && this.alive ? this.mount.hands() : null, x: x + (this.leanX || 0) * 0.85, y: y + (this.leanY || 0) * 0.85, lean: this.lean || 0, gl: !!this.glMode, aim: this.aim, vx: this.vx, vy: this.vy, crouch: this.crouch || this.downed, ads: this.ads, sprint: this.sprint && this.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !this.alive, dt });
+    this.rig.update({ act: this.act, low: this.low && !this.ads, blind: this.blind, hurt: this.downed && this.lastHit ? this.lastHit.part : null, mountHands: this.mount && this.alive ? this.mount.hands() : null, x, y, leanX: this.leanX || 0, leanY: this.leanY || 0, gl: !!this.glMode, aim: this.aim, vx: this.vx, vy: this.vy, crouch: this.crouch || this.downed, ads: this.ads, sprint: this.sprint && this.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !this.alive, dt });
     this.rig.root.zIndex = this.alive ? 10 + y * 0.001 : 0;
     const sd = this.g.sunShadow || [0.5, -0.2]; const sh = this.rig.shadow; const h = this.alive ? this.height : 0.25;
     const bc = this.alive ? null : this.rig.bodyCenter(); sh.position.set((bc ? bc[0] : x) + sd[0] * h * 0.45, (bc ? bc[1] : y) + sd[1] * h * 0.45); if (bc) sh.scale.set(0.012, 0.009); sh.alpha = (this.alive ? 0.5 : 0.25) * this.sunlit + 0.12; sh.visible = this.rig.root.visible && this.rig.root.alpha > 0.05;

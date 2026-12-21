@@ -556,7 +556,7 @@ function frame(now) {
   for (const b of game.ballistics.list) { const L = b.tracer ? 3.2 : 1.1; tr.lineStyle(b.tracer ? 0.05 : 0.018, b.tracer ? 0xff7a3a : 0xffe2b0, b.tracer ? 0.95 : 0.35); tr.moveTo(b.x - b.dx * L, b.y - b.dy * L); tr.lineTo(b.x, b.y); if (b.tracer) game.fx.light(b.x, b.y, 1.2, 3, [1, 0.45, 0.2], 1.2, 0.02, 1); }
   // luces del fotograma
   const lights = game.lights.concat(game.fx.lights);
-  const torch = (a, int) => lights.push({ x: a.x + Math.cos(a.aim) * 0.5, y: a.y + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 22, color: [1, 0.97, 0.9], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.985, 0.9], prio: 4 });
+  const torch = (a, int) => lights.push({ x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 22, color: [1, 0.97, 0.9], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.985, 0.9], prio: 4 });
   for (const h of game.humans) if (h.flashlight && h.alive && !h.gone) torch(h, game.night ? 2.4 : 1.3);
   const netClient = game.net && !game.net.isHost;
   for (const ai of game.hostiles) { const on = netClient ? ai.a.alive && ai.a._torchOn : ai.a.alive && ai.a.torch && ai.state !== 'idle' && ai.state !== 'patrol'; ai.a._torchOn = on; if (on && ai.a.rig.root.alpha > 0.05) torch(ai.a, 1.7); }

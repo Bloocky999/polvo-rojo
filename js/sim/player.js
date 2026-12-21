@@ -62,7 +62,7 @@ export class PlayerCtl {
     if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
     a.sprint = wantSprint && !a.crouch;
     // velocidad
-    // asomarse: Q izquierda, E derecha (mantener)
+    // inclinarse: Q siempre a la izquierda de la pantalla, E siempre a la derecha, se apunte a donde se apunte
     a.leanT = inp.locked ? 0 : (inp.held('KeyE') ? 1 : 0) - (inp.held('KeyQ') ? 1 : 0);
     if (a.leanT) a.sprint = false;
     // apoyo: quieto (o casi) con algo a la altura justa bajo la boca del arma (alféizar, sacos, muro bajo, capó…)
@@ -76,7 +76,7 @@ export class PlayerCtl {
     this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + a.health.painEff * 0.5, dt * 2);
     // apuntado: balanceo, retroceso, golpes y supresión
     if (inp.locked) { a.ads = false; a.sprint = false; }
-    const t = g.time, tgt = inp.locked ? a.aim - this.recoil : Math.atan2(inp.wy - a.y, inp.wx - a.x);
+    const t = g.time, tgt = inp.locked ? a.aim - this.recoil : Math.atan2(inp.wy - a.ly, inp.wx - a.lx);
     const swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
     const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
     this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 11); this.recoil += this.recoilV * dt;

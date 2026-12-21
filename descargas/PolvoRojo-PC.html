@@ -565,7 +565,7 @@ body.touch .medFig{height:min(70vh,520px)}
           <b>G</b><span>Granada: mantener para apuntar, soltar para lanzar</span>
           <b>Tab · I</b><span>Inventario (registra cuerpos y el suelo cercano)</span>
           <b>H</b><span>Menú médico (tú o un compañero al lado)</span>
-          <b>Q · E</b><span>Asomarse a la izquierda / derecha (mantener)</span>
+          <b>Q · E</b><span>Inclinarse a la izquierda / derecha de la pantalla (mantener)</span>
           <b>Apoyo</b><span>Quieto ante un alféizar, sacos o un muro bajo (agachado si es bajo), el arma se apoya sola: menos balanceo, retroceso y dispersión</span>
           <b>F</b><span>Abrir/cerrar · mantener: patada · usar arma fija</span>
           <b>4 · 5 · 6 · 7</b><span>Atajos rápidos (se asignan en el inventario)</span>
@@ -9360,6 +9360,7 @@ void main(){
       this.shadow.anchor.set(0.5);
       this.shadow.scale.set(0.95, 0.75);
       this.legs = new PX3.Graphics();
+      this.waist = new PX3.Graphics();
       this.upper = new PX3.Container();
       this.torso = new PX3.Graphics();
       this.arms = new PX3.Graphics();
@@ -9372,7 +9373,7 @@ void main(){
       this.magHand.visible = false;
       this.fxG = new PX3.Graphics();
       this.upper.addChild(this.torso, this.gun, this.arms, this.magHand, this.head, this.fxG);
-      this.root.addChild(this.legs, this.upper);
+      this.root.addChild(this.legs, this.waist, this.upper);
       drawTorso(this.torso, kit, gunId);
       drawHead(this.head, kit);
       drawGun(this.gunG, gunId);
@@ -9415,6 +9416,28 @@ void main(){
       this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * 0.55 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
       this.upper.scale.set(1 - this.crouch * 0.07);
       this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0);
+      const lnx = (a.leanX || 0) * 100, lny = (a.leanY || 0) * 100, ln = Math.hypot(lnx, lny), wg = this.waist;
+      wg.clear();
+      let hlx = 0, hly = 0;
+      if (ln > 1) {
+        const ca = Math.cos(a.aim), sa = Math.sin(a.aim), fw = lnx * ca + lny * sa, sd = -lnx * sa + lny * ca, K = 1 / 42;
+        const ux = this.upper.x + lnx * 0.78, uy = this.upper.y + lny * 0.78;
+        this.upper.position.set(ux, uy);
+        this.upper.scale.set((1 - this.crouch * 0.07) * (1 - 0.1 * Math.min(1, Math.abs(fw) * K)), (1 - this.crouch * 0.07) * (1 - 0.18 * Math.min(1, Math.abs(sd) * K)));
+        hlx = fw * 0.22;
+        hly = sd * 0.22;
+        const n = 7, rot = a.aim;
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, cx = ux * t, cy = uy * t, rx = 11.5 + t * 1.5, ry = 16 + t * 5;
+          const pts = [];
+          for (let q = 0; q < 18; q++) {
+            const o = q / 18 * 6.2832, ex = Math.cos(o) * rx, ey = Math.sin(o) * ry, c = Math.cos(rot), s = Math.sin(rot);
+            pts.push(cx + ex * c - ey * s, cy + ex * s + ey * c);
+          }
+          wg.beginFill(shade(k.uni, 0.62 + t * 0.26)).drawPolygon(pts).endFill();
+          if (i === 1) wg.lineStyle(1.6, shade(k.pants, 0.6)).drawPolygon(pts).lineStyle(0);
+        }
+      }
       const fx = this.fxG;
       fx.clear();
       this.gun.scale.set(1, 1);
@@ -9586,7 +9609,7 @@ void main(){
         if (freeL) hl = freeL;
         if (freeR) hr = freeR;
       }
-      this.head.position.set(head[0], head[1]);
+      this.head.position.set(head[0] + hlx, head[1] + hly);
       this.head.rotation = headRot;
       this.drawArms([4, 18], hr, 1, [4, -18], hl, -1);
     }
@@ -9618,6 +9641,7 @@ void main(){
       this.root.scale.set(0.01);
     }
     updateDead(a) {
+      this.waist.clear();
       this.deadT += a.dt;
       const R2 = this.rag;
       if (!R2) return;
@@ -10437,7 +10461,8 @@ void main(){
       c.set(s, { t: g.time, z, h: this.height });
       return z;
     }
-    // asomarse: desplaza ojos, arma y cabeza/hombro hacia un lado (sin atravesar muros)
+    // inclinarse: los pies no se mueven; de cintura para arriba el cuerpo va a la izquierda o derecha DE LA PANTALLA,
+    // se mire a donde se mire (ojos, arma, cabeza y tronco; sin atravesar muros)
     get lx() {
       return this.x + (this.leanX || 0);
     }
@@ -10451,7 +10476,7 @@ void main(){
         this.leanX = this.leanY = 0;
         return;
       }
-      const W = this.g.world, px = Math.cos(this.aim + Math.PI / 2), py = Math.sin(this.aim + Math.PI / 2), want = Math.abs(this.lean) * 0.42, sg = Math.sign(this.lean), z = this.crouch ? 0.95 : 1.4;
+      const W = this.g.world, px = 1, py = 0, want = Math.abs(this.lean) * 0.42, sg = Math.sign(this.lean), z = this.crouch ? 0.95 : 1.4;
       let lim = want;
       for (let s = 0.05; s <= want + 0.14; s += 0.05) {
         const i = W.idx(this.x + px * sg * s, this.y + py * sg * s);
@@ -11042,7 +11067,7 @@ void main(){
     render(dt, alpha) {
       const x = lerp(this.px, this.x, alpha), y = lerp(this.py, this.y, alpha);
       const gun = this.gun;
-      this.rig.update({ act: this.act, low: this.low && !this.ads, blind: this.blind, hurt: this.downed && this.lastHit ? this.lastHit.part : null, mountHands: this.mount && this.alive ? this.mount.hands() : null, x: x + (this.leanX || 0) * 0.85, y: y + (this.leanY || 0) * 0.85, lean: this.lean || 0, gl: !!this.glMode, aim: this.aim, vx: this.vx, vy: this.vy, crouch: this.crouch || this.downed, ads: this.ads, sprint: this.sprint && this.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !this.alive, dt });
+      this.rig.update({ act: this.act, low: this.low && !this.ads, blind: this.blind, hurt: this.downed && this.lastHit ? this.lastHit.part : null, mountHands: this.mount && this.alive ? this.mount.hands() : null, x, y, leanX: this.leanX || 0, leanY: this.leanY || 0, gl: !!this.glMode, aim: this.aim, vx: this.vx, vy: this.vy, crouch: this.crouch || this.downed, ads: this.ads, sprint: this.sprint && this.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !this.alive, dt });
       this.rig.root.zIndex = this.alive ? 10 + y * 1e-3 : 0;
       const sd = this.g.sunShadow || [0.5, -0.2];
       const sh = this.rig.shadow;
@@ -11057,6 +11082,7 @@ void main(){
   };
 
   // js/sim/ballistics.js
+  var LEAN_PARTS = [[0.7, 0.24, 0.5, 0.88], [1, 0.15, 0.84, 1]];
   var Ballistics = class {
     // vis: en un invitado las balas son solo visuales (no hieren ni rompen nada; eso lo decide el anfitrión)
     constructor(game2) {
@@ -11091,7 +11117,7 @@ void main(){
         let hitA = null, hitT = 2, hitZ = 0;
         if (!this.vis) for (const a of g.actors) {
           if (!a.alive || a === b.owner && b.dist < 2 && !b.w.frag || b.hitIds && b.hitIds.has(a.id)) continue;
-          const rr2 = a.downed ? 0.55 : a.r;
+          const rr2 = a.downed ? 0.55 : a.r, top = Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) > 0.1 ? a.height * 0.55 : a.height;
           const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr2 * rr2;
           const disc = B * B - 4 * A * Cc;
           if (disc < 0 || A < 1e-9) continue;
@@ -11100,32 +11126,43 @@ void main(){
           if (inside2) t = 0;
           if (t < 0 || t > 1 || t >= hitT) continue;
           let z = az + (bz - az) * t;
-          if (inside2 && b.dist < 2) z = clamp(z, 0.3, a.height * 0.72);
-          if (z > a.height && bz < az) {
-            const tc = (a.height - 0.01 - az) / (bz - az), t2 = (-B + Math.sqrt(disc)) / (2 * A);
+          if (inside2 && b.dist < 2) z = clamp(z, 0.3, top * 0.72);
+          if (z > top && bz < az) {
+            const tc = (top - 0.01 - az) / (bz - az), t2 = (-B + Math.sqrt(disc)) / (2 * A);
             if (tc >= t && tc <= Math.min(1, t2) && tc < hitT) {
               t = tc;
-              z = a.height - 0.01;
+              z = top - 0.01;
             }
           }
-          if (z < 0 || z > a.height) continue;
+          if (z < 0 || z > top) continue;
           hitA = a;
           hitT = t;
           hitZ = z;
         }
         if (!this.vis) for (const a of g.actors) {
-          if (!a.alive || !a.leanX && !a.leanY || a === b.owner && b.dist < 2) continue;
-          const cx = a.lx, cy = a.ly, rr2 = 0.16;
-          const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr2 * rr2;
-          const disc = B * B - 4 * A * Cc;
-          if (disc < 0 || A < 1e-9) continue;
-          const t = (-B - Math.sqrt(disc)) / (2 * A);
-          if (t < 0 || t > 1 || t >= hitT) continue;
-          const z = az + (bz - az) * t;
-          if (z < a.height * 0.6 || z > a.height) continue;
-          hitA = a;
-          hitT = t;
-          hitZ = z;
+          if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || a === b.owner && b.dist < 2 && !b.w.frag || b.hitIds && b.hitIds.has(a.id)) continue;
+          for (const [k, rr2, z0, z1] of LEAN_PARTS) {
+            const cx = a.x + a.leanX * k, cy = a.y + a.leanY * k;
+            const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr2 * rr2;
+            const disc = B * B - 4 * A * Cc;
+            if (disc < 0 || A < 1e-9) continue;
+            let t = (-B - Math.sqrt(disc)) / (2 * A);
+            if (Cc <= 0) t = 0;
+            if (t < 0 || t > 1 || t >= hitT) continue;
+            let z = az + (bz - az) * t;
+            if (Cc <= 0 && b.dist < 2) z = clamp(z, a.height * z0, a.height * z1);
+            if (z > a.height * z1 && bz < az) {
+              const tc = (a.height * z1 - 0.01 - az) / (bz - az), t2 = (-B + Math.sqrt(disc)) / (2 * A);
+              if (tc >= t && tc <= Math.min(1, t2) && tc < hitT) {
+                t = tc;
+                z = a.height * z1 - 0.01;
+              }
+            }
+            if (z < a.height * z0 || z > a.height * z1) continue;
+            hitA = a;
+            hitT = t;
+            hitZ = z;
+          }
         }
         let dHit = g.doors ? g.doors.leafHit(ax, ay, az, bx, by, bz, b.doorIds) : null;
         if (dHit && hitA && dHit.t >= hitT) dHit = null;
@@ -11280,7 +11317,7 @@ void main(){
     hitActor(b, a, z) {
       (b.hitIds || (b.hitIds = /* @__PURE__ */ new Set())).add(a.id);
       const h = a.height, rel = z / h;
-      const lat = (b.x - a.x) * Math.sin(a.aim) - (b.y - a.y) * Math.cos(a.aim);
+      const lk = rel > 0.86 ? 1 : rel > 0.5 ? 0.7 : 0, lat = (b.x - a.x - (a.leanX || 0) * lk) * Math.sin(a.aim) - (b.y - a.y - (a.leanY || 0) * lk) * Math.cos(a.aim);
       let part2 = rel > 0.86 ? "head" : rel > 0.6 ? "thorax" : rel > 0.45 ? "stomach" : lat > 0 ? "legR" : "legL";
       if ((part2 === "thorax" || part2 === "stomach") && Math.abs(lat) > 0.17) part2 = lat > 0 ? "armR" : "armL";
       if (a.downed) part2 = Math.random() < 0.5 ? "thorax" : Math.random() < 0.5 ? "stomach" : "legL";
@@ -11640,7 +11677,7 @@ void main(){
         a.ads = false;
         a.sprint = false;
       }
-      const t = g.time, tgt = inp2.locked ? a.aim - this.recoil : Math.atan2(inp2.wy - a.y, inp2.wx - a.x);
+      const t = g.time, tgt = inp2.locked ? a.aim - this.recoil : Math.atan2(inp2.wy - a.ly, inp2.wx - a.lx);
       const swayAmp = (a.ads ? 35e-4 : 9e-3) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
       const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
       this.recoilV -= this.recoil * 38 * dt;
@@ -22381,7 +22418,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       if (b.tracer) game.fx.light(b.x, b.y, 1.2, 3, [1, 0.45, 0.2], 1.2, 0.02, 1);
     }
     const lights = game.lights.concat(game.fx.lights);
-    const torch = (a, int) => lights.push({ x: a.x + Math.cos(a.aim) * 0.5, y: a.y + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 22, color: [1, 0.97, 0.9], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.985, 0.9], prio: 4 });
+    const torch = (a, int) => lights.push({ x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 22, color: [1, 0.97, 0.9], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.985, 0.9], prio: 4 });
     for (const h of game.humans) if (h.flashlight && h.alive && !h.gone) torch(h, game.night ? 2.4 : 1.3);
     const netClient = game.net && !game.net.isHost;
     for (const ai of game.hostiles) {
