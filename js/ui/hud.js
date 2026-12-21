@@ -93,7 +93,7 @@ export class HUD {
         const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null, sup = a.role === 'ammo' && !a.busy ? pc.supplyTarget() : null;
         if (sup && sup.low) pr = [['K', `Dar munición a ${this.mateName(sup.o)} · va corto`]];
         else if (pat && pat !== a) pr = [['H', `Atender a ${this.mateName(pat)}${pat.downed ? ' · caído' : pat.health.bleeds.some((q) => q.heavy) ? ' · sangra mucho' : pat.health.bleeds.length ? ' · sangra' : ''}`]];
-        else { const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.lootPileAt && g.lootPileAt(a.x, a.y); if (dead) pr = [['Tab', 'Registrar el cuerpo']]; else if (pile) pr = [['Tab', 'Recoger del suelo']]; }
+        else { const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.loot.pileAt(a.x, a.y); if (dead) pr = [['Tab', 'Registrar el cuerpo']]; else if (pile) pr = [['Tab', 'Recoger del suelo']]; }
       }
       if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [['H', 'Curarte'], ['Espacio', 'en el menú: tratar todo']];
       if (pc.gHold) pr = [['suelta G', 'Lanzar'], ['clic izq.+der.', 'Cancelar']];

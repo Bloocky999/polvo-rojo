@@ -6,54 +6,35 @@
 //  · El resto de personajes son MARIONETAS: se colocan interpolando instantáneas (75 ms de colchón).
 //  · Las balas que se ven en los invitados son visuales (impactos, agujeros, chasquidos); el daño llega
 //    del anfitrión como mensaje («hurt»/«hfx»). Las granadas igual: el anfitrión decide dónde estallan.
+//  · Lo compartido (cerraduras, botín, munición que cambia de manos) lo decide el anfitrión: el invitado pide y él valida.
+//  · Una vez por segundo manda un resumen del mundo; si no coincide, el invitado pide el estado entero (net/state.js).
+// Formatos y mensajes: docs/PROTOCOLO.md
 import { WEAPONS, makeGun, ammoW } from '../sim/weapons.js';
 import { FRAG_W } from '../sim/explosives.js';
 import { applyTreat } from '../sim/actors.js';
-import { ROLES } from '../sim/items.js';
+import { uidSpace, ROLES, ammoState, packItem, unpackItem, suits, receiveItems } from '../sim/items.js';
 import { clamp, lerp } from '../core/util.js';
+import { encode, decode, wrapA } from './codec.js';
+import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
 export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
-const ENT = 24, DELAY = 0.075, now = () => performance.now() / 1000;
-const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024 };
-const i16 = (v) => Math.max(-32767, Math.min(32767, Math.round(v)));
-const wrapA = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
+const DELAY = 0.075, now = () => performance.now() / 1000;
+const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048 };
+// quien está a más de esto de un invitado no se ve ni se oye con detalle desde allí (vista: 62 m; cámara: ~70 m; IA: 120 m):
+// su posición va una de cada FAR_N instantáneas en vez de en todas
+const NEAR = 130, FAR_N = 8, REACH = 4;
 const lerpA = (a, b, t) => { let d = wrapA(b - a); return a + d * t; };
 // sonidos de manejo del arma y del equipo que se replican (los demás salen de la simulación local)
 const FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dryfire|lastround|bandage|flashlight)$/;
 
 // ---------------------------------------------------------------- formato binario
 function stateOf(a) {
-  const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F.alive : 0) | (a.crouch ? F.crouch : 0) | (a.ads ? F.ads : 0) | (a.sprint ? F.sprint : 0) | (a.downed ? F.downed : 0) | (a.glMode ? F.gl : 0) | (a.flashlight ? F.light : 0) | (a._torchOn ? F.torch : 0) | (a.low ? F.low : 0) | (a.blind ? F.blind : 0) | (a.gun.empty ? F.empty : 0);
+  const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F.alive : 0) | (a.crouch ? F.crouch : 0) | (a.ads ? F.ads : 0) | (a.sprint ? F.sprint : 0) | (a.downed ? F.downed : 0) | (a.glMode ? F.gl : 0) | (a.flashlight ? F.light : 0) | (a._torchOn ? F.torch : 0) | (a.low ? F.low : 0) | (a.blind ? F.blind : 0) | (a.gun.empty ? F.empty : 0) | (a.act && a.act.supply ? F.supply : 0);
   const A = a.act, ai = A ? Math.max(0, ACTS.indexOf(A.type)) : 0;
   return { id: a.id, x: a.x, y: a.y, aim: a.aim, vx: a.vx, vy: a.vy, f, act: ai, at: A ? clamp(A.t, 0, 1) : 0, ap: A && A.part ? Math.max(0, PARTS.indexOf(A.part)) : 0, lean: a.lean || 0, lt: a.leanT || 0,
-    rl: a.gun.reload < 0 ? -1 : a.gun.reload, gc: Math.max(0, WKEYS.indexOf(gun.id)), mt: a.mount ? a.g.emplacements.indexOf(a.mount) + 1 : 0 };
-}
-function putEnt(v, o, s) {
-  v.setUint16(o, s.id); v.setInt16(o + 2, i16(s.x * 100)); v.setInt16(o + 4, i16(s.y * 100)); v.setInt16(o + 6, i16(wrapA(s.aim) * 10000));
-  v.setInt16(o + 8, i16(s.vx * 100)); v.setInt16(o + 10, i16(s.vy * 100)); v.setUint16(o + 12, s.f); v.setUint8(o + 14, s.act); v.setUint8(o + 15, Math.round(s.at * 255));
-  v.setUint8(o + 16, s.ap); v.setInt8(o + 17, Math.round(clamp(s.lean, -1, 1) * 100)); v.setUint8(o + 18, s.rl < 0 ? 255 : Math.min(254, Math.round(s.rl * 254)));
-  v.setUint8(o + 19, s.gc); v.setUint8(o + 20, s.mt); v.setInt8(o + 21, Math.sign(s.lt));
-}
-function getEnt(v, o) {
-  const rl = v.getUint8(o + 18);
-  return { id: v.getUint16(o), x: v.getInt16(o + 2) / 100, y: v.getInt16(o + 4) / 100, aim: v.getInt16(o + 6) / 10000, vx: v.getInt16(o + 8) / 100, vy: v.getInt16(o + 10) / 100, f: v.getUint16(o + 12),
-    act: v.getUint8(o + 14), at: v.getUint8(o + 15) / 255, ap: v.getUint8(o + 16), lean: v.getInt8(o + 17) / 100, rl: rl === 255 ? -1 : rl / 254, gc: v.getUint8(o + 19), mt: v.getUint8(o + 20), lt: v.getInt8(o + 21) };
-}
-// [tipo u8][tiempo f32][n u16][n × 24 B][m u8][m × (índice u8, ángulo i16)]
-function encode(time, ents, emps) {
-  const b = new ArrayBuffer(7 + ents.length * ENT + 1 + emps.length * 3), v = new DataView(b);
-  v.setUint8(0, 1); v.setFloat32(1, time); v.setUint16(5, ents.length); let o = 7;
-  for (const s of ents) { putEnt(v, o, s); o += ENT; }
-  v.setUint8(o++, emps.length); for (const [i, a] of emps) { v.setUint8(o, i); v.setInt16(o + 1, i16(wrapA(a) * 10000)); o += 3; }
-  return b;
-}
-function decode(b) {
-  const v = new DataView(b); if (v.getUint8(0) !== 1) return null; const t = v.getFloat32(1), n = v.getUint16(5), ents = []; let o = 7;
-  for (let k = 0; k < n; k++) { ents.push(getEnt(v, o)); o += ENT; }
-  const emps = []; const m = o < b.byteLength ? v.getUint8(o++) : 0; for (let k = 0; k < m; k++) { emps.push([v.getUint8(o), v.getInt16(o + 1) / 10000]); o += 3; }
-  return { t, ents, emps };
+    rl: a.gun.reload < 0 ? -1 : a.gun.reload, gc: Math.max(0, WKEYS.indexOf(gun.id)), mt: a.mount ? a.g.emplacements.indexOf(a.mount) + 1 : 0, tg: A && A.type === 'aid' && A.target ? A.target.id : 0 };
 }
 // salud para el espejo de los demás (panel de equipo, menú médico, decisiones del médico IA)
 function packHealth(a) { const H = a.health; return { p: H.p, max: H.max, blood: Math.round(H.blood), bl: H.bleeds.map((b) => [b.part, +b.rate.toFixed(2), b.heavy ? 1 : 0, b.n || 1]), fr: [...H.frac], tq: [...H.tq], pl: Math.round(H.plate), hm: H.helmet, pk: Math.round(H.painkT), pn: +H.pain.toFixed(2), dn: a.downed ? 1 : 0 }; }
@@ -65,6 +46,7 @@ export class NetGame {
   constructor(game, T, roster, me, hooks) {
     this.g = game; this.T = T; this.roster = roster; this.me = me; this.isHost = me === 0; this.h = hooks;
     this.byId = new Map(); this.off = {}; this.sendT = 0; this.teamT = 0; this.hpT = 0; this.xseq = 0; this.cseq = 0; this.xmap = new Map(); this.loaded = new Set(); this.started = false; this.stats = { rx: 0, tx: 0 };
+    this.snapN = 0; this.digT = 1; this.mis = 0; this.acks = {}; this.no = {}; this.parts = {}; this.hold = null; this.syncs = 0; uidSpace(me);
     T.started = true;
     T.on.msg = (L, m) => { try { this.onMsg(L, m); } catch (e) { console.error('red: mensaje', m && m.t, e); } };
     T.on.bin = (L, b) => { try { this.onBin(L, b); } catch (e) { console.error('red: instantánea', e); } };
@@ -99,31 +81,36 @@ export class NetGame {
     if (this.isHost) {
       if (this.sendT <= 0) { this.sendT = 0.05; this.snapshot(); }
       if (this.teamT <= 0) { this.teamT = 0.5; this.sendTeam(); }
-      if (this.hpT <= 0) { this.hpT = 0.5; for (const a of [g.player.a, ...g.squad.map((m) => m.a)]) if (a.alive) this.T.broadcast({ t: 'hp', id: a.id, h: packHealth(a), am: ammoStr(a) }); }
+      this.digT -= dt; if (this.digT <= 0) { this.digT = 1; this.T.broadcast({ t: 'dig', h: digest(g, this) }); }
+      if (this.hpT <= 0) { this.hpT = 0.5; for (const a of [g.player.a, ...g.squad.map((m) => m.a)]) if (a.alive) this.T.broadcast({ t: 'hp', id: a.id, h: packHealth(a), am: ammoStr(a), w: ammoState(a) }); }
     } else {
       const me = g.player.a;
-      if (this.sendT <= 0) { this.sendT = this.T.list()[0]?.relay ? 0.05 : 1 / 30; const emps = me.mount ? [[g.emplacements.indexOf(me.mount), me.mount.aim]] : []; const L = this.T.list()[0]; if (L) L.sendBin(encode(g.time, me.alive ? [stateOf(me)] : [], emps)); }
-      if (this.hpT <= 0) { this.hpT = 0.5; if (me.alive) this.toHost({ t: 'hp', id: me.id, h: packHealth(me), am: ammoStr(me) }); }
+      if (this.sendT <= 0) { this.sendT = this.T.list()[0]?.relay ? 0.05 : 1 / 30; const emps = me.mount ? [[g.emplacements.indexOf(me.mount), me.mount.aim]] : []; const L = this.T.list()[0]; if (L) for (const b of encode(g.time, me.alive ? [stateOf(me)] : [], emps)) L.sendBin(b); }
+      if (this.hpT <= 0) { this.hpT = 0.5; if (me.alive) this.toHost({ t: 'hp', id: me.id, h: packHealth(me), am: ammoStr(me), w: ammoState(me) }); }
     }
   }
+  // cada invitado recibe a todos los suyos, a quien tiene cerca, y al resto con menos frecuencia
   snapshot() {
-    const g = this.g, ents = [];
-    for (const a of g.actors) { if (!a.alive || a.gone) continue; ents.push(a.remote ? a.netLast || stateOf(a) : stateOf(a)); }
-    const emps = g.emplacements.map((M, i) => [i, M.aim]);
-    this.T.broadcastBin(encode(g.time, ents, emps));
+    const g = this.g, all = g.actors.filter((a) => a.alive && !a.gone), st = new Map(), far = this.snapN++ % FAR_N === 0, emps = g.emplacements.map((M, i) => [i, M.aim]);
+    const state = (a) => { let s = st.get(a); if (!s) st.set(a, (s = a.remote ? a.netLast || stateOf(a) : stateOf(a))); return s; };
+    for (const G of this.T.binGroups()) {
+      const me = G.links.map((L) => g.humans.find((h) => h.owner === L.idx)), full = far || me.some((a) => !a || !a.alive); // un caído observa a otro: lo recibe todo
+      const own = me.length === 1 ? me[0] : null, ents = [];
+      for (const a of all) if (a !== own && (full || a.team === 0 || me.some((m) => Math.abs(m.x - a.x) < NEAR && Math.abs(m.y - a.y) < NEAR))) ents.push(state(a));
+      for (const b of encode(g.time, ents, emps)) { G.send(b); this.stats.tx += b.byteLength; }
+    }
   }
   sendTeam() {
     const g = this.g, M = g.mark;
     const mates = g.squad.map((m) => ({ id: m.a.id, st: m.status || '', roe: m.roe, o: [m.order.type, m.order.x === undefined ? null : +m.order.x.toFixed(1), m.order.y === undefined ? null : +m.order.y.toFixed(1)], v: m.visible ? 1 : 0, tg: m.tgt && m.tgt.alive ? m.tgt.id : 0, am: ammoStr(m.a) }));
-    const doors = []; g.doors.list.forEach((d, i) => d.open && doors.push(i));
-    this.T.broadcast({ t: 'team', mates, doors, mark: M ? { id: M.actor ? M.actor.id : 0, x: +M.x.toFixed(1), y: +M.y.toFixed(1), age: +(g.time - M.seen).toFixed(1) } : null });
+    this.T.broadcast({ t: 'team', mates, mark: M ? { id: M.actor ? M.actor.id : 0, x: +M.x.toFixed(1), y: +M.y.toFixed(1), age: +(g.time - M.seen).toFixed(1) } : null });
   }
   // ---------------------------------------------------------------- recepción
   onBin(L, b) {
-    const S = decode(b); if (!S) return; const tl = now(), o = S.t - tl, src = this.isHost ? L.idx : 0;
+    const S = decode(b); if (!S) return; this.stats.rx += b.byteLength; const tl = now(), o = S.t - tl, src = this.isHost ? L.idx : 0;
     // reloj del emisor: nos quedamos con el desfase de los paquetes que llegan antes (menor latencia)
     const prev = this.off[src]; this.off[src] = prev === undefined || o > prev ? o : prev + (o - prev) * 0.02;
-    for (const s of S.ents) { const a = this.byId.get(s.id); if (!a || !a.remote || a.gone) continue; if (this.isHost && a.owner !== L.idx) continue; this.ingest(a, S.t, s); }
+    for (const s of S.ents) { const a = this.byId.get(s.id); if (!a || !a.remote || a.gone) continue; if (this.isHost && a.owner !== L.idx) continue; if (!(Number.isFinite(s.x) && Number.isFinite(s.y))) continue; this.ingest(a, S.t, s); }
     const g = this.g; for (const [i, ang] of S.emps) { const M = g.emplacements[i]; if (!M || M.user === g.player.a) continue; if (this.isHost && !(M.user && M.user.owner === L.idx)) continue; M.aim = ang; }
   }
   ingest(a, t, s) {
@@ -154,7 +141,8 @@ export class NetGame {
     a.crouch = !!(f & F.crouch); a.ads = !!(f & F.ads); a.sprint = !!(f & F.sprint); a.downed = !!(f & F.downed); a.glMode = !!(f & F.gl);
     a.flashlight = !!(f & F.light); a._torchOn = !!(f & F.torch); a.low = !!(f & F.low); a.blind = !!(f & F.blind); a.leanT = s.lt;
     const type = ACTS[s.act] || ''; if (!type) a.act = null; else if (!a.act || a.act.type !== type) a.act = { type, t: s.at, part: PARTS[s.ap], net: true, cyc: 0 }; else { a.act.t = s.at; a.act.part = PARTS[s.ap]; }
-    const id = WKEYS[s.gc]; if (id && a.guns[a.gi] && a.guns[a.gi].id !== id && !a.mount) { const gun = makeGun(id, 1); a.guns = [gun]; a.gi = 0; a.rig.setGun(gun.w.draw || id); }
+    if (a.act) { a.act.target = s.tg ? this.byId.get(s.tg) || null : null; a.act.supply = !!(f & F.supply); } // a quién atiende: esa persona se queda quieta
+    const id = WKEYS[s.gc]; if (id && a.guns[a.gi] && a.guns[a.gi].id !== id && !a.mount) { const gun = makeGun(id, 1); a.guns = [gun]; a.gi = 0; }
     const gun = a.gun; gun.reload = s.rl; gun.empty = !!(f & F.empty);
     const M = s.mt ? g.emplacements[s.mt - 1] : null;
     if (M !== (a.mount || null)) { if (a.mount) a.mount.dismount(); if (M) { if (M.user && M.user !== a) M.dismount(); M.mount(a); } }
@@ -167,9 +155,32 @@ export class NetGame {
     this.h.checkEnd();
   }
   removeActor(a) {
-    const g = this.g; a.gone = true; if (a.mount) a.mount.dismount(); a.rig.root.visible = false; a.rig.shadow.visible = false; a.rig.root.renderable = false;
+    const g = this.g; a.gone = true; if (a.mount) a.mount.dismount(); g.events.emit('leave', a);
     const i = g.actors.indexOf(a); if (i >= 0) g.actors.splice(i, 1); if (g.mates) { const k = g.mates.findIndex((m) => m.a === a); if (k >= 0) g.mates.splice(k, 1); }
   }
+  // ¿puede ese invitado hacer algo ahí? Su personaje, vivo y al alcance
+  reach(id, from, x, y, r = REACH) { const a = this.byId.get(id); return a && a.owner === from && a.human && a.alive && Math.hypot(a.x - x, a.y - y) <= r ? a : null; }
+  packBox(b, L) { return { t: 'box', id: b.id, k: b.kind, ti: b.title, x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: b.grid.w, h: b.grid.h, rev: b.rev, ack: (this.acks[L.idx] || {})[b.id] || 0, items: b.grid.items.map(packItem) }; }
+  sendBox(b) { if (!this.isHost || b.tmp) return; if (this.hold) { this.hold.add(b); return; } for (const L of this.T.list()) sendBig(L, this.packBox(b, L)); }
+  // munición que pasa a alguien de otra máquina: desde el anfitrión llega directa; un invitado la manda y él la valida
+  sendSupply(giver, recv, items) {
+    const m = { by: giver.id, to: recv.id, items: items.map(packItem) }; if (this.isHost) this.link(recv.owner)?.send(Object.assign({ t: 'give' }, m)); else this.toHost(Object.assign({ t: 'supply' }, m));
+  }
+  onSupply(L, m, from) {
+    const g = this.g, to = this.byId.get(m.to), giver = to && this.reach(m.by, from, to.x, to.y), ok = giver && to !== giver && to.alive && !to.gone && giver.role === 'ammo', back = (items) => { if (items.length) L.send({ t: 'give', by: m.to, to: m.by, back: 1, items }); };
+    if (!ok) { back(m.items); return; }
+    const good = [], bad = []; for (const o of m.items) { const it = unpackItem(o); if (it && suits(it, to)) good.push(it); else bad.push(o); }
+    if (to.remote) { const T = this.link(to.owner); if (T) T.send({ t: 'give', by: m.by, to: m.to, items: good.map(packItem) }); else bad.push(...good.map(packItem)); back(bad); return; }
+    const left = receiveItems(to, good), n = good.length - left.length; back(bad.concat(left.map(packItem)));
+    if (n && to === g.player.a) g.hud?.toast(`${this.nameOf(giver)} te ha pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'}`);
+    else if (n) { const q = g.squad.find((p) => p.a === to); if (q) g.later(0.4, () => q.a.alive && q.callout('¡Gracias, munición!')); }
+  }
+  onGive(m) {
+    const g = this.g, a = g.player.a; if (m.to !== a.id || !a.inv) return; const items = m.items.map(unpackItem).filter(Boolean), left = receiveItems(a, items), n = items.length - left.length; if (a.alive) for (const it of left) g.loot.drop(a.x, a.y, it);
+    g.hud?.invChanged?.(); g.hud?.toast(m.back ? 'No le cabía todo: lo que sobra vuelve contigo' : `${this.nameOf(this.byId.get(m.by))} te ha pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'}${left.length ? ' · el resto, al suelo' : ''}`);
+  }
+  // resumen del anfitrión distinto del nuestro dos veces seguidas (una sola puede ser un aviso en camino): estado entero
+  onDigest(h) { if (sameDigest(h, digest(this.g, this))) { this.mis = 0; return; } if (++this.mis >= 2) { this.mis = -1; this.toHost({ t: 'sync' }); } }
   onMsg(L, m) {
     const g = this.g, H = this.isHost, from = H ? L.idx : 0, A = this.raw;
     const actor = (id) => this.byId.get(id);
@@ -181,16 +192,32 @@ export class NetGame {
       case 'xadd': if (!H) this.clientProjectile(m); return;
       case 'boom': if (!H) { this.g.explosives.remoteBoom(m, this.xmap.get(m.nid)); this.xmap.delete(m.nid); } return;
       case 'dud': if (!H) { const o = this.xmap.get(m.nid); if (o) g.explosives.remove(o); this.xmap.delete(m.nid); A.foley('weapondrop', m.x, m.y, 0.6); } return;
-      case 'door': { const d = g.doors.list[m.i]; if (!d) return; g.doors.setState(d, m.open, m.sw, m.kick, H ? actor(m.by) : null); this.relay(m, L); return; }
+      case 'part': { const src = H ? L.idx : 0, st = this.parts[src] || (this.parts[src] = new Map()), w = joinPart(st, m); if (w) this.onMsg(L, w); return; }
+      case 'door': { const d = g.doors.list[m.i]; if (!d) return;
+        if (H && (!this.reach(m.by, from, d.cx, d.cy, REACH + d.w) || (m.open && d.locked))) { L.send({ t: 'door', i: m.i, open: d.open, sw: d.swing, kick: false, by: 0, locked: d.locked }); return; } // no vale: que vuelva a como está
+        g.doors.setState(d, m.open, m.sw, m.kick, H ? actor(m.by) : null); if (m.locked !== undefined) d.locked = m.locked; this.relay(m, L); return; }
+      case 'kick': { if (!H) return; const d = g.doors.list[m.i], by = d && this.reach(m.by, from, d.cx, d.cy, REACH + d.w); if (!by || d.open) return; g.doors.toggle(d, by, !!m.k); return; }
+      case 'lock': { if (H) return; const d = g.doors.list[m.i]; if (!d) return; d.lockHP = m.hp; if (m.by === g.player.a.id) g.hud?.toast('La puerta aguanta'); else A.foley('kick', d.cx, d.cy, 1); return; }
       case 'glass': if (!H) g.breakGlassCell(m.ci, true); return;
-      case 'prop': if (!H) this.h.propBreak(m.k); return;
+      case 'prop': if (!H) g.breakProp(m.k); return;
+      case 'box': if (!H) g.loot.receive(m); return;
+      case 'loot': { if (!H) return; const by = actor(m.by); if (!by || by.owner !== from) return; (this.acks[from] || (this.acks[from] = {}))[m.box] = m.seq; const r = g.loot.apply(by, m, this.no[from] || (this.no[from] = new Set())); if (r.no.length || r.back.length) L.send({ t: 'lootno', box: m.box, no: r.no, back: r.back }); return; }
+      case 'lootno': if (!H) g.loot.denied(m); return;
+      case 'drop': { if (!H) return; const by = actor(m.by), it = unpackItem(m.it); if (!by || by.owner !== from || !it) return; const no = this.no[from]; if (no && no.has(it.uid)) return;
+        const ok = Math.hypot(by.x - m.x, by.y - m.y) <= REACH; this.hold = new Set(); const b = g.loot.drop(ok ? m.x : by.x, ok ? m.y : by.y, it), Q = this.hold; this.hold = null; L.send({ t: 'bound', tid: m.tid, id: b.id }); for (const q of Q) this.sendBox(q); return; }
+      case 'bound': if (!H) g.loot.bind(m.tid, m.id); return;
+      case 'supply': if (H) this.onSupply(L, m, from); return;
+      case 'give': if (!H) this.onGive(m); return;
+      case 'dig': if (!H) this.onDigest(m.h); return;
+      case 'sync': if (H && g.time - (L.syncT ?? -9) > 2) { L.syncT = g.time; sendBig(L, fullState(g, this, L)); } return;
+      case 'state': if (!H) { this.syncs++; applyState(g, this, m); } return;
       case 'hfx': if (!H) this.hitFx(m); return;
       case 'hurt': if (!H) { const me = g.player.a; if (!me.alive) return; me.takeHit(m.part, m.dmg, m.E, m.dx, m.dy, actor(m.s), { pen: !!m.pen, prot: m.prot }); } return;
       case 'blast': if (!H) { const me = g.player.a; if (me.alive) me.blast(m.k, m.x, m.y, actor(m.o)); } return;
       case 'death': { const a = actor(m.id); if (!a || !a.alive) return; if (H && a.owner !== from) return; if (m.lh) a.lastHit = { part: m.lh[0], E: m.lh[1], dx: m.lh[2], dy: m.lh[3], pen: !!m.lh[4] }; a.health.cause = m.c || a.health.cause; a._netDie = true; a.die(m.ang, actor(m.k)); this.relay(m, L); return; }
       case 'say': { this.mute = true; try { const d = A.speak(m.lang, m.sit, m.x, m.y, m.spk, m.o || {}); if (m.name) { if (!d) g.audio?.radio(m.x, m.y); g.hud?.squadMsg(m.name, m.text); } } finally { this.mute = false; } this.relay(m, L); return; }
       case 'foley': { if (m.k === 'gren_pin') A.play('gren_pin', m.x, m.y, { gain: 0.7, wet: 0.2 }); else A.foley(m.k, m.x, m.y, m.gn); this.relay(m, L); return; }
-      case 'hp': { const a = actor(m.id); if (!a || !a.remote) return; unpackHealth(a, m.h); a.netAm = m.am; this.relay(m, L); return; }
+      case 'hp': { const a = actor(m.id); if (!a || !a.remote) return; if (H && a.owner !== from) return; unpackHealth(a, m.h); a.netAm = m.am; a.netAmmo = m.w || null; this.relay(m, L); return; }
       case 'treat': { const a = actor(m.id); if (!a) return;
         if (H && a.owner > 0 && a.owner !== from) { this.link(a.owner)?.send(m); return; }
         if (a.remote) return; const msg = applyTreat(a, m.med, m.part), who = this.nameOf(actor(m.by));
@@ -219,7 +246,7 @@ export class NetGame {
     if (m.prot === 'plate') { g.audio?.impact('plate', a.x, a.y, 1.2, false); g.fx.impact(a.x - m.dx * 0.2, a.y - m.dy * 0.2, 1.2, 'metal', 0x888888, -m.dx, -m.dy, false); }
     else if (m.prot === 'helmet') { g.audio?.impact('helmet', a.x, a.y, 1.7, false); g.fx.impact(a.x - m.dx * 0.15, a.y - m.dy * 0.15, 1.7, 'metal', 0x888888, -m.dx, -m.dy, true); }
     else { g.fx.blood(a.x, a.y, m.dx, m.dy, m.part === 'head' ? 1.3 : 1); g.audio?.impact('flesh', a.x, a.y, 1.2, false); }
-    a.rig.hit(Math.atan2(m.dy, m.dx)); a.hitDirT = 1; a.lastHit = { part: m.part, E: 1000, dx: m.dx, dy: m.dy, pen: !m.prot };
+    g.events.emit('flinch', a, Math.atan2(m.dy, m.dx)); a.hitDirT = 1; a.lastHit = { part: m.part, E: 1000, dx: m.dx, dy: m.dy, pen: !m.prot };
     if (m.s && m.s === g.player.a.id) g.stats.hits++;
   }
   // el anfitrión hiere a un jugador remoto: efectos aquí, y el daño se aplica en su máquina (su chaleco, su sangre)
@@ -247,8 +274,6 @@ export class NetGame {
   applyTeam(m) {
     const g = this.g;
     for (const d of m.mates) { const s = g.squad.find((q) => q.a.id === d.id); if (!s) continue; s.status = d.st; s.roe = d.roe; s.order = { type: d.o[0], x: d.o[1] ?? undefined, y: d.o[2] ?? undefined }; s.visible = !!d.v; s.tgt = d.tg ? this.byId.get(d.tg) || null : null; s.am = d.am; }
-    // puertas: si dos jugadores tocan la misma a la vez, el estado del anfitrión manda
-    if (m.doors) { const open = new Set(m.doors); g.doors.list.forEach((d, i) => { const want = open.has(i); if (d.open !== want) { d._mis = (d._mis || 0) + 1; if (d._mis >= 2) { d._mis = 0; g.doors.setState(d, want, d.swing, false, null); } } else d._mis = 0; }); }
     if (m.mark) { const a = m.mark.id ? this.byId.get(m.mark.id) : null; g.mark = { actor: a && a.alive ? a : null, x: m.mark.x, y: m.mark.y, t: g.time, seen: g.time - m.mark.age, net: true }; } else if (g.mark && g.mark.net) g.mark = null;
   }
   nameOf(a) { if (!a) return 'Un compañero'; if (a === this.g.player.a) return 'Tú'; if (a.human) return this.roster[a.owner]?.name || 'Jugador'; const s = this.g.squad.find((q) => q.a === a); return s ? s.name : 'Un compañero'; }

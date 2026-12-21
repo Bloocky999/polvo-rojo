@@ -1,0 +1,21 @@
+{
+  "name": "polvo-rojo",
+  "private": true,
+  "version": "0.7.0",
+  "type": "module",
+  "description": "Juego táctico cenital en HTML5",
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "test:sim": "node tests/run.mjs sim",
+    "test:web": "node tests/run.mjs web",
+    "test:coop": "node tests/run.mjs coop",
+    "perf": "node tests/perf.mjs"
+  },
+  "devDependencies": {
+    "aedes": "^0.51.3",
+    "peer": "^1.0.2",
+    "pixi.js": "7.3.2",
+    "playwright": "^1.40.0",
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,7 @@
+module.exports = async (pg) => {
+  await pg.waitForTimeout(1500); const E = (f) => pg.evaluate(f);
+  console.log(await E(() => { const g = window.__game, a = g.player.a; let best = null; for (const h of g.hostiles) { if (!h.a.alive || h.mg || h.squad.alive.length < 3) continue; const d = Math.hypot(h.a.x - a.x, h.a.y - a.y); if (!best || d < best.d) best = { h, d }; }
+    const h = best.h; const W = g.world; for (let r = 18; r < 30; r += 1) for (let k = 0; k < 16; k++) { const x = h.a.x + Math.cos(k / 16 * 6.28) * r, y = h.a.y + Math.sin(k / 16 * 6.28) * r; const n = W.navCell(x, y); if (W.nav[n] && W.los(x, y, 1.5, h.a.x, h.a.y, 1.5) && !W.bid[W.idx(x, y)]) { a.x = a.px = x; a.y = a.py = y; for (const m of g.squad) { m.a.x = m.a.px = x + 1; m.a.y = m.a.py = y; m.order = { type: 'hold', x: x + 1, y }; m.roe = 'hold'; } window.__sq = h.squad; h.spot({ x, y, vx: 0, vy: 0, speed: 0 }); return 'colocado a ' + r + ' m de ' + h.squad.alive.length; } } return 'no'; }));
+  const t0 = Date.now(); const st = {};
+  for (let i = 0; i < 40; i++) { await pg.waitForTimeout(1000); const r = await E(() => { const sq = window.__sq; return sq.alive.map((m) => m.state + (m.cRole === 'flank' ? '*' : '') + ':' + m.a.supp.toFixed(1)).join(' ')+ ' still=' + (sq.stillK ? (window.__game.time - sq.stillK.t).toFixed(0) : '-') + ' roles=' + sq.alive.map((m) => m.cRole + (m.path ? 'P' : '')).join(',') + ' flankT=' + (sq.flankT ? sq.flankT.toFixed(0) : '-'); }); if (i % 5 === 0) console.log(i, r); }
+};

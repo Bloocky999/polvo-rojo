@@ -167,6 +167,8 @@ export class InventoryUI {
     while (left > 0) { const b = mkItem(id, { count: Math.min(left, ITEMS[id].cap) }); left -= b.count; if (!this.inv.add(b)) this.toGround(b); }
     mag.count = 0; this.after();
   }
-  toGround(it) { const a = this.g.player.a, box = this.g.lootDrop(a.x, a.y, it); if (!this.loot) this.loot = box; }
-  after() { const a = this.g.player.a; a.gunsFromInv(); a.syncMags(); this.g.hud?.invChanged?.(); }
+  toGround(it) { const a = this.g.player.a, box = this.g.loot.drop(a.x, a.y, it); if (!this.loot) this.loot = box; }
+  after() { const a = this.g.player.a; a.gunsFromInv(); a.syncMags(); this.g.hud?.invChanged?.(); this.g.loot.commit(this.loot); }
+  // lo que se está registrando ha cambiado por otro lado (otro jugador, o el anfitrión lo ha confirmado)
+  boxChanged(b) { if (this.loot && this.loot.merged) this.loot = this.loot.merged; if (this.open && this.loot === b && !this.drag) this.render(); }
 }

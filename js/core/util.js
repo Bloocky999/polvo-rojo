@@ -19,8 +19,14 @@ export class RNG {
   gauss() { return (this.next() + this.next() + this.next() + this.next() - 2) / 1.15; }
   sign() { return this.next() < 0.5 ? -1 : 1; }
 }
+// Dos fuentes de azar separadas. R es la cosmética (partículas, sonido, dibujo): distinta en cada partida y sin efecto
+// en el juego. S es la de la SIMULACIÓN: con la misma semilla y las mismas órdenes, la partida sale igual paso a paso.
+// Nada de lo que solo se ve o se oye puede tirar de S, o cambiaría el resultado según la máquina.
 export const R = new RNG(Date.now() & 0xffffff);
 export const rnd = (a = 1, b) => (b === undefined ? R.next() * a : R.range(a, b));
+export const S = new RNG(1);
+export const srnd = (a = 1, b) => (b === undefined ? S.next() * a : S.range(a, b));
+export const seedSim = (seed) => { S.s = (seed >>> 0) || 1; };
 
 export function hash2(x, y, s = 0) {
   let h = Math.imul((x | 0) * 374761393 + (y | 0) * 668265263 + s * 2147483647, 1274126177);

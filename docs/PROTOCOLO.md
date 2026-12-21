@@ -1,0 +1,74 @@
+# Protocolo de red · uc-v2
+
+Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
+Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
+
+## Versiones
+
+`PROTO` se comprueba al entrar en la sala (`hello.p`). Si no coincide, el anfitrión responde `reject` y el invitado lee
+«Tenéis versiones distintas del juego». El prefijo del nombre de la sala (`urbancombat-uc-v1-`) **no** cambia con la versión:
+si cambiara, una versión vieja y una nueva no se encontrarían y el mensaje sería «no hay ninguna partida con ese código».
+Hay que subir `PROTO` con cualquier cambio de este documento. uc-v2 y uc-v1 no pueden jugar juntas.
+
+## Canales
+
+| Canal | Garantía | Uso |
+|---|---|---|
+| `r` | fiable y en orden, JSON | sucesos y peticiones |
+| `u` | sin garantía ni orden, binario | instantáneas |
+
+Por retransmisión (MQTT) los dos van por la misma conexión TCP. PeerJS rechaza mensajes JSON de más de 16 300 bytes: los
+grandes van en trozos `part` de 12 000 caracteres (`{id, i, n, s}`) y se recomponen antes de tratarlos.
+
+## Instantáneas (binario, big-endian)
+
+Paquete: `[tipo u8 = 2][hora f32][n u16][n × 28 B][m u8][m × (arma fija u8, ángulo i16)]`
+
+| Byte | Campo | Tipo |
+|---|---|---|
+| 0 | id | u16 |
+| 2 / 6 | x / y | **i32, milímetros** (±2 147 km; antes i16 en centímetros, tope 327,67 m) |
+| 10 | dirección | i16, 1e-4 rad |
+| 12 / 14 | velocidad x / y | i16, cm/s |
+| 16 | indicadores | u16 (…, 2048 = pasa munición) |
+| 18, 19, 20 | gesto, avance, zona | u8 ×3 |
+| 21 | inclinación | i8 |
+| 22 | recarga (255 = no) | u8 |
+| 23, 24 | arma, arma fija | u8 ×2 |
+| 25 | inclinación pedida | i8 |
+| 26 | **a quién atiende** (cura o munición) | u16 |
+
+- Cada paquete pesa ≤ 1100 bytes (39 personajes) y se entiende solo. Perder uno no estropea la instantánea entera.
+- Anfitrión → invitados, 20 por segundo. Invitado → anfitrión, 30 por segundo (20 por retransmisión), solo su operador.
+- Reparto: siempre los del propio bando y quien esté a menos de 130 m; el resto, una de cada 8 instantáneas. Un jugador
+  caído lo recibe todo, porque observa a otro. Los invitados de un mismo retransmisor comparten envío (la unión).
+
+## Autoridad
+
+El invitado simula su operador (movimiento, puntería, inventario propio, salud propia). Todo lo compartido lo decide el
+anfitrión, que comprueba que quien pide es dueño de ese personaje, está vivo y está al alcance (4 m).
+
+| Mensaje | Sentido | Contenido |
+|---|---|---|
+| `kick` | inv → anf | puerta `i`, `k`: 1 patada, 0 probar el pomo |
+| `lock` | anf → todos | golpes que le quedan a la cerradura |
+| `door` | ambos | abrir o cerrar. Si no vale (lejos, cerrada con llave), el anfitrión devuelve cómo está |
+| `loot` | inv → anf | caja, `seq`, operaciones `take` / `put` / `set` |
+| `box` | anf → cada uno | contenido entero de una caja, `rev` y `ack` (última `seq` de ese invitado incluida) |
+| `lootno` | anf → inv | lo que no ha podido coger (`no`) y lo que se le devuelve (`back`) |
+| `drop` / `bound` | inv → anf / vuelta | objeto al suelo con número provisional, y su número definitivo |
+| `supply` / `give` | inv → anf / anf → inv | munición que cambia de manos; lo rechazado o sobrante vuelve |
+| `hp` | ambos | salud y `w` = `{w, gl, n}`: arma y cargadores que le quedan |
+
+Cajas: `a<id>` es el cuerpo de ese personaje, `p<n>` un montón del suelo. El contenido de un cuerpo lo genera el anfitrión
+una vez, al morir. Cada máquina numera sus objetos en su tramo (`jugador × 1e9`), así que un objeto conserva su número al
+cambiar de manos.
+
+## Puesta al día completa
+
+Cada segundo el anfitrión manda `dig`: huellas de puertas y cerraduras, cristales, objetos rotos, bajas y cajas. Si no
+coincide con la del invitado dos veces seguidas, este pide `sync` y recibe `state` con todo ello. Aplicarlo es idempotente
+y no repite sonidos ni efectos. El anfitrión atiende como mucho una petición cada 2 s por invitado.
+
+No hay (todavía) reconexión ni protección contra trampas: el anfitrión se fía del inventario y la salud que declara cada
+jugador sobre sí mismo.

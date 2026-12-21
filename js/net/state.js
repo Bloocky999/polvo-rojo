@@ -1,0 +1,34 @@
+// Puesta al día completa del mundo. Los cambios viajan como sucesos sueltos (puerta, cristal, objeto roto, baja, botín);
+// si alguno se pierde o dos se cruzan, el resumen que el anfitrión manda cada segundo no coincide con el del invitado y
+// este pide el estado entero, que se aplica tantas veces como haga falta sin repetir efectos.
+const h32 = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+const mix = (n) => { n = Math.imul(n ^ (n >>> 15), 2246822507); return (n ^ (n >>> 13)) >>> 0; };
+const sum = (it, f) => { let h = 0; for (const q of it) h = (h + mix(f(q))) >>> 0; return h; };
+const doorKey = (d) => (d.open ? 'a' : d.locked ? 'l' + (d.lockHP ?? '') : 'c');
+const gone = (N) => { const L = []; for (const a of N.byId.values()) if (a.gone) L.push(a.id); return L; };
+export function digest(g, N) {
+  return { d: h32(g.doors.list.map(doorKey).join()), g: sum(g.brokenGlass, (c) => c), p: sum(g.brokenProps, (k) => k), a: sum(N.byId.values(), (a) => (a.gone ? a.id + 7e5 : a.alive ? 0 : a.id)),
+    b: sum(g.loot.list.filter((b) => !b.tmp), (b) => h32(b.id + ':' + b.rev)) };
+}
+export const sameDigest = (p, q) => p.d === q.d && p.g === q.g && p.p === q.p && p.a === q.a && p.b === q.b;
+export function fullState(g, N, L) {
+  return { t: 'state', doors: g.doors.list.map((d) => [d.open ? 1 : 0, d.locked ? 1 : 0, d.lockHP ?? -1, d.swing]), glass: [...g.brokenGlass], props: g.brokenProps.slice(), gone: gone(N),
+    dead: g.actors.filter((a) => !a.alive).map((a) => [a.id, +(a.fall ? a.fall.ang : a.aim).toFixed(2), a.health.cause || '', +a.x.toFixed(2), +a.y.toFixed(2)]), boxes: g.loot.list.map((b) => N.packBox(b, L)) };
+}
+export function applyState(g, N, m) {
+  m.doors.forEach(([open, locked, hp, sw], i) => { const d = g.doors.list[i]; if (!d) return; if (d.open !== !!open) g.doors.setState(d, !!open, sw, false, null, true); d.locked = !!locked; if (hp >= 0) d.lockHP = hp; else delete d.lockHP; });
+  for (const c of m.glass) if (!g.brokenGlass.has(c)) { g.breakGlassCell(c, true, true); g.brokenGlass.add(c); }
+  for (const k of m.props) g.breakProp(k, true);
+  for (const id of m.gone) { const a = N.byId.get(id); if (a && !a.gone && a !== g.player.a) N.removeActor(a); }
+  for (const [id, ang, cause, x, y] of m.dead) { const a = N.byId.get(id); if (!a || !a.alive || a === g.player.a) continue; a.x = a.px = x; a.y = a.py = y; a.health.cause = cause; a._netDie = true; a.die(ang, null); }
+  const ids = new Set(m.boxes.map((b) => b.id)); for (const b of g.loot.list) if (!b.tmp && !ids.has(b.id)) g.loot.remove(b); for (const b of m.boxes) g.loot.receive(b);
+}
+// Los mensajes JSON de PeerJS no pueden pasar de 16 300 bytes: los grandes van en trozos por el canal fiable y ordenado
+export const PART = 12000;
+let nPart = 0;
+export function sendBig(L, m) {
+  const s = JSON.stringify(m).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); if (s.length <= PART) { L.send(m); return 1; }
+  const id = ++nPart, n = Math.ceil(s.length / PART); for (let i = 0; i < n; i++) L.send({ t: 'part', id, i, n, s: s.slice(i * PART, (i + 1) * PART) }); return n;
+}
+// devuelve el mensaje entero cuando llega el último trozo
+export function joinPart(store, m) { let P = store.get(m.id); if (!P) store.set(m.id, (P = [])); P[m.i] = m.s; if (P.filter((x) => x !== undefined).length < m.n) return null; store.delete(m.id); return JSON.parse(P.join('')); }

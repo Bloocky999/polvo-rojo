@@ -57,6 +57,8 @@ export const MAGTYPE = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7', m4: 'stanag30'
 export const MAGITEM = { stanag30: 'mag_stanag', m249_200: 'box_m249', m14_20: 'mag_m14', glock15: 'mag_glock', akm30: 'mag_akm', ak74_30: 'mag_ak74', pkm100: 'box_pkm', svd10: 'mag_svd', '40mm': 'gl40', pg7: 'pg7v' };
 
 let UID = 1;
+// en red cada máquina numera sus objetos en su propio tramo: un objeto que cambia de manos conserva su número y no choca
+export const uidSpace = (k) => { UID = k * 1e9 + 1; };
 export function mkItem(id, data = {}) {
   const d = ITEMS[id]; const it = { uid: UID++, id, def: d, rot: false, x: 0, y: 0 };
   if (d.kind === 'mag') { it.count = data.count ?? d.cap; it.ammo = data.ammo || AMMO_DEF[CAL[d.magType]] || null; }
@@ -65,6 +67,18 @@ export function mkItem(id, data = {}) {
   if (d.kind === 'weapon') it.gun = data.gun || makeGun(d.gun, 1);
   if (d.kind === 'pack') it.grid = new Grid(d.grid[0], d.grid[1], d.name);
   return it;
+}
+// objeto ↔ datos sueltos, para enviarlo a otra máquina (con su arma, cargadores y lo que lleve dentro)
+const GUN_KEYS = ['id', 'mag', 'chamber', 'ammo', 'mags', 'mode', 'heat', 'hot', 'jam', 'magDef', 'prefAmmo', 'empty'];
+const packGun = (g) => { const o = {}; for (const k of GUN_KEYS) if (g[k] !== undefined && g[k] !== null) o[k] = k === 'heat' ? +g[k].toFixed(2) : k === 'mags' ? g[k].slice() : g[k]; return o; };
+const unpackGun = (o) => { const g = makeGun(o.id, 1); for (const k of GUN_KEYS) if (o[k] !== undefined) g[k] = o[k]; return g; };
+export function packItem(it) {
+  const o = { u: it.uid, i: it.id, x: it.x, y: it.y, r: it.rot ? 1 : 0 }; if (it.count !== undefined) o.c = it.count; if (it.ammo) o.a = it.ammo; if (it.uses !== undefined) o.n = it.uses;
+  if (it.gun) o.g = packGun(it.gun); if (it.gl) o.gl = packGun(it.gl); if (it.grid) o.in = it.grid.items.map(packItem); return o;
+}
+export function unpackItem(o) {
+  const d = o && ITEMS[o.i]; if (!d) return null; const it = mkItem(o.i, { count: o.c === undefined ? undefined : Math.max(0, Math.min(d.cap ?? 1, o.c | 0)), ammo: AMMO[o.a] ? o.a : undefined, uses: o.n, gun: o.g && WEAPONS[o.g.id] ? unpackGun(o.g) : undefined });
+  if (o.a && AMMO[o.a]) it.ammo = o.a; if (o.gl) it.gl = unpackGun(o.gl); it.uid = o.u; it.x = o.x | 0; it.y = o.y | 0; it.rot = !!o.r; if (o.in && it.grid) for (const q of o.in) { const c = unpackItem(q); if (c) it.grid.place(c, c.x, c.y, c.rot) || it.grid.add(c); } return it;
 }
 export const iw = (it) => (it.rot ? it.def.h : it.def.w);
 export const ih = (it) => (it.rot ? it.def.w : it.def.h);
@@ -134,21 +148,29 @@ export const ROLES = {
 };
 export const ROLE_ORDER = ['rifle', 'mg', 'gren', 'medic', 'dmr', 'assault', 'ammo'];
 // --- reparto de munición (municionero)
-const gunOf = (a) => a.primary || (a.guns && a.guns[0]);
+// De quien se simula en otra máquina no hay inventario aquí: netAmmo es lo que esa máquina cuenta de él dos veces por
+// segundo ({ w: arma principal, gl: lleva lanzagranadas, n: cargadores de recambio }).
+const needsOf = (a) => { if (a.remote) return a.netAmmo && WEAPONS[a.netAmmo.w] ? { w: WEAPONS[a.netAmmo.w], gl: !!a.netAmmo.gl, n: a.netAmmo.n } : null;
+  const g = a.primary || (a.guns && a.guns[0]); if (!g || !a.inv) return null; const w = g.w; return { w, gl: !!g.gl, n: w.tube ? Math.floor(a.inv.shellCount('12g') / 8) : a.inv.mags(w.magType).length }; };
+export const ammoState = (a) => { const q = needsOf(a); return q && { w: q.w.id, gl: q.gl ? 1 : 0, n: q.n }; };
 // munición de recambio que le queda a alguien para su arma principal
-export function spareAmmo(a) { const g = gunOf(a); if (!g || !a.inv) return 99; const w = g.w; if (w.tube) return Math.floor(a.inv.shellCount('12g') / 8); return a.inv.mags(w.magType).length; }
+export function spareAmmo(a) { const q = needsOf(a); return q ? q.n : 99; }
 export function lowAmmo(a) { return a.alive && spareAmmo(a) <= 1; }
-// lo que el municionero puede pasar para el arma de otro: cargadores de su tipo o cajas de su calibre
-function suppliesFor(giver, recv) { const g = gunOf(recv); if (!g || !giver.inv) return []; const w = g.w, out = [];
-  for (const it of giver.inv.all()) { if (w.tube ? it.def.kind === 'ammo' && it.def.cal === '12g' : it.def.magType === w.magType && it.count > 0) out.push(it); }
-  // y granadas de 40 mm si lleva lanzagranadas
-  if (g.gl) for (const it of giver.inv.all()) if (it.def.magType === '40mm') out.push(it);
-  return out; }
-export function canSupply(giver, recv) { return giver !== recv && giver.role === 'ammo' && recv.inv && suppliesFor(giver, recv).length > 0; }
-// pasa hasta 3 cargadores (o cajas) y 2 granadas de 40 mm; devuelve cuántos objetos han cambiado de manos
-export function supply(giver, recv) { let n = 0, nm = 0, ng = 0;
-  for (const it of suppliesFor(giver, recv)) { const gl = it.def.magType === '40mm'; if (gl ? ng >= 2 : nm >= 3) continue; const par = it.parent; if (!par) continue; par.remove(it); if (!recv.inv.add(it)) { giver.inv.add(it); break; } n++; if (gl) ng++; else nm++; }
-  if (n) { giver.syncMags?.(); recv.syncMags?.(); } return n; }
+const isMain = (it, w) => (w.tube ? it.def.kind === 'ammo' && it.def.cal === '12g' : it.def.magType === w.magType && it.count > 0);
+// ¿le sirve este objeto a quien lo recibe? (cargador de su tipo, caja de su calibre, o 40 mm si lleva lanzagranadas)
+export function suits(it, recv) { const q = needsOf(recv); return !!q && (isMain(it, q.w) || (q.gl && it.def.magType === '40mm')); }
+// lo que el municionero puede pasar para el arma de otro: hasta 3 cargadores (o cajas) y 2 granadas de 40 mm
+function suppliesFor(giver, recv) { const q = needsOf(recv); if (!q || !giver.inv) return []; const all = giver.inv.all();
+  return all.filter((it) => isMain(it, q.w)).slice(0, 3).concat(q.gl ? all.filter((it) => it.def.magType === '40mm').slice(0, 2) : []); }
+export function canSupply(giver, recv) { return giver !== recv && giver.role === 'ammo' && suppliesFor(giver, recv).length > 0; }
+// mete los objetos en el inventario de alguien de esta máquina; devuelve los que no caben
+export function receiveItems(recv, items) { const left = items.filter((it) => !recv.inv.add(it)); recv.syncMags?.(); return left; }
+// el municionero suelta los objetos y los recibe el otro, aquí o en su máquina. Devuelve cuántos cambian de manos
+export function supply(g, giver, recv) {
+  const items = suppliesFor(giver, recv).filter((it) => it.parent); if (!items.length) return 0; for (const it of items) it.parent.remove(it);
+  if (recv.remote) { recv.netAmmo.n += items.length; g.net.sendSupply(giver, recv, items); giver.syncMags?.(); return items.length; }
+  const left = receiveItems(recv, items); for (const it of left) giver.inv.add(it); giver.syncMags?.(); return items.length - left.length;
+}
 // el resto del equipo: complementa el rol del jugador
 export function squadRoles(playerRole) { return ['mg', 'medic', 'gren', 'rifle', 'assault', 'dmr'].filter((r) => r !== playerRole).slice(0, 3); }
 
@@ -172,7 +194,7 @@ function buildLoadout0(role) {
   return inv;
 }
 // botín de un miliciano: su arma con lo que quede en ella, los cargadores que llevaba y algo más
-export function lootOf(actor, rng = Math.random) {
+export function lootOf(actor, rng) {
   const g = new Grid(8, 6, 'Cuerpo');
   for (const gun of actor.guns) { if (ITEMS['w_' + gun.id]) g.add(mkItem('w_' + gun.id, { gun }));
     for (const n of gun.mags) { const mi = gun.id === 'rpk' ? 'mag_rpk45' : MAGITEM[MAGTYPE[gun.id]]; if (mi) g.add(mkItem(mi, { count: Math.min(n, ITEMS[mi].cap), ammo: gun.ammo })); } }

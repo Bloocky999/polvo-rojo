@@ -1,0 +1,31 @@
+# Pruebas
+
+```
+npm install                # una vez: playwright, servidor de señalización, retransmisor y pixi.js locales
+npx playwright install chromium
+npm test                   # todo
+npm run test:sim           # sin navegador
+npm run test:web           # en solitario, Chromium
+npm run test:coop          # dos y tres navegadores
+npm run perf               # tiempos de la simulación (no comprueba nada)
+```
+
+Sale con código 1 si algo falla. Un solo archivo: `node tests/run.mjs ia`.
+
+| Archivo | Qué comprueba |
+|---|---|
+| mundo | mapas idénticos a la referencia, reglas del generador, visión, rutas |
+| balistica | penetración idéntica a la referencia, letalidad a varias distancias |
+| medicina, botin, ia, sonido, red | cada sistema sin navegador |
+| determinismo | misma semilla y mismas órdenes, mismo resultado; la simulación no toca el dibujo |
+| web | arranque, texturas de la GPU, recorte de sprites, hilo del sonido |
+| coop, coop3 | red real entre navegadores |
+
+`referencia.json` se grabó con el código anterior a la fase 0. Si un cambio altera a propósito los mapas o la balística, hay
+que volver a grabarla, y decirlo.
+
+`headless.mjs` monta una partida entera en Node; `navegador.mjs` maneja las páginas.
+
+`diagnostico/` son guiones de mirar, no de aprobar: imprimen medidas o guardan capturas en `/tmp`. Necesitan el juego en
+`http://localhost:8765` (`python3 -m http.server 8765`), y los de red además `npx peerjs --port 9000`. Se lanzan desde su
+carpeta: `node t_dbg.js ./d_door.js` (en solitario) o `node t_mp.js ./dmp2.js` (dos jugadores).

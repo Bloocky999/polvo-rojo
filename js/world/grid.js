@@ -3,6 +3,7 @@
 // (colisión, visión, balística, sonido) y las texturas de la GPU salen de aquí.
 import { SM, SMP, GM } from './materials.js';
 import { clamp } from '../core/util.js';
+import { fieldKernel } from './field.js';
 
 export const CELL = 0.125, INV = 8;
 export const F_WIN = 1, F_GLASS = 2, F_DOOR = 4, F_CLOSED = 8, F_PROP = 16; // F_PROP: celda ocupada por un objeto con dibujo propio (no estructura)
@@ -18,7 +19,8 @@ export class World {
     this.block = new Uint8Array(n); this.debris = new Uint8Array(n);
     this.texHgt = new Uint8Array(n * 4); this.texMat = new Uint8Array(n * 4);
     this.bld = [null];
-    this.dirty = null; this.bakeDirty = [];
+    this.dirty = null; this.bakeDirty = []; // dirty: rectángulos de textura pendientes de subir a la GPU
+    this.airMods = []; // zonas donde ha cambiado de verdad el paso del aire (para el campo acústico)
     this.doorAt = new Int16Array(n).fill(-1);
     this.nw = this.gw >> 1; this.nh = this.gh >> 1;
   }
@@ -196,8 +198,7 @@ export class World {
     this.markDirty(x0, y0, x1, y1);
   }
   markDirty(x0, y0, x1, y1) {
-    const d = this.dirty; if (!d) this.dirty = { x0, y0, x1, y1 };
-    else { d.x0 = Math.min(d.x0, x0); d.y0 = Math.min(d.y0, y0); d.x1 = Math.max(d.x1, x1); d.y1 = Math.max(d.y1, y1); }
+    (this.dirty || (this.dirty = [])).push([x0, y0, x1, y1]);
     this.bakeDirty.push([x0 - 14, y0 - 14, x1 + 14, y1 + 14]);
   }
   // Cambio local (puerta, cristal, destrucción): actualiza bloqueo, navegación, aire y GPU
@@ -213,7 +214,7 @@ export class World {
     const nw = this.nw, nh = this.nh, gw = this.gw;
     if (!this.walk) { this.walk = new Uint8Array(nw * nh); this.nav = new Uint8Array(nw * nh); this.air = new Uint8Array(nw * nh); this.navDoor = new Uint8Array(nw * nh); }
     const a = Math.max(0, Math.floor(x0 * 4) - 1), b = Math.min(nw, Math.ceil(x1 * 4) + 1), c = Math.max(0, Math.floor(y0 * 4) - 1), d = Math.min(nh, Math.ceil(y1 * 4) + 1);
-    for (let y = c; y < d; y++) for (let x = a; x < b; x++) {
+    let airOld = false; for (let y = c; y < d; y++) for (let x = a; x < b; x++) {
       let w = 1, door = 0, air = 1;
       for (let k = 0; k < 4; k++) {
         const i = (y * 2 + (k >> 1)) * gw + x * 2 + (k & 1);
@@ -221,8 +222,9 @@ export class World {
         if (this.block[i]) w = 0;
         const m = this.solidAt(i, 1.5); if (m) air = 0;
       }
-      const n = y * nw + x; this.walk[n] = w; this.navDoor[n] = door; this.air[n] = air;
+      const n = y * nw + x; this.walk[n] = w; this.navDoor[n] = door; if (this.air[n] !== air) { this.air[n] = air; airOld = true; }
     }
+    if (airOld) this.airMods.push([a / 4, c / 4, b / 4, d / 4]); (this._cq || (this._cq = [])).push([a - 1, c - 1, b + 1, d + 1]);
     for (let y = Math.max(1, c - 1); y < Math.min(nh - 1, d + 1); y++) for (let x = Math.max(1, a - 1); x < Math.min(nw - 1, b + 1); x++) {
       const n = y * nw + x; let ok = this.walk[n];
       if (ok) for (let k = 0; k < 8 && ok; k++) { const dx = [-1, 0, 1, -1, 1, -1, 0, 1][k], dy = [-1, -1, -1, 0, 0, 1, 1, 1][k]; if (!this.walk[n + dy * nw + dx]) ok = 0; }
@@ -253,31 +255,52 @@ export class World {
     }
     return false;
   }
+  // ---- plano grueso para las rutas: bloques de 1 m, partidos en las zonas que de verdad se comunican por dentro (hasta 8
+  // por bloque). Las uniones entre zonas son exactas: si por aquí no hay camino, no lo hay. Se rehace solo donde cambia
+  coarse() {
+    const nw = this.nw, nh = this.nh, cw = (this.cw = Math.ceil(nw / 4)), ch = (this.ch = Math.ceil(nh / 4)), nav = this.nav, n = cw * ch * 8;
+    if (!this.lab) { this.lab = new Uint8Array(nw * nh); this.cD = new Uint8Array(cw * ch); this.cF = new Uint8Array(cw * ch); this._cq = [[0, 0, nw, nh]]; this._cg = new Float32Array(n); this._cp = new Int32Array(n); this._cs = new Uint32Array(n); this._cc = new Uint32Array(n); this._cor = new Uint32Array(cw * ch); this._rem = new Float32Array(cw * ch); this._chp = new Int32Array(n * 2); this._chf = new Float32Array(n * 2); }
+    const lab = this.lab, q = [];
+    for (const [x0, y0, x1, y1] of this._cq) for (let Y = Math.max(0, y0 >> 2); Y < Math.min(ch, (y1 >> 2) + 1); Y++) for (let X = Math.max(0, x0 >> 2); X < Math.min(cw, (x1 >> 2) + 1); X++) {
+      const ax = X * 4, ay = Y * 4, bx = Math.min(nw, ax + 4), by = Math.min(nh, ay + 4); let k = 0, d = 0, f = 0;
+      for (let y = ay; y < by; y++) for (let x = ax; x < bx; x++) { lab[y * nw + x] = 0; if (this.navDoor[y * nw + x]) d = 1; }
+      for (let y = ay; y < by; y++) for (let x = ax; x < bx; x++) { const m = y * nw + x; if (nav[m]) f++; if (!nav[m] || lab[m]) continue; lab[m] = ++k; q.push(m);
+        while (q.length) { const c = q.pop(), cx = c % nw, cy = (c / nw) | 0; if (cx > ax && nav[c - 1] && !lab[c - 1]) { lab[c - 1] = k; q.push(c - 1); } if (cx < bx - 1 && nav[c + 1] && !lab[c + 1]) { lab[c + 1] = k; q.push(c + 1); } if (cy > ay && nav[c - nw] && !lab[c - nw]) { lab[c - nw] = k; q.push(c - nw); } if (cy < by - 1 && nav[c + nw] && !lab[c + nw]) { lab[c + nw] = k; q.push(c + nw); } } }
+      this.cD[Y * cw + X] = d; this.cF[Y * cw + X] = f === 16 ? 1 : 0; }
+    this._cq.length = 0;
+  }
+  // ruta gruesa de t a s: marca un pasillo de ±2 m a su alrededor y lo que falta desde cada bloque. false: no se puede llegar
+  corridor(s, t) {
+    if (!this.lab || this._cq.length) this.coarse();
+    const nw = this.nw, nh = this.nh, cw = this.cw, ch = this.ch, lab = this.lab, g = this._cg, par = this._cp, st = this._cs, cl = this._cc, hp = this._chp, hf = this._chf, stamp = this._stamp, C = (n) => ((((n / nw) | 0) >> 2) * cw + ((n % nw) >> 2)) * 8 + lab[n] - 1, a = C(t), b = C(s), bx = (b >> 3) % cw, by = ((b >> 3) / cw) | 0;
+    let hs = 0, ok = false;
+    const push = (n, f) => { let k = hs++; while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= f) break; hp[k] = hp[p]; hf[k] = hf[p]; k = p; } hp[k] = n; hf[k] = f; };
+    const F = this.cF, go = (c, m, cost) => link(c, C(m), cost), link = (c, n, cost) => { if (cl[n] === stamp) return; const ng = g[c] + cost + (this.cD[n >> 3] ? 0.4 : 0); if (st[n] === stamp && ng >= g[n]) return; st[n] = stamp; g[n] = ng; par[n] = c; const dx = Math.abs((n >> 3) % cw - bx), dy = Math.abs((((n >> 3) / cw) | 0) - by); push(n, ng + (dx + dy - 0.5858 * Math.min(dx, dy)) * 1.1); };
+    g[a] = 0; st[a] = stamp; par[a] = -1; push(a, 0);
+    while (hs > 0) {
+      const c = hp[0], ln = hp[--hs], lf = hf[hs]; { let k = 0; for (;;) { let q = 2 * k + 1; if (q >= hs) break; if (q + 1 < hs && hf[q + 1] < hf[q]) q++; if (hf[q] >= lf) break; hp[k] = hp[q]; hf[k] = hf[q]; k = q; } hp[k] = ln; hf[k] = lf; }
+      if (cl[c] === stamp) continue; cl[c] = stamp; if (c === b) { ok = true; break; }
+      const l = (c & 7) + 1, x0 = ((c >> 3) % cw) * 4, y0 = (((c >> 3) / cw) | 0) * 4, w = x0 > 0, e = x0 + 4 < nw, u = y0 > 0, o = y0 + 4 < nh, i0 = y0 * nw + x0, B = c >> 3;
+      // bloque despejado rodeado de bloques despejados (lo normal en la calle): sin mirar casilla a casilla
+      if (F[B] && w && e && u && o && F[B - 1] && F[B + 1] && F[B - cw] && F[B + cw] && F[B - cw - 1] && F[B - cw + 1] && F[B + cw - 1] && F[B + cw + 1]) { link(c, c - 8, 1); link(c, c + 8, 1); link(c, c - cw * 8, 1); link(c, c + cw * 8, 1); link(c, c - cw * 8 - 8, 1.4142); link(c, c - cw * 8 + 8, 1.4142); link(c, c + cw * 8 - 8, 1.4142); link(c, c + cw * 8 + 8, 1.4142); continue; }
+      for (let k = 0; k < 4; k++) { let m;
+        if (w && lab[(m = i0 + k * nw)] === l && lab[m - 1]) go(c, m - 1, 1); if (e && lab[(m = i0 + k * nw + 3)] === l && lab[m + 1]) go(c, m + 1, 1);
+        if (u && lab[(m = i0 + k)] === l && lab[m - nw]) go(c, m - nw, 1); if (o && lab[(m = i0 + 3 * nw + k)] === l && lab[m + nw]) go(c, m + nw, 1); }
+      const dg = (m, dx, dy) => { if (lab[m] === l && lab[m + dx] && lab[m + dy] && lab[m + dx + dy]) go(c, m + dx + dy, 1.4142); };
+      if (w && u) dg(i0, -1, -nw); if (e && u) dg(i0 + 3, 1, -nw); if (w && o) dg(i0 + 3 * nw, -1, nw); if (e && o) dg(i0 + 3 * nw + 3, 1, nw);
+    }
+    if (!ok) return false; const cor = this._cor, rem = this._rem;
+    for (let c = b; c !== -1; c = par[c]) { const x = (c >> 3) % cw, y = ((c >> 3) / cw) | 0; for (let Y = Math.max(0, y - 2); Y <= Math.min(ch - 1, y + 2); Y++) for (let X = Math.max(0, x - 2); X <= Math.min(cw - 1, x + 2); X++) { const n = Y * cw + X; const r = g[c]; if (cor[n] !== stamp || r < rem[n]) { cor[n] = stamp; rem[n] = r; } } }
+    return true;
+  }
   findPath(sx, sy, tx, ty, maxExp = 22000) {
     const nw = this.nw, nh = this.nh, N = nw * nh;
     if (!this._g) { this._g = new Float32Array(N); this._p = new Int32Array(N); this._st = new Uint32Array(N); this._cl = new Uint32Array(N); this._hp = new Int32Array(N); this._hf = new Float32Array(N); this._stamp = 0; }
-    const s = this.nearestNav(sx, sy, 6), t = this.nearestNav(tx, ty, 10); if (s < 0 || t < 0) return null;
-    const g = this._g, par = this._p, st = this._st, cl = this._cl, hp = this._hp, hf = this._hf; const stamp = ++this._stamp;
-    const txc = t % nw, tyc = (t / nw) | 0, H = (n) => { const dx = Math.abs(n % nw - txc), dy = Math.abs(((n / nw) | 0) - tyc); return (dx + dy + (1.4142 - 2) * Math.min(dx, dy)) * 1.15; };
-    let hs = 0;
-    const push = (n, f) => { let k = hs++; while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= f) break; hp[k] = hp[p]; hf[k] = hf[p]; k = p; } hp[k] = n; hf[k] = f; };
-    const pop = () => { const r = hp[0], ln = hp[--hs], lf = hf[hs]; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= hs) break; if (c + 1 < hs && hf[c + 1] < hf[c]) c++; if (hf[c] >= lf) break; hp[k] = hp[c]; hf[k] = hf[c]; k = c; } hp[k] = ln; hf[k] = lf; return r; };
-    g[s] = 0; st[s] = stamp; par[s] = -1; push(s, H(s));
-    const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DC = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
-    let exp = 0, found = false;
-    while (hs > 0 && exp++ < maxExp) {
-      const c = pop(); if (cl[c] === stamp) continue; cl[c] = stamp;
-      if (c === t) { found = true; break; }
-      const cx = c % nw, cy = (c / nw) | 0;
-      for (let k = 0; k < 8; k++) {
-        const x = cx + DX[k], y = cy + DY[k]; if (x < 0 || y < 0 || x >= nw || y >= nh) continue;
-        const n = y * nw + x; if (!this.nav[n] || cl[n] === stamp) continue;
-        if (k >= 4 && (!this.nav[cy * nw + x] || !this.nav[y * nw + cx])) continue;
-        const ng = g[c] + DC[k] + (this.navDoor[n] ? 1.5 : 0);
-        if (st[n] !== stamp || ng < g[n]) { st[n] = stamp; g[n] = ng; par[n] = c; push(n, ng + H(n)); }
-      }
-    }
-    if (!found) return null;
+    const s = this.nearestNav(sx, sy, 6), t = this.nearestNav(tx, ty, 10); if (s < 0 || t < 0) return null; this._stamp++;
+    // primero, dentro del pasillo que marca el plano grueso (barato y casi siempre basta); si ahí no se cierra, sin límites
+    if (!this.corridor(s, t)) return null;
+    if (!this.search(s, t, 60000, true)) { this._stamp++; if (!this.search(s, t, maxExp, false)) return null; }
+    const par = this._p;
     const raw = []; for (let n = t; n !== -1; n = par[n]) raw.push(n); raw.reverse();
     // tirado de cuerda: se queda con los puntos imprescindibles
     const out = []; let i = 0;
@@ -288,27 +311,36 @@ export class World {
     return out.map((n) => [(n % nw + 0.5) * 0.25, (((n / nw) | 0) + 0.5) * 0.25]);
   }
 
-  // ---------- campo acústico: distancias por el aire desde el oyente ----------
-  soundField(lx, ly) {
-    const nw = this.nw, nh = this.nh, N = nw * nh;
-    if (!this.sDist) { this.sDist = new Float32Array(N); this.sPar = new Int32Array(N); this._sh = new Int32Array(N * 2); this._shf = new Float32Array(N * 2); }
-    const D = this.sDist, Pp = this.sPar, air = this.air; D.fill(1e9);
-    let s = clamp(Math.floor(ly * 4), 0, nh - 1) * nw + clamp(Math.floor(lx * 4), 0, nw - 1);
-    const hp = this._sh, hf = this._shf; let hs = 0;
+  // búsqueda A* en la rejilla fina; boxed: solo por el pasillo marcado
+  search(s, t, maxExp, boxed) {
+    const nw = this.nw, nh = this.nh, nav = this.nav, door = this.navDoor, cor = this._cor, rem = this._rem, cw = this.cw, g = this._g, par = this._p, st = this._st, cl = this._cl, hp = this._hp, hf = this._hf, stamp = this._stamp;
+    const KR = 4.6, txc = t % nw, tyc = (t / nw) | 0, H = (n) => { const dx = Math.abs(n % nw - txc), dy = Math.abs(((n / nw) | 0) - tyc); const o = (dx + dy + (1.4142 - 2) * Math.min(dx, dy)) * 1.15; return boxed ? Math.max(o, rem[(((n / nw) | 0) >> 2) * cw + ((n % nw) >> 2)] * KR) : o; };
+    let hs = 0;
     const push = (n, f) => { let k = hs++; while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= f) break; hp[k] = hp[p]; hf[k] = hf[p]; k = p; } hp[k] = n; hf[k] = f; };
     const pop = () => { const r = hp[0], ln = hp[--hs], lf = hf[hs]; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= hs) break; if (c + 1 < hs && hf[c + 1] < hf[c]) c++; if (hf[c] >= lf) break; hp[k] = hp[c]; hf[k] = hf[c]; k = c; } hp[k] = ln; hf[k] = lf; return r; };
-    D[s] = 0; Pp[s] = -1; push(s, 0);
-    const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DC = [0.25, 0.25, 0.25, 0.25, 0.3536, 0.3536, 0.3536, 0.3536];
-    while (hs > 0) {
-      const c = pop(); const dc = D[c]; if (dc > 95) break;
+    g[s] = 0; st[s] = stamp; par[s] = -1; push(s, H(s));
+    const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DC = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
+    let exp = 0;
+    while (hs > 0 && exp++ < maxExp) {
+      const c = pop(); if (cl[c] === stamp) continue; cl[c] = stamp;
+      if (c === t) return true;
       const cx = c % nw, cy = (c / nw) | 0;
       for (let k = 0; k < 8; k++) {
         const x = cx + DX[k], y = cy + DY[k]; if (x < 0 || y < 0 || x >= nw || y >= nh) continue;
-        const n = y * nw + x; if (!air[n] && n !== s) continue;
-        if (k >= 4 && (!air[cy * nw + x] || !air[y * nw + cx])) continue;
-        const nd = dc + DC[k]; if (nd < D[n]) { D[n] = nd; Pp[n] = c; push(n, nd); }
+        const n = y * nw + x; if (!nav[n] || cl[n] === stamp || (boxed && cor[(y >> 2) * cw + (x >> 2)] !== stamp)) continue;
+        if (k >= 4 && (!nav[cy * nw + x] || !nav[y * nw + cx])) continue;
+        const ng = g[c] + DC[k] + (door[n] ? 1.5 : 0);
+        if (st[n] !== stamp || ng < g[n]) { st[n] = stamp; g[n] = ng; par[n] = c; push(n, ng + H(n)); }
       }
     }
+    return false;
+  }
+
+  // ---------- campo acústico: distancias por el aire desde el oyente ----------
+  soundField(lx, ly) {
+    const N = this.nw * this.nh; if (!this.sDist) { this.sDist = new Float32Array(N); this.sPar = new Int32Array(N); }
+    if (!this._sh) { this._sh = new Int32Array(N * 2); this._shf = new Float32Array(N * 2); }
+    fieldKernel(this.air, this.nw, this.nh, lx, ly, this.sDist, this.sPar, this._sh, this._shf);
     this.sfOrigin = [lx, ly];
   }
   // Camino del sonido desde una fuente: longitud por el aire y punto aparente (último hueco visible)

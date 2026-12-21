@@ -5,8 +5,10 @@
 //   · «r»: fiable y ordenado, mensajes JSON (eventos: disparos, puertas, daño, voces…)
 //   · «u»: sin orden y en binario (instantáneas de posición, 20 por segundo)
 import { Mqtt, brokerList, frameJSON, frameBin, unframe, ownServer, BROKERS } from './relay.js';
-export const PROTO = 'uc-v1';
-const ID_PREFIX = 'urbancombat-' + PROTO + '-';
+// PROTO cambia con cada cambio de formato y se comprueba al entrar en la sala. El nombre de la sala NO cambia: así una
+// versión vieja y una nueva se encuentran y reciben «Tenéis versiones distintas del juego», en vez de no verse.
+export const PROTO = 'uc-v2';
+const ID_PREFIX = 'urbancombat-uc-v1-';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const newCode = () => Array.from({ length: 5 }, () => ALPHA[(Math.random() * ALPHA.length) | 0]).join('');
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
@@ -185,7 +187,8 @@ export class Transport {
   drop(L, why) { if (L.closed) return; L.closed = true; this.links.delete(L.peerId); try { if (L.relay) { L.send({ t: '_bye' }); if (!this.isHost) L.conn.close(); } else { L.r?.close(); L.u?.close(); } } catch (e) {} this.emit('drop', L, why); }
   list() { return [...this.links.values()].filter((L) => !L.closed && L.isOpen()); }
   broadcast(m, except) { for (const L of this.list()) if (L !== except) L.send(m); }
-  // por retransmisión, una sola publicación por servidor llega a todos sus invitados
-  broadcastBin(b, except) { const sent = new Set(); for (const L of this.list()) { if (L === except) continue; if (L.relay && !except) { if (!sent.has(L.conn)) { sent.add(L.conn); L.conn.publish(L.base + 'all', frameBin(b)); } } else L.sendBin(b); } }
+  // grupos de envío de instantáneas: cada invitado directo por su cuenta; los de un mismo servidor de retransmisión,
+  // juntos (una sola publicación les llega a todos)
+  binGroups() { const out = [], by = new Map(); for (const L of this.list()) { if (!L.relay) { out.push({ links: [L], send: (b) => L.sendBin(b) }); continue; } let G = by.get(L.conn); if (!G) { G = { links: [], send: (b) => L.conn.publish(L.base + 'all', frameBin(b)) }; by.set(L.conn, G); out.push(G); } G.links.push(L); } return out; }
   destroy() { this.closing = true; clearInterval(this.hb); for (const L of this.links.values()) { L.closed = true; try { if (L.relay) L.send({ t: '_bye' }); else { L.r?.close(); L.u?.close(); } } catch (e) {} } this.links.clear(); for (const c of this.mq || []) try { c.close(); } catch (e) {} this.mq = []; try { this.peer?.destroy(); } catch (e) {} this.peer = null; this.closing = false; }
 }

@@ -4,8 +4,9 @@
 // - Retardo por la velocidad del sonido (343 m/s): el chasquido llega antes que el disparo
 // - Reverberación por convolución según el espacio de la fuente (habitación, nave, callejón...)
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
+import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
-import { synth, radioize, speaker, LINES, VSR } from './speech.js';
+import { synth, radioize, speaker, LINES, VSR, speechDur } from './speech.js';
 import { clamp, rnd, R, dist } from '../core/util.js';
 import { GM } from '../world/materials.js';
 
@@ -157,9 +158,9 @@ export class AudioEngine {
     const radio = mode === 'r' || !!o.headset, key = this.voiceKey(lang, sit, v, spk, radio);
     const play = { x, y, headset: !!o.headset, gain: o.gain ?? 1, g: mode === 's' ? 1.55 : mode === 'w' ? 0.32 : mode === 'p' ? 1.2 : mode === 'r' ? 0.8 : 1, t: this.ctx.currentTime };
     const b = this.vcache.get(key);
-    if (b) { this.vcache.delete(key); this.vcache.set(key, b); this.playVoice(b, play); return b.duration; }
+    if (b) { this.vcache.delete(key); this.vcache.set(key, b); this.playVoice(b, play); return speechDur(lang, sit); }
     this.requestVoice(lang, sit, v, spk, radio, play);
-    return 0.35 + L[v + 1].length * 0.3; // estimación hasta que llegue la frase
+    return speechDur(lang, sit);
   }
   radio(x, y) { this.play('radio', x, y, { gain: 0.4, wet: 0.1 }); }
   hurt(k) { if (!this.ready) return; this.play('hurt', this.lis.x, this.lis.y, { gain: 0.8 * k, wet: 0, noDelay: true }); this.ring(0.35 * k); }
@@ -179,9 +180,9 @@ export class AudioEngine {
   }
   update(dt, st) {
     if (!this.ready) return; const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
-    const moved = !this.lis || Math.hypot(L.x - this.lis.x, L.y - this.lis.y) > 0.6 || this._air !== W.airVersion;
     this.lis = { x: L.x, y: L.y };
-    this._sfT = (this._sfT || 0) - dt; if (moved && this._sfT <= 0) { W.soundField(L.x, L.y); this._sfT = 0.25; this._air = W.airVersion; }
+    // campo acústico (en un hilo aparte): solo si el oyente se ha movido o ha cambiado el aire a su alcance
+    this._sfT = (this._sfT || 0) - dt; if (this._sfT <= 0) { const F = this.field || (this.field = new FieldRunner(W)); if (F.stale(L.x, L.y)) { F.run(L.x, L.y); this._sfT = 0.25; } }
     // emisores
     this._emT = (this._emT || 0) - dt;
     if (this._emT <= 0) { this._emT = 0.12; for (const e of this.emit) { const d = dist(e.x, e.y, L.x, L.y); if (d > 75) { e.g.gain.setTargetAtTime(0, t, 0.3); continue; } const P = this.prop(e.x, e.y, 1); e.g.gain.setTargetAtTime(P.g * e.gain * 0.55, t, 0.12); e.f.frequency.setTargetAtTime(P.lp, t, 0.12); e.pn.pan.setTargetAtTime(P.pan, t, 0.12); e.sd.gain.setTargetAtTime(Math.sqrt(P.g) * e.gain * 0.12, t, 0.2); } }

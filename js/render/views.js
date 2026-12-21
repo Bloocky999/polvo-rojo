@@ -1,0 +1,163 @@
+// Vistas: el dibujo de lo que la simulación solo guarda como datos. Cada personaje, puerta, arma fija y proyectil existe
+// sin nada de esto; aquí se crea su muñeco o su sprite cuando aparece y se coloca en cada fotograma mirando su estado.
+// La dependencia va en un solo sentido: las vistas leen la simulación, la simulación no sabe que existen.
+import { lerp, rnd } from '../core/util.js';
+import { GM } from '../world/materials.js';
+import { Rig, droppedGun } from './rig.js';
+import { paintDoor, TPPM } from './paint.js';
+const PX = window.PIXI;
+const gunLook = (a) => { const q = a.guns[a.gi]; return q.w.draw || q.id; }; // el arma que lleva encima (no la fija que esté usando)
+
+export class ActorView {
+  constructor(game, a) {
+    this.g = game; this.a = a; const R = game.renderer; this.rig = new Rig(a.kit, gunLook(a));
+    R.lowActors.addChild(this.rig.root); R.lowShadow.addChild(this.rig.shadow); this.rig.shadow.scale.set(0.0085, 0.0068);
+    if (a.team === 1) this.rig.root.alpha = 0; // los hostiles aparecen solo cuando se les ve
+  }
+  // muerte: el cuerpo cae (ragdoll), el arma sale despedida y se forma el charco
+  fall() {
+    const g = this.g, a = this.a, R = this.rig, F = a.fall; if (R.root.alpha > 0.5) a._seenDead = true; R.root.position.set(a.x, a.y); R.setGun(gunLook(a));
+    R.onRagEvent = (ev, rag) => {
+      const [bx, by] = R.bodyCenter();
+      if (ev === 'chest') { g.audio?.foley('bodyfall', bx, by, 1); const gm = g.world.groundAt(bx, by); if (gm === GM.SAND || gm === GM.DIRT || gm === GM.RUBBLE) for (let k = 0; k < 3; k++) g.fx.dustStep(bx + rnd(-0.4, 0.4), by + rnd(-0.4, 0.4), 0xc8b08a); }
+      else if (ev === 'pelvis' && rag.type === 'kneel') g.audio?.foley('bodyfall', bx, by, 0.45);
+      else if (ev === 'settle' && !this._pool) { this._pool = true; g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); }
+    };
+    R.die(Object.assign({ world: g.world, x: a.x, y: a.y }, F));
+    // el arma sale despedida de las manos
+    const dg = droppedGun(gunLook(a)), ha = a.aim, fallAng = F.ang; dg.position.set(a.x + Math.cos(ha) * 0.35, a.y + Math.sin(ha) * 0.35); dg.rotation = ha + rnd(-0.6, 0.6); g.renderer.lowProps.addChild(dg);
+    const v = [Math.cos(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6), Math.sin(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)], vr = rnd(-7, 7);
+    g.fx.dyn.push({ t: 0, update(dt) { this.t += dt; const k = Math.max(0, 1 - this.t * 2.2); dg.x += v[0] * dt * k; dg.y += v[1] * dt * k; dg.rotation += vr * dt * k; return this.t > 0.6; } });
+    setTimeout(() => g.audio?.foley('weapondrop', dg.x, dg.y, 0.8), 220);
+    // red de seguridad: si el ragdoll no llega a reposar, el charco aparece igualmente
+    setTimeout(() => { if (!this._pool) { this._pool = true; const [bx, by] = R.bodyCenter(); g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); } }, 5000);
+  }
+  // fuera de la pantalla (con 4 m de margen) no se dibuja ni se anima; un cuerpo cayendo sí se sigue calculando
+  render(dt, alpha, V) {
+    const a = this.a, off = V && (a.x < V.x0 - 4 || a.x > V.x0 + V.vw + 4 || a.y < V.y0 - 4 || a.y > V.y0 + V.vh + 4); this.rig.root.renderable = this.rig.shadow.renderable = !off;
+    if (off) { this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; }
+    const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look);
+    const x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha);
+    const gun = a.gun;
+    this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: a.mount && a.alive ? a.mount.hands() : null, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: a.aim, vx: a.vx, vy: a.vy, crouch: a.crouch || a.downed, ads: a.ads, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive, dt });
+    this.rig.root.zIndex = a.alive ? 10 + y * 0.001 : 0;
+    const sd = this.g.sunShadow || [0.5, -0.2]; const sh = this.rig.shadow; const h = a.alive ? a.height : 0.25;
+    const bc = a.alive ? null : this.rig.bodyCenter(); sh.position.set((bc ? bc[0] : x) + sd[0] * h * 0.45, (bc ? bc[1] : y) + sd[1] * h * 0.45); if (bc) sh.scale.set(0.012, 0.009); sh.alpha = (a.alive ? 0.5 : 0.25) * a.sunlit + 0.12; sh.visible = this.rig.root.visible && this.rig.root.alpha > 0.05;
+    sh.alpha *= this.rig.root.alpha;
+  }
+}
+
+const tex = (draw, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return PX.Texture.from(c); };
+const PROJ_K = { gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
+
+function drawPKMt(g) {
+  g.clear();
+  // cajón, tapa de alimentación, cañón con apagallamas, asa, bípode recogido, caja de cinta a la izquierda
+  g.lineStyle(2.2, 0x26241f).moveTo(-26, -3).lineTo(-8, -2).moveTo(-26, 3).lineTo(-8, 2).lineStyle(0);
+  g.beginFill(0x2a2b2c).drawRoundedRect(-30, -4, 6, 8, 1.5).endFill();
+  g.beginFill(0x232425).drawRoundedRect(-8, -3.8, 42, 7.6, 1.2).endFill(); g.beginFill(0x35373a).drawRect(4, -4.4, 12, 1.4).endFill();
+  g.beginFill(0x171717).drawRect(34, -1.3, 54, 2.6).endFill(); for (let x = 36; x < 54; x += 2.3) g.beginFill(0x2c2c2c).drawRect(x, -1.7, 1, 3.4).endFill();
+  g.beginFill(0x0b0b0b).drawRoundedRect(86, -1.9, 7.5, 3.8, 0.8).endFill();
+  g.lineStyle(1.6, 0x2a2a2a).moveTo(18, -4).quadraticCurveTo(24, -9, 30, -4).lineStyle(0);
+  g.beginFill(0x3d452f).drawRoundedRect(2, 4.4, 16, 12, 1.5).endFill(); g.beginFill(0x4a5438).drawRect(3.5, 6, 13, 2).endFill();
+  g.lineStyle(1.3, 0xb08d3c, 0.95); for (let k = 0; k < 6; k++) { g.moveTo(5 + k * 2, 4.4).lineTo(6 + k * 2, 1); } g.lineStyle(0);
+  // asas de pala del afuste
+  g.lineStyle(2.4, 0x1e1e1e).moveTo(-30, -5).lineTo(-36, -9).moveTo(-30, 5).lineTo(-36, 9).lineStyle(0);
+}
+function drawDShK(g) {
+  g.clear();
+  // escudo, cajón largo, radiador del cañón, freno de boca, mira de anillo, caja de 50
+  g.beginFill(0x1f2220).drawRoundedRect(-24, -5.5, 48, 11, 2).endFill(); g.beginFill(0x2c302d).drawRect(-20, -6.2, 30, 1.6).endFill();
+  g.beginFill(0x181a19).drawRect(24, -2.2, 92, 4.4).endFill(); for (let x = 26; x < 62; x += 3.2) g.beginFill(0x2a2d2b).drawRect(x, -3.2, 1.6, 6.4).endFill();
+  g.beginFill(0x0c0c0c).drawRoundedRect(112, -3.6, 11, 7.2, 1.2).endFill(); g.beginFill(0x2a2a2a).drawRect(114, -4.2, 2, 8.4).endFill();
+  g.lineStyle(1.2, 0x3a3a38).drawCircle(70, 0, 6).lineStyle(0);
+  g.beginFill(0x3d452f).drawRoundedRect(-6, 5.8, 20, 13, 2).endFill(); g.beginFill(0x4c5638).drawRect(-4, 7.5, 16, 2).endFill();
+  g.lineStyle(1.6, 0xb59440, 0.95); for (let k = 0; k < 6; k++) g.moveTo(-3 + k * 3, 5.8).lineTo(-2 + k * 3, 2); g.lineStyle(0);
+  g.lineStyle(3, 0x1a1a1a).moveTo(-24, -5).lineTo(-32, -10).moveTo(-24, 5).lineTo(-32, 10).lineStyle(0);
+  g.beginFill(0x111).drawCircle(-32, -10, 2.4).drawCircle(-32, 10, 2.4).endFill();
+  // escudo blindado transversal
+  g.beginFill(0x3a3f36).drawRoundedRect(14, -26, 5, 52, 1.5).endFill(); g.beginFill(0x4a5044).drawRect(15, -25, 2, 50).endFill();
+  g.beginFill(0x111).drawRect(14, -2.5, 5, 5).endFill();
+}
+function drawTripod(g, kind) {
+  g.clear(); const L = kind === 'dshk' ? 70 : 58, col = 0x2b2a26;
+  g.lineStyle(kind === 'dshk' ? 4 : 3, col); for (const a of [Math.PI * 0.62, -Math.PI * 0.62, 0]) g.moveTo(0, 0).lineTo(Math.cos(a) * L * (a === 0 ? 0.8 : 1), Math.sin(a) * L * (a === 0 ? 0.8 : 1));
+  g.lineStyle(0); g.beginFill(0x1c1c1a).drawCircle(0, 0, kind === 'dshk' ? 7 : 5).endFill();
+  if (kind === 'dshk') { g.beginFill(0x2f2e2a).drawCircle(-56, 0, 9).endFill(); g.beginFill(0x3c3b36).drawCircle(-56, 0, 6).endFill(); } // asiento del tirador
+}
+
+class EmplacementView {
+  constructor(game, M) {
+    const R = game.renderer; this.M = M;
+    this.base = new PX.Graphics(); drawTripod(this.base, M.kind); this.base.scale.set(0.01); this.base.position.set(M.x, M.y); this.base.rotation = M.dir;
+    R.lowProps.addChild(this.base);
+    this.body = new PX.Container(); this.gfx = new PX.Graphics(); (M.kind === 'dshk' ? drawDShK : drawPKMt)(this.gfx); this.body.addChild(this.gfx);
+    this.body.scale.set(0.01); this.body.position.set(M.x, M.y); this.body.zIndex = 30; R.lowActors.addChild(this.body);
+  }
+  render() {
+    const M = this.M, k = M.recoil;
+    this.body.rotation = M.aim + (Math.random() - 0.5) * k * 0.015;
+    this.body.position.set(M.x - Math.cos(M.aim) * k * 0.02, M.y - Math.sin(M.aim) * k * 0.02);
+  }
+}
+
+class DoorView {
+  constructor(game, d) {
+    this.d = d;
+    const tex = PX.Texture.from(paintDoor(d.kind, d.mat, d.w)); const sp = new PX.Sprite(tex);
+    sp.scale.set(1 / TPPM); 
+    if (d.kind === 'shutter') { sp.anchor.set(0, 0.5); sp.position.set(d.hinge[0], d.hinge[1]); sp.rotation = d.base; }
+    else { sp.anchor.set(0.04 / (d.w + 0.08), 0.5); sp.position.set(d.hinge[0], d.hinge[1]); sp.rotation = d.base; }
+    this.sp = sp; game.renderer.lowTop.addChild(sp);
+    this.render(true);
+  }
+  render(force) {
+    const d = this.d, sp = this.sp; if (!force && d.ang === this.ang) return; this.ang = d.ang;
+    if (d.kind === 'shutter') { sp.scale.x = (1 / TPPM) * (1 - d.ang * 0.96); sp.alpha = 1 - d.ang * 0.5; }
+    else sp.rotation = d.base + d.swing * d.ang * (d.kind === 'gate' ? 1.65 : 1.6);
+  }
+}
+
+export class Views {
+  constructor(game) {
+    this.g = game; this.actors = []; this.doors = []; this.emps = []; this.proj = new Map(); this.piles = new Map();
+    this.T = {
+      frag: tex((x) => { const gr = x.createRadialGradient(13, 13, 2, 16, 16, 15); gr.addColorStop(0, '#7d8560'); gr.addColorStop(1, '#2e3322'); x.fillStyle = gr; x.beginPath(); x.arc(16, 16, 13, 0, 6.3); x.fill(); x.fillStyle = '#9a9a8c'; x.fillRect(22, 10, 8, 4); }, 32, 32),
+      rpg: tex((x) => { x.fillStyle = '#4a5236'; x.fillRect(0, 9, 26, 6); x.fillStyle = '#3a3f2a'; x.beginPath(); x.moveTo(26, 4); x.lineTo(40, 9); x.lineTo(46, 12); x.lineTo(40, 15); x.lineTo(26, 20); x.fill(); x.fillStyle = '#2a2a2a'; x.fillRect(0, 6, 4, 12); }, 48, 24),
+      gl: tex((x) => { x.fillStyle = '#c9a24a'; x.fillRect(0, 6, 20, 12); x.fillStyle = '#4a4e3a'; x.beginPath(); x.ellipse(22, 12, 10, 6, 0, 0, 6.3); x.fill(); }, 34, 24),
+    };
+    game.events.on('spawn', (a) => this.addActor(a));
+    game.events.on('flinch', (a, ang) => a.rig && a.rig.hit(ang));
+    game.events.on('fall', (a) => a.view && a.view.fall());
+    game.events.on('box', (b) => this.pile(b));
+    game.events.on('boxGone', (b) => { const s = this.piles.get(b); if (s) { s.destroy(); this.piles.delete(b); } });
+    game.events.on('leave', (a) => { if (!a.rig) return; a.rig.root.visible = false; a.rig.shadow.visible = false; a.rig.root.renderable = false; });
+  }
+  // a.rig queda a mano de la interfaz (transparencia al verlo o perderlo de vista); la simulación no lo usa
+  addActor(a) { if (a.view) return; a.view = new ActorView(this.g, a); a.rig = a.view.rig; this.actors.push(a.view); }
+  addDoors(list) { for (const d of list) this.doors.push(new DoorView(this.g, d)); }
+  addEmplacement(M) { this.emps.push(new EmplacementView(this.g, M)); }
+  render(dt, alpha) {
+    const V = this.g.renderer.view0; for (const v of this.actors) if (!v.a.gone) v.render(dt, alpha, V);
+    for (const v of this.doors) v.render();
+    for (const v of this.emps) v.render();
+    this.renderProjectiles();
+  }
+  // montones de objetos en el suelo
+  pile(b) {
+    if (b.kind !== 'pile') return;
+    if (!this.T.pile) this.T.pile = tex((k) => { k.fillStyle = 'rgba(0,0,0,0.35)'; k.beginPath(); k.ellipse(25, 27, 18, 12, 0, 0, 7); k.fill(); k.fillStyle = '#5d5640'; k.beginPath(); k.ellipse(24, 24, 15, 10, 0.3, 0, 7); k.fill(); k.fillStyle = '#4a4434'; k.fillRect(14, 18, 18, 6); k.fillStyle = '#2a2a28'; k.fillRect(20, 26, 16, 5); }, 48, 48);
+    const s = new PX.Sprite(this.T.pile); s.anchor.set(0.5); s.scale.set(0.9 / 48); s.position.set(b.x, b.y); s.rotation = rnd(0, 6); this.g.renderer.lowProps.addChild(s); this.piles.set(b, s);
+  }
+  renderProjectiles() {
+    const g = this.g, R = g.renderer, sd = g.sunShadow || [0.5, -0.2], soft = g.fx.T.soft;
+    for (const [o, v] of this.proj) if (o.gone) { v.sp.destroy(); v.sh.destroy(); this.proj.delete(o); }
+    for (const o of g.explosives.list) {
+      let v = this.proj.get(o);
+      if (!v) { v = { sp: new PX.Sprite(this.T[o.kind] || this.T.frag), sh: new PX.Sprite(soft) }; v.sp.anchor.set(0.5); v.sh.anchor.set(0.5); v.sh.tint = 0x000000; v.sh.scale.set(0.12 / soft.width); R.fxPart.addChild(v.sp); R.lowShadow.addChild(v.sh); this.proj.set(o, v); }
+      const flat = o.kind === 'gl' || o.kind === 'rpg';
+      v.sp.position.set(o.x, o.y); v.sp.rotation = flat ? Math.atan2(o.vy, o.vx) : o.t * 9; v.sp.scale.set((PROJ_K[o.kind] || PROJ_K.frag) * (1 + o.z * 0.08));
+      v.sh.position.set(o.x + sd[0] * o.z, o.y + sd[1] * o.z); v.sh.alpha = 0.35 / (1 + o.z * 0.3);
+    }
+  }
+}

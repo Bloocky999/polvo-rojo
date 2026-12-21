@@ -50,6 +50,7 @@ export class FX {
     if (p.stretch) { const v = Math.hypot(p.vx, p.vy); sp.scale.set(Math.max(s, v * p.stretch) / tw, (s / sp.texture.height) * 2); }
     else sp.scale.set((s / tw) * p.sx, (s / tw) * p.sy);
     sp.alpha = lerp(p.a0, p.a1, t);
+    const V = this.R.view0, m = 3 + s; sp.renderable = !V || (p.x > V.x0 - m && p.x < V.x0 + V.vw + m && p.y > V.y0 - m && p.y < V.y0 + V.vh + m);
   }
   kill(i) { const p = this.live[i]; p.sp.parent && p.sp.parent.removeChild(p.sp); this.live[i] = this.live[this.live.length - 1]; this.live.pop(); this.pool.push(p); }
   update(dt, time) {
@@ -89,7 +90,7 @@ export class FX {
       land: (p, final) => { if (onLand) onLand(p.x, p.y, final); if (final) this.decal(steel ? this.T.steelcase : this.T.casing, p.x, p.y, 0.026, p.rot, 0xffffff, 0.95); } });
   }
   magDrop(x, y, ang) { this.spawn('low', this.T.mag, { x, y, z: 1.0, vx: Math.cos(ang) * 0.6 + rnd(-0.3, 0.3), vy: Math.sin(ang) * 0.6 + rnd(-0.3, 0.3), vz: 0.2, grav: 9.8, bounce: 0.2, s0: 0.2, life: 3, vr: rnd(-6, 6), drag: 0.4, land: (p, f) => { if (f) { this.decal(this.T.mag, p.x, p.y, 0.2, p.rot, 0xffffff, 1); this.g.audio?.oneShot('magdrop', p.x, p.y, 0.8); } } }); }
-  smokeTrail(x, y) { this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, s0: 0.15, s1: 0.6, a0: 0.12, a1: 0, life: 1.2, drag: 0.3, tint: 0xcfcac2, wind: 1 }); }
+  smokeTrail(x, y) { if (Math.random() > 0.3) return; this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, s0: 0.15, s1: 0.6, a0: 0.12, a1: 0, life: 1.2, drag: 0.3, tint: 0xcfcac2, wind: 1 }); }
   // ---------------------------------------------------------- impactos
   impact(x, y, z, style, chip, nx, ny, rico) {
     const col = chip || 0xb0a890, back = Math.atan2(ny, nx), hasN = nx || ny;
@@ -159,6 +160,36 @@ export class FX {
     for (let k = 0; k < 26; k++) { const a = rnd(TAU), v = rnd(0.5, 3.5); this.spawn('low', this.T.shard, { x: cx + rnd(-w / 2, w / 2) * (x1 - x0 > y1 - y0 ? 1 : 0.1), y: cy + rnd(-w / 2, w / 2) * (x1 - x0 > y1 - y0 ? 0.1 : 1), z: rnd(1.0, 2.0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(0, 1), grav: 9.8, bounce: 0.15, s0: rnd(0.03, 0.08), life: 2, vr: rnd(-15, 15), tint: 0xd8eef2, land: (p, f) => { if (f) this.decal(this.T.shard, p.x, p.y, rnd(0.03, 0.07), p.rot, 0xd8eef2, 0.8); } }); }
   }
   dustStep(x, y, tint) { this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, s0: 0.15, s1: 0.5, a0: 0.18, a1: 0, life: 0.9, drag: 0.4, tint, wind: 0.8 }); }
+  // ---------------------------------------------------------- avisos de la simulación (ver sim/ports.js)
+  shake(v) { const c = this.R.cam; c.shake = Math.max(c.shake, v); }
+  kick(v) { this.R.cam.kick = v; }
+  // humo del cañón caliente
+  barrelSmoke(a, heat, dt) {
+    const M = a.mount, L = M ? M.len : 0.85, ox = M ? M.x : a.x, oy = M ? M.y : a.y; if (Math.random() >= (heat - 0.45) * dt * 9) return;
+    this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: ox + Math.cos(a.aim) * L * rnd(0.65, 1), y: oy + Math.sin(a.aim) * L * rnd(0.65, 1), z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55), a0: 0.12 + heat * 0.22, a1: 0, life: rnd(1, 1.8), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) });
+  }
+  // salida de una granada de 40 mm o de un cohete (con su chorro trasero)
+  launch(kind, ox, oy, ang) {
+    if (kind === 'gl') { this.dustStep(ox + Math.cos(ang) * 0.8, oy + Math.sin(ang) * 0.8, 0x9a9488); return; }
+    const bx = ox - Math.cos(ang) * 1.2, by = oy - Math.sin(ang) * 1.2;
+    // chorro trasero: polvo y humo detrás del tirador
+    for (let k = 0; k < 14; k++) { const a = ang + Math.PI + rnd(-0.5, 0.5), sp = rnd(3, 11); this.spawn('low', this.T.puff[k % 3], { x: bx, y: by, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 0.04, s0: 0.4, s1: rnd(1.6, 2.8), a0: 0.6, a1: 0, life: rnd(1.4, 2.6), tint: 0xb8ac94, wind: 0.6 }); }
+    this.light(ox, oy, 1.3, 10, [1, 0.7, 0.4], 3, 0.12, 6);
+  }
+  rocketSmoke(o) { this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: o.x - o.vx * 0.006, y: o.y - o.vy * 0.006, z: o.z, s0: 0.15, s1: rnd(0.6, 1.1), a0: 0.45, a1: 0, life: rnd(1, 2), drag: 0.3, tint: 0xcfcac0, wind: 1.2 }); this.light(o.x, o.y, o.z, 5, [1, 0.6, 0.3], 1.5, 0.03, 3); }
+  // luz, fuego, humo, cascotes y quemado de una explosión
+  blast(x, y, z, kind) {
+    const fx = this;
+    fx.light(x, y, Math.max(0.6, z), 16, [1.0, 0.72, 0.42], 7, 0.16, 9);
+    fx.light(x, y, 1.2, 9, [1.0, 0.55, 0.25], 2, 0.6, 8);
+    for (let k = 0; k < 14; k++) { const a = rnd(0, 6.28), v = rnd(1, 6); fx.spawn('fx', fx.T.flame, { x: x + rnd(-0.3, 0.3), y: y + rnd(-0.3, 0.3), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.004, s0: rnd(0.8, 1.6), s1: 0.3, a0: 1, a1: 0, life: rnd(0.12, 0.3), add: true, rot: a }); }
+    for (let k = 0; k < 36; k++) { const a = rnd(0, 6.28), v = rnd(12, 30); fx.spawn('fx', fx.T.spark, { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.05, s0: 0.05, life: rnd(0.1, 0.35), stretch: 0.025, a0: 1, a1: 0, add: true, tint: 0xffd090 }); }
+    const gm = this.g.world.groundAt(x, y), dust = gm === 0 || gm === 1 || gm === 12 ? 0xb8a07a : 0x8a8478;
+    for (let k = 0; k < 20; k++) { const a = rnd(0, 6.28), v = rnd(4, 11); fx.spawn('low', fx.T.puff[k % 3], { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.03, s0: 0.6, s1: rnd(2.2, 3.6), a0: 0.75, a1: 0, life: rnd(1.5, 3), tint: dust, wind: 0.6, vr: rnd(-1, 1) }); }
+    for (let k = 0; k < 16; k++) fx.spawn('high', fx.T.puff[k % 3], { x: x + rnd(-1, 1), y: y + rnd(-1, 1), vx: rnd(-0.8, 0.8), vy: rnd(-0.8, 0.8), drag: 0.6, s0: 1.2, s1: rnd(4.5, 7), a0: 0.7, a1: 0, life: rnd(5, 9), tint: k < 6 ? 0x2c2a27 : 0x6e675c, wind: 1.5, vr: rnd(-0.4, 0.4) });
+    for (let k = 0; k < 24; k++) { const a = rnd(0, 6.28), v = rnd(2, 9); fx.spawn('low', fx.T.chip, { x, y, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2, 7), grav: 9.8, bounce: 0.2, drag: 0.4, s0: rnd(0.04, 0.1), life: rnd(2, 5), a0: 1, a1: 0.9, tint: 0x6a6258, vr: rnd(-12, 12) }); }
+    fx.decal(fx.T.scorch, x, y, kind === 'gl' ? 2.6 : 3.2, rnd(0, 6.28), 0x000000, 0.85);
+  }
   // ---------------------------------------------------------- fuego persistente
   fire(x, y, scale = 1) {
     let acc = 0, accS = 0;

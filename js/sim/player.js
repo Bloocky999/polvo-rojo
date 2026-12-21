@@ -1,10 +1,10 @@
 // Control del operador: movimiento con inercia por postura, resistencia, balanceo del arma,
 // retroceso, apuntado con mira, linterna, vendajes, puertas (abrir/patear) y arma secundaria.
-import { clamp, lerp, noise1, angDiff, RNG } from '../core/util.js';
+import { clamp, lerp, noise1, S as rg } from '../core/util.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
 import { AMMO } from './weapons.js';
+import { near } from './spatial.js';
 import { SM } from '../world/materials.js';
-const rg = new RNG(99);
 
 const DIRS = ['al este', 'al sureste', 'al sur', 'al suroeste', 'al oeste', 'al noroeste', 'al norte', 'al noreste'];
 export class PlayerCtl {
@@ -15,7 +15,7 @@ export class PlayerCtl {
     actor.flashlight = false;
     this.threats = [];
     actor.onHit = (res, shooter) => { if (shooter) { const ang = Math.atan2(shooter.y - actor.y, shooter.x - actor.x); this.hitDirs.push({ ang, t: 1.6 }); this.threat(shooter, true); } this.dmgTaken += res.dmg; game.audio?.hurt(res.pen ? 1 : 0.5); };
-    actor.onNearMiss = (b, d) => { if (d < 1.5) game.renderer.cam.shake = Math.max(game.renderer.cam.shake, 0.05); if (b.owner) this.threat(b.owner, false, d); };
+    actor.onNearMiss = (b, d) => { if (d < 1.5) game.fx.shake(0.05); if (b.owner) this.threat(b.owner, false, d); };
   }
   update(dt, inp) {
     const a = this.a, g = this.g, gun = a.gun, w = gun.w;
@@ -35,7 +35,7 @@ export class PlayerCtl {
         this.spread = (a.ads ? w2.ads : w2.hip) + gun2.bloom + a.supp * 0.006 + (a.health.armFactor() - 1) * 0.006;
         if (inp.mouseL && a.canFire()) {
           const dist2 = Math.hypot(inp.wx - M.x, inp.wy - M.y), tgtA = this.targetUnder(inp.wx, inp.wy);
-          if (a.fire(this.spread, tgtA ? tgtA.torsoZ : 1.1, dist2)) { this.shots++; this.recoilV += (rg.next() - 0.5) * w2.kick * 30; g.renderer.cam.shake = Math.max(g.renderer.cam.shake, w2.kick * 3); g.renderer.cam.kick = w2.kick * 4; }
+          if (a.fire(this.spread, tgtA ? tgtA.torsoZ : 1.1, dist2)) { this.shots++; this.recoilV += (rg.next() - 0.5) * w2.kick * 30; g.fx.shake(w2.kick * 3); g.fx.kick(w2.kick * 4); }
         }
         if (inp.pressed('KeyR')) { if (gun2.jam) a.startClear(); else if (gun2.heat > 0.3 && gun2.w.barrel) { if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } else if (!a.startReload() && !gun2.mags.length) g.hud?.toast('Sin cintas'); }
         this.warnGun(gun2, inp);
@@ -54,11 +54,13 @@ export class PlayerCtl {
     const bandaging = !!a.act && (a.act.type === 'bandage' || a.act.type === 'aid'); this.bandT = bandaging ? a.act.t : -1;
     if (inp.locked) { mx = my = 0; }
     // si un compañero te está curando, te quedas quieto hasta que termine
-    this.treated = g.actors.some((o) => o !== a && o.alive && o.act && o.act.type === 'aid' && o.act.target === a); if (this.treated) { mx = my = 0; a.sprint = false; }
+    // (en red, el gesto de quien te cura llega con la persona a la que atiende: ver net/net.js)
+    this.treated = g.actors.some((o) => o !== a && o.alive && !o.gone && o.act && o.act.type === 'aid' && o.act.target === a);
+    if (this.treated) { mx = my = 0; a.sprint = false; }
     a.ads = inp.mouseR && !bandaging && gun.reload < 0.95;
     // Alt: caminar despacio (pisadas casi inaudibles)
     const walk = inp.held('AltLeft') || inp.held('AltRight'); a.walk = walk && ml > 0;
-    const wantSprint = (inp.held('ShiftLeft') || inp.sprint) && !walk && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
+    const wantSprint = (inp.held('ShiftLeft') || inp.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
     if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
     a.sprint = wantSprint && !a.crouch;
     // velocidad
@@ -97,7 +99,7 @@ export class PlayerCtl {
       if (!w.launcher && !a.mount) { const cq = this.closeTarget(); if (cq) { a.aim = cq.ang; sol = { z: cq.o.aimZFrom(a), d: Math.max(1, cq.d) }; } }
       if (a.fire(this.spread, sol.z, sol.d)) {
         this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1);
-        g.renderer.cam.shake = Math.max(g.renderer.cam.shake, w.kick * 4.5); g.renderer.cam.kick = w.kick * 6;
+        g.fx.shake(w.kick * 4.5); g.fx.kick(w.kick * 6);
       } else this.trigLatch = true;
     }
     if (inp.mouseL && a.sprint) a.sprint = false;
@@ -117,7 +119,7 @@ export class PlayerCtl {
     // K: el municionero pasa munición al compañero de al lado (primero al que va más corto)
     if (inp.pressed('KeyK') && a.role === 'ammo' && !a.busy && !a.mount) { const T = this.supplyTarget();
       if (!T) g.hud?.toast('Nadie a tu lado necesita munición que lleves');
-      else { const nm = g.hud?.mateName(T.o) || 'compañero'; a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: T.o, done: () => { if (!T.o.alive || !a.alive) return; const n = supply(a, T.o); g.audio?.foley('m4_in', a.x, a.y, 0.6); g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'} a ${nm}` : `A ${nm} no le cabe nada más`); const m = g.squad.find((q) => q.a === T.o); if (n && m) g.later(0.4, () => m.a.alive && m.callout('¡Gracias, munición!')); } }; g.audio?.foley('gear', a.x, a.y, 0.6); } }
+      else { const nm = g.hud?.mateName(T.o) || 'compañero'; a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: T.o, done: () => { if (!T.o.alive || !a.alive) return; const n = supply(g, a, T.o); g.audio?.foley('m4_in', a.x, a.y, 0.6); g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'} a ${nm}` : `A ${nm} no le cabe nada más`); const m = !T.o.remote && g.squad.find((q) => q.a === T.o); if (n && m) g.later(0.4, () => m.a.alive && m.callout('¡Gracias, munición!')); } }; g.audio?.foley('gear', a.x, a.y, 0.6); } }
     if (inp.pressed('KeyV')) { const P = a.primary;
       if (a.glMode) { if (a.toggleGL(false)) P.mode = 0; }
       else if (P && P.gl && P.mode >= P.w.modes.length - 1) a.toggleGL(true);
@@ -140,7 +142,7 @@ export class PlayerCtl {
     if (inp.pressed('KeyF')) this.eHold = 0;
     if (this.eHold >= 0) {
       this.eHold += dt;
-      if (door && !door.open && door.kind === 'door' && this.eHold > 0.38) { g.doors.toggle(door, a, true); this.eHold = -1; g.renderer.cam.shake = 0.08; }
+      if (door && !door.open && door.kind === 'door' && this.eHold > 0.38) { g.doors.toggle(door, a, true); this.eHold = -1; g.fx.shake(0.08); }
       else if (!inp.held('KeyF')) { if (door) g.doors.toggle(door, a, false); this.eHold = -1; }
     }
     a.updateGun(dt);
@@ -182,10 +184,10 @@ export class PlayerCtl {
   // línea de tiro se le dispara a la altura del pecho; si no, el tiro sale casi horizontal (a la altura del pecho de
   // quien pueda haber detrás), de modo que cualquier bala que cruce a una persona puede herirla
   // compañero a menos de 2,4 m al que se le puede pasar munición (antes el que va corto)
-  supplyTarget() { const a = this.a, g = this.g; let best = null; for (const m of g.mates || g.squad) { const o = m.a; if (!o.alive || o.remote || !canSupply(a, o)) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 2.4) continue; const sc = d - (lowAmmo(o) ? 10 : 0); if (!best || sc < best.sc) best = { o, sc, low: lowAmmo(o) }; } return best; }
+  supplyTarget() { const a = this.a, g = this.g; let best = null; for (const m of g.mates || g.squad) { const o = m.a; if (!o.alive || o.gone || !canSupply(a, o)) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 2.4) continue; const sc = d - (lowAmmo(o) ? 10 : 0); if (!best || sc < best.sc) best = { o, sc, low: lowAmmo(o) }; } return best; }
   closeTarget() {
     const a = this.a, g = this.g; let best = null;
-    for (const o of g.actors) {
+    for (const o of near(g, a.x, a.y, 5)) {
       if (o === a || !o.alive || o.team === a.team || o.gone) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 5 || (best && d >= best.d)) continue;
       const ang = Math.atan2(o.y - a.y, o.x - a.x); let df = ang - a.aim; df = Math.atan2(Math.sin(df), Math.cos(df)); if (Math.abs(df) > 0.45) continue;
       if (d > 1.2 && !g.world.los(a.x, a.y, 1.3, o.x, o.y, 1.2)) continue;
@@ -219,5 +221,5 @@ export class PlayerCtl {
   }
   // el peso del equipo frena: sin penalización hasta 20 kg, −1 % por kilo extra (máx. −25 %)
   weightFactor() { const kg = this.a.inv ? this.a.inv.weight() : 18; return clamp(1 - Math.max(0, kg - 20) * 0.01, 0.75, 1); }
-  targetUnder(wx, wy) { for (const o of this.g.actors) if (o !== this.a && o.alive && Math.hypot(o.x - wx, o.y - wy) < (o.downed ? 1.0 : 0.6)) return o; return null; }
+  targetUnder(wx, wy) { for (const o of near(this.g, wx, wy, 1)) if (o !== this.a && o.alive && Math.hypot(o.x - wx, o.y - wy) < (o.downed ? 1.0 : 0.6)) return o; return null; }
 }

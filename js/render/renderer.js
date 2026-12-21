@@ -95,9 +95,25 @@ export class Renderer {
   }
   stampDecal(obj) { this.R.render(obj, { renderTexture: this.rtDecal, clear: false, transform: new PX.Matrix(this.decalPPM, 0, 0, this.decalPPM, 0, 0) }); }
   // ------------------------------------------------ fotograma
+  // sube solo los rectángulos cambiados (una puerta son ~3 KB, no los 13 MB de las dos texturas). Si la textura aún no
+  // está en la GPU, o el navegador solo tiene WebGL 1, se sube entera
+  upload(bt, data, rects) {
+    const R = this.R, gl = R.gl, W = this.g.world, T = bt._glTextures[R.CONTEXT_UID]; this.up = this.up || { bytes: 0, enteras: 0 };
+    if (!T || T.dirtyId !== bt.dirtyId || R.context.webGLVersion !== 2 || rects.length > 64) { bt.update(); this.up.enteras++; this.up.bytes += data.length; return; }
+    R.texture.bind(bt, 0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W.gw);
+    for (const r of rects) { const x0 = clamp(Math.floor(r[0] * 8) - 1, 0, W.gw), y0 = clamp(Math.floor(r[1] * 8) - 1, 0, W.gh), x1 = clamp(Math.ceil(r[2] * 8) + 1, 0, W.gw), y1 = clamp(Math.ceil(r[3] * 8) + 1, 0, W.gh); if (x1 <= x0 || y1 <= y0) continue;
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y0); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x1 - x0, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, data); this.up.bytes += (x1 - x0) * (y1 - y0) * 4; }
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+  }
+  // sprites fijos (objetos, copas, sombras): solo se dibujan los que tocan la pantalla. r: alcance del dibujo desde su centro
+  addStatic(s, x, y, r) { (this.statics || (this.statics = [])).push({ s, x, y, r }); }
+  cull(x0, y0, x1, y1) {
+    const c = this._cull; if (c && Math.abs(c[0] - x0) < 1 && Math.abs(c[1] - y0) < 1 && Math.abs(c[2] - x1) < 1 && Math.abs(c[3] - y1) < 1 && this._culN === (this.statics || []).length) return; this._cull = [x0, y0, x1, y1]; this._culN = (this.statics || []).length;
+    let n = 0; for (const q of this.statics || []) { const v = q.x + q.r > x0 - 1.5 && q.x - q.r < x1 + 1.5 && q.y + q.r > y0 - 1.5 && q.y - q.r < y1 + 1.5; q.s.renderable = v; if (v) n++; } this.nDrawn = n;
+  }
   syncWorld() {
     const W = this.g.world;
-    if (W.dirty) { this.texHgt.baseTexture.update(); this.texMat.baseTexture.update(); W.dirty = null; }
+    if (W.dirty) { this.upload(this.texHgt.baseTexture, W.texHgt, W.dirty); this.upload(this.texMat.baseTexture, W.texMat, W.dirty); W.dirty = null; }
     if (W.bakeDirty.length) {
       let n = 0; while (W.bakeDirty.length && n < 2) { const r = W.bakeDirty.shift(); this.bakeRegion(r[0], r[1], r[2], r[3]); n++; }
     }
@@ -118,7 +134,7 @@ export class Renderer {
     const vw = this.sw / ppm, vh = this.sh / ppm;
     const sx = cam.shake > 0 ? (noise1(t * 37, 1) * cam.shake) : 0, sy = cam.shake > 0 ? (noise1(t * 41, 2) * cam.shake) : 0;
     const x0 = cam.x - vw / 2 + sx + cam.kx, y0 = cam.y - vh / 2 + sy + cam.ky;
-    this.view0 = { x0, y0, vw, vh, ppm };
+    this.view0 = { x0, y0, vw, vh, ppm }; this.cull(x0, y0, x0 + vw, y0 + vh);
     for (const L of [this.low, this.high, this.fx]) { L.scale.set(ppmA); L.position.set(-x0 * ppmA, -y0 * ppmA); }
     this.syncWorld();
     R.render(this.low, { renderTexture: this.rtLow, clear: true });

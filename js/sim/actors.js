@@ -1,9 +1,10 @@
 // Actor: cuerpo físico, salud por zonas con protección balística y hemorragias,
 // manejo del arma (cargadores reales, recámara, recarga táctica o en vacío) y pisadas.
-import { clamp, lerp, angDiff, rnd, R as RNGG } from '../core/util.js';
+import { clamp, srnd as rnd, S as RNGG } from '../core/util.js';
 import { WEAPONS, makeGun, coolGun, ammoW } from './weapons.js';
 import { mkItem, MAGITEM } from './items.js';
-import { Rig, makeKit, droppedGun } from '../render/rig.js';
+import { makeKit } from './kit.js';
+import { near } from './spatial.js';
 import { STEP, GM } from '../world/materials.js';
 
 const PARTS = { head: 35, thorax: 85, stomach: 70, armL: 60, armR: 60, legL: 65, legR: 65 };
@@ -55,7 +56,7 @@ export class Health {
     if (force) { pen = force.pen; prot = force.prot || ''; if (prot === 'plate') this.plate = Math.max(0, this.plate - E / 45); }
     else {
     if (part === 'thorax' && this.plate > 0 && E < 3300) { pen = false; prot = 'plate'; this.plate -= E / 45; }
-    if (part === 'head' && this.helmet) { if (E < 750) { pen = false; prot = 'helmet'; } else if (E < 1600 && Math.random() < 0.3) { pen = false; prot = 'helmet'; } }
+    if (part === 'head' && this.helmet) { if (E < 750) { pen = false; prot = 'helmet'; } else if (E < 1600 && RNGG.next() < 0.3) { pen = false; prot = 'helmet'; } }
     }
     let d = pen ? dmg : dmg * 0.09;
     // una extremidad ya destrozada no absorbe más: la mitad del daño pasa al tronco (conmoción, hemorragia interna)
@@ -63,11 +64,11 @@ export class Health {
     this.p[part] -= d; this.pain = Math.min(1, this.pain + (pen ? 0.45 : 0.3));
     if (pen) {
       // probabilidad de lesión vascular grave según la zona; la energía del impacto también cuenta
-      const heavy = ((part === 'thorax' || part === 'stomach') ? 0.45 : part.startsWith('leg') ? 0.3 : 0.18) * (E > 2500 ? 1.2 : 1), hv = Math.random() < heavy, rate = hv ? rnd(8, 14) : rnd(2.2, 5);
+      const heavy = ((part === 'thorax' || part === 'stomach') ? 0.45 : part.startsWith('leg') ? 0.3 : 0.18) * (E > 2500 ? 1.2 : 1), hv = RNGG.next() < heavy, rate = hv ? rnd(8, 14) : rnd(2.2, 5);
       // varios orificios en la misma zona son una sola herida que se trata de una vez (más caudal, no más vendas)
       const ex = this.bleeds.find((b) => b.part === part);
       if (ex) { ex.rate = Math.max(ex.rate, rate) + Math.min(ex.rate, rate) * 0.4; ex.heavy = ex.heavy || hv; ex.n = (ex.n || 1) + 1; ex.age = 0; } else this.bleeds.push({ part, rate, heavy: hv, n: 1, age: 0 });
-      if (/arm|leg/.test(part) && Math.random() < (E > 1200 ? 0.4 : 0.18)) this.frac.add(part); }
+      if (/arm|leg/.test(part) && RNGG.next() < (E > 1200 ? 0.4 : 0.18)) this.frac.add(part); }
     if (this.p.head <= 0) { this.dead = true; this.cause = 'cabeza'; }
     if (this.p.thorax <= 0) { this.dead = true; this.cause = 'tórax'; }
     return { pen, prot, part, dmg: d };
@@ -98,19 +99,16 @@ export function applyTreat(target, med, part) {
   if (target.downed && target.health.blood > 3700 && !target.health.bleeds.some((b) => b.heavy) && target.health.legFactor() > 0.5 && target.health.p.thorax > 20) { target.downed = false; target.revived = true; }
   return msg;
 }
-let NEXT_ID = 1;
 export class Actor {
   constructor(game, o) {
-    this.g = game; this.id = NEXT_ID++; this.team = o.team; this.isPlayer = !!o.player;
+    this.g = game; this.id = game.nextId = (game.nextId || 0) + 1; // por partida, no por página: los mismos números en todas las máquinas
+     this.team = o.team; this.isPlayer = !!o.player;
     this.x = o.x; this.y = o.y; this.px = o.x; this.py = o.y; this.vx = 0; this.vy = 0; this.r = 0.27;
     this.aim = o.dir || 0; this.aimP = this.aim; this.crouch = !!o.crouch; this.sprint = false; this.ads = false; this.alive = true; this.downed = false;
     this.health = new Health(o.armor || {});
     this.guns = (o.guns || ['akm']).map((id) => makeGun(id, o.mags)); this.gi = 0;
     this.kit = makeKit(o.kit || 'militia', this.id, o.role); this.role = o.role || null;
     this.grenades = o.grenades || 0; this.act = null; this.bandages = o.bandages ?? 2; this.indoor = false; this.low = false; this.blind = false; this.dragged = null;
-    this.rig = new Rig(this.kit, this.gun.w.draw || this.gun.id);
-    const R = game.renderer; R.lowActors.addChild(this.rig.root); R.lowShadow.addChild(this.rig.shadow);
-    this.rig.shadow.scale.set(0.0085, 0.0068);
     this.stepD = 0; this.foot = 1; this.bloody = 0; this.lastShot = -99; this.supp = 0; this.litT = 0; this.flashlight = false;
     this.speed = 0; this.recoilV = 0; this.hitDirT = 0; this.sunlit = 1; this._sunT = 0;
   }
@@ -176,7 +174,7 @@ export class Actor {
       }
     }
     // separación entre personajes
-    for (const o of this.g.actors) { if (o === this || !o.alive) continue; const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy); if (d < 0.5 && d > 1e-4) { const p = (0.5 - d) * 0.5; this.x += (dx / d) * p; this.y += (dy / d) * p; } }
+    for (const o of near(this.g, this.x, this.y, 0.5)) { if (o === this || !o.alive) continue; const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy); if (d < 0.5 && d > 1e-4) { const p = (0.5 - d) * 0.5; this.x += (dx / d) * p; this.y += (dy / d) * p; } }
   }
   onStep() {
     const g = this.g, W = g.world, i = W.idx(this.x, this.y); if (i < 0) return;
@@ -240,7 +238,7 @@ export class Actor {
     if (!this.alive) return; if (this.remote) { if (this.g.net?.isHost) this.g.net.remoteBlast(this, k, sx, sy, owner); return; } const H = this.health, dx = this.x - sx, dy = this.y - sy, d = Math.hypot(dx, dy) || 1;
     const T = { head: 30, thorax: 75, stomach: 60, armL: 40, armR: 40, legL: 55, legR: 55 };
     for (const p in T) H.p[p] -= T[p] * k * (this.downed ? 0.7 : 1);
-    if (k > 0.25) { const pt = Math.random() < 0.5 ? 'stomach' : Math.random() < 0.5 ? 'legL' : 'legR', rate = 5 + 10 * k, ex = H.bleeds.find((b) => b.part === pt); if (ex) { ex.rate = Math.max(ex.rate, rate) + Math.min(ex.rate, rate) * 0.4; ex.heavy = ex.heavy || k > 0.45; } else H.bleeds.push({ part: pt, rate, heavy: k > 0.45, n: 1, age: 0 }); if (Math.random() < k) H.frac.add(Math.random() < 0.5 ? 'legL' : 'legR'); }
+    if (k > 0.25) { const pt = RNGG.next() < 0.5 ? 'stomach' : RNGG.next() < 0.5 ? 'legL' : 'legR', rate = 5 + 10 * k, ex = H.bleeds.find((b) => b.part === pt); if (ex) { ex.rate = Math.max(ex.rate, rate) + Math.min(ex.rate, rate) * 0.4; ex.heavy = ex.heavy || k > 0.45; } else H.bleeds.push({ part: pt, rate, heavy: k > 0.45, n: 1, age: 0 }); if (RNGG.next() < k) H.frac.add(RNGG.next() < 0.5 ? 'legL' : 'legR'); }
     H.pain = Math.min(1, H.pain + k); this.supp = 1;
     this.lastHit = { part: 'thorax', E: 3000 * k, dx: dx / d, dy: dy / d, pen: true }; this.lastHitFrom = [sx, sy];
     if (H.p.head <= 0 || H.p.thorax <= 0) { H.dead = true; H.cause = 'explosión'; }
@@ -252,7 +250,7 @@ export class Actor {
     if (i === this.gi || i >= this.guns.length || this.gun.reload >= 0 || this.busy) return; this.glMode = false;
     this.g.audio?.foley('switch', this.x, this.y, 0.8); this.gun.cd = 0.6;
     const same = (this.guns[i].w.draw || this.guns[i].id) === (this.gun.w.draw || this.gun.id);
-    this.act = { type: 'switch', t: 0, dur: same ? 0.3 : 0.55, mid: () => { this.gi = i; this.gun.cd = 0.3; this.rig.setGun(this.gun.w.draw || this.gun.id); } };
+    this.act = { type: 'switch', t: 0, dur: same ? 0.3 : 0.55, mid: () => { this.gi = i; this.gun.cd = 0.3; } };
   }
   // ---------------- inventario: armas desde las ranuras, cargadores reales
   setInventory(inv) { this.inv = inv; this.gunsFromInv(); this.syncMags(); }
@@ -263,7 +261,7 @@ export class Actor {
     if (S.primary && S.primary.def.gun === 'm4gl') { S.primary.gl = S.primary.gl || makeGun('m203', 1); S.primary.gun.gl = S.primary.gl; }
     if (!S.primary || !S.primary.gun.gl) this.glMode = false;
     const cur = this.guns && this.guns[this.gi]; this.guns = list.length ? list : [makeGun('g19', 1)];
-    this.gi = Math.max(0, this.guns.indexOf(cur)); if (this.rig) this.rig.setGun(this.gun.w.draw || this.gun.id);
+    this.gi = Math.max(0, this.guns.indexOf(cur));
     this.health.helmet = S.helmet ? 1 : 0; if (!S.armor) this.health.plate = 0; else if (!this.health.plate && !this._plateGone) this.health.plate = 100;
   }
   syncMags() { if (!this.inv) return; for (const gun of this.guns.concat(this.guns.filter((q) => q.gl).map((q) => q.gl))) { if (gun.w.tube) { const n = this.inv.shellCount('12g'); gun.mags = n ? [n] : []; } else if (gun.w.magType) gun.mags = this.inv.mags(gun.w.magType); } }
@@ -280,8 +278,7 @@ export class Actor {
   updateGun(dt) {
     this.updateAct(dt); this.updateLean(dt);
     for (const q of this.guns) { coolGun(q, dt); if (q.gl) coolGun(q.gl, dt); } if (this.mount) coolGun(this.mount.gun, dt);
-    { const hg = this.gun; if (hg.heat > 0.5 && this.alive && Math.random() < (hg.heat - 0.45) * dt * 9) { const M = this.mount, L = M ? M.len : 0.85, ox = M ? M.x : this.x, oy = M ? M.y : this.y;
-      this.g.fx.spawn('high', this.g.fx.T.puff[(Math.random() * 3) | 0], { x: ox + Math.cos(this.aim) * L * rnd(0.65, 1), y: oy + Math.sin(this.aim) * L * rnd(0.65, 1), z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55), a0: 0.12 + hg.heat * 0.22, a1: 0, life: rnd(1, 1.8), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) }); } }
+    if (this.gun.heat > 0.5 && this.alive) this.g.fx.barrelSmoke(this, this.gun.heat, dt);
     const gun = this.gun, w = gun.w; gun.cd -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 0.05 - gun.bloom * dt * 3); gun.recoil = Math.max(0, gun.recoil - dt * 9);
     if (gun.reload >= 0) {
       gun.reload += dt / gun.reloadDur; const t = gun.reload, A = this.g.audio, fam = gun.id === 'g19' ? 'g19' : gun.id === 'm4' ? 'm4' : (gun.id === 'pkm' || gun.w.mounted) ? 'pkm' : 'ak';
@@ -335,7 +332,7 @@ export class Actor {
     // calor del cañón: más dispersión en caliente, riesgo de encasquillamiento y, al límite, el arma deja de disparar
     gun.heat = Math.min(1, (gun.heat || 0) + w.heat); spread *= 1 + Math.max(0, gun.heat - 0.4) * 1.5;
     if (gun.heat >= 1 && !w.mounted) gun.hot = true;
-    if (gun.heat > 0.65 && Math.random() < (gun.heat - 0.65) * (w.barrel ? 0.025 : 0.05)) gun.jam = true;
+    if (gun.heat > 0.65 && RNGG.next() < (gun.heat - 0.65) * (w.barrel ? 0.025 : 0.05)) gun.jam = true;
     // error de altura del tirador: crece con la distancia, así que a lo lejos parte de las balas pegan en la cobertura baja
     if (!w.launcher) aimZ += RNGG.gauss() * (0.05 + Math.min(aimDist, 150) * 0.0042) * (this.mount ? 0.45 : this.ads ? 0.8 : 1);
     if (w.rocket) { // RPG-7: cohete casi recto, con chorro trasero
@@ -358,7 +355,7 @@ export class Actor {
     const mf = w.snd === 'dshk' ? 'pkm' : gun.id === 'pkm_t' ? 'pkm' : gun.id;
     g.fx.muzzle(mx, my, this.aim, mf);
     if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? g.emplacements.indexOf(M) : -1, st: !!w.steel, snd: w.snd || gun.id });
-    if (M) { M.recoil = 1; if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); g.renderer.cam.shake = Math.max(g.renderer.cam.shake, this.isPlayer ? 0.06 : 0); } }
+    if (M) { M.recoil = 1; if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); if (this.isPlayer) g.fx.shake(0.06); } }
     g.fx.casing(ox, oy, this.aim, w.steel, (x, y, final) => g.audio?.casing(x, y, g.world.groundAt(x, y), final));
     g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer);
     g.noise(mx, my, w.loud, 'shot', this);
@@ -375,7 +372,7 @@ export class Actor {
     if (res.prot === 'plate') { g.audio?.impact('plate', this.x, this.y, 1.2, false); g.fx.impact(this.x - dx * 0.2, this.y - dy * 0.2, 1.2, 'metal', 0x888888, -dx, -dy, false); }
     else if (res.prot === 'helmet') { g.audio?.impact('helmet', this.x, this.y, 1.7, false); g.fx.impact(this.x - dx * 0.15, this.y - dy * 0.15, 1.7, 'metal', 0x888888, -dx, -dy, true); }
     else { g.fx.blood(this.x, this.y, dx, dy, part === 'head' ? 1.3 : 1); g.audio?.impact('flesh', this.x, this.y, 1.2, false); }
-    this.rig.hit(Math.atan2(dy, dx)); this.hitDirT = 1;
+    g.events.emit('flinch', this, Math.atan2(dy, dx)); this.hitDirT = 1;
     this.lastHitFrom = shooter ? [shooter.x, shooter.y] : null; this.lastHit = { part, E, dx, dy, pen: res.pen };
     if (this.remote) { this.health.dead = false; if (g.net?.isHost) g.net.remoteHit(this, part, dmg, E, dx, dy, shooter, res); return res; }
     if (this.health.dead) this.die(Math.atan2(dy, dx), shooter);
@@ -386,31 +383,10 @@ export class Actor {
     if (!this.alive) return; this.alive = false; const wasDowned = this.downed; this.downed = false; const g = this.g;
     if (this.mount) this.mount.dismount();
     const lh = this.lastHit, bleed = !lh || this.health.cause === 'hemorragia';
-    const R = this.rig; R.root.position.set(this.x, this.y);
-    R.onRagEvent = (ev, rag) => {
-      const [bx, by] = R.bodyCenter();
-      if (ev === 'chest') { g.audio?.foley('bodyfall', bx, by, 1); const gm = g.world.groundAt(bx, by); if (gm === GM.SAND || gm === GM.DIRT || gm === GM.RUBBLE) for (let k = 0; k < 3; k++) g.fx.dustStep(bx + rnd(-0.4, 0.4), by + rnd(-0.4, 0.4), 0xc8b08a); }
-      else if (ev === 'pelvis' && rag.type === 'kneel') g.audio?.foley('bodyfall', bx, by, 0.45);
-      else if (ev === 'settle' && !this._pool) { this._pool = true; g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); }
-    };
-    R.die({ ang: fallAng, aim: this.aim, part: lh ? lh.part : 'thorax', E: lh ? lh.E : 0, bleed, vx: this.vx, vy: this.vy, crouch: this.crouch || wasDowned, world: g.world, x: this.x, y: this.y });
+    // cómo cae el cuerpo (ragdoll, arma que sale despedida, charco) es cosa del dibujo: aquí solo se dice cómo ha muerto
+    this.fall = { ang: fallAng, aim: this.aim, part: lh ? lh.part : 'thorax', E: lh ? lh.E : 0, bleed, vx: this.vx, vy: this.vy, crouch: this.crouch || wasDowned };
     this.vx = this.vy = 0;
-    // el arma sale despedida de las manos
-    const dg = droppedGun(this.gun.w.draw || this.gun.id), ha = this.aim; dg.position.set(this.x + Math.cos(ha) * 0.35, this.y + Math.sin(ha) * 0.35); dg.rotation = this.aim + rnd(-0.6, 0.6); g.renderer.lowProps.addChild(dg);
-    const v = [Math.cos(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6), Math.sin(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)], vr = rnd(-7, 7);
-    g.fx.dyn.push({ t: 0, update(dt) { this.t += dt; const k = Math.max(0, 1 - this.t * 2.2); dg.x += v[0] * dt * k; dg.y += v[1] * dt * k; dg.rotation += vr * dt * k; return this.t > 0.6; } });
-    setTimeout(() => g.audio?.foley('weapondrop', dg.x, dg.y, 0.8), 220);
-    // red de seguridad: si el ragdoll no llega a reposar, el charco aparece igualmente
-    setTimeout(() => { if (!this._pool) { this._pool = true; const [bx, by] = R.bodyCenter(); g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); } }, 5000);
+    g.events.emit('fall', this);
     g.events.emit('death', this, killer, fallAng);
-  }
-  render(dt, alpha) {
-    const x = lerp(this.px, this.x, alpha), y = lerp(this.py, this.y, alpha);
-    const gun = this.gun;
-    this.rig.update({ act: this.act, low: this.low && !this.ads, blind: this.blind, hurt: this.downed && this.lastHit ? this.lastHit.part : null, mountHands: this.mount && this.alive ? this.mount.hands() : null, x, y, leanX: this.leanX || 0, leanY: this.leanY || 0, gl: !!this.glMode, aim: this.aim, vx: this.vx, vy: this.vy, crouch: this.crouch || this.downed, ads: this.ads, sprint: this.sprint && this.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !this.alive, dt });
-    this.rig.root.zIndex = this.alive ? 10 + y * 0.001 : 0;
-    const sd = this.g.sunShadow || [0.5, -0.2]; const sh = this.rig.shadow; const h = this.alive ? this.height : 0.25;
-    const bc = this.alive ? null : this.rig.bodyCenter(); sh.position.set((bc ? bc[0] : x) + sd[0] * h * 0.45, (bc ? bc[1] : y) + sd[1] * h * 0.45); if (bc) sh.scale.set(0.012, 0.009); sh.alpha = (this.alive ? 0.5 : 0.25) * this.sunlit + 0.12; sh.visible = this.rig.root.visible && this.rig.root.alpha > 0.05;
-    sh.alpha *= this.rig.root.alpha;
   }
 }

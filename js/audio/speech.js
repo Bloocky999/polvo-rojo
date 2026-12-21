@@ -291,3 +291,7 @@ export function radioize(a, seed = 3) {
   for (let i = 0; i < 200; i++) o[n - post + ((0.1 * sr) | 0) + i] += (rnd() - 0.5) * (1 - i / 200) * 0.6;
   return o;
 }
+
+// duración aproximada de una frase (s). La IA la usa para no pisarse al hablar, así que no puede depender de si el sonido
+// ya está sintetizado ni de qué variante ha salido: sale solo del texto
+export function speechDur(lang, sit) { const L = LINES[lang] && LINES[lang][sit]; if (!L) return 0; let n = 0; for (let v = 1; v < L.length; v++) n += L[v].length; return 0.35 + (n / (L.length - 1)) * 0.3; }

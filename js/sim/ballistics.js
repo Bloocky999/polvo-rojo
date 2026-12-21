@@ -3,7 +3,8 @@
 // contra superficies duras, impacta en el suelo, hiere por zonas y genera el chasquido
 // supersónico y la supresión en quien pasa cerca.
 import { SMP, GROUND_HIT, SM } from '../world/materials.js';
-import { clamp, rnd } from '../core/util.js';
+import { clamp, srnd as rnd, S, R } from '../core/util.js';
+import { nearSeg } from './spatial.js';
 
 // cuerpo inclinado: [fracción del desplazamiento, radio, altura desde, altura hasta (fracción de la estatura)]
 const LEAN_PARTS = [[0.7, 0.24, 0.5, 0.88], [1, 0.15, 0.84, 1]];
@@ -25,8 +26,8 @@ export class Ballistics {
       const ax = b.x, ay = b.y, az = b.z, len = rem;
       const bx = ax + b.dx * len, by = ay + b.dy * len, bz = az + b.dz * len;
       // 1) personajes: impacto más cercano a lo largo del tramo
-      let hitA = null, hitT = 2, hitZ = 0;
-      if (!this.vis) for (const a of g.actors) {
+      let hitA = null, hitT = 2, hitZ = 0; const around = this.vis ? [] : nearSeg(g, ax, ay, bx, by, 1.1); // solo quien esté junto al tramo
+      if (!this.vis) for (const a of around) {
         if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id))) continue;
         // un herido tumbado ocupa casi lo que mide una persona, no solo el ancho del tronco
         // inclinado, aquí solo quedan piernas y caderas: el tronco y la cabeza se comprueban aparte, donde están de verdad
@@ -43,7 +44,7 @@ export class Ballistics {
         hitA = a; hitT = t; hitZ = z;
       }
       // inclinado: tronco (a medio camino) y cabeza (en el extremo), fuera de la vertical de los pies
-      if (!this.vis) for (const a of g.actors) {
+      if (!this.vis) for (const a of around) {
         if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id))) continue;
         for (const [k, rr, z0, z1] of LEAN_PARTS) { const cx = a.x + a.leanX * k, cy = a.y + a.leanY * k;
           const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
@@ -76,7 +77,7 @@ export class Ballistics {
           const pcx = lastI % W.gw, pcy = (lastI / W.gw) | 0, ccx = ci % W.gw, ccy = (ci / W.gw) | 0;
           const nx = ccx !== pcx ? -Math.sign(b.dx) : 0, ny = ccy !== pcy && ccx === pcx ? -Math.sign(b.dy) : 0;
           const cosI = Math.abs(b.dx * nx + b.dy * ny);
-          if (P.hard > 0.3 && cosI < 0.26 && Math.random() < P.hard * 0.85 && (nx || ny)) { rico = { x: ex - b.dx * 0.02, y: ey - b.dy * 0.02, z, nx, ny, m }; stopT = t0; return true; }
+          if (P.hard > 0.3 && cosI < 0.26 && S.next() < P.hard * 0.85 && (nx || ny)) { rico = { x: ex - b.dx * 0.02, y: ey - b.dy * 0.02, z, nx, ny, m }; stopT = t0; return true; }
           this.hitSurface(b, ex, ey, z, m, nx || -b.dx, ny || -b.dy);
           b.inSolid = 1; b.lastMat = m;
         }
@@ -99,18 +100,18 @@ export class Ballistics {
   }
   hitSurface(b, x, y, z, m, nx, ny) {
     const g = this.g, P = SMP[m];
-    const fr = b.w.frag; if (!fr || Math.random() < 0.35) { g.fx.impact(x, y, z, P.fx, P.chip, nx, ny, false); g.fx.holeDecal(x, y, P.fx, b.dx, b.dy, P.chip); }
-    if (!fr || Math.random() < 0.1) g.audio?.impact(P.snd, x, y, z, false);
+    const fr = b.w.frag; if (!fr || R.next() < 0.35) { g.fx.impact(x, y, z, P.fx, P.chip, nx, ny, false); g.fx.holeDecal(x, y, P.fx, b.dx, b.dy, P.chip); }
+    if (!fr || R.next() < 0.1) g.audio?.impact(P.snd, x, y, z, false);
     if (!fr && !this.vis) g.noise(x, y, 7, 'impact', b.owner, b);
     if (!this.vis) g.events.emit('impact', x, y, m, b);
   }
   groundHit(b, x, y, ci) {
     const g = this.g, W = g.world, gm = W.gmat[ci], st = GROUND_HIT[gm];
     const hardG = st === 'asphalt' || st === 'concrete' || st === 'tile';
-    if (hardG && Math.abs(b.dz) < 0.12 && Math.random() < 0.55) { b.dz = Math.abs(b.dz) * 0.6; b.E *= 0.5; b.z = 0.02; g.fx.impact(x, y, 0.02, 'concrete', 0x999488, 0, 0, true); g.audio?.impact('ricochet', x, y, 0.1, true); return; }
+    if (hardG && Math.abs(b.dz) < 0.12 && S.next() < 0.55) { b.dz = Math.abs(b.dz) * 0.6; b.E *= 0.5; b.z = 0.02; g.fx.impact(x, y, 0.02, 'concrete', 0x999488, 0, 0, true); g.audio?.impact('ricochet', x, y, 0.1, true); return; }
     g.fx.impact(x, y, 0.02, st === 'sand' ? 'sand' : st === 'dirt' ? 'dirt' : st === 'wood' ? 'wood' : 'concrete', st === 'asphalt' ? 0x55534e : 0xa8a294, b.dx * -0.3, b.dy * -0.3, false);
     g.fx.holeDecal(x, y, st === 'sand' || st === 'dirt' ? st : 'concrete', 0, 0, st === 'asphalt' ? 0x55534e : 0xa8a294);
-    if (!b.w.frag || Math.random() < 0.08) { g.audio?.impact(st, x, y, 0, false); g.noise(x, y, 6, 'impact', b.owner, b); }
+    if (!b.w.frag || S.next() < 0.08) { g.audio?.impact(st, x, y, 0, false); g.noise(x, y, 6, 'impact', b.owner, b); }
   }
   glass(ci) { this.g.breakGlassCell(ci); }
   ricochet(b, r) {
@@ -119,7 +120,7 @@ export class Ballistics {
     b.dx += rnd(-0.12, 0.12); b.dy += rnd(-0.12, 0.12); b.dz += rnd(-0.05, 0.08); const n = Math.hypot(b.dx, b.dy, b.dz); b.dx /= n; b.dy /= n; b.dz /= n;
     b.E *= 0.45; b.v *= 0.7; b.x = r.x; b.y = r.y; b.z = r.z; b.inSolid = 0; b.ricos = (b.ricos || 0) + 1;
     const P = SMP[r.m]; g.fx.impact(r.x, r.y, r.z, P.fx === 'metal' ? 'metal' : P.fx, P.chip, r.nx, r.ny, true); g.fx.holeDecal(r.x, r.y, P.fx, -r.nx, -r.ny, P.chip);
-    if (!b.w.frag || Math.random() < 0.1) { g.audio?.impact(P.snd, r.x, r.y, r.z, true); g.noise(r.x, r.y, 9, 'impact', b.owner, b); }
+    if (!b.w.frag || S.next() < 0.1) { g.audio?.impact(P.snd, r.x, r.y, r.z, true); g.noise(r.x, r.y, 9, 'impact', b.owner, b); }
     if (b.ricos > 2) b.E = 0;
   }
   hitActor(b, a, z) {
@@ -129,7 +130,7 @@ export class Ballistics {
     const lk = rel > 0.86 ? 1 : rel > 0.5 ? 0.7 : 0, lat = ((b.x - a.x - (a.leanX || 0) * lk) * Math.sin(a.aim) - (b.y - a.y - (a.leanY || 0) * lk) * Math.cos(a.aim));
     let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');
     if ((part === 'thorax' || part === 'stomach') && Math.abs(lat) > 0.17) part = lat > 0 ? 'armR' : 'armL';
-    if (a.downed) part = Math.random() < 0.5 ? 'thorax' : Math.random() < 0.5 ? 'stomach' : 'legL';
+    if (a.downed) part = S.next() < 0.5 ? 'thorax' : S.next() < 0.5 ? 'stomach' : 'legL';
     const E = b.E, dmgK = (a.isPlayer || a.human ? 0.85 : 1), dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
     // de perfil, el brazo está delante del costado: la bala que lo atraviesa sigue hacia el tronco con la energía que le queda
     const side = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;
@@ -153,7 +154,7 @@ export class Ballistics {
   // chasquido supersónico / zumbido y supresión para quien está cerca de la trayectoria
   crack(b, ax, ay, az, bx, by, bz) {
     const g = this.g, ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-6) return;
-    for (const a of g.actors) {
+    for (const a of nearSeg(g, ax, ay, bx, by, 7)) {
       if (!a.alive || a === b.owner || b.cracked.has(a.id)) continue;
       const t = clamp(((a.x - ax) * ex + (a.y - ay) * ey) / L2, 0, 1), cx = ax + ex * t, cy = ay + ey * t, d = Math.hypot(a.x - cx, a.y - cy);
       if (t <= 0 || t >= 1) continue;
