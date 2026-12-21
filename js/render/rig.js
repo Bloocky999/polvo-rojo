@@ -203,7 +203,7 @@ export class Rig {
     this.legs.rotation = this.legAng; drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick, lnl);
     this.flinch *= Math.max(0, 1 - dt * 7);
     const sway = Math.sin(this.ph) * 0.05 * clamp(sp / 3, 0, 1);
-    this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * 0.55 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
+    this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * Math.sin(this.ph) * 0.07 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
     this.upper.scale.set(1 - this.crouch * 0.07);
     this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0);
     // inclinado: pies plantados, la cadera cede un poco y el tronco se vuelca desde ella. Desde arriba se ve el costado:
@@ -226,8 +226,8 @@ export class Rig {
     }
     const fx = this.fxG; fx.clear(); this.gun.scale.set(1, 1); this.upperTwist = 0;
     // arma
-    let gx = 2 - this.ads * 1, gy = 5 - this.ads * 3.5, gr = -this.sprint * 1.05, rec = a.recoil || 0;
-    if (G.pistol) { gx = 0; gy = 0; gr = -this.sprint * 0.9; }
+    let gx = 2 - this.ads * 1 - this.sprint * 5, gy = 5 - this.ads * 3.5, gr = -this.sprint * 0.18, rec = a.recoil || 0;
+    if (G.pistol) { gx = 0; gy = 0; gr = -this.sprint * 0.15; }
     // en bajo (patrulla, charla): cañón hacia abajo y cruzado
     const lw = this.lowT; gr += lw * 0.62; gx -= lw * 3; gy += lw * 4;
     if (a.blind) { gx += 9; gy -= 2; gr += (Math.random() - 0.5) * 0.2; }
@@ -297,7 +297,7 @@ export class Rig {
     let hr = T(grip), hl = T(sup);
     if (act && (act.type === 'bandage' || act.type === 'aid')) { hr = freeR; hl = freeL; }
     else { if (freeL) hl = freeL; if (freeR) hr = freeR; }
-    this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot;
+    this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim); // corriendo, la cabeza fija en el ratón
     this.drawArms([4, 18], hr, 1, [4, -18], hl, -1);
   }
   drawArms(sR, hR, sideR, sL, hL, sideL) {
