@@ -139,7 +139,15 @@ function drawTorso(g, k, gunId) {
     if (k.bando) { for (let i = 0; i < 6; i++) { const y = -12 + i * 4.6; g.beginFill(0x9c7d36).drawCircle(-2, y, 1.9).endFill(); g.beginFill(0x4a5038).drawCircle(-2, y, 1.1).endFill(); } }
   }
 }
-function drawLegs(g, k, ph, amp, crouch, kick = 0) {
+// envolvente convexa (para la silueta del tronco volcado)
+function hull(P) { P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), H = []; for (const pass of [P, P.slice().reverse()]) { const s = H.length; for (const p of pass) { while (H.length >= s + 2 && X(H[H.length - 2], H[H.length - 1], p) <= 0) H.pop(); H.push(p); } H.pop(); } return H; }
+function drawLegs(g, k, ph, amp, crouch, kick = 0, ln = null) {
+  if (ln && Math.abs(ln[0]) + Math.abs(ln[1]) > 0.02) { // peso cargado sobre la pierna del lado al que se inclina; la otra, estirada
+    g.clear(); const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11.5, hx = ln[0] * 5.9, hy = ln[1] * 5.9;
+    for (const sd of [-1, 1]) { const w = clamp(sd * ln[1] - sd * ln[0] * 0.8, -1, 1), o = w * 7 + 1, q = Math.hypot(ln[0], ln[1]), fx = 5 + sd * -s + kx + ln[0] * o, fy = sd * (sp + 2.5 * q) + ln[1] * o;
+      g.lineStyle({ width: 13, color: shade(k.pants, 0.72), cap: 'round' }).moveTo(hx - 2, hy + sd * 7).lineTo(fx - 7, fy).lineStyle({ width: 10.5, color: shade(k.pants, 0.88), cap: 'round' }).moveTo(hx - 2, hy + sd * 7).lineTo(fx - 7, fy).lineStyle(0);
+      g.beginFill(k.boot).drawEllipse(fx, fy, 12.5, 5.6).endFill(); g.beginFill(0xffffff, 0.07).drawEllipse(fx + 3, fy - 1.5, 6, 2).endFill(); }
+    return; }
   g.clear(); const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11, kk = Math.sin(Math.min(1, kick) * Math.PI) * 34;
   g.beginFill(shade(k.pants, 0.85)).drawEllipse(-2 + s * 0.55 + kx * 0.5, -sp, 11, 7.2).drawEllipse(-2 - s * 0.55 + kx * 0.5 + kk * 0.5, sp, 11 + kk * 0.2, 7.2).endFill();
   g.beginFill(k.boot).drawEllipse(6 + s + kx, -sp, 13.5, 5.8).drawEllipse(6 - s + kx + kk, sp, 13.5, 5.8).endFill();
@@ -185,25 +193,36 @@ export class Rig {
     this.lowT = lerp(this.lowT, wantLow, Math.min(1, dt * 6));
     const moveAng = sp > 0.15 ? Math.atan2(a.vy, a.vx) : a.aim;
     let la = moveAng; if (Math.abs(angDiff(moveAng, a.aim)) > 2.0) la = moveAng + Math.PI; // retroceder sin girar las piernas
-    this.legAng += angDiff(la, this.legAng) * Math.min(1, dt * 10);
+    // inclinado y quieto, los pies no giran con la mirada: aguantan hasta que la cintura no da más y entonces dan un paso
+    const lnx = (a.leanX || 0) * 100, lny = (a.leanY || 0) * 100, ln = Math.hypot(lnx, lny); let step = 0;
+    if (ln > 3 && sp < 0.15) { const df = Math.abs(angDiff(a.aim, this.legAng)); if (df > 0.95) this.turnT = true; else if (df < 0.2) this.turnT = false; if (this.turnT) { this.legAng += clamp(angDiff(a.aim, this.legAng), -dt * 5.5, dt * 5.5); this.ph += dt * 11; step = 5; } }
+    else { this.turnT = false; this.legAng += angDiff(la, this.legAng) * Math.min(1, dt * 10); }
+    const lc = Math.cos(this.legAng), ls = Math.sin(this.legAng), lnl = [(lnx * lc + lny * ls) / 42, (-lnx * ls + lny * lc) / 42];
     this.ph += sp * dt * (this.crouch > 0.5 ? 5.5 : 3.9);
     const kick = act && act.type === 'kick' ? act.t : 0;
-    this.legs.rotation = this.legAng; drawLegs(this.legs, k, this.ph, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13), this.crouch > 0.5, kick);
+    this.legs.rotation = this.legAng; drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick, lnl);
     this.flinch *= Math.max(0, 1 - dt * 7);
     const sway = Math.sin(this.ph) * 0.05 * clamp(sp / 3, 0, 1);
     this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * 0.55 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
     this.upper.scale.set(1 - this.crouch * 0.07);
     this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0);
-    // inclinado: la pelvis y los pies siguen en su sitio, el tronco se dobla por la cintura y la cabeza es lo que más se va
-    const lnx = (a.leanX || 0) * 100, lny = (a.leanY || 0) * 100, ln = Math.hypot(lnx, lny), wg = this.waist; wg.clear(); let hlx = 0, hly = 0;
-    if (ln > 1) {
-      const ca = Math.cos(a.aim), sa = Math.sin(a.aim), fw = lnx * ca + lny * sa, sd = -lnx * sa + lny * ca, K = 1 / 42;
-      const ux = this.upper.x + lnx * 0.78, uy = this.upper.y + lny * 0.78; this.upper.position.set(ux, uy);
-      this.upper.scale.set((1 - this.crouch * 0.07) * (1 - 0.1 * Math.min(1, Math.abs(fw) * K)), (1 - this.crouch * 0.07) * (1 - 0.18 * Math.min(1, Math.abs(sd) * K)));
-      hlx = fw * 0.22; hly = sd * 0.22;
-      // costado y riñones a la vista entre la pelvis y el pecho
-      const n = 7, rot = a.aim; for (let i = 0; i <= n; i++) { const t = i / n, cx = ux * t, cy = uy * t, rx = 11.5 + t * 1.5, ry = 16 + t * 5; const pts = []; for (let q = 0; q < 18; q++) { const o = q / 18 * 6.2832, ex = Math.cos(o) * rx, ey = Math.sin(o) * ry, c = Math.cos(rot), s = Math.sin(rot); pts.push(cx + ex * c - ey * s, cy + ex * s + ey * c); }
-        wg.beginFill(shade(k.uni, 0.62 + t * 0.26)).drawPolygon(pts).endFill(); if (i === 1) wg.lineStyle(1.6, shade(k.pants, 0.6)).drawPolygon(pts).lineStyle(0); }
+    // inclinado: pies plantados, la cadera cede un poco y el tronco se vuelca desde ella. Desde arriba se ve el costado:
+    // una sola silueta de la cadera a las costillas; la cadera mira a donde los pies y los hombros a donde el arma
+    const wg = this.waist; wg.clear(); let hlx = 0, hly = 0, glx = 0, gly = 0;
+    if (ln > 0.5) {
+      const ca = Math.cos(a.aim), sa = Math.sin(a.aim), fw = lnx * ca + lny * sa, sd = -lnx * sa + lny * ca, q = Math.min(1, ln / 42), sc = 1 - this.crouch * 0.07;
+      const px = lnx * 0.14, py = lny * 0.14, ux = this.upper.x + lnx * 0.56, uy = this.upper.y + lny * 0.56; this.upper.position.set(ux, uy);
+      // el pecho, volcado, se ve en escorzo en el sentido de la inclinación
+      this.upper.scale.set(sc * (1 - 0.12 * Math.abs(fw) / 42), sc * (1 - 0.2 * Math.abs(sd) / 42));
+      hlx = fw * 0.36; hly = sd * 0.36; glx = fw * 0.2; gly = sd * 0.2;
+      const el = (x, y, rx, ry, r) => { const o = [], c = Math.cos(r), s = Math.sin(r); for (let i = 0; i < 20; i++) { const t = i / 20 * 6.28318, ex = Math.cos(t) * rx, ey = Math.sin(t) * ry; o.push([x + ex * c - ey * s, y + ex * s + ey * c]); } return o; };
+      const at = (t, d) => { const r = this.legAng + angDiff(a.aim, this.legAng) * t; return el(px + (ux - px) * t, py + (uy - py) * t, 10.5 + t * 1.5 - d, 14.5 + t * 4.5 - d, r); };
+      const shape = (t0, t1, d, col, al = 1) => wg.beginFill(col, al).drawPolygon(hull(at(t0, d).concat(at(t1, d))).flat()).endFill();
+      const ves = k.vest ?? k.uni;
+      shape(0, 1, -1, shade(k.uni, 0.6)); shape(0, 1, 0.6, shade(k.uni, 0.86));      // camisa
+      shape(0, 0.1, 0, shade(k.pants, 0.55)); shape(0, 0.02, 1.2, shade(k.pants, 0.9)); // cinturón y cadera
+      shape(0.5, 1, -0.6, shade(ves, 0.55)); shape(0.56, 1, 0.8, shade(ves, 0.84));     // faldón del chaleco
+      shape(0.1, 0.95, 7.5, 0xffffff, 0.06 * q);
     }
     const fx = this.fxG; fx.clear(); this.gun.scale.set(1, 1); this.upperTwist = 0;
     // arma
@@ -273,7 +292,7 @@ export class Rig {
       const [h1, h2] = a.mountHands; this.head.position.set(2, 0); this.drawArms([4, 18], L(h2), 1, [4, -18], L(h1), -1); return;
     }
     if (this.upperTwist) this.upper.rotation += this.upperTwist;
-    this.gun.position.set(gx, gy); this.gun.rotation = gr;
+    gx += glx; gy += gly; this.gun.position.set(gx, gy); this.gun.rotation = gr;
     const sx = this.gun.scale.x, cs = Math.cos(gr), sn = Math.sin(gr), T = (p) => [gx + p[0] * sx * cs - p[1] * sn, gy + p[0] * sx * sn + p[1] * cs];
     let hr = T(grip), hl = T(sup);
     if (act && (act.type === 'bandage' || act.type === 'aid')) { hr = freeR; hl = freeL; }

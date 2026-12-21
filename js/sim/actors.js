@@ -142,11 +142,14 @@ export class Actor {
   get lx() { return this.x + (this.leanX || 0); }
   get ly() { return this.y + (this.leanY || 0); }
   updateLean(dt) {
-    const tgt = this.alive && !this.mount && !this.downed && !this.sprint ? this.leanT || 0 : 0; this.lean = (this.lean || 0) + (tgt - (this.lean || 0)) * Math.min(1, dt * 9);
-    if (Math.abs(this.lean) < 0.01 && !tgt) { this.leanX = this.leanY = 0; return; }
-    const W = this.g.world, px = 1, py = 0, want = Math.abs(this.lean) * 0.42, sg = Math.sign(this.lean), z = this.crouch ? 0.95 : 1.4;
-    let lim = want; for (let s = 0.05; s <= want + 0.14; s += 0.05) { const i = W.idx(this.x + px * sg * s, this.y + py * sg * s); if (i < 0 || W.solidAt(i, z)) { lim = Math.max(0, s - 0.16); break; } }
-    const d = sg * Math.min(want, lim); this.leanX = px * d; this.leanY = py * d;
+    const tgt = this.alive && !this.mount && !this.downed && !this.sprint ? this.leanT || 0 : 0;
+    // muelle amortiguado: arranca y frena con suavidad, como un cuerpo con peso
+    let L = this.lean || 0, V = this.leanV || 0; const n = Math.max(1, Math.ceil(dt / 0.017)), h = dt / n; for (let i = 0; i < n; i++) { V += ((tgt - L) * 170 - V * 25) * h; L += V * h; } this.lean = L; this.leanV = V;
+    if (Math.abs(L) < 0.01 && !tgt) { this.lean = this.leanV = this.leanX = this.leanY = 0; return; }
+    // hacia atrás (de espaldas al lado al que se inclina) la espalda da menos de sí que de costado o de frente
+    const sg = Math.sign(L), back = Math.max(0, -Math.cos(this.aim) * sg), W = this.g.world, want = Math.min(1, Math.abs(L)) * 0.42 * (1 - 0.35 * back * back), z = this.crouch ? 0.95 : 1.4;
+    let lim = want; for (let s = 0.05; s <= want + 0.14; s += 0.05) { const i = W.idx(this.x + sg * s, this.y); if (i < 0 || W.solidAt(i, z)) { lim = Math.max(0, s - 0.16); break; } }
+    this.leanX = sg * Math.min(want, lim); this.leanY = 0;
   }
   get torsoZ() { return this.downed ? 0.25 : this.crouch ? 0.78 : 1.28; }
   // ---------------- movimiento con inercia y colisión con la rejilla
