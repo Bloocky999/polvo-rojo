@@ -29,11 +29,13 @@ export class Casings {
     if (G[3]) this.fly('link', x, y, ang + (left ? -1 : 1) * (1.2 + Math.random() * 0.9), 1 + Math.random(), 0.4, null);
   }
   fly(k, x, y, a, sp, vz, onLand) {
-    const L = CAL[k][0] * K, p = this.fx.spawn('low', this.T[k], { x, y, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz, grav: 9.8, bounce: k === '12' ? 0.22 : 0.38, s0: L, a1: 1, life: 4, vr: (Math.random() - 0.5) * 50, drag: 0.6, land: (q, final) => { if (final) this.rest(k, x, y, q.x, q.y, q.rot, L); if (onLand) onLand(q.x, q.y, final, k); } }); return p;
+    // si el arma está pegada a un muro, nace un poco más atrás para no quedar dentro
+    const W = this.g.world, L = CAL[k][0] * K, no = (d) => { const i = W.idx(x - Math.cos(a) * d, y - Math.sin(a) * d); return i < 0 || W.solidAt(i, 1.2); }; if (no(0)) for (let d = 0.12; d < 0.9; d += 0.12) if (!no(d)) { x -= Math.cos(a) * d; y -= Math.sin(a) * d; break; }
+    const p = this.fx.spawn('low', this.T[k], { x, y, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz, grav: 9.8, bounce: k === '12' ? 0.22 : 0.38, s0: L, a1: 1, life: 4, vr: (Math.random() - 0.5) * 50, drag: 0.6, solid: k === '12' ? 0.3 : 0.48, hitW: onLand ? (q) => onLand(q.x, q.y, false, k) : null, land: (q, final) => { if (final) this.rest(k, q.x, q.y, q.rot, L); if (onLand) onLand(q.x, q.y, final, k); } });
+    const near = (this.g.vehicles ? this.g.vehicles.list : []).filter((v) => { if (Math.hypot(v.x - x, v.y - y) > 7) return false; const [lx, ly] = v.toLocal(x, y); return Math.abs(lx) > v.def.L / 2 || Math.abs(ly) > v.def.W / 2; }); if (near.length) p.vehs = near; return p;
   }
-  // ya parado. Si por el camino hay un muro, se queda al pie
-  rest(k, x0, y0, x, y, rot, L) {
-    const W = this.g.world, d = Math.hypot(x - x0, y - y0), n = Math.ceil(d / 0.1); for (let i = 1; i <= n; i++) { const j = W.idx(x0 + (x - x0) * i / n, y0 + (y - y0) * i / n); if (j < 0 || (W.block[j] && W.top[j] > 0.5)) { const e = Math.max(0, i - 1) / n; x = x0 + (x - x0) * e; y = y0 + (y - y0) * e; break; } }
+  // ya parado
+  rest(k, x, y, rot, L) {
     let s = this.list[this.i]; if (!s) { s = this.list[this.i] = new window.PIXI.Sprite(this.T[k]); s.anchor.set(0.5); this.box.addChild(s); } s.texture = this.T[k]; s.position.set(x, y); s.rotation = rot; s.scale.set(L / this.T[k].width); s.kind = k; this.i = (this.i + 1) % MAX;
   }
 }

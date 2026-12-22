@@ -38,7 +38,7 @@ export class FX {
   spawn(layer, tex, o) {
     let p = this.pool.pop(); if (!p) { p = { sp: new PX.Sprite() }; p.sp.anchor.set(0.5); }
     p.sp.texture = tex; p.sp.tint = o.tint ?? 0xffffff; p.sp.blendMode = o.add ? PX.BLEND_MODES.ADD : PX.BLEND_MODES.NORMAL; p.sp.visible = true;
-    Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, nb: 0, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0 });
+    Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, nb: 0, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0, solid: o.solid || 0, hitW: o.hitW || null, wb: 0, cov: layer === 'low' ? 0 : -1, vehs: null });
     (layer === 'fx' ? this.R.fxPart : layer === 'high' ? this.R.highPart : this.R.lowPart).addChild(p.sp);
     this._apply(p); this.live.push(p); if (this.live.length > 900) this.kill(0); return p;
   }
@@ -49,8 +49,25 @@ export class FX {
     sp.position.set(p.x, p.y); sp.rotation = p.stretch ? Math.atan2(p.vy, p.vx) : p.rot;
     if (p.stretch) { const v = Math.hypot(p.vx, p.vy); sp.scale.set(Math.max(s, v * p.stretch) / tw, (s / sp.texture.height) * 2); }
     else sp.scale.set((s / tw) * p.sx, (s / tw) * p.sy);
-    sp.alpha = lerp(p.a0, p.a1, t);
+    sp.alpha = lerp(p.a0, p.a1, t); if (p.cov) { const c = this.covered(p.x, p.y, p.z); if (c >= 0) p.cov = p.cov < 0 ? c + 1 : p.cov + (c + 1 - p.cov) * 0.25; else if (p.cov < 0) p.cov = 2; if (p.cov > 1) sp.alpha *= Math.max(0, 2 - p.cov); }
     const V = this.R.view0, m = 3 + s; sp.renderable = !V || (p.x > V.x0 - m && p.x < V.x0 + V.vw + m && p.y > V.y0 - m && p.y < V.y0 + V.vh + m);
+  }
+  // ¿tapa un techo este punto y quien mira no lo tiene a la vista? 1 sí, 0 no, −1 es un muro (vale lo último que se supo)
+  covered(x, y, z) {
+    const W = this.g.world, i = W.idx(x, y); if (i < 0 || !W.bid[i]) return 0; if (W.top[i] > 2.4) { if (z > W.top[i]) return 0; if (!W.indoor(x, y)) return -1; } // los muebles de dentro cuentan como interior
+    const V = this.g.viewer || this.g.player.a, k = Math.floor(x * 2) * 65536 + Math.floor(y * 2), m = this.covM || (this.covM = new Map()), t = performance.now(), c = m.get(k); if (c && t - c[0] < 120) return c[1];
+    if (m.size > 600) m.clear(); const q = W.los(V.lx ?? V.x, V.ly ?? V.y, V.eyeZ || 1.6, x, y, 1.1) ? 0 : 1; m.set(k, [t, q]); return q;
+  }
+  // movimiento con choque contra muros, muebles y vehículos: rebota según la cara que toca, o cae encima y resbala
+  bump(p, dt) {
+    const W = this.g.world, e = p.solid, n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vy) * dt / 0.09)), h = dt / n, z = p.z + 0.03, S = (x, y) => { const i = W.idx(x, y); return i >= 0 && W.solidAt(i, z); };
+    if (S(p.x, p.y)) { const top = W.top[W.idx(p.x, p.y)]; if (p.grav && top < 1.5) { p.z = top + 0.01; p.vz = Math.abs(p.vz) * 0.3; const v = Math.hypot(p.vx, p.vy); if (v < 1.2) { p.vx = v > 0.05 ? p.vx / v * 1.2 : 1.2; p.vy = v > 0.05 ? p.vy / v * 1.2 : 0; } } p.x += p.vx * dt; p.y += p.vy * dt; return; }
+    for (let k = 0; k < n; k++) {
+      const x = p.x + p.vx * h, y = p.y + p.vy * h; let hit = false;
+      if (S(x, y)) { const bx = S(x, p.y), by = S(p.x, y); if (bx || !by) p.vx *= -e; if (by || !bx) p.vy *= -e; hit = true; }
+      else if (p.vehs && z < 1.5) for (const v of p.vehs) { const [lx, ly] = v.toLocal(x, y), a = v.def.L / 2 - Math.abs(lx), b = v.def.W / 2 - Math.abs(ly); if (a < 0 || b < 0) continue; const c = Math.cos(v.h), s = Math.sin(v.h); let vl = c * p.vx + s * p.vy, vt = -s * p.vx + c * p.vy; if (a < b) vl = Math.sign(lx) * Math.abs(vl) * e; else vt = Math.sign(ly) * Math.abs(vt) * e; p.vx = c * vl - s * vt; p.vy = s * vl + c * vt; hit = true; break; }
+      if (hit) { p.vr *= -0.7; if (p.hitW && ++p.wb < 3) p.hitW(p); } else { p.x = x; p.y = y; }
+    }
   }
   kill(i) { const p = this.live[i]; p.sp.parent && p.sp.parent.removeChild(p.sp); this.live[i] = this.live[this.live.length - 1]; this.live.pop(); this.pool.push(p); }
   update(dt, time) {
@@ -59,7 +76,7 @@ export class FX {
       const p = this.live[i]; p.life -= dt; if (p.life <= 0) { this.kill(i); continue; }
       const k = Math.pow(p.drag, dt); p.vx *= k; p.vy *= k;
       p.vx += wind[0] * p.wind * dt; p.vy += wind[1] * p.wind * dt; p.vz += (p.rise - p.grav) * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt;
+      if (p.solid) this.bump(p, dt); else { p.x += p.vx * dt; p.y += p.vy * dt; } p.z += p.vz * dt; p.rot += p.vr * dt;
       if (p.grav && p.z <= 0) { p.z = 0; if (p.bounce > 0 && Math.abs(p.vz) > 0.6 && ++p.nb < 5) { p.vz = -p.vz * p.bounce; p.vx *= 0.55; p.vy *= 0.55; p.vr *= 0.6; if (p.land) p.land(p, false); } else { if (p.land) p.land(p, true); this.kill(i); continue; } }
       this._apply(p);
     }
@@ -182,17 +199,21 @@ export class FX {
   }
   rocketSmoke(o) { this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: o.x - o.vx * 0.006, y: o.y - o.vy * 0.006, z: o.z, s0: 0.15, s1: rnd(0.6, 1.1), a0: 0.45, a1: 0, life: rnd(1, 2), drag: 0.3, tint: 0xcfcac0, wind: 1.2 }); this.light(o.x, o.y, o.z, 5, [1, 0.6, 0.3], 1.5, 0.03, 3); }
   // luz, fuego, humo, cascotes y quemado de una explosión
-  blast(x, y, z, kind) {
-    const fx = this;
-    fx.light(x, y, Math.max(0.6, z), 16, [1.0, 0.72, 0.42], 7, 0.16, 9);
-    fx.light(x, y, 1.2, 9, [1.0, 0.55, 0.25], 2, 0.6, 8);
-    for (let k = 0; k < 14; k++) { const a = rnd(0, 6.28), v = rnd(1, 6); fx.spawn('fx', fx.T.flame, { x: x + rnd(-0.3, 0.3), y: y + rnd(-0.3, 0.3), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.004, s0: rnd(0.8, 1.6), s1: 0.3, a0: 1, a1: 0, life: rnd(0.12, 0.3), add: true, rot: a }); }
-    for (let k = 0; k < 36; k++) { const a = rnd(0, 6.28), v = rnd(12, 30); fx.spawn('fx', fx.T.spark, { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.05, s0: 0.05, life: rnd(0.1, 0.35), stretch: 0.025, a0: 1, a1: 0, add: true, tint: 0xffd090 }); }
+  // el tamaño va con la carga: una 40 mm es menos que una granada de mano, y un HEDP de 84 mm, mucho más. El polvo choca con los
+  // muros, así que dentro de una casa sale por puertas, ventanas y huecos
+  blast(x, y, z, kind, am) {
+    const fx = this, S = kind === 'rpg' ? { at4hedp: 1.75, at4heat: 1.35, at4cs: 1.4 }[am] || 1.25 : kind === 'gl' ? 0.9 : 1, N = (n) => Math.round(n * (S > 1 ? S * S * 0.85 : 1)), big = S > 1.2;
+    fx.light(x, y, Math.max(0.6, z), 16 * S, [1.0, 0.72, 0.42], 7 * S, 0.16 * S, 9);
+    fx.light(x, y, 1.2, 9 * S, [1.0, 0.55, 0.25], 2 * S, 0.6, 8);
+    if (big) { fx.spawn('fx', fx.T.soft, { x, y, z: 0.5, s0: 2.5 * S, s1: 5.5 * S, a0: 1, a1: 0, life: 0.11, tint: 0xffe2b0 }); // destello y frente de la onda, que levanta el polvo del suelo
+      for (let k = 0; k < N(22); k++) { const a = (k / N(22)) * TAU + rnd(-0.08, 0.08), v = rnd(17, 24) * S; fx.spawn('low', fx.T.puff[k % 3], { x, y, z: 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.012, s0: 0.5, s1: rnd(1.6, 2.4) * S, a0: 0.42, a1: 0, life: rnd(0.5, 0.9), tint: 0xd2c6ac, solid: 0.15 }); } }
+    for (let k = 0; k < N(14); k++) { const a = rnd(0, 6.28), v = rnd(1, 6) * S; fx.spawn('fx', fx.T.flame, { x: x + rnd(-0.3, 0.3) * S, y: y + rnd(-0.3, 0.3) * S, z: 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.004, s0: rnd(0.8, 1.6) * S, s1: 0.3 * S, a0: 1, a1: 0, life: rnd(0.12, 0.3) * S, add: true, rot: a }); }
+    for (let k = 0; k < N(36); k++) { const a = rnd(0, 6.28), v = rnd(12, 30) * S; fx.spawn('fx', fx.T.spark, { x, y, z: 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.05, s0: 0.05 * S, life: rnd(0.1, 0.35), stretch: 0.025, a0: 1, a1: 0, add: true, tint: 0xffd090, solid: 0.3 }); }
     const gm = this.g.world.groundAt(x, y), dust = gm === 0 || gm === 1 || gm === 12 ? 0xb8a07a : 0x8a8478;
-    for (let k = 0; k < 20; k++) { const a = rnd(0, 6.28), v = rnd(4, 11); fx.spawn('low', fx.T.puff[k % 3], { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.03, s0: 0.6, s1: rnd(2.2, 3.6), a0: 0.75, a1: 0, life: rnd(1.5, 3), tint: dust, wind: 0.6, vr: rnd(-1, 1) }); }
-    for (let k = 0; k < 16; k++) fx.spawn('high', fx.T.puff[k % 3], { x: x + rnd(-1, 1), y: y + rnd(-1, 1), vx: rnd(-0.8, 0.8), vy: rnd(-0.8, 0.8), drag: 0.6, s0: 1.2, s1: rnd(4.5, 7), a0: 0.7, a1: 0, life: rnd(5, 9), tint: k < 6 ? 0x2c2a27 : 0x6e675c, wind: 1.5, vr: rnd(-0.4, 0.4) });
-    for (let k = 0; k < 24; k++) { const a = rnd(0, 6.28), v = rnd(2, 9); fx.spawn('low', fx.T.chip, { x, y, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2, 7), grav: 9.8, bounce: 0.2, drag: 0.4, s0: rnd(0.04, 0.1), life: rnd(2, 5), a0: 1, a1: 0.9, tint: 0x6a6258, vr: rnd(-12, 12) }); }
-    fx.decal(fx.T.scorch, x, y, kind === 'gl' ? 2.6 : 3.2, rnd(0, 6.28), 0x000000, 0.85);
+    for (let k = 0; k < N(20); k++) { const a = rnd(0, 6.28), v = rnd(4, 11) * S; fx.spawn('low', fx.T.puff[k % 3], { x, y, z: 1.25, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.03, s0: 0.6 * S, s1: rnd(2.2, 3.6) * S, a0: 0.75, a1: 0, life: rnd(1.5, 3) * S, tint: dust, wind: 0.6, vr: rnd(-1, 1), solid: 0.35 }); }
+    for (let k = 0; k < N(16); k++) fx.spawn('high', fx.T.puff[k % 3], { x: x + rnd(-1, 1) * S, y: y + rnd(-1, 1) * S, z: 1, vx: rnd(-0.8, 0.8) * S, vy: rnd(-0.8, 0.8) * S, drag: 0.6, s0: 1.2 * S, s1: rnd(4.5, 7) * (0.4 + 0.6 * S), a0: 0.7, a1: 0, life: rnd(5, 9) * (0.6 + 0.4 * S), tint: k < N(6) ? 0x2c2a27 : 0x6e675c, wind: 1.5, vr: rnd(-0.4, 0.4) });
+    for (let k = 0; k < N(24); k++) { const a = rnd(0, 6.28), v = rnd(2, 9) * S; fx.spawn('low', fx.T.chip, { x, y, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2, 7), grav: 9.8, bounce: 0.2, drag: 0.4, s0: rnd(0.04, 0.1) * Math.sqrt(S), life: rnd(2, 5), a0: 1, a1: 0.9, tint: 0x6a6258, vr: rnd(-12, 12), solid: 0.35 }); }
+    fx.decal(fx.T.scorch, x, y, (kind === 'gl' ? 2.6 : 3.2) * (big ? S : 1), rnd(0, 6.28), 0x000000, 0.85);
   }
   // ---------------------------------------------------------- fuego persistente
   fire(x, y, scale = 1, key) {

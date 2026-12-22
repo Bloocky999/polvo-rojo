@@ -13,10 +13,13 @@ export const FRAG_W = { id: 'frag', name: 'Metralla', v0: 1250, E0: 300, k: 0.05
 // radio de la onda · n: metralla · back: rebufo peligroso · delay: atraviesa la pared y estalla detrás · hole: abre un hueco de ese radio
 export const ROCK = {
   pg7v: { v: 115, g: 0.3, arm: 5, jet: 260, big: 1.3, R: 5.2, n: 150, motor: 1 },
-  at4heat: { v: 285, g: 1, arm: 12, jet: 420, big: 1.05, R: 4.4, n: 90, back: 1, at4: 1 },
-  at4hedp: { v: 285, g: 1, arm: 12, jet: 150, big: 1.35, R: 5.6, n: 190, back: 1, delay: 1, at4: 1 },
-  at4cs: { v: 215, g: 1, arm: 12, jet: 8, big: 1.2, R: 4.8, n: 80, hole: 0.8, at4: 1 },
+  at4heat: { v: 285, g: 1, arm: 12, jet: 420, big: 1.35, R: 5.6, n: 110, back: 1, at4: 1 },
+  at4hedp: { v: 285, g: 1, arm: 12, jet: 150, big: 1.95, R: 7, n: 440, steel: 1, back: 1, delay: 1, at4: 1 },
+  at4cs: { v: 215, g: 1, arm: 12, jet: 8, big: 1.35, R: 5.6, n: 90, hole: 0.8, at4: 1 },
 };
+// Escala de la onda: raíz cúbica de la carga. Referencia, la M67 (180 g de Comp. B, radio letal 5 m). El HEAT lleva 440 g de octol; del
+// HEDP 502 no hay cifra pública: se le suponen unos 700 g, y además cuerpo de acero que da metralla
+const FRAG84 = Object.assign({}, FRAG_W, { E0: 620, dmg: 58, k: 0.043 });
 export const rock = (am) => ROCK[am] || ROCK.pg7v;
 const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : 1);
 
@@ -138,32 +141,32 @@ export class Explosives {
   // explosión que llega del anfitrión: se quita el proyectil visual y se reproducen los efectos
   remoteBoom(m, o) { if (o) this.remove(o); this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am); }
   explode(x, y, z, owner, kind, nid, am) {
-    const g = this.g, W = g.world, big = power(kind, am), RR = kind === 'rpg' ? rock(am).R : kind === 'gl' ? 5.8 : 4.2;
+    const g = this.g, W = g.world, shut = kind === 'rpg' && W.indoor(x, y), big = power(kind, am), RR = (kind === 'rpg' ? rock(am).R : kind === 'gl' ? 5.8 : 4.2) * (shut ? 1.3 : 1); // dentro de una habitación la onda rebota y se refuerza
     if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, am, o: owner ? owner.id : 0 });
     this.blastFx(x, y, z, owner, kind, false, am);
     g.noise(x, y, 320, 'shot', owner);
     // onda expansiva (con línea de visión)
     for (const a of g.actors) {
-      if (!a.alive) continue; const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6); if (d > 6) continue;
+      if (!a.alive) continue; const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6), far = Math.max(6, RR); if (d > far) continue;
       if (!W.los(x, y, Math.max(0.3, z + 0.2), a.x, a.y, a.torsoZ)) { if (d < 2.2) a.supp = 1; continue; }
-      const k = clamp(1 - d / RR, 0, 1) ** 2 * big; a.supp = 1;
+      const k = clamp(1 - d / RR, 0, 1) ** 2 * big * (shut && W.indoor(a.x, a.y) ? 1.35 : 1); a.supp = 1;
       if (k > 0) a.blast(k, x, y, owner);
-      if (a.isPlayer) { g.fx.shake(0.4 * (1 - d / 6)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / 6)); }
+      if (a.isPlayer) { g.fx.shake(0.4 * (1 - d / far)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / far)); }
     }
     this.g.vehicles.blast(x, y, z, big, owner);
     // cristales y puertas
-    for (let yy = -5; yy <= 5; yy += 0.5) for (let xx = -5; xx <= 5; xx += 0.5) { if (xx * xx + yy * yy > 25) continue; const ci = W.idx(x + xx, y + yy); if (ci >= 0 && (W.flag[ci] & F_WIN) && (W.flag[ci] & F_GLASS) && W.los(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci); }
-    for (const d of g.doors.list) if (!d.open && d.kind === 'door' && dist(d.cx, d.cy, x, y) < 3) g.doors.toggle(d, null, true);
+    const gr = kind === 'rpg' ? Math.round(RR + 2) : 5; for (let yy = -gr; yy <= gr; yy += 0.5) for (let xx = -gr; xx <= gr; xx += 0.5) { if (xx * xx + yy * yy > gr * gr) continue; const ci = W.idx(x + xx, y + yy); if (ci >= 0 && (W.flag[ci] & F_WIN) && (W.flag[ci] & F_GLASS) && W.los(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci); }
+    for (const d of g.doors.list) if (!d.open && d.kind === 'door' && dist(d.cx, d.cy, x, y) < (kind === 'rpg' ? RR * 0.6 : 3)) g.doors.toggle(d, null, true);
   }
   // sonido, metralla, luz, fuego, humo, cascotes y quemado; en un invitado (vis), sacudida y destello del jugador local
   blastFx(x, y, z, owner, kind, vis, am) {
     const g = this.g, W = g.world, big = power(kind, am);
     g.audio?.explosion(x, y, z, big);
     const n = kind === 'gl' ? 240 : kind === 'rpg' ? rock(am).n : 160;
-    for (let k = 0; k < n; k++) { const ang = rnd(0, Math.PI * 2), slope = rnd(-0.18, 0.5) + (z > 0.6 ? rnd(-0.4, 0) : 0); g.ballistics.fire(owner, kind === 'gl' ? FRAG40 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k); }
+    for (let k = 0; k < n; k++) { const ang = rnd(0, Math.PI * 2), slope = rnd(-0.18, 0.5) + (z > 0.6 ? rnd(-0.4, 0) : 0); g.ballistics.fire(owner, kind === 'gl' ? FRAG40 : kind === 'rpg' && rock(am).steel ? FRAG84 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k); }
     const P = g.player?.a;
-    if (P) { const dp = dist(P.x, P.y, x, y); g.fx.shake(clamp(0.5 - dp / 60, 0, 0.5));
+    if (P) { const dp = dist(P.x, P.y, x, y); g.fx.shake(clamp(0.5 - dp / (60 * big), 0, 0.5) * Math.min(1.6, big));
       if (vis && P.alive && dp < 6 && W.los(x, y, Math.max(0.3, z + 0.2), P.x, P.y, P.torsoZ)) { P.supp = 1; g.fx.shake(0.4 * (1 - dp / 6)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - dp / 6)); } }
-    g.fx.blast(x, y, z, kind);
+    g.fx.blast(x, y, z, kind, am);
   }
 }

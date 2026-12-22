@@ -181,8 +181,10 @@ export class Views {
     for (const [o, v] of this.proj) if (o.gone) { v.sp.destroy(); v.sh.destroy(); this.proj.delete(o); }
     for (const o of g.explosives.list) {
       let v = this.proj.get(o);
-      if (!v) { v = { sp: new PX.Sprite(this.T[o.kind] || this.T.frag), sh: new PX.Sprite(soft) }; v.sp.anchor.set(0.5); v.sh.anchor.set(0.5); v.sh.tint = 0x000000; v.sh.scale.set(0.12 / soft.width); R.fxPart.addChild(v.sp); R.lowShadow.addChild(v.sh); this.proj.set(o, v); }
+      if (!v) { v = { sp: new PX.Sprite(this.T[o.kind] || this.T.frag), sh: new PX.Sprite(soft) }; v.sp.anchor.set(0.5); v.sh.anchor.set(0.5); v.sh.tint = 0x000000; v.sh.scale.set(0.12 / soft.width); R.lowTop.addChild(v.sp); R.lowShadow.addChild(v.sh); this.proj.set(o, v); }
       const flat = o.kind === 'gl' || o.kind === 'rpg'; if (o.am && o.am !== 'pg7v' && v.sp.texture !== this.T.at4) v.sp.texture = this.T.at4;
+      // va en la capa de los objetos, bajo los techos; solo pasa por encima de uno si de verdad vuela más alto
+      { const W = g.world, i = W.idx(o.x, o.y), L = i >= 0 && W.bid[i] && o.z > W.top[i] ? R.highPart : R.lowTop; if (v.sp.parent !== L) L.addChild(v.sp); }
       v.sp.position.set(o.x, o.y); v.sp.rotation = flat ? Math.atan2(o.vy, o.vx) : o.t * 9; v.sp.scale.set((PROJ_K[o.kind] || PROJ_K.frag) * (1 + o.z * 0.08));
       v.sh.position.set(o.x + sd[0] * o.z, o.y + sd[1] * o.z); v.sh.alpha = 0.35 / (1 + o.z * 0.3);
     }

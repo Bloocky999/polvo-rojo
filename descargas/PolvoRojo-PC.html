@@ -14648,10 +14648,11 @@ void main(void)\r
   var FRAG_W = { id: "frag", name: "Metralla", v0: 1250, E0: 300, k: 0.053, dmg: 32, frag: 1, steel: true, loud: 0 };
   var ROCK = {
     pg7v: { v: 115, g: 0.3, arm: 5, jet: 260, big: 1.3, R: 5.2, n: 150, motor: 1 },
-    at4heat: { v: 285, g: 1, arm: 12, jet: 420, big: 1.05, R: 4.4, n: 90, back: 1, at4: 1 },
-    at4hedp: { v: 285, g: 1, arm: 12, jet: 150, big: 1.35, R: 5.6, n: 190, back: 1, delay: 1, at4: 1 },
-    at4cs: { v: 215, g: 1, arm: 12, jet: 8, big: 1.2, R: 4.8, n: 80, hole: 0.8, at4: 1 }
+    at4heat: { v: 285, g: 1, arm: 12, jet: 420, big: 1.35, R: 5.6, n: 110, back: 1, at4: 1 },
+    at4hedp: { v: 285, g: 1, arm: 12, jet: 150, big: 1.95, R: 7, n: 440, steel: 1, back: 1, delay: 1, at4: 1 },
+    at4cs: { v: 215, g: 1, arm: 12, jet: 8, big: 1.35, R: 5.6, n: 90, hole: 0.8, at4: 1 }
   };
+  var FRAG84 = Object.assign({}, FRAG_W, { E0: 620, dmg: 58, k: 0.043 });
   var rock = (am2) => ROCK[am2] || ROCK.pg7v;
   var power = (kind, am2) => kind === "gl" ? 1.25 : kind === "rpg" ? rock(am2).big : 1;
   var FRAG40 = Object.assign({}, FRAG_W, { E0: 420, dmg: 46, k: 0.047 });
@@ -14921,33 +14922,34 @@ void main(void)\r
       this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am);
     }
     explode(x, y, z, owner, kind, nid, am2) {
-      const g = this.g, W = g.world, big = power(kind, am2), RR = kind === "rpg" ? rock(am2).R : kind === "gl" ? 5.8 : 4.2;
+      const g = this.g, W = g.world, shut = kind === "rpg" && W.indoor(x, y), big = power(kind, am2), RR = (kind === "rpg" ? rock(am2).R : kind === "gl" ? 5.8 : 4.2) * (shut ? 1.3 : 1);
       if (g.net?.isHost) g.net.T.broadcast({ t: "boom", nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, am: am2, o: owner ? owner.id : 0 });
       this.blastFx(x, y, z, owner, kind, false, am2);
       g.noise(x, y, 320, "shot", owner);
       for (const a of g.actors) {
         if (!a.alive) continue;
-        const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6);
-        if (d > 6) continue;
+        const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6), far = Math.max(6, RR);
+        if (d > far) continue;
         if (!W.los(x, y, Math.max(0.3, z + 0.2), a.x, a.y, a.torsoZ)) {
           if (d < 2.2) a.supp = 1;
           continue;
         }
-        const k = clamp(1 - d / RR, 0, 1) ** 2 * big;
+        const k = clamp(1 - d / RR, 0, 1) ** 2 * big * (shut && W.indoor(a.x, a.y) ? 1.35 : 1);
         a.supp = 1;
         if (k > 0) a.blast(k, x, y, owner);
         if (a.isPlayer) {
-          g.fx.shake(0.4 * (1 - d / 6));
-          g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / 6));
+          g.fx.shake(0.4 * (1 - d / far));
+          g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / far));
         }
       }
       this.g.vehicles.blast(x, y, z, big, owner);
-      for (let yy = -5; yy <= 5; yy += 0.5) for (let xx = -5; xx <= 5; xx += 0.5) {
-        if (xx * xx + yy * yy > 25) continue;
+      const gr = kind === "rpg" ? Math.round(RR + 2) : 5;
+      for (let yy = -gr; yy <= gr; yy += 0.5) for (let xx = -gr; xx <= gr; xx += 0.5) {
+        if (xx * xx + yy * yy > gr * gr) continue;
         const ci = W.idx(x + xx, y + yy);
         if (ci >= 0 && W.flag[ci] & F_WIN && W.flag[ci] & F_GLASS && W.los(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci);
       }
-      for (const d of g.doors.list) if (!d.open && d.kind === "door" && dist(d.cx, d.cy, x, y) < 3) g.doors.toggle(d, null, true);
+      for (const d of g.doors.list) if (!d.open && d.kind === "door" && dist(d.cx, d.cy, x, y) < (kind === "rpg" ? RR * 0.6 : 3)) g.doors.toggle(d, null, true);
     }
     // sonido, metralla, luz, fuego, humo, cascotes y quemado; en un invitado (vis), sacudida y destello del jugador local
     blastFx(x, y, z, owner, kind, vis2, am2) {
@@ -14956,19 +14958,19 @@ void main(void)\r
       const n = kind === "gl" ? 240 : kind === "rpg" ? rock(am2).n : 160;
       for (let k = 0; k < n; k++) {
         const ang = srnd(0, Math.PI * 2), slope = srnd(-0.18, 0.5) + (z > 0.6 ? srnd(-0.4, 0) : 0);
-        g.ballistics.fire(owner, kind === "gl" ? FRAG40 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k);
+        g.ballistics.fire(owner, kind === "gl" ? FRAG40 : kind === "rpg" && rock(am2).steel ? FRAG84 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k);
       }
       const P2 = g.player?.a;
       if (P2) {
         const dp = dist(P2.x, P2.y, x, y);
-        g.fx.shake(clamp(0.5 - dp / 60, 0, 0.5));
+        g.fx.shake(clamp(0.5 - dp / (60 * big), 0, 0.5) * Math.min(1.6, big));
         if (vis2 && P2.alive && dp < 6 && W.los(x, y, Math.max(0.3, z + 0.2), P2.x, P2.y, P2.torsoZ)) {
           P2.supp = 1;
           g.fx.shake(0.4 * (1 - dp / 6));
           g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - dp / 6));
         }
       }
-      g.fx.blast(x, y, z, kind);
+      g.fx.blast(x, y, z, kind, am2);
     }
   };
 
@@ -22684,24 +22686,31 @@ void main(){
       if (G5[3]) this.fly("link", x, y, ang + (left ? -1 : 1) * (1.2 + Math.random() * 0.9), 1 + Math.random(), 0.4, null);
     }
     fly(k, x, y, a, sp, vz, onLand) {
-      const L = CAL2[k][0] * K2, p = this.fx.spawn("low", this.T[k], { x, y, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz, grav: 9.8, bounce: k === "12" ? 0.22 : 0.38, s0: L, a1: 1, life: 4, vr: (Math.random() - 0.5) * 50, drag: 0.6, land: (q, final) => {
-        if (final) this.rest(k, x, y, q.x, q.y, q.rot, L);
-        if (onLand) onLand(q.x, q.y, final, k);
-      } });
-      return p;
-    }
-    // ya parado. Si por el camino hay un muro, se queda al pie
-    rest(k, x0, y0, x, y, rot, L) {
-      const W = this.g.world, d = Math.hypot(x - x0, y - y0), n = Math.ceil(d / 0.1);
-      for (let i = 1; i <= n; i++) {
-        const j = W.idx(x0 + (x - x0) * i / n, y0 + (y - y0) * i / n);
-        if (j < 0 || W.block[j] && W.top[j] > 0.5) {
-          const e = Math.max(0, i - 1) / n;
-          x = x0 + (x - x0) * e;
-          y = y0 + (y - y0) * e;
+      const W = this.g.world, L = CAL2[k][0] * K2, no = (d) => {
+        const i = W.idx(x - Math.cos(a) * d, y - Math.sin(a) * d);
+        return i < 0 || W.solidAt(i, 1.2);
+      };
+      if (no(0)) {
+        for (let d = 0.12; d < 0.9; d += 0.12) if (!no(d)) {
+          x -= Math.cos(a) * d;
+          y -= Math.sin(a) * d;
           break;
         }
       }
+      const p = this.fx.spawn("low", this.T[k], { x, y, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz, grav: 9.8, bounce: k === "12" ? 0.22 : 0.38, s0: L, a1: 1, life: 4, vr: (Math.random() - 0.5) * 50, drag: 0.6, solid: k === "12" ? 0.3 : 0.48, hitW: onLand ? (q) => onLand(q.x, q.y, false, k) : null, land: (q, final) => {
+        if (final) this.rest(k, q.x, q.y, q.rot, L);
+        if (onLand) onLand(q.x, q.y, final, k);
+      } });
+      const near2 = (this.g.vehicles ? this.g.vehicles.list : []).filter((v) => {
+        if (Math.hypot(v.x - x, v.y - y) > 7) return false;
+        const [lx, ly] = v.toLocal(x, y);
+        return Math.abs(lx) > v.def.L / 2 || Math.abs(ly) > v.def.W / 2;
+      });
+      if (near2.length) p.vehs = near2;
+      return p;
+    }
+    // ya parado
+    rest(k, x, y, rot, L) {
       let s = this.list[this.i];
       if (!s) {
         s = this.list[this.i] = new window.PIXI.Sprite(this.T[k]);
@@ -22913,7 +22922,7 @@ void main(){
       p.sp.tint = o.tint ?? 16777215;
       p.sp.blendMode = o.add ? PX3.BLEND_MODES.ADD : PX3.BLEND_MODES.NORMAL;
       p.sp.visible = true;
-      Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, nb: 0, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0 });
+      Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, nb: 0, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0, solid: o.solid || 0, hitW: o.hitW || null, wb: 0, cov: layer === "low" ? 0 : -1, vehs: null });
       (layer === "fx" ? this.R.fxPart : layer === "high" ? this.R.highPart : this.R.lowPart).addChild(p.sp);
       this._apply(p);
       this.live.push(p);
@@ -22931,8 +22940,79 @@ void main(){
         sp.scale.set(Math.max(s, v * p.stretch) / tw, s / sp.texture.height * 2);
       } else sp.scale.set(s / tw * p.sx, s / tw * p.sy);
       sp.alpha = lerp(p.a0, p.a1, t);
+      if (p.cov) {
+        const c = this.covered(p.x, p.y, p.z);
+        if (c >= 0) p.cov = p.cov < 0 ? c + 1 : p.cov + (c + 1 - p.cov) * 0.25;
+        else if (p.cov < 0) p.cov = 2;
+        if (p.cov > 1) sp.alpha *= Math.max(0, 2 - p.cov);
+      }
       const V2 = this.R.view0, m = 3 + s;
       sp.renderable = !V2 || p.x > V2.x0 - m && p.x < V2.x0 + V2.vw + m && p.y > V2.y0 - m && p.y < V2.y0 + V2.vh + m;
+    }
+    // ¿tapa un techo este punto y quien mira no lo tiene a la vista? 1 sí, 0 no, −1 es un muro (vale lo último que se supo)
+    covered(x, y, z) {
+      const W = this.g.world, i = W.idx(x, y);
+      if (i < 0 || !W.bid[i]) return 0;
+      if (W.top[i] > 2.4) {
+        if (z > W.top[i]) return 0;
+        if (!W.indoor(x, y)) return -1;
+      }
+      const V2 = this.g.viewer || this.g.player.a, k = Math.floor(x * 2) * 65536 + Math.floor(y * 2), m = this.covM || (this.covM = /* @__PURE__ */ new Map()), t = performance.now(), c = m.get(k);
+      if (c && t - c[0] < 120) return c[1];
+      if (m.size > 600) m.clear();
+      const q = W.los(V2.lx ?? V2.x, V2.ly ?? V2.y, V2.eyeZ || 1.6, x, y, 1.1) ? 0 : 1;
+      m.set(k, [t, q]);
+      return q;
+    }
+    // movimiento con choque contra muros, muebles y vehículos: rebota según la cara que toca, o cae encima y resbala
+    bump(p, dt) {
+      const W = this.g.world, e = p.solid, n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vy) * dt / 0.09)), h3 = dt / n, z = p.z + 0.03, S2 = (x, y) => {
+        const i = W.idx(x, y);
+        return i >= 0 && W.solidAt(i, z);
+      };
+      if (S2(p.x, p.y)) {
+        const top = W.top[W.idx(p.x, p.y)];
+        if (p.grav && top < 1.5) {
+          p.z = top + 0.01;
+          p.vz = Math.abs(p.vz) * 0.3;
+          const v = Math.hypot(p.vx, p.vy);
+          if (v < 1.2) {
+            p.vx = v > 0.05 ? p.vx / v * 1.2 : 1.2;
+            p.vy = v > 0.05 ? p.vy / v * 1.2 : 0;
+          }
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        return;
+      }
+      for (let k = 0; k < n; k++) {
+        const x = p.x + p.vx * h3, y = p.y + p.vy * h3;
+        let hit2 = false;
+        if (S2(x, y)) {
+          const bx = S2(x, p.y), by = S2(p.x, y);
+          if (bx || !by) p.vx *= -e;
+          if (by || !bx) p.vy *= -e;
+          hit2 = true;
+        } else if (p.vehs && z < 1.5) for (const v of p.vehs) {
+          const [lx, ly] = v.toLocal(x, y), a = v.def.L / 2 - Math.abs(lx), b = v.def.W / 2 - Math.abs(ly);
+          if (a < 0 || b < 0) continue;
+          const c = Math.cos(v.h), s = Math.sin(v.h);
+          let vl = c * p.vx + s * p.vy, vt = -s * p.vx + c * p.vy;
+          if (a < b) vl = Math.sign(lx) * Math.abs(vl) * e;
+          else vt = Math.sign(ly) * Math.abs(vt) * e;
+          p.vx = c * vl - s * vt;
+          p.vy = s * vl + c * vt;
+          hit2 = true;
+          break;
+        }
+        if (hit2) {
+          p.vr *= -0.7;
+          if (p.hitW && ++p.wb < 3) p.hitW(p);
+        } else {
+          p.x = x;
+          p.y = y;
+        }
+      }
     }
     kill(i) {
       const p = this.live[i];
@@ -22956,8 +23036,11 @@ void main(){
         p.vx += wind[0] * p.wind * dt;
         p.vy += wind[1] * p.wind * dt;
         p.vz += (p.rise - p.grav) * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
+        if (p.solid) this.bump(p, dt);
+        else {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+        }
         p.z += p.vz * dt;
         p.rot += p.vr * dt;
         if (p.grav && p.z <= 0) {
@@ -23285,29 +23368,38 @@ void main(){
       this.light(o.x, o.y, o.z, 5, [1, 0.6, 0.3], 1.5, 0.03, 3);
     }
     // luz, fuego, humo, cascotes y quemado de una explosión
-    blast(x, y, z, kind) {
-      const fx = this;
-      fx.light(x, y, Math.max(0.6, z), 16, [1, 0.72, 0.42], 7, 0.16, 9);
-      fx.light(x, y, 1.2, 9, [1, 0.55, 0.25], 2, 0.6, 8);
-      for (let k = 0; k < 14; k++) {
-        const a = rnd(0, 6.28), v = rnd(1, 6);
-        fx.spawn("fx", fx.T.flame, { x: x + rnd(-0.3, 0.3), y: y + rnd(-0.3, 0.3), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 4e-3, s0: rnd(0.8, 1.6), s1: 0.3, a0: 1, a1: 0, life: rnd(0.12, 0.3), add: true, rot: a });
+    // el tamaño va con la carga: una 40 mm es menos que una granada de mano, y un HEDP de 84 mm, mucho más. El polvo choca con los
+    // muros, así que dentro de una casa sale por puertas, ventanas y huecos
+    blast(x, y, z, kind, am2) {
+      const fx = this, S2 = kind === "rpg" ? { at4hedp: 1.75, at4heat: 1.35, at4cs: 1.4 }[am2] || 1.25 : kind === "gl" ? 0.9 : 1, N = (n) => Math.round(n * (S2 > 1 ? S2 * S2 * 0.85 : 1)), big = S2 > 1.2;
+      fx.light(x, y, Math.max(0.6, z), 16 * S2, [1, 0.72, 0.42], 7 * S2, 0.16 * S2, 9);
+      fx.light(x, y, 1.2, 9 * S2, [1, 0.55, 0.25], 2 * S2, 0.6, 8);
+      if (big) {
+        fx.spawn("fx", fx.T.soft, { x, y, z: 0.5, s0: 2.5 * S2, s1: 5.5 * S2, a0: 1, a1: 0, life: 0.11, tint: 16769712 });
+        for (let k = 0; k < N(22); k++) {
+          const a = k / N(22) * TAU + rnd(-0.08, 0.08), v = rnd(17, 24) * S2;
+          fx.spawn("low", fx.T.puff[k % 3], { x, y, z: 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.012, s0: 0.5, s1: rnd(1.6, 2.4) * S2, a0: 0.42, a1: 0, life: rnd(0.5, 0.9), tint: 13813420, solid: 0.15 });
+        }
       }
-      for (let k = 0; k < 36; k++) {
-        const a = rnd(0, 6.28), v = rnd(12, 30);
-        fx.spawn("fx", fx.T.spark, { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.05, s0: 0.05, life: rnd(0.1, 0.35), stretch: 0.025, a0: 1, a1: 0, add: true, tint: 16765072 });
+      for (let k = 0; k < N(14); k++) {
+        const a = rnd(0, 6.28), v = rnd(1, 6) * S2;
+        fx.spawn("fx", fx.T.flame, { x: x + rnd(-0.3, 0.3) * S2, y: y + rnd(-0.3, 0.3) * S2, z: 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 4e-3, s0: rnd(0.8, 1.6) * S2, s1: 0.3 * S2, a0: 1, a1: 0, life: rnd(0.12, 0.3) * S2, add: true, rot: a });
+      }
+      for (let k = 0; k < N(36); k++) {
+        const a = rnd(0, 6.28), v = rnd(12, 30) * S2;
+        fx.spawn("fx", fx.T.spark, { x, y, z: 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.05, s0: 0.05 * S2, life: rnd(0.1, 0.35), stretch: 0.025, a0: 1, a1: 0, add: true, tint: 16765072, solid: 0.3 });
       }
       const gm = this.g.world.groundAt(x, y), dust = gm === 0 || gm === 1 || gm === 12 ? 12099706 : 9077880;
-      for (let k = 0; k < 20; k++) {
-        const a = rnd(0, 6.28), v = rnd(4, 11);
-        fx.spawn("low", fx.T.puff[k % 3], { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.03, s0: 0.6, s1: rnd(2.2, 3.6), a0: 0.75, a1: 0, life: rnd(1.5, 3), tint: dust, wind: 0.6, vr: rnd(-1, 1) });
+      for (let k = 0; k < N(20); k++) {
+        const a = rnd(0, 6.28), v = rnd(4, 11) * S2;
+        fx.spawn("low", fx.T.puff[k % 3], { x, y, z: 1.25, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.03, s0: 0.6 * S2, s1: rnd(2.2, 3.6) * S2, a0: 0.75, a1: 0, life: rnd(1.5, 3) * S2, tint: dust, wind: 0.6, vr: rnd(-1, 1), solid: 0.35 });
       }
-      for (let k = 0; k < 16; k++) fx.spawn("high", fx.T.puff[k % 3], { x: x + rnd(-1, 1), y: y + rnd(-1, 1), vx: rnd(-0.8, 0.8), vy: rnd(-0.8, 0.8), drag: 0.6, s0: 1.2, s1: rnd(4.5, 7), a0: 0.7, a1: 0, life: rnd(5, 9), tint: k < 6 ? 2894375 : 7235420, wind: 1.5, vr: rnd(-0.4, 0.4) });
-      for (let k = 0; k < 24; k++) {
-        const a = rnd(0, 6.28), v = rnd(2, 9);
-        fx.spawn("low", fx.T.chip, { x, y, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2, 7), grav: 9.8, bounce: 0.2, drag: 0.4, s0: rnd(0.04, 0.1), life: rnd(2, 5), a0: 1, a1: 0.9, tint: 6971992, vr: rnd(-12, 12) });
+      for (let k = 0; k < N(16); k++) fx.spawn("high", fx.T.puff[k % 3], { x: x + rnd(-1, 1) * S2, y: y + rnd(-1, 1) * S2, z: 1, vx: rnd(-0.8, 0.8) * S2, vy: rnd(-0.8, 0.8) * S2, drag: 0.6, s0: 1.2 * S2, s1: rnd(4.5, 7) * (0.4 + 0.6 * S2), a0: 0.7, a1: 0, life: rnd(5, 9) * (0.6 + 0.4 * S2), tint: k < N(6) ? 2894375 : 7235420, wind: 1.5, vr: rnd(-0.4, 0.4) });
+      for (let k = 0; k < N(24); k++) {
+        const a = rnd(0, 6.28), v = rnd(2, 9) * S2;
+        fx.spawn("low", fx.T.chip, { x, y, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2, 7), grav: 9.8, bounce: 0.2, drag: 0.4, s0: rnd(0.04, 0.1) * Math.sqrt(S2), life: rnd(2, 5), a0: 1, a1: 0.9, tint: 6971992, vr: rnd(-12, 12), solid: 0.35 });
       }
-      fx.decal(fx.T.scorch, x, y, kind === "gl" ? 2.6 : 3.2, rnd(0, 6.28), 0, 0.85);
+      fx.decal(fx.T.scorch, x, y, (kind === "gl" ? 2.6 : 3.2) * (big ? S2 : 1), rnd(0, 6.28), 0, 0.85);
     }
     // ---------------------------------------------------------- fuego persistente
     fire(x, y, scale = 1, key) {
@@ -26008,12 +26100,16 @@ void main(){
           v.sh.anchor.set(0.5);
           v.sh.tint = 0;
           v.sh.scale.set(0.12 / soft.width);
-          R2.fxPart.addChild(v.sp);
+          R2.lowTop.addChild(v.sp);
           R2.lowShadow.addChild(v.sh);
           this.proj.set(o, v);
         }
         const flat = o.kind === "gl" || o.kind === "rpg";
         if (o.am && o.am !== "pg7v" && v.sp.texture !== this.T.at4) v.sp.texture = this.T.at4;
+        {
+          const W = g.world, i = W.idx(o.x, o.y), L = i >= 0 && W.bid[i] && o.z > W.top[i] ? R2.highPart : R2.lowTop;
+          if (v.sp.parent !== L) L.addChild(v.sp);
+        }
         v.sp.position.set(o.x, o.y);
         v.sp.rotation = flat ? Math.atan2(o.vy, o.vx) : o.t * 9;
         v.sp.scale.set((PROJ_K[o.kind] || PROJ_K.frag) * (1 + o.z * 0.08));
@@ -33314,9 +33410,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         x.stroke();
         if (K4 && K4.back) {
           const X = g.explosives, bad = X.behind(a, a.aim, 8).some(([o]) => o.team === a.team) || X.wallBehind(a, a.aim) < 4, an = Math.atan2(ty - py, tx - px) + Math.PI, r8 = 8 * R2.view0.ppm;
-          x.fillStyle = bad ? "rgba(220,90,64,.28)" : "rgba(214,163,65,.1)";
-          x.strokeStyle = bad ? "rgba(220,90,64,.9)" : "rgba(214,163,65,.45)";
-          x.lineWidth = 1.4;
+          x.fillStyle = bad ? "rgba(220,90,64,.07)" : "rgba(214,163,65,.02)";
+          x.strokeStyle = bad ? "rgba(220,90,64,.38)" : "rgba(214,163,65,.14)";
+          x.lineWidth = 1;
           x.beginPath();
           x.moveTo(px, py);
           x.arc(px, py, r8, an - 0.5, an + 0.5);
@@ -33325,7 +33421,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           x.stroke();
           if (bad) {
             x.font = '600 12px "Saira Condensed", sans-serif';
-            x.fillStyle = "rgba(240,150,125,1)";
+            x.fillStyle = "rgba(240,150,125,.8)";
             x.textAlign = "center";
             x.fillText("Rebufo: despeja detr\xE1s", px + Math.cos(an) * r8 * 0.6, py + Math.sin(an) * r8 * 0.6);
             x.textAlign = "left";
@@ -33359,7 +33455,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       if (g.explosives) for (const o of g.explosives.list) {
         if (o.kind !== "frag" || o.done) continue;
         const d2 = Math.hypot(o.x - a.x, o.y - a.y);
-        if (d2 > 22) continue;
+        if (d2 > 22 || g.fx.covered(o.x, o.y, o.z) > 0) continue;
         const [gx, gy] = R2.toScreen(o.x, o.y);
         x.strokeStyle = `rgba(214,92,70,${0.5 + 0.4 * Math.sin(g.time * 14)})`;
         x.lineWidth = 2;
@@ -38058,6 +38154,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     const tr = R2.tracers;
     tr.clear();
     for (const b of game.ballistics.list) {
+      if (game.fx.covered(b.x, b.y, b.z) > 0) continue;
       const L = b.tracer ? 3.2 : 1.1;
       tr.lineStyle(b.tracer ? 0.05 : 0.018, b.tracer ? 16742970 : 16769712, b.tracer ? 0.95 : 0.35);
       tr.moveTo(b.x - b.dx * L, b.y - b.dy * L);
