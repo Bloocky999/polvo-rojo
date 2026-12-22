@@ -1,7 +1,7 @@
 // Dónde mina la milicia las carreteras: unos pocos tramos cerca de lo que quiere proteger, nunca junto a la base propia ni a las
 // salidas del mapa. Son parte de la guerra: se guardan con ella, y las que se quitan no vuelven a aparecer.
 import { RNG } from '../core/util.js';
-const hyp = Math.hypot, N = { recluta: 3, veterano: 5, elite: 7 }, VAL = { base: 3, depot: 3, comms: 2.4, fort: 2.2, control: 2.2, town: 1.4, industry: 1.4, village: 1, obs: 0.6 };
+const hyp = Math.hypot, N = { recluta: 3, veterano: 5, elite: 7 }, VAL = { base: 3, depot: 3, comms: 2.4, fort: 2.2, control: 2.2, town: 1.4, industry: 1.4, village: 1, obs: 0.6, trench: 1.6, nest: 0.8, dugin: 1.8, pit: 0.8, redoubt: 2.6, block: 1.6 };
 export function layMines(w, n = N[w.diff] ?? 5) {
   const T = w.T, R = new RNG((w.seed ^ 0x41c64e6d) >>> 0), L = [], C = []; if (!T.segs) return (w.mines = []);
   const gap = (i, x, y) => hyp(Math.max(i.r[0] - x, 0, x - i.r[2]), Math.max(i.r[1] - y, 0, y - i.r[3]));

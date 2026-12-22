@@ -210,7 +210,13 @@ function foley(key, sr, r) {
     case 'weapondrop': return seq(sr, 0.8, [[modal(f32((0.5 * sr) | 0), sr, rndModes(r, 10, 700, 3200, 0.03, 0.12, 0.4, 1), r), 0, 1.5], [thud(300, 0.02, 0.8), 0, 1], [modal(f32((0.4 * sr) | 0), sr, rndModes(r, 6, 900, 3000, 0.02, 0.08, 0.4, 1), r), 0.12, 0.8]]);
     case 'hurt': return seq(sr, 0.6, [[thud(120, 0.1, 2.2), 0, 1], [sweep(f32((0.4 * sr) | 0), sr, 60, 40, 0.15, 1.2), 0, 1]]);
     case 'heartbeat': return seq(sr, 0.6, [[sweep(f32((0.25 * sr) | 0), sr, 58, 40, 0.06, 1), 0, 1], [sweep(f32((0.25 * sr) | 0), sr, 50, 36, 0.05, 0.6), 0.18, 1]]);
-    case 'breath_in': case 'breath_out': { const n = ((0.5 + r.next() * 0.3) * sr) | 0, a = white(n, r), bq = new Biquad('bp', 1200, 1.2, sr); for (let i = 0; i < n; i++) { if (i % 64 === 0) bq.set('bp', key === 'breath_in' ? 900 + 1400 * i / n : 1500 - 800 * i / n, 1.2, sr); a[i] = bq.p(a[i]) * Math.sin(Math.PI * i / n) ** 1.5; } filt(a, 'lp', 3500, 0.7, sr); return fade(norm(a, 0.7), sr, 0.02, 0.05); }
+    // respiración por la boca: aire turbulento (ruido rosado) que resuena en la garganta y la boca abierta. Al inspirar suena más agudo, crece y se
+    // corta; al soltar, más grave, sale de golpe y se apaga despacio. Lo que la hace humana es que nunca es pareja: el flujo tiembla
+    case 'breath_in': case 'breath_out': {
+      const inn = key === 'breath_in', T = inn ? r.range(0.62, 0.85) : r.range(0.75, 1.05), n = (T * sr) | 0, a = pink(n, r), out = f32(n), k = r.range(0.92, 1.1), F = inn ? [[430, 1.6, 0.35], [1350, 2.2, 0.8], [2500, 2.4, 0.75], [3900, 2, 0.32]] : [[520, 1.4, 0.9], [1080, 2, 0.8], [2250, 2.4, 0.4], [3300, 2, 0.16]];
+      for (const [fr, q, g] of F) { const b = new Biquad('bp', fr * k, q, sr); for (let i = 0; i < n; i++) { if (i % 128 === 0) b.set('bp', fr * k * (inn ? 0.9 + 0.22 * i / n : 1.08 - 0.2 * i / n), q, sr); out[i] += b.p(a[i]) * g; } }
+      let w = 0, wt = 0; for (let i = 0; i < n; i++) { const u = i / n, e = inn ? Math.sin(Math.min(1, u / 0.62) * Math.PI / 2) ** 1.7 * (u > 0.62 ? Math.cos((u - 0.62) / 0.38 * Math.PI / 2) ** 1.3 : 1) : Math.min(1, u / 0.13) ** 1.2 * Math.exp(-Math.max(0, u - 0.13) * 3.1) * (1 - u) ** 0.6; if (i % 700 === 0) wt = r.next() * 2 - 1; w += (wt - w) * 0.0012; out[i] *= e * (1 + 0.32 * w); }
+      filt(out, 'hp', 190, 0.7, sr); filt(out, 'lp', inn ? 6200 : 4300, 0.6, sr); return fade(norm(out, 0.6), sr, 0.03, 0.08); }
   }
   return f32(16);
 }
@@ -368,7 +374,7 @@ export async function buildBank(sr, onProgress) {
   for (const k of RELOAD_KEYS) J(k, 2, (r) => reloadSound(k, sr, r));
   for (const k of ['dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'nvg_on', 'nvg_off', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'glass_break', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, k === 'glass_break' ? 3 : 2, (r) => foley(k, sr, r));
   J('casing_hard', 6, (r) => foley('casing_hard', sr, r)); J('casing_soft', 4, (r) => foley('casing_soft', sr, r));
-  J('breath_in', 4, (r) => foley('breath_in', sr, r)); J('breath_out', 4, (r) => foley('breath_out', sr, r));
+  J('breath_in', 6, (r) => foley('breath_in', sr, r)); J('breath_out', 6, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)
   J('radio', 5, (r) => radio(sr, r));
   J('loop_wind', 1, (r) => windLoop(sr, r));

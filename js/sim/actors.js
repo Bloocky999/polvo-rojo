@@ -127,9 +127,11 @@ export class Actor {
   }
   get w() { return this.gun.w; }
   // en un vehículo (zs: altura del asiento y de la coronilla) las alturas salen de la plaza
-  get eyeZ() { return this.zs ? this.zs[1] - 0.13 : this.downed ? 0.35 : this.crouch ? 1.02 : 1.58; }
-  get muzzleZ() { return this.zs ? this.zs[1] - 0.27 : this.downed ? 0.3 : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42; }
-  get height() { return this.zs ? this.zs[1] : !this.alive || this.downed ? 0.35 : this.crouch ? 1.18 : 1.8; }
+  // en el suelo: malherido, o derribado hace un momento
+  get lying() { return this.downed || this.g.time < (this.fallT || 0); }
+  get eyeZ() { return this.zs ? this.zs[1] - 0.13 : this.lying ? 0.35 : this.crouch ? 1.02 : 1.58; }
+  get muzzleZ() { return this.zs ? this.zs[1] - 0.27 : this.lying ? 0.3 : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42; }
+  get height() { return this.zs ? this.zs[1] : !this.alive || this.lying ? 0.35 : this.crouch ? 1.18 : 1.8; }
   // altura a la que apunta un tirador situado en (sx,sy,sz): el pecho si se ve; si no, la parte que asoma
   // (la cabeza tras un parapeto bajo). Se cachea un momento por tirador
   aimZFrom(s) {
@@ -157,7 +159,7 @@ export class Actor {
   // ---------------- movimiento con inercia y colisión con la rejilla
   move(dt, tvx, tvy, acc = 14, dec = 18) {
     if (this.veh || this.trans) return; if (this.mount) { this.speed = 0; this.vx = this.vy = 0; return; }
-    this.px = this.x; this.py = this.y;
+    this.px = this.x; this.py = this.y; if (!this.downed && this.g.time < (this.fallT || 0)) { tvx = tvy = 0; dec = 6; this.sprint = this.ads = false; } // derribado: resbala y tarda en levantarse
     const ax = tvx - this.vx, ay = tvy - this.vy, al = Math.hypot(ax, ay), maxA = ((tvx || tvy) ? acc : dec) * dt;
     if (al > maxA) { this.vx += (ax / al) * maxA; this.vy += (ay / al) * maxA; } else { this.vx = tvx; this.vy = tvy; }
     const sub = 2; for (let s = 0; s < sub; s++) { this.x += (this.vx * dt) / sub; this.y += (this.vy * dt) / sub; this.collide(); }
@@ -291,7 +293,7 @@ export class Actor {
     if (gun.reload >= 0 || !gun.mags.length || this.busy) return false;
     // escopeta de tubo: cartucho a cartucho hasta llenar (disparar interrumpe la carga)
     if (gun.w.tube) { if (gun.mag + gun.chamber >= gun.w.mag + 1) return false; gun.empty = gun.chamber === 0; gun.reload = 0; gun.reloadDur = gun.w.shellT * (gun.empty ? 1.6 : 1); gun._stage = 9; gun.tubeLoad = true; return true; }
-    if (gun.mag >= gun.w.mag) return false;
+    if (gun.w.auto || gun.mag >= gun.w.mag) return false; // el cañón de una torre lo carga su máquina
     gun.empty = gun.chamber === 0; gun.reload = 0; gun.reloadDur = gun.empty ? gun.w.empty : gun.w.tac; gun._stage = 0; if (gun.id === 'm203' && gun.empty) this.g.fx.casing(this.x, this.y, this.aim, 'm203', null); // la vaina de 40 mm sale al abrir
     return true;
   }
@@ -323,7 +325,7 @@ export class Actor {
       }
     }
   }
-  canFire() { const gun = this.gun; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.downed && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
+  canFire() { const gun = this.gun; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.lying && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
   // encasquillamiento: tirar del cerrojo, sacar el cartucho atascado y volver a alimentar
   startClear() {
     const gun = this.gun; if (!gun.jam || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel')) || this.busy) return false;
@@ -355,7 +357,7 @@ export class Actor {
     // error de altura del tirador: crece con la distancia, así que a lo lejos parte de las balas pegan en la cobertura baja
     if (!w.launcher) aimZ += RNGG.gauss() * (0.05 + Math.min(aimDist, 150) * 0.0042) * (this.mount ? 0.45 : this.ads ? 0.8 : 1);
     if (w.rocket) { // RPG-7: cohete casi recto, con chorro trasero
-      const a0 = this.aim + RNGG.gauss() * spread * 0.6; g.explosives.rocket(this, a0, aimDist, this.muzzleZ + 0.1, aimZ, gun.ammo);
+      const a0 = this.aim + RNGG.gauss() * spread * 0.6; const T = this.mount && this.mount.muzzle ? this.mount : null; if (T) { const q = Math.max(6, aimDist - T.len), k = T.pitch((aimZ - T.z) / q); g.explosives.rocket(this, a0, q, T.z, T.z + k * q, gun.ammo, T.muzzle); T.recoil = 1; T.tell(); if (this.isPlayer) g.fx.shake(0.25); } else g.explosives.rocket(this, a0, aimDist, this.muzzleZ + 0.1, aimZ, gun.ammo);
       gun.recoil = 1; this.lastShot = g.time; if (gun.id === 'at4') this.tubeSpent(); return true;
     }
     if (w.launcher) { // M203: la granada sale hacia el punto apuntado con arco
@@ -368,14 +370,15 @@ export class Actor {
     const mx = ox + Math.cos(this.aim) * L, my = oy + Math.sin(this.aim) * L;
     // inclinación hacia el punto apuntado; de cerca puede ser mucha (un agachado a un metro está muy por debajo del arma)
     let slope = clamp((aimZ - mz) / Math.max(aimDist - 0.35, 0.3), aimDist < 4 ? -1.6 : -0.3, aimDist < 4 ? 0.6 : 0.2) + RNGG.gauss() * spread * 0.35;
+    if (M && M.pitch) slope = M.pitch(slope);
     const wb = ammoW(w, gun.ammo), np = wb.pellets || 1; gun._n = (gun._n || 0) + 1; const pel = [], bx = ox + Math.cos(this.aim) * (M ? 0.5 : 0.35), by = oy + Math.sin(this.aim) * (M ? 0.5 : 0.35);
     for (let k = 0; k < np; k++) { const pa = np > 1 ? a + RNGG.gauss() * (w.choke || 0.04) : a, ps = np > 1 ? slope + RNGG.gauss() * (w.choke || 0.04) * 0.5 : slope, n = np > 1 ? 1 + k : gun._n;
       g.ballistics.fire(this, wb, bx, by, mz, pa, ps, n); pel.push([+pa.toFixed(5), +ps.toFixed(5), n]); }
-    const mf = w.snd === 'dshk' ? 'pkm' : gun.id === 'pkm_t' ? 'pkm' : gun.id;
+    const mf = w.snd === 'dshk' ? 'pkm' : gun.id === 'pkm_t' || gun.id === 'pkt' ? 'pkm' : gun.id;
     g.fx.muzzle(mx, my, this.aim, mf);
     if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? M.id : -1, st: !!w.steel, snd: w.snd || gun.id });
     if (M) { M.recoil = 1; if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); if (this.isPlayer) g.fx.shake(0.06); } }
-    if (!w.launcher && !w.rocket) g.fx.casing(ox, oy, this.aim, gun.id, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
+    if (!w.launcher && !w.rocket && gun.id !== 'pkt') g.fx.casing(ox, oy, this.aim, gun.id, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer);
     g.noise(mx, my, w.loud, 'shot', this);
     gun.bloom += w.bloom; gun.recoil = 1; this.lastShot = g.time; this.litT = 0.15;

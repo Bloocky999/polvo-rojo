@@ -4,34 +4,25 @@
 // (daños, puertas, plazas, fuego, si alguien puede subir) lo decide el anfitrión. Ver docs/PROTOCOLO.md
 import { Vehicle, SNAME } from './vehicle.js';
 import { defOf } from './vehicleDefs.js';
-import { Emplacement } from './emplacements.js';
-import { makeGun } from './weapons.js';
+import { VehicleGun, Turret, hatchOpen } from './turret.js';
+import { HEAVY73 } from './weapons.js';
 import { SMP, SM } from '../world/materials.js';
 import { near } from './spatial.js';
 import { clamp, angDiff, dist, S, srnd as rnd } from '../core/util.js';
 const CALF = [['5.45', 0.95], ['5.56', 1], ['9×19', 1.6], ['7.62×39', 1.3], ['7.62×5', 1.35], ['12.7', 3.5], ['12/70', 3]]; // un calibre mayor reparte la energía en más acero
+const tankish = (c) => c.id === 'tank' || !!c.fuel; // depósitos, también los de las puertas
 const calF = (w) => { if (w._cf) return w._cf; let f = 1; for (const [k, v] of CALF) if (w.cal && w.cal.startsWith(k)) f = v; try { w._cf = f; } catch (e) { /* tabla congelada */ } return f; };
 // teclas de a bordo, en un solo sitio para poder reasignarlas
-export const VKEYS = { adelante: 'KeyW', atras: 'KeyS', izquierda: 'KeyA', derecha: 'KeyD', freno: 'Space', subir: 'KeyE', puerta: 'KeyF', motor: 'KeyR', luces: 'KeyL', plaza: 'Digit', arma: ['ShiftLeft', 'ShiftRight'] };
+export const VKEYS = { adelante: 'KeyW', atras: 'KeyS', izquierda: 'KeyA', derecha: 'KeyD', freno: 'Space', subir: 'KeyE', puerta: 'KeyF', motor: 'KeyR', luces: 'KeyL', plaza: 'Digit', arma: ['ShiftLeft', 'ShiftRight'], escotilla: 'KeyC', humo: 'KeyG', otra: 'KeyV', municion: 'KeyJ' };
+const av2 = (v) => Math.abs(v.vf);
+const D0 = (v) => v.def.body;
+const g0 = (V, v) => V.g.time - (v.smkL ?? -99) < 25; // el generador de humo necesita un respiro entre cortinas
 const REACH = 1.5, sgn = Math.sign, G = 9.81;
-
-// Ametralladora de un vehículo: un arma fija cuya base se mueve
-export class VehicleGun extends Emplacement {
-  constructor(g, v, k) { const o = v.def.guns[k]; super(g, { id: 50000 + v.id * 4 + k, kind: o.kind, x: 0, y: 0, dir: 0, arc: o.arc }); this.v = v; this.k = k; this.o = o; this.gun = makeGun(o.w); this.w = this.gun.w; this.z = o.z; this.seatD = o.seatD; this.rel = 0; this.len = o.w === 'pkm_t' ? 0.95 : 1.3; this.sync(true); }
-  get rate() { const v = this.v; return this.o.traverse; }
-  sync(first) { const v = this.v, [x, y] = v.toWorld(this.o.x, this.o.y); this.x = x; this.y = y; const dir = v.h + this.o.dir; if (first) this.aim = dir; else this.aim += angDiff(dir, this.dir); this.dir = dir; const e = this.o.off || 0; if (e) { this.x += Math.cos(this.aim) * e; this.y += Math.sin(this.aim) * e; } }
-  free() { return false; } // no se usa andando: hay que subir y ocupar la plaza
-  traverse(want, dt) { const full = this.arc[1] - this.arc[0] > 6.28, t = full ? want : this.clampAng(want), d = angDiff(t, this.aim), m = this.rate * dt; this.aim += clamp(d, -m, m); return this.aim; }
-  covers(x, y) { return this.arc[1] - this.arc[0] > 6.28 || super.covers(x, y); }
-  take(a) { this.user = a; a.mount = this; a.vx = a.vy = 0; a.sprint = a.crouch = false; this.g.audio?.foley('rl_m2_go', this.x, this.y, 0.7); }
-  hands() { const a = this.aim, c = Math.cos(a), s = Math.sin(a), b = 0.34, p = 0.1, X = this.x, Y = this.y; return [[X - c * b - s * p, Y - s * b + c * p], [X - c * b + s * p, Y - s * b - c * p]]; }
-  update(dt) { this.recoil = Math.max(0, this.recoil - dt * 12); if (this.user) this.user.aim = this.aim; }
-}
 
 export class Vehicles {
   constructor(g) { this.g = g; this.list = []; this.byId = new Map(); this.next = 1; this.bumpT = new Map(); }
   get auth() { return !this.g.net || this.g.net.isHost; }
-  add(o) { const v = new Vehicle(this.g, Object.assign({}, o, { id: o.id || this.next })); this.next = Math.max(this.next, v.id + 1); v.guns = v.def.guns.map((q, k) => { const M = new VehicleGun(this.g, v, k); this.g.emplacements.push(M); return M; }); this.list.push(v); this.byId.set(v.id, v); this.g.events.emit('vehicle', v); return v; }
+  add(o) { const v = new Vehicle(this.g, Object.assign({}, o, { id: o.id || this.next })); this.next = Math.max(this.next, v.id + 1); v.guns = v.def.guns.map((q, k) => { const M = new (q.coax ? Turret : VehicleGun)(this.g, v, k); this.g.emplacements.push(M); return M; }); this.list.push(v); this.byId.set(v.id, v); this.g.events.emit('vehicle', v); return v; }
   drop(v) { this.list.splice(this.list.indexOf(v), 1); this.byId.delete(v.id); for (const M of v.guns) this.g.emplacements.splice(this.g.emplacements.indexOf(M), 1); this.g.events.emit('vehicleGone', v); }
   get(id) { return this.byId.get(id); }
   // ¿la simula esta máquina?
@@ -45,14 +36,16 @@ export class Vehicles {
       if (v.local) { this.input(v, dt); if (v.moving || v.thr || v.ctl.thr || Math.abs(v.ctl.steer) > 0.01 || v.roll) { v.drive(dt); this.advance(v, dt); } else { v.drive(dt); v.vx = v.vy = v.w = 0; } } else { g.net?.moveVehicle?.(v, dt); v.lean = clamp(v.w * v.vf / G / (v.def.track / 2 / v.def.cg[2]) * 0.09 * v.def.cg[2], -0.16, 0.16); }
       if (v.moving) v.rest = 0; else v.rest += dt; if (v.rest > 1.2 && !v.stamp && this.auth) this.stamp(v); else if (v.rest === 0 && v.stamp) this.unstamp(v);
     }
-    this.pairs(dt); for (const v of this.list) if (!v.asleep) { this.people(v, dt); this.seat(v, dt); this.burn(v, dt); this.sound(v, dt); }
+    this.pairs(dt); for (const v of this.list) if (!v.asleep) { this.people(v, dt); this.seat(v, dt); if (v.def.body.ifv) this.crew(v, dt); this.burn(v, dt); this.sound(v, dt); }
     for (const v of this.list) for (const M of v.guns) { M.aim0 = M.aim1 ?? M.aim; M.aim1 = M.aim; } // las dos últimas punterías, para dibujar entre medias
   }
   // mandos: del jugador (control()), de una IA (pilot) o freno puesto
   input(v, dt) {
     const d = v.driver, C = v.ctl; if (!d || d.downed || d.trans) { C.thr = C.steer = 0; C.brake = v.speed < 4 && !d ? 0.6 : 0.12; C.hand = v.speed < 0.6 ? 1 : 0; v.pilot = null; return; }
-    if (d.isPlayer) return; if (v.pilot) this.steerTo(v, dt); else { C.thr = C.steer = 0; C.brake = 0.5; C.hand = 0; }
+    if (d.isPlayer) return; if (v.pilot) this.steerTo(v, dt); else { C.thr = C.steer = 0; C.brake = 0.5; C.hand = 0; if (v.backT > 0) { v.backT -= dt; v.pilot = null; if (this.backOk(v)) { C.brake = 0; C.thr = -0.75; } } else if (v.turnTo !== undefined && v.def.drive.kind === 'tracks' && v.engine) { const e = angDiff(v.turnTo, v.h); if (Math.abs(e) > 0.09) { C.brake = 0; C.steer = clamp(e * 2.2, -1, 1); } } }
   }
+  // marcha atrás a ciegas: solo si detrás hay sitio
+  backOk(v) { this._nb = this.list.filter((u) => u !== v && !u.asleep && dist(u.x, u.y, v.x, v.y) < 14); this._mn = false; const c = v.cos, s = v.sin; for (const e of [0.3, 1.2, 2.2]) if (!this.fits(v, v.x - c * e, v.y - s * e, v.h, 0.1, true)) return false; return !near(this.g, v.x - c * (v.def.L / 2 + 1.5), v.y - s * (v.def.L / 2 + 1.5), 1.6).some((a) => a.alive && a.veh !== v && a.team === (v.driver ? v.driver.team : 1)); }
   // ================================================================ choques con el mundo
   // celdas sólidas a la altura del vehículo que pisa su contorno en esa postura
   probe(v, x, y, h, smash) {
@@ -101,7 +94,7 @@ export class Vehicles {
   }
   jolt(a, v, dv, lx, ly) { const s = v.def.seats[a.seat], open = s && s.open, k = (dv - 5) * (open ? 3.2 : 2) * (0.8 + S.next() * 0.4); if (k <= 0) return; a.supp = 1; this.hurt(a, S.next() < 0.5 ? 'thorax' : 'stomach', k * 1.4, v); this.hurt(a, S.next() < 0.5 ? 'legL' : 'legR', k * 1.2, v); if (dv > 11) this.hurt(a, 'head', (dv - 11) * 2.4, v); }
   // daño sin herida abierta: golpes y quemaduras
-  hurt(a, part, dmg, v, by, cause = 'golpe') { if (!a.alive || dmg <= 0) return; const g = this.g; if (a.remote && a.human) { g.net.link(a.owner)?.send({ t: 'blunt', part, dmg: +dmg.toFixed(1), c: cause, s: by ? by.id : 0 }); return; } const H = a.health; H.p[part] -= dmg; H.pain = Math.min(1, H.pain + dmg * 0.012); if (/leg|arm/.test(part) && dmg > 22 && S.next() < dmg / 70) H.frac.add(part); a.lastHit = { part, E: 600, dx: Math.cos(v ? v.h : 0), dy: Math.sin(v ? v.h : 0), pen: false }; if (H.p.head <= 0 || H.p.thorax <= 0) { H.dead = true; H.cause = cause === 'fuego' ? 'quemaduras' : 'atropello o choque'; } a.onHit && a.onHit({ pen: false, prot: '', part, dmg }, by || null); if (H.dead) a.die(v ? v.h : 0, by || null); }
+  hurt(a, part, dmg, v, by, cause = 'golpe') { if (!a.alive || dmg <= 0) return; const g = this.g; if (a.remote && a.human) { g.net.link(a.owner)?.send({ t: 'blunt', part, dmg: +dmg.toFixed(1), c: cause, s: by ? by.id : 0 }); return; } const H = a.health; H.p[part] -= dmg; H.pain = Math.min(1, H.pain + dmg * 0.012); if (/leg|arm/.test(part) && dmg > 22 && S.next() < dmg / 70) H.frac.add(part); a.lastHit = { part, E: 600, dx: Math.cos(v ? v.h : 0), dy: Math.sin(v ? v.h : 0), pen: false }; if (H.p.head <= 0 || H.p.thorax <= 0) { H.dead = true; H.cause = cause === 'fuego' ? 'quemaduras' : cause === 'atropello' ? 'atropello' : 'atropello o choque'; } a.onHit && a.onHit({ pen: false, prot: '', part, dmg }, by || null); if (H.dead) a.die(v ? v.h : 0, by || null); }
   onTip(v) { const g = this.g; g.audio?.vehicle?.crash(v, v.x, v.y, 7, SM.STONE); if (!this.auth) { g.net.toHost({ t: 'vtip', v: v.id, k: v.over }); return; } this.tipped(v); }
   tipped(v) { v.dirty = true; v.dents.push([0, v.over * v.def.W / 2, 0.8]); for (const a of v.seats) if (a && a.alive) { this.hurt(a, 'thorax', rnd(8, 22), v); this.hurt(a, 'armL', rnd(8, 25), v); } v.harm('radiator', 0.3); v.def.panels.forEach((p, i) => { if (p.m === SM.GLASS && S.next() < 0.7) v.wear[i] = 1; }); }
   onBroken(v, id) { const g = this.g, [x, y] = v.toWorld((v.def.comps.find((c) => c.id === id) || { box: [0, 0, 0, 0] }).box[0], 0); g.audio?.vehicle?.shot(v, id[0] === 'w' ? 'tire' : 'break'); g.events.emit('vehicleBroken', v, id); if (id === 'engine' || id === 'battery') g.fx.dustStep(x, y, 0x3a3a38); }
@@ -117,19 +110,29 @@ export class Vehicles {
   // ================================================================ con las personas
   // saca a alguien del volumen del vehículo por el lado más cercano. Devuelve [nx, ny, x, y] si lo tocaba
   eject(v, a) {
-    const D = v.def, [lx, ly] = v.toLocal(a.x, a.y), hl = D.L / 2 + a.r, hw = D.W / 2 + a.r; if (Math.abs(lx) >= hl || Math.abs(ly) >= hw) return null; const ex = hl - Math.abs(lx), ey = hw - Math.abs(ly), c = Math.cos(v.h), s = Math.sin(v.h); let nx = 0, ny = 0, d; if (ex < ey) { nx = sgn(lx) || 1; d = ex; } else { ny = sgn(ly) || 1; d = ey; }
+    if (a.lying && v.speed > 0.2) return null; const D = v.def, [lx, ly] = v.toLocal(a.x, a.y), hl = D.L / 2 + a.r, hw = D.W / 2 + a.r; if (Math.abs(lx) >= hl || Math.abs(ly) >= hw) return null; const ex = hl - Math.abs(lx), ey = hw - Math.abs(ly); if (a.lying && Math.min(ex, ey) > 0.6) return null; const c = Math.cos(v.h), s = Math.sin(v.h); let nx = 0, ny = 0, d; if (ex < ey) { nx = sgn(lx) || 1; d = ex; } else { ny = sgn(ly) || 1; d = ey; }
     const X = c * nx - s * ny, Y = s * nx + c * ny; a.x += X * d; a.y += Y * d; return [X, Y];
   }
   blockActor(a) { // desde Actor.collide: a pie no se atraviesa un vehículo ni una puerta suya abierta
     for (const v of this.list) { if (v.asleep || Math.abs(a.x - v.x) > v.rad + 1.5 || Math.abs(a.y - v.y) > v.rad + 1.5) continue; this.eject(v, a);
       for (let i = 0; i < v.doors.length; i++) { const l = this.leaf(v, i); if (!l) continue; const ex = l[2] - l[0], ey = l[3] - l[1], t = clamp(((a.x - l[0]) * ex + (a.y - l[1]) * ey) / (ex * ex + ey * ey), 0, 1), qx = l[0] + ex * t, qy = l[1] + ey * t, dx = a.x - qx, dy = a.y - qy, d = Math.hypot(dx, dy), r = a.r + 0.04; if (d < r && d > 1e-4) { a.x += dx / d * (r - d); a.y += dy / d * (r - d); } } }
   }
+  // Lo que hace daño es el vehículo que viene, no la persona que va: contra uno parado, por mucho que se corra, solo se choca y se para.
+  // A paso de hombre empuja; a 20 km/h tira al suelo y deja magullado; a 30 rompe piernas; a 40 deja muy malherido; a 50 casi siempre mata.
+  // Quien queda en el suelo ya no se aparta solo: el vehículo le pasa por encima, y si le pilla una rueda o una cadena, cuenta el peso
   people(v, dt) {
-    const g = this.g; for (const a of near(g, v.x, v.y, v.rad + 0.8)) { if (!a.alive || a.veh || a.trans) continue; const x0 = a.x, y0 = a.y; if (a.remote && !this.auth) continue; const n = this.eject(v, a); if (!n) continue; if (a.remote) { a.x = x0; a.y = y0; } else a.collide(true);
-      const [ux, uy] = v.velAt(a.x, a.y), rel = (ux - (a.vx || 0)) * n[0] + (uy - (a.vy || 0)) * n[1]; if (rel < 1.6) continue; const T = this.bumpT.get(a.id) ?? -9; if (!a.remote) { a.vx += n[0] * rel * 0.9; a.vy += n[1] * rel * 0.9; } if (g.time - T < 0.6) continue; this.bumpT.set(a.id, g.time);
-      const k = 1 - 80 / (v.def.mass + 80) * 0.6; if (v.local) { v.vx *= k; v.vy *= k; } g.audio?.vehicle?.shot(v, 'body', 0, rel); if (!this.auth || rel < 2.4) continue; const D = (rel - 2) ** 2 * 1.5, by = v.driver; a.supp = 1; if (rel > 4) g.fx.blood(a.x, a.y, n[0], n[1], 1);
-      this.hurt(a, S.next() < 0.5 ? 'legL' : 'legR', D * 1.3, v, by); this.hurt(a, 'stomach', D * 0.6, v, by); this.hurt(a, 'thorax', D * 0.75, v, by); if (rel > 8) this.hurt(a, 'head', (rel - 8) ** 2 * 1.2, v, by); if (a.ai && a.alive && by && by.team !== a.team) a.ai.hear(v.x, v.y, 30, 'shot', by); }
+    const g = this.g, D = v.def; for (const a of near(g, v.x, v.y, v.rad + 0.8)) { if (!a.alive || a.veh || a.trans) continue; if (a.remote && !this.auth) continue; if (a.lying) { this.crush(v, a); continue; } const x0 = a.x, y0 = a.y, n = this.eject(v, a); if (!n) continue; if (a.remote) { a.x = x0; a.y = y0; } else a.collide(true);
+      const [ux, uy] = v.velAt(a.x, a.y), come = ux * n[0] + uy * n[1], run = (a.vx || 0) * n[0] + (a.vy || 0) * n[1], rel = come - (come > 1.5 ? Math.max(-1.5, run) : Math.max(0, run)); if (!a.remote && run < 0 && come < 1.6) { a.vx -= n[0] * run; a.vy -= n[1] * run; } if (come < 1.6 || rel < 1.6) continue;
+      const T = this.bumpT.get(a.id) ?? -9; if (!a.remote) { a.vx += n[0] * rel * 0.85; a.vy += n[1] * rel * 0.85; } if (g.time - T < 0.6) continue; this.bumpT.set(a.id, g.time); g.audio?.vehicle?.shot(v, 'body', 0, rel); const k = 1 - 80 / (D.mass + 80) * 0.6; if (v.local) { v.vx *= k; v.vy *= k; } if (!this.auth || rel < 2.6) continue;
+      // un frontal alto y plano (camión, blindado) pega en el tronco; un capó bajo, en las piernas
+      const by = v.driver, tall = D.mass > 6000 ? 1 : 0, q = (rel - 2) ** 2 * (0.88 + S.next() * 0.24), leg = S.next() < 0.5 ? 'legL' : 'legR'; a.supp = 1; if (rel > 4.4) { a.fallT = g.time + 1.1 + Math.min(2.2, rel * 0.16) + S.next() * 0.5; a.act = null; if (a.gun.reload >= 0) a.gun.reload = -1; } if (rel > 5) { g.fx.blood(a.x, a.y, n[0], n[1], 1); if (v.dents.length < 14 && rel > 7 && D.mass < 6000) { const [lx, ly] = v.toLocal(a.x, a.y); v.dents.push([clamp(lx, -D.L / 2, D.L / 2), clamp(ly, -D.W / 2, D.W / 2), 0.25]); v.dirty = true; } }
+      this.hurt(a, leg, q * (tall ? 1.1 : 1.5), v, by, 'atropello'); this.hurt(a, 'stomach', q * (tall ? 0.85 : 0.5), v, by, 'atropello'); this.hurt(a, 'thorax', q * (tall ? 0.95 : 0.7), v, by, 'atropello'); if (rel > 7) this.hurt(a, 'head', (rel - 7) ** 2 * 0.8 * (0.5 + S.next()), v, by, 'atropello'); if (rel > 9 && a.alive && a.health.bleeds.length < 4) a.health.bleeds.push({ part: 'stomach', rate: 6 + rel * 0.6, heavy: rel > 11, n: 1, age: 0 }); this.ranOver(v, a, by, rel); }
+    for (const a of g.actors) { if (a.alive || a.gone || a.veh || v.speed < 0.6 || Math.abs(a.x - v.x) > v.rad || Math.abs(a.y - v.y) > v.rad) continue; const T = this.bumpT.get(a.id) ?? -9; if (g.time - T < 0.7 || !this.under(v, a)) continue; this.bumpT.set(a.id, g.time); g.audio?.vehicle?.shot(v, 'body', 0, 1.6); g.fx.blood(a.x, a.y, Math.cos(v.h), Math.sin(v.h), 1); v.jolt = 1; } // un cuerpo: el golpe seco bajo la rueda
   }
+  // ¿le pasa una rueda o una cadena por encima?
+  under(v, a) { const [lx, ly] = v.toLocal(a.x, a.y); return v.def.comps.some((c) => c.wheel && Math.abs(lx - (c.track ? (c.box[0] + c.box[1]) / 2 : c.x)) < (c.track ? (c.box[1] - c.box[0]) / 2 : c.r + 0.15) && Math.abs(ly - c.y) < c.w / 2 + 0.28); }
+  crush(v, a) { const g = this.g; if (v.speed < 0.35) return; const T = this.bumpT.get(a.id) ?? -9; if (g.time - T < 0.4 || !this.under(v, a)) return; this.bumpT.set(a.id, g.time); g.audio?.vehicle?.shot(v, 'body', 0, 4); v.jolt = 1; g.fx.blood(a.x, a.y, Math.cos(v.h), Math.sin(v.h), 1); if (!this.auth) return; const m = Math.min(3.4, v.def.mass / 2600), by = v.driver, r = S.next(), p = r < 0.4 ? 'thorax' : r < 0.6 ? 'stomach' : r < 0.8 ? 'legL' : 'legR'; this.hurt(a, p, 42 * m, v, by, 'atropello'); this.hurt(a, p === 'thorax' ? 'stomach' : 'thorax', 14 * m, v, by, 'atropello'); a.fallT = Math.max(a.fallT || 0, g.time + 2.5); this.ranOver(v, a, by, 5); }
+  ranOver(v, a, by, rel) { const g = this.g; if (by && by.isPlayer && a.team === 0 && a !== by && g.time - (this.sorryT ?? -9) > 4) { this.sorryT = g.time; g.hud?.toast('Has atropellado a uno de los tuyos'); } if (a.ai && a.alive && by && by.team !== a.team) a.ai.hear?.(v.x, v.y, 30, 'shot', by); g.events.emit('ranOver', a, v, by, rel); }
   // ================================================================ puertas
   // hoja abierta (o entreabierta), en el mundo: [x0, y0, x1, y1]; null si está cerrada o es un portón que cae
   leaf(v, i) { const d = v.doors[i], D = v.def.doors[i]; if (D.drop || d.ang < 0.12) return null; const a = D.dir + D.swing * d.ang * D.max, [x0, y0] = D.hinge, p = v.toWorld(x0, y0), q = v.toWorld(x0 + Math.cos(a) * D.len, y0 + Math.sin(a) * D.len); return [p[0], p[1], q[0], q[1]]; }
@@ -174,8 +177,8 @@ export class Vehicles {
     else { a.veh = null; a.seat = -1; a.zs = null; a.vx = v.vx; a.vy = v.vy; a.collide(true); if (this.auth && v.speed > 2) { const k = (v.speed - 1.6) * 6; this.hurt(a, 'legL', k, v); this.hurt(a, 'legR', k * 0.8, v); } }
     v.dirty = true;
   }
-  sit(v, s, a) { v.seats[s] = a; a.veh = v; a.seat = s; const q = v.def.seats[s]; a.zs = [q.z, q.top]; a.crouch = false; a.sprint = false; if (q.gun !== undefined) v.guns[q.gun].take(a); this.place(v, a); v.dirty = true; if (s === 0 && a.isPlayer) this.g.hud?.vehicleIn?.(v); }
-  cut(a) { const T = a.trans, v = T.v; a.trans = null; if (T.d >= 0) v.res[T.s] = 0; if (a.veh) { a.zs = [v.def.seats[a.seat].z, v.def.seats[a.seat].top]; if (v.def.seats[a.seat].gun !== undefined && a.alive) v.guns[v.def.seats[a.seat].gun].take(a); } else { a.zs = null; if (a.alive) a.collide(true); } v.dirty = true; }
+  sit(v, s, a) { v.seats[s] = a; a.veh = v; a.seat = s; const q = v.def.seats[s]; this.level(v, a); a.crouch = false; a.sprint = false; if (q.gun !== undefined) v.guns[q.gun].take(a); this.place(v, a); v.dirty = true; if (s === 0 && a.isPlayer) this.g.hud?.vehicleIn?.(v); }
+  cut(a) { const T = a.trans, v = T.v; a.trans = null; if (T.d >= 0) v.res[T.s] = 0; if (a.veh) { this.level(v, a); if (v.def.seats[a.seat].gun !== undefined && a.alive) v.guns[v.def.seats[a.seat].gun].take(a); } else { a.zs = null; if (a.alive) a.collide(true); } v.dirty = true; }
   // ================================================================ sacar a un caído (herido grave o muerto) de su plaza
   // el que está más a mano: primero los vivos. { v, k, s, o }; k = -1 si está volcado (se saca por arriba, por cualquier lado)
   casualty(a) {
@@ -203,7 +206,10 @@ export class Vehicles {
   dump(v, s) { const a = v.seats[s]; if (!a) return; v.seats[s] = null; a.veh = null; a.seat = -1; a.zs = null; const L = v.def.access.map((A, i) => i).sort((p, q) => +!v.def.access[p].seats.includes(s) - +!v.def.access[q].seats.includes(s)); for (const k of L) { const p = this.spot(v, k); if (p) { a.x = a.px = p[0]; a.y = a.py = p[1]; break; } } this.g.loot.move?.(a); this.g.events.emit('fall', a); }
   remove(a) { a.pull = null; if (a.trans) this.cut(a); const v = a.veh; if (!v) return; if (a.mount) a.mount.dismount(); v.seats[a.seat] = null; a.veh = null; a.seat = -1; a.zs = null; v.dirty = true; }
   // sitio de una plaza en ejes del vehículo; la del artillero gira con su arma
-  seatAt(v, i) { const s = v.def.seats[i], M = s.gun !== undefined ? v.guns[s.gun] : null; if (!M) return s; const r = M.aim - v.h; return { x: M.o.x - Math.cos(r) * M.seatD, y: M.o.y - Math.sin(r) * M.seatD, z: s.z }; }
+  seatAt(v, i) { const s = v.def.seats[i], M = s.gun !== undefined ? v.guns[s.gun] : null; if (!M) return s; const r = M.aim - v.h; const e = M.o.side || 0; return { x: M.o.x - Math.cos(r) * M.seatD - Math.sin(r) * e, y: M.o.y - Math.sin(r) * M.seatD + Math.cos(r) * e, z: s.z }; }
+  // altura a la que va cada uno: con la escotilla abierta, de pie en el asiento y con medio cuerpo fuera
+  level(v, a) { const q = v.def.seats[a.seat], k = hatchOpen(a) ? 0.52 : 0; a.zs = [q.z + k, q.top + k]; }
+  setHatch(v, s, open, by) { const q = v.def.seats[s]; if (!q || !q.hatch || !v.hatch || !!v.hatch[s] === !!open || v.over) return false; if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'esc', v: v.id, k: s, o: open ? 1 : 0, by: by ? by.id : 0 }); return true; } v.hatch[s] = open ? 1 : 0; v.dirty = true; const a = v.seats[s], [x, y] = v.toWorld(q.x, q.y); if (a && !a.trans) this.level(v, a); this.g.audio?.play(open ? 'veh_open_h' : 'veh_close_h', x, y, { gain: 0.5, wet: 0.3, rate: 1.2 }); if (this.auth) this.g.noise(x, y, 14, 'door', by); return true; }
   place(v, a) { const { x, y } = this.seatAt(v, a.seat), [X, Y] = v.toWorld(x, y); a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.vx = v.vx; a.vy = v.vy; a.speed = 0; }
   seat(v, dt) {
     this.pulls(v, dt);
@@ -211,7 +217,7 @@ export class Vehicles {
     v.seats.forEach((a, i) => { if (!a) return; if (a.gone) { v.seats[i] = null; return; } if (!a.trans && !a.pull) this.place(v, a); if (a.alive && !a.isPlayer && a.seat === 0) a.aim = v.h + v.st * 0.6; else if (!a.alive) this.g.loot.move?.(a); });
   }
   // ¿puede disparar desde su plaza hacia donde apunta?
-  canFire(a) { const s = a.veh.def.seats[a.seat]; if (a.trans) return false; if (a.mount) return true; if (!s || !s.fire) return false; const r = angDiff(a.aim, a.veh.h); return r >= s.fire[0] && r <= s.fire[1] || (r + 6.283 >= s.fire[0] && r + 6.283 <= s.fire[1]) || (r - 6.283 >= s.fire[0] && r - 6.283 <= s.fire[1]); }
+  canFire(a) { const s = a.veh.def.seats[a.seat]; if (a.trans) return false; if (a.mount) return a.mount.ok ? a.mount.ok() : true; if (!s || !s.fire) return false; const r = angDiff(a.aim, a.veh.h); return r >= s.fire[0] && r <= s.fire[1] || (r + 6.283 >= s.fire[0] && r + 6.283 <= s.fire[1]) || (r - 6.283 >= s.fire[0] && r - 6.283 <= s.fire[1]); }
   // ================================================================ balas
   // primer panel o pieza que corta el tramo; b.vs recuerda lo que ya ha atravesado
   rayHit(ax, ay, az, bx, by, bz, b, len) {
@@ -227,13 +233,13 @@ export class Vehicles {
       let [px, py] = p.a, [qx, qy] = p.b, z1 = p.z1; if (p.door !== undefined && v.doors[p.door].ang > 0.05) { const E = D.doors[p.door], k = v.doors[p.door].ang; if (E.drop) { if (k > 0.5) continue; } else { const r = E.swing * k * E.max, C = Math.cos(r), N = Math.sin(r), [hx, hy] = E.hinge, R = (x, y) => [hx + C * (x - hx) - N * (y - hy), hy + N * (x - hx) + C * (y - hy)]; [px, py] = R(px, py); [qx, qy] = R(qx, qy); } }
       if (p.turret !== undefined) { const M = v.guns[p.turret], r = M.aim - v.h, C = Math.cos(r), N = Math.sin(r), R = (x, y) => [M.o.x + C * x - N * y, M.o.y + N * x + C * y]; [px, py] = R(px, py); [qx, qy] = R(qx, qy); }
       const sx = qx - px, sy = qy - py, den = dx * sy - dy * sx; if (Math.abs(den) < 1e-9) continue; const ux = px - x0, uy = py - y0, t = (ux * sy - uy * sx) / den, u = (ux * dy - uy * dx) / den; if (t < t0 || t > 1 || u < 0 || u > 1) continue; const z = az + dz * t; if (z < p.z0 || z > z1) continue; const l = Math.hypot(sx, sy); let nx = -sy / l, ny = sx / l; if (nx * dx + ny * dy > 0) { nx = -nx; ny = -ny; } const sl = (p.slope || 0) * Math.PI / 180; add(t, { i, p, n: [(c * nx - s * ny) * Math.cos(sl), (s * nx + c * ny) * Math.cos(sl), Math.sin(sl)] }); }
-    for (let i = 0; i < D.comps.length; i++) { const q = D.comps[i]; if (skip && skip.has(v.id * 256 + 128 + i)) continue; const B = q.box; let lo = 0, hi = 1, ok = true; for (const [o, d, a, b] of [[x0, dx, B[0], B[1]], [y0, dy, B[2], B[3]], [az, dz, B[4], B[5]]]) { if (Math.abs(d) < 1e-9) { if (o < a || o > b) ok = false; continue; } let p = (a - o) / d, r = (b - o) / d; if (p > r) [p, r] = [r, p]; lo = Math.max(lo, p); hi = Math.min(hi, r); } if (!ok || lo > hi || hi < t0) continue; add(Math.max(lo, t0), { i, c: q, through: (hi - lo) * Math.hypot(bx - ax, by - ay, dz) }); }
+    for (let i = 0; i < D.comps.length; i++) { const q = D.comps[i]; if (skip && skip.has(v.id * 256 + 128 + i)) continue; if (q.door !== undefined && v.doors[q.door].ang > 0.3) continue; const B = q.box; let lo = 0, hi = 1, ok = true, X0 = x0, Y0 = y0, DX = dx, DY = dy; if (q.turret !== undefined) { const M = v.guns[q.turret], r = M.aim - v.h, C = Math.cos(r), N = Math.sin(r), px = x0 - M.o.x, py = y0 - M.o.y; X0 = C * px + N * py; Y0 = C * py - N * px; DX = C * dx + N * dy; DY = C * dy - N * dx; } for (const [o, d, a, b] of [[X0, DX, B[0], B[1]], [Y0, DY, B[2], B[3]], [az, dz, B[4], B[5]]]) { if (Math.abs(d) < 1e-9) { if (o < a || o > b) ok = false; continue; } let p = (a - o) / d, r = (b - o) / d; if (p > r) [p, r] = [r, p]; lo = Math.max(lo, p); hi = Math.min(hi, r); } if (!ok || lo > hi || hi < t0) continue; add(Math.max(lo, t0), { i, c: q, through: (hi - lo) * Math.hypot(bx - ax, by - ay, dz) }); }
     return best;
   }
   // resuelve el impacto de una bala. 0: se detiene, 1: sigue, 2: rebota (ya reorientada)
   bullet(b, h) {
     const v = h.v, g = this.g, vis = g.ballistics.vis; (b.vs || (b.vs = new Set())).add(v.id * 256 + (h.c ? 128 : 0) + h.i); v.rest = Math.min(v.rest, 1);
-    if (h.c) { const dep = Math.min(b.E, h.c.res * h.through * (b.w.pen || 1)); if (!vis) { v.harm(h.c.id, dep / h.c.hp, 'bala'); if (h.c.id === 'tank' && v.fuel > 1 && (b.tracer || b.w.ammo === 'b32') && S.next() < 0.3) this.ignite(v, 0.25); else if (h.c.id === 'engine' && v.hp.engine < 0.35 && S.next() < 0.08) this.ignite(v, 0.15); } b.E -= dep; if (!b.w.frag && h.c.id[0] !== 'w') g.audio?.impact('metal', h.x, h.y, h.z, false); return b.E > 25 ? 1 : 0; }
+    if (h.c) { const dep = Math.min(b.E, h.c.res * h.through * (b.w.pen || 1)); if (!vis) { v.harm(h.c.id, dep / h.c.hp, 'bala'); if (tankish(h.c) && v.fuel > 1 && (b.tracer || b.w.ammo === 'b32') && S.next() < 0.3) this.ignite(v, 0.25); else if (h.c.id === 'engine' && v.hp.engine < 0.35 && S.next() < 0.08) this.ignite(v, 0.15); } b.E -= dep; if (!b.w.frag && h.c.id[0] !== 'w') g.audio?.impact('metal', h.x, h.y, h.z, false); return b.E > 25 ? 1 : 0; }
     const p = h.p, P = SMP[p.m], n = h.n, cosI = Math.abs(b.dx * n[0] + b.dy * n[1] + b.dz * n[2]), t = (b.p1 = b.p1 || p.name, p.t / 1000), glass = p.m === SM.GLASS;
     if (glass) { if (v.wear[h.i] >= 1) return 1; if (!vis) { v.wear[h.i] = 1; v.dirty = true; } g.audio?.vehicle?.shot(v, 'glass', 0, 1, h.x, h.y); g.fx.impact(h.x, h.y, h.z, 'glass', P.chip, n[0], n[1], false); b.E -= 40; return b.E > 25 ? 1 : 0; }
     const wear = v.wear[h.i] || 0, need = P.res * t / Math.max(0.24, cosI) * calF(b.w) * (b.w.pen || 1) * (1 - 0.6 * wear);
@@ -247,20 +253,32 @@ export class Vehicles {
   segHit(x0, y0, z0, x1, y1, z1, owner, flown) { let best = null; for (const v of this.list) { if (v.asleep || dist(v.x, v.y, x0, y0) > v.rad + 8 || (owner && owner.veh === v && flown < 4)) continue; const q = this.cast(v, x0, y0, z0, x1, y1, z1, 0, null); if (q && (!best || q.t < best.t)) best = q; } return best; }
   // carga hueca: un chorro que atraviesa acero hasta agotarse y daña lo que encuentra en línea
   jet(h, dx, dy, dz, mm, owner) {
-    const v = h.v, l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; let left = mm, x = h.x, y = h.y, z = h.z, skip = new Set(), pen = false, d0 = 0; const X = x + dx * 7, Y = y + dy * 7, Z = z + dz * 7; for (let k = 0; k < 24 && left > 0; k++) { const q = this.cast(v, x - dx * 0.01, y - dy * 0.01, z - dz * 0.01, X, Y, Z, 0, skip); if (!q) break; skip.add(v.id * 256 + (q.c ? 128 : 0) + q.i); if (q.c) { v.harm(q.c.id, clamp(left / 90, 0.3, 1.4) * (q.c.hp > 8000 ? 0.7 : 1), 'carga hueca'); left -= 25; if (q.c.id === 'tank' && v.fuel > 1) this.ignite(v, 0.6); } else { const P = SMP[q.p.m], c = Math.abs(dx * q.n[0] + dy * q.n[1] + dz * q.n[2]); left -= q.p.t * P.res / 230000 / Math.max(0.24, c); v.wear[q.i] = 1; if (left > 0) pen = true; } d0 = q.t; }
+    const v = h.v; v.jetT = this.g.time; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; let left = mm, x = h.x, y = h.y, z = h.z, skip = new Set(), pen = false, d0 = 0; const X = x + dx * 7, Y = y + dy * 7, Z = z + dz * 7; for (let k = 0; k < 24 && left > 0; k++) { const q = this.cast(v, x - dx * 0.01, y - dy * 0.01, z - dz * 0.01, X, Y, Z, 0, skip); if (!q) break; skip.add(v.id * 256 + (q.c ? 128 : 0) + q.i); if (q.c) { v.harm(q.c.id, clamp(left / 90, 0.3, 1.4) * (q.c.hp > 8000 ? 0.7 : 1), 'carga hueca'); left -= 25; if (tankish(q.c) && v.fuel > 1) this.ignite(v, 0.6); if (q.c.id === 'ammo' && this.auth && S.next() < 0.5) { const by = owner; this.g.later(0.1 + S.next() * 1.4, () => this.cookoff(v, by)); } } else { const P = SMP[q.p.m], c = Math.abs(dx * q.n[0] + dy * q.n[1] + dz * q.n[2]); left -= q.p.t * P.res / 230000 / Math.max(0.24, c); v.wear[q.i] = 1; if (left > 0) pen = true; } d0 = q.t; }
     if (pen) for (const a of v.seats) if (a && a.alive) { const e = clamp((a.x - h.x) * dx + (a.y - h.y) * dy, 0, 7), d = Math.hypot(h.x + dx * e - a.x, h.y + dy * e - a.y); if (d < 0.42) this.hurt(a, 'thorax', 60 + left * 0.5, v, owner, 'carga hueca'); else if (!v.def.seats[a.seat].open) { this.hurt(a, 'thorax', clamp(left * 0.12, 4, 30) / (0.6 + d), v, owner); this.hurt(a, 'head', 5, v, owner); a.supp = 1; } }
     if (pen && S.next() < 0.18) this.ignite(v, 0.2); v.dirty = true; return pen;
   }
   blast(x, y, z, big, owner) { // onda cerca de vehículos: ruedas, cristales, y un empujón
-    for (const v of this.list) { if (v.asleep) continue; const [lx, ly] = v.toLocal(x, y), D = v.def, d = Math.hypot(Math.max(Math.abs(lx) - D.L / 2, 0), Math.max(Math.abs(ly) - D.W / 2, 0)); if (d > 4.5) continue; const k = clamp(1 - d / 4.5, 0, 1) * big; for (const c of D.comps) if (c.wheel) { const e = Math.hypot(c.x - lx, c.y - ly); if (e < 1.7) v.harm(c.id, (1.7 - e) * 0.75 * big * 1500 / (c.hp + 400), 'explosión'); } if (k > 0.3) D.panels.forEach((p, i) => { if (p.m === SM.GLASS) v.wear[i] = 1; }); if (d < 0.4) { v.harm('radiator', 0.35 * big); v.harm('steering', 0.15 * big); } if (v.local) { const r = Math.hypot(v.x - x, v.y - y) || 1, j = 2600 * k; this.push(v, (v.x - x) / r * j, (v.y - y) / r * j, x, y); } v.dirty = true; }
+    for (const v of this.list) { if (v.asleep) continue; const [lx, ly] = v.toLocal(x, y), D = v.def, d = Math.hypot(Math.max(Math.abs(lx) - D.L / 2, 0), Math.max(Math.abs(ly) - D.W / 2, 0)); if (d > 4.5) continue; const k = clamp(1 - d / 4.5, 0, 1) * big; for (const c of D.comps) if (c.wheel) { const e = c.track ? Math.hypot(clamp(lx, c.box[0], c.box[1]) - lx, c.y - ly) : Math.hypot(c.x - lx, c.y - ly); if (e < 1.7) v.harm(c.id, c.track ? (1.7 - e) * 0.3 * big : (1.7 - e) * 0.75 * big * 1500 / (c.hp + 400), 'explosión'); } if (k > 0.3) D.panels.forEach((p, i) => { if (p.m === SM.GLASS) v.wear[i] = 1; }); if (d < 0.4) { v.harm('radiator', 0.35 * big); v.harm('steering', 0.15 * big); } if (v.local) { const r = Math.hypot(v.x - x, v.y - y) || 1, j = 2600 * k; this.push(v, (v.x - x) / r * j, (v.y - y) / r * j, x, y); } v.dirty = true; }
   }
+  // ================================================================ sistemas de un blindado de infantería
+  crew(v, dt) {
+    const g = this.g; if (v.smk > 0) { v.smk -= dt; v.smkT = (v.smkT || 0) - dt; if (v.smkT <= 0) { v.smkT = 1.5; const [x, y] = v.toWorld(v.def.exh[0], v.def.exh[1] + 0.8); g.fires?.smoke(x, y, 0, true); } if (v.smk <= 0) v.dirty = true; }
+    if (!this.auth) return; if (v.fire > 0.12 && v.ext > 0 && !v.dead && v.hp.battery > 0.05) { v.extT = (v.extT || 0) + dt; if (v.extT > 2.2) { v.ext = 0; v.extT = 0; v.fire = Math.max(0, v.fire - 0.7); v.dirty = true; g.audio?.play('veh_brake_air', v.x, v.y, { gain: 1.1, wet: 0.3 }); const p = g.player.a; if (p.veh === v) g.hud?.toast(v.fire ? 'El extintor no basta: sigue ardiendo' : 'Extintor automático: fuego apagado'); } } else v.extT = 0;
+    // la tripulación que no es una persona abre escotillas en calma y las cierra en cuanto hay tiros
+    v.hatT = (v.hatT ?? S.next() * 2) - dt; if (v.hatT > 0) return; v.hatT = 0.5; const L = v.seats.filter((a) => a && a.alive && a.ai && !a.human), hot = v.fire > 0 || L.some((a) => a.supp > 0.08 || a.ai.visible || (a.ai.know && g.time - a.ai.know.t < 25) || (a.ai.squad && a.ai.squad.engaged && g.time - (a.ai.lastSeen ?? -99) < 25)); if (hot) v.hotT = g.time;
+    v.def.seats.forEach((q, i) => { if (!q.hatch) return; const a = v.seats[i]; if (!a) { return; } if (a.trans || !a.alive || a.human || !a.ai || a.isPlayer) return; const want = q.gun === undefined && g.time - (v.hotT ?? -99) > 22; if (!!v.hatch[i] !== want && (want ? S.next() < 0.15 : S.next() < 0.7)) this.setHatch(v, i, want, a); });
+  }
+  // humo de cortina: gasóleo inyectado en el escape. Hace falta el motor en marcha y gasta combustible
+  smokeOn(v) { if (!v.def.body.ifv || !v.engine || v.smk > 0 || v.fuel < 12 || g0(this, v)) return false; v.smk = 7; v.smkT = 0; v.smkL = this.g.time; v.fuel -= 9; v.dirty = true; return true; }
+  // revienta la munición: la torre salta y no queda nadie
+  cookoff(v, by) { if (v.blown || !this.auth) return; v.blown = 1; v.fire = 1; v.dead = true; v.stopEngine(); const a = S.next() * 6.283; v.toss = [+(Math.cos(a) * 2.1).toFixed(2), +(Math.sin(a) * 2.1).toFixed(2), +(S.next() * 6).toFixed(2)]; for (const id of ['engine', 'battery', 'gun', 'pkt', 'loader', 'traverse', 'sight', 'optic', 'ammo']) if (id in v.hp) v.hp[id] = 0; for (const o of v.seats.slice()) if (o && o.alive) this.hurt(o, 'thorax', 400, v, by, 'explosión'); v.dirty = true; this.g.explosives.explode(v.x, v.y, 0.9, by, 'rpg'); }
   // ================================================================ fuego
   ignite(v, k) { if (v.dead || !this.auth) return; if (!v.fire) { this.g.audio?.vehicle?.shot(v, 'ignite'); v.dirty = true; } v.fire = Math.max(v.fire, k); }
   burn(v, dt) {
     const g = this.g; if (v.leak > 0 && v.fuel > 0) { v.fuel = Math.max(0, v.fuel - v.leak * dt * 0.9); if (this.auth && !v.fire && v.engine && v.hp.engine < 0.6 && S.next() < dt * 0.004) this.ignite(v, 0.2); } if (!v.fire) return;
     if (this.auth) { const feed = v.fuel > 0.5 ? 0.02 + v.leak * 0.05 : -0.05; v.fire = clamp(v.fire + feed * dt, 0, 1); v.fuel = Math.max(0, v.fuel - v.fire * dt * 0.35); if (v.fire <= 0) { v.fire = 0; v.dirty = true; return; }
       for (const id of ['engine', 'battery', 'steering', 'wFL', 'wFR', 'wRL', 'wRR']) if (id in v.hp) v.harm(id, v.fire * dt * (id[0] === 'w' ? 0.018 : 0.032), 'fuego'); v.fireT = (v.fireT || 0) - dt; if (v.fireT <= 0) { v.fireT = 0.6; if (v.fire > 0.3) for (const a of v.seats) if (a && a.alive) { this.hurt(a, 'thorax', 3.2 * v.fire, v, null, 'fuego'); this.hurt(a, S.next() < 0.5 ? 'legL' : 'armR', 4 * v.fire, v, null, 'fuego'); } }
-      if (v.fire > 0.85 && !v.dead) { v.cook = (v.cook || 0) + dt; if (v.cook > 9 && v.fuel > 8) { v.cook = -99; v.fuel *= 0.2; for (const a of v.seats) if (a && a.alive) this.hurt(a, 'thorax', 90, v, null, 'fuego'); g.explosives.explode(v.x, v.y, 0.7, null, 'gl'); } }
+      if (v.fire > 0.85 && !v.dead) { v.cook = (v.cook || 0) + dt; if (v.cook > 9 && D0(v).ifv) this.cookoff(v, null); else if (v.cook > 9 && v.fuel > 8) { v.cook = -99; v.fuel *= 0.2; for (const a of v.seats) if (a && a.alive) this.hurt(a, 'thorax', 90, v, null, 'fuego'); g.explosives.explode(v.x, v.y, 0.7, null, 'gl'); } }
       if (!v.dead && v.hp.engine <= 0 && v.hp.battery <= 0) { v.dead = true; v.stopEngine(); v.dirty = true; } }
   }
   // ================================================================ ruido, navegación y cobertura para la IA
@@ -280,6 +298,8 @@ export class Vehicles {
   control(pc, dt, inp) {
     const a = pc.a, v = a.veh, g = this.g, K = inp.locked ? { held: () => false, pressed: () => false } : inp; if (a.trans) { a.updateGun(dt); return true; }
     if (K.pressed(VKEYS.subir)) { this.leave(a); a.updateGun(dt); return true; } for (let i = 0; i < v.seats.length && i < 9; i++) if (K.pressed(VKEYS.plaza + (i + 1))) { if (i !== a.seat && !this.shift(a, i) && !this.empty(v, i)) g.hud?.toast('Esa plaza está ocupada'); break; }
+    if (a.isPlayer && v.def.seats[a.seat].hatch && K.pressed(VKEYS.escotilla)) { inp.press?.delete(VKEYS.escotilla); this.setHatch(v, a.seat, !v.hatch[a.seat], a); } if (a.seat === 0 && v.def.body.ifv && K.pressed(VKEYS.humo)) this.askSmoke(a, v);
+    if (a.mount && a.mount.list) { const M = a.mount; if (K.pressed(VKEYS.otra)) M.swap(); if (K.pressed(VKEYS.municion)) { const t = M.want === 'pg15v' ? 'og15v' : 'pg15v'; g.hud?.toast(M.setAmmo(t) ? 'Siguiente: ' + HEAVY73[t].full : 'No quedan de ese tipo'); M.tell(); } }
     if (K.pressed(VKEYS.puerta)) { const A = v.def.access.find((q) => q.seats[0] === a.seat && q.door !== undefined); if (A) this.askDoor(a, v, A.door); }
     if (a.seat === 0) {
       const C = v.ctl, st = (K.held(VKEYS.derecha) ? 1 : 0) - (K.held(VKEYS.izquierda) ? 1 : 0) + (inp.ax || 0), th = (K.held(VKEYS.adelante) ? 1 : 0) - (K.held(VKEYS.atras) ? 1 : 0) - (inp.ay || 0); if (K.pressed(VKEYS.motor)) this.askEngine(a, v, !v.engine && !(v.startT > 0)); if (K.pressed(VKEYS.luces)) this.askLights(a, v);
@@ -289,6 +309,7 @@ export class Vehicles {
     }
     return false;
   }
+  askSmoke(a, v) { if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'humo', v: v.id, by: a.id }); return; } if (!this.smokeOn(v) && a.isPlayer) this.g.hud?.toast(v.engine ? 'El generador de humo aún no está listo' : 'El humo necesita el motor en marcha'); }
   askDoor(a, v, i) { if (this.auth) this.toggleDoor(v, i, a); else this.g.net.toHost({ t: 'vreq', a: 'door', v: v.id, k: i, by: a.id }); }
   askEngine(a, v, on) { if (this.auth) on ? v.startEngine() : v.stopEngine(); else { this.g.net.toHost({ t: 'vreq', a: 'eng', v: v.id, k: on ? 1 : 0, by: a.id }); if (on) { v.startEngine(); } else v.stopEngine(); } }
   askLights(a, v) { if (v.hp.battery <= 0) return; this.g.audio?.foley('flashlight', a.x, a.y, 0.6); if (this.auth) { v.lit = v.lit ? 0 : 1; v.dirty = true; } else this.g.net.toHost({ t: 'vreq', a: 'luz', v: v.id, by: a.id }); }
@@ -328,16 +349,18 @@ export class Vehicles {
     const c = Math.cos(v.h), s = Math.sin(v.h), W = this.g.world, hw = v.def.W / 2 + 0.15; let free = 1; for (let e = 1; e <= 6; e++) { const D = v.def.L / 2 + e * (0.6 + Math.abs(vf) * 0.22), bend = v.st * 0.12 * e; let hit = false; for (const o of [-hw, 0, hw]) { const x = v.x + Math.cos(v.h + bend) * D - s * o, y = v.y + Math.sin(v.h + bend) * D + c * o; for (const a of near(this.g, x, y, 0.9)) if (a.alive && a.veh !== v && (a.team === v.seats[0].team || a.team === 2) && dist(a.x, a.y, x, y) < 0.9) hit = true; for (const u of this.list) if (u !== v && u.speed > 0.6 && inside(u, x, y, 0.2)) hit = true; } if (hit) { free = (e - 1) / 6; break; } }
     // paso estrecho delante (barreras, muros a los lados): despacio y siguiendo la vía de cerca
     { let nar = false; for (const e of [2, 5, 8, 11]) { const D = v.def.L / 2 + e; for (const o of [-hw - 0.9, hw + 0.9]) { const i = W.idx(v.x + c * D - s * o, v.y + s * D + c * o); if (i >= 0 && this.solid(W, i, v.def)) nar = true; } } P.nar = nar ? 1.2 : Math.max(0, (P.nar || 0) - dt); if (P.nar > 0) want = Math.min(want, 4.2); }
+    if (v.def.drive.kind === 'tracks' && Math.abs(an) > 0.75 && av2(v) < 2.5 && !P.dodge) { C.thr = 0; C.brake = 0; C.steer = sgn(an); P.stuck = 0; return; } // las cadenas giran sobre el sitio
     want *= 0.15 + 0.85 * free; if (want < 0.3) { C.thr = 0; C.brake = 0.8; P.stuck = 0; return; } if (vf < want - 0.3) C.thr = clamp((want - vf) * 0.35, 0.12, 1); else C.thr = 0; if (vf > want + 1) C.brake = clamp((vf - want) * 0.25, 0, 1); if (v.speed < 0.35 && C.thr > 0) { P.stuck += dt; if (P.stuck > 1.6) { P.stuck = 0; P.back = 1.7; P.side = sgn(an) || 1; P.jams++; } } else P.stuck = Math.max(0, P.stuck - dt * 0.5);
   }
   // ================================================================ estado para la red y las puestas al día
-  state(v) { const r = (q) => +q.toFixed(2); return { aw: v.away ? 1 : undefined, id: v.id, ty: v.type, c: v.color, x: r(v.x), y: r(v.y), h: +v.h.toFixed(3), hp: v.def.comps.map((c) => r(v.hp[c.id])), w: v.wear.map((q) => Math.round(q * 20)).join(), d: v.doors.map((d) => (d.open ? 1 : 0) + (d.jam ? 2 : 0)), s: v.seats.map((a) => (a ? a.id : 0)), e: v.engine ? 1 : v.startT > 0 ? 2 : 0, f: r(v.fuel), lk: r(v.leak), fi: r(v.fire), l: v.lit, o: v.over, x2: v.dead ? 1 : 0, dn: v.dents, g: v.guns.map((M) => [M.gun.mag + M.gun.chamber, M.gun.mags.length]), r: v.rev }; }
+  state(v) { const r = (q) => +q.toFixed(2); return { aw: v.away ? 1 : undefined, id: v.id, ty: v.type, c: v.color, x: r(v.x), y: r(v.y), h: +v.h.toFixed(3), hp: v.def.comps.map((c) => r(v.hp[c.id])), w: v.wear.map((q) => Math.round(q * 20)).join(), d: v.doors.map((d) => (d.open ? 1 : 0) + (d.jam ? 2 : 0)), s: v.seats.map((a) => (a ? a.id : 0)), e: v.engine ? 1 : v.startT > 0 ? 2 : 0, f: r(v.fuel), lk: r(v.leak), fi: r(v.fire), l: v.lit, o: v.over, x2: v.dead ? 1 : 0, dn: v.dents, g: v.guns.map((M) => (M.pack ? M.pack() : [M.gun.mag + M.gun.chamber, M.gun.mags.length])), r: v.rev, hc: v.hatch ? v.hatch.join('') : undefined, bx: v.blown ? v.toss : undefined, sk: v.smk > 0 ? +v.smk.toFixed(1) : undefined, xt: v.ext }; }
   apply(m) {
     let v = this.get(m.id); const g = this.g; if (!v) { v = this.add({ id: m.id, type: m.ty, x: m.x, y: m.y, h: m.h, color: m.c }); v.nb = []; } else if (!this.mine(v) && (!v.nb || !v.nb.length || m.fix)) { v.x = m.x; v.y = m.y; v.h = m.h; } if (m.fix) { v.x = m.x; v.y = m.y; v.h = m.h; v.vx = v.vy = v.w = 0; }
     if (!!m.aw !== !!v.away) { v.away = !!m.aw; if (!v.away) { v.nb = []; v.x = v.px = m.x; v.y = v.py = m.y; v.h = v.ph = m.h; } }
     v.def.comps.forEach((c, i) => { const q = v.hp[c.id]; v.hp[c.id] = m.hp[i]; if (q > 0 && m.hp[i] === 0) this.onBroken(v, c.id); }); v.wear = m.w ? m.w.split(',').map((q) => q / 20) : []; m.d.forEach((q, i) => { const d = v.doors[i], o = !!(q & 1); d.jam = !!(q & 2); if (d.open !== o) { d.open = o; d.auto = 0; g.audio?.vehicle?.shot(v, o ? 'open' : 'pull', i); } });
     if (m.e === 1) { v.engine = 1; v.startT = 0; } else if (m.e === 2) { if (!v.engine && v.startT <= 0) v.startT = 1.2; } else { v.engine = 0; v.startT = 0; } if (Math.abs(v.fuel - m.f) > 1) v.fuel = m.f; v.leak = m.lk; if (m.fi > 0 && !v.fire) g.audio?.vehicle?.shot(v, 'ignite'); v.fire = m.fi; v.lit = m.l; v.over = m.o; if (m.o) v.roll = m.o * 1.35; else if (Math.abs(v.roll) > 0.8) v.roll = 0; v.dead = !!m.x2; v.dents = m.dn; v.rev = m.r;
-    m.g.forEach(([n, k], i) => { const G1 = v.guns[i].gun; if (v.guns[i].user && !v.guns[i].user.remote) return; G1.chamber = n > 0 ? 1 : 0; G1.mag = Math.max(0, n - 1); G1.mags = Array(k).fill(G1.w.mag); });
+    if (v.hatch && m.hc) [...m.hc].forEach((q, i) => { if (v.hatch[i] !== +q) { v.hatch[i] = +q; const a = v.seats[i]; if (a && !a.trans) this.level(v, a); } }); if (m.bx) { v.blown = 1; v.toss = m.bx; } if (m.sk && !(v.smk > 0)) { v.smk = m.sk; v.smkT = 0; } if (m.xt !== undefined) v.ext = m.xt;
+    m.g.forEach(([n, k], i) => { const G1 = v.guns[i].gun; if (v.guns[i].user && !v.guns[i].user.remote) return; if (v.guns[i].unpack) { v.guns[i].unpack(m.g[i]); return; } G1.chamber = n > 0 ? 1 : 0; G1.mag = Math.max(0, n - 1); G1.mags = Array(k).fill(G1.w.mag); });
     m.s.forEach((id, i) => { const a = v.seats[i]; if (a && a.id !== id && !a.trans) { const o = g.net.byId.get(id); v.seats[i] = null; if (a.veh === v && a.seat === i) { if (a.mount) a.mount.dismount(); a.veh = null; a.seat = -1; a.zs = null; } if (!o) return; } if (id && (!v.seats[i] || v.seats[i].id !== id)) { const o = g.net.byId.get(id); if (o && !o.trans && !o.gone) { if (o.veh && o.veh.seats[o.seat] === o) o.veh.seats[o.seat] = null; if (o.mount) o.mount.dismount(); this.sit(v, i, o); } } }); v.dirty = false;
   }
 }
@@ -349,4 +372,4 @@ export function sat(a, b) {
   let x = 0, y = 0, n = 0; for (const p of A) if (inside(b, p[0], p[1], 0.03)) { x += p[0]; y += p[1]; n++; } for (const p of B) if (inside(a, p[0], p[1], 0.03)) { x += p[0]; y += p[1]; n++; } if (!n) { x = (a.x + b.x) / 2; y = (a.y + b.y) / 2; n = 1; } return { nx, ny, d, x: x / n, y: y / n };
 }
 const corners = (v) => { const l = v.def.L / 2, w = v.def.W / 2; return [v.toWorld(l, w), v.toWorld(l, -w), v.toWorld(-l, w), v.toWorld(-l, -w)]; };
-export { SNAME, defOf };
+export { SNAME, defOf, VehicleGun, Turret };

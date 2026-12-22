@@ -4,6 +4,7 @@
 // aplica onda expansiva con línea de visión, rompe cristales, revienta puertas y deja humo y quemado.
 import { clamp, srnd as rnd, dist } from '../core/util.js';
 import { F_WIN, F_GLASS } from '../world/grid.js';
+import { exposed } from './turret.js';
 const G = 9.81;
 
 // fragmento de metralla: muy rápido y con mucho arrastre (pierde ~55 % de velocidad en 15 m)
@@ -15,6 +16,9 @@ export const ROCK = {
   pg7v: { v: 115, g: 0.3, arm: 5, jet: 260, big: 1.3, R: 5.2, n: 150, motor: 1 },
   at4heat: { v: 285, g: 1, arm: 12, jet: 420, big: 1.35, R: 5.6, n: 110, back: 1, at4: 1 },
   at4hedp: { v: 285, g: 1, arm: 12, jet: 150, big: 1.95, R: 7, n: 440, steel: 1, back: 1, delay: 1, at4: 1 },
+  // 73 mm del BMP-1: la PG-15V sale a 400 m/s y perfora unos 300 mm; la OG-15V, más lenta, es alto explosivo con metralla (unos 730 g de trotilo)
+  pg15v: { v: 400, g: 0.6, arm: 6, jet: 300, big: 1.3, R: 5.3, n: 130, motor: 1, gun: 1 },
+  og15v: { v: 290, g: 1, arm: 6, jet: 14, big: 1.7, R: 6.8, n: 420, steel: 1, gun: 1 },
   at4cs: { v: 215, g: 1, arm: 12, jet: 8, big: 1.35, R: 5.6, n: 90, hole: 0.8, at4: 1 },
 };
 // Escala de la onda: raíz cúbica de la carga. Referencia, la M67 (180 g de Comp. B, radio letal 5 m). El HEAT lleva 440 g de octol; del
@@ -59,6 +63,9 @@ export class Explosives {
       const R = rock(o.am); g.audio?.play('expl_close', ox, oy, { gain: owner && owner.isPlayer ? 1.1 : 1.7, wet: 0.7, rate: R.back ? 1.7 : 2.1 }); g.audio?.play('gl_launch', ox, oy, { gain: 2.2, wet: 0.5, rate: 0.7 }); g.audio?.play('gund_dshk', ox, oy, { gain: 2.2, wet: 0.3, rate: 1.25 });
       g.fx.launch(R.back ? 'at4' : 'at4cs', ox, oy, ang); g.later(0.8, () => g.fx.casing(ox, oy, ang, 'at4', (x, y, fin) => fin && g.audio?.foley('weapondrop', x, y, 1)));
       if (auth) { g.noise(ox, oy, 230, 'shot', owner); if (R.back) this.backblast(owner, ox, oy, ang); }
+    } else if (o.kind === 'rpg' && rock(o.am).gun) { // cañonazo: golpe seco de baja presión, fogonazo largo y polvo
+      const mx = o.x, my = o.y; g.audio?.play('expl_close', mx, my, { gain: 1.9, wet: 0.7, rate: 1.45 }); g.audio?.play('gund_dshk', mx, my, { gain: 3, wet: 0.4, rate: 0.62 }); g.audio?.play('gl_launch', mx, my, { gain: 2, wet: 0.5, rate: 0.5 }); g.fx.launch('grom', mx, my, ang);
+      if (auth) { g.noise(mx, my, 300, 'shot', owner); if (owner && owner.veh) owner.veh.gunShot = g.time; }
     } else if (o.kind === 'rpg') {
       g.audio?.play('gl_launch', ox, oy, { gain: 2.6, wet: 0.6, rate: 0.55 }); g.audio?.play('expl_far', ox, oy, { gain: 0.9, wet: 0.5, rate: 1.4 });
       g.fx.launch('rpg', ox, oy, ang);
@@ -75,9 +82,10 @@ export class Explosives {
     if (!a) return; const g = this.g; for (const [o, d] of this.behind(a, ang, 9)) { const k = clamp(1 - d / 9, 0, 1) * 0.9; o.supp = 1; if (k > 0.08) o.blast(k, a.x, a.y, a); } const w = this.wallBehind(a, ang), room = g.world.indoor(a.x, a.y) ? 0.14 : 0, k = room + clamp(1 - w / 4, 0, 1) * 0.42; if (k > 0.05) { a.supp = 1; a.blast(k, a.x - Math.cos(ang) * Math.min(w, 2), a.y - Math.sin(ang) * Math.min(w, 2), a); if (a.isPlayer) g.hud?.toast('El rebufo ha rebotado contra ti: deja 4 m libres detrás'); }
   }
   // cohete casi recto. am: qué lleva (ROCK)
-  rocket(owner, ang, distT, z0, aimZ = 1.0, am = 'pg7v') {
+  // from: boca de un cañón de vehículo, [x, y]
+  rocket(owner, ang, distT, z0, aimZ = 1.0, am = 'pg7v', from = null) {
     const K = rock(am), v = K.v, d = clamp(distT, 6, 600), t = d / v, gEff = G * K.g, vz = (aimZ - z0 + 0.5 * gEff * t * t) / t;
-    const o = this.add({ kind: 'rpg', x: owner.x + Math.cos(ang) * 0.8, y: owner.y + Math.sin(ang) * 0.8, z: z0, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vz, owner, flown: 0, am });
+    const o = this.add({ kind: 'rpg', x: from ? from[0] : owner.x + Math.cos(ang) * 0.8, y: from ? from[1] : owner.y + Math.sin(ang) * 0.8, z: z0, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vz, owner, flown: 0, am });
     this.launchFx(o, true);
   }
   add(o, extra, fromNet) {
@@ -153,7 +161,7 @@ export class Explosives {
       if (!a.alive) continue; const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6), far = Math.max(6, RR); if (d > far) continue;
       if (!W.losHard(x, y, Math.max(0.3, z + 0.2), a.x, a.y, a.torsoZ)) { if (d < 2.2) a.supp = 1; continue; }
       const k = clamp(1 - d / RR, 0, 1) ** 2 * big * (shut && W.indoor(a.x, a.y) ? 1.35 : 1); a.supp = 1;
-      if (k > 0) a.blast(k, x, y, owner);
+      if (k > 0) a.blast(a.veh && a.veh.def.body.ifv && !exposed(a) ? k * 0.05 : k, x, y, owner); // tras la coraza cerrada llega el ruido, no la onda
       if (a.isPlayer) { g.fx.shake(0.4 * (1 - d / far)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / far)); }
     }
     this.g.vehicles.blast(x, y, z, big, owner); g.mines?.near(x, y, kind === 'mine' ? 2.6 : 0.5 + big * 0.7); if (kind !== 'mort') g.fires?.hitTubes(x, y, 0.9 + big * 0.6);

@@ -94,7 +94,7 @@ export class Fires {
     const g = this.g, P = g.player && g.player.a; if (P) { const d = dist(P.x, P.y, o.x, o.y); if (d < HEAR) g.audio?.play('mort_whistle', o.x, o.y, { gain: 2.4 * (1 - d / HEAR) ** 1.4, wet: 0.2, z: 5, noDelay: true }); }
     if (this.auth && o.sh === 'he') for (const a of near(g, o.x, o.y, 26)) { const d = dist(a.x, a.y, o.x, o.y); if (a.ai && a.alive && !a.mort && d < 26) { if (a.ai.brg) a.ai.shelled(o.x, o.y, true); else if (d < 14) a.ai.grenadeAlert?.({ x: o.x, y: o.y }); } }
   }
-  smoke(x, y, z = 0) { const g = this.g; this.clouds.push({ x, y, z, r: 0, R: 7.6, t: 0, T: 58, id: this.nid++ }); g.audio?.play('expl_close', x, y, { gain: 0.5, wet: 0.5, rate: 1.6 }); g.fx.launch('smk', x, y, 0); if (this.auth) g.noise(x, y, 90, 'impact', null); this.haze(); }
+  smoke(x, y, z = 0, soft = false) { const g = this.g; this.clouds.push({ x, y, z, r: 0, R: 7.6, t: 0, T: 58, id: this.nid++ }); if (!soft) { g.audio?.play('expl_close', x, y, { gain: 0.5, wet: 0.5, rate: 1.6 }); g.fx.launch('smk', x, y, 0); if (this.auth) g.noise(x, y, 90, 'impact', null); } this.haze(); }
   flare(x, y) { this.flares.push({ x, y, z: FLARE.z, t: 0, T: FLARE.T, id: this.nid++ }); this.g.audio?.play('mort_pop', x, y, { gain: 1.6, wet: 0.5 }); }
   // un tubo reventado por una explosión cercana
   hitTubes(x, y, r = 2.4) { for (const M of this.tubes) if (!M.dead && dist(M.x, M.y, x, y) < r) this.wreck(M); }

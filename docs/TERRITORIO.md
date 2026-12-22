@@ -48,3 +48,10 @@ caminos. Puertas, cristales, objetos rotos, bolsas, cuerpos y calcos quedan apun
 ## Pruebas y medidas
 
 `node tests/run.mjs territorio enlace webterr coopterr` · `node --expose-gc tests/medir.mjs`
+
+## Posiciones de la milicia
+
+`placePosts` y `placeWar` ponen las de siempre; `placeForts` añade después las nuevas (`nu: 1`) con otro generador, así que las primeras no se
+mueven. `mapSig` no cuenta las nuevas: las campañas guardadas siguen valiendo. Los planos están en `works()` y las armas fijas en `GUNS`; `z`
+es la altura del arma sobre el parapeto. Los parapetos (`berm`) miden 1,12 m: de pie se tira por encima, agachado se está a cubierto. El juego no
+tiene suelo por debajo de cero, así que una trinchera es un pasillo entre dos parapetos.

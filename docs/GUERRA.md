@@ -99,3 +99,11 @@ Cada granada sale con los anillos de pólvora justos para llegar (de cero a seis
 `Front.sounds()` da lo que se podría oír cerca de algún jugador: columnas en marcha (hasta 520 m), combates (950 m), sirenas (430 m) y
 plantas. `audio/war.js` lo sintetiza con su dirección, filtrado por la distancia y con un tope de voces. En guerra no suena el
 tiroteo de fondo inventado de los otros mapas.
+
+## Obras de campaña y sección mecanizada
+
+`war/works.js` añade, al final de la situación inicial y con azar propio, una instalación por cada posición nueva del territorio: trinchera,
+nido, posición blindada (un BMP-1 enterrado), foso de mortero, reducto y corte de carretera. Las campañas guardadas de antes las reciben al
+cargarlas (`w.wk` marca que ya están). También crea la unidad `mec`: un BMP-1 con su escuadra. En contacto desmonta la escuadra y la
+tripulación se queda (`keeps`), da el frente a la amenaza, avanza detrás de los suyos y, si le alcanza algo que perfora, echa humo y retrocede.
+El BMP-1 perdido no se repone solo. Pruebas: `tests/obras.mjs`, `tests/bmp.mjs`.

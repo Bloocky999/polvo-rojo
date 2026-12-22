@@ -25,7 +25,7 @@ export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
 const DELAY = 0.075, now = () => performance.now() / 1000;
-const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096 };
+const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192 };
 // quien está a más de esto de un invitado no se ve ni se oye con detalle desde allí (vista: 62 m; cámara: ~70 m; IA: 120 m):
 // su posición va una de cada FAR_N instantáneas en vez de en todas
 const NEAR = 130, FAR_N = 8, REACH = 4;
@@ -35,7 +35,7 @@ const FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dryfire|lastround|bandage
 
 // ---------------------------------------------------------------- formato binario
 function stateOf(a) {
-  const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F.alive : 0) | (a.crouch ? F.crouch : 0) | (a.ads ? F.ads : 0) | (a.sprint ? F.sprint : 0) | (a.downed ? F.downed : 0) | (a.glMode ? F.gl : 0) | (a.flashlight ? F.light : 0) | (a._torchOn ? F.torch : 0) | (a.low ? F.low : 0) | (a.blind ? F.blind : 0) | (a.gun.empty ? F.empty : 0) | (a.act && a.act.supply ? F.supply : 0) | (a.nvg ? F.nvg : 0);
+  const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F.alive : 0) | (a.crouch ? F.crouch : 0) | (a.ads ? F.ads : 0) | (a.sprint ? F.sprint : 0) | (a.downed ? F.downed : 0) | (a.glMode ? F.gl : 0) | (a.flashlight ? F.light : 0) | (a._torchOn ? F.torch : 0) | (a.low ? F.low : 0) | (a.blind ? F.blind : 0) | (a.gun.empty ? F.empty : 0) | (a.act && a.act.supply ? F.supply : 0) | (a.nvg ? F.nvg : 0) | (a.alive && !a.downed && a.lying ? F.fall : 0);
   const A = a.act, ai = A ? Math.max(0, ACTS.indexOf(A.type)) : 0;
   return { id: a.id, x: a.x, y: a.y, aim: a.aim, vx: a.vx, vy: a.vy, f, act: ai, at: A ? clamp(A.t, 0, 1) : 0, ap: A && A.part ? Math.max(0, PARTS.indexOf(A.part)) : 0, lean: a.lean || 0, lt: a.leanT || 0,
     rl: a.gun.reload < 0 ? -1 : a.gun.reload, gc: Math.max(0, WKEYS.indexOf(gun.id)), mt: a.mount ? a.mount.id + 1 : 0, tg: A && A.type === 'aid' && A.target ? A.target.id : 0 };
@@ -98,7 +98,7 @@ export class NetGame {
   }
   onVreq(L, m, from) {
     const g = this.g, V = g.vehicles, v = V.get(m.v), a = this.byId.get(m.by); if (!v || !a || a.owner !== from || !a.human || !a.alive) return; let ok = false, cerca = a.veh === v || Math.hypot(a.x - v.x, a.y - v.y) < v.rad + 2.2;
-    if (m.a === 'in') { ok = V.can(a, v, m.k, m.s); if (ok) V.begin(a, { v: v.id, k: m.k, s: m.s, d: 1 }); } else if (m.a === 'pull') { ok = cerca && v.speed < 1 && !!v.seats[m.s] && V.beginPull(a, { v: v.id, k: m.k, s: m.s }); } else if (m.a === 'out') ok = a.veh === v && V.leave(a, m.k); else if (m.a === 'seat') ok = a.veh === v && V.shift(a, m.s); else if (m.a === 'door') ok = cerca && v.doors[m.k] && V.toggleDoor(v, m.k, a); else if (m.a === 'eng') { ok = a.veh === v && a.seat === 0; if (ok) m.k ? v.startEngine() : v.stopEngine(); } else if (m.a === 'luz') { ok = a.veh === v && a.seat === 0; if (ok) { v.lit = v.lit ? 0 : 1; v.dirty = true; } }
+    if (m.a === 'in') { ok = V.can(a, v, m.k, m.s); if (ok) V.begin(a, { v: v.id, k: m.k, s: m.s, d: 1 }); } else if (m.a === 'pull') { ok = cerca && v.speed < 1 && !!v.seats[m.s] && V.beginPull(a, { v: v.id, k: m.k, s: m.s }); } else if (m.a === 'out') ok = a.veh === v && V.leave(a, m.k); else if (m.a === 'seat') ok = a.veh === v && V.shift(a, m.s); else if (m.a === 'door') ok = cerca && v.doors[m.k] && V.toggleDoor(v, m.k, a); else if (m.a === 'eng') { ok = a.veh === v && a.seat === 0; if (ok) m.k ? v.startEngine() : v.stopEngine(); } else if (m.a === 'luz') { ok = a.veh === v && a.seat === 0; if (ok) { v.lit = v.lit ? 0 : 1; v.dirty = true; } } else if (m.a === 'esc') { ok = a.veh === v && (a.seat === m.k || !v.seats[m.k]) && V.setHatch(v, m.k, !!m.o, a); } else if (m.a === 'humo') { ok = a.veh === v && a.seat === 0 && V.smokeOn(v); } else if (m.a === 'am') { const M = a.mount; ok = !!(M && M.v === v && M.unpack && Array.isArray(m.g)); if (ok) { M.unpack(m.g); v.dirty = true; } }
     if (!ok) L.send(Object.assign({ t: 'veh' }, V.state(v)));
   }
   // ---------------------------------------------------------------- por paso de simulación
@@ -178,7 +178,7 @@ export class NetGame {
   applyDiscrete(a, s) {
     const g = this.g, f = s.f;
     a.crouch = !!(f & F.crouch); a.ads = !!(f & F.ads); a.sprint = !!(f & F.sprint); a.downed = !!(f & F.downed); a.glMode = !!(f & F.gl);
-    a.flashlight = !!(f & F.light); a._torchOn = !!(f & F.torch); a.low = !!(f & F.low); a.blind = !!(f & F.blind); a.leanT = s.lt; a.nvg = !!(f & F.nvg);
+    a.flashlight = !!(f & F.light); a._torchOn = !!(f & F.torch); a.low = !!(f & F.low); a.blind = !!(f & F.blind); a.leanT = s.lt; a.nvg = !!(f & F.nvg); a.fallT = f & F.fall ? this.g.time + 0.3 : 0;
     const type = ACTS[s.act] || ''; if (!type) { if (!a.act || a.act.type !== 'extract') a.act = null; } else if (type === 'extract') { if (!a.act || a.act.type !== 'extract') a.act = null; } else if (!a.act || a.act.type !== type) a.act = { type, t: s.at, part: PARTS[s.ap], net: true, cyc: 0 }; else { a.act.t = s.at; a.act.part = PARTS[s.ap]; }
     if (a.act) { a.act.target = s.tg ? this.byId.get(s.tg) || null : null; a.act.supply = !!(f & F.supply); } // a quién atiende: esa persona se queda quieta
     const id = WKEYS[s.gc]; if (id && a.guns[a.gi] && a.guns[a.gi].id !== id && !a.mount) { const gun = makeGun(id, 1); a.guns = [gun]; a.gi = 0; }
@@ -232,7 +232,7 @@ export class NetGame {
       case 'vreq': if (H) this.onVreq(L, m, from); return;
       case 'vhit': case 'vtip': case 'vram': case 'vprop': { if (!H) return; const V = g.vehicles, v = V.get(m.v), d = V.get(m.by ?? m.v)?.seats[0]; if (!v || !d || d.owner !== from) return;
         if (m.t === 'vhit') { V.damageHit(v, m.x, m.y, clamp(m.dv, 0, 40)); g.noise(m.x, m.y, clamp(12 + m.dv * 6, 12, 80), 'impact', d); } else if (m.t === 'vtip') { v.over = m.k > 0 ? 1 : -1; v.stopEngine(); V.tipped(v); } else if (m.t === 'vram') { const l = Math.hypot(m.jx, m.jy), k = l > 0 ? Math.min(1, 40000 * 3 / l) : 0; if (V.mine(v)) V.push(v, m.jx * k, m.jy * k, m.x, m.y); V.damageHit(v, m.x, m.y, l * k / v.def.mass); } else { const p = g.prop(m.k); if (p && Math.hypot(p.x - v.x, p.y - v.y) < v.rad + 3 && !g.brokenIds.has(m.k)) { g.breakProp(m.k); this.T.broadcast({ t: 'prop', k: m.k }); } } return; }
-      case 'blunt': if (!H) { const me = g.player.a; if (me.alive) g.vehicles.hurt(me, m.part, m.dmg, me.veh, actor(m.s), m.c); } return;
+      case 'blunt': if (!H) { const me = g.player.a; if (me.alive) g.vehicles.hurt(me, m.part, m.dmg, me.veh, actor(m.s), m.c); if (m.c === 'atropello' && m.dmg > 8 && !me.veh) me.fallT = Math.max(me.fallT || 0, g.time + 1.6); } return;
       case 'spawn': if (!H) this.spawn(m); return;
       case 'war': if (!H) { g.warView = m.v; g.events.emit('war', m.v); } return;
       case 'opact': { const by = H && actor(m.by); if (!by || by.owner !== from) return; if (String(m.id).startsWith('mina')) g.mines.disarm(m.id, by); else if (String(m.id).startsWith('civ')) { const t = g.civil.act(+String(m.id).slice(3), by); if (t) L.send({ t: 'optoast', x: t }); } else if (g.front && g.front.ops) g.front.ops.act(m.id, by); return; }
@@ -301,7 +301,7 @@ export class NetGame {
     const g = this.g, base = m.w === 'frag' ? FRAG_W : WEAPONS[m.w]; if (!base) return; const wb = ammoW(base, m.am);
     for (const p of m.p) g.ballistics.fire(a, wb, m.ox, m.oy, m.z, p[0], p[1], p[2]);
     g.fx.muzzle(m.mx, m.my, m.a, m.mf); if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2);
-    { const M = m.mt >= 0 && g.emp(m.mt); if (M) { M.recoil = 1; if (M.v && this.isHost) { const q = M.gun; if (q.mag > 0) q.mag--; else if (q.mags.length) { q.mag = q.mags.pop() - 1; } M.v.gunT = (M.v.gunT || 0) + 1; if (M.v.gunT % 25 === 0) M.v.dirty = true; } } }
+    { const M = m.mt >= 0 && g.emp(m.mt); if (M) { M.recoil = 1; if (M.v && this.isHost) { const q = M.list ? (m.w === 'pkt' ? M.coax : M.main) : M.gun; if (q.mag > 0) q.mag--; else if (q.mags.length) { q.mag = q.mags.pop() - 1; } M.v.gunT = (M.v.gunT || 0) + 1; if (M.v.gunT % 25 === 0) M.v.dirty = true; } } }
     if (!base.launcher && !base.rocket) g.fx.casing(m.ox, m.oy, m.a, m.w, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(m.snd, m.mx, m.my, m.z, false);
     if (this.isHost) g.noise(m.mx, m.my, base.loud, 'shot', a);

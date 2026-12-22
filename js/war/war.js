@@ -3,6 +3,7 @@
 // ocurre aquí; lo que ocurre cerca lo simulan los personajes de verdad y front.js devuelve el resultado a estas fichas.
 // Nadie sale de la nada: cada soldado, vehículo, caja de munición y litro de combustible es una cantidad que existe,
 // se mueve por la red de caminos y se gasta.
+import { fortify } from './works.js';
 import { CALLSIGNS, renamedUnit } from '../sim/names.js';
 import * as Camp from './theatre.js';
 import { RNG, clamp } from '../core/util.js';
@@ -17,15 +18,18 @@ export const INST = {
   base: { n: 'Base militar', men: 25, val: 9, cap: { ammo: 120, fuel: 2400, med: 40 } }, depot: { n: 'Depósito logístico', men: 14, val: 7, cap: { ammo: 260, fuel: 6000, med: 90 } },
   comms: { n: 'Comunicaciones', men: 13, val: 6, cap: { ammo: 24, fuel: 400, med: 8 } }, industry: { n: 'Planta industrial', men: 13, val: 4, cap: { ammo: 24, fuel: 1200, med: 8 } },
   control: { n: 'Puesto de control', men: 6, val: 3, cap: { ammo: 14, fuel: 120, med: 5 } }, fort: { n: 'Posición fortificada', men: 8, val: 4, cap: { ammo: 24, fuel: 60, med: 6 } },
+  trench: { n: 'Línea de trincheras', men: 9, val: 3, cap: { ammo: 16, fuel: 20, med: 5 } }, nest: { n: 'Nido de ametralladora', men: 4, val: 2, cap: { ammo: 10, fuel: 0, med: 3 } },
+  dugin: { n: 'Blindado enterrado', men: 8, val: 4, cap: { ammo: 20, fuel: 300, med: 4 } }, pit: { n: 'Foso de mortero', men: 4, val: 3, cap: { ammo: 20, fuel: 0, med: 3 } },
+  redoubt: { n: 'Reducto', men: 15, val: 6, cap: { ammo: 60, fuel: 500, med: 14 } }, block: { n: 'Corte de carretera', men: 6, val: 3, cap: { ammo: 12, fuel: 40, med: 4 } },
   obs: { n: 'Puesto de observación', men: 3, val: 2, cap: { ammo: 8, fuel: 0, med: 3 } }, fob: { n: 'Base avanzada', men: 0, val: 9, cap: { ammo: 200, fuel: 4000, med: 60 } },
 };
 export const UNIT = {
   gar: { n: 'Guarnición', sp: 0 }, inf: { n: 'Patrulla de infantería', sp: 1.2 }, recon: { n: 'Equipo de reconocimiento', sp: 1.35 }, asalto: { n: 'Grupo de asalto', sp: 1.5 }, sec: { n: 'Unidad de seguridad', sp: 1.2 },
-  apoyo: { n: 'Equipo de armas de apoyo', sp: 1.1 }, mot: { n: 'Patrulla motorizada', sp: 9 }, convoy: { n: 'Convoy logístico', sp: 7.5 }, qrf: { n: 'Unidad de refuerzo', sp: 9.5 },
+  apoyo: { n: 'Equipo de armas de apoyo', sp: 1.1 }, mot: { n: 'Patrulla motorizada', sp: 9 }, mec: { n: 'Sección mecanizada', sp: 7.5 }, convoy: { n: 'Convoy logístico', sp: 7.5 }, qrf: { n: 'Unidad de refuerzo', sp: 9.5 },
 };
 export const FOOT = 1.35, GAP = 15; // m/s a pie; distancia entre vehículos de una columna
-const POW = { akm: 1, ak74: 1, rpk: 1.7, pkm: 2.4, svd: 1.6, m4: 1.2, mk14: 1.6, m249: 2.3, rpg: 1.4, dshk: 4.5, m2: 5 };
-const VARM = { technical: ['dshk', 1], truck: [null, 0.8], humvee_cargo: [null, 1.1], humvee_gun: ['m2', 1.6], humvee_armor: ['m2', 3.2] };
+const POW = { akm: 1, ak74: 1, rpk: 1.7, pkm: 2.4, svd: 1.6, m4: 1.2, mk14: 1.6, m249: 2.3, rpg: 1.4, dshk: 4.5, m2: 5, grom: 6 };
+const VARM = { technical: ['dshk', 1], truck: [null, 0.8], humvee_cargo: [null, 1.1], humvee_gun: ['m2', 1.6], humvee_armor: ['m2', 3.2], bmp1: ['grom', 4.5] };
 export const CARGO = { ammo: 40, fuel: 700, med: 14, men: 4, parts: 4, build: 4 }; // lo que lleva un camión
 const FUEL_KM = 9, H = 3600, hyp = Math.hypot;
 
@@ -35,7 +39,7 @@ export class War {
     this.units = []; this.insts = []; this.vehs = []; this.mail = []; this.orders = []; this.log = []; this.intel = [new Map(), new Map()]; this.hq = [0, 0]; this.acc = 0; this.cmdT = [3, 2]; this.on = {}; this.near = null;
     this.live = new Set(); // unidades que ahora mismo son personajes de verdad
   }
-  static create(T, o) { const w = new War(T, o); w.setup(); layMines(w); return w; }
+  static create(T, o) { const w = new War(T, o); w.setup(); layMines(w); fortify(w); return w; }
   id() { return this.nid++; }
   emit(k, ...a) { (this.on[k] || []).forEach((f) => f(...a)); }
   unit(id) { return this.units.find((u) => u.id === id) || null; } inst(id) { return this.insts.find((i) => i.id === id) || null; } veh(id) { return this.vehs.find((v) => v.id === id) || null; }
@@ -44,7 +48,7 @@ export class War {
     const T = this.T, R = this.R, K = KEEP[this.diff] ?? 0.45, M = MOB[this.diff] ?? 0.75;
     const put = (kind, name, x, y, r, o = {}) => { const c = INST[kind].cap, f = () => R.range(0.35, 0.9), i = Object.assign({ id: this.id(), kind, name, side: 1, x, y, r, res: { ammo: Math.round(c.ammo * f()), fuel: Math.round(c.fuel * f()), med: Math.round(c.med * f()), men: 0, parts: 0, build: 0 }, sec: 0, dmg: 0, gar: 0, hold: 0, cap: null, lost: 0, gone: false }, o); this.insts.push(i); return i; };
     for (const s of T.sites) put(s.inst || s.kind, s.name, (s.r[0] + s.r[2]) / 2, s.r[1] + s.ay, s.r.slice(), { site: s.id, gate: this.gates(s) });
-    const PN = { control: 'Control', fort: 'Fortín', obs: 'Observación' }; for (const p of T.posts) put(p.kind, PN[p.kind] + ' ' + (p.id + 1), p.x, p.y, [p.x - 24, p.y - 24, p.x + 24, p.y + 24], { post: p.id, gate: [[p.x + Math.cos(p.dir) * 26, p.y + Math.sin(p.dir) * 26]] });
+    const PN = { control: 'Control', fort: 'Fortín', obs: 'Observación' }; for (const p of T.posts) if (!p.nu) put(p.kind, PN[p.kind] + ' ' + (p.id + 1), p.x, p.y, [p.x - 24, p.y - 24, p.x + 24, p.y + 24], { post: p.id, gate: [[p.x + Math.cos(p.dir) * 26, p.y + Math.sin(p.dir) * 26]] });
     const e = T.exits.e, fob = put('fob', 'Base avanzada Halcón', e.x - 30, e.y, [e.x - 90, e.y - 40, e.x, e.y + 40], { side: 0, gate: [[e.x - 40, e.y]] }); fob.res = { ammo: 160, fuel: 3200, med: 48, men: 12, parts: 20, build: 20 };
     const by = (k) => this.insts.filter((i) => i.kind === k && i.side === 1), base = by('base')[0] || by('town').sort((a, b) => a.x - b.x)[0], depot = by('depot')[0] || base, towns = by('town').sort((a, b) => a.x - b.x); this.hq = [fob.id, base.id];
     base.res.men = Math.round(14 * M); depot.res.men = Math.round(8 * M); depot.res.parts = 14; depot.res.build = 20; for (const k of ['ammo', 'fuel', 'med']) depot.res[k] = Math.round(INST[depot.kind].cap[k] * 0.8);
@@ -71,7 +75,7 @@ export class War {
   raise(type, side, i, n, vt = []) {
     const R = this.R, NM = side ? ['Halcones', 'Lobos', 'Zorros', 'Cuervos', 'Víboras', 'Chacales', 'Buitres', 'Escorpiones', 'Linces', 'Erizos'] : CALLSIGNS, k = this.units.filter((u) => u.side === side && u.type !== 'gar').length;
     const u = { id: this.id(), side, type, name: (type === 'convoy' ? 'Convoy ' : '') + NM[(k + (side ? this.seed : 0)) % NM.length] + (k >= NM.length ? ' ' + (1 + ((k / NM.length) | 0)) : ''), home: i.id, men: [], vehs: [], x: i.gate[0][0], y: i.gate[0][1], h: 0, st: 'home', n0: n, moral: R.range(0.8, 1), ammo: 1, med: 2, alert: 0, rep: { t: 0, x: i.x, y: i.y }, wait: 20 };
-    for (let q = 0; q < n; q++) { const w = side ? (type === 'recon' ? (q ? 'ak74' : 'svd') : type === 'apoyo' ? ['pkm', 'akm', 'pkm', 'rpk'][q % 4] : q % 5 === 3 ? 'pkm' : q % 5 === 1 && n > 2 ? 'rpk' : q % 3 === 2 ? 'ak74' : 'akm') : type === 'recon' ? (q ? 'm4' : 'mk14') : q % 4 === 3 ? 'm249' : 'm4'; const m = this.man(w, q === 0 ? 'leader' : undefined); if (side && ((type === 'apoyo' && q === 1) || (type === 'qrf' && q === 2) || (type === 'asalto' && q === 2))) m.r = 'rpg'; u.men.push(m); }
+    for (let q = 0; q < n; q++) { const w = side ? (type === 'recon' ? (q ? 'ak74' : 'svd') : type === 'apoyo' ? ['pkm', 'akm', 'pkm', 'rpk'][q % 4] : q % 5 === 3 ? 'pkm' : q % 5 === 1 && n > 2 ? 'rpk' : q % 3 === 2 ? 'ak74' : 'akm') : type === 'recon' ? (q ? 'm4' : 'mk14') : q % 4 === 3 ? 'm249' : 'm4'; const m = this.man(w, q === 0 ? 'leader' : undefined); if (side && ((type === 'apoyo' && q === 1) || ((type === 'qrf' || type === 'mec') && q === (type === 'mec' ? 4 : 2)) || (type === 'asalto' && q === 2))) m.r = 'rpg'; u.men.push(m); }
     for (const t of vt) u.vehs.push(this.addVeh(t, side, i, { u: u.id }).id); this.units.push(u); return u;
   }
   // ================================================================ consultas
@@ -80,9 +84,9 @@ export class War {
   wheels(u) { return u.vehs.map((id) => this.veh(id)).filter((v) => v && !v.dead && v.hp > 0.12 && v.fuel > 0.01); }
   motor(u) { return !!u.vehs.length && this.wheels(u).length > 0 && u.type !== 'gar'; }
   // sitio para todos en los vehículos que quedan
-  seats(u) { return this.wheels(u).reduce((n, v) => n + ({ technical: 5, truck: 10, humvee_cargo: 6 }[v.type] || 5), 0); }
+  seats(u) { return this.wheels(u).reduce((n, v) => n + ({ technical: 5, truck: 10, humvee_cargo: 6, bmp1: 11 }[v.type] || 5), 0); }
   power(u) { let p = 0; for (const m of u.men) if (m.st === 0) p += (POW[m.w] || 1) * (m.r === 'rpg' ? 1.3 : 1) * (0.4 + 0.6 * m.hp); for (const v of this.wheels(u)) { const g = VARM[v.type]; if (g && g[0]) p += POW[g[0]] * v.hp; } return p * (u.pw || 1) * (0.35 + 0.65 * clamp(u.moral, 0, 1)) * (u.ammo > 0.02 ? 1 : 0.15); }
-  speed(u) { if (!this.motor(u)) return Math.min(FOOT, (UNIT[u.type].sp || FOOT) > 3 ? FOOT : UNIT[u.type].sp || FOOT); let s = UNIT[u.type].sp || 8; for (const v of this.wheels(u)) s = Math.min(s, (v.type === 'truck' ? 7.5 : v.type === 'humvee_armor' ? 8 : 10) * (v.hp < 0.5 ? 0.6 : 1)); return s; }
+  speed(u) { if (!this.motor(u)) return Math.min(FOOT, (UNIT[u.type].sp || FOOT) > 3 ? FOOT : UNIT[u.type].sp || FOOT); let s = UNIT[u.type].sp || 8; for (const v of this.wheels(u)) s = Math.min(s, (v.type === 'truck' ? 7.5 : v.type === 'humvee_armor' ? 8 : v.type === 'bmp1' ? 7.5 : 10) * (v.hp < 0.5 ? 0.6 : 1)); return s; }
   instAt(x, y, m = 0) { return this.insts.find((i) => x >= i.r[0] - m && x < i.r[2] + m && y >= i.r[1] - m && y < i.r[3] + m) || null; }
   ready(u) { return !u.dead && !u.fol && u.type !== 'gar' && !u.fight && this.able(u).length >= Math.max(2, u.n0 * 0.5) && u.ammo > 0.25 && u.moral > 0.35 && ['home', 'move', 'halt'].includes(u.st) && (!u.goal || ['patrol', 'back', 'hold'].includes(u.goal.k)); }
   // ¿hay radio entre ese punto y el mando? Sin centro de comunicaciones los avisos van a mano, y tardan
@@ -176,7 +180,7 @@ export class War {
     const key = i ? i : from; if (!key || (key.help && this.unit(key.help) && !this.unit(key.help).dead) || this.t - (key.ask ?? -999) < 90) return; if (!i && e.st === 'pos' && this.R.chance(0.5)) return; key.ask = this.t;
     // no acude todo el mundo al mismo sitio: se cuenta a quien ya está allí o va de camino
     const max = side ? { recluta: 1, veterano: 2, elite: 4 }[this.diff] ?? 2 : 2, near = this.units.filter((u) => !u.dead && u.side === side && u.type !== 'gar' && u !== from && ((u.goal && u.goal.tx !== undefined && u.st !== 'home' && hyp(u.goal.tx - e.x, u.goal.ty - e.y) < 260) || (u.fight && hyp(u.x - e.x, u.y - e.y) < 200))).length + this.orders.filter((o) => o.goal.tx !== undefined && hyp(o.goal.tx - e.x, o.goal.ty - e.y) < 260 && this.unit(o.u)?.side === side).length; if (near >= max) return;
-    const strong = i || (from && from.type === 'convoy'), p = this.pick(side, e.x, e.y, strong ? ['qrf', 'asalto', 'mot'] : ['mot', 'inf', 'sec', 'qrf']); if (!p || (from && p.u === from)) { if (this.t - (key.sr ?? -9999) > 600) this.event('sinrefuerzos', e.x, e.y, `${from ? from.name : i.name} pide apoyo y no hay nadie libre`, { side }); key.sr = this.t; return; }
+    const strong = i || (from && from.type === 'convoy'), p = this.pick(side, e.x, e.y, strong ? ['qrf', 'mec', 'asalto', 'mot'] : ['mot', 'inf', 'sec', 'qrf']); if (!p || (from && p.u === from)) { if (this.t - (key.sr ?? -9999) > 600) this.event('sinrefuerzos', e.x, e.y, `${from ? from.name : i.name} pide apoyo y no hay nadie libre`, { side }); key.sr = this.t; return; }
     key.help = p.u.id; const g = { k: strong ? 'help' : 'invest', x: i ? i.gate[0][0] : e.x, y: i ? i.gate[0][1] : e.y, inst: i ? i.id : 0, tx: e.x, ty: e.y }; if (i && i.gate[1] && hyp(i.gate[1][0] - p.u.x, i.gate[1][1] - p.u.y) < hyp(i.gate[0][0] - p.u.x, i.gate[0][1] - p.u.y)) { g.x = i.gate[1][0]; g.y = i.gate[1][1]; } this.order(p.u, g);
     this.event('refuerzo', e.x, e.y, `${p.u.name} acude en apoyo de ${i ? i.name : from.name} (${Math.round(p.e / 60 * 10) / 10} min)`, { side, u: [p.u.id], i: i ? i.id : 0 });
     // y se corta la carretera por donde puede escapar quien ataca
@@ -188,8 +192,8 @@ export class War {
     // quien no da novedades: a los dos minutos y medio se le da por perdido y se manda a mirar
     for (const u of U) if (u.dead && !u.seen && this.t - u.rep.t > 150) { u.seen = 1; if (u.type === 'gar') { const i = this.inst(u.home); if (i && i.side !== side) continue; } const p = this.pick(side, u.rep.x, u.rep.y, ['mot', 'inf', 'sec', 'recon']); this.event('perdida', u.rep.x, u.rep.y, `Se pierde el contacto con ${u.name}`, { side, u: [u.id] }); if (p) this.order(p.u, { k: 'invest', x: u.rep.x, y: u.rep.y, tx: u.rep.x, ty: u.rep.y }); }
     for (const u of U) { if (u.dead || u.st !== 'home' || u.wait > 0 || u.fight || u.exp > this.t || u.type === 'gar') continue; if (this.able(u).length < Math.max(2, u.n0 * 0.45) || u.ammo < 0.3) { u.wait = 120; continue; }
-      if (u.type === 'convoy') { const d = this.inst(u.home), L = I.filter((i) => i !== d && !i.gone && i.gar && i.kind !== 'obs').map((i) => { const c = INST[i.kind].cap; return [i.res.ammo / Math.max(1, c.ammo) + i.res.fuel / Math.max(1, c.fuel) + i.res.med / Math.max(1, c.med) - INST[i.kind].val * 0.06 + (this.t - (i.supT ?? -9999) < (this.camp ? 3600 : 600) ? 5 : 0), i]; }).sort((a, b) => a[0] - b[0]); let sent = false; for (const [q, i] of L.slice(0, 4)) { if (q > (this.camp ? 2.3 : 2.6)) break; const g = { k: 'supply', x: i.gate[0][0], y: i.gate[0][1], inst: i.id }, P = this.path(u, g.x, g.y); if (!P || this.cut(side, P, i)) continue; if (this.load(u, d) && this.go(u, g)) { i.supT = this.t; sent = true; if (!this.camp || !side) this.event('convoy', u.x, u.y, `${u.name} sale hacia ${i.name}`, { side, u: [u.id], i: i.id }); break; } } if (!sent) u.wait = 90 * (this.pace || 1); continue; }
-      if (u.type === 'inf' || u.type === 'mot') { if (!this.patrol(u, R.int(1, 3))) u.wait = 60; continue; }
+      if (u.type === 'convoy') { const d = this.inst(u.home), L = I.filter((i) => i !== d && !i.gone && i.gar && !['obs', 'nest', 'pit'].includes(i.kind)).map((i) => { const c = INST[i.kind].cap; return [i.res.ammo / Math.max(1, c.ammo) + i.res.fuel / Math.max(1, c.fuel) + i.res.med / Math.max(1, c.med) - INST[i.kind].val * 0.06 + (this.t - (i.supT ?? -9999) < (this.camp ? 3600 : 600) ? 5 : 0), i]; }).sort((a, b) => a[0] - b[0]); let sent = false; for (const [q, i] of L.slice(0, 4)) { if (q > (this.camp ? 2.3 : 2.6)) break; const g = { k: 'supply', x: i.gate[0][0], y: i.gate[0][1], inst: i.id }, P = this.path(u, g.x, g.y); if (!P || this.cut(side, P, i)) continue; if (this.load(u, d) && this.go(u, g)) { i.supT = this.t; sent = true; if (!this.camp || !side) this.event('convoy', u.x, u.y, `${u.name} sale hacia ${i.name}`, { side, u: [u.id], i: i.id }); break; } } if (!sent) u.wait = 90 * (this.pace || 1); continue; }
+      if (u.type === 'inf' || u.type === 'mot' || u.type === 'mec') { if (!this.patrol(u, R.int(1, 3))) u.wait = 60; continue; }
       if (u.type === 'recon') { const E = this.insts.filter((i) => i.side !== side && !i.gone).map((i) => [hyp(i.x - u.x, i.y - u.y) + R.range(0, 400) + (this.intel[side].get('i' + i.id)?.st === 'vis' ? 600 : 0), i]).sort((a, b) => a[0] - b[0]); const i = E[0] && E[0][1]; if (i) { const a = Math.atan2(u.y - i.y, u.x - i.x), r = 60 + (i.r[2] - i.r[0]) / 2; if (!this.go(u, { k: 'recon', x: clamp(i.x + Math.cos(a) * r, 10, this.T.size - 10), y: clamp(i.y + Math.sin(a) * r, 10, this.T.size - 10), inst: i.id })) u.wait = 90; } else u.wait = 300; continue; }
       u.wait = 30; }
     // recuperar lo perdido, si hay con qué
@@ -210,7 +214,7 @@ export class War {
   gap(a, b) { const i = a.type === 'gar' && this.inst(a.home), j = b.type === 'gar' && this.inst(b.home), d = (r, x, y) => hyp(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3])); return i && j ? 1e9 : i ? d(i.r, b.x, b.y) : j ? d(j.r, a.x, a.y) : hyp(a.x - b.x, a.y - b.y); }
   clash(dt) {
     const A = this.units.filter((u) => !u.dead && u.side === 0 && !this.live.has(u.id)), B = this.units.filter((u) => !u.dead && u.side === 1 && !this.live.has(u.id)), F = new Map(); for (const u of [...A, ...B]) u.was = u.fight, u.fight = 0;
-    for (const a of A) for (const b of B) { const d = this.gap(a, b), R0 = a.type === 'gar' || b.type === 'gar' ? 95 : Math.max(this.range(a), this.range(b)), rc = (a.type === 'recon' && !a.was) || (b.type === 'recon' && !b.was); if (d > (a.broke || b.broke ? 95 : R0) || (!this.able(a).length && !this.able(b).length)) continue; const o = a.x > b.x ? 1 : 0; // vista: cuanto más cerca y más grande, antes
+    for (const a of A) for (const b of B) { const d = this.gap(a, b), R0 = a.type === 'gar' || b.type === 'gar' ? 95 : Math.max(this.range(a), this.range(b)), rc = (a.type === 'recon' && !a.was) || (b.type === 'recon' && !b.was); if (d > (a.broke || b.broke ? 95 : R0) || !this.able(a).length || !this.able(b).length) continue; /* con todos heridos ya no combate: antes gastaba al otro la munición sin fin */ const o = a.x > b.x ? 1 : 0; // vista: cuanto más cerca y más grande, antes
       const pa = (a.was || b.was ? 1 : dt * 0.05 * (1.2 - d / R0) * (rc ? 0.25 : 1)); if (!this.R.chance(Math.min(1, pa))) continue; this.spot(a, this.asContact(b)); this.spot(b, this.asContact(a)); if (rc && d > 60) continue; if (!a.was && !b.was) this.event('combate', (a.x + b.x) / 2, (a.y + b.y) / 2, `Combate entre ${a.name} y ${b.name}`, { u: [a.id, b.id] }); a.fight = b.fight = 1; F.set(a, (F.get(a) || []).concat(b)); F.set(b, (F.get(b) || []).concat(a)); }
     const hits = []; for (const [u, L] of F) { const p = this.power(u) / L.length; for (const o of L) hits.push([o, p, u]); u.ammo = Math.max(0, u.ammo - dt / 420); }
     for (const [o, p, by] of hits) { const cov = o.type === 'gar' ? 2.4 * (1 + 0.22 * (this.inst(o.home)?.fort || 0)) : o.st === 'halt' ? 1.4 : 1; let q = p * 0.0045 * dt / cov; while (q > 0) { if (this.R.chance(Math.min(1, q))) this.wound(o, by); q -= 1; } }
@@ -237,6 +241,6 @@ export class War {
   }
   // en campaña, además, el estado de cada zona y por dónde se abastecen las posiciones propias (se recalcula cada pocos segundos)
   situation() { if (!this.camp) return {}; const n = this.insts.reduce((s, i) => s + i.side * 7 + (i.gone ? 3 : 0) + i.dmg, 0); if (!this._sit || Math.abs(this.t - this._sit.t) > 8 || this._sit.n !== n) this._sit = { t: this.t, n, z: Camp.zones(this), ln: Camp.supplyLines(this) }; return { z: this._sit.z, ln: this._sit.ln }; }
-  save() { const { v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp, mines, mood } = this; return JSON.parse(JSON.stringify({ v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp, mines, mood, rng: this.R.s, intel: this.intel.map((m) => [...m.values()]) })); }
-  static load(T, d) { const w = new War(T, d); for (const k of ['v', 't', 'nid', 'units', 'insts', 'vehs', 'mail', 'orders', 'log', 'hq', 'acc', 'cmdT', 'camp', 'mines', 'mood']) if (d[k] !== undefined) w[k] = JSON.parse(JSON.stringify(d[k])); for (const u of w.units) if (u.side === 0) u.name = renamedUnit(u.name); w.R.s = d.rng; w.intel = d.intel.map((L) => new Map(L.map((e) => [e.k, e]))); if (!w.mines) layMines(w); return w; }
+  save() { const { v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp, mines, mood, wk } = this; return JSON.parse(JSON.stringify({ v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp, mines, mood, wk, rng: this.R.s, intel: this.intel.map((m) => [...m.values()]) })); }
+  static load(T, d) { const w = new War(T, d); for (const k of ['v', 't', 'nid', 'units', 'insts', 'vehs', 'mail', 'orders', 'log', 'hq', 'acc', 'cmdT', 'camp', 'mines', 'mood', 'wk']) if (d[k] !== undefined) w[k] = JSON.parse(JSON.stringify(d[k])); for (const u of w.units) if (u.side === 0) u.name = renamedUnit(u.name); w.R.s = d.rng; w.intel = d.intel.map((L) => new Map(L.map((e) => [e.k, e]))); if (!w.mines) layMines(w); fortify(w); return w; }
 }

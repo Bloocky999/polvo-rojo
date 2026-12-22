@@ -108,6 +108,36 @@ function sandbags(x, o, rng) {
   for (let r = 0; r < rows; r++) for (let k = -1; k * bw < w / 2 + bw; k++) { const cx = -w / 2 + k * bw + (r % 2) * bw * 0.5 + bw / 2, cy = -d / 2 + bh * (r + 0.5); if (cx < -w / 2 - 0.1 || cx > w / 2 + 0.1) continue;
     const col = mixc('#a8946e', '#7d7a58', rng.next() * 0.6); x.save(); x.translate(cx, cy); x.rotate(rng.range(-0.06, 0.06)); box(x, 0, 0, bw * 0.98, bh * 0.95, 0.09, col, { edge: 0.05, ao: 0.3 }); x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 0.01; x.beginPath(); x.moveTo(bw * 0.38, -bh * 0.4); x.lineTo(bw * 0.38, bh * 0.4); x.stroke(); grit(x, bw, bh, rng, 60, 0.25, '0,0,0', 0.015); x.restore(); }
 }
+// parapeto de tierra: el talud se deshace hacia los lados y arriba queda la tierra removida, más clara
+function berm(x, o, rng) {
+  const { w, d } = o, W = w / 2, D = d / 2, edge = (kx, ky, j) => { x.beginPath(); const n = 34; for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = Math.pow(Math.pow(Math.abs(c), 5) + Math.pow(Math.abs(s), 5), -0.2), r = 1 + (rng.next() - 0.5) * j; x.lineTo(c * q * kx * r, s * q * ky * r); } x.closePath(); };
+  x.save(); x.filter = 'blur(6px)'; edge(W + 0.2, D + 0.24, 0.09); x.fillStyle = 'rgba(112,88,54,.72)'; x.fill(); x.filter = 'none'; edge(W + 0.08, D + 0.08, 0.1); x.fillStyle = '#94784c'; x.fill(); x.clip(); x.fillStyle = lg(x, 0, -D - 0.1, 0, D + 0.1, [[0, 'rgba(255,236,190,.26)'], [0.36, 'rgba(255,236,190,.12)'], [0.6, 'rgba(0,0,0,0)'], [1, 'rgba(40,26,10,.42)']]); x.fillRect(-W - 0.3, -D - 0.3, w + 0.6, d + 0.6); x.restore();
+  edge(W * 0.99, D * 0.6, 0.16); x.fillStyle = '#b1945f'; x.fill(); x.save(); x.clip(); blotch(x, w, d, rng, 12, '214,186,130', 0.35, 0.36); blotch(x, w, d, rng, 9, '92,70,40', 0.3, 0.3); x.restore();
+  for (let k = 0; k < 46; k++) { const cx = rng.range(-W, W), cy = rng.range(-D, D) * 1.12, r = rng.range(0.015, 0.075), L = rng.next(); x.fillStyle = 'rgba(38,26,12,.45)'; x.beginPath(); x.ellipse(cx + r * 0.4, cy + r * 0.5, r, r * 0.8, L * 3, 0, 6.3); x.fill(); x.fillStyle = mixc('#8a6f45', '#c6a871', L); x.beginPath(); x.ellipse(cx, cy, r, r * 0.8, L * 3, 0, 6.3); x.fill(); } grit(x, w + 0.2, d + 0.2, rng, 420, 0.4, '60,42,20', 0.018); grit(x, w + 0.1, d, rng, 220, 0.35, '232,208,158', 0.014);
+}
+// fondo de una zanja: tierra oscura pisada, tablas y las sombras de las paredes
+function trenchFloor(x, o, rng) {
+  const { w, d } = o; x.save(); x.filter = 'blur(3px)'; x.fillStyle = 'rgba(64,46,26,.92)'; x.fillRect(-w / 2 - 0.05, -d / 2, w + 0.1, d); x.restore(); blotch(x, w, d, rng, 9, '30,20,10', 0.35, 0.4); blotch(x, w, d, rng, 6, '124,98,60', 0.25, 0.3);
+  for (let k = 0; k * 0.27 < w - 0.1; k++) { if (rng.chance(0.1)) continue; const X = -w / 2 + 0.14 + k * 0.27, c = mixc('#7d6645', '#a08660', rng.next()); x.save(); x.translate(X, rng.range(-0.03, 0.03)); x.rotate(rng.range(-0.05, 0.05)); x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(-0.09, -d * 0.31, 0.2, d * 0.64); x.fillStyle = c; x.fillRect(-0.095, -d * 0.32, 0.185, d * 0.63); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(-0.03, -d * 0.32, 0.012, d * 0.63); x.restore(); }
+  x.fillStyle = lg(x, 0, -d / 2, 0, d / 2, [[0, 'rgba(14,9,4,.62)'], [0.2, 'rgba(14,9,4,.18)'], [0.5, 'rgba(14,9,4,0)'], [0.82, 'rgba(14,9,4,.12)'], [1, 'rgba(14,9,4,.4)']]); x.fillRect(-w / 2, -d / 2, w, d); grit(x, w, d, rng, 260, 0.35, '176,146,98', 0.016);
+}
+// erizo checo: tres vigas en doble T cruzadas y soldadas, con óxido
+function hedgehog(x, rng) {
+  const beam = (a, L, h) => { x.save(); x.rotate(a); x.fillStyle = 'rgba(10,6,2,.4)'; x.fillRect(-L / 2 + 0.05, -0.05 + h, L, 0.17); x.fillStyle = '#5b3f2b'; x.fillRect(-L / 2, -0.085, L, 0.17); x.fillStyle = '#7d563a'; x.fillRect(-L / 2, -0.085, L, 0.045); x.fillStyle = '#3c2a1d'; x.fillRect(-L / 2, -0.02, L, 0.04); x.fillStyle = '#8d6443'; x.fillRect(-L / 2, 0.045, L, 0.03); for (const e of [-1, 1]) { x.fillStyle = '#2a1d13'; x.fillRect(e * L / 2 - (e > 0 ? 0.05 : 0), -0.085, 0.05, 0.17); } x.restore(); };
+  const a = rng.next() * 1.0; beam(a, 1.6, 0.08); beam(a + 1.05, 1.55, 0.11); beam(a + 2.1, 1.35, 0.15); box(x, 0, 0, 0.3, 0.3, 0.03, '#6b4a32', { edge: 0.04 }); for (const [p, q] of [[-0.09, -0.09], [0.09, -0.09], [-0.09, 0.09], [0.09, 0.09]]) { x.fillStyle = '#2c1f15'; x.beginPath(); x.arc(p, q, 0.022, 0, 6.3); x.fill(); } grit(x, 1.4, 1.4, rng, 120, 0.3, '150,90,50', 0.014);
+}
+// concertina: espiral de alambre con cuchillas, entre dos piquetes
+function concertina(x, o, rng) {
+  const { w, d } = o, n = Math.round(w / 0.17); for (const off of [0.05, 0]) { x.strokeStyle = off ? 'rgba(10,8,4,.42)' : '#9a978c'; x.lineWidth = off ? 0.026 : 0.017; for (let k = 0; k <= n; k++) { const X = -w / 2 + k * w / n + rng.range(-0.02, 0.02); x.beginPath(); x.ellipse(X + off, off * 1.4, 0.2, d * 0.44, rng.range(-0.12, 0.12), 0, 6.3); x.stroke(); } }
+  x.fillStyle = '#cfccbf'; for (let k = 0; k < 90; k++) { const X = rng.range(-w / 2, w / 2), a = rng.next() * 6.3; x.save(); x.translate(X + Math.cos(a) * 0.2, Math.sin(a) * d * 0.44); x.rotate(a); x.fillRect(-0.03, -0.006, 0.06, 0.012); x.restore(); } x.strokeStyle = 'rgba(190,186,170,.8)'; x.lineWidth = 0.012; x.beginPath(); x.moveTo(-w / 2, 0.02); x.lineTo(w / 2, -0.02); x.stroke(); for (const e of [-1, 1]) { x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.arc(e * w * 0.48 + 0.02, 0.03, 0.05, 0, 6.3); x.fill(); x.fillStyle = '#5b4a35'; x.beginPath(); x.arc(e * w * 0.48, 0, 0.042, 0, 6.3); x.fill(); }
+}
+// red mimética sobre postes: la malla deja ver lo que hay debajo
+function netPoles(x, w, d) { for (const a of [-1, 1]) for (const b of [-1, 1]) { x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.arc(a * w * 0.42 + 0.03, b * d * 0.4 + 0.04, 0.06, 0, 6.3); x.fill(); x.fillStyle = '#6a5236'; x.beginPath(); x.arc(a * w * 0.42, b * d * 0.4, 0.05, 0, 6.3); x.fill(); } }
+function camoNet(x, w, d, rng) {
+  const P = [[-w / 2, -d * 0.36], [-w * 0.3, -d * 0.47], [0, -d * 0.42], [w * 0.32, -d * 0.49], [w / 2, -d * 0.33], [w * 0.46, 0], [w / 2, d * 0.37], [w * 0.28, d * 0.46], [0, d * 0.43], [-w * 0.31, d * 0.49], [-w / 2, d * 0.35], [-w * 0.45, 0]]; x.save(); x.beginPath(); P.forEach((p, k) => { const q = P[(k + 1) % P.length]; if (!k) x.moveTo(...p); x.quadraticCurveTo((p[0] + q[0]) / 2 * 0.95, (p[1] + q[1]) / 2 * 0.95, ...q); }); x.closePath(); x.clip(); x.fillStyle = 'rgba(96,82,48,.22)'; x.fillRect(-w / 2, -d / 2, w, d);
+  x.strokeStyle = 'rgba(58,50,30,.55)'; x.lineWidth = 0.014; for (let k = -w; k < w; k += 0.16) { x.beginPath(); x.moveTo(k, -d / 2); x.lineTo(k + d, d / 2); x.stroke(); x.beginPath(); x.moveTo(k + d, -d / 2); x.lineTo(k, d / 2); x.stroke(); }
+  for (let k = 0; k < 760; k++) { const cx = rng.range(-w / 2, w / 2), cy = rng.range(-d / 2, d / 2), L = rng.range(0.1, 0.26); x.save(); x.translate(cx, cy); x.rotate(rng.next() * 6.3); x.fillStyle = rng.pick(['rgba(150,128,80,.72)', 'rgba(122,106,64,.72)', 'rgba(176,152,100,.68)', 'rgba(88,82,50,.72)', 'rgba(108,88,54,.7)']); x.beginPath(); x.moveTo(-L / 2, 0); x.quadraticCurveTo(0, -L * 0.3, L / 2, 0); x.quadraticCurveTo(0, L * 0.14, -L / 2, 0); x.fill(); x.restore(); } for (const a of [-1, 1]) for (const b of [-1, 1]) { const X = a * w * 0.42, Y = b * d * 0.4; x.fillStyle = rg(x, X, Y, 0, 0.7, [[0, 'rgba(255,244,210,.22)'], [1, 'rgba(255,244,210,0)']]); x.fillRect(X - 0.7, Y - 0.7, 1.4, 1.4); } x.fillStyle = lg(x, 0, -d / 2, 0, d / 2, [[0, 'rgba(255,240,200,.12)'], [0.5, 'rgba(0,0,0,.02)'], [1, 'rgba(0,0,0,.24)']]); x.fillRect(-w / 2, -d / 2, w, d); x.restore();
+}
 function hesco(x, o, rng) {
   const { w, d } = o; x.fillStyle = '#b8a27c'; x.fillRect(-w / 2, -d / 2, w, d);
   blotch(x, w, d, rng, 14, '150,125,90', 0.45, 0.25); blotch(x, w, d, rng, 8, '220,200,160', 0.3, 0.25); grit(x, w, d, rng, 600, 0.4, '60,50,35', 0.02);
@@ -333,6 +363,11 @@ export function paintProp(inst) {
     case 'container': L((x) => container(x, o, rng)); break;
     case 'jersey': L((x) => jersey(x, o, rng)); break;
     case 'twall': L((x) => twall(x, o, rng)); break;
+    case 'berm': L((x) => berm(x, o, rng), w, dd, 0.34); break;
+    case 'trench': L((x) => trenchFloor(x, o, rng), w, dd, 0.2); break;
+    case 'hedgehog': L((x) => hedgehog(x, rng), 1.7, 1.7, 0.1); break;
+    case 'wire': L((x) => concertina(x, o, rng), w, dd, 0.12); break;
+    case 'camo_net': L((x) => netPoles(x, w, dd), w, dd, 0.1); H((x) => camoNet(x, w, dd, rng), w, dd, 0.15); break;
     case 'sandbags': L((x) => sandbags(x, o, rng)); break;
     case 'hesco': L((x) => hesco(x, o, rng), w, dd, 0.03); break;
     case 'barrel': L((x) => barrel(x, o, rng)); break;

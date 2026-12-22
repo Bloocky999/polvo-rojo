@@ -49,3 +49,27 @@ Se crea cuando alguien se acerca a 16 m, con un contenido propio de ese vehícul
 Se abre por detrás, parado y sin enemigos a bordo; a bordo llegan quienes van detrás. Si el vehículo arde, se pierde.
 Un compañero con un cargador o menos se sirve solo si hay un vehículo propio con lo suyo a menos de 26 m (`trunkThink`).
 La carga de las cajas abiertas se ve; en los modelos cerrados, solo con el portón levantado.
+
+## Atropellos
+
+El daño lo hace la velocidad con la que **viene el vehículo** hacia la persona (`Vehicles.people`). Correr contra uno parado solo te frena. Por
+debajo de unos 9 km/h empuja; a 20 tira al suelo; a 30 rompe piernas; a 45 deja malherido; a 60 mata casi siempre. Quien está en el suelo
+puede acabar bajo una rueda o una cadena (`crush`), y entonces cuenta el peso.
+
+## BMP-1
+
+Datos en `sim/vehicleDefs.js` (`bmp1`), torre en `sim/turret.js`, dibujo en `render/bmpArt.js`, conducta en combate en `war/mech.js`.
+
+- **Coraza** (mm e inclinación): frontal 19/57°, glacis 7/80°, costados 16-18, puertas 16, torre 23/19/13. Un fusil no pasa; una .50 pasa el
+  costado de cerca y no el frente; un AT4 o un RPG-7 pasan por cualquier lado.
+- **Tripulación**: conductor, jefe y tirador, más ocho fusileros con su tronera. Con la escotilla cerrada se ve por periscopios
+  (`crewSees`): un sector, peor, y nada pegado al casco. Con la escotilla abierta se ve todo y se asoma medio cuerpo, que se puede herir. La
+  IA abre en calma y cierra en cuanto hay tiros. Si cae el conductor o el tirador, a los cinco segundos otro ocupa su sitio.
+- **Armas**: cañón 2A28 de 73 mm (PG-15V de carga hueca con cargador automático, 7,2 s; OG-15V de fragmentación a mano, 9,5 s) y PKT coaxial.
+  Elevación de −4° a +33°, giro a 20°/s. El misil Malyutka está dibujado en su raíl, **pero no se dispara**: su alcance mínimo real, unos 500 m,
+  es mayor que cualquier distancia de combate del juego.
+- **Averías**: cañón, coaxial, visor, motor de giro (queda la manivela), cargador (queda cargar a mano, 14 s), óptica del jefe, cadenas,
+  transmisión, radiador, batería, depósito central y dos depósitos en las puertas. Un extintor automático de un solo uso. Si un chorro
+  toca la munición, a veces revienta y la torre salta.
+- **Humo**: gasóleo en el escape, siete segundos de cortina, con el motor en marcha.
+- **Teclas**: V cambia de arma, J de proyectil, C abre o cierra tu escotilla, G echa humo (conductor).

@@ -196,7 +196,8 @@ export class AudioEngine {
     // respiración y latido del operador
     const P = st.player;
     if (P) {
-      this.breathT -= dt; if (P.breath > 0.32 && this.breathT <= 0) { this.play(this.breathIn ? 'breath_in' : 'breath_out', L.x, L.y, { gain: clamp(P.breath, 0, 1) * 0.32, wet: 0.05, noDelay: true }); this.breathIn = !this.breathIn; this.breathT = (this.breathIn ? 1.0 : 0.75) * (1.6 - P.breath * 0.8); }
+      // solo con esfuerzo de verdad, y bajita: de unas 24 respiraciones por minuto a unas 44 sin aliento. Con menos esfuerzo entra por la nariz y no se oye
+      this.breathT -= dt; const q = clamp((P.breath - 0.42) / 0.6, 0, 1); if (q > 0 && this.breathT <= 0) { const inn = this.breathIn, cyc = 60 / (24 + 20 * q); this.play(inn ? 'breath_in' : 'breath_out', L.x, L.y, { gain: (inn ? 0.05 : 0.075) * (0.35 + 0.65 * q) * rnd(0.85, 1.1), wet: 0.02, noDelay: true, rate: rnd(0.95, 1.05) * (0.94 + 0.14 * q) }); this.breathIn = !inn; this.breathT = cyc * (inn ? 0.44 : 0.56) * rnd(0.93, 1.09); } else if (!q) this.breathIn = true;
       this.heartT -= dt; if (P.heart > 0 && this.heartT <= 0) { this.play('heartbeat', L.x, L.y, { gain: P.heart * 0.5, wet: 0, noDelay: true }); this.heartT = 1.05 - P.heart * 0.45; }
     }
     // ambiente lejano y vida

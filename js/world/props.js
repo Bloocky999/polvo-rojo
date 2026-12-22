@@ -19,6 +19,12 @@ export const CAT = {
   container: { w: 6.06, d: 2.44, h: 2.6, mat: SM.SHEET },
   jersey: { w: 3.0, d: 0.62, h: 0.82, mat: SM.STONE },
   twall: { w: 1.5, d: 0.62, h: 3.6, mat: SM.STONE },
+  // obras de tierra y obstáculos de las posiciones enemigas
+  berm: { w: 2.6, d: 1.05, h: 1.12, mat: SM.HESCO },
+  trench: { w: 2.8, d: 1.5, h: 0, mat: 0 },
+  hedgehog: { w: 1.0, d: 1.0, h: 1.0, mat: SM.STEEL, circle: 1 },
+  wire: { w: 3.0, d: 0.8, h: 0.72, mat: SM.FENCE, hp: 90 },
+  camo_net: { w: 6.4, d: 5.4, h: 0, mat: SM.AWNING, over: [2.5, 2.56, SM.FENCE, 0.9] },
   sandbags: { w: 1.25, d: 0.6, h: 1.05, mat: SM.SANDBAG },
   hesco: { w: 1.05, d: 1.05, h: 2.2, mat: SM.HESCO },
   barrel: { w: 0.6, d: 0.6, h: 0.9, mat: SM.STEEL, circle: 1 },

@@ -73,7 +73,7 @@ export default async function () {
     R.si(s2 > antes, 'sincronización · el invitado detecta la diferencia y pide el estado entero', `${s2 - antes} vez`); for (const c of Object.keys(mA)) R.igual(mB[c], mA[c], `sincronización · recupera: ${{ vidrio: 'cristales', celdas: 'celdas del mundo (paso, vista)', puertas: 'puertas y cerraduras', rotos: 'objetos rotos', muertos: 'bajas', cajas: 'botín' }[c]}`);
     await espera(B, 3); R.igual(await G(B, () => window.__game.net.syncs), s2, 'sincronización · después no vuelve a pedirlo');
     // versiones distintas
-    const rech = await G(B, async () => { const L = await import('./js/net/lobby.js'), T = await import('./js/net/transport.js'); const out = []; const lob = Object.create(L.Lobby.prototype); lob.players = []; lob.hostMsg({ send: (m) => out.push(m) }, { t: 'hello', p: 'uc-v1' }); return [T.PROTO, out[0]]; }); R.igual(rech, ['uc-v5', { t: 'reject', why: 'Tenéis versiones distintas del juego.' }], 'red · a una versión anterior se le explica que no es compatible');
+    const rech = await G(B, async () => { const L = await import('./js/net/lobby.js'), T = await import('./js/net/transport.js'); const out = []; const lob = Object.create(L.Lobby.prototype); lob.players = []; lob.hostMsg({ send: (m) => out.push(m) }, { t: 'hello', p: 'uc-v1' }); return [T.PROTO, out[0]]; }); R.igual(rech, ['uc-v6', { t: 'reject', why: 'Tenéis versiones distintas del juego.' }], 'red · a una versión anterior se le explica que no es compatible');
     R.igual([...A.errores, ...B.errores], [], 'sin errores en la consola');
   } finally { await cerrar(); srv.cerrar(); }
   return R.fin();

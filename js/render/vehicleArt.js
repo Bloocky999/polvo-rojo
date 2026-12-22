@@ -1,6 +1,7 @@
 // Pintura de los vehículos, por capas: ruedas, carrocería con su interior a la vista, techo aparte (se aclara cuando vas
 // dentro), costado para cuando está volcado y armas. Todo a escala, a partir de las medidas de sim/vehicleDefs.js.
 import { TPPM, tone, box, rr, lg, rg, mk, blotch, clipBox, grit, glassPane } from './paint.js';
+import { bmp, rearDoor } from './bmpArt.js';
 import { RNG } from '../core/util.js';
 const PX = window.PIXI, TAU = Math.PI * 2;
 const line = (x, L, w, c) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); L.forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p))); x.stroke(); };
@@ -83,9 +84,9 @@ function lorry(D, col) {
   const T = mk(1.6, W, 0.08), y = T.x; y.translate(-1.5, 0); box(y, 1.42, 0, 1.18, W - 0.1, 0.09, tone(col, 1.06), { edge: 0.06, ao: 0.25 }); y.fillStyle = sh(y); y.fillRect(0.85, -W / 2 + 0.06, 1.16, W - 0.12); glassPane(y, [[2.2, -1.0], [2.02, -0.96], [2.02, -0.03], [2.2, -0.03]], false, rng); glassPane(y, [[2.2, 1.0], [2.02, 0.96], [2.02, 0.03], [2.2, 0.03]], false, rng); for (const X of [1.05, 1.42, 1.78]) line(y, [[X, -0.92], [X, 0.92]], 0.03, 'rgba(0,0,0,0.15)'); y.fillStyle = 'rgba(15,22,26,0.85)'; for (const s of [-1, 1]) { rr(y, 1.55, s * (W / 2 - 0.06), 0.8, 0.05, 0.02); y.fill(); y.fillStyle = '#23211b'; rr(y, 2.16, s * (W / 2 + 0.03), 0.1, 0.12, 0.02); y.fill(); y.fillStyle = 'rgba(15,22,26,0.85)'; } blotch(y, 1.6, 2, rng, 6, '182,154,110', 0.3, 0.5);
   return { base: B.c, roof: T.c, rx: 1.5 };
 }
-export function doorTex(D, d, col) { const A = D.body.armor, w = d.len, t = d.soft ? 0.05 : A ? 0.15 : 0.09, { c, x } = mk(w, t, 0.04); box(x, 0, 0, w, t, 0.02, d.soft ? '#8b7a55' : col, { edge: 0.02 }); if (!d.soft) { x.fillStyle = 'rgba(20,30,34,0.85)'; rr(x, 0.04, 0, w * 0.62, t * 0.4, 0.01); x.fill(); } if (A) for (let k = -w / 2 + 0.08; k < w / 2; k += 0.14) bolt(x, k, t * 0.32); x.fillStyle = '#1d1c18'; rr(x, w / 2 - 0.12, -t * 0.36, 0.1, 0.03, 0.01); x.fill(); return c; }
-export const artOf = (D, col) => { const A = D.id === 'technical' ? pickup(D, col) : D.id === 'truck' ? lorry(D, col) : humvee(D, col); arches(A.base.getContext('2d'), D); return A; };
-export const PAINT = { truck: ['#5f6446', '#6e6748', '#566052'], technical: ['#b8b2a2', '#8c8468', '#a9a08c', '#6f7a72'] };
+export function doorTex(D, d, col) { if (D.body.ifv) return rearDoor(d.len, col); const A = D.body.armor, w = d.len, t = d.soft ? 0.05 : A ? 0.15 : 0.09, { c, x } = mk(w, t, 0.04); box(x, 0, 0, w, t, 0.02, d.soft ? '#8b7a55' : col, { edge: 0.02 }); if (!d.soft) { x.fillStyle = 'rgba(20,30,34,0.85)'; rr(x, 0.04, 0, w * 0.62, t * 0.4, 0.01); x.fill(); } if (A) for (let k = -w / 2 + 0.08; k < w / 2; k += 0.14) bolt(x, k, t * 0.32); x.fillStyle = '#1d1c18'; rr(x, w / 2 - 0.12, -t * 0.36, 0.1, 0.03, 0.01); x.fill(); return c; }
+export const artOf = (D, col) => { if (D.body.ifv) return bmp(D, col); const A = D.id === 'technical' ? pickup(D, col) : D.id === 'truck' ? lorry(D, col) : humvee(D, col); arches(A.base.getContext('2d'), D); return A; };
+export const PAINT = { bmp1: ['#b89f6e', '#b19a69', '#bfa87a'], truck: ['#5f6446', '#6e6748', '#566052'], technical: ['#b8b2a2', '#8c8468', '#a9a08c', '#6f7a72'] };
 // ---------------- armas (unidades: centímetros, cañón hacia +x)
 export function drawM2(g) {
   g.clear(); g.lineStyle(2.4, 0x1c1b18).moveTo(-26, -5).lineTo(-33, -9).moveTo(-26, 5).lineTo(-33, 9).lineStyle(0); g.beginFill(0x101010).drawCircle(-33, -9, 2.2).drawCircle(-33, 9, 2.2).endFill();

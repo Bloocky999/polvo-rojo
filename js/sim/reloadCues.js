@@ -7,7 +7,7 @@ const belt = (s) => { const L = [[0.085, s + '_open', 1], [0.2, s + '_drag', 0.7
 const one = (L) => ({ tac: L, empty: L });
 export const CUES = {
   m4: box('m4'), m4gl: box('m4'), g19: box('g19'), mk14: rock('mk14'), akm: rock('akm'), ak74: rock('ak74'), rpk: rock('rpk'), svd: rock('svd'),
-  m249: belt('m249'), pkm: belt('pkm'), pkm_t: belt('pkm'), m2: belt('m2'), dshk: belt('dshk'),
+  m249: belt('m249'), pkm: belt('pkm'), pkm_t: belt('pkm'), pkt: belt('pkm'), grom: one([]), m2: belt('m2'), dshk: belt('dshk'),
   m203: one([[0.05, 'm203_open', 1], [0.3, 'pouch', 0.5], [0.44, 'draw', 0.6], [0.6, 'm203_in', 1], [0.8, 'm203_shut', 1]]),
   rpg7: one([[0.08, 'cloth', 0.8], [0.34, 'rpg_grab', 1], [0.55, 'rpg_slide', 1], [0.67, 'rpg_seat', 1], [0.88, 'rpg_cock', 1]]),
   at4: one([[0.08, 'cloth', 0.9], [0.3, 'at4_sling', 1], [0.55, 'at4_pin', 1], [0.72, 'at4_sight', 0.9], [0.9, 'at4_cock', 1]]),
@@ -19,4 +19,4 @@ export const cuesOf = (gun) => { const C = CUES[gun.id] || CUES.akm; return gun.
 // lo que toca sonar al pasar de la fracción a a la b de la recarga
 export function playCues(A, gun, a, b, x, y) { if (!A) return; for (const [t, k, g] of cuesOf(gun)) if (t > a && t <= b) A.foley('rl_' + k, x, y, g * (SOFT[k] || 1)); }
 // tirar del cerrojo fuera de una recarga (encasquillamiento, comprobar): atrás y adelante
-export const boltKeys = (gun) => { const s = { m4gl: 'm4', pkm_t: 'pkm', rpg7: 'rpk' }[gun.id] || gun.id, has = CUES[gun.id] && JSON.stringify(CUES[gun.id]).includes(s + '_back'); return [`rl_${has ? s : 'm4'}_back`, `rl_${s === 'g19' ? 'g19' : s === 'm1014' ? 'm1014' : has ? s : 'm4'}_go`]; };
+export const boltKeys = (gun) => { const s = { m4gl: 'm4', pkm_t: 'pkm', pkt: 'pkm', grom: 'dshk', rpg7: 'rpk' }[gun.id] || gun.id, has = CUES[gun.id] && JSON.stringify(CUES[gun.id]).includes(s + '_back'); return [`rl_${has ? s : 'm4'}_back`, `rl_${s === 'g19' ? 'g19' : s === 'm1014' ? 'm1014' : has ? s : 'm4'}_go`]; };

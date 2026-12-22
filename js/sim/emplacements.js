@@ -12,8 +12,9 @@ export class Emplacement {
     this.gun = makeGun(o.kind === 'dshk' ? 'dshk' : 'pkm_t'); this.w = this.gun.w;
     this.z = o.kind === 'dshk' ? 1.05 : 0.82; this.len = o.kind === 'dshk' ? 1.25 : 0.95;
     this.seatD = o.kind === 'dshk' ? 0.62 : 0.66;
-    this.recoil = 0;
+    this.recoil = 0; if (o.z) { this.z = o.z; this.up = 1; } // sobre un parapeto: se maneja de pie
   }
+  get low() { return this.kind !== 'dshk' && !this.up; } // el tirador va agachado
   get seat() { return [this.x - Math.cos(this.aim) * this.seatD, this.y - Math.sin(this.aim) * this.seatD]; }
   get seatRest() { return [this.x - Math.cos(this.dir) * this.seatD, this.y - Math.sin(this.dir) * this.seatD]; }
   // límites del sector, en absoluto
@@ -22,7 +23,7 @@ export class Emplacement {
   free() { return !this.user || !this.user.alive; }
   mount(actor) {
     if (!this.free() || actor.mount) return false;
-    this.user = actor; actor.mount = this; actor.vx = actor.vy = 0; actor.sprint = false; actor.crouch = this.kind !== 'dshk';
+    this.user = actor; actor.mount = this; actor.vx = actor.vy = 0; actor.sprint = false; actor.crouch = this.low;
     this.g.audio?.foley(this.kind === 'dshk' ? 'rl_dshk_go' : 'rl_pkm_go', this.x, this.y, 0.9);
     return true;
   }

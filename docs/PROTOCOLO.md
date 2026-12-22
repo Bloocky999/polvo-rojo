@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v5
+# Protocolo de red · uc-v6
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -149,4 +149,11 @@ jugador sobre sí mismo.
 | `role` | invitado → anfitrión, en la sala | además del rol y la munición, `gun` (arma que lleva) y `kit` (inventario propio, o nulo) |
 | `tac` | los dos sentidos, en partida | `mk` (marcadores, 12 como mucho) y `rt` (ruta, 60 puntos como mucho). Gana el último que llega |
 
-Son añadidos: una versión que no los conozca los ignora, y el protocolo sigue siendo uc-v5.
+Son añadidos: una versión que no los conozca los ignora.
+
+## Torre y escotillas (uc-v6)
+
+La lista de armas ha crecido (`grom`, `pkt`), y con ella los índices de las instantáneas: por eso cambia la versión. `veh` lleva además `hc`
+(escotillas), `sk` (segundos de humo que quedan), `xt` (extintor) y `bx` (torre arrancada); en `g`, la torre manda ocho números
+(`Turret.pack`). Peticiones nuevas de `vreq`: `esc` (escotilla), `humo` y `am` (munición que cuenta quien dispara). En los personajes,
+la bandera 8192 es «derribado».

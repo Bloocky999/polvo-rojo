@@ -10,7 +10,7 @@ export const CVER = 1;
 const H = 3600, NAMES = POOL;
 const MAXP = { head: 35, thorax: 85, stomach: 70, armL: 60, armR: 60, legL: 65, legR: 65 }, clone = (o) => JSON.parse(JSON.stringify(o));
 // huella del mapa: si una versión nueva del juego lo generara distinto, las posiciones guardadas dejarían de valer
-export const mapSig = (T) => { let h = 2166136261; const s = JSON.stringify([T.size, T.sites.map((q) => [q.id, q.inst || q.kind, q.r.map(Math.round)]), T.posts.map((p) => [p.id, p.kind, Math.round(p.x), Math.round(p.y)])]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+export const mapSig = (T) => { let h = 2166136261; const s = JSON.stringify([T.size, T.sites.map((q) => [q.id, q.inst || q.kind, q.r.map(Math.round)]), T.posts.filter((p) => !p.nu).map((p) => [p.id, p.kind, Math.round(p.x), Math.round(p.y)])]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 export class Campaign {
   constructor(T) { this.T = T; }

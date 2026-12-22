@@ -18,6 +18,7 @@ import { clamp, angDiff, srnd as rnd, S as RG, dist } from '../core/util.js';
 import { lowAmmo, canSupply, supply, suits } from './items.js';
 import { restless } from './gestures.js';
 import { ROCK } from './explosives.js';
+import { crewSees, exposed } from './turret.js';
 import { near, nearSeg } from './spatial.js';
 import { ClearOp } from './clear.js';
 import { cellThink, retreat } from './cell.js';
@@ -160,7 +161,7 @@ export class AI {
   perceive(dt) {
     const a = this.a, g = this.g, W = g.world;
     this.visible = false; let best = null, bestD = 1e9, glimpse = null, maxDet = 0;
-    const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, night = g.night;
+    const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, night = g.night, cab = !!(a.veh && a.veh.def.body.ifv && !a.trans);
     for (const T of this.enemies()) {
       if (!T.alive || T.captive || (this.friendly && T.downed && g.time - T.lastShot > 3)) continue; // caído en este mismo paso, o un rehén
       let det = this.dets.get(T) || 0;
@@ -171,7 +172,8 @@ export class AI {
         const off = Math.abs(angDiff(Math.atan2(T.y - a.y, T.x - a.x), a.aim));
         // campo visual: centro nítido, periferia que solo capta movimiento, nada a la espalda
         const moving = T.speed > 0.5, fov = d < 1.8 ? 1 : off < 0.6 ? 1 : off < 1.15 ? 0.45 : off < 1.75 ? (moving ? 0.15 : 0.03) : 0;
-        if (fov > 0) {
+        const fv = cab ? crewSees(a, T.x, T.y, d, T.height) : fov; // tras el blindaje, lo que dejen ver escotillas y periscopios
+        if (fv > 0 && (cab || fov > 0)) {
           // quien se asoma solo enseña la cabeza y un hombro por el lado: se mira a su posición asomada
           const head = W.los(a.x, a.y, ez, T.lx, T.ly, T.height - 0.12), torso = Math.abs(T.lean || 0) > 0.4 ? false : W.los(a.x, a.y, ez, T.x, T.y, T.torsoZ);
           if (head || torso) {
@@ -180,7 +182,7 @@ export class AI {
             const motion = T.speed > 3 ? 1.8 : moving ? 1 : 0.5 + 0.5 * clamp((13 - d) / 8, 0, 1), stance = T.downed ? 0.4 : T.crouch ? 0.6 : 1;
             const fire = g.time - T.lastShot < 1.0 ? 4 : 1, conceal = W.solidAt(W.idx(T.x, T.y), 0.6) === 13 ? 0.45 : 1;
             // ritmo base: ~0,4 s a 10 m, ~1,2 s a 30 m, ~4 s a 60 m, ~10 s a 100 m (de pie, andando, a plena luz, mirando)
-            const rate = (3.3 / (1 + (d / 18) ** 2)) * fov * expo * lit * motion * stance * conceal * att * fire;
+            const rate = (3.3 / (1 + (d / (cab ? 26 : 18)) ** 2)) * fv * expo * lit * motion * stance * conceal * att * fire;
             det = Math.min(1.35, det + rate * dt);
             // el equipo prioriza el objetivo marcado por el jugador (cuenta como si estuviera más cerca)
             const dm = this.friendly && g.mark && g.mark.actor === T ? d * 0.25 : d;
@@ -553,7 +555,7 @@ export class AI {
     // postura
     a.low = !!CALM[st] && !a.mount;
     a.blind = this.blindT > 0 && this.coverLow && !a.mount && st === 'combat';
-    if (a.mount) a.crouch = a.mount.kind !== 'dshk';
+    if (a.mount) a.crouch = a.mount.low;
     else if (a.busy || (this.brg && this.brg.in)) a.crouch = true;
     else if (st === 'combat' && !this.path) { a.crouch = this.coverLow ? !(this.burst > 0 || this.peek > 0) || a.blind || a.supp > 0.6 : a.supp > 0.5 || this.sp.crouch === 1 || this.cRole === 'dm'; }
     else if (st === 'wounded') a.crouch = true;
@@ -574,7 +576,7 @@ export class AI {
     return false;
   }
   fireLogic(dt, tx, ty, vis) {
-    const a = this.a, gun = a.gun, g = this.g, mounted = !!a.mount, heavy = this.mg || mounted || this.cRole === 'base' || this.heavyW, sq = this.squad;
+    const a = this.a; if (a.mount && a.mount.list && !a.mount.main.chamber && a.mount.sel === 0) a.mount.select(1); const gun = a.gun, g = this.g, mounted = !!a.mount, heavy = this.mg || mounted || this.cRole === 'base' || this.heavyW, sq = this.squad;
     if (gun.reload >= 0 || a.busy) return;
     if (gun.mag === 0 && gun.chamber === 0) { if (a.startReload()) this.say('reload', 0.6); return; }
     const d = dist(a.x, a.y, tx, ty), since = g.time - this.lastSeen;
@@ -596,7 +598,7 @@ export class AI {
     }
     const blind = a.blind;
     // contra un blindado, las balas de fusil no sirven: ni se delatan ni gastan munición, salvo que alguien asome
-    if (vis && TG && TG.veh && TG.veh.def.body.armor && !mounted && !TG.veh.def.seats[TG.seat].open) return;
+    if (vis && TG && TG.veh && TG.veh.def.body.armor && !(mounted && a.mount.kind !== 'pkm') && !exposed(TG)) return;
     // supresión: sin verle, se machaca donde estaba. Quien fija, un buen rato y con ráfagas largas; los demás, solo para tapar a los que se
     // mueven. Basta con ver el sitio, aunque él esté detrás de algo: las balas le pasan rozando. Se guarda siempre munición para después
     let area = false; if (!vis && !blind) {
@@ -610,6 +612,7 @@ export class AI {
     const tAng = Math.atan2(ty - a.y, tx - a.x); if (Math.abs(angDiff(tAng, a.aim)) > (mounted ? 0.06 : blind ? 0.4 : 0.12)) return;
     if (this.allyInLine(tx, ty)) return;
     const semi = gun.w.modes[0] === 'SEMI' && gun.w.modes.length === 1;
+    if (mounted && a.mount.pick && a.mount.pick(this, dt, tx, ty, vis)) return;
     if (this.burst <= 0) {
       if (this.burstCD > 0) return;
       // muy suprimido: casi siempre se queda agachado en vez de asomarse a disparar
@@ -840,7 +843,7 @@ export class FriendlyAI extends AI {
     if (a.tubes > 0 && !a.veh && this.atThink(t)) return;
     if (g.night && !a.nvg && a.goggles && !a.act && t > 1.5 + this.idx * 0.8) a.toggleNvg(true);
     // un herido grave del equipo pasa por delante del combate si nadie apunta al médico
-    if (!(this.role === 'medic' && this.medTarget && !this.visible && a.supp < 0.4) && this.tactics(t)) { if (this.roe === 'free' && this.know && this.lob(t)) return; if (this.roe === 'hold' && this.status === 'En contacto') this.status = 'Alto el fuego'; if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout('¡Contacto!', 'contact'); } return; }
+    if (!(this.role === 'medic' && this.medTarget && !this.visible && a.supp < 0.4) && this.tactics(t)) { if (this.roe === 'free' && this.know && this.lob(t)) return; if (this.roe === 'hold' && this.status === 'En contacto') this.status = 'Alto el fuego'; if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout(this.tgt && this.tgt.veh && this.tgt.veh.def.body.ifv ? '¡Blindado enemigo, un BMP!' : '¡Contacto!', 'contact'); } return; }
     // compañero caído dentro de un vehículo parado: lo saca quien esté más cerca, y luego el médico lo atiende
     if (!this.visible && !a.veh && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.pullThink(t)) return;
     if (this.role === 'medic' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.medicThink(t)) return;
@@ -894,7 +897,7 @@ export class FriendlyAI extends AI {
         else { this.state = engaged ? 'combat' : 'reposition'; this.status = engaged ? 'En contacto' : 'Limpiando ' + (O.i + 1) + '/' + O.pts.length; if (!this.path || this.repathT <= t) { this.goto(px, py, 60000); this.repathT = t + 1.5; } } }
     }
     if (this.roe === 'hold' && this.status === 'En contacto') this.status = 'Alto el fuego';
-    if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout('¡Contacto!', 'contact'); }
+    if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout(this.tgt && this.tgt.veh && this.tgt.veh.def.body.ifv ? '¡Blindado enemigo, un BMP!' : '¡Contacto!', 'contact'); }
   }
   // ¿merece una granada? Solo un enemigo visto de verdad y en pleno combate, que lleve un rato en el mismo sitio donde las balas no
   // le llegan (o varios juntos), y sin nadie propio ni rehenes cerca. Devuelve cuántos hay ahí, o 0
@@ -935,7 +938,7 @@ export class FriendlyAI extends AI {
       const own = CAR.has(O.type); if (v.dead || v.over || v.fire > 0.2 || (O.type === 'follow' && !con) || O.type === 'clear' || O.type === 'mortar' || O.type === 'out' || O.type === 'route' || (O.type === 'move' && (!chofer || O.def)) || (own && O.v !== v.id && V.get(O.v))) { this.status = 'Bajando'; if (a.seat === 0) v.pilot = null; if (v.speed < 1.2 || v.fire > 0.2) V.leave(a); return true; }
       if (own && this.crew(v, O, t)) return true;
       if (a.seat === 0) { if (own) { if (this.order === O) this.wheel(v, O, t); } else if (O.type === 'move') { if (!O.drv) { O.drv = 1; if (!V.driveTo(v, O.x, O.y)) this.callout('No veo camino hasta ahí.'); } this.status = v.pilot ? 'Conduciendo' : 'Al volante'; } else { if (O.type !== 'hold' || v.pilot) v.pilot = null; this.status = 'Al volante'; } } else { this.status = this.visible && this.tgt ? 'En contacto' : v.def.seats[a.seat].name; if (O.type === 'move' && O.drv === undefined && !v.driver && v.def.seats[a.seat].to.includes(0) && V.empty(v, 0)) V.shift(a, 0); }
-      if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout('¡Contacto!', 'contact'); } return true;
+      if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout(this.tgt && this.tgt.veh && this.tgt.veh.def.body.ifv ? '¡Blindado enemigo, un BMP!' : '¡Contacto!', 'contact'); } return true;
     }
     if (O.type === 'out') { this.order = { type: 'hold', far: 1, x: a.x, y: a.y, dir: a.aim }; this.pick = null; return false; }
     const own = CAR.has(O.type), v = own ? V.get(O.v) : P.veh; if (own && (!v || v.dead || v.over || v.fire > 0.2 || v.away)) { this.order = { type: 'hold', far: 1, x: a.x, y: a.y, dir: a.aim }; this.pick = null; if (O.t0 !== undefined) this.callout('Hemos perdido el vehículo.'); return false; }
