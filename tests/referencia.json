@@ -1,105 +1,105 @@
 {
- "mapas": {
-  "77": {
-   "celdas": "6abe0d07368d6eb0",
-   "nav": "41fc5b3d6ccdb3b5",
-   "tex": "9aa8e484672c483c",
-   "contenido": "8d3d5b0655ddc2bc",
-   "props": 938,
-   "puertas": 242,
-   "enemigos": 44
+  "mapas": {
+    "77": {
+      "celdas": "85aee97efdfc5180",
+      "nav": "3d956057b237f596",
+      "tex": "0af769327ff9b9cf",
+      "contenido": "a8cb594e677c32b6",
+      "props": 938,
+      "puertas": 242,
+      "enemigos": 44
+    },
+    "4242": {
+      "celdas": "cdda6ae6b5f7fca5",
+      "nav": "006a81f75831c79c",
+      "tex": "5d0f782203b73888",
+      "contenido": "3ac441d58ec7ea8a",
+      "props": 1047,
+      "puertas": 286,
+      "enemigos": 48
+    },
+    "5150": {
+      "celdas": "7421d9ef652849b0",
+      "nav": "010660321609a944",
+      "tex": "c8ed284b33636d2a",
+      "contenido": "4085b56895218cfb",
+      "props": 1000,
+      "puertas": 253,
+      "enemigos": 47
+    },
+    "31337": {
+      "celdas": "8d7515960d5dfccf",
+      "nav": "dce487ac08a2c91e",
+      "tex": "d95048ae1500074d",
+      "contenido": "6efe4a9ed33157ba",
+      "props": 1061,
+      "puertas": 297,
+      "enemigos": 48
+    },
+    "1234567": {
+      "celdas": "bd8f2f9267343df2",
+      "nav": "1df2c49d9d5dcd82",
+      "tex": "434a011d4c7241f3",
+      "contenido": "438abf9236e36aff",
+      "props": 1104,
+      "puertas": 312,
+      "enemigos": 44
+    },
+    "bravo": {
+      "celdas": "4587079aed8f7a45",
+      "nav": "610df08bccc82a08",
+      "tex": "e817c1a376a130d3",
+      "contenido": "6e36ee7183849979",
+      "props": 827,
+      "puertas": 84,
+      "enemigos": 56
+    }
   },
-  "4242": {
-   "celdas": "1502f3d03717ef6e",
-   "nav": "7033e09859ee7090",
-   "tex": "de15e4abc6a4f6a7",
-   "contenido": "3ac441d58ec7ea8a",
-   "props": 1047,
-   "puertas": 286,
-   "enemigos": 48
+  "vision": {
+    "n": 6000,
+    "libres": 866,
+    "hash": "ad9b2ac3dc1f9756"
   },
-  "5150": {
-   "celdas": "fa4c879ab43321ff",
-   "nav": "b767cec360885756",
-   "tex": "33042ea10c85280a",
-   "contenido": "4085b56895218cfb",
-   "props": 1000,
-   "puertas": 253,
-   "enemigos": 47
+  "transmision": {
+    "hash": "93e3375a643bb88a"
   },
-  "31337": {
-   "celdas": "a9955e37d3ca08df",
-   "nav": "8119a120e128559a",
-   "tex": "a2d1ca2ce54991eb",
-   "contenido": "6efe4a9ed33157ba",
-   "props": 1061,
-   "puertas": 297,
-   "enemigos": 48
+  "penetracion": {
+    "m4/m855": {
+      "hash": "76dd13e37dc761f3",
+      "alcance": -174.4
+    },
+    "m4/m995": {
+      "hash": "a79b14d800bf6a62",
+      "alcance": 40.4
+    },
+    "akm/ps": {
+      "hash": "6dab3d159566da6d",
+      "alcance": -146.6
+    },
+    "pkm/lps": {
+      "hash": "de867b62d9b2d75a",
+      "alcance": 81.7
+    },
+    "g19/fmj9": {
+      "hash": "a88cb7b85f7d7058",
+      "alcance": -335.2
+    },
+    "mk14/m993": {
+      "hash": "3ef1038a14cddcb6",
+      "alcance": 453
+    },
+    "m1014/slug": {
+      "hash": "78ca40b86b934e4a",
+      "alcance": 77.3
+    },
+    "dshk/null": {
+      "hash": "e5e7862bcdd6b21f",
+      "alcance": 5881.5
+    }
   },
-  "1234567": {
-   "celdas": "14c7b23b06e7276c",
-   "nav": "8a4eae5a164d07b5",
-   "tex": "6a2be934f3556545",
-   "contenido": "438abf9236e36aff",
-   "props": 1104,
-   "puertas": 312,
-   "enemigos": 44
-  },
-  "bravo": {
-   "celdas": "cf23c7e22c34626d",
-   "nav": "bb42b81b1c3d1d6f",
-   "tex": "c2d6e13a750875c1",
-   "contenido": "6e36ee7183849979",
-   "props": 827,
-   "puertas": 84,
-   "enemigos": 56
+  "campo": {
+    "100,64": "7342e4b14f823c8e",
+    "20,20": "029bdf3af7f60f37",
+    "180,46": "e7407eca7cdcf9ef"
   }
- },
- "vision": {
-  "n": 6000,
-  "libres": 865,
-  "hash": "121dff8e49989f2c"
- },
- "transmision": {
-  "hash": "93e3375a643bb88a"
- },
- "penetracion": {
-  "m4/m855": {
-   "hash": "76dd13e37dc761f3",
-   "alcance": -174.4
-  },
-  "m4/m995": {
-   "hash": "a79b14d800bf6a62",
-   "alcance": 40.4
-  },
-  "akm/ps": {
-   "hash": "6dab3d159566da6d",
-   "alcance": -146.6
-  },
-  "pkm/lps": {
-   "hash": "de867b62d9b2d75a",
-   "alcance": 81.7
-  },
-  "g19/fmj9": {
-   "hash": "a88cb7b85f7d7058",
-   "alcance": -335.2
-  },
-  "mk14/m993": {
-   "hash": "3ef1038a14cddcb6",
-   "alcance": 453
-  },
-  "m1014/slug": {
-   "hash": "78ca40b86b934e4a",
-   "alcance": 77.3
-  },
-  "dshk/null": {
-   "hash": "e5e7862bcdd6b21f",
-   "alcance": 5881.5
-  }
- },
- "campo": {
-  "100,64": "7342e4b14f823c8e",
-  "20,20": "029bdf3af7f60f37",
-  "180,46": "e7407eca7cdcf9ef"
- }
 }
