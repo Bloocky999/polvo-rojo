@@ -6,6 +6,7 @@ import { F_PROP } from './grid.js';
 // w = largo (eje local x), d = fondo (eje local y), h = altura en metros.
 // layer: 'low' (bajo techos/personajes) o 'high' (copas, toldos, cosas en azotea).
 // over: estructura elevada con hueco debajo (toldos, copas) [zLo, zHi, material, radio/escala]
+// mound: montón (escombros, arena, piedras): la altura cae hacia los bordes, hasta esa fracción de la huella; así la sombra es la del dibujo
 // hp: destructible (impactos que aguanta). circle: huella circular de radio w/2.
 export const CAT = {
   car_sedan: { w: 4.5, d: 1.8, h: 1.45, mat: SM.VEHICLE, engine: 1.0 },
@@ -42,8 +43,8 @@ export const CAT = {
   chair_p: { w: 0.5, d: 0.5, h: 0.8, mat: SM.PLASTIC, hp: 2 },
   table_p: { w: 0.9, d: 0.9, h: 0.72, mat: SM.PLASTIC, circle: 1, hp: 3 },
   bench: { w: 1.8, d: 0.45, h: 0.45, mat: SM.STONE },
-  trash: { w: 1.4, d: 1.0, h: 0.22, mat: SM.CARDBOARD },
-  rubble: { w: 2.4, d: 1.8, h: 0.7, mat: SM.STONE },
+  trash: { w: 1.4, d: 1.0, h: 0.22, mat: SM.CARDBOARD, mound: 0.95 },
+  rubble: { w: 2.4, d: 1.8, h: 0.7, mat: SM.STONE, mound: 0.82 },
   bed: { w: 2.0, d: 1.0, h: 0.55, mat: SM.FABRIC },
   mattress: { w: 1.9, d: 0.9, h: 0.18, mat: SM.FABRIC },
   rug: { w: 3.0, d: 2.0, h: 0, mat: 0 },
@@ -73,8 +74,8 @@ export const CAT = {
   pump: { w: 0.9, d: 0.52, h: 1.9, mat: SM.STEEL },
   scaffold: { w: 6.0, d: 1.0, h: 0.15, mat: SM.STEEL, over: [2.0, 2.12, SM.WOOD, 1] },
   bags: { w: 1.2, d: 0.8, h: 0.55, mat: SM.SANDBAG },
-  sandpile: { w: 3.0, d: 2.4, h: 1.0, mat: SM.STONE },
-  gravel: { w: 2.6, d: 2.2, h: 0.8, mat: SM.STONE },
+  sandpile: { w: 3.0, d: 2.4, h: 1.0, mat: SM.STONE, mound: 1 },
+  gravel: { w: 2.6, d: 2.2, h: 0.8, mat: SM.STONE, mound: 1 },
   wheelbarrow: { w: 1.4, d: 0.62, h: 0.6, mat: SM.STEEL },
   mixer: { w: 1.8, d: 1.2, h: 1.4, mat: SM.STEEL },
   planks: { w: 3.0, d: 0.9, h: 0.35, mat: SM.WOOD },
@@ -92,7 +93,7 @@ export const CAT = {
   genset: { w: 3.0, d: 1.5, h: 1.7, mat: SM.STEEL, hp: 900, demo: 1, emitter: 'generator' },
   fuel_tank: { w: 6.2, d: 6.2, h: 5.6, mat: SM.STEEL, circle: 1 },
   haybale: { w: 1.2, d: 0.9, h: 0.9, mat: SM.FABRIC },
-  rocks: { w: 1.6, d: 1.2, h: 0.6, mat: SM.STONE },
+  rocks: { w: 1.6, d: 1.2, h: 0.6, mat: SM.STONE, mound: 0.95 },
 };
 
 // Escribe un objeto en el mundo físico y devuelve las celdas que ocupa (para destruirlo después)
@@ -107,6 +108,8 @@ export function placeProp(world, inst) {
       world.obb(ex, ey, d.engine, dd * 0.9, inst.rot, (i) => { world._prop(i, h, SM.ENGINE); rec(i); });
     }
     if (d.circle) world.circle(inst.x, inst.y, w / 2, (i) => { world._prop(i, h, d.mat); rec(i); });
+    else if (d.mound) { const c = Math.cos(inst.rot || 0), sn = Math.sin(inst.rot || 0);
+      world.obb(inst.x, inst.y, w, dd, inst.rot, (i, x, y) => { const px = (x + 0.5) / 8 - inst.x, py = (y + 0.5) / 8 - inst.y, q = Math.hypot((px * c + py * sn) / (w / 2), (-px * sn + py * c) / (dd / 2)) / d.mound, z = h * (1 - q * q) * (d.mound === 1 ? 1 : 0.86 + 0.07 * ((x * 7 + y * 13) % 5)); if (z > 0.06) { world._prop(i, z, d.mat); rec(i); } }); }
     else world.obb(inst.x, inst.y, w, dd, inst.rot, (i) => { world._prop(i, h, d.mat); rec(i); });
   }
   if (d.over) {

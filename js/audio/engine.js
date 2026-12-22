@@ -129,7 +129,7 @@ export class AudioEngine {
   foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.32, wet: 0.25 }); }
   oneShot(key, x, y, gn = 1) { this.foley(key, x, y, gn); }
   // k: calibre. Los grandes suenan graves; el cartucho de escopeta, a plástico
-  casing(x, y, gm, final, k) { if (!this.ready) return; const big = k === '50' || k === '108', hull = k === '12' || k === '40'; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft || hull ? 'casing_soft' : 'casing_hard', x, y, { rate: (big ? 0.6 : hull ? 0.7 : k === '9' ? 1.2 : k === '54' || k === '51' ? 0.9 : 1) * rnd(0.94, 1.06), gain: (big ? 1.5 : 1) * (soft ? 0.09 : 0.15) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
+  casing(x, y, gm, final, k) { if (!this.ready) return; const big = k === '50' || k === '108', hull = k === '12' || k === '40'; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft || hull ? 'casing_soft' : 'casing_hard', x, y, { rate: (big ? 0.6 : hull ? 0.7 : k === '9' ? 1.2 : k === '54' || k === '51' ? 0.9 : 1) * rnd(0.94, 1.06), gain: (big ? 0.55 : 1) * (soft ? 0.05 : 0.085) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
   voice(kind, x, y, id) { if (!this.ready) return; const v = this.buf.get('voice_' + kind); if (!v) return; this.play('voice_' + kind, x, y, { buf: v[(id * 3 + R.int(0, 2)) % v.length], rate: 0.88 + (id % 6) * 0.045, gain: kind === 'pain' ? 0.9 : 1.15, wet: 0.4 }); }
   // habla sintética. Las frases se generan en un hilo aparte (speechWorker) y se guardan: la primera vez una
   // frase sale con unos milisegundos de retraso en lugar de congelar el juego. Si el navegador no admite
