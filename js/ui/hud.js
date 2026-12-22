@@ -109,7 +109,7 @@ export class HUD {
       if (pc.actN && a.alive && !alert) { const q = ['mantén O', pc.actN.l]; pr = a.veh ? [q, ...pr.slice(0, 2)] : [q]; }
       const key = alert + JSON.stringify(pr); if (key !== this.prKey) { this.prKey = key; $('prompt').className = 'hud' + (alert ? ' alert' : ''); $('prompt').innerHTML = pr.map(([k2, t2]) => `<span>${k2 ? `<kbd>${k2}</kbd>` : ''}${t2}</span>`).join(''); }
       // las órdenes del equipo se enseñan al principio y cuando se usan; luego se apartan
-      this.ordT = (this.ordT ?? 25) - 0.08; $('orders').classList.toggle('fade', !ui.orders || this.ordT <= 0 || g.mapOpen); this.field.watch();
+      this.ordT = (this.ordT ?? 14) - 0.08; $('orders').classList.toggle('fade', !ui.orders || this.ordT <= 0 || !!g.mapOpen); this.field.watch();
       if (g.showFps) { $('fps').hidden = false; $('fps').textContent = (1000 / g.renderer.frameMs).toFixed(0) + ' FPS, ' + Math.round(g.renderer.iw) + '×' + Math.round(g.renderer.ih); } else $('fps').hidden = true;
     }
     if ((this.carT = (this.carT || 0) - dt) <= 0) { this.carT = 0.07; this.car.update(a); } if (ui.comp) this.drawCompass(a); this.drawOverlay(inp);

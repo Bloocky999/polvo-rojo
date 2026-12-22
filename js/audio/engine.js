@@ -22,6 +22,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
 const STEP_DB = { sand: -11.7, dirt: -12.8, gravel: -16.9, asphalt: -18.3, concrete: -19.8, tile: -15.6, wood: -11.2, glass: -17.4 };
 const STEP_REL = { sand: -7, dirt: -5, gravel: -1, asphalt: -1, concrete: 0, tile: 1, wood: 1, glass: 2 };
 const STEP_GAIN = Object.fromEntries(Object.keys(STEP_DB).map((k) => [k, Math.pow(10, (-18 - STEP_DB[k] + STEP_REL[k]) / 20)]));
+const LOUD = { g19: 0.5, m4: 0.9, ak74: 0.95, akm: 1.1, pkm: 1.3, m1014: 1.15, dshk: 1.9 }; // cuánto se oye de lejos cada calibre
 export class AudioEngine {
   constructor(game) { this.g = game; this.ready = false; this.vol = { master: 0.85, sfx: 1, amb: 0.8 }; this.active = 0; this.last = {}; this.lis = null; this.env = new Map(); this.emit = []; this.timers = { birds: 4, crick: 2, battle: 8, boom: 45, heli: 80, dog: 20 }; this.breathT = 0; this.heartT = 0; this.breathIn = true; }
   async init(onProgress) {
@@ -94,9 +95,11 @@ export class AudioEngine {
   // ------------------------------------------------ eventos del juego
   gunshot(w, x, y, z, isPlayer) {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
-    const near = clamp(1 - (d - 35) / 75, 0, 1), far = clamp((d - 12) / 55, 0, 1);
+    // tres versiones del mismo tiro, encadenadas por distancia: cerca, a media distancia y lejos. Lo potente se oye más lejos
+    const near = clamp(1 - (d - 30) / 70, 0, 1), far = clamp((d - 170) / 170, 0, 1), mid = clamp((d - 14) / 55, 0, 1) * (1 - far), K = LOUD[w] ?? 1, air = 20000 / (1 + d / 42);
     if (near > 0.01) this.play('gun_' + w, x, y, { pr: P, gain: (isPlayer ? 0.85 : 1.5) * near, wet: isPlayer ? 0.7 : 0.6 });
-    if (far > 0.01) this.play('gund_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, 5000) }), gain: 3.2 * far, wet: 0.3 });
+    if (mid > 0.01) this.play('gunm_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: 3 * mid * K * (1 + d / 260), wet: 0.3 });
+    if (far > 0.01) this.play('gund_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: 3.4 * far * K * (1 + d / 200), wet: 0.2 });
     if (isPlayer) { const e = this.envAt(x, y); if (e[0][0] === 'small' && e[0][1] > 0.6) this.ring(0.06); }
   }
   crack(x, y, miss, sup, sx, sy) {
@@ -131,7 +134,8 @@ export class AudioEngine {
   }
   foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.32, wet: 0.25 }); }
   oneShot(key, x, y, gn = 1) { this.foley(key, x, y, gn); }
-  casing(x, y, gm, final) { if (!this.ready) return; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft ? 'casing_soft' : 'casing_hard', x, y, { gain: (soft ? 0.09 : 0.15) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
+  // k: calibre. Los grandes suenan graves; el cartucho de escopeta, a plástico
+  casing(x, y, gm, final, k) { if (!this.ready) return; const big = k === '50' || k === '108', hull = k === '12' || k === '40'; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft || hull ? 'casing_soft' : 'casing_hard', x, y, { rate: (big ? 0.6 : hull ? 0.7 : k === '9' ? 1.2 : k === '54' || k === '51' ? 0.9 : 1) * rnd(0.94, 1.06), gain: (big ? 1.5 : 1) * (soft ? 0.09 : 0.15) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
   voice(kind, x, y, id) { if (!this.ready) return; const v = this.buf.get('voice_' + kind); if (!v) return; this.play('voice_' + kind, x, y, { buf: v[(id * 3 + R.int(0, 2)) % v.length], rate: 0.88 + (id % 6) * 0.045, gain: kind === 'pain' ? 0.9 : 1.15, wet: 0.4 }); }
   // habla sintética. Las frases se generan en un hilo aparte (speechWorker) y se guardan: la primera vez una
   // frase sale con unos milisegundos de retraso en lugar de congelar el juego. Si el navegador no admite

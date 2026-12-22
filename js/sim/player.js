@@ -42,7 +42,7 @@ export class PlayerCtl {
         a.ads = inp.mouseR; a.sprint = false; a.move(dt, 0, 0);
         const want = Math.atan2(inp.wy - M.y, inp.wx - M.x); M.traverse(want, dt);
         this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 13); this.recoil += this.recoilV * dt;
-        a.aim = M.aim + this.recoil; this.breath = lerp(this.breath, a.health.painEff * 0.5, dt * 2);
+        a.aim = M.aim + this.recoil; this.rest1(dt);
         this.spread = (a.ads ? w2.ads : w2.hip) + gun2.bloom + a.supp * 0.006 + (a.health.armFactor() - 1) * 0.006;
         if (inp.mouseL && a.canFire()) {
           const dist2 = Math.hypot(inp.wx - M.x, inp.wy - M.y), tgtA = this.targetUnder(inp.wx, inp.wy);
@@ -164,7 +164,9 @@ export class PlayerCtl {
     for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0);
     this.decayThreats(dt);
   }
-  quiet(dt) { for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); }
+  // en un asiento o tras un arma fija se descansa: vuelve el aliento
+  rest1(dt) { this.a.sprint = false; this.stamina = Math.min(1, this.stamina + dt * 0.14); this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + this.a.health.painEff * 0.5, dt * 2); }
+  quiet(dt) { this.rest1(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); }
   // quién te está disparando: cada bala que te roza o te alcanza marca al tirador (aunque esté bajo techo) unos segundos
   threat(o, hit, d = 0) {
     const g = this.g, a = this.a; if (!o || o.team === a.team || o === a) return;

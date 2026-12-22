@@ -1,5 +1,6 @@
 // Efectos: partículas iluminadas (humo, polvo, astillas, sangre, casquillos), emisivas
 // (fogonazos, chispas, llamas), luces dinámicas efímeras y calcos permanentes en el suelo.
+import { Casings } from './casings.js';
 import { RNG, rnd, clamp, lerp, TAU } from '../core/util.js';
 import { SMP } from '../world/materials.js';
 const PX = window.PIXI;
@@ -18,8 +19,6 @@ export class FX {
       chip: canvasTex(16, 16, (x) => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(2, 5); x.lineTo(9, 1); x.lineTo(15, 7); x.lineTo(11, 15); x.lineTo(3, 12); x.closePath(); x.fill(); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(8, 8, 7, 7); }),
       shard: canvasTex(16, 16, (x) => { x.fillStyle = 'rgba(220,240,245,0.85)'; x.beginPath(); x.moveTo(1, 14); x.lineTo(8, 1); x.lineTo(15, 12); x.closePath(); x.fill(); x.strokeStyle = 'rgba(255,255,255,0.9)'; x.stroke(); }),
       drop: radial([[0, 'rgba(255,255,255,1)'], [0.6, 'rgba(255,255,255,0.9)'], [1, 'rgba(255,255,255,0)']]),
-      casing: canvasTex(24, 8, (x) => { const g = x.createLinearGradient(0, 0, 0, 8); g.addColorStop(0, '#f8dc8a'); g.addColorStop(0.5, '#c8963a'); g.addColorStop(1, '#6a4a18'); x.fillStyle = g; x.fillRect(0, 1, 22, 6); x.fillStyle = '#5a3a10'; x.fillRect(0, 1, 3, 6); }),
-      steelcase: canvasTex(24, 8, (x) => { const g = x.createLinearGradient(0, 0, 0, 8); g.addColorStop(0, '#b8b088'); g.addColorStop(0.5, '#6e6a50'); g.addColorStop(1, '#3a3826'); x.fillStyle = g; x.fillRect(0, 1, 22, 6); }),
       mag: canvasTex(48, 18, (x) => { x.fillStyle = '#1a1b1d'; x.fillRect(0, 2, 46, 14); x.fillStyle = '#2e3033'; x.fillRect(2, 4, 42, 4); }),
       flash: [0, 1, 2].map((s) => canvasTex(128, 64, (x) => { const r = new RNG(s + 9); x.translate(10, 32); for (let k = 0; k < 7; k++) { const a = r.range(-0.55, 0.55), L = r.range(40, 112); const g = x.createLinearGradient(0, 0, Math.cos(a) * L, Math.sin(a) * L); g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(0.35, 'rgba(255,190,90,0.85)'); g.addColorStop(1, 'rgba(255,120,30,0)'); x.strokeStyle = g; x.lineWidth = r.range(5, 12); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a) * L, Math.sin(a) * L); x.stroke(); } const g2 = x.createRadialGradient(8, 0, 0, 8, 0, 26); g2.addColorStop(0, 'rgba(255,255,240,1)'); g2.addColorStop(1, 'rgba(255,200,100,0)'); x.fillStyle = g2; x.fillRect(-20, -32, 80, 64); })),
       flame: canvasTex(64, 96, (x) => { const g = x.createRadialGradient(32, 64, 2, 32, 56, 40); g.addColorStop(0, 'rgba(255,250,210,1)'); g.addColorStop(0.3, 'rgba(255,190,70,0.9)'); g.addColorStop(0.7, 'rgba(230,80,20,0.5)'); g.addColorStop(1, 'rgba(120,20,0,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(32, 4); x.bezierCurveTo(58, 40, 60, 80, 32, 94); x.bezierCurveTo(4, 80, 6, 40, 32, 4); x.fill(); }),
@@ -33,12 +32,13 @@ export class FX {
     this.pool = []; this.live = [];
     this.lights = []; this.decalQ = []; this.dyn = []; this.emitters = []; this.drops = [];
     this.decalStage = new PX.Container();
+    this.cases = new Casings(this, this.R);
   }
   // ---------------------------------------------------------- partículas
   spawn(layer, tex, o) {
     let p = this.pool.pop(); if (!p) { p = { sp: new PX.Sprite() }; p.sp.anchor.set(0.5); }
     p.sp.texture = tex; p.sp.tint = o.tint ?? 0xffffff; p.sp.blendMode = o.add ? PX.BLEND_MODES.ADD : PX.BLEND_MODES.NORMAL; p.sp.visible = true;
-    Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0 });
+    Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, nb: 0, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0 });
     (layer === 'fx' ? this.R.fxPart : layer === 'high' ? this.R.highPart : this.R.lowPart).addChild(p.sp);
     this._apply(p); this.live.push(p); if (this.live.length > 900) this.kill(0); return p;
   }
@@ -60,7 +60,7 @@ export class FX {
       const k = Math.pow(p.drag, dt); p.vx *= k; p.vy *= k;
       p.vx += wind[0] * p.wind * dt; p.vy += wind[1] * p.wind * dt; p.vz += (p.rise - p.grav) * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt;
-      if (p.grav && p.z <= 0) { p.z = 0; if (p.bounce > 0 && Math.abs(p.vz) > 0.6) { p.vz = -p.vz * p.bounce; p.vx *= 0.55; p.vy *= 0.55; p.vr *= 0.6; if (p.land) p.land(p, false); } else { if (p.land) p.land(p, true); this.kill(i); continue; } }
+      if (p.grav && p.z <= 0) { p.z = 0; if (p.bounce > 0 && Math.abs(p.vz) > 0.6 && ++p.nb < 5) { p.vz = -p.vz * p.bounce; p.vx *= 0.55; p.vy *= 0.55; p.vr *= 0.6; if (p.land) p.land(p, false); } else { if (p.land) p.land(p, true); this.kill(i); continue; } }
       this._apply(p);
     }
     for (let i = this.lights.length - 1; i >= 0; i--) { const L = this.lights[i]; L.life -= dt; L.mul = clamp(L.life / L.max, 0, 1); if (L.life <= 0) this.lights.splice(i, 1); }
@@ -87,11 +87,7 @@ export class FX {
     const nt = this.g.night; this.light(x, y, 1.35, (kind === 'g19' ? 5 : 7) * (nt ? 1.4 : 1), [1.0, 0.72, 0.38], (kind === 'g19' ? 1.6 : 2.2) * (nt ? 2.6 : 1), 0.05, 5);
     for (let k = 0; k < 2; k++) this.spawn('low', this.T.puff[k % 3], { x: x + Math.cos(ang) * 0.4, y: y + Math.sin(ang) * 0.4, vx: Math.cos(ang) * rnd(0.6, 2.2) + rnd(-0.3, 0.3), vy: Math.sin(ang) * rnd(0.6, 2.2) + rnd(-0.3, 0.3), s0: 0.25, s1: rnd(0.9, 1.5), a0: 0.22, a1: 0, life: rnd(0.8, 1.6), drag: 0.25, tint: 0xd8d4cc, wind: 1.2, vr: rnd(-1, 1) });
   }
-  casing(x, y, ang, steel, onLand) {
-    const a = ang + Math.PI / 2 + rnd(-0.35, 0.25), sp = rnd(2.2, 3.6);
-    this.spawn('low', steel ? this.T.steelcase : this.T.casing, { x: x + Math.cos(ang) * 0.12, y: y + Math.sin(ang) * 0.12, z: 1.25, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rnd(1.2, 2.4), grav: 9.8, bounce: 0.35, s0: 0.026, s1: 0.026, life: 3, vr: rnd(-30, 30), drag: 0.6,
-      land: (p, final) => { if (onLand) onLand(p.x, p.y, final); if (final) this.decal(steel ? this.T.steelcase : this.T.casing, p.x, p.y, 0.026, p.rot, 0xffffff, 0.95); } });
-  }
+  casing(x, y, ang, gun, onLand) { this.cases.eject(x + Math.cos(ang) * 0.12, y + Math.sin(ang) * 0.12, ang, gun, onLand); }
   magDrop(x, y, ang) { this.spawn('low', this.T.mag, { x, y, z: 1.0, vx: Math.cos(ang) * 0.6 + rnd(-0.3, 0.3), vy: Math.sin(ang) * 0.6 + rnd(-0.3, 0.3), vz: 0.2, grav: 9.8, bounce: 0.2, s0: 0.2, life: 3, vr: rnd(-6, 6), drag: 0.4, land: (p, f) => { if (f) { this.decal(this.T.mag, p.x, p.y, 0.2, p.rot, 0xffffff, 1); this.g.audio?.oneShot('magdrop', p.x, p.y, 0.8); } } }); }
   smokeTrail(x, y) { if (Math.random() > 0.3) return; this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, s0: 0.15, s1: 0.6, a0: 0.12, a1: 0, life: 1.2, drag: 0.3, tint: 0xcfcac2, wind: 1 }); }
   // ---------------------------------------------------------- impactos

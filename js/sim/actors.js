@@ -274,7 +274,7 @@ export class Actor {
     // escopeta de tubo: cartucho a cartucho hasta llenar (disparar interrumpe la carga)
     if (gun.w.tube) { if (gun.mag + gun.chamber >= gun.w.mag + 1) return false; gun.empty = gun.chamber === 0; gun.reload = 0; gun.reloadDur = gun.w.shellT * (gun.empty ? 1.6 : 1); gun._stage = 9; gun.tubeLoad = true; return true; }
     if (gun.mag >= gun.w.mag) return false;
-    gun.empty = gun.chamber === 0; gun.reload = 0; gun.reloadDur = gun.empty ? gun.w.empty : gun.w.tac; gun._stage = 0;
+    gun.empty = gun.chamber === 0; gun.reload = 0; gun.reloadDur = gun.empty ? gun.w.empty : gun.w.tac; gun._stage = 0; if (gun.id === 'm203' && gun.empty) this.g.fx.casing(this.x, this.y, this.aim, 'm203', null); // la vaina de 40 mm sale al abrir
     return true;
   }
   updateGun(dt) {
@@ -314,7 +314,7 @@ export class Actor {
     if (gun.reload >= 0) gun.reload = -1; const fam = gun.id === 'g19' ? 'g19' : gun.id === 'm4' || gun.id === 'm4gl' || gun.id === 'm249' || gun.id === 'mk14' ? 'm4' : gun.w.mounted || gun.id === 'pkm' ? 'pkm' : 'ak';
     this.g.audio?.foley(fam + '_bolt', this.x, this.y, 0.9);
     this.act = { type: 'clear', t: 0, dur: (gun.w.barrel ? 2.4 : 1.5) * (this.isPlayer ? 1 : 1.2), mid: () => this.g.audio?.foley(fam + '_bolt', this.x, this.y, 0.8),
-      done: () => { gun.jam = false; gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; } this.g.fx.casing(this.x, this.y, this.aim, gun.w.steel, null); } };
+      done: () => { gun.jam = false; gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; } this.g.fx.casing(this.x, this.y, this.aim, gun.id, null); } };
     return true;
   }
   // cambio de cañón (ametralladoras de cinta): el de repuesto entra frío
@@ -358,7 +358,7 @@ export class Actor {
     g.fx.muzzle(mx, my, this.aim, mf);
     if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? M.id : -1, st: !!w.steel, snd: w.snd || gun.id });
     if (M) { M.recoil = 1; if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); if (this.isPlayer) g.fx.shake(0.06); } }
-    g.fx.casing(ox, oy, this.aim, w.steel, (x, y, final) => g.audio?.casing(x, y, g.world.groundAt(x, y), final));
+    if (!w.launcher && !w.rocket) g.fx.casing(ox, oy, this.aim, gun.id, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer);
     g.noise(mx, my, w.loud, 'shot', this);
     gun.bloom += w.bloom; gun.recoil = 1; this.lastShot = g.time; this.litT = 0.15;

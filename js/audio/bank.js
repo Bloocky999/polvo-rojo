@@ -42,14 +42,25 @@ function gunClose(sr, r, p) {
   for (const ch of [L, R]) { const e = Float32Array.from(ch.subarray(0, (0.07 * sr) | 0)); filt(e, 'lp', 2800, 0.7, sr); add(ch, e, (0.005 + r.next() * 0.004) * sr, 0.22); add(ch, e, (0.03 + r.next() * 0.03) * sr, 0.1); }
   normPair(L, R, 0.97); fade(L, sr, 0, 0.06); fade(R, sr, 0, 0.06); return [L, R];
 }
-function gunDistant(sr, r, p) {
-  const n = (3.2 * sr) | 0, a = f32(n);
-  const b = pink((0.5 * sr) | 0, r); filt(b, 'bp', p.body[0][0] * 0.9, 0.9, sr); env(b, sr, 0.002, p.tau * 2.4); sat(b, 2); filt(b, 'lp', p.dl, 0.7, sr); add(a, b, 0, 1);
-  add(a, sweep(n, sr, p.th[0] * 0.8, p.th[1] * 0.85, p.thT * 2.2, p.thG * 0.9, 0.002));
-  const rum = brown(n, r); filt(rum, 'lp', 320, 0.7, sr); env(rum, sr, 0.03, 0.85); am(rum, sr, 3.2, 0.5, r, 0.4); add(a, rum, 0, 0.55);
-  const L = Float32Array.from(a), R = Float32Array.from(a);
-  let g = 0.55, t = 0.1;
-  for (let k = 0; k < 6; k++) { t += r.range(0.07, 0.25); const e = Float32Array.from(a.subarray(0, (0.6 * sr) | 0)); filt(e, 'lp', p.dl * 0.8 / (1 + k * 0.4), 0.7, sr); const side = r.next(); add(L, e, t * sr, g * (0.4 + side * 0.6)); add(R, e, (t + r.range(0, 0.012)) * sr, g * (1 - side * 0.6)); g *= 0.68; }
+// Disparos lejanos, por calibre. Con la distancia el aire se come los agudos y la onda se ensancha: queda el golpe de la boca,
+// más grave cuanto mayor es el cartucho, el suelo lo devuelve unos milisegundos después y el terreno lo arrastra en ecos.
+//   f: tono del golpe (Hz) · t: cuánto dura · low: pegada grave · tail: segundos de arrastre · snap: cuánto chasquido conserva
+export const FARP = { g19: { f: 470, t: 0.014, low: 0.15, tail: 0.5, snap: 0.75 }, m4: { f: 345, t: 0.02, low: 0.35, tail: 0.85, snap: 1 }, ak74: { f: 300, t: 0.024, low: 0.45, tail: 0.95, snap: 0.9 }, akm: { f: 225, t: 0.032, low: 0.75, tail: 1.15, snap: 0.65 }, pkm: { f: 180, t: 0.038, low: 1, tail: 1.5, snap: 0.7 }, m1014: { f: 135, t: 0.05, low: 1.2, tail: 1.1, snap: 0.2 }, dshk: { f: 88, t: 0.075, low: 1.9, tail: 2.3, snap: 0.45 } };
+// lejos = false: a unos 100-250 m, todavía seco y reconocible; true: a más de 300, un golpe sordo que rueda
+export function gunDistant(sr, r, c, lejos) {
+  const n = ((lejos ? 1.4 : 1) * sr * (0.9 + c.tail)) | 0, a = f32(n), f = c.f * r.range(0.95, 1.05) * (lejos ? 0.82 : 1), top = f * (lejos ? 3.2 : 8);
+  // golpe de la boca: onda en N ensanchada y un soplo corto a su tono
+  const w = nwave(n, sr, 380 / f * (lejos ? 1.5 : 1), 1, 0.0008); filt(w, 'lp', top, 0.7, sr); add(a, w, 0, 1.1); const m = (0.4 * sr) | 0;
+  const b = pink(m, r); filt(b, 'bp', f, 1.1, sr); env(b, sr, lejos ? 0.004 : 0.0012, c.t * (lejos ? 1.7 : 1.2)); sat(b, 1.8); filt(b, 'lp', top, 0.7, sr); add(a, b, 0, 1.5);
+  if (!lejos && c.snap > 0) { const k = white((0.02 * sr) | 0, r); filt(k, 'bp', 1500 + 1900 * c.snap, 0.8, sr); env(k, sr, 0.0003, 0.0028); add(a, k, 0, 0.42 * c.snap); }
+  add(a, sweep(n, sr, f * 1.05, f * 0.5, c.t * 2.2, c.low * 0.45, 0.002));
+  const g0 = Float32Array.from(a.subarray(0, (0.12 * sr) | 0)); add(a, g0, r.range(0.004, 0.011) * sr, 0.45); // rebote en el suelo
+  // arrastre: aire y terreno, difuso, con la intensidad que va y viene del viento
+  const L = Float32Array.from(a), R = Float32Array.from(a); for (const ch of [L, R]) { const q = pink(n, r); filt(q, 'lp', f * (lejos ? 1.7 : 2.8), 0.6, sr); filt(q, 'hp', f * 0.45, 0.7, sr); env(q, sr, lejos ? 0.05 : 0.018, c.tail * (lejos ? 0.5 : 0.34)); am(q, sr, 4.5, 0.55, r, 0.5); add(ch, q, 0.012 * sr, (lejos ? 1.7 : 0.8) * (0.6 + c.low * 0.35)); }
+  // ecos sueltos en fachadas y taludes: cada vez más tarde, más graves y de otro lado
+  const e0 = Float32Array.from(a.subarray(0, (0.3 * sr) | 0)); let t = r.range(0.09, 0.2), g = lejos ? 0.62 : 0.4; for (let k = 0; k < (lejos ? 7 : 5); k++) { const e = Float32Array.from(e0); filt(e, 'lp', top / (1.6 + k * 0.6), 0.6, sr); const s = r.next(); add(L, e, t * sr, g * (0.35 + s * 0.65)); add(R, e, (t + r.range(0, 0.012)) * sr, g * (1 - s * 0.65)); t += r.range(0.08, 0.3) * (0.7 + c.tail * 0.35); g *= 0.7; }
+  // por debajo de cierto tono unos altavoces normales no dan nada: se quita ese resto y se le pone algo de armónicos al golpe
+  for (const ch of [L, R]) { filt(ch, 'hp', Math.max(48, f * 0.42), 0.7, sr); let mx = 0; for (const v of ch) mx = Math.max(mx, Math.abs(v)); for (let i = 0; i < n; i++) ch[i] = Math.tanh(ch[i] / mx * 1.9); }
   normPair(L, R, 0.9); fade(L, sr, 0, 0.3); fade(R, sr, 0, 0.3); return [L, R];
 }
 // ------------------------------------------------------------------ balas en vuelo
@@ -255,7 +266,7 @@ function radio(sr, r) {
 // ------------------------------------------------------------------ ambiente
 function loopify(a, sr, xf = 0.25) { const x = (xf * sr) | 0, n = a.length - x, o = f32(n); for (let i = 0; i < n; i++) o[i] = a[i]; for (let i = 0; i < x; i++) { const t = i / x; o[i] = a[n + i] * (1 - t) + a[i] * t; } return o; }
 export function loopSound(key, sr, r) {
-  if (key === 'siren' || key === 'plant' || key === 'convoy') return warLoop(key, sr, r);
+  if (key === 'plant' || key === 'convoy') return warLoop(key, sr, r);
   const len = 3.2, n = (len * sr) | 0; let a = f32(n);
   if (key === 'generator') { const f = 24.5; for (let i = 0; i < n; i++) { const t = i / sr, ph = (t * f) % 1; a[i] = Math.exp(-ph * 9) * (Math.sin(2 * Math.PI * 49 * t) * 0.6 + Math.sin(2 * Math.PI * 98 * t) * 0.3); } const nz = white(n, r); filt(nz, 'bp', 1800, 0.8, sr); am(nz, sr, 24.5, 0.8, r); add(a, nz, 0, 0.12); const ex = pink(n, r); filt(ex, 'lp', 600, 0.7, sr); add(a, ex, 0, 0.35); }
   else if (key === 'ac') { for (let i = 0; i < n; i++) { const t = i / sr; a[i] = Math.sin(2 * Math.PI * 100 * t) * 0.15 + Math.sin(2 * Math.PI * 41 * t) * 0.2; } const nz = pink(n, r); filt(nz, 'lp', 2600, 0.7, sr); am(nz, sr, 41, 0.25, r); add(a, nz, 0, 0.8); }
@@ -265,10 +276,9 @@ export function loopSound(key, sr, r) {
   else if (key === 'radio') { const hs = white(n, r); filt(hs, 'bp', 1800, 0.7, sr); add(a, hs, 0, 0.15); let t = 0.3; while (t < len - 1) { const v = voice(r.pick(['callout', 'reload']), sr, r, r.range(100, 150)); filt(v, 'bp', 1500, 0.6, sr); sat(v, 3); add(a, v, t * sr, 0.6); t += v.length / sr + r.range(0.4, 1.2); } }
   a = loopify(a, sr); return norm(a, 0.7);
 }
-// sirena de mano, planta en marcha y columna de vehículos a lo lejos; los ciclos caben enteros en el bucle
+// planta en marcha y columna de vehículos a lo lejos; los ciclos caben enteros en el bucle
 function warLoop(key, sr, r) {
-  const len = key === 'siren' ? 7 : 5, n = (len * sr) | 0, a = f32(n), TP = 2 * Math.PI;
-  if (key === 'siren') { let ph = 0; for (let i = 0; i < n; i++) { const u = i / n, w = 0.5 - 0.5 * Math.cos(TP * u), f = 235 + 330 * Math.pow(w, 0.7); ph += f / sr; const s = Math.sin(TP * ph), c = Math.max(0, s); a[i] = (Math.tanh(s * 2.4) * 0.5 + c * c * 0.5 + Math.sin(TP * ph * 2.01) * 0.2) * (0.45 + 0.55 * w); } const nz = white(n, r); filt(nz, 'bp', 900, 0.8, sr); for (let i = 0; i < n; i++) nz[i] *= 0.4 - 0.4 * Math.cos(TP * i / n); add(a, nz, 0, 0.1); filt(a, 'lp', 2600, 0.7, sr); const k = (0.06 * sr) | 0; for (let i = 0; i < k; i++) { const u = i / k; a[i] *= u; a[n - 1 - i] *= u; } return norm(a, 0.8); }
+  const len = 5, n = (len * sr) | 0, a = f32(n), TP = 2 * Math.PI;
   const m = n + ((0.25 * sr) | 0), b = f32(m);
   if (key === 'plant') { for (let i = 0; i < m; i++) { const t = i / sr; b[i] = Math.sin(TP * 50 * t) * 0.18 + Math.sin(TP * 100 * t + 0.6) * 0.16 + Math.sin(TP * 151 * t) * 0.05; } const nz = pink(m, r); filt(nz, 'lp', 900, 0.7, sr); am(nz, sr, 6, 0.35, r); add(b, nz, 0, 0.55); for (let k = 0; k < 4; k++) { const h = (0.5 * sr) | 0, q = brown(h, r); env(q, sr, 0.004, 0.11); filt(q, 'lp', 260, 1.1, sr); add(b, q, (k * 1.25 + 0.2) * sr, 2.6); const c = white((0.2 * sr) | 0, r); env(c, sr, 0.002, 0.05); filt(c, 'bp', 1300 + r.range(-200, 200), 2, sr); add(b, c, (k * 1.25 + 0.27) * sr, 0.25); } }
   else { for (const [f0, g] of [[27, 0.5], [31, 0.42], [36.5, 0.34]]) { let ph = r.next(), dr = 0; for (let i = 0; i < m; i++) { if (i % 512 === 0) dr = dr * 0.96 + r.range(-0.012, 0.012); ph += f0 * (1 + dr) / sr; const p = ph % 1; b[i] += Math.exp(-p * 6) * Math.sin(TP * ph * 3) * g + Math.sin(TP * ph) * g * 0.7; } } const nz = brown(m, r); filt(nz, 'lp', 420, 0.7, sr); am(nz, sr, 1.1, 0.4, r, 0.5); add(b, nz, 0, 1.1); const ty = pink(m, r); filt(ty, 'bp', 1200, 0.5, sr); am(ty, sr, 0.8, 0.4, r, 0.6); add(b, ty, 0, 0.16); }
@@ -350,7 +360,7 @@ function ir(type, sr, r) {
 export async function buildBank(sr, onProgress) {
   const bank = new Map(), jobs = [];
   const J = (key, n, fn) => jobs.push([key, n, fn]);
-  for (const w in GP) { J('gun_' + w, 5, (r) => gunClose(sr, r, GP[w])); J('gund_' + w, 3, (r) => gunDistant(sr, r, GP[w])); }
+  for (const w in GP) { J('gun_' + w, 5, (r) => gunClose(sr, r, GP[w])); J('gunm_' + w, 3, (r) => gunDistant(sr, r, FARP[w], false)); J('gund_' + w, 3, (r) => gunDistant(sr, r, FARP[w], true)); }
   J('crack', 6, (r) => crack(sr, r)); J('whiz', 4, (r) => whiz(sr, r)); J('ric', 6, (r) => ricochet(sr, r));
   for (const k of ['concrete', 'plaster', 'brick', 'asphalt', 'adobe', 'sandbag', 'metal', 'metalDoor', 'vehicle', 'fence', 'wood', 'sand', 'dirt', 'tile', 'flesh', 'plate', 'helmet', 'fabric', 'foliage', 'plastic', 'rubber', 'cardboard', 'glass']) J('imp_' + k, 4, (r) => impact(k, sr, r));
   for (const s of ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'tile', 'wood', 'glass']) J('step_' + s, 6, (r) => step(s, sr, r));
@@ -360,7 +370,7 @@ export async function buildBank(sr, onProgress) {
   J('breath_in', 4, (r) => foley('breath_in', sr, r)); J('breath_out', 4, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)
   J('radio', 5, (r) => radio(sr, r));
-  for (const k of ['generator', 'ac', 'hum', 'fire', 'flap', 'radio', 'siren', 'plant', 'convoy']) J('loop_' + k, 1, (r) => loopSound(k, sr, r));
+  for (const k of ['generator', 'ac', 'hum', 'fire', 'flap', 'radio', 'plant', 'convoy']) J('loop_' + k, 1, (r) => loopSound(k, sr, r));
   J('expl_close', 3, (r) => explClose(sr, r)); J('expl_far', 2, (r) => explFar(sr, r)); J('gl_launch', 3, (r) => glLaunch(sr, r)); J('gren_bounce', 5, (r) => grenBounce(sr, r)); J('gren_pin', 2, (r) => grenPin(sr, r));
   J('birds', 8, (r) => birds(sr, r)); J('cricket', 4, (r) => cricket(sr, r)); J('dog', 3, (r) => dog(sr, r)); J('boom', 3, (r) => boom(sr, r)); J('heli', 1, (r) => heli(sr, r));
   for (const t in IRT) J('ir_' + t, 1, (r) => ir(t, sr, r));

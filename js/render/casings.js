@@ -1,0 +1,38 @@
+// Casquillos: uno distinto por calibre, con su vuelo según el arma, y una capa propia para los que quedan en el suelo. No van al
+// mapa de calcos porque a 16 píxeles por metro no se verían. Se guardan los últimos MAX de la partida; el más viejo deja su sitio.
+const MAX = 2400, K = 2.1; // K: algo mayores que en la realidad, para que se distingan desde arriba
+const BRASS = ['#ffe9a0', '#d9a441', '#7a5518'], STEEL = ['#c4c3a4', '#7d7c5e', '#3c3b2a'], COPPER = ['#f0b48a', '#a9683f', '#55301a'], GREEN = ['#a9b48e', '#66704c', '#2f3522'];
+//        largo y grueso (m), colores, forma: b botella, r recto, c cartucho, g 40 mm
+const CAL = { '9': [0.019, 0.010, BRASS, 'r'], '556': [0.045, 0.0096, BRASS, 'b'], '545': [0.040, 0.010, GREEN, 'b'], '39': [0.039, 0.0113, STEEL, 'b'], '51': [0.051, 0.012, BRASS, 'b'], '54': [0.054, 0.0125, COPPER, 'b'], '12': [0.066, 0.021, ['#ff7a5a', '#c22a1c', '#5c0f0a'], 'c'], '50': [0.099, 0.0205, BRASS, 'b'], '108': [0.108, 0.0217, STEEL, 'b'], '40': [0.046, 0.041, ['#f2f2ea', '#b4b5ad', '#5f605a'], 'g'], link: [0.020, 0.013, ['#77797c', '#3d3f42', '#1b1c1e'], 'l'] };
+// calibre, hacia dónde salta respecto al cañón (rad; + es la derecha), velocidad (m/s), y si suelta eslabón de cinta
+const GUN = { m4: ['556', 1.85, 3], m4gl: ['556', 1.85, 3], m249: ['556', 1.6, 2.2, 1], g19: ['9', 1.9, 2.2], akm: ['39', 1.0, 4.6], rpk: ['39', 1.0, 4.4], ak74: ['545', 1.0, 4.4], pkm: ['54', -1.55, 2.6], pkm_t: ['54', -1.55, 2.6], svd: ['54', 1.0, 4.2], mk14: ['51', 1.2, 3.6], m1014: ['12', 1.6, 2.6], dshk: ['108', 0.1, 0.8], m2: ['50', 2.6, 0.7, 1], m203: ['40', 2.7, 0.5] };
+export const caseOf = (gun) => (GUN[gun] || GUN.m4)[0];
+function draw(x, ox, oy, w, h, C, f) {
+  x.save(); x.translate(ox, oy); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, C[1]); g.addColorStop(0.28, C[0]); g.addColorStop(0.55, C[1]); g.addColorStop(1, C[2]); x.fillStyle = g; x.beginPath();
+  if (f === 'b') { x.moveTo(0, 0); x.lineTo(w * 0.72, h * 0.04); x.lineTo(w * 0.83, h * 0.24); x.lineTo(w, h * 0.24); x.lineTo(w, h * 0.76); x.lineTo(w * 0.83, h * 0.76); x.lineTo(w * 0.72, h * 0.96); x.lineTo(0, h); }
+  else if (f === 'l') { x.ellipse(w * 0.35, h / 2, w * 0.35, h / 2, 0, 0, 6.283); x.rect(w * 0.45, h * 0.2, w * 0.5, h * 0.6); } else x.rect(0, 0, w, h);
+  x.fill(); if (f === 'l') { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(w * 0.35, h / 2, h * 0.2, 0, 6.283); x.fill(); x.restore(); return; }
+  if (f === 'c') { const b = x.createLinearGradient(0, 0, 0, h); b.addColorStop(0, BRASS[1]); b.addColorStop(0.3, BRASS[0]); b.addColorStop(1, BRASS[2]); x.fillStyle = b; x.fillRect(0, 0, w * 0.3, h); }
+  // culote, ranura de extracción y boca abierta, tiznada
+  x.fillStyle = 'rgba(20,14,6,.65)'; x.fillRect(w * (f === 'c' ? 0.02 : 0.05), 0, Math.max(1.5, w * 0.035), h); x.fillStyle = 'rgba(12,9,6,.75)'; const m = f === 'b' ? [0.3, 0.4] : [0.12, 0.76]; x.fillRect(w * 0.95, h * m[0], w * 0.05, h * m[1]); x.restore();
+}
+export class Casings {
+  constructor(fx, R) {
+    const PX = window.PIXI, c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); this.T = {}; let y = 4; const base = new PX.BaseTexture(c, { mipmap: PX.MIPMAP_MODES.ON, scaleMode: PX.SCALE_MODES.LINEAR });
+    let X = 4, row = 0; for (const k in CAL) { const [L, D, C, f] = CAL[k], w = Math.round(28 + L * 560), h = Math.max(7, Math.round(w * D / L)); if (X + w > 250) { X = 4; y += row + 8; row = 0; } draw(x, X, y, w, h, C, f); this.T[k] = new PX.Texture(base, new PX.Rectangle(X - 1, y - 1, w + 2, h + 2)); row = Math.max(row, h); X += w + 8; } base.update();
+    this.fx = fx; this.g = fx.g; this.box = new PX.ParticleContainer(MAX, { position: true, rotation: true, uvs: true, tint: true, vertices: true }, MAX, false); R.low.addChildAt(this.box, 0); this.list = []; this.i = 0;
+  }
+  // sale del arma: vuela, rebota y se queda. onLand(x, y, final, calibre)
+  eject(x, y, ang, gun, onLand) {
+    const G = GUN[gun]; if (!G) return; const left = G[1] < 0; this.fly(G[0], x, y, ang + G[1] + (Math.random() - 0.5) * 0.5, G[2] * (0.75 + Math.random() * 0.5), G[2] < 1 ? 0.1 : 1.1 + Math.random() * 1.2, onLand);
+    if (G[3]) this.fly('link', x, y, ang + (left ? -1 : 1) * (1.2 + Math.random() * 0.9), 1 + Math.random(), 0.4, null);
+  }
+  fly(k, x, y, a, sp, vz, onLand) {
+    const L = CAL[k][0] * K, p = this.fx.spawn('low', this.T[k], { x, y, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz, grav: 9.8, bounce: k === '12' ? 0.22 : 0.38, s0: L, a1: 1, life: 4, vr: (Math.random() - 0.5) * 50, drag: 0.6, land: (q, final) => { if (final) this.rest(k, x, y, q.x, q.y, q.rot, L); if (onLand) onLand(q.x, q.y, final, k); } }); return p;
+  }
+  // ya parado. Si por el camino hay un muro, se queda al pie
+  rest(k, x0, y0, x, y, rot, L) {
+    const W = this.g.world, d = Math.hypot(x - x0, y - y0), n = Math.ceil(d / 0.1); for (let i = 1; i <= n; i++) { const j = W.idx(x0 + (x - x0) * i / n, y0 + (y - y0) * i / n); if (j < 0 || (W.block[j] && W.top[j] > 0.5)) { const e = Math.max(0, i - 1) / n; x = x0 + (x - x0) * e; y = y0 + (y - y0) * e; break; } }
+    let s = this.list[this.i]; if (!s) { s = this.list[this.i] = new window.PIXI.Sprite(this.T[k]); s.anchor.set(0.5); this.box.addChild(s); } s.texture = this.T[k]; s.position.set(x, y); s.rotation = rot; s.scale.set(L / this.T[k].width); s.kind = k; this.i = (this.i + 1) % MAX;
+  }
+}

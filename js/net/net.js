@@ -287,7 +287,7 @@ export class NetGame {
     for (const p of m.p) g.ballistics.fire(a, wb, m.ox, m.oy, m.z, p[0], p[1], p[2]);
     g.fx.muzzle(m.mx, m.my, m.a, m.mf); if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2);
     { const M = m.mt >= 0 && g.emp(m.mt); if (M) { M.recoil = 1; if (M.v && this.isHost) { const q = M.gun; if (q.mag > 0) q.mag--; else if (q.mags.length) { q.mag = q.mags.pop() - 1; } M.v.gunT = (M.v.gunT || 0) + 1; if (M.v.gunT % 25 === 0) M.v.dirty = true; } } }
-    g.fx.casing(m.ox, m.oy, m.a, m.st, (x, y, final) => g.audio?.casing(x, y, g.world.groundAt(x, y), final));
+    if (!base.launcher && !base.rocket) g.fx.casing(m.ox, m.oy, m.a, m.w, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(m.snd, m.mx, m.my, m.z, false);
     if (this.isHost) g.noise(m.mx, m.my, base.loud, 'shot', a);
     a.lastShot = g.time; a.litT = 0.15; a.gun.recoil = 1;
