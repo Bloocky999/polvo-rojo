@@ -20,7 +20,8 @@ import { healthOf } from '../war/return.js';
 import { packInv } from '../sim/items.js';
 import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
-export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract', 'mortar', 'nvg', 'hands', 'cower', 'sit', 'sweep', 'carry'];
+export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract', 'mortar', 'nvg', 'hands', 'cower', 'sit', 'sweep', 'carry',
+  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
 const DELAY = 0.075, now = () => performance.now() / 1000;

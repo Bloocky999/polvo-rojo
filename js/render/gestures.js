@@ -1,0 +1,84 @@
+// Cómo se ve cada gesto desde arriba. Unidades: centímetros en el espacio del tronco (x hacia delante, y hacia la derecha; hombros en
+// ±18). Cada función recibe { t: avance 0–1, s: segundos desde que empezó, fx: dibujo, k: ropa, G: arma } y devuelve lo que cambia:
+//   l, r: manos · h: [adelante, lado, giro] de la cabeza · f: cuánto se echa hacia delante · w: giro del tronco
+//   g: 'hang' (arma colgada), 'low' (baja), 'one' (en la derecha) · up: escala del tronco (de pie y estirado > 1)
+const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], S = Math.sin, C = Math.cos;
+// trayecto por puntos: [[instante, [x, y]], …]
+const way = (t, K) => { for (let i = 1; i < K.length; i++) if (t <= K[i][0]) return mix(K[i - 1][1], K[i][1], ease((t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))); return K[K.length - 1][1]; };
+const hold = (t, a = 0.18, b = 0.82) => ease(Math.min(t / a, (1 - t) / (1 - b)));
+const box = (g, x, y, w, h, c, r = 1) => g.beginFill(c).drawRoundedRect(x, y, w, h, r).endFill();
+const L0 = [20, -13], R0 = [20, 13];
+export const DRAW = {
+  // registrar: palpa los bolsillos, abre una tapa, saca algo, lo mira y lo aparta; cada vuelta empieza por otro sitio
+  search({ s, fx }) {
+    const n = Math.floor(s / 2.6), u = (s / 2.6) % 1, sd = n % 2 ? 1 : -1, P = [[46, -9], [38, 4], [49, 7], [41, -3]][n % 4], j = S(s * 13) * 1.8, find = u > 0.5 && u < 0.86, a = way(u, [[0, [30, 12]], [0.14, P], [0.5, [P[0] - 2, P[1] + 2]], [0.62, [27, 5]], [0.8, [27, 6]], [1, [30, 12]]]), b = way(u, [[0, [33, -11]], [0.2, [P[0] - 5, P[1] - 9]], [0.55, [P[0] - 4, P[1] - 8]], [1, [33, -11]]]);
+    const r = [a[0] + (u < 0.5 ? j : 0), a[1] + (u < 0.5 ? S(s * 9) : 0)]; if (find) box(fx, r[0] + 2, r[1] - 3, 7, 5, [0x4a5138, 0x2b2c2a, 0xb9a77c][n % 3]); return { g: 'hang', l: sd > 0 ? b : [r[0], -r[1]], r: sd > 0 ? r : [b[0], -b[1]], h: [7 + (find ? -2 : 1), 0, find ? 0.12 * sd : S(s * 1.1) * 0.12], f: 7, w: S(s * 0.8) * 0.06 };
+  },
+  // de pie ante la carga: aparta cajas con una mano y coge con la otra
+  trunk({ s, fx }) {
+    const n = Math.floor(s / 3), u = (s / 3) % 1, y = [-12, 9, 2][n % 3], a = way(u, [[0, [26, 14]], [0.2, [50, y + 5]], [0.45, [47, y + 8]], [0.7, [24, 9]], [1, [26, 14]]]), b = way(u, [[0, [30, -14]], [0.25, [49, y - 8]], [0.42, [45, y - 15]], [0.72, [24, -8]], [1, [30, -14]]]); if (u > 0.42 && u < 0.9) { const c = mix(a, b, 0.5); box(fx, c[0] - 3, c[1] - 7, 11, 14, 0x4b5236, 1.5); box(fx, c[0] - 1, c[1] - 1.2, 7, 2.4, 0xc9a94a, 0.5); } const lean = 1 - ease((u - 0.45) / 0.2) + ease((u - 0.85) / 0.15);
+    return { g: 'hang', l: b, r: a, h: [4 + 5 * lean, y * 0.2, y * 0.02], f: 12 * lean, w: (y / 60) * lean };
+  },
+  // su propio equipo: abre las bolsas del chaleco y mira qué hay
+  pouch({ s, fx }) { const u = (s / 2.8) % 1, n = Math.floor(s / 2.8) % 3, Q = [[13, -7], [12, 6], [4, -17]][n], a = way(u, [[0, [18, -10]], [0.2, Q], [0.5, [Q[0] + 1, Q[1] + 1]], [0.68, [25, -7]], [0.85, [25, -7]], [1, [18, -10]]]); if (u > 0.55 && u < 0.95) box(fx, a[0], a[1] - 2.5, 9, 5, 0x35382c); return { g: 'low', l: a, h: [4, -1, -0.1 + S(s) * 0.05] }; },
+  // desactivar una mina: sondea con cuidado, aparta la tierra, sujeta el cuerpo y desenrosca la espoleta
+  disarm({ t, s, fx }) {
+    const dig = t < 0.4, r = dig ? [44 + S(s * 5) * 3, 4 + C(s * 3.1) * 6] : [45 + C(s * 5) * 2.6 * (t < 0.92 ? 1 : 0), 1 + S(s * 5) * 2.6 * (t < 0.92 ? 1 : 0)], l = dig ? [36, -8] : [44, -7]; if (dig) fx.lineStyle(1.4, 0xb8bcc0).moveTo(r[0], r[1]).lineTo(r[0] + 11, r[1] - 3).lineStyle(0); else { fx.beginFill(0x5a5a44).drawCircle(47, 0, 9).endFill().beginFill(0x3c3c2e).drawCircle(47, 0, 4).endFill(); }
+    return { g: 'hang', l, r, h: [9, 0, S(s * 0.7) * 0.05], f: 13 };
+  },
+  // colocar una carga: la saca, la pega con las dos manos, tiende el cable y lo comprueba
+  plant({ t, s, fx }) {
+    const p = way(t, [[0, [14, 12]], [0.12, [8, 17]], [0.3, [44, 3]], [0.62, [43, 4]], [0.8, [32, 10]], [1, R0]]), q = way(t, [[0, L0], [0.28, [42, -8]], [0.62, [43, -7]], [0.8, [44, -2]], [1, L0]]), at = t < 0.3 ? p : [44, -1]; if (t > 0.1) { box(fx, at[0] - 4, at[1] - 6, 12, 12, 0x6b6a48, 1.5); box(fx, at[0] - 2, at[1] - 1, 8, 2, 0x2b2b26, 0.5); if (t > 0.62) { fx.lineStyle(1, 0xc84a34).moveTo(at[0], at[1]).quadraticCurveTo(38, 12, p[0], p[1]).lineStyle(0); if (S(s * 14) > 0) fx.beginFill(0xff4a30).drawCircle(at[0] + 5, at[1] + 3, 1.2).endFill(); } }
+    return { g: 'hang', l: q, r: [p[0] + (t > 0.3 && t < 0.62 ? S(s * 9) * 1.5 : 0), p[1]], h: [7, 0, 0.05], f: 9 };
+  },
+  // papeles: los junta, los mira un momento y al chaleco
+  grab({ t, s, fx }) { const r = way(t, [[0, R0], [0.25, [46, 6]], [0.45, [43, 4]], [0.6, [27, 5]], [0.8, [27, 5]], [1, [9, 6]]]), l = way(t, [[0, L0], [0.25, [45, -8]], [0.45, [42, -5]], [0.6, [27, -8]], [0.8, [27, -8]], [1, [12, -5]]]); if (t > 0.3 && t < 0.96) { const c = mix(l, r, 0.5); box(fx, c[0] - 2, c[1] - 6, 9, 12, 0xe6e0cc, 0.5); fx.lineStyle(0.7, 0x8a8676).moveTo(c[0], c[1] - 3).lineTo(c[0], c[1] + 3).moveTo(c[0] + 2.5, c[1] - 3).lineTo(c[0] + 2.5, c[1] + 3).lineStyle(0); } return { g: 'hang', l, r, h: [6, 0, S(s * 3) * 0.06 * (t > 0.55 ? 1 : 0)], f: 6 * (1 - ease((t - 0.45) / 0.15)) }; },
+  // cortar las bridas de un rehén: una mano sujeta las muñecas y la otra sierra
+  untie({ t, s, fx }) { const q = hold(t, 0.15, 0.9), r = [44 + S(s * 11) * 3 * (t < 0.8 ? 1 : 0), 5]; if (t < 0.85) { fx.beginFill(0xb9bcc0).drawPolygon([r[0] + 2, r[1] - 1, r[0] + 11, r[1] - 4, r[0] + 3, r[1] - 3.5]).endFill(); } return { g: 'hang', l: mix(L0, [44, -6], q), r: mix(R0, r, q), h: [8, 0, 0.08], f: 9 * q }; },
+  // engrilletar: rodilla encima, junta las muñecas y aprieta la brida de un tirón
+  cuff({ t, s, fx }) { const pull = ease((t - 0.72) / 0.1) - ease((t - 0.86) / 0.1), c = ease(t / 0.3), l = mix([48, -17], [42, -5], c), r = mix([48, 17], [42 - pull * 16, 6 + pull * 7], c); if (t > 0.4) fx.lineStyle(1.8, 0xe4e4dc).drawCircle(44, -2, 5).drawCircle(44, 4, 5).lineStyle(0); return { g: 'hang', l, r: [r[0], r[1] + (t < 0.3 ? S(s * 15) : 0)], h: [8, 0, S(s * 1.3) * 0.1], f: 12, w: -pull * 0.18 }; },
+  // atender a quien está en el suelo
+  mend({ t, s, fx }) { const o = s * 9, r = [42 + C(o) * 6, S(o) * 6]; if (t < 0.9) box(fx, r[0] - 3, r[1] - 2.5, 6, 5, 0xf2efe8, 2); return { g: 'hang', l: [40, -7], r, h: [7, 0, 0.06], f: 8 }; },
+  // la puerta no abre: sacude el pomo dos veces
+  trylock({ t, s }) { const q = hold(t, 0.25, 0.75); return { g: 'one', l: mix(L0, [48 + S(s * 38) * 2.4 * q, -5], q), h: [3 * q, -2 * q, -0.1 * q], f: 4 * q }; },
+  // comprobar la munición: saca el cargador a medias, lo mira y lo devuelve de un golpe
+  check({ t, fx, G }) { const m = [(G.grip[0] + G.sup[0]) / 2, 9], l = way(t, [[0, [G.sup[0], -2]], [0.18, m], [0.36, [23, -8]], [0.62, [23, -8]], [0.78, m], [0.84, [m[0], m[1] - 3]], [1, [G.sup[0], -2]]]); if (t > 0.2 && t < 0.78) { box(fx, l[0] - 2, l[1] - 3.5, 5, 9, 0x2a2b2c); box(fx, l[0] - 1.4, l[1] - 3.2, 3.8, 1.8, 0xc9a04a, 0.4); } return { g: 'one', l, h: [3, -2 * hold(t), -0.22 * hold(t, 0.3, 0.7)] }; },
+  // granada agachado: por abajo, rodándola
+  throwlow({ t, fx, G }) { const r = way(t, [[0, [G.grip[0], G.grip[1] + 2]], [0.4, [-14, 27]], [0.56, [46, 17]], [0.7, [42, 13]], [1, [G.grip[0], G.grip[1]]]]); if (t < 0.52) { fx.beginFill(0x3e4530).drawCircle(r[0] + 2, r[1], 4).endFill(); box(fx, r[0] + 3, r[1] - 3.5, 3.5, 2, 0x9a9a8c, 0.4); } return { g: 'left', r, h: [2, 2, 0.12 * (1 - t)], f: 6 * hold(t, 0.4, 0.6), w: t < 0.4 ? 0.42 * (t / 0.4) : 0.42 * Math.max(0, 1 - (t - 0.4) / 0.16) - 0.12 * hold(t, 0.55, 0.7) }; },
+  // hablar con alguien: arma baja y la palma abierta, sin apuntar a nadie
+  talk({ s, k, fx }) { const a = [31 + S(s * 2.3) * 4, -15 + C(s * 1.7) * 5]; fx.beginFill(k.skin).drawEllipse(a[0] + 4, a[1], 3.6, 2.8).endFill(); return { g: 'low', l: a, h: [2, -1, S(s * 1.4) * 0.13] }; },
+  // un apretón de manos y una palmada
+  shake({ t, s }) { const q = hold(t), p = t < 0.6 ? S(s * 13) * 2 : 0; return { g: 'left', r: mix(R0, [44, 5 + p], q), l: t > 0.55 ? mix(L0, [42, -15 + Math.abs(S(s * 11)) * 3], hold((t - 0.55) / 0.45)) : L0, h: [2 * q, 0, 0.04], f: 4 * q }; },
+  // en la pila: aprieta el hombro del de delante
+  stap({ t }) { const q = hold(t, 0.35, 0.65); return { g: 'one', l: mix(L0, [47, -10], q), h: [2 * q, 0, 0], f: 3 * q }; },
+  // señas: «seguidme» (el brazo barre de atrás adelante), «alto» (puño arriba), «allí» (señala), «a mí» (círculo sobre la cabeza), «al suelo»
+  sfollow({ t, s, k, fx }) { const q = hold(t, 0.16, 0.84), v = (s * 1.9) % 1, a = v < 0.6 ? mix([-12, -34], [34, -22], ease(v / 0.6)) : mix([34, -22], [-12, -34], ease((v - 0.6) / 0.4)), l = mix(L0, a, q); palm(fx, k, l); return { g: 'one', l, h: [0, -2 * q, -0.55 * q] }; },
+  shold({ t, k, fx }) { const q = hold(t, 0.14, 0.8), l = mix(L0, [11, -23], q); fx.beginFill(0x000000, 0.18 * q).drawCircle(l[0] + 3, l[1] + 3, 7).endFill(); fx.beginFill(k.glove ?? k.skin).drawCircle(l[0], l[1], 5.4 * (0.75 + 0.35 * q)).endFill(); return { g: 'one', l, h: [0, 0, 0] }; },
+  smove({ t, k, fx }) { const q = hold(t, 0.2, 0.75), l = mix(L0, [55, -16], q); fx.lineStyle(2.4, k.skin).moveTo(l[0] + 2, l[1]).lineTo(l[0] + 8 * q + 2, l[1] + 1).lineStyle(0); return { g: 'one', l, h: [2 * q, -1, -0.12 * q], w: 0.1 * q }; },
+  srally({ t, s, k, fx }) { const q = hold(t, 0.16, 0.84), l = mix(L0, [14 + C(s * 9) * 9, -25 + S(s * 9) * 9], q); fx.beginFill(0x000000, 0.16 * q).drawCircle(l[0] + 4, l[1] + 4, 6).endFill(); palm(fx, k, l, 1.15); return { g: 'one', l, h: [0, 2 * q, 0.1] }; },
+  sdown({ t, s, k, fx }) { const q = hold(t, 0.16, 0.84), l = mix(L0, [44 + S(s * 11) * 2.5, -13], q); palm(fx, k, l, 1 - 0.12 * S(s * 11)); return { g: 'one', l, h: [1, -1, -0.06] }; },
+  // beber: la cantimplora sale de la cadera, a la boca con la cabeza atrás, y vuelve
+  drink({ t, fx }) { const l = way(t, [[0, L0], [0.14, [-5, -23]], [0.3, [15, -4]], [0.72, [16, -4]], [0.88, [-5, -23]], [1, L0]]), up = hold(t, 0.32, 0.7); if (t > 0.13 && t < 0.89) { box(fx, l[0] - 1, l[1] - 4, 11, 7, 0x4c5a3a, 3); box(fx, l[0] - 3, l[1] - 1.6, 3, 3, 0x20221c, 1); } return { g: 'one', l, h: [-3 * up, 0, 0] }; },
+  // prismáticos: barre despacio el horizonte
+  binos({ t, s, fx }) { const q = hold(t, 0.12, 0.9), a = S(s * 0.9) * 0.38 * q; if (q > 0.6) { const c = C(a), n = S(a); for (const d of [-3.6, 3.6]) fx.beginFill(0x1f211d).drawCircle(20 * c - d * n + 2, 20 * n + d * c, 3.5).drawCircle(26 * c - d * n + 2, 26 * n + d * c, 4.2).endFill().beginFill(0x3a5560, 0.8).drawCircle(27.5 * c - d * n + 2, 27.5 * n + d * c, 2.5).endFill(); } return { g: 'hang', l: mix(L0, [22 * C(a) + 9 * S(a), 22 * S(a) - 9], q), r: mix(R0, [22 * C(a) - 9 * S(a), 22 * S(a) + 9], q), h: [1, 0, a], w: a * 0.4 }; },
+  // el plano desplegado: lo sujeta con una mano y sigue la ruta con el dedo
+  map({ t, s, k, fx }) { const q = hold(t, 0.1, 0.92), u = 0.5 + S(s * 0.9) * 0.5, F = [31 + u * 10 + S(s * 4), -8 + u * 18]; if (q > 0.7) { fx.beginFill(0x000000, 0.2).drawRect(26, -14, 24, 32).endFill(); box(fx, 24, -16, 24, 32, 0xd9cfae, 0.8); fx.lineStyle(0.8, 0x9a8f6c).moveTo(32, -16).lineTo(32, 16).moveTo(40, -16).lineTo(40, 16).lineStyle(1.2, 0xb4553a).moveTo(28, -10).quadraticCurveTo(38, -4, 34, 4).quadraticCurveTo(32, 9, 43, 12).lineStyle(1, 0x5d7f86).moveTo(24, 6).quadraticCurveTo(34, 2, 48, -8).lineStyle(0); fx.beginFill(k.glove).drawCircle(F[0], F[1], 4.3).endFill().beginFill(k.glove).drawCircle(26, -15, 4).endFill(); } return { g: 'hang', l: mix(L0, [28, -17], q), r: mix(R0, F, q), h: [5, 0, S(s * 0.9) * 0.12], f: 3 }; },
+  // se estira: brazos arriba y afuera, el cuerpo se alarga
+  stretch({ t }) { const q = hold(t, 0.35, 0.6); return { g: 'hang', l: mix(L0, [-14, -44], q), r: mix(R0, [-10, 45], q), h: [-3 * q, 0, 0.1 * S(t * 6)], up: 1 + 0.05 * q, w: S(t * 5) * 0.08 }; },
+  // se seca el sudor con la manga y se ajusta el casco
+  wipe({ t, s }) { const l = way(t, [[0, L0], [0.25, [15, -9]], [0.5, [15, 7]], [0.62, [6, -11]], [0.85, [6, -11]], [1, L0]]); return { g: 'one', l, h: [0, 0, t > 0.6 && t < 0.86 ? S(s * 16) * 0.08 : -0.1 * hold(t)] }; },
+  // ---- civiles
+  // corre encogido, con las manos sobre la cabeza
+  runcover({ s }) { const j = S(s * 11) * 1.6; return { l: [2 + j, -10], r: [2 - j, 10], h: [4, 0, S(s * 5) * 0.12], f: 5 }; },
+  // señala un sitio
+  point({ t, k, fx }) { const q = hold(t, 0.2, 0.8), r = mix([4, 21], [55, 9], q); fx.lineStyle(2.2, k.skin).moveTo(r[0], r[1]).lineTo(r[0] + 7 * q, r[1]).lineStyle(0); return { l: [6, -20], r, h: [1, 0, 0.08 * q] }; },
+  // de rodillas ante un muerto: se dobla, se lleva las manos a la cara, le toca
+  mourn({ s }) { const u = (s / 5.2) % 1, q = ease(Math.min(u / 0.2, (0.6 - u) / 0.15)), c = S(s * 6) * 0.8; return { l: mix([39, -8], [15, -5 + c * 0.3], q), r: mix([41, 7], [15, 5 - c * 0.3], q), h: [6 + 3 * S(s * 1.2), 0, S(s * 1.2) * 0.1], f: 8 + 5 * S(s * 1.2) }; },
+  // al teléfono, moviendo la otra mano
+  phone({ s, k, fx }) { fx.beginFill(0x15171a).drawRoundedRect(3, 9, 7, 4, 1).endFill(); return { l: [20 + S(s * 2.1) * 8, -20 + C(s * 1.6) * 6], r: [7, 13], h: [0, 1, 0.16 + S(s * 0.8) * 0.1] }; },
+  // un vaso de té, a sorbos
+  tea({ s, fx }) { const u = (s / 6) % 1, q = u < 0.3 ? S((u / 0.3) * Math.PI) : 0, r = mix([22, 9], [14, 3], q); fx.beginFill(0xd8d2c0).drawCircle(r[0] + 3, r[1], 3).endFill().beginFill(0x9a5a24).drawCircle(r[0] + 3, r[1], 2.1).endFill(); return { l: [16, -9], r, h: [-2 * q, 0, S(s * 0.6) * 0.1] }; },
+};
+function palm(fx, k, p, z = 1) { fx.beginFill(k.glove ?? k.skin).drawEllipse(p[0] + 3, p[1], 4.4 * z, 3.4 * z).endFill(); }
+export const KNEEL = /^(search|disarm|plant|untie|cuff|mend|map|mourn|sit|tea)$/;
+export const CIVIL = /^(hands|cower|sit|sweep|carry|runcover|point|mourn|phone|tea)$/;

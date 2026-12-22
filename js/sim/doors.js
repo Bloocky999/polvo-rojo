@@ -62,7 +62,7 @@ export class Doors {
     if (!d.open && d.locked) {
       if (by && by.team && !kick) d.locked = false;
       else if (!kick) {
-        if (by && by.startAct && !by.busy) by.startAct('door', 0.3); g.audio?.foley('dryfire', d.cx, d.cy, 0.9); g.noise(d.cx, d.cy, 6, 'door', by); if (me) g.hud?.toast('Cerrada con llave · mantén F para darle una patada');
+        if (by && by.startAct && !by.busy && (!by.act || by.act.soft)) by.startAct('trylock', 0.7); g.audio?.foley('dryfire', d.cx, d.cy, 0.9); g.noise(d.cx, d.cy, 6, 'door', by); if (me) g.hud?.toast('Cerrada con llave · mantén F para darle una patada');
         if (client) N.toHost({ t: 'kick', i: d.idx, by: by.id, k: 0 }); return;
       } else if (client) { // la patada se ve y se oye ya; lo que le hace a la cerradura lo dice el anfitrión
         if (by && by.startAct && !by.busy) by.startAct('kick', 0.5); g.audio?.foley('kick', d.cx, d.cy, 1); if (me) g.fx.shake(0.1);

@@ -84,7 +84,7 @@ export function unpackItem(o) {
   if (o.a && AMMO[o.a]) it.ammo = o.a; if (o.gl) it.gl = unpackGun(o.gl); if (o.u !== undefined) it.uid = o.u; it.x = o.x | 0; it.y = o.y | 0; it.rot = !!o.r; if (o.in && it.grid) for (const q of o.in) { const c = unpackItem(q); if (c) it.grid.place(c, c.x, c.y, c.rot) || it.grid.add(c); } return it;
 }
 // inventario entero ↔ datos, para guardarlo entre partidas. Los números de objeto no se guardan: son de cada sesión
-const bare = (o) => { delete o.u; if (o.in) o.in.forEach(bare); return o; };
+export const bare = (o) => { delete o.u; if (o.in) o.in.forEach(bare); return o; };
 export function packInv(inv) { const s = {}; for (const k in inv.slots) if (inv.slots[k]) s[k] = bare(packItem(inv.slots[k])); return { s, r: inv.rig.items.map((i) => bare(packItem(i))), p: inv.pockets.items.map((i) => bare(packItem(i))), q: inv.quick.slice() }; }
 export function unpackInv(d) { const inv = new Inventory(); for (const k in inv.slots) inv.slots[k] = d.s[k] ? unpackItem(d.s[k]) : null; for (const [g, L] of [[inv.rig, d.r], [inv.pockets, d.p]]) for (const o of L) { const it = unpackItem(o); if (it) g.place(it, it.x, it.y, it.rot) || inv.add(it); } if (Array.isArray(d.q)) inv.quick = d.q.slice(0, 4); return inv; }
 // repone hasta la dotación del rol lo que falte. Devuelve lo que ha costado, en cajas de munición y botiquines

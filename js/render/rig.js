@@ -1,6 +1,7 @@
 // Personaje articulado (vista cenital, unidades en cm). Piernas que siguen el desplazamiento,
 // torso que sigue al arma, brazos resueltos por cinemática inversa hacia las empuñaduras,
 // animaciones de apuntado, carrera, recarga (cambio de cargador), retroceso, impacto y caída.
+import { DRAW, KNEEL, CIVIL } from './gestures.js';
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
 import { reloadPose, BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
 const PX = window.PIXI;
@@ -161,17 +162,23 @@ function drawTorso(g, k, gunId) {
 }
 // envolvente convexa (para la silueta del tronco volcado)
 function hull(P) { P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), H = []; for (const pass of [P, P.slice().reverse()]) { const s = H.length; for (const p of pass) { while (H.length >= s + 2 && X(H[H.length - 2], H[H.length - 1], p) <= 0) H.pop(); H.push(p); } H.pop(); } return H; }
-function drawLegs(g, k, ph, amp, crouch, kick = 0, ln = null) {
+// tendido y consciente: sentado contra el suelo, con las piernas por delante; al arrastrarse empuja con una y otra
+function drawDown(g, k, ph, sp, bad) {
+  g.clear(); const w = Math.sin(ph * 1.4) * Math.min(1, sp / 0.3) * 7; for (const s of [-1, 1]) { const b = bad === s, kx = b ? 25 : 27 + s * w, ky = s * (b ? 13 : 17), fx = b ? 56 : 47 + s * w * 1.8, fy = s * (b ? 18 : 13);
+    g.lineStyle({ width: 13, color: shade(k.pants, 0.7), join: 'round', cap: 'round' }).moveTo(1, s * 8).lineTo(kx, ky).lineTo(fx - 5, fy); g.lineStyle({ width: 10.5, color: shade(k.pants, 0.9), join: 'round', cap: 'round' }).moveTo(1, s * 8).lineTo(kx, ky).lineTo(fx - 5, fy).lineStyle(0); g.beginFill(k.boot).drawEllipse(fx + 2, fy, 8, 5.6).endFill(); g.beginFill(0xffffff, 0.07).drawEllipse(fx + 3, fy - 1.5, 4, 2).endFill(); }
+  g.beginFill(shade(k.pants, 0.92)).drawEllipse(-2, 0, 11, 16).endFill();
+}
+function drawLegs(g, k, ph, amp, crouch, kick = 0, ln = null, limp = 0) {
   if (ln && Math.abs(ln[0]) + Math.abs(ln[1]) > 0.02) { // peso cargado sobre la pierna del lado al que se inclina; la otra, estirada
     g.clear(); const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11.5, hx = ln[0] * 5.9, hy = ln[1] * 5.9;
     for (const sd of [-1, 1]) { const w = clamp(sd * ln[1] - sd * ln[0] * 0.8, -1, 1), o = w * 7 + 1, q = Math.hypot(ln[0], ln[1]), fx = 5 + sd * -s + kx + ln[0] * o, fy = sd * (sp + 2.5 * q) + ln[1] * o;
       g.lineStyle({ width: 13, color: shade(k.pants, 0.72), cap: 'round' }).moveTo(hx - 2, hy + sd * 7).lineTo(fx - 7, fy).lineStyle({ width: 10.5, color: shade(k.pants, 0.88), cap: 'round' }).moveTo(hx - 2, hy + sd * 7).lineTo(fx - 7, fy).lineStyle(0);
       g.beginFill(k.boot).drawEllipse(fx, fy, 12.5, 5.6).endFill(); g.beginFill(0xffffff, 0.07).drawEllipse(fx + 3, fy - 1.5, 6, 2).endFill(); }
     return; }
-  g.clear(); const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11, kk = Math.sin(Math.min(1, kick) * Math.PI) * 34;
-  g.beginFill(shade(k.pants, 0.85)).drawEllipse(-2 + s * 0.55 + kx * 0.5, -sp, 11, 7.2).drawEllipse(-2 - s * 0.55 + kx * 0.5 + kk * 0.5, sp, 11 + kk * 0.2, 7.2).endFill();
-  g.beginFill(k.boot).drawEllipse(6 + s + kx, -sp, 13.5, 5.8).drawEllipse(6 - s + kx + kk, sp, 13.5, 5.8).endFill();
-  g.beginFill(0xffffff, 0.07).drawEllipse(9 + s + kx, -sp - 1.5, 6, 2).drawEllipse(9 - s + kx + kk, sp - 1.5, 6, 2).endFill();
+  g.clear(); const s0 = Math.sin(ph) * amp, s = limp < 0 ? s0 * 0.35 : s0, s2 = limp > 0 ? s0 * 0.35 : s0, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11, kk = Math.sin(Math.min(1, kick) * Math.PI) * 34; // cojo: la pierna mala apenas adelanta
+  g.beginFill(shade(k.pants, 0.85)).drawEllipse(-2 + s * 0.55 + kx * 0.5, -sp, 11, 7.2).drawEllipse(-2 - s2 * 0.55 + kx * 0.5 + kk * 0.5, sp, 11 + kk * 0.2, 7.2).endFill();
+  g.beginFill(k.boot).drawEllipse(6 + s + kx, -sp, 13.5, 5.8).drawEllipse(6 - s2 + kx + kk, sp, 13.5, 5.8).endFill();
+  g.beginFill(0xffffff, 0.07).drawEllipse(9 + s + kx, -sp - 1.5, 6, 2).drawEllipse(9 - s2 + kx + kk, sp - 1.5, 6, 2).endFill();
   if (k.thobe) { g.beginFill(shade(k.uni, 0.88)).drawEllipse(-2 + kx * 0.3, 0, 15 + Math.abs(s) * 0.2, 19).endFill(); g.lineStyle(1, shade(k.uni, 0.75), 0.7).moveTo(-2, -12).lineTo(-2, 12).lineStyle(0); }
   else g.beginFill(shade(k.pants, 0.95)).drawEllipse(-3, 0, 12, 17).endFill();
 }
@@ -222,7 +229,7 @@ export class Rig {
     this.root.position.set(a.x, a.y);
     if (a.dead) return this.updateDead(a);
     const sp = Math.hypot(a.vx, a.vy);
-    this.ads = lerp(this.ads, a.ads ? 1 : 0, Math.min(1, dt * 10)); this.sprint = lerp(this.sprint, a.sprint ? 1 : 0, Math.min(1, dt * 8)); this.crouch = lerp(this.crouch, a.crouch || (act && act.type === 'sit') ? 1 : 0, Math.min(1, dt * 10));
+    this.ads = lerp(this.ads, a.ads ? 1 : 0, Math.min(1, dt * 10)); this.sprint = lerp(this.sprint, a.sprint ? 1 : 0, Math.min(1, dt * 8)); this.crouch = lerp(this.crouch, a.crouch || (act && KNEEL.test(act.type)) ? 1 : 0, Math.min(1, dt * 10));
     const wantLow = (a.low || (act && (act.type === 'smoke' || act.type === 'chat' || act.type === 'radio' || act.type === 'drag'))) && !a.ads ? 1 : 0;
     this.lowT = lerp(this.lowT, a.stow ? 0 : wantLow, Math.min(1, dt * 6)); this.stow = lerp(this.stow || 0, a.stow ? 1 : 0, Math.min(1, dt * 9)); this.look = lerp(this.look || 0, a.look || 0, Math.min(1, dt * 9));
     const moveAng = sp > 0.15 ? Math.atan2(a.vy, a.vx) : a.aim;
@@ -234,7 +241,9 @@ export class Rig {
     const lc = Math.cos(this.legAng), ls = Math.sin(this.legAng), lnl = [(lnx * lc + lny * ls) / 42, (-lnx * ls + lny * lc) / 42];
     this.ph += sp * dt * (this.crouch > 0.5 ? 5.5 : 3.9);
     const kick = act && act.type === 'kick' ? act.t : 0;
-    this.legs.rotation = this.legAng; drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick, lnl);
+    this.legs.rotation = this.legAng; drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick, lnl, a.limp || 0);
+    // malherido en el suelo: se pasa a sentado y, si se recupera, se levanta
+    this.dn = lerp(this.dn || 0, a.down ? 1 : 0, Math.min(1, dt * (a.down ? 5 : 3.2))); if (this.dn < 0.01) this.dn = 0; if (this.dn > 0.45) { this.legs.rotation = this.legAng = a.aim; drawDown(this.legs, k, this.ph, sp, a.limp || 0); }
     this.flinch *= Math.max(0, 1 - dt * 7);
     const sway = Math.sin(this.ph) * 0.05 * clamp(sp / 3, 0, 1);
     this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * Math.sin(this.ph) * 0.07 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
@@ -259,6 +268,9 @@ export class Rig {
       shape(0.1, 0.95, 7.5, 0xffffff, 0.06 * q);
     }
     const fx = this.fxG; fx.clear(); this.gun.scale.set(1, 1); this.upperTwist = 0;
+    // bajo el fuego se encoge entre los hombros; tras correr, el pecho sube y baja; cojeando, el cuerpo cae hacia la pierna buena
+    this.hun = lerp(this.hun || 0, clamp(((a.supp || 0) - 0.22) * 1.5, 0, 1) * (1 - this.dn), Math.min(1, dt * 6)); this.wd = clamp((this.wd || 0) + (a.sprint ? dt * 0.07 : -dt * 0.09), 0, 1); this.bt = (this.bt || 0) + dt * (2.2 + this.wd * 5);
+    { const br = Math.sin(this.bt) * (0.004 + this.wd * 0.022), q = 1 - this.hun * 0.055 - this.dn * 0.06; this.upper.scale.x *= q * (1 + br); this.upper.scale.y *= q * (1 + br * 1.3); if (a.limp && sp > 0.3 && !this.dn) { const u = Math.max(0, -Math.sin(this.ph) * a.limp) * 3.2; this.upper.position.x += Math.sin(this.legAng) * u * a.limp; this.upper.position.y -= Math.cos(this.legAng) * u * a.limp; } if (this.dn) { this.upper.position.x -= Math.cos(a.aim) * 7 * this.dn; this.upper.position.y -= Math.sin(a.aim) * 7 * this.dn; } }
     // arma
     let gx = 2 - this.ads * 1 + this.sprint * 1, gy = 5 - this.ads * 3.5 + this.sprint * 6, gr = -this.sprint * 0.85, rec = a.recoil || 0;
     if (G.pistol) { gx = 0; gy = 0; gr = -this.sprint * 0.6; }
@@ -285,7 +297,12 @@ export class Rig {
     this.gunPose(pose, this.gunId === 'rpg' && a.reload < 0 && a.spent);
     // ---- acciones con las manos
     const sling = () => { gx = 3; gy = 9; gr = 0.32; this.gun.scale.set(0.42, 1); }; // fusil colgado (escorzo: cuelga vertical)
-    if (act) {
+    // gestos (render/gestures.js): las manos pasan de una cosa a otra en un par de décimas, sin saltos
+    const D = act && DRAW[act.type]; let ge = null; if ((D ? act : null) !== this.gA) { this.gA = D ? act : null; this.gS = 0; if (this.hands && !a.mountHands) { this.h0 = this.hands; this.handT = 0; } } if (D) { this.gS += dt; ge = D({ t: act.t, s: this.gS, fx, k, G }); this.gm = ge.g; } this.gk = lerp(this.gk || 0, ge ? 1 : 0, Math.min(1, dt * 10));
+    if (this.gk > 0.01 && !this.stow) { const q = this.gk; if (this.gm === 'hang') { gx = lerp(gx, 3, q); gy = lerp(gy, 9, q); gr = lerp(gr, 0.32, q); this.gun.scale.x *= lerp(1, 0.42, q); } else if (this.gm === 'low') { gr += 0.62 * q; gx -= 3 * q; gy += 4 * q; } else if (this.gm === 'one') { gr += 0.24 * q; gy += 3 * q; } else if (this.gm === 'left') { gr += 0.5 * q; gy += 4 * q; } }
+    if (ge) { freeL = ge.l || null; freeR = ge.r || null; if (ge.h) { head[0] += ge.h[0]; head[1] += ge.h[1]; headRot += ge.h[2]; } if (ge.w) this.upperTwist += ge.w; if (ge.up) this.upper.scale.set(this.upper.scale.x * ge.up, this.upper.scale.y * ge.up); if (ge.f) { this.upper.position.x += Math.cos(a.aim) * ge.f * this.gk; this.upper.position.y += Math.sin(a.aim) * ge.f * this.gk; } }
+    head[0] -= this.hun * 3; if (this.dn) { const q = this.dn; head[0] -= 4 * q; if (!act) { gx = lerp(gx, 12, q); gy = lerp(gy, 17, q); gr = lerp(gr, -0.75, q); this.gun.scale.x *= lerp(1, 0.8, q); freeR = [-9 + Math.sin(this.bt * 0.5) * 1.5, 29]; headRot += Math.sin(this.bt * 0.35) * 0.18; } }
+    if (act && !D) {
       const t = act.t;
       if (act.type === 'bandage') {
         sling();
@@ -321,11 +338,11 @@ export class Rig {
       else if (act.type === 'nvg') { // la mano izquierda va al visor, lo gira sobre el soporte y vuelve al arma
         const x = 14 + 7 * (this.nvK || 0), P = [head[0] + x, head[1] - 8.6], q = t < 0.28 ? ease(t / 0.28) : t > 0.74 ? 1 - ease((t - 0.74) / 0.26) : 1; gr += 0.2 * q; gy += 2 * q; freeL = lerp2([gx + G.sup[0] * 0.8, gy + G.sup[1]], P, q); headRot += -0.06 * q; }
       else if (act.type === 'drag') { sling(); freeL = [38, -9]; freeR = [38, 9]; head[0] += 3; }
-    } else if (a.hurt && !a.ads) { // herido: una mano presiona la herida, el arma en la otra
+    } else if (!act && a.hurt && !a.ads) { // herido: una mano presiona la herida, el arma en la otra
       const W = WOUND[a.hurt] || WOUND.stomach; freeL = [W[0] + 1, W[1] - 2]; gr += 0.35; gy += 3;
       fx.beginFill(0x7a1a14, 0.6).drawCircle(W[0], W[1], 4).endFill();
     }
-    this.gun.visible = (!a.mountHands || a.stow) && !k.civ; if (k.civ) this.civil(a, act, sp, fx, (l, r) => { freeL = freeL && !(act && /^(hands|cower|sit|sweep|carry)$/.test(act.type)) ? freeL : l; freeR = r; });
+    this.gun.visible = (!a.mountHands || a.stow) && !k.civ; if (k.civ) this.civil(a, act, sp, fx, (l, r) => { freeL = (ge && ge.l) || (freeL && !(act && CIVIL.test(act.type)) ? freeL : l); freeR = (ge && ge.r) || r; });
     if (this.nv) { const A = act && act.type === 'nvg' ? act : null; if (A && this.nvA !== A) this.nvTo = A.on ?? !a.nvg; this.nvA = A; const k = A ? (this.nvTo ? 0 : 1) + (this.nvTo ? 1 : -1) * ease(clamp((A.t - 0.3) / 0.38, 0, 1)) : a.nvg ? 1 : 0; if (Math.abs(k - this.nvK) > 0.004) { this.nvK = k; drawNvg(this.nv, k); } }
     if (a.work) { // sirviendo el mortero (o recogiéndolo): coge la granada de la caja, la presenta en la boca, la suelta y se aparta
       const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), dx = (a.work[0] - a.x) * 100 - this.upper.x, dy = (a.work[1] - a.y) * 100 - this.upper.y, M = [dx * c0 - dy * s0, dx * s0 + dy * c0], far = Math.hypot(M[0], M[1]), top = far > 46 ? [M[0] * 46 / far, M[1] * 46 / far] : M, box = a.crate ? ((dx, dy) => { const x = (dx * 100 - this.upper.x) * c0 - (dy * 100 - this.upper.y) * s0, y = (dx * 100 - this.upper.x) * s0 + (dy * 100 - this.upper.y) * c0, d = Math.hypot(x, y - 18), m = Math.min(1, 42 / (d || 1)); return [x * m, 18 + (y - 18) * m]; })(a.crate[0] - a.x, a.crate[1] - a.y) : [24, 36], A = act && act.type === 'mortar' ? act : null, t = A ? A.t : 0; sling();

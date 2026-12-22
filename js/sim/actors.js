@@ -4,6 +4,7 @@ import { clamp, srnd as rnd, S as RNGG } from '../core/util.js';
 import { WEAPONS, makeGun, coolGun, ammoW } from './weapons.js';
 import { mkItem, MAGITEM } from './items.js';
 import { makeKit } from './kit.js';
+import { gesture, drop } from './gestures.js';
 import { playCues, boltKeys } from './reloadCues.js';
 import { near } from './spatial.js';
 import { STEP, GM } from '../world/materials.js';
@@ -196,8 +197,9 @@ export class Actor {
   // ---------------- arma
   // ---------------- acciones animadas (vendar, cambiar de arma, abrir puertas...)
   startAct(type, dur, o = {}) { if (this.act && (this.act.type === 'bandage' || this.act.type === 'aid') && type !== 'bandage' && type !== 'aid') return false; this.act = Object.assign({ type, t: 0, dur }, o); return true; }
+  gesture(type, o) { return gesture(this, type, o); }
   updateAct(dt) {
-    const A = this.act; if (!A) return;
+    if (this.act && this.act.soft) drop(this); const A = this.act; if (!A) return;
     A.t += dt / A.dur; if (A.cycle) A.cyc = (A.cyc || 0) + dt / A.cycle;
     if (A.mid && A.t >= 0.5) { const f = A.mid; A.mid = null; f(); }
     if (A.t >= 1) { if (A.loop) { A.t = 0; return; } this.act = null; A.done && A.done(); }
@@ -205,7 +207,7 @@ export class Actor {
   get busy() { return !!this.act && (this.act.type === 'bandage' || this.act.type === 'aid' || this.act.type === 'switch' || this.act.type === 'extract' || this.act.type === 'mortar'); }
   // visor nocturno: va en el soporte del casco. Bajarlo o subirlo lleva una mano y algo más de medio segundo
   get goggles() { return this.team === 0 && !this.captive && this.kit.head === 'helmet' && !!this.kit.headset; }
-  toggleNvg(on = !this.nvg) { if (!this.goggles || !this.alive || this.downed || on === !!this.nvg || this.act || this.gun.reload >= 0) return false; this.g.audio?.foley('selector', this.x, this.y, 0.5); this.act = { type: 'nvg', t: 0, dur: 0.75, on, mid: () => { this.nvg = on; this.g.audio?.foley(on ? 'nvg_on' : 'nvg_off', this.x, this.y, 0.9); } }; return true; }
+  toggleNvg(on = !this.nvg) { if (!this.goggles || !this.alive || this.downed || on === !!this.nvg || (this.act && !this.act.soft) || this.gun.reload >= 0) return false; this.g.audio?.foley('selector', this.x, this.y, 0.5); this.act = { type: 'nvg', t: 0, dur: 0.75, on, mid: () => { this.nvg = on; this.g.audio?.foley(on ? 'nvg_on' : 'nvg_off', this.x, this.y, 0.9); } }; return true; }
   // vendaje propio o de un compañero tendido; tapona la hemorragia más grave
   startBandage(target = this) {
     if (!this.alive || !target.alive || !target.health.bleeds.length || this.bandages <= 0 || this.busy) return false;
@@ -237,7 +239,7 @@ export class Actor {
     let it = null; if (this.inv) { it = this.inv.find((i) => i.def.kind === 'grenade'); if (!it) return false; } else if (!(this.grenades > 0)) return false;
     if (this.gun.reload >= 0) this.gun.reload = -1;
     this.g.audio?.play('gren_pin', this.x, this.y, { gain: 0.7, wet: 0.2 });
-    this.act = { type: 'throw', t: 0, dur: 0.85, mid: () => { if (!this.alive) return; if (it) this.inv.consume(it); else this.grenades--; this.g.explosives.throwGrenade(this, tx, ty); } };
+    this.act = { type: this.crouch && Math.hypot(tx - this.x, ty - this.y) < 12 ? 'throwlow' : 'throw', t: 0, dur: 0.85, mid: () => { if (!this.alive) return; if (it) this.inv.consume(it); else this.grenades--; this.g.explosives.throwGrenade(this, tx, ty); } };
     return true;
   }
   // onda expansiva: daño repartido por todo el cuerpo, más fracturas y hemorragias cerca
@@ -342,6 +344,7 @@ export class Actor {
   fire(spread, aimZ, aimDist) {
     const gun = this.gun, w = gun.w, g = this.g; if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
     if (gun.jam || gun.hot) { if (gun.cd <= 0) { g.audio?.foley('dryfire', this.x, this.y, 0.7); gun.cd = 0.35; } if (!this.isPlayer) { if (gun.jam) this.startClear(); else if (w.barrel && gun.heat > 0.85) this.startBarrel(); } return false; }
+    if (this.act && this.act.soft) this.act = null; // disparar está por delante de cualquier gesto
     if (gun.chamber === 0) { g.audio?.foley('dryfire', this.x, this.y, 0.8); gun.cd = 0.25; return false; }
     gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; }
     gun.cd = 60 / w.rpm;

@@ -13,6 +13,7 @@ const wheels = (xf, xr, y, r, w, hp) => [['wFL', xf, -y], ['wFR', xf, y], ['wRL'
 // ================================================================ technical
 // Camioneta civil con una ametralladora pesada en la caja. Chapa de 1 mm: no protege de nada, pero corre
 const technical = {
+  trunk: { w: 10, h: 9, name: 'Caja de la camioneta', at: [-2.46, 0], door: 2, see: [-1.5, -0.72, -0.24, 0.24] },
   id: 'technical', name: 'Technical', L: 5.0, W: 1.8, H: 1.75, mass: 2150, cg: [0.1, 0, 0.72], wb: 3.0, track: 1.5, clear: 0.24,
   drive: { kind: 'wheels', driven: 0.52, power: 78000, force: 8800, gears: [5.2, 10.5, 17, 24.5, 38], vmax: 36, vrev: 7, idle: 850, red: 5200, cyl: 4, diesel: 1, brake: 1, cda: 0.95, steer: 0.6, steerRate: 1.7, flat: 0.5 },
   body: { col: '#b8b2a2', hood: [0.98, 2.42], cab: [-0.55, 0.95], bed: [-2.42, -0.62], z: 1.05, roof: 1.75 },
@@ -65,6 +66,7 @@ const humBase = { lights: [[2.28, -0.75], [2.28, 0.75]], sound: { size: 1.15, ex
 
 // M998 de carga: sin puertas ni techo sobre la caja. El más ligero y rápido, y no protege a nadie
 const humvee_cargo = Object.assign({}, HUM, humBase, {
+  trunk: { w: 10, h: 14, name: 'Caja del M998', at: [-2.32, 0], door: 2, see: [-2.12, -0.55, -0.26, 0.26] },
   id: 'humvee_cargo', name: 'Humvee M998 · transporte', mass: 2550, cg: [0.05, 0, 0.78], drive: humDrive({}),
   body: { col: '#a08d68', cargo: 1, z: 1.18, roof: 1.83 }, opq: [[0.85, 2.28, -1.05, 1.05, 1.18], [-2.28, 0.85, -1.05, 1.05, 1.0]],
   doors: [Object.assign({}, humDoors[0], { soft: 1, z: 1.25 }), Object.assign({}, humDoors[1], { soft: 1, z: 1.25 }), { name: 'portón trasero', drop: 1, hinge: [-2.28, -0.95], len: 1.9, dir: Math.PI / 2, swing: 1, max: 1, z: 1.1 }],
@@ -79,17 +81,20 @@ const humvee_cargo = Object.assign({}, HUM, humBase, {
 });
 // M1025 artillado: puertas y mamparos que paran metralla y pistola, no fusil. Artillero al descubierto
 const humvee_gun = Object.assign({}, HUM, humBase, {
+  trunk: { w: 10, h: 8, name: 'Maletero del M1025', at: [-2.32, 0], see: [-2.16, -1.36, -0.72, 0.72], lid: 1 },
   id: 'humvee_gun', name: 'Humvee M1025 · artillado', mass: 3150, cg: [0.05, 0, 0.86], drive: humDrive({}), body: { col: '#a08d68', hard: 1, z: 1.18, roof: 1.83 }, opq: humOpq(1.2), doors: humDoors, seats: humSeats(), access: humAccess, guns: humGun(),
   panels: humPanels({ body: ALU, tb: 2.5, plate: PLATE, tw: 3, td: 3, tr: 2.5, tf: 3, glass: BGLASS, tg: 9 }), comps: humComps(),
 });
 // M1114 blindado: acero balístico y cristal grueso. Para fusil; pesa casi el doble, acelera peor y se inclina más
 const humvee_armor = Object.assign({}, HUM, humBase, {
+  trunk: { w: 8, h: 6, name: 'Maletero del M1114', at: [-2.32, 0], see: [-2.12, -1.46, -0.66, 0.66], lid: 1 },
   id: 'humvee_armor', name: 'Humvee M1114 · blindado', W: 2.26, H: 1.95, mass: 5350, cg: [0, 0, 1.0], drive: humDrive({ power: 106000, force: 14500, vmax: 26, steer: 0.5, steerRate: 1.0, cda: 2.2 }), body: { col: '#9a8a66', hard: 1, armor: 1, z: 1.18, roof: 1.88 }, opq: humOpq(1.24), doors: humDoors.map((d) => Object.assign({}, d, { heavy: 1 })), seats: humSeats(), access: humAccess, guns: humGun({ shield: 1 }),
   panels: humPanels({ body: ALU, tb: 3, plate: RHA, tw: 9, td: 12, tr: 6, tf: 9, glass: BGLASS, tg: 58 }).concat([P('escudo', [0.62, -0.42], [0.62, 0.42], 1.88, 2.42, RHA, 9.5, { turret: 0 }), P('escudo izquierdo', [0.62, -0.42], [0.0, -0.55], 1.88, 2.3, RHA, 9.5, { turret: 0 }), P('escudo derecho', [0.62, 0.42], [0.0, 0.55], 1.88, 2.3, RHA, 9.5, { turret: 0 })]), comps: humComps(1.1), sound: { size: 1.25, exhaust: 1.15, rattle: 0.45 },
 });
 // ================================================================ camión de transporte
 // Tres ejes, cabina de chapa y caja abierta con bancos: ocho hombres o la carga de un convoy. Lento, pesado y sin protección
 const truck = {
+  trunk: { w: 12, h: 18, name: 'Caja del camión', at: [-3.46, 0], door: 2, see: [-3.2, -0.2, -0.36, 0.36] },
   id: 'truck', name: 'Camión de transporte', L: 6.9, W: 2.36, H: 2.6, mass: 7600, cg: [-0.2, 0, 0.92], wb: 4.2, track: 1.95, clear: 0.42,
   drive: { kind: 'wheels', driven: 1, power: 132000, force: 21000, gears: [4.5, 8.5, 14, 23], vmax: 21, vrev: 4.5, idle: 600, red: 2900, cyl: 8, diesel: 1, brake: 0.9, cda: 4.2, steer: 0.56, steerRate: 0.95, flat: 0.7 },
   body: { col: '#5f6446', hood: [2.2, 3.4], cab: [0.85, 2.2], bed: [-3.4, 0.7], z: 1.5, roof: 2.6, truck: 1 }, opq: [[2.2, 3.4, -1.05, 1.05, 1.6], [0.8, 2.2, -1.15, 1.15, 1.75], [-3.42, 0.8, -1.16, 1.16, 1.75]],

@@ -17,6 +17,7 @@ import { Scenery } from './render/scenery.js';
 import { WorkerGen } from './worker/gen.js';
 import { FX } from './render/fx.js';
 import { Views } from './render/views.js';
+import { SIGNAL, idleHands } from './sim/gestures.js';
 import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H, sight } from './sim/game.js';
 import { AudioEngine } from './audio/engine.js';
 import { OrderMenu } from './ui/orders.js';
@@ -332,14 +333,14 @@ function giveOrder(type, wx, wy, o = {}) {
   game.orderCD = game.time + 1.5;
   // la orden del operador por radio (la ROE pasa a la contraria de la actual)
   game.audio?.speak('varan', type === 'roe' ? (sq[0].roe === 'free' ? 'order_roe_hold' : 'order_roe_free') : 'order_' + (ORDER_VOICE[type] || type), P.x, P.y, 0, { headset: true, gain: 0.8 });
-  if (!o.map && ['move', 'suppress', 'clear', 'defend', 'drive', 'mortar'].includes(type)) H.orderMark(wx, wy, type);
+  P.gesture(SIGNAL[type] || 'smove'); if (!o.map && ['move', 'suppress', 'clear', 'defend', 'drive', 'mortar'].includes(type)) H.orderMark(wx, wy, type);
   if (game.net && !game.net.isHost) game.net.toHost({ t: 'order', type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P.id, v: o.v, who: o.who }); else issueOrder(game, type, wx, wy, P, o);
   return true;
 }
 game.giveOrder = giveOrder;
 // fuego de mortero sobre un punto: explosivas, humo o iluminación
-game.askFire = (x, y, sh) => { const F = game.fires; if (!game.player.a.alive) return; if (game.net && !game.net.isHost) { game.net.toHost({ t: 'fuego', by: game.player.a.id, x: Math.round(x), y: Math.round(y), sh }); return; } const e = F.request(game.player.a, x, y, sh); if (e) game.hud.toast(e); };
-game.askSupport = (x, y) => { const F = game.front; if (F && F.ops) game.hud.toast(F.ops.support(game.player.a, x, y)); else game.net?.toHost({ t: 'opsup', by: game.player.a.id, x: Math.round(x), y: Math.round(y) }); };
+game.askFire = (x, y, sh) => { const F = game.fires; if (!game.player.a.alive) return; if (idleHands(game.player.a)) game.player.a.startAct('radio', 2.4, { soft: 1 }); if (game.net && !game.net.isHost) { game.net.toHost({ t: 'fuego', by: game.player.a.id, x: Math.round(x), y: Math.round(y), sh }); return; } const e = F.request(game.player.a, x, y, sh); if (e) game.hud.toast(e); };
+game.askSupport = (x, y) => { const F = game.front; if (idleHands(game.player.a)) game.player.a.startAct('radio', 2.4, { soft: 1 }); if (F && F.ops) game.hud.toast(F.ops.support(game.player.a, x, y)); else game.net?.toHost({ t: 'opsup', by: game.player.a.id, x: Math.round(x), y: Math.round(y) }); };
 function step(dt) {
   game.touch?.update();
   const R = game.renderer, [wx, wy] = R.toWorld(inp.sx, inp.sy); inp.wx = wx; inp.wy = wy;
@@ -400,6 +401,6 @@ function frame(now) {
   R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
   R.adaptive(dtMs);
   game.audio.update(rt, { listener: { x: pa.x, y: pa.y }, indoor: W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
-  if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); }
+  if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); game.invUI.update(); }
   if (game.mapOpen) game.hud.showMap(true);
 }

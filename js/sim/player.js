@@ -1,6 +1,7 @@
 // Control del operador: movimiento con inercia por postura, resistencia, balanceo del arma,
 // retroceso, apuntado con mira, linterna, vendajes, puertas (abrir/patear) y arma secundaria.
-import { clamp, lerp, noise1, S as rg } from '../core/util.js';
+import { clamp, lerp, noise1, angDiff, S as rg } from '../core/util.js';
+import { GEST, endGesture, restless, actGesture } from './gestures.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
 import { AMMO } from './weapons.js';
 import { near } from './spatial.js';
@@ -19,10 +20,22 @@ export class PlayerCtl {
     actor.onHit = (res, shooter) => { if (shooter) { const ang = Math.atan2(shooter.y - actor.y, shooter.x - actor.x); this.hitDirs.push({ ang, t: 1.6 }); this.threat(shooter, true); } this.dmgTaken += res.dmg; game.audio?.hurt(res.pen ? 1 : 0.5); };
     actor.onNearMiss = (b, d) => { if (d < 1.5) game.fx.shake(0.05); if (b.owner) this.threat(b.owner, false, d); };
   }
+  // registrar: quien abre un cuerpo, un montón o un maletero va hasta él, se pone delante y trabaja con las manos. Lo elige la interfaz
+  // (this.rum: { b: caja } o { own: 1 }, su propio equipo); mientras no llega no puede coger nada (this.rumAt)
+  rummage(dt) {
+    const a = this.a, g = this.g, R = this.rum; if (!R) { if (this.rumAt) { this.rumAt = false; endGesture(a, 'search', 'trunk', 'pouch'); } return null; }
+    if (R.own || a.veh) { this.rumAt = true; if (!a.veh && a.speed < 0.4) a.gesture('pouch'); return null; }
+    const b = R.b, v = b.kind === 'cargo' ? b.veh : null, [tx, ty] = v ? g.cargo.stand(v) : [b.x, b.y], [fx, fy] = v ? g.cargo.at(v) : [b.x, b.y], d = Math.hypot(tx - a.x, ty - a.y), want = v ? 0.35 : 0.72; if (v && a.act && a.act.type === 'search') a.act = null;
+    if (d < want + (this.rumAt ? 0.45 : 0) || (R.t > 1.5 && d < 1.35 && a.speed < 0.15)) { this.rumAt = true; if (a.speed < 0.6 && !a.act) { if (a.gesture(v ? 'trunk' : 'search')) g.audio?.foley('gear', a.x, a.y, 0.35); } if (v && !R.open) { R.open = 1; g.cargo.open(a, v, true); } return { mx: 0, my: 0, face: Math.hypot(fx - a.x, fy - a.y) > 0.2 ? Math.atan2(fy - a.y, fx - a.x) : a.aim }; }
+    this.rumAt = false; endGesture(a, 'search', 'trunk', 'pouch'); R.t = (R.t || 0) + dt; if (R.t > 7) { R.fail = 1; return null; }
+    if (R.path === undefined) { const W = g.world, s = W.nearestNav(a.x, a.y, 1.4), n = W.nearestNav(tx, ty, 1.6); R.path = d < 1.4 || s < 0 || n < 0 ? null : W.findPath(...W.navXY(s), ...W.navXY(n)); R.i = 0; }
+    let px = tx, py = ty; if (R.path) { while (R.i < R.path.length && Math.hypot(R.path[R.i][0] - a.x, R.path[R.i][1] - a.y) < 0.35) R.i++; if (R.i < R.path.length) [px, py] = R.path[R.i]; } const L = Math.hypot(px - a.x, py - a.y) || 1; return { mx: (px - a.x) / L, my: (py - a.y) / L, face: Math.atan2(py - a.y, px - a.x) };
+  }
   // acciones de la operación (mantener O): lo que hay que tocar está en el mundo y se hace quieto y con las manos libres.
   // P: pedir apoyo. Funciona igual en un invitado: la lista llega del anfitrión y es él quien valida
   operate(dt, inp) {
-    const g = this.g, a = this.a, A = ((g.warView && g.warView.o && g.warView.o.a) || []).concat(g.mines ? g.mines.acts(a) : [], g.allies ? g.allies.acts(a) : [], g.civil ? g.civil.acts(a) : []); this.actN = null; if (!A.length || !a.alive || a.downed || a.trans || inp.locked) { this.actT = 0; return; } let b = null; for (const q of A) { if (a.veh && (q.id !== 'salir' || a.veh.speed > 1)) continue; const r = Math.hypot(q.x - a.x, q.y - a.y), d = r + (q.l.startsWith('Hablar') ? 9 : 0); if (r < q.r && (!b || d < b.d2)) b = Object.assign({}, q, { d2: d }); }
+    const g = this.g, a = this.a, A = ((g.warView && g.warView.o && g.warView.o.a) || []).concat(g.mines ? g.mines.acts(a) : [], g.allies ? g.allies.acts(a) : [], g.civil ? g.civil.acts(a) : []); this.actN = null; if (!A.length || !a.alive || a.downed || a.trans || inp.locked) { this.actT = 0; this.opFace = undefined; if (this.opG) { endGesture(a, this.opG); this.opG = ''; } return; } let b = null; for (const q of A) { if (a.veh && (q.id !== 'salir' || a.veh.speed > 1)) continue; const r = Math.hypot(q.x - a.x, q.y - a.y), d = r + (q.l.startsWith('Hablar') ? 9 : 0); if (r < q.r && (!b || d < b.d2)) b = Object.assign({}, q, { d2: d }); }
+    { const k = b && inp.held('KeyO') && !a.busy && !a.veh && !this.actCD && a.speed < 0.7 ? actGesture(b) : ''; if (this.opG && this.opG !== k) { endGesture(a, this.opG); this.opG = ''; } this.opFace = undefined; if (k) { this.opG = k; if (Math.hypot(b.x - a.x, b.y - a.y) > 0.25) this.opFace = Math.atan2(b.y - a.y, b.x - a.x); if (!a.act || a.act.soft && a.act.type !== k) { a.act = null; a.gesture(k, { dur: b.d }); } } }
     this.actN = b; this.actCD = Math.max(0, (this.actCD || 0) - dt); if (b && inp.held('KeyO') && !a.busy && (a.veh || a.speed < 0.7) && !this.actCD) { this.actT = (this.actT || 0) + dt; if (this.actT >= b.d) { this.actT = 0; this.actCD = 1; if (b.id.startsWith('rec')) ask(g, { k: 'rec', id: +b.id.slice(3) }); else if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: b.id, by: a.id }); else if (b.id.startsWith('mina')) g.mines.disarm(b.id, a); else if (b.id.startsWith('civ')) { const t = g.civil.act(+b.id.slice(3), a); if (t) g.hud?.toast(t); } else if (g.front && g.front.ops) g.front.ops.act(b.id, a); } } else this.actT = 0; if (b && b.id.startsWith('mina') && this.actT > 0) a.crouch = true;
     if (inp.pressed('KeyP') && g.warView && g.warView.o) { if (g.front && g.front.ops) g.hud?.toast(g.front.ops.support(a)); else g.net?.toHost({ t: 'opsup', by: a.id }); }
   }
@@ -67,7 +80,8 @@ export class PlayerCtl {
     if (inp.ax || inp.ay) { mx = inp.ax; my = inp.ay; mag = Math.hypot(mx, my) < 0.55 ? 0.5 : 1; }
     const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
     const bandaging = !!a.act && (a.act.type === 'bandage' || a.act.type === 'aid'); this.bandT = bandaging ? a.act.t : -1;
-    if (inp.locked || a.veh) { mx = my = 0; }
+    if (inp.locked || a.veh) { mx = my = 0; } const RQ = this.rummage(dt); if (RQ) { mx = RQ.mx; my = RQ.my; mag = 0.85; } if (a.act && a.act.soft && GEST[a.act.type]?.kneel) a.crouch = true;
+    const face = RQ ? RQ.face : this.opFace;
     // si un compañero te está curando, te quedas quieto hasta que termine
     // (en red, el gesto de quien te cura llega con la persona a la que atiende: ver net/net.js)
     this.treated = g.actors.some((o) => o !== a && o.alive && !o.gone && o.act && o.act.type === 'aid' && o.act.target === a);
@@ -88,12 +102,14 @@ export class PlayerCtl {
     let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (a.carry) sp *= 0.72; else if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (bandaging) sp *= 0.45;
     sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
     a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
+    // parado un buen rato sin que pase nada: se estira, comprueba el arma, bebe
+    if (ml || a.ads || inp.mouseL || inp.locked || a.supp > 0.02 || a.crouch) { this.calmT = 0; if (ml) endGesture(a, 'drink', 'check', 'wipe', 'stretch'); } else if ((this.calmT = (this.calmT || 0) + dt) > 16) restless(this, a, g.time, ['check', 'drink', 'wipe', 'stretch'], 20);
     // resistencia y respiración
     if (a.sprint && a.speed > 2) this.stamina = Math.max(0, this.stamina - dt * 0.12 * (2 - this.weightFactor())); else this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.14 : 0.075));
     this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + a.health.painEff * 0.5, dt * 2);
     // apuntado: balanceo, retroceso, golpes y supresión
     if (inp.locked) { a.ads = false; a.sprint = false; }
-    const t = g.time, tgt = inp.locked ? a.aim - this.recoil : Math.atan2(inp.wy - a.ly, inp.wx - a.lx);
+    const t = g.time, tgt = face !== undefined ? a.aim - this.recoil + clamp(angDiff(face, a.aim), -dt * 7, dt * 7) : inp.locked ? a.aim - this.recoil : Math.atan2(inp.wy - a.ly, inp.wx - a.lx);
     const swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
     const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
     this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 11); this.recoil += this.recoilV * dt;

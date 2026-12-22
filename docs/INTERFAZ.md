@@ -46,3 +46,14 @@ Se guarda por rol en `uc2.kits` con `packInv` y viaja en `roster[k].char.inv`, l
 ## Red
 
 Mensajes añadidos: `ready` (sala), `gun` y `kit` dentro de `role`, y `tac` (ruta y marcadores durante la partida).
+
+## Registrar de un cuerpo a otro
+
+`Loot.around()` da lo que hay a 5,5 m con camino libre (cuerpos, montones y maleteros), en orden de recorrido. En el inventario, Q y E o los
+botones eligen uno; `player.rum` guarda cuál y `PlayerCtl.rummage()` lleva al operador hasta él. Mientras no llega (`rumAt`) no se puede coger nada.
+
+## Gestos
+
+`js/sim/gestures.js` dice cuánto duran y quién los empieza; `js/render/gestures.js`, cómo se ven. Son «blandos»: disparar, apuntar, correr o
+recargar los corta. Para añadir uno: entrada en `GEST`, función en `DRAW` y nombre en `ACTS` (`js/net/net.js`, siempre al final).
+Aparte, sin ser gestos: encogerse bajo el fuego, respirar fuerte tras correr, cojear y la postura de malherido.

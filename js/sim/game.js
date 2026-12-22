@@ -23,6 +23,7 @@ import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute } from './a
 import { buildLoadout, ROLES, uidSpace } from './items.js';
 import { ActorIndex, near } from './spatial.js';
 import { Loot } from './loot.js';
+import { Cargo } from './cargo.js';
 import { Vehicles } from './vehicles.js';
 import { Fires } from './fires.js';
 import { Mines } from './mines.js';
@@ -43,7 +44,7 @@ export function newGame(o = {}) {
   g.noise = (x, y, r, type, src, b) => { for (const a of near(g, x, y, r)) if (a.ai) a.ai.hear(x, y, r, type, src, b); };
   g.addActor = (a) => { g.actors.push(a); a.announced = true; g.events.emit('spawn', a); return a; };
   g.emp = (id) => g.emplacements.find((M) => M.id === id) || null; g.spawnHostile = (s, asleep) => spawnHostile(g, s, asleep);
-  g.vehicles = new Vehicles(g); g.loot = new Loot(g); g.brokenGlass = new Set(); g.brokenProps = []; g.brokenIds = new Set(); g.refs = new Map(); g.propHp = new Map();
+  g.vehicles = new Vehicles(g); g.loot = new Loot(g); g.cargo = new Cargo(g); g.brokenGlass = new Set(); g.brokenProps = []; g.brokenIds = new Set(); g.refs = new Map(); g.propHp = new Map();
   g.breaches = []; g.breach = (x, y, r, fromNet, quiet) => breach(g, x, y, r, fromNet, quiet); g.openBreach = (b) => openBreach(g, b);
   g.breakGlassCell = (ci, fromNet, quiet) => breakGlass(g, ci, fromNet, quiet);
   g.breakProp = (k, quiet) => breakProp(g, k, quiet); g.clearProp = (p) => clearProp(g, p); g.shatter = (gid) => shatter(g, gid, true);
@@ -278,7 +279,7 @@ export function stepWorld(g, dt, inp) {
   for (const ai of g.ai) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.mines.update(dt); g.allies.update(dt); g.civil.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.mines.update(dt); g.allies.update(dt); g.civil.update(dt); g.cargo.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);

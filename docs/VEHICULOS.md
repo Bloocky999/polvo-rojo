@@ -40,3 +40,12 @@ Una entrada en `VEHICLES` y su pintura en `artOf`. `track_rig` es un bastidor de
 ## Pruebas
 
 `node tests/run.mjs vehiculos enlaceveh sonidoveh webveh coopveh`. Con `WAV=/carpeta`, `sonidoveh` guarda los sonidos en archivos.
+
+## Maletero
+
+`js/sim/cargo.js`; el tamaño está en `trunk` de cada definición: M998 10×14, camión 12×18, technical 10×9, M1025 10×8, M1114 8×6 casillas.
+Es una caja más de `js/sim/loot.js` (`id` = `v` + número del vehículo, `kind: 'cargo'`), así que en red manda el anfitrión y se valida igual.
+Se crea cuando alguien se acerca a 16 m, con un contenido propio de ese vehículo. En campaña se guarda en `rec.cargo`: lo que se deja, sigue ahí.
+Se abre por detrás, parado y sin enemigos a bordo; a bordo llegan quienes van detrás. Si el vehículo arde, se pierde.
+Un compañero con un cargador o menos se sirve solo si hay un vehículo propio con lo suyo a menos de 26 m (`trunkThink`).
+La carga de las cajas abiertas se ve; en los modelos cerrados, solo con el portón levantado.

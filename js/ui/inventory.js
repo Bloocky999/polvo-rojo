@@ -3,7 +3,7 @@
 // R gira el objeto mientras se arrastra, doble clic lo pasa de un contenedor a otro, clic derecho
 // abre las acciones. Los iconos se dibujan por código, a la escala de la rejilla.
 import { AMMO, CAL, AMMO_DEF } from '../sim/weapons.js';
-import { ITEMS, Grid, mkItem, iw, ih, itemKg, MAGITEM } from '../sim/items.js';
+import { ITEMS, Grid, mkItem, iw, ih, itemKg, MAGITEM, suits } from '../sim/items.js';
 const $ = (id) => document.getElementById(id);
 export const CELL = 46;
 
@@ -23,12 +23,34 @@ export class InventoryUI {
     document.body.appendChild(root);
     root.addEventListener('pointermove', (e) => this.onMove(e)); root.addEventListener('pointerup', (e) => this.onUp(e));
     root.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('keydown', (e) => { if (!this.open) return; if (e.code === 'KeyR' && this.drag) { const D = this.drag; D.rot = !D.rot; const t = D.gx; D.gx = D.gy; D.gy = t; this.ghost(); this.onMove(this.lastE); } });
+    addEventListener('keydown', (e) => { if (!this.open || e.repeat) return; if (!this.drag && this.loot) { if (e.code === 'KeyE' || e.code === 'ArrowRight') return this.step(1); if (e.code === 'KeyQ' || e.code === 'ArrowLeft') return this.step(-1); if (e.code === 'KeyF') return this.takeAmmo(); } if (e.code === 'KeyR' && this.drag) { const D = this.drag; D.rot = !D.rot; const t = D.gx; D.gx = D.gy; D.gy = t; this.ghost(); this.onMove(this.lastE); } });
     root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.invMenu')) $('invMenu').hidden = true; });
   }
   get inv() { return this.g.player.a.inv; }
-  show(loot) { this.loot = loot || null; this.open = true; this.root.hidden = false; document.body.classList.add('ui-open'); this.render(); this.g.audio?.foley('gear', this.g.player.a.x, this.g.player.a.y, 0.6); }
-  hide() { this.open = false; this.root.hidden = true; this.drag = null; document.body.classList.remove('ui-open'); this.loot = null; $('invTip').hidden = true; $('invMenu').hidden = true; }
+  // ---------- de un cuerpo a otro: la lista de lo que hay cerca. Al elegir uno, el operador va hasta él; hasta que llega no se puede tocar
+  show(loot) { this.near = this.g.loot.around(this.g.player.a); if (loot && !this.near.includes(loot)) this.near.unshift(loot); else if (loot) { this.near = [loot, ...this.near.filter((b) => b !== loot)]; } this.loot = loot || null; this.go(); this.open = true; this.root.hidden = false; document.body.classList.add('ui-open'); this.render(); this.g.audio?.foley('gear', this.g.player.a.x, this.g.player.a.y, 0.6); }
+  get at() { const pc = this.g.player; return !this.loot || pc.a.veh || !!pc.rumAt; }
+  go() { const pc = this.g.player, R = pc.rum; if (R && R.open && (!this.loot || R.b !== this.loot)) this.g.cargo.open(pc.a, R.b.veh, false); if (!R || R.b !== this.loot) { pc.rumAt = false; pc.rum = this.loot ? { b: this.loot } : { own: 1 }; } }
+  pick(b) { if (!b || b === this.loot || this.drag) return; this.prev = this.at ? this.loot : this.prev; this.loot = b; this.go(); this.wasAt = null; this.near = this.g.loot.around(this.g.player.a, this.near); if (!this.near.includes(b)) this.near.push(b); $('invTip').hidden = $('invMenu').hidden = true; this.render(); }
+  step(d) { const L = this.near; if (L.length < 2) return; this.pick(L[(Math.max(0, L.indexOf(this.loot)) + d + L.length) % L.length]); }
+  // en cada fotograma: cuándo llega, si no puede llegar, y si el vehículo se marcha
+  update() {
+    if (!this.open) return; const g = this.g, pc = g.player, a = pc.a, b = this.loot; if (!b) return; if (b.kind === 'cargo' && (!b.veh || (!a.veh && !g.cargo.can(b.veh, a)))) { this.lose(); return; }
+    if (pc.rum && pc.rum.fail) { g.hud?.toast('No se llega hasta ahí'); const p = this.prev; if (p && p !== b) { this.near = this.near.filter((q) => q !== b); this.pick(p); } else this.lose(); return; }
+    if (this.at !== this.wasAt) { this.wasAt = this.at; if (this.at) { this.near = g.loot.around(a, this.near); if (!this.near.includes(b)) this.near.unshift(b); } this.render(); }
+  }
+  lose() { this.near = this.near.filter((q) => q !== this.loot); this.loot = null; this.go(); this.render(); }
+  label(b) { return b.kind === 'body' ? b.title + (b.gun && ITEMS['w_' + b.gun] ? ', ' + ITEMS['w_' + b.gun].short : '') : b.title; }
+  // lo que hay junto a uno: botones para ir de uno a otro
+  navEl() {
+    const el = document.createElement('div'), L = this.near, me = this.g.player.a, i = L.indexOf(this.loot); el.className = 'lootNav'; if (L.length < 2) return null;
+    el.innerHTML = `<div class="lnBar"><button data-d="-1" aria-label="Anterior"><kbd>Q</kbd></button><span>${i + 1} de ${L.length}</span><button data-d="1" aria-label="Siguiente"><kbd>E</kbd></button></div><div class="lnList"></div>`; for (const b of el.querySelectorAll('[data-d]')) b.onclick = () => this.step(+b.dataset.d);
+    const H = el.lastChild; for (const b of L) { const q = document.createElement('button'), n = b.grid.items.length, d = Math.hypot(b.x - me.x, b.y - me.y); q.className = (b === this.loot ? 'on' : '') + (n ? '' : ' nada'); q.innerHTML = `<b></b><small>${n ? `${n} ${n === 1 ? 'objeto' : 'objetos'}` : 'Vacío'}${b !== this.loot && d > 1.5 ? `, a ${Math.round(d)} m` : ''}</small>`; q.firstChild.textContent = this.label(b); q.onclick = () => this.pick(b); H.appendChild(q); } return el;
+  }
+  // munición para las armas que lleva, mientras quepa
+  useful() { const a = this.g.player.a; return this.loot && this.at ? this.loot.grid.items.filter((it) => suits(it, a)) : []; }
+  takeAmmo() { const L = this.useful(); if (!L.length) return; let n = 0; for (const it of L) { const x = it.x, y = it.y, r = it.rot; this.loot.grid.remove(it); if (this.inv.add(it)) n++; else { this.loot.grid.place(it, x, y, r); break; } } this.g.hud?.toast(n ? `${n} ${n === 1 ? 'cargador cogido' : 'cargadores cogidos'}` : 'No cabe'); if (n) this.g.audio?.foley('gear', this.g.player.a.x, this.g.player.a.y, 0.6); this.after(); this.render(); }
+  hide() { const pc = this.g.player; if (pc.rum && pc.rum.open) this.g.cargo.open(pc.a, pc.rum.b.veh, false); pc.rum = null; this.near = []; this.wasAt = null; this.open = false; this.root.hidden = true; this.drag = null; document.body.classList.remove('ui-open'); this.loot = null; $('invTip').hidden = true; $('invMenu').hidden = true; }
   // ---------- dibujo
   render() {
     const inv = this.inv, a = this.g.player.a;
@@ -50,7 +72,7 @@ export class InventoryUI {
     const gridBlock = (host, title, grid, clear = true) => { if (clear) host.innerHTML = ''; const h = document.createElement('h5'), used = grid.items.reduce((n, i) => n + i.def.w * i.def.h, 0); h.textContent = title; h.insertAdjacentHTML('beforeend', `<small>${used}/${grid.w * grid.h}</small>`); host.appendChild(h); host.appendChild(this.gridEl(grid)); };
     gridBlock($('invRig'), 'Portaplacas', inv.rig); gridBlock($('invRig'), 'Bolsillos', inv.pockets, false);
     const pk = $('invPack'); pk.innerHTML = ''; if (inv.pack) gridBlock(pk, inv.slots.pack.def.name, inv.pack, false); else pk.innerHTML = '<h5>Sin mochila</h5>';
-    const lt = $('invLoot'); lt.innerHTML = ''; lt.hidden = !this.loot; if (this.loot) gridBlock(lt, this.loot.title, this.loot.grid, false);
+    const lt = $('invLoot'); lt.innerHTML = ''; lt.hidden = !this.loot; if (this.loot) { const nv = this.navEl(); if (nv) lt.appendChild(nv); gridBlock(lt, this.label(this.loot), this.loot.grid, false); lt.classList.toggle('lejos', !this.at); if (!this.at) { const w = document.createElement('div'); w.className = 'lnGo'; w.textContent = 'Acercándote'; lt.appendChild(w); } else if (this.useful().length) { const q = document.createElement('button'); q.className = 'lnAmmo'; q.innerHTML = '<kbd>F</kbd>Coger munición para tus armas'; q.onclick = () => this.takeAmmo(); lt.insertBefore(q, lt.lastChild); } }
   }
   // una sola pista, la que toca en cada momento
   hint() { $('invHint').innerHTML = this.drag ? '<span><kbd>R</kbd>Girar</span><span>Suéltalo fuera para tirarlo</span>' : this.loot ? '<span>Doble clic para coger</span><span><kbd>Tab</kbd></span>' : '<span><kbd>Tab</kbd></span>'; }
@@ -135,7 +157,7 @@ export class InventoryUI {
     const inv = this.inv, from = this.where(it);
     if (it.def.kind === 'med' && !this.loot) { this.hide(); this.g.medUI?.show(it.def.med); return; }
     if (this.loot && from.grid === this.loot.grid) { if (it.def.slot && !inv.slots[it.def.slot]) { this.equip(it, it.def.slot, from); this.render(); return; } this.detach(it, from); if (!inv.add(it)) { this.loot.grid.add(it); this.g.hud?.toast('No cabe'); } this.after(); this.render(); return; }
-    if (this.loot) { this.detach(it, from); if (!this.loot.grid.add(it)) { if (from.slot) inv.slots[from.slot] = it; else from.grid.add(it); this.g.hud?.toast('No cabe'); } this.after(); this.render(); return; }
+    if (this.loot && !this.at) return; if (this.loot) { this.detach(it, from); if (!this.loot.grid.add(it)) { if (from.slot) inv.slots[from.slot] = it; else from.grid.add(it); this.g.hud?.toast('No cabe'); } this.after(); this.render(); return; }
     if (it.def.slot && from.grid) { this.equip(it, it.def.slot, from); this.render(); }
   }
   menu(ev, it) {
@@ -144,7 +166,7 @@ export class InventoryUI {
     if (it.def.kind === 'med' || it.def.kind === 'grenade') for (let k = 0; k < 4; k++) acts.push([`Asignar a la tecla ${k + 4}`, () => { this.inv.quick[k] = it.def.id; }]);
     if (it.def.slot && from.grid) acts.push(['Equipar', () => this.equip(it, it.def.slot, from)]);
     if (from.slot) acts.push(['Quitar', () => { this.detach(it, from); if (!inv.add(it)) this.toGround(it); this.after(); }]);
-    if (it.def.kind === 'mag' && it.def.cap > 1) { acts.push(['Comprobar munición', () => this.g.hud?.toast(`${it.def.short}: ${it.count}/${it.def.cap}, ${AMMO[it.ammo]?.name || ''}`)]);
+    if (it.def.kind === 'mag' && it.def.cap > 1) { acts.push(['Comprobar munición', () => { const A = this.g.player.a; if (A.act && A.act.soft) A.act = null; A.gesture('check'); this.g.hud?.toast(`${it.def.short}: ${it.count}/${it.def.cap}, ${AMMO[it.ammo]?.name || ''}`); }]);
       if (it.count > 0) { acts.push(['Recargar con este cargador', () => { this.inv.nextMag = it; this.g.hud?.toast('Siguiente recarga: este cargador'); }]); acts.push(['Vaciar cargador', () => this.unload(it)]); } }
     if (it.def.kind === 'ammo') acts.push(['Llenar cargadores', () => this.fillAll(it)]);
     if (it.def.kind === 'weapon' && it.gun && !it.gun.w.launcher && !it.gun.w.tube && it.gun.mag > 0 && from.grid) acts.push(['Sacar el cargador', () => { const gn = it.gun, m = mkItem(gn.magDef || MAGITEM[gn.w.magType], { count: gn.mag, ammo: gn.ammo }); gn.mag = 0; if (!this.inv.add(m)) this.toGround(m); }]);
@@ -165,7 +187,7 @@ export class InventoryUI {
     while (left > 0) { const b = mkItem(id, { count: Math.min(left, ITEMS[id].cap) }); left -= b.count; if (!this.inv.add(b)) this.toGround(b); }
     mag.count = 0; this.after();
   }
-  toGround(it) { const a = this.g.player.a, box = this.g.loot.drop(a.x, a.y, it); if (!this.loot) this.loot = box; }
+  toGround(it) { const a = this.g.player.a, box = this.g.loot.drop(a.x, a.y, it); if (!this.loot) { this.loot = box; this.near = [box]; this.go(); } else if (!this.near.includes(box)) this.near.push(box); }
   after() { const a = this.g.player.a; a.gunsFromInv(); a.syncMags(); this.g.hud?.invChanged?.(); this.g.loot.commit(this.loot); }
   // lo que se está registrando ha cambiado por otro lado (otro jugador, o el anfitrión lo ha confirmado)
   boxChanged(b) { if (this.loot && this.loot.merged) this.loot = this.loot.merged; if (this.open && this.loot === b && !this.drag) this.render(); }

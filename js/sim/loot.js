@@ -18,15 +18,27 @@ export class Loot {
   stamp(b) { b.base = new Map(b.grid.items.map((it) => [it.uid, sig(it)])); }
   // caja de un cuerpo (milicianos y equipo IA; el equipo de un jugador caído sigue siendo suyo)
   body(a) {
-    const id = 'a' + a.id; let b = this.boxes.get(id); if (b || a.alive || a.human) return b || null; if (!this.auth) return null;
+    const id = 'a' + a.id; let b = this.boxes.get(id); if (b || a.alive || a.human || a.team === 2) return b || null; // a los civiles no se les registra
+    if (!this.auth) return null;
     const m = this.g.squad.find((q) => q.a === a), rg = new RNG(((this.g.seed >>> 0) ^ Math.imul(a.id, 2654435761)) >>> 0);
-    b = this.make(id, { kind: 'body', actor: a, x: a.x, y: a.y, title: m ? 'Equipo de ' + m.name : 'Cuerpo · miliciano', grid: a.inv ? invToGrid(a.inv) : lootOf(a, () => rg.next()) });
+    b = this.make(id, { kind: 'body', actor: a, x: a.x, y: a.y, title: m ? 'Equipo de ' + m.name : a.team ? 'Miliciano' : 'Soldado', gun: a.guns[0] && a.guns[0].id, grid: a.inv ? invToGrid(a.inv) : lootOf(a, () => rg.next()) });
     this.stamp(b); this.publish(b); return b;
   }
   // lo que hay para registrar junto a un punto: primero el cuerpo más cercano, si no, un montón con algo dentro
   near(me) {
-    let best = null, bd = 1.7; for (const a of this.g.actors) { if (a === me || a.alive || a.human) continue; const d = Math.hypot(a.x - me.x, a.y - me.y); if (d < bd && this.body(a)) { bd = d; best = a; } }
-    return best ? this.body(best) : this.pileAt(me.x, me.y);
+    const C = this.g.cargo; if (me.veh) { const v = C.reach(me); return v ? C.box(v) : null; }
+    let best = null, bd = 1.7; for (const a of this.g.actors) { if (a === me || a.alive || a.human || a.veh || a.gone) continue; const d = Math.hypot(a.x - me.x, a.y - me.y); if (d < bd) { const b = this.body(a); if (b) { bd = d; best = b; } } }
+    const v = C.reach(me); if (v) { const [x, y] = C.at(v), d = Math.hypot(x - me.x, y - me.y); if (!best || d < bd) return C.box(v); }
+    return best || this.pileAt(me.x, me.y);
+  }
+  // todo lo que se puede registrar sin alejarse: cuerpos, lo tirado por el suelo y maleteros, a pocos pasos y con camino libre. En orden de
+  // recorrido, cada uno el más cercano al anterior. keep: los que ya estaban en la lista, que conservan su sitio
+  around(me, keep = [], R = 5.5) {
+    if (me.veh) { const b = this.near(me); return b ? [b] : []; } const g = this.g, W = g.world, ok = (x, y) => { const d = Math.hypot(x - me.x, y - me.y); if (d > R) return false; if (d < 1.2 || W.losHard(me.x, me.y, 0.6, x, y, 0.6)) return true; const n = W.nearestNav(x, y, 1.4), s = W.nearestNav(me.x, me.y, 1.4); if (n < 0 || s < 0) return false; const P = W.findPath(...W.navXY(s), ...W.navXY(n)); if (!P) return false; let L = 0, q = [me.x, me.y]; for (const p of P) { L += Math.hypot(p[0] - q[0], p[1] - q[1]); q = p; } return L < R * 1.6; };
+    const L = []; for (const a of g.actors) { if (a === me || a.alive || a.human || a.veh || a.gone || a.asleep || a.team === 2 || Math.abs(a.x - me.x) > R || Math.abs(a.y - me.y) > R || !ok(a.x, a.y)) continue; const b = this.body(a); if (b) L.push(b); }
+    for (const b of this.boxes.values()) if (b.kind === 'pile' && b.grid.items.length && ok(b.x, b.y)) L.push(b);
+    for (const v of g.vehicles.list) { if (Math.abs(v.x - me.x) > R + 3 || Math.abs(v.y - me.y) > R + 3 || !g.cargo.can(v, me)) continue; const [x, y] = g.cargo.stand(v); if (ok(x, y)) { const b = g.cargo.box(v); if (b) L.push(b); } }
+    const out = keep.filter((b) => L.includes(b)), left = L.filter((b) => !out.includes(b)); let q = out[out.length - 1] || me; while (left.length) { left.sort((p, r) => Math.hypot(p.x - q.x, p.y - q.y) - Math.hypot(r.x - q.x, r.y - q.y)); q = left.shift(); out.push(q); } return out;
   }
   // el cuerpo de alguien que va en un vehículo se mueve con él
   move(a) { const b = this.boxes.get('a' + a.id); if (b) { b.x = a.x; b.y = a.y; } }
@@ -73,7 +85,7 @@ export class Loot {
   // ---------- invitado: contenido que manda el anfitrión
   receive(m) {
     let b = this.boxes.get(m.id);
-    if (!b) { b = this.make(m.id, { kind: m.k, title: m.ti, x: m.x, y: m.y, grid: new Grid(m.w, m.h, m.ti) }); if (m.k === 'body') b.actor = this.g.net.byId.get(+m.id.slice(1)); }
+    if (!b) { b = this.make(m.id, { kind: m.k, title: m.ti, x: m.x, y: m.y, grid: new Grid(m.w, m.h, m.ti) }); if (m.k === 'body') { b.actor = this.g.net.byId.get(+m.id.slice(1)); b.gun = b.actor && b.actor.guns[0] && b.actor.guns[0].id; } if (m.k === 'cargo') b.veh = this.g.vehicles.get(+m.id.slice(1)); }
     if (m.ack !== undefined && b.sent > m.ack) return; // aún no incluye lo último que he pedido: llegará otro que sí
     const old = new Map(b.grid.items.map((it) => [it.uid, it])); b.grid.items = [];
     for (const o of m.items) { const p = old.get(o.u), it = p && sig(p) === JSON.stringify(o) ? p : unpackItem(o); if (!it) continue; b.grid.items.push(it); it.parent = b.grid; }
