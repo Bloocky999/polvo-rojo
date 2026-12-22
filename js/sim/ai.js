@@ -638,7 +638,7 @@ export class AI {
     if (unseen) spread += 0.025;
     if (blind) spread = 0.13 + RG.next() * 0.05; if (area) { spread = Math.min(spread, 0.028 + 0.5 / Math.max(12, d)); this.supT = g.time; }
     const T = this.P;
-    if (a.fire(spread, vis && T ? T.aimZFrom(a) : 1.1, d)) {
+    if (a.fire(spread, vis && T ? T.aimZFrom(a) : 1.1, d, !(vis && T))) {
       if (sq.ambush && !sq.engaged) { this.voiceT = 0; this.say('ambush_go', 1); }
       this.burst--; sq.engaged = true; sq.ambush = false; if (T && T._shooters && T._shooters.has(this)) { T._shooters.set(this, g.time); g._teamShooters?.set(this, g.time); }
       if (this.burst <= 0) { this.posBursts++; this.burstCD = ((semi ? rnd(1.3, 2.6) : area ? (heavy ? rnd(0.35, 0.9) : rnd(0.9, 1.8)) : heavy ? rnd(0.25, 0.6) : rnd(0.5, 1.3)) + a.supp * 1.0 + (a.downed ? 2.5 : 0)) * D(g).pause; }
@@ -1056,7 +1056,7 @@ export class FriendlyAI extends AI {
     if (this.burst <= 0) { if (this.burstCD > 0) return; this.burst = this.role === 'mg' ? RG.int(6, 14) : gun.w.modes.length === 1 && gun.w.modes[0] === 'SEMI' ? 1 : dist(a.x, a.y, tx, ty) > 45 ? RG.int(1, 2) : RG.int(2, 4); }
     const d = dist(a.x, a.y, tx, ty); this.aimErr = Math.max(0.003 + a.supp * 0.016, this.aimErr - dt * 0.7);
     const spread = gunAim.ads * 1.3 + this.aimErr + gun.bloom * 0.5 + (a.speed > 0.5 ? 0.025 : 0);
-    if (a.fire(spread, this.P ? this.P.aimZFrom(a) : 1.1, d)) { this.burst--; if (this.burst <= 0) this.burstCD = (this.role === 'dmr' ? rnd(0.5, 0.9) : this.role === 'mg' ? rnd(0.15, 0.35) : rnd(0.2, 0.45)) + a.supp * 0.5; }
+    if (a.fire(spread, this.P ? this.P.aimZFrom(a) : 1.1, d, !this.P)) { this.burst--; if (this.burst <= 0) this.burstCD = (this.role === 'dmr' ? rnd(0.5, 0.9) : this.role === 'mg' ? rnd(0.15, 0.35) : rnd(0.2, 0.45)) + a.supp * 0.5; }
   }
   onHit(res, shooter) { super.onHit(res, shooter); this.hurtT = this.g.time; if (shooter && isEnemy(this.a, shooter)) this.firedOn(shooter); if (this.a.alive) this.callout(res.pen ? '¡Me han dado!' : '¡Impacto en la placa!', res.pen ? 'hit' : 'plate'); }
 }

@@ -3,6 +3,7 @@
 // animaciones de apuntado, carrera, recarga (cambio de cargador), retroceso, impacto y caída.
 import { DRAW, KNEEL, CIVIL } from './gestures.js';
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
+import { lying, STAND } from './downed.js';
 import { reloadPose, BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
@@ -162,12 +163,6 @@ function drawTorso(g, k, gunId) {
 }
 // envolvente convexa (para la silueta del tronco volcado)
 function hull(P) { P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), H = []; for (const pass of [P, P.slice().reverse()]) { const s = H.length; for (const p of pass) { while (H.length >= s + 2 && X(H[H.length - 2], H[H.length - 1], p) <= 0) H.pop(); H.push(p); } H.pop(); } return H; }
-// tendido y consciente: sentado contra el suelo, con las piernas por delante; al arrastrarse empuja con una y otra
-function drawDown(g, k, ph, sp, bad) {
-  g.clear(); const w = Math.sin(ph * 1.4) * Math.min(1, sp / 0.3) * 7; for (const s of [-1, 1]) { const b = bad === s, kx = b ? 25 : 27 + s * w, ky = s * (b ? 13 : 17), fx = b ? 56 : 47 + s * w * 1.8, fy = s * (b ? 18 : 13);
-    g.lineStyle({ width: 13, color: shade(k.pants, 0.7), join: 'round', cap: 'round' }).moveTo(1, s * 8).lineTo(kx, ky).lineTo(fx - 5, fy); g.lineStyle({ width: 10.5, color: shade(k.pants, 0.9), join: 'round', cap: 'round' }).moveTo(1, s * 8).lineTo(kx, ky).lineTo(fx - 5, fy).lineStyle(0); g.beginFill(k.boot).drawEllipse(fx + 2, fy, 8, 5.6).endFill(); g.beginFill(0xffffff, 0.07).drawEllipse(fx + 3, fy - 1.5, 4, 2).endFill(); }
-  g.beginFill(shade(k.pants, 0.92)).drawEllipse(-2, 0, 11, 16).endFill();
-}
 function drawLegs(g, k, ph, amp, crouch, kick = 0, ln = null, limp = 0) {
   if (ln && Math.abs(ln[0]) + Math.abs(ln[1]) > 0.02) { // peso cargado sobre la pierna del lado al que se inclina; la otra, estirada
     g.clear(); const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11.5, hx = ln[0] * 5.9, hy = ln[1] * 5.9;
@@ -228,7 +223,7 @@ export class Rig {
     const dt = a.dt, k = this.k, G = GUNS[this.gunId], act = a.act;
     this.root.position.set(a.x, a.y);
     if (a.dead) return this.updateDead(a);
-    const sp = Math.hypot(a.vx, a.vy);
+    const sp = Math.hypot(a.vx, a.vy); if (a.down || this.dnT > 0) { this.updateDown(a, sp); if (this.dnT > 0) return; }
     this.ads = lerp(this.ads, a.ads ? 1 : 0, Math.min(1, dt * 10)); this.sprint = lerp(this.sprint, a.sprint ? 1 : 0, Math.min(1, dt * 8)); this.crouch = lerp(this.crouch, a.crouch || (act && KNEEL.test(act.type)) ? 1 : 0, Math.min(1, dt * 10));
     const wantLow = (a.low || (act && (act.type === 'smoke' || act.type === 'chat' || act.type === 'radio' || act.type === 'drag'))) && !a.ads ? 1 : 0;
     this.lowT = lerp(this.lowT, a.stow ? 0 : wantLow, Math.min(1, dt * 6)); this.stow = lerp(this.stow || 0, a.stow ? 1 : 0, Math.min(1, dt * 9)); this.look = lerp(this.look || 0, a.look || 0, Math.min(1, dt * 9));
@@ -242,8 +237,6 @@ export class Rig {
     this.ph += sp * dt * (this.crouch > 0.5 ? 5.5 : 3.9);
     const kick = act && act.type === 'kick' ? act.t : 0;
     this.legs.rotation = this.legAng; drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick, lnl, a.limp || 0);
-    // malherido en el suelo: se pasa a sentado y, si se recupera, se levanta
-    this.dn = lerp(this.dn || 0, a.down ? 1 : 0, Math.min(1, dt * (a.down ? 5 : 3.2))); if (this.dn < 0.01) this.dn = 0; if (this.dn > 0.45) { this.legs.rotation = this.legAng = a.aim; drawDown(this.legs, k, this.ph, sp, a.limp || 0); }
     this.flinch *= Math.max(0, 1 - dt * 7);
     const sway = Math.sin(this.ph) * 0.05 * clamp(sp / 3, 0, 1);
     this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * Math.sin(this.ph) * 0.07 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
@@ -269,8 +262,8 @@ export class Rig {
     }
     const fx = this.fxG; fx.clear(); this.gun.scale.set(1, 1); this.upperTwist = 0;
     // bajo el fuego se encoge entre los hombros; tras correr, el pecho sube y baja; cojeando, el cuerpo cae hacia la pierna buena
-    this.hun = lerp(this.hun || 0, clamp(((a.supp || 0) - 0.22) * 1.5, 0, 1) * (1 - this.dn), Math.min(1, dt * 6)); this.wd = clamp((this.wd || 0) + (a.sprint ? dt * 0.07 : -dt * 0.09), 0, 1); this.bt = (this.bt || 0) + dt * (2.2 + this.wd * 5);
-    { const br = Math.sin(this.bt) * (0.004 + this.wd * 0.022), q = 1 - this.hun * 0.055 - this.dn * 0.06; this.upper.scale.x *= q * (1 + br); this.upper.scale.y *= q * (1 + br * 1.3); if (a.limp && sp > 0.3 && !this.dn) { const u = Math.max(0, -Math.sin(this.ph) * a.limp) * 3.2; this.upper.position.x += Math.sin(this.legAng) * u * a.limp; this.upper.position.y -= Math.cos(this.legAng) * u * a.limp; } if (this.dn) { this.upper.position.x -= Math.cos(a.aim) * 7 * this.dn; this.upper.position.y -= Math.sin(a.aim) * 7 * this.dn; } }
+    this.hun = lerp(this.hun || 0, clamp(((a.supp || 0) - 0.22) * 1.5, 0, 1), Math.min(1, dt * 6)); this.wd = clamp((this.wd || 0) + (a.sprint ? dt * 0.07 : -dt * 0.09), 0, 1); this.bt = (this.bt || 0) + dt * (2.2 + this.wd * 5);
+    { const br = Math.sin(this.bt) * (0.004 + this.wd * 0.022), q = 1 - this.hun * 0.055; this.upper.scale.x *= q * (1 + br); this.upper.scale.y *= q * (1 + br * 1.3); if (a.limp && sp > 0.3) { const u = Math.max(0, -Math.sin(this.ph) * a.limp) * 3.2; this.upper.position.x += Math.sin(this.legAng) * u * a.limp; this.upper.position.y -= Math.cos(this.legAng) * u * a.limp; } }
     // arma
     let gx = 2 - this.ads * 1 + this.sprint * 1, gy = 5 - this.ads * 3.5 + this.sprint * 6, gr = -this.sprint * 0.85, rec = a.recoil || 0;
     if (G.pistol) { gx = 0; gy = 0; gr = -this.sprint * 0.6; }
@@ -301,7 +294,7 @@ export class Rig {
     const D = act && DRAW[act.type]; let ge = null; if ((D ? act : null) !== this.gA) { this.gA = D ? act : null; this.gS = 0; if (this.hands && !a.mountHands) { this.h0 = this.hands; this.handT = 0; } } if (D) { this.gS += dt; ge = D({ t: act.t, s: this.gS, fx, k, G }); this.gm = ge.g; } this.gk = lerp(this.gk || 0, ge ? 1 : 0, Math.min(1, dt * 10));
     if (this.gk > 0.01 && !this.stow) { const q = this.gk; if (this.gm === 'hang') { gx = lerp(gx, 3, q); gy = lerp(gy, 9, q); gr = lerp(gr, 0.32, q); this.gun.scale.x *= lerp(1, 0.42, q); } else if (this.gm === 'low') { gr += 0.62 * q; gx -= 3 * q; gy += 4 * q; } else if (this.gm === 'one') { gr += 0.24 * q; gy += 3 * q; } else if (this.gm === 'left') { gr += 0.5 * q; gy += 4 * q; } }
     if (ge) { freeL = ge.l || null; freeR = ge.r || null; if (ge.h) { head[0] += ge.h[0]; head[1] += ge.h[1]; headRot += ge.h[2]; } if (ge.w) this.upperTwist += ge.w; if (ge.up) this.upper.scale.set(this.upper.scale.x * ge.up, this.upper.scale.y * ge.up); if (ge.f) { this.upper.position.x += Math.cos(a.aim) * ge.f * this.gk; this.upper.position.y += Math.sin(a.aim) * ge.f * this.gk; } }
-    head[0] -= this.hun * 3; if (this.dn) { const q = this.dn; head[0] -= 4 * q; if (!act) { gx = lerp(gx, 12, q); gy = lerp(gy, 17, q); gr = lerp(gr, -0.75, q); this.gun.scale.x *= lerp(1, 0.8, q); freeR = [-9 + Math.sin(this.bt * 0.5) * 1.5, 29]; headRot += Math.sin(this.bt * 0.35) * 0.18; } }
+    head[0] -= this.hun * 3;
     if (act && !D) {
       const t = act.t;
       if (act.type === 'bandage') {
@@ -406,11 +399,26 @@ export class Rig {
       g.beginFill(shade(k.uni, 1.1), 0.5).drawCircle(e[0], e[1], 3).endFill();
     }
   }
+  // en el suelo (render/downed.js): cae, se queda tendido y, si se recupera, se levanta. El cuerpo no gira con la mirada: se queda como cayó y
+  // solo cambia de rumbo cuando repta o cuando lo arrastran
+  updateDown(a, sp) {
+    const dt = a.dt, k = this.k; if (!(this.dnT > 0)) { this.dnT = 0; this.dF = a.aim + Math.PI; this.dA = a.aim; this.dC = 0; this.dP = 0; this.dt0 = Math.random() * 20; this.dsd = Math.random() < 0.5 ? -1 : 1; if (!this.dg) { this.dg = new PX.Graphics(); this.dgun = new PX.Container(); this.dfx = new PX.Graphics(); this.root.addChild(this.dgun, this.dg, this.dfx); this.body = Object.create(Ragdoll.prototype); } this.dgun.removeChildren().forEach((q) => q.destroy({ children: true })); if (!k.civ) { const q = droppedGun(this.gunId); q.scale.set(1); this.dgun.addChild(q); } }
+    this.dnT = clamp(this.dnT + (a.down ? dt / 0.55 : -dt / 0.95), 0, 1); this.dt0 += dt; const on = this.dnT > 0, moving = sp > 0.08, drag = !!a.dragged || sp > 0.75;
+    if (moving && this.dnT > 0.9) { const w = Math.atan2(a.vy, a.vx), d = angDiff(w, this.dF); this.dF += clamp(d, -dt * 1.5, dt * 1.5); if (!drag) this.dP += sp * dt * 9; } this.dC = clamp(this.dC + (moving && !drag && a.down ? dt : -dt) * 1.5, 0, 1); if (!moving && this.dC > 0 && this.dt1 > 0) { this.dt1 -= dt; this.dC = Math.min(1, this.dC + dt * 1.5); } else if (moving) this.dt1 = 1.6; // tarda un momento en darse la vuelta
+    for (const q of [this.legs, this.waist, this.upper]) q.visible = !on; this.dg.visible = this.dgun.visible = this.dfx.visible = on;
+    if (!on) { this.dgun.visible = false; if (this.head.parent !== this.upper) { this.upper.addChildAt(this.head, 3); this.head.scale.set(1); this.head.rotation = 0; } this.legAng = a.aim; this.hands = null; this.crouch = 1; return; }
+    const e = ease(this.dnT), cr = ease(this.dC), act = a.act && (a.act.type === 'bandage' || a.act.type === 'treat'), L = lying(this.dt0, cr, this.dP, { hurt: a.hurt, treat: act, drag, bad: a.limp ? -a.limp : 0, sd: this.dsd }), cF = Math.cos(this.dF), sF = Math.sin(this.dF), cA = Math.cos(this.dA), sA = Math.sin(this.dA);
+    this.body.fa = this.dF; this.body.P = PT.map((n) => { const p = L[n], q = STAND[n], x = p[0] * cF - p[1] * sF, y = p[0] * sF + p[1] * cF, X = q[0] * cA - q[1] * sA, Y = q[0] * sA + q[1] * cA; return { x: lerp(X, x, e), y: lerp(Y, y, e), z: lerp(q[2], p[2], e), r: 0.06 }; }); const n = this.body.normal()[2]; this.body.sgn = (cr < 0.5 ? 1 : -1) * (Math.sign(n) || 1); this.body.draw(this.dg, k, this.head); this.root.setChildIndex(this.head, this.root.children.length - 1);
+    // el arma, en el suelo junto a él; al reptar, cruzada a la espalda
+    const gx = lerp(0.02, 0.05, cr), gy = lerp(-0.62 * this.dsd, 0, cr), gz = this.dF + lerp(0.35, 2.75, cr); this.dgun.position.set((gx * cF - gy * sF) * 100 * e, (gx * sF + gy * cF) * 100 * e); this.dgun.rotation = lerp(this.dA, gz, e); this.dgun.scale.set(0.96); { const top = cr > 0.55, i = this.root.getChildIndex(this.dgun), j = this.root.getChildIndex(this.dg); if (top !== i > j) this.root.setChildIndex(this.dgun, j); }
+    const f = this.dfx; f.clear(); if (a.hurt && cr < 0.6) { const H = WD[a.hurt] || WD.thorax, x = (H[0] * cF - H[1] * sF) * 100, y = (H[0] * sF + H[1] * cF) * 100, q = e * (1 - cr / 0.6); f.beginFill(0x5a0f0b, 0.55 * q).drawEllipse(x + 4, y + 5, 7, 6).endFill(); if (act) f.beginFill(0xe8e4da, 0.8 * q * clamp(a.act.t * 1.2, 0, 1)).drawCircle(x, y, 5).endFill(); }
+  }
   hit(dir) { this.flinch = (Math.random() < 0.5 ? -1 : 1) * 0.5; }
   // ---------------------------------------------------------------- muerte: ragdoll procedural
   // o = { ang (dirección de la bala), aim, part, E, vx, vy, crouch, world, x, y }
   die(o) {
-    this.deadT = 0; this.rag = new Ragdoll(o); this.ragG = new PX.Graphics(); this.root.addChild(this.ragG);
+    const live = this.dnT > 0.6 ? this.body : null; if (live) { o = Object.assign({}, o, { lying: 1, aim: this.dF }); if (this.dg) this.dg.visible = this.dgun.visible = this.dfx.visible = false; }
+    this.deadT = 0; this.rag = new Ragdoll(o); if (live) this.rag.P.forEach((p, i) => { const q = live.P[i]; p.x = p.px = q.x; p.y = p.py = q.y; p.z = p.pz = q.z; }); if (live) this.rag.sgn = live.sgn; this.ragG = new PX.Graphics(); this.root.addChild(this.ragG);
     this.legs.visible = false; this.upper.visible = false; this.root.scale.set(0.01);
   }
   updateDead(a) {
@@ -428,6 +436,7 @@ export class Rig {
 // Ragdoll verlet de 15 puntos en 3D (metros, relativo al punto de muerte). Músculos que se
 // apagan según el tipo de muerte: desplome (cabeza), proyección (impacto de alta energía en el
 // tronco), tambaleo, giro (brazo/hombro), caída de rodillas (piernas, desangrado).
+const WD = { head: [0.44, 0.05], thorax: [0.14, 0.03], stomach: [-0.08, 0.02], armL: [0.08, 0.27], armR: [0.08, -0.27], legL: [-0.42, 0.13], legR: [-0.42, -0.13] };
 const PT = ['head', 'neck', 'pelvis', 'shL', 'shR', 'elL', 'elR', 'hL', 'hR', 'hipL', 'hipR', 'knL', 'knR', 'ftL', 'ftR'];
 const IX = Object.fromEntries(PT.map((n, i) => [n, i]));
 const RAD = [0.11, 0.12, 0.13, 0.08, 0.08, 0.05, 0.05, 0.05, 0.05, 0.08, 0.08, 0.06, 0.06, 0.06, 0.06];
@@ -606,7 +615,7 @@ export class Ragdoll {
     const P = this.P, S = 100, q = (n) => P[IX[n]];
     const n = this.normal(), up = n[2] * this.sgn / (Math.hypot(n[0], n[1], n[2]) || 1); // >0 boca arriba
     const items = [];
-    const seg = (a, b, w, col, zAdd = 0) => items.push({ z: (q(a).z + q(b).z) / 2 + zAdd, f: () => { const A = q(a), B = q(b); g.lineStyle(w * (1 + A.z * 0.06), col, 1).moveTo(A.x * S, A.y * S).lineTo(B.x * S, B.y * S); } });
+    const seg = (a, b, w, col, zAdd = 0) => items.push({ z: (q(a).z + q(b).z) / 2 + zAdd, f: () => { const A = q(a), B = q(b); g.lineStyle({ width: w * (1 + A.z * 0.06), color: col, alpha: 1, cap: 'round', join: 'round' }).moveTo(A.x * S, A.y * S).lineTo(B.x * S, B.y * S); } });
     const pants = k.pants, pantsD = shade(k.pants, 0.82), uni = k.uni, uniD = shade(k.uni, 0.8);
     for (const sd of ['L', 'R']) {
       seg('hip' + sd, 'kn' + sd, 13.5, sd === 'L' ? pantsD : pants); seg('kn' + sd, 'ft' + sd, 11, sd === 'L' ? pantsD : pants);

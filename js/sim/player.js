@@ -63,7 +63,7 @@ export class PlayerCtl {
         this.spread = (a.ads ? w2.ads : w2.hip) + gun2.bloom + a.supp * 0.006 + (a.health.armFactor() - 1) * 0.006;
         if (inp.mouseL && a.canFire()) {
           const dist2 = Math.hypot(inp.wx - M.x, inp.wy - M.y), tgtA = this.targetUnder(inp.wx, inp.wy);
-          if (a.fire(this.spread, tgtA ? tgtA.torsoZ : 1.1, dist2)) { this.shots++; this.recoilV += (rg.next() - 0.5) * w2.kick * 30; g.fx.shake(w2.kick * 3); g.fx.kick(w2.kick * 4); }
+          if (a.fire(this.spread, tgtA ? tgtA.aimZFrom(a) : 1.1, dist2, !tgtA)) { this.shots++; this.recoilV += (rg.next() - 0.5) * w2.kick * 30; g.fx.shake(w2.kick * 3); g.fx.kick(w2.kick * 4); }
         }
         if (inp.pressed('KeyR')) { if (gun2.jam) a.startClear(); else if (gun2.heat > 0.3 && gun2.w.barrel) { if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } else if (!a.startReload() && !gun2.mags.length) g.hud?.toast('Sin cintas'); }
         this.warnGun(gun2, inp);

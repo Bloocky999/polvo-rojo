@@ -343,7 +343,8 @@ export class Actor {
     return true;
   }
   // dispara una bala; spread en radianes; aimZ = altura objetivo; aimDist = distancia al punto apuntado
-  fire(spread, aimZ, aimDist) {
+  // free: apunta a un sitio, no a alguien
+  fire(spread, aimZ, aimDist, free = false) {
     const gun = this.gun, w = gun.w, g = this.g; if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
     if (gun.jam || gun.hot) { if (gun.cd <= 0) { g.audio?.foley('dryfire', this.x, this.y, 0.7); gun.cd = 0.35; } if (!this.isPlayer) { if (gun.jam) this.startClear(); else if (w.barrel && gun.heat > 0.85) this.startBarrel(); } return false; }
     if (this.act && this.act.soft) this.act = null; // disparar está por delante de cualquier gesto
@@ -357,7 +358,7 @@ export class Actor {
     // error de altura del tirador: crece con la distancia, así que a lo lejos parte de las balas pegan en la cobertura baja
     if (!w.launcher) aimZ += RNGG.gauss() * (0.05 + Math.min(aimDist, 150) * 0.0042) * (this.mount ? 0.45 : this.ads ? 0.8 : 1);
     if (w.rocket) { // RPG-7: cohete casi recto, con chorro trasero
-      const a0 = this.aim + RNGG.gauss() * spread * 0.6; const T = this.mount && this.mount.muzzle ? this.mount : null; if (T) { const q = Math.max(6, aimDist - T.len), k = T.pitch((aimZ - T.z) / q); g.explosives.rocket(this, a0, q, T.z, T.z + k * q, gun.ammo, T.muzzle); T.recoil = 1; T.tell(); if (this.isPlayer) g.fx.shake(0.25); } else g.explosives.rocket(this, a0, aimDist, this.muzzleZ + 0.1, aimZ, gun.ammo);
+      const a0 = this.aim + RNGG.gauss() * spread * 0.6; const T = this.mount && this.mount.muzzle ? this.mount : null; if (T) { const q = Math.max(6, aimDist - T.len), k = T.pitch(free ? T.sight(a0, aimDist, (aimZ - T.z) / q) : (aimZ - T.z) / q); g.explosives.rocket(this, a0, q, T.z, T.z + k * q, gun.ammo, T.muzzle); T.recoil = 1; T.tell(); if (this.isPlayer) g.fx.shake(0.25); } else g.explosives.rocket(this, a0, aimDist, this.muzzleZ + 0.1, aimZ, gun.ammo);
       gun.recoil = 1; this.lastShot = g.time; if (gun.id === 'at4') this.tubeSpent(); return true;
     }
     if (w.launcher) { // M203: la granada sale hacia el punto apuntado con arco
@@ -370,6 +371,7 @@ export class Actor {
     const mx = ox + Math.cos(this.aim) * L, my = oy + Math.sin(this.aim) * L;
     // inclinación hacia el punto apuntado; de cerca puede ser mucha (un agachado a un metro está muy por debajo del arma)
     let slope = clamp((aimZ - mz) / Math.max(aimDist - 0.35, 0.3), aimDist < 4 ? -1.6 : -0.3, aimDist < 4 ? 0.6 : 0.2) + RNGG.gauss() * spread * 0.35;
+    if (M && free) slope = M.sight(a, aimDist, slope);
     if (M && M.pitch) slope = M.pitch(slope);
     const wb = ammoW(w, gun.ammo), np = wb.pellets || 1; gun._n = (gun._n || 0) + 1; const pel = [], bx = ox + Math.cos(this.aim) * (M ? 0.5 : 0.35), by = oy + Math.sin(this.aim) * (M ? 0.5 : 0.35);
     for (let k = 0; k < np; k++) { const pa = np > 1 ? a + RNGG.gauss() * (w.choke || 0.04) : a, ps = np > 1 ? slope + RNGG.gauss() * (w.choke || 0.04) * 0.5 : slope, n = np > 1 ? 1 + k : gun._n;

@@ -36,6 +36,13 @@ export class Emplacement {
     if (this.user) { const [sx, sy] = this.seat; u.px = u.x; u.py = u.y; u.x += (sx - u.x) * Math.min(1, dt * 14); u.y += (sy - u.y) * Math.min(1, dt * 14); u.aim = this.aim; }
     this.recoil = Math.max(0, this.recoil - dt * 12); if (!this.user) coolGun(this.gun, dt);
   }
+  // elevación para tirar hacia un punto donde no hay nadie. Quien maneja un arma alta ve por encima de los parapetos: si entre medias, o justo
+  // detrás del punto marcado, hay algo más bajo que el cañón, levanta lo justo para que la bala lo libre. Si lo marcado es el propio obstáculo,
+  // tira a él. slope: la elevación sin corregir
+  sight(ang, d, slope) {
+    const W = this.g.world, c = Math.cos(ang), s = Math.sin(ang), top = (r) => { const i = W.idx(this.x + c * r, this.y + s * r); return i < 0 ? 99 : W.block[i] || W.top[i] > 0.3 ? W.top[i] : 0; }; let L = Math.min(d * 1.7, d + 22);
+    if (top(d) > 0.3) { L = d; while (L > 0.8 && top(L) > 0.3) L -= 0.12; } let need = slope; for (let r = 0.8; r < L; r += 0.12) { const h = top(r); if (h <= 0.3) continue; if (h > this.z - 0.06) break; need = Math.max(need, (h + 0.12 - this.z) / r); } return need;
+  }
   // empuñaduras en el mundo (para las manos del tirador)
   hands() { const a = this.aim, c = Math.cos(a), s = Math.sin(a), back = this.kind === 'dshk' ? 0.32 : 0.34, sp = this.kind === 'dshk' ? 0.1 : 0.07;
     return [[this.x - c * back - s * sp, this.y - s * back + c * sp], [this.x - c * back + s * sp, this.y - s * back - c * sp]]; }
