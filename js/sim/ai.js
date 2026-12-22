@@ -751,11 +751,18 @@ export class FriendlyAI extends AI {
     a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: M, done: () => { if (!M.alive || !a.alive) return; const n = supply(g, a, M); if (n) { this.callout(M === g.player.a ? 'Toma, munición.' : `${this.nameOf(M)}, munición.`); if (M === g.player.a) g.hud?.toast(`${this.name} te ha pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'}`); } this.supT = null; } };
     return true;
   }
+  pullThink(t) {
+    const a = this.a, g = this.g, V = g.vehicles; if (!V || !V.list.length) return false; if (t < (this.pullN || 0) && !this.pullO) return false; this.pullN = t + 0.7; const ok = (o) => o && o.alive && o.downed && o.veh && !o.pull && o.veh.speed < 1 && !o.veh.asleep; let o = this.pullO; if (!ok(o)) { o = this.pullO = null;
+      for (const q of [...(g.humans || [this.L]), ...g.squad.map((m) => m.a)]) { if (!ok(q) || q === a) continue; const d = dist(a.x, a.y, q.x, q.y); if (d > 40) continue; const M = g.squad.filter((m) => m.a.alive && !m.a.downed && !m.a.veh).sort((p, r) => dist(p.a.x, p.a.y, q.x, q.y) - dist(r.a.x, r.a.y, q.x, q.y))[0]; if (M === this) { o = this.pullO = q; this.callout(`Saco a ${this.nameOf(q)} del vehículo.`, 'medic_go'); break; } } } if (!o) return false;
+    const C = V.casualty(a); if (C && C.o === o) { this.path = null; this.state = 'reposition'; this.status = 'Sacando a ' + this.nameOf(o); if (V.askPull(a, C)) this.pullO = null; return true; } const v = o.veh, p = v.over ? null : V.approach(a, v, o.seat), x = p ? p.x : v.x, y = p ? p.y : v.y; this.state = 'reposition'; this.status = 'Hacia ' + this.nameOf(o); if (!this.path || this.repathT <= t) { this.goto(x, y); this.repathT = t + 1; } return !!this.path;
+  }
   medicThink(t) {
     const a = this.a, P = this.L;
     if (!this.medTarget || !this.medTarget.alive || !treatPlan(this.medTarget.health, a.inv)) { this.medTarget = t - (this.medScanT || -9) > 1 ? (this.medScanT = t, this.findPatient()) : null; if (this.medTarget) this.callout(`Voy a por ${this.nameOf(this.medTarget)}.`, 'medic_go'); }
     const M = this.medTarget; if (!M) return false;
     const d = dist(a.x, a.y, M.x, M.y);
+    if (M.veh && M.downed && !M.pull) { const V = this.g.vehicles, C = V.casualty(a); if (C && C.o === M) { this.path = null; this.status = 'Sacando a ' + this.nameOf(M); V.askPull(a, C); return true; } }
+    if (M.pull) { this.path = null; return true; }
     if (d > 1.25) { this.state = 'reposition'; this.status = 'Hacia ' + this.nameOf(M); if (!this.path || this.repathT <= t) { this.goto(M.x, M.y); this.repathT = t + 1; } return true; }
     if (M.human && M.speed > 0.6) { this.status = 'Quédate quieto'; this.path = null; if (t - this.lastCall > 6) { this.lastCall = t; this.callout('Quédate quieto, te curo.', 'medic_still'); } return true; }
     const pl = treatPlan(M.health, a.inv); if (!pl) { this.medTarget = null; return false; }
@@ -778,6 +785,8 @@ export class FriendlyAI extends AI {
     if (a.tubes > 0 && !a.veh && this.atThink(t)) return;
     // un herido grave del equipo pasa por delante del combate si nadie apunta al médico
     if (!(this.role === 'medic' && this.medTarget && !this.visible && a.supp < 0.4) && this.tactics(t)) { if (this.roe === 'free' && this.know && this.lob(t)) return; if (this.roe === 'hold' && this.status === 'En contacto') this.status = 'Alto el fuego'; if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout('¡Contacto!', 'contact'); } return; }
+    // compañero caído dentro de un vehículo parado: lo saca quien esté más cerca, y luego el médico lo atiende
+    if (!this.visible && !a.veh && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.pullThink(t)) return;
     if (this.role === 'medic' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.medicThink(t)) return;
     if (this.a.role === 'ammo' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.order.type !== 'clear' && this.supplyThink(t)) return;
     // granadas: de mano a quien está a cubierto cerca; de 40 mm a posiciones lejanas (granadero)

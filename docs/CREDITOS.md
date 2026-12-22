@@ -22,6 +22,9 @@ planos y líneas de despiece. Se han quitado correas y fondos, se han plegado lo
 | M2HB | PEO Browning M2 HB Machine Gun.jpg | PEO Soldier | Dominio público |
 | DShK | 12,7-мм станковый пулемёт ДШК образца 1938 года (3-1).jpg | George Shuklin | CC BY-SA 1.0 |
 | Cargadores STANAG y M14 | M1-M14-M16-magazines.JPG | M62 | CC BY-SA 3.0 |
+| Caja de cinta de la M249 | M249 FN MINIMI DA-SC-85-11586 c1.jpg | Departamento de Defensa de EE. UU. | Dominio público |
+| Caja de cinta de la PKM | PKP Pecheneg - 51AirborneRegiment47.jpg | Vitaly V. Kuzmin | CC BY-SA 4.0 |
+| Granada de 40 mm M433 | M433E1-Exterior-Edited-Courtesy-of-AMTEC-and-PM-MAS.png | AMTEC Corp. y PM MAS | Dominio público |
 | Cargador AKM | Surplus Kalashnikov Magazines bright noBG.jpg | Votesmall | CC BY-SA 4.0 |
 
-Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licencia. Las cajas de cinta y la granada de 40 mm son dibujo propio.
+Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licencia.

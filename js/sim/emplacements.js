@@ -23,7 +23,7 @@ export class Emplacement {
   mount(actor) {
     if (!this.free() || actor.mount) return false;
     this.user = actor; actor.mount = this; actor.vx = actor.vy = 0; actor.sprint = false; actor.crouch = this.kind !== 'dshk';
-    this.g.audio?.foley(this.kind === 'dshk' ? 'pkm_bolt' : 'pkm_in', this.x, this.y, 0.9);
+    this.g.audio?.foley(this.kind === 'dshk' ? 'rl_dshk_go' : 'rl_pkm_go', this.x, this.y, 0.9);
     return true;
   }
   dismount() { const a = this.user; if (!a) return; a.mount = null; this.user = null; }

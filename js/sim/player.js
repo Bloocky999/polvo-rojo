@@ -32,6 +32,7 @@ export class PlayerCtl {
     if (!a.alive) { if (a.mount) a.mount.dismount(); a.move(dt, 0, 0); return; }
     // ---- en un vehículo: conducir, disparar el arma montada o, de pasajero, asomar el fusil
     this.operate(dt, inp);
+    if (a.act && a.act.type === 'extract') { this.door = this.emp = this.car = this.cas = null; if (inp.pressed(VKEYS.subir) && a.act.t < 0.6) a.act = null; a.updateGun(dt); this.quiet(dt); return; } // sacando a un caído: E lo deja
     if (a.trans || a.veh) { const V = g.vehicles; if (V.control(this, dt, inp)) { this.door = null; this.emp = null; this.car = null; return; } }
     // ---- arma fija montada
     if (a.mount) {
@@ -132,7 +133,7 @@ export class PlayerCtl {
     // K: el municionero pasa munición al compañero de al lado (primero al que va más corto)
     if (inp.pressed('KeyK') && a.role === 'ammo' && !a.busy && !a.mount) { const T = this.supplyTarget();
       if (!T) g.hud?.toast('Nadie a tu lado necesita munición que lleves');
-      else { const nm = g.hud?.mateName(T.o) || 'compañero'; a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: T.o, done: () => { if (!T.o.alive || !a.alive) return; const n = supply(g, a, T.o); g.audio?.foley('m4_in', a.x, a.y, 0.6); g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'} a ${nm}` : `A ${nm} no le cabe nada más`); const m = !T.o.remote && g.squad.find((q) => q.a === T.o); if (n && m) g.later(0.4, () => m.a.alive && m.callout('¡Gracias, munición!')); } }; g.audio?.foley('gear', a.x, a.y, 0.6); } }
+      else { const nm = g.hud?.mateName(T.o) || 'compañero'; a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: T.o, done: () => { if (!T.o.alive || !a.alive) return; const n = supply(g, a, T.o); g.audio?.foley('rl_draw', a.x, a.y, 0.8); g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'} a ${nm}` : `A ${nm} no le cabe nada más`); const m = !T.o.remote && g.squad.find((q) => q.a === T.o); if (n && m) g.later(0.4, () => m.a.alive && m.callout('¡Gracias, munición!')); } }; g.audio?.foley('gear', a.x, a.y, 0.6); } }
     if (inp.pressed('KeyV')) { const P = a.primary;
       if (a.glMode) { if (a.toggleGL(false)) P.mode = 0; }
       else if (P && P.gl && P.mode >= P.w.modes.length - 1) a.toggleGL(true);
@@ -148,6 +149,7 @@ export class PlayerCtl {
     // puertas: pulsar = abrir/cerrar, mantener = patada
     if (a.veh) { this.door = this.emp = this.car = null; a.updateGun(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); return; }
     // vehículo al lado: E sube por ese acceso (Mayús+E: a la plaza del arma si la hay); F abre o cierra esa puerta
+    const cas = (this.cas = g.vehicles.list.length && !bandaging ? g.vehicles.casualty(a) : null); if (cas && inp.pressed(VKEYS.subir) && !inp.locked && !VKEYS.arma.some((k) => inp.held(k))) { g.vehicles.askPull(a, cas); a.updateGun(dt); return; }
     const car = (this.car = g.vehicles.list.length && !bandaging ? g.vehicles.nearest(a) : null); if (car && inp.pressed(VKEYS.subir) && !inp.locked) { a.leanT = 0; if (car.seat < 0) g.hud?.toast('No hay plazas libres por este lado'); else { const gs = car.v.def.seats.findIndex((q) => q.gun !== undefined), want = VKEYS.arma.some((k) => inp.held(k)) && gs >= 0 && car.A.seats.includes(gs) && g.vehicles.empty(car.v, gs) ? gs : car.seat; g.vehicles.board(a, car.v, car.k, want); } a.updateGun(dt); return; }
     const door = g.doors.nearest(a.x, a.y, 1.5);
     this.door = door;

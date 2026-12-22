@@ -7,7 +7,7 @@ import { speechDur } from '../js/audio/speech.js';
 import { RNG } from '../js/core/util.js';
 import { loopSound, gunDistant, FARP } from '../js/audio/bank.js';
 import { farProp } from '../js/audio/war.js';
-export default function () {
+export default async function () {
   const R = informe('Sonido'), [W, D] = mundo(4242), r = new RNG(2);
   { const o = {}; for (const k in REF.campo) { W.soundField(...k.split(',').map(Number)); o[k] = H(W.sDist, W.sPar); } R.igual(o, REF.campo, 'campo acústico desde tres puntos: igual que la referencia'); }
   // la función tiene que poder copiarse como texto a otro hilo: no puede depender de nada de fuera
@@ -20,5 +20,7 @@ export default function () {
   { // disparos lejanos: cada calibre en su sitio, más grave cuanto mayor, y de lejos más grave que a media distancia
     const SR = 24000, cen = (w, lejos) => { const [a] = gunDistant(SR, new RNG(3), FARP[w], lejos); let z = 0; const n = (0.12 * SR) | 0; for (let i = 1; i < n; i++) if (a[i] * a[i - 1] < 0) z++; return Math.round(z / 2 / 0.12); }, O = ['g19', 'm4', 'akm', 'pkm', 'dshk'], M = O.map((w) => cen(w, false)), F = O.map((w) => cen(w, true)); R.si(M[0] > M[2] && M[1] > M[3] && M[2] > M[4] && F[0] > F[2] && F[1] > F[4] && F.every((v, i) => v <= M[i] * 1.1), 'los disparos lejanos se distinguen por calibre y se apagan con la distancia', `${O.join(', ')}: ${M.join(' ')} y de lejos ${F.join(' ')}`); }
   { const P = [100, 200, 300, 400].map((d) => farProp(d, d, 520)); R.si(P.every((p, i) => !i || (p.g < P[i - 1].g && p.lp < P[i - 1].lp)) && P[3].g > 0.01 && farProp(600, 600, 520).g === 0, 'una columna a 400 m se oye, sorda y floja; a 600 m, no', P.map((p) => `${p.g.toFixed(3)}/${Math.round(p.lp)} Hz`).join(' · ')); }
+  { // recargas: cada gesto de cada arma tiene su sonido, sin silencios ni números rotos, y las armas se distinguen
+    const { RELOAD_KEYS, reloadSound } = await import('../js/audio/reloadBank.js'), { CUES } = await import('../js/sim/reloadCues.js'), { WEAPONS } = await import('../js/sim/weapons.js'), B = new Map(RELOAD_KEYS.map((k) => [k, reloadSound(k, 44100, new RNG(k.length * 77 + 3))])), mal = [...B].filter(([, a]) => a.some((v) => !isFinite(v)) || Math.max(...a) < 0.2).map(([k]) => k), falta = []; for (const g in CUES) for (const q of ['tac', 'empty']) for (const [, k] of CUES[g][q]) if (!B.has('rl_' + k)) falta.push(k); const sin = Object.keys(WEAPONS).filter((w) => !CUES[w]), c = (k) => { const a = B.get(k); let n = 0, d = 0; for (let i = 1; i < a.length; i++) { n += (a[i] - a[i - 1]) ** 2; d += a[i] ** 2; } return Math.round(Math.sqrt(n / d) * 7018); }; const T = ['rl_g19_go', 'rl_m4_go', 'rl_akm_go', 'rl_m2_go'].map(c); R.si(!mal.length && !falta.length && !sin.length && T[1] > T[2] && T[2] > T[3], 'recargas: un juego de sonidos por arma, del más agudo al más grave', `${B.size} sonidos, ${T.join(' ')} Hz ${mal.concat(falta, sin).join()}`); }
   return R.fin();
 }

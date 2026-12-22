@@ -57,7 +57,9 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && uiOpen()) { closeUI(); return; }
     if (e.code === 'Escape' && game.mapOpen) { openMap(false); return; }
   }
-  if (inp.locked) return;
+  // fuera de la partida, o escribiendo en un campo, las teclas no son órdenes: antes quedaban en la cola y se ejecutaban al aparecer
+  // (el nombre de una campaña con una «n» mandaba al equipo abrir fuego de supresión)
+  if (inp.locked || !game.running || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return;
   if (!e.repeat) inp.press.add(e.code); inp.keys.add(e.code); if (e.code === 'Escape' && !e.repeat) togglePause(); if (e.code === 'KeyM' && !e.repeat && !mHeld && e.timeStamp - mUp > 70 && game.running) openMap(!game.mapOpen); if (e.code === 'KeyM') mHeld = true; });
 addEventListener('keyup', (e) => { inp.keys.delete(e.code); if (e.code === 'KeyM') { mHeld = false; mUp = e.timeStamp; } if ((e.code === 'AltLeft' || e.code === 'AltRight') && game.running) e.preventDefault(); });
 // Alt + tecla (atrás, barra de menús…) no debe hacer nada en el navegador durante la partida
@@ -251,7 +253,7 @@ function maybeGo(force) {
 }
 function startRunning() {
   if (game.running || game.ended) return;
-  $('scrStart').hidden = true; game.hud.show(true); game.running = true; game.booting = false;
+  $('scrStart').hidden = true; game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false;
   const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida'; game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : ''));
   if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Halcón listo.' : 'Halcón listo. A tus órdenes.', 'ready'));
   requestAnimationFrame(frame);

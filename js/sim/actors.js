@@ -4,6 +4,7 @@ import { clamp, srnd as rnd, S as RNGG } from '../core/util.js';
 import { WEAPONS, makeGun, coolGun, ammoW } from './weapons.js';
 import { mkItem, MAGITEM } from './items.js';
 import { makeKit } from './kit.js';
+import { playCues, boltKeys } from './reloadCues.js';
 import { near } from './spatial.js';
 import { STEP, GM } from '../world/materials.js';
 
@@ -136,19 +137,20 @@ export class Actor {
     if (!W.los(s.x, s.y, ez, this.x, this.y, z)) { const hz = this.height - 0.12; if (W.los(s.x, s.y, ez, this.x, this.y, hz)) z = hz; }
     c.set(s, { t: g.time, z, h: this.height }); return z;
   }
-  // inclinarse: los pies no se mueven; de cintura para arriba el cuerpo va a la izquierda o derecha DE LA PANTALLA,
-  // se mire a donde se mire (ojos, arma, cabeza y tronco; sin atravesar muros)
+  // inclinarse: los pies no se mueven y de cintura para arriba el cuerpo va DE COSTADO, en perpendicular a donde se mira (ojos, arma,
+  // cabeza y tronco; sin atravesar muros). Mirando hacia arriba o hacia abajo, E es la derecha de la pantalla y Q la izquierda; mirando a un
+  // lado, la derecha y la izquierda del propio operador. El lado se decide al empezar a inclinarse y no cambia hasta soltar
   get lx() { return this.x + (this.leanX || 0); }
   get ly() { return this.y + (this.leanY || 0); }
   updateLean(dt) {
     const tgt = this.alive && !this.mount && !this.veh && !this.trans && !this.downed && !this.sprint ? this.leanT || 0 : 0;
     // muelle amortiguado: arranca y frena con suavidad, como un cuerpo con peso
     let L = this.lean || 0, V = this.leanV || 0; const n = Math.max(1, Math.ceil(dt / 0.017)), h = dt / n; for (let i = 0; i < n; i++) { V += ((tgt - L) * 170 - V * 25) * h; L += V * h; } this.lean = L; this.leanV = V;
-    if (Math.abs(L) < 0.01 && !tgt) { this.lean = this.leanV = this.leanX = this.leanY = 0; return; }
-    // hacia atrás (de espaldas al lado al que se inclina) la espalda da menos de sí que de costado o de frente
-    const sg = Math.sign(L), back = Math.max(0, -Math.cos(this.aim) * sg), W = this.g.world, want = Math.min(1, Math.abs(L)) * 0.42 * (1 - 0.35 * back * back), z = this.crouch ? 0.95 : 1.4;
-    let lim = want; for (let s = 0.05; s <= want + 0.14; s += 0.05) { const i = W.idx(this.x + sg * s, this.y); if (i < 0 || W.solidAt(i, z)) { lim = Math.max(0, s - 0.16); break; } }
-    this.leanX = sg * Math.min(want, lim); this.leanY = 0;
+    if (tgt && (tgt !== this.leanK || !this.leanS)) { this.leanK = tgt; this.leanS = Math.abs(Math.sin(this.aim)) > 0.7 ? (Math.sin(this.aim) < 0 ? 1 : -1) : 1; }
+    if (Math.abs(L) < 0.01 && !tgt) { this.leanK = this.leanS = 0; this.lean = this.leanV = this.leanX = this.leanY = 0; return; }
+    const sg = Math.sign(L) * (this.leanS || 1), ux = -Math.sin(this.aim) * sg, uy = Math.cos(this.aim) * sg, W = this.g.world, want = Math.min(1, Math.abs(L)) * 0.42, z = this.crouch ? 0.95 : 1.4;
+    let lim = want; for (let s = 0.05; s <= want + 0.14; s += 0.05) { const i = W.idx(this.x + ux * s, this.y + uy * s); if (i < 0 || W.solidAt(i, z)) { lim = Math.max(0, s - 0.16); break; } }
+    const q = Math.min(want, lim); this.leanX = ux * q; this.leanY = uy * q;
   }
   get torsoZ() { return this.zs ? this.zs[0] * 0.45 + this.zs[1] * 0.55 : this.downed ? 0.25 : this.crouch ? 0.78 : 1.28; }
   // ---------------- movimiento con inercia y colisión con la rejilla
@@ -200,7 +202,7 @@ export class Actor {
     if (A.mid && A.t >= 0.5) { const f = A.mid; A.mid = null; f(); }
     if (A.t >= 1) { if (A.loop) { A.t = 0; return; } this.act = null; A.done && A.done(); }
   }
-  get busy() { return !!this.act && (this.act.type === 'bandage' || this.act.type === 'aid' || this.act.type === 'switch'); }
+  get busy() { return !!this.act && (this.act.type === 'bandage' || this.act.type === 'aid' || this.act.type === 'switch' || this.act.type === 'extract'); }
   // vendaje propio o de un compañero tendido; tapona la hemorragia más grave
   startBandage(target = this) {
     if (!this.alive || !target.alive || !target.health.bleeds.length || this.bandages <= 0 || this.busy) return false;
@@ -294,12 +296,10 @@ export class Actor {
     if (this.gun.heat > 0.5 && this.alive) this.g.fx.barrelSmoke(this, this.gun.heat, dt);
     const gun = this.gun, w = gun.w; gun.cd -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 0.05 - gun.bloom * dt * 3); gun.recoil = Math.max(0, gun.recoil - dt * 9);
     if (gun.reload >= 0) {
-      gun.reload += dt / gun.reloadDur; const t = gun.reload, A = this.g.audio, fam = gun.id === 'g19' ? 'g19' : gun.id === 'm4' ? 'm4' : (gun.id === 'pkm' || gun.w.mounted) ? 'pkm' : 'ak';
-      if (gun._stage === 0 && t > 0.12) { gun._stage = 1; A?.foley(fam + '_out', this.x, this.y, 1); if (gun.id !== 'at4' && (gun.empty || this.isPlayer === false) && !gun.w.mounted) this.g.fx.magDrop(this.x + Math.cos(this.aim) * 0.3, this.y + Math.sin(this.aim) * 0.3, this.aim); }
-      if (gun._stage === 1 && t > 0.6) { gun._stage = 2; A?.foley(fam + '_in', this.x, this.y, 1); }
-      if (gun._stage === 2 && gun.empty && t > 0.86) { gun._stage = 3; A?.foley(fam + '_bolt', this.x, this.y, 1); }
+      const t0 = gun.reload; gun.reload += dt / gun.reloadDur; const t = gun.reload; playCues(this.g.audio, gun, t0, t, this.x, this.y);
+      if (gun._stage === 0 && t > 0.12) { gun._stage = 1; if (gun.w.magType && !gun.w.launcher && !gun.w.rocket && (gun.empty || this.isPlayer === false) && !gun.w.mounted) this.g.fx.magDrop(this.x + Math.cos(this.aim) * 0.3, this.y + Math.sin(this.aim) * 0.3, this.aim); }
       if (gun.tubeLoad) { if (t >= 1) { gun.reload = -1; const box = this.inv && this.inv.shells('12g', gun.prefAmmo || gun.ammo);
-          if (box) { const first = gun.mag + gun.chamber === 0; this.inv.consume(box, 1); const bt = box.ammo || box.def.ammo; if (first || gun.chamber === 0) { gun.chamber = 1; gun.ammo = bt; } else gun.mag++; if (first) gun.ammo = bt; A?.foley('g19_in', this.x, this.y, 0.9); if (gun.empty) A?.foley('m4_bolt', this.x, this.y, 0.8); }
+          if (box) { const first = gun.mag + gun.chamber === 0; this.inv.consume(box, 1); const bt = box.ammo || box.def.ammo; if (first || gun.chamber === 0) { gun.chamber = 1; gun.ammo = bt; } else gun.mag++; if (first) gun.ammo = bt; }
           this.syncMags(); if (box && gun.mag + gun.chamber < gun.w.mag + 1 && gun.mags.length) { gun.empty = false; gun.reload = 0; gun.reloadDur = gun.w.shellT; } else gun.tubeLoad = false; }
       } else if (t >= 1) {
         gun.reload = -1;
@@ -322,9 +322,9 @@ export class Actor {
   // encasquillamiento: tirar del cerrojo, sacar el cartucho atascado y volver a alimentar
   startClear() {
     const gun = this.gun; if (!gun.jam || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel')) || this.busy) return false;
-    if (gun.reload >= 0) gun.reload = -1; const fam = gun.id === 'g19' ? 'g19' : gun.id === 'm4' || gun.id === 'm4gl' || gun.id === 'm249' || gun.id === 'mk14' ? 'm4' : gun.w.mounted || gun.id === 'pkm' ? 'pkm' : 'ak';
-    this.g.audio?.foley(fam + '_bolt', this.x, this.y, 0.9);
-    this.act = { type: 'clear', t: 0, dur: (gun.w.barrel ? 2.4 : 1.5) * (this.isPlayer ? 1 : 1.2), mid: () => this.g.audio?.foley(fam + '_bolt', this.x, this.y, 0.8),
+    if (gun.reload >= 0) gun.reload = -1; const [bk, go] = boltKeys(gun);
+    this.g.audio?.foley(bk, this.x, this.y, 0.9);
+    this.act = { type: 'clear', t: 0, dur: (gun.w.barrel ? 2.4 : 1.5) * (this.isPlayer ? 1 : 1.2), mid: () => this.g.audio?.foley(go, this.x, this.y, 0.9),
       done: () => { gun.jam = false; gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; } this.g.fx.casing(this.x, this.y, this.aim, gun.id, null); } };
     return true;
   }
@@ -332,7 +332,7 @@ export class Actor {
   startBarrel() {
     const gun = this.gun; if (!gun.w.barrel || gun.w.mounted && !this.mount || gun.heat < 0.3 || this.busy || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel'))) return false;
     if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.9);
-    this.act = { type: 'barrel', t: 0, dur: 5.2, mid: () => this.g.audio?.foley('pkm_in', this.x, this.y, 0.8), done: () => { gun.heat = 0.08; gun.hot = false; gun.jam = false; } };
+    this.act = { type: 'barrel', t: 0, dur: 5.2, mid: () => this.g.audio?.foley('rl_pkm_on', this.x, this.y, 0.8), done: () => { gun.heat = 0.08; gun.hot = false; gun.jam = false; } };
     return true;
   }
   // dispara una bala; spread en radianes; aimZ = altura objetivo; aimDist = distancia al punto apuntado

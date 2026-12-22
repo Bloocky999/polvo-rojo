@@ -55,7 +55,7 @@ export class InventoryUI {
   // una sola pista, la que toca en cada momento
   hint() { $('invHint').innerHTML = this.drag ? '<span><kbd>R</kbd>Girar</span><span>Suéltalo fuera para tirarlo</span>' : this.loot ? '<span>Doble clic para coger</span><span><kbd>Tab</kbd></span>' : '<span><kbd>Tab</kbd></span>'; }
   gridEl(grid) {
-    const el = document.createElement('div'); el.className = 'grid'; el.style.width = grid.w * CELL + 'px'; el.style.height = grid.h * CELL + 'px'; el._grid = grid;
+    const el = document.createElement('div'); el.className = 'grid'; el.style.width = grid.w * CELL + 'px'; el.style.height = grid.h * CELL + 'px'; el.style.backgroundSize = `${CELL}px ${CELL}px`; el._grid = grid;
     for (const it of grid.items) { const e = this.itemEl(it, iw(it) * CELL, ih(it) * CELL); e.style.left = it.x * CELL + 'px'; e.style.top = it.y * CELL + 'px'; el.appendChild(e); }
     return el;
   }
@@ -156,7 +156,7 @@ export class InventoryUI {
   fillMag(mag, box) {
     if (CAL[mag.def.magType] !== box.def.cal || (mag.count > 0 && mag.ammo !== box.ammo)) return 0;
     const n = Math.min(mag.def.cap - mag.count, box.count); if (n <= 0) return 0; mag.count += n; mag.ammo = box.ammo; box.count -= n; if (box.count <= 0) box.parent?.remove(box);
-    this.g.audio?.foley('m4_in', this.g.player.a.x, this.g.player.a.y, 0.5); return n;
+    this.g.audio?.foley('rl_draw', this.g.player.a.x, this.g.player.a.y, 0.5); return n;
   }
   fillAll(box) { let n = 0; for (const m of this.inv.all()) { if (box.count <= 0) break; if (m.def.kind === 'mag' && m.def.cap > 1) n += this.fillMag(m, box); } this.g.hud?.toast(n ? `${n} cartuchos cargados` : 'Ningún cargador compatible con hueco'); this.after(); }
   unload(mag) {

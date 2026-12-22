@@ -23,7 +23,7 @@ export class VehicleGun extends Emplacement {
   free() { return false; } // no se usa andando: hay que subir y ocupar la plaza
   traverse(want, dt) { const full = this.arc[1] - this.arc[0] > 6.28, t = full ? want : this.clampAng(want), d = angDiff(t, this.aim), m = this.rate * dt; this.aim += clamp(d, -m, m); return this.aim; }
   covers(x, y) { return this.arc[1] - this.arc[0] > 6.28 || super.covers(x, y); }
-  take(a) { this.user = a; a.mount = this; a.vx = a.vy = 0; a.sprint = a.crouch = false; this.g.audio?.foley('pkm_bolt', this.x, this.y, 0.7); }
+  take(a) { this.user = a; a.mount = this; a.vx = a.vy = 0; a.sprint = a.crouch = false; this.g.audio?.foley('rl_m2_go', this.x, this.y, 0.7); }
   hands() { const a = this.aim, c = Math.cos(a), s = Math.sin(a), b = 0.34, p = 0.1, X = this.x, Y = this.y; return [[X - c * b - s * p, Y - s * b + c * p], [X - c * b + s * p, Y - s * b - c * p]]; }
   update(dt) { this.recoil = Math.max(0, this.recoil - dt * 12); if (this.user) this.user.aim = this.aim; }
 }
@@ -139,14 +139,14 @@ export class Vehicles {
   // acceso libre más cercano a pie. seat: plaza preferida
   accessNear(a, v, seat) { const D = v.def; let best = null; D.access.forEach((A, k) => { const [x, y] = v.toWorld(...A.out), d = dist(a.x, a.y, x, y), j = A.door !== undefined && v.doors[A.door].jam && !v.doors[A.door].open; if (d > REACH || j) return; const s = seat !== undefined ? (A.seats.includes(seat) && this.empty(v, seat) ? seat : -1) : A.seats.find((q) => this.empty(v, q)) ?? -1; if (!best || d < best.d) best = { v, k, d, seat: s, A }; }); return best; }
   nearest(a) { let best = null; for (const v of this.list) { if (v.asleep || Math.abs(v.x - a.x) > v.rad + 2 || Math.abs(v.y - a.y) > v.rad + 2) continue; const q = this.accessNear(a, v); if (q && (!best || q.d < best.d)) best = q; } return best; }
-  empty(v, s) { const a = v.seats[s]; return !v.res[s] && (!a || !a.alive); }
+  empty(v, s) { const a = v.seats[s]; return !v.res[s] && (!a || (!a.alive && !a.pull)); }
   // cómo llegar a pie a una plaza concreta: el acceso libre más corto. { k, x, y } o null
   approach(a, v, s) { let b = null; v.def.access.forEach((A, k) => { if (!A.seats.includes(s) || (A.door !== undefined && v.doors[A.door].jam && !v.doors[A.door].open)) return; const p = this.spot(v, k); if (!p) return; const d = dist(a.x, a.y, p[0], p[1]) + (A.climb ? 1.5 : 0) + A.seats.indexOf(s) * 0.3; if (!b || d < b.d) b = { k, d, x: p[0], y: p[1] }; }); return b; }
   can(a, v, k, s) { return a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !v.dead && v.def.access[k] && v.def.access[k].seats.includes(s) && this.empty(v, s) && v.speed < 1.5 && !(v.over) && dist(a.x, a.y, ...v.toWorld(...v.def.access[k].out)) < REACH + 0.6; }
   // punto exterior de un acceso, si se puede poner alguien de pie ahí
   spot(v, k) { const W = this.g.world, A = v.def.access[k]; for (const e of [0, 0.35, -0.35, 0.7, -0.7]) { const o = A.out, side = Math.abs(o[1]) > Math.abs(o[0]) * 0.5, [x, y] = v.toWorld(o[0] + (side ? e : 0), o[1] + (side ? 0 : e)); let ok = W.loadedAt(x, y); for (const [dx, dy] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]]) { const i = W.idx(x + dx, y + dy); if (i < 0 || W.block[i]) ok = false; } if (ok && !this.list.some((u) => u !== v && !u.asleep && inside(u, x, y, 0.25))) return [x, y]; } return null; }
   // peticiones: en un invitado van al anfitrión; devuelven false si no puede ser
-  board(a, v, k, s) { if (!this.can(a, v, k, s)) return false; if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'in', v: v.id, k, s, by: a.id }); return true; } return this.begin(a, { v: v.id, k, s, d: 1 }); }
+  board(a, v, k, s) { if (!this.can(a, v, k, s)) return false; { const c = v.seats[s]; if (c && !c.alive) return c.pull ? false : this.askPull(a, { v, k, s, o: c }); } if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'in', v: v.id, k, s, by: a.id }); return true; } return this.begin(a, { v: v.id, k, s, d: 1 }); }
   leave(a, k) {
     const v = a.veh; if (!v || a.trans) return false; const g = this.g, me = a.isPlayer; if (v.speed > 6) { if (me) g.hud?.toast('Demasiado rápido para saltar'); return false; }
     const D = v.def, L = D.access.map((A, i) => i).filter((i) => D.access[i].seats.includes(a.seat) || (D.seats[a.seat].to || []).some((q) => D.access[i].seats[0] === q)).sort((p, q) => D.access[p].seats.indexOf(a.seat) - D.access[q].seats.indexOf(a.seat) || 0); const pref = L.filter((i) => D.access[i].seats[0] === a.seat).concat(L.filter((i) => D.access[i].seats[0] !== a.seat)); if (k !== undefined) pref.unshift(k);
@@ -176,15 +176,39 @@ export class Vehicles {
   }
   sit(v, s, a) { v.seats[s] = a; a.veh = v; a.seat = s; const q = v.def.seats[s]; a.zs = [q.z, q.top]; a.crouch = false; a.sprint = false; if (q.gun !== undefined) v.guns[q.gun].take(a); this.place(v, a); v.dirty = true; if (s === 0 && a.isPlayer) this.g.hud?.vehicleIn?.(v); }
   cut(a) { const T = a.trans, v = T.v; a.trans = null; if (T.d >= 0) v.res[T.s] = 0; if (a.veh) { a.zs = [v.def.seats[a.seat].z, v.def.seats[a.seat].top]; if (v.def.seats[a.seat].gun !== undefined && a.alive) v.guns[v.def.seats[a.seat].gun].take(a); } else { a.zs = null; if (a.alive) a.collide(true); } v.dirty = true; }
+  // ================================================================ sacar a un caído (herido grave o muerto) de su plaza
+  // el que está más a mano: primero los vivos. { v, k, s, o }; k = -1 si está volcado (se saca por arriba, por cualquier lado)
+  casualty(a) {
+    if (!a.alive || a.downed || a.veh || a.trans || a.mount) return null; let b = null; for (const v of this.list) { if (v.asleep || v.speed > 1 || v.fire > 0.75 || Math.abs(v.x - a.x) > v.rad + 2 || Math.abs(v.y - a.y) > v.rad + 2) continue; const D = v.def;
+      v.seats.forEach((o, s) => { if (!o || (o.alive && !o.downed) || o.pull || o.trans) return; let k = -1, d = 1e9; if (v.over) { const [lx, ly] = v.toLocal(a.x, a.y); d = Math.hypot(Math.max(0, Math.abs(lx) - D.L / 2), Math.max(0, Math.abs(ly) - D.H / 2)); if (d > REACH) return; } else { D.access.forEach((A, i) => { const j = A.door !== undefined && v.doors[A.door].jam && !v.doors[A.door].open; if (j || !(A.seats.includes(s) || (D.seats[s].to || []).some((q) => A.seats.includes(q)))) return; const q = dist(a.x, a.y, ...v.toWorld(...A.out)) + (A.seats.includes(s) ? 0 : 0.4); if (q < d) { d = q; k = i; } }); if (d > REACH + 0.4) return; }
+        const q = d + (o.alive ? 0 : 5) + (o.team === a.team ? 0 : 1); if (!b || q < b.q) b = { v, k, s, o, q }; }); } return b; }
+  askPull(a, C) { if (!C || a.busy || (a.act && a.act.type === 'extract')) return false; if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'pull', v: C.v.id, k: C.k, s: C.s, by: a.id }); return true; } return this.beginPull(a, { v: C.v.id, k: C.k, s: C.s }); }
+  // t: 0 a 0,2 abre y se mete; hasta 0,36 lo agarra; después tira de él hacia fuera, de espaldas, y lo tiende
+  beginPull(a, m) {
+    const v = this.get(m.v), o = v && v.seats[m.s], g = this.g; if (!o || o.pull || (o.alive && !o.downed) || !a.alive || a.downed) return false; const D = v.def, S1 = this.seatAt(v, m.s), A = D.access[m.k]; let L;
+    if (A) { const [ox, oy] = A.out, [ix, iy] = A.via, l = Math.hypot(ox - ix, oy - iy) || 1, ux = (ox - ix) / l, uy = (oy - iy) / l; L = { a0: [ox, oy], u: [ux, uy], p: [[S1.x, S1.y], [ix, iy], [ox + ux * 0.25, oy + uy * 0.25]] }; } else { const [lx, ly] = v.toLocal(a.x, a.y), e = sgn(ly) || 1, X = clamp(lx, -D.L / 2 + 0.6, D.L / 2 - 0.6), w = D.H / 2; L = { a0: [X, e * (w + 0.35)], u: [0, e], p: [[clamp(S1.x, -D.L / 2 + 0.5, D.L / 2 - 0.5), 0], [X, e * w * 0.6], [X, e * (w + 0.7)]] }; }
+    if (this.auth) g.net?.send({ t: 'vp', a: a.id, v: v.id, k: m.k, s: m.s }); if (a.gun.reload >= 0) a.gun.reload = -1; a.ads = a.sprint = false; a.leanT = 0; a.path = null; const heavy = A && A.door !== undefined && D.doors[A.door].heavy, dur = 3.1 + (heavy ? 0.4 : 0) + (v.over ? 0.7 : 0);
+    if (o.mount) o.mount.dismount(); a.act = { type: 'extract', t: 0, dur: 99, loop: true, target: o }; o.pull = { v, s: m.s, k: m.k, by: a, t: 0, dur, L, from: v.toLocal(a.x, a.y) }; v.rest = 0; v.dirty = true; if (A && A.door !== undefined) { const d = v.doors[A.door]; if (!d.open) { d.open = true; g.audio?.vehicle?.shot(v, 'open', A.door); } d.auto = 0; } g.audio?.foley('gear', a.x, a.y, 0.9); g.noise(v.x, v.y, 8, 'door', a); return true;
+  }
+  pulls(v, dt) {
+    for (const o of v.seats) { const P = o && o.pull; if (!P) continue; const g = this.g, a = P.by, A = v.def.access[P.k], dr = A && A.door !== undefined ? v.doors[A.door] : null; if (!a.alive || a.downed || a.veh || v.speed > 2 || !a.act || a.act.type !== 'extract') { if (P.t > 0.62) this.pullEnd(v, o); else { o.pull = null; o.zs = [v.def.seats[P.s].z, v.def.seats[P.s].top]; if (a.act && a.act.type === 'extract') a.act = null; } continue; }
+      if (dr && dr.ang < 0.55 && P.t > 0.16) { if (dr.jam && !dr.open) a.act = null; continue; } const t0 = P.t; P.t += dt / P.dur; const t = Math.min(1, P.t), L = P.L, ss = (q) => q * q * (3 - 2 * q), e0 = ss(clamp(t / 0.2, 0, 1)), e = ss(clamp((t - 0.36) / 0.64, 0, 1)), tug = Math.sin(e * 21) * 0.035 * (e > 0 && e < 1 ? 1 : 0); a.act.t = t;
+      if (t0 < 0.3 && t >= 0.3) g.audio?.foley('rl_cloth', a.x, a.y, 2.2); if (t0 < 0.55 && t >= 0.55) g.audio?.foley('gear', a.x, a.y, 1); if (t0 < 0.8 && t >= 0.8) g.audio?.foley('bodyfall', a.x, a.y, 0.35);
+      const back = 0.95 * e + tug, ax = P.from[0] + (L.a0[0] - P.from[0]) * e0 + L.u[0] * back, ay = P.from[1] + (L.a0[1] - P.from[1]) * e0 + L.u[1] * back, [AX, AY] = v.toWorld(ax, ay); a.px = a.x; a.py = a.y; a.x = AX; a.y = AY; a.vx = (a.x - a.px) / dt * 0.6; a.vy = (a.y - a.py) / dt * 0.6; a.speed = Math.hypot(a.vx, a.vy); a.crouch = t > 0.12;
+      const u = e * (L.p.length - 1), i = Math.min(L.p.length - 2, u | 0), f = u - i, ox = L.p[i][0] + (L.p[i + 1][0] - L.p[i][0]) * f, oy = L.p[i][1] + (L.p[i + 1][1] - L.p[i][1]) * f, [X, Y] = v.toWorld(ox, oy), z = v.def.seats[P.s].z * (1 - e); o.px = o.x; o.py = o.y; o.x = X; o.y = Y; o.zs = [z, z + 1.3 - e * 0.75]; P.e = e; const [hx, hy] = v.toWorld(ax - L.u[0] * 0.1, ay - L.u[1] * 0.1); P.ang = Math.atan2(hy - Y, hx - X); a.aim = Math.atan2(Y - a.y, X - a.x); if (!o.alive) g.loot.move?.(o);
+      if (t >= 1) this.pullEnd(v, o); }
+  }
+  pullEnd(v, o) { const P = o.pull, a = P.by, g = this.g; o.pull = null; v.seats[P.s] = null; o.veh = null; o.seat = -1; o.zs = null; o.vx = o.vy = 0; o.aim = P.ang ?? o.aim; v.dirty = true; if (a.act && a.act.type === 'extract') a.act = null; if (a.alive) { a.vx = a.vy = 0; a.collide(true); } if (o.alive) o.collide(true); else { if (o.fall) { o.fall.lying = 1; o.fall.aim = P.ang ?? o.aim; } g.loot.move?.(o); g.events.emit('fall', o); } g.audio?.foley('bodyfall', o.x, o.y, 0.6); }
   // un cuerpo que ocupa una plaza se saca por el acceso más cercano
   dump(v, s) { const a = v.seats[s]; if (!a) return; v.seats[s] = null; a.veh = null; a.seat = -1; a.zs = null; const L = v.def.access.map((A, i) => i).sort((p, q) => +!v.def.access[p].seats.includes(s) - +!v.def.access[q].seats.includes(s)); for (const k of L) { const p = this.spot(v, k); if (p) { a.x = a.px = p[0]; a.y = a.py = p[1]; break; } } this.g.loot.move?.(a); this.g.events.emit('fall', a); }
-  remove(a) { if (a.trans) this.cut(a); const v = a.veh; if (!v) return; if (a.mount) a.mount.dismount(); v.seats[a.seat] = null; a.veh = null; a.seat = -1; a.zs = null; v.dirty = true; }
+  remove(a) { a.pull = null; if (a.trans) this.cut(a); const v = a.veh; if (!v) return; if (a.mount) a.mount.dismount(); v.seats[a.seat] = null; a.veh = null; a.seat = -1; a.zs = null; v.dirty = true; }
   // sitio de una plaza en ejes del vehículo; la del artillero gira con su arma
   seatAt(v, i) { const s = v.def.seats[i], M = s.gun !== undefined ? v.guns[s.gun] : null; if (!M) return s; const r = M.aim - v.h; return { x: M.o.x - Math.cos(r) * M.seatD, y: M.o.y - Math.sin(r) * M.seatD, z: s.z }; }
   place(v, a) { const { x, y } = this.seatAt(v, a.seat), [X, Y] = v.toWorld(x, y); a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.vx = v.vx; a.vy = v.vy; a.speed = 0; }
   seat(v, dt) {
+    this.pulls(v, dt);
     for (const M of v.guns) { M.sync(); M.update(dt); if (M.user && (!M.user.alive || M.user.mount !== M)) M.user = null; }
-    v.seats.forEach((a, i) => { if (!a) return; if (a.gone) { v.seats[i] = null; return; } if (!a.trans) this.place(v, a); if (a.alive && !a.isPlayer && a.seat === 0) a.aim = v.h + v.st * 0.6; else if (!a.alive) this.g.loot.move?.(a); });
+    v.seats.forEach((a, i) => { if (!a) return; if (a.gone) { v.seats[i] = null; return; } if (!a.trans && !a.pull) this.place(v, a); if (a.alive && !a.isPlayer && a.seat === 0) a.aim = v.h + v.st * 0.6; else if (!a.alive) this.g.loot.move?.(a); });
   }
   // ¿puede disparar desde su plaza hacia donde apunta?
   canFire(a) { const s = a.veh.def.seats[a.seat]; if (a.trans) return false; if (a.mount) return true; if (!s || !s.fire) return false; const r = angDiff(a.aim, a.veh.h); return r >= s.fire[0] && r <= s.fire[1] || (r + 6.283 >= s.fire[0] && r + 6.283 <= s.fire[1]) || (r - 6.283 >= s.fire[0] && r - 6.283 <= s.fire[1]); }

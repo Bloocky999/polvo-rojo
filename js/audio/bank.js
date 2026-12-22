@@ -1,6 +1,7 @@
 // Banco de sonido procedural, renderizado al cargar con DSP propio. Cada entrada tiene varias
 // variantes para que ninguna reproducción se repita exactamente. La arquitectura es la de un
 // banco de muestras: si existe una grabación en MANIFEST, se carga y sustituye a la síntesis.
+import { RELOAD_KEYS, reloadSound } from './reloadBank.js';
 import { RNG } from '../core/util.js';
 import { f32, white, pink, brown, filt, env, sat, add, gain, norm, normPair, fade, modal, rndModes, grains, grain, sweep, nwave, schroeder, delayed, am, Biquad } from './dsp.js';
 
@@ -184,18 +185,6 @@ function seq(sr, len, list) { const a = f32((len * sr) | 0); for (const [b, t, g
 function foley(key, sr, r) {
   const T = (d) => f32((d * sr) | 0), thud = (f, tau, g) => burst(sr, r, (0.15 * sr) | 0, 'lp', f, 0.8, 0.001, tau, g)[0];
   switch (key) {
-    case 'm4_out': return seq(sr, 0.35, [[clk(sr, r, 3600, 0.012), 0, 0.8], [friction(sr, r, 0.12, 1400, 2300, 2), 0.02, 0.7]]);
-    case 'm4_in': return seq(sr, 0.35, [[friction(sr, r, 0.08, 1800, 2100, 2), 0, 0.5], [clk(sr, r, 1500, 0.03), 0.08, 1], [thud(350, 0.015, 0.8), 0.08, 1]]);
-    case 'm4_bolt': return seq(sr, 0.45, [[clk(sr, r, 1800, 0.06), 0, 1], [burst(sr, r, (0.03 * sr) | 0, 'bp', 1200, 1, 0.0002, 0.008, 1)[0], 0, 1], [sweep(T(0.25), sr, 4800, 4700, 0.12, 0.15), 0, 1]]);
-    case 'ak_out': return seq(sr, 0.4, [[clk(sr, r, 1100, 0.04), 0, 1], [friction(sr, r, 0.15, 900, 1500, 1.5), 0.03, 0.8]]);
-    case 'ak_in': return seq(sr, 0.4, [[friction(sr, r, 0.1, 1000, 1300, 1.5), 0, 0.6], [clk(sr, r, 1300, 0.05), 0.1, 1], [thud(300, 0.02, 1), 0.1, 1]]);
-    case 'ak_bolt': return seq(sr, 0.55, [[friction(sr, r, 0.12, 1000, 1600, 2), 0, 0.7], [clk(sr, r, 1100, 0.07), 0.16, 1], [thud(300, 0.03, 1), 0.16, 1], [sweep(T(0.3), sr, 3800, 3700, 0.14, 0.12), 0.16, 1]]);
-    case 'g19_out': return seq(sr, 0.3, [[clk(sr, r, 4200, 0.01), 0, 0.7], [friction(sr, r, 0.07, 2000, 2600, 2), 0.02, 0.5]]);
-    case 'g19_in': return seq(sr, 0.3, [[clk(sr, r, 2600, 0.025), 0.04, 1], [thud(500, 0.01, 0.6), 0.04, 1]]);
-    case 'g19_bolt': return seq(sr, 0.35, [[friction(sr, r, 0.07, 1800, 2600, 2), 0, 0.6], [clk(sr, r, 2400, 0.04), 0.09, 1]]);
-    case 'pkm_out': return seq(sr, 0.8, [[clk(sr, r, 900, 0.06), 0, 1], [DEB(sr, r, (0.6 * sr) | 0, 40, 0.5, 2000, 5000, 1), 0.1, 1]]);
-    case 'pkm_in': return seq(sr, 0.8, [[DEB(sr, r, (0.5 * sr) | 0, 30, 0.3, 2000, 5000, 1), 0, 1], [clk(sr, r, 800, 0.08), 0.4, 1.2], [thud(250, 0.04, 1.2), 0.4, 1]]);
-    case 'pkm_bolt': return seq(sr, 0.6, [[friction(sr, r, 0.18, 700, 1200, 2), 0, 0.8], [clk(sr, r, 900, 0.09), 0.22, 1.2], [thud(250, 0.04, 1), 0.22, 1]]);
     case 'dryfire': return seq(sr, 0.15, [[clk(sr, r, 3000, 0.012), 0, 1]]);
     case 'lastround': return seq(sr, 0.2, [[clk(sr, r, 2400, 0.03), 0.01, 0.8]]);
     case 'selector': return seq(sr, 0.2, [[clk(sr, r, 3200, 0.01), 0, 1], [clk(sr, r, 3400, 0.01), 0.06, 0.7]]);
@@ -367,7 +356,8 @@ export async function buildBank(sr, onProgress) {
   for (const k of ['concrete', 'plaster', 'brick', 'asphalt', 'adobe', 'sandbag', 'metal', 'metalDoor', 'vehicle', 'fence', 'wood', 'sand', 'dirt', 'tile', 'flesh', 'plate', 'helmet', 'fabric', 'foliage', 'plastic', 'rubber', 'cardboard', 'glass']) J('imp_' + k, 4, (r) => impact(k, sr, r));
   for (const s of ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'tile', 'wood', 'glass']) J('step_' + s, 6, (r) => step(s, sr, r));
   J('gear', 8, (r) => gear(sr, r));
-  for (const k of ['m4_out', 'm4_in', 'm4_bolt', 'ak_out', 'ak_in', 'ak_bolt', 'g19_out', 'g19_in', 'g19_bolt', 'pkm_out', 'pkm_in', 'pkm_bolt', 'dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'glass_break', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, k === 'glass_break' ? 3 : 2, (r) => foley(k, sr, r));
+  for (const k of RELOAD_KEYS) J(k, 2, (r) => reloadSound(k, sr, r));
+  for (const k of ['dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'glass_break', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, k === 'glass_break' ? 3 : 2, (r) => foley(k, sr, r));
   J('casing_hard', 6, (r) => foley('casing_hard', sr, r)); J('casing_soft', 4, (r) => foley('casing_soft', sr, r));
   J('breath_in', 4, (r) => foley('breath_in', sr, r)); J('breath_out', 4, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)

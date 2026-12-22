@@ -292,6 +292,7 @@ export class Rig {
         if (t < 0.55) { fx.beginFill(0x3e4530).drawCircle(freeR[0] + 2, freeR[1], 4).endFill(); fx.beginFill(0x9a9a8c).drawRect(freeR[0] + 3, freeR[1] - 3.5, 3.5, 2).endFill(); }
         if (t < 0.12) fx.beginFill(0xb8b8b0).drawCircle(G.sup[0] * 0.4, G.sup[1] - 6, 1.6).endFill(); // anilla
       }
+      else if (act.type === 'extract') { sling(); const t = act.t, i = clamp((t - 0.12) / 0.2, 0, 1), y = clamp((t - 0.36) * 6, 0, 1), w = Math.sin(t * 60) * 1.5 * y; freeL = lerp2([20, -14], [lerp(46, 34, y), -10 + w], i); freeR = lerp2([20, 14], [lerp(46, 34, y), 10 - w], i); head[0] += 5 * i; this.upper.position.x += Math.cos(a.aim) * (9 * i - 13 * y); this.upper.position.y += Math.sin(a.aim) * (9 * i - 13 * y); }
       else if (act.type === 'drag') { sling(); freeL = [38, -9]; freeR = [38, 9]; head[0] += 3; }
     } else if (a.hurt && !a.ads) { // herido: una mano presiona la herida, el arma en la otra
       const W = WOUND[a.hurt] || WOUND.stomach; freeL = [W[0] + 1, W[1] - 2]; gr += 0.35; gy += 3;
@@ -299,6 +300,7 @@ export class Rig {
     }
     this.gun.visible = !a.mountHands || a.stow;
     const mode = a.mountHands ? 1 : 0; if (mode !== this.mode) { this.h0 = this.mode === undefined || !this.hands ? null : this.hands; this.mode = mode; this.handT = 0; } this.handT = Math.min(1, this.handT + dt * 4.5);
+    if (a.slump || a.pulled) { this.limp(a, dt); return; } if (this.limpT) this.limp(null);
     if (a.mountHands) { // manos en las empuñaduras del arma montada (mundo → local del tronco, en cm)
       const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), L = (p) => { const dx = (p[0] - a.x) * 100 - this.upper.x, dy = (p[1] - a.y) * 100; return [dx * c0 - dy * s0, dx * s0 + dy * c0]; };
       const [h1, h2] = a.mountHands; const lean = this.mLean = lerp(this.mLean || 0, a.mountLean || 0, Math.min(1, dt * 7)); if (lean > 0.01) { this.upper.position.x += Math.cos(ur) * 14 * lean; this.upper.position.y += Math.sin(ur) * 14 * lean; } this.head.position.set(2 + lean * 3, 0); this.head.rotation = this.look; this.gun.position.set(gx, gy); this.gun.rotation = gr; this.reach(L(h2), L(h1)); return;
@@ -311,6 +313,20 @@ export class Rig {
     else { if (freeL) hl = freeL; if (freeR) hr = freeR; }
     this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim) + this.look; // corriendo, la cabeza fija en el ratón
     this.reach(hr, hl);
+  }
+  // caído en un asiento o arrastrado hacia fuera: sin fuerza, la cabeza vencida, los brazos colgando y la herida empapando la ropa.
+  // Muerto, además, sin color; malherido, respira y se aprieta la herida
+  limp(a, dt) {
+    const T = [this.torso, this.arms, this.head, this.legs, this.waist]; if (!a) { this.limpT = 0; for (const g of T) g.tint = 0xffffff; this.legs.visible = true; return; }
+    this.limpT = Math.min(1, (this.limpT || 0) + dt * 5); const u = this.limpT, s = a.sideS || 1, P = a.pulled || 0, D = a.gone ? 1 : 0, br = D ? 0 : Math.sin((this.brT = (this.brT || 0) + dt * 2.1)), W = WOUND[a.wound] || WOUND.thorax, g = this.fxG, k = this.k; for (const q of T) q.tint = D ? 0xb3a79f : 0xffffff; this.gun.visible = false;
+    const lean = (1 - P) * u * (D ? 1 : 0.55); this.upper.rotation += s * 0.42 * lean; this.upper.position.x += 3 * lean; this.upper.position.y += s * 5 * lean; this.upper.scale.set(1 + br * 0.012, 1 + br * 0.018);
+    this.head.position.set(lerp(2, P ? 1 : D ? 11 : 7, u), s * lerp(0, P ? 5 : D ? 9 : 4, u)); this.head.rotation = s * lerp(0, D ? 1.05 : 0.5, u) + br * 0.03;
+    let hr = D ? [17, 13 + s * 4] : [W[0] + 2, W[1] + 3], hl = D ? [3, -29] : [W[0] + 1, W[1] - 3]; if (D && s < 0) { hr = [3, 29]; hl = [17, -13]; } if (P) { const w = Math.sin((this.drT = (this.drT || 0) + dt * 6)) * 2; hr = lerp2(hr, [33, 9 + w], P); hl = lerp2(hl, [33, -9 + w], P); }
+    this.hands = [hr, hl]; this.drawArms([4, 18], hr, 1, [4, -18], hl, -1);
+    // sangre: en la herida, corrida por el pecho y, muerto, también en la cara
+    const B = (x, y, r, al, c = 0x5a0f0b) => g.beginFill(c, al * u).drawEllipse(x, y, r, r * 0.8).endFill(); B(W[0], W[1], D ? 9 : 6.5, 0.8); B(W[0] + 3, W[1] + s * 5, D ? 7 : 4, 0.65); B(W[0] - 5, W[1] - 2, 4, 0.55); B(W[0] + 1, W[1], D ? 4.5 : 3.5, 0.9, 0x861a12); if (D) { B(this.head.position.x + 5, this.head.position.y + s * 4, 3.4, 0.75); g.beginFill(0x5a0f0b, 0.7 * u).drawRoundedRect(W[0] - 2, W[1] + (s > 0 ? 0 : -15), 3, 15, 1.5).endFill(); }
+    // arrastrado, las piernas van detrás, sueltas
+    this.legs.visible = P < 0.5; if (P >= 0.5) { const c = Math.cos(this.upper.rotation), n = Math.sin(this.upper.rotation), w = this.waist, L = (p) => [p[0] * c - p[1] * n, p[0] * n + p[1] * c], sw = Math.sin((this.drT || 0) * 0.7) * 3; w.clear(); for (const e of [-1, 1]) { const h = L([-8, e * 7]), kn = L([-34, e * 10 + sw]), ft = L([-61, e * 12 - sw * 0.6 + (e > 0 ? 4 : 0)]); w.lineStyle({ width: 14, color: shade(k.pants, 0.7), cap: 'round', join: 'round' }).moveTo(...h).lineTo(...kn).lineTo(...ft).lineStyle({ width: 11.5, color: k.pants, cap: 'round', join: 'round' }).moveTo(...h).lineTo(...kn).lineTo(...ft).lineStyle(0); const b = L([-68, e * 13 - sw * 0.6 + (e > 0 ? 5 : 0)]); w.beginFill(k.boot ?? 0x3a2f22).drawCircle(ft[0], ft[1], 6).drawCircle(b[0], b[1], 5.4).endFill(); } w.tint = D ? 0xb3a79f : 0xffffff; }
   }
   // lleva las manos a su sitio; al coger o soltar un volante o una ametralladora van hasta allí en vez de saltar
   reach(hr, hl) { const t = this.handT, e = t * t * (3 - 2 * t); if (this.h0 && t < 1) { hr = lerp2(this.h0[0], hr, e); hl = lerp2(this.h0[1], hl, e); } this.hands = [hr, hl]; this.drawArms([4, 18], hr, 1, [4, -18], hl, -1); }
@@ -371,6 +387,7 @@ export class Ragdoll {
       ? { head: [0.08, 0, 1.08], neck: [0.04, 0, 0.92], pelvis: [-0.05, 0, 0.55], shL: [0.04, 0.19, 0.9], shR: [0.04, -0.19, 0.9], elL: [0.24, 0.24, 0.72], elR: [0.18, -0.2, 0.78], hL: [0.5, 0.05, 0.85], hR: [0.28, -0.04, 0.82], hipL: [-0.05, 0.1, 0.55], hipR: [-0.05, -0.1, 0.55], knL: [0.35, 0.12, 0.5], knR: [0.3, -0.12, 0.12], ftL: [0.32, 0.13, 0.06], ftR: [-0.12, -0.13, 0.06] }
       : { head: [0.03, 0, 1.64], neck: [0.0, 0, 1.44], pelvis: [0, 0, 0.95], shL: [0.0, 0.19, 1.42], shR: [0.0, -0.19, 1.42], elL: [0.24, 0.24, 1.22], elR: [0.16, -0.22, 1.2], hL: [0.5, 0.05, 1.32], hR: [0.27, -0.05, 1.28], hipL: [0, 0.1, 0.93], hipR: [0, -0.1, 0.93], knL: [0.04, 0.11, 0.5], knR: [0.04, -0.11, 0.5], ftL: [0.05, 0.12, 0.07], ftR: [0.0, -0.12, 0.07] };
     // espejo aleatorio de la pose: la asimetría de brazos y piernas no sesga siempre la caída hacia el mismo lado
+    if (o.lying) for (const n of PT) { const [lx, ly, lz] = L[n]; L[n] = [lz - 0.75, ly, Math.max(0.1, 0.16 + lx * 0.5)]; } // ya lo han tendido en el suelo: boca arriba, solo se asienta
     if (Math.random() < 0.5) for (const n of PT) L[n] = [L[n][0], -L[n][1], L[n][2]];
     this.rest = PT.map((n) => L[n]);
     this.P = PT.map((n, i) => { const l = L[n]; const x = l[0] * cf - l[1] * sf, y = l[0] * sf + l[1] * cf; return { x, y, z: l[2], px: x, py: y, pz: l[2], r: RAD[i] }; });
@@ -390,6 +407,7 @@ export class Ragdoll {
     else if (part.startsWith('arm')) type = r < 0.6 ? 'spin' : 'stagger';
     else type = r < 0.7 ? 'kneel' : 'spin';
     if (crouch && (type === 'stagger' || type === 'spin')) type = 'collapse';
+    if (o.lying) type = 'laid';
     this.type = type;
     const run = [o.vx || 0, o.vy || 0], runS = Math.hypot(run[0], run[1]);
     const kick = (name, v, vz = 0) => { const p = this.P[IX[name]]; p.px -= v[0] / 120; p.py -= v[1] / 120; p.pz -= vz / 120; };
@@ -402,6 +420,7 @@ export class Ragdoll {
     const zero = () => 0;
     this.agonal = Math.random() < 0.45; this.twT = 0.6 + Math.random();
     switch (type) {
+      case 'laid': this.agonal = false; this.mus = { t: zero, l: zero, a: zero, p: zero }; kick('hL', [Math.random() - 0.5, Math.random() - 0.5]); kick('hR', [Math.random() - 0.5, Math.random() - 0.5]); break;
       case 'collapse': { // las piernas se doblan en el acto, el tronco cae sobre ellas
         this.mus = { t: lin(0, 0.18), l: zero, a: zero, p: zero };
         const ra = Math.random() * 6.283, tip = [d[0] * 0.75 + Math.cos(ra) * 0.45, d[1] * 0.75 + Math.sin(ra) * 0.45], tl = Math.hypot(tip[0], tip[1]) || 1; tip[0] /= tl; tip[1] /= tl;

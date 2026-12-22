@@ -9,6 +9,7 @@
 //  · Lo compartido (cerraduras, botín, munición que cambia de manos) lo decide el anfitrión: el invitado pide y él valida.
 //  · Una vez por segundo manda un resumen del mundo; si no coincide, el invitado pide el estado entero (net/state.js).
 // Formatos y mensajes: docs/PROTOCOLO.md
+import { playCues } from '../sim/reloadCues.js';
 import { WEAPONS, makeGun, ammoW } from '../sim/weapons.js';
 import { FRAG_W } from '../sim/explosives.js';
 import { applyTreat } from '../sim/actors.js';
@@ -19,7 +20,7 @@ import { healthOf } from '../war/return.js';
 import { packInv } from '../sim/items.js';
 import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
-export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat'];
+export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
 const DELAY = 0.075, now = () => performance.now() / 1000;
@@ -96,7 +97,7 @@ export class NetGame {
   }
   onVreq(L, m, from) {
     const g = this.g, V = g.vehicles, v = V.get(m.v), a = this.byId.get(m.by); if (!v || !a || a.owner !== from || !a.human || !a.alive) return; let ok = false, cerca = a.veh === v || Math.hypot(a.x - v.x, a.y - v.y) < v.rad + 2.2;
-    if (m.a === 'in') { ok = V.can(a, v, m.k, m.s); if (ok) V.begin(a, { v: v.id, k: m.k, s: m.s, d: 1 }); } else if (m.a === 'out') ok = a.veh === v && V.leave(a, m.k); else if (m.a === 'seat') ok = a.veh === v && V.shift(a, m.s); else if (m.a === 'door') ok = cerca && v.doors[m.k] && V.toggleDoor(v, m.k, a); else if (m.a === 'eng') { ok = a.veh === v && a.seat === 0; if (ok) m.k ? v.startEngine() : v.stopEngine(); } else if (m.a === 'luz') { ok = a.veh === v && a.seat === 0; if (ok) { v.lit = v.lit ? 0 : 1; v.dirty = true; } }
+    if (m.a === 'in') { ok = V.can(a, v, m.k, m.s); if (ok) V.begin(a, { v: v.id, k: m.k, s: m.s, d: 1 }); } else if (m.a === 'pull') { ok = cerca && v.speed < 1 && !!v.seats[m.s] && V.beginPull(a, { v: v.id, k: m.k, s: m.s }); } else if (m.a === 'out') ok = a.veh === v && V.leave(a, m.k); else if (m.a === 'seat') ok = a.veh === v && V.shift(a, m.s); else if (m.a === 'door') ok = cerca && v.doors[m.k] && V.toggleDoor(v, m.k, a); else if (m.a === 'eng') { ok = a.veh === v && a.seat === 0; if (ok) m.k ? v.startEngine() : v.stopEngine(); } else if (m.a === 'luz') { ok = a.veh === v && a.seat === 0; if (ok) { v.lit = v.lit ? 0 : 1; v.dirty = true; } }
     if (!ok) L.send(Object.assign({ t: 'veh' }, V.state(v)));
   }
   // ---------------------------------------------------------------- por paso de simulación
@@ -177,10 +178,10 @@ export class NetGame {
     const g = this.g, f = s.f;
     a.crouch = !!(f & F.crouch); a.ads = !!(f & F.ads); a.sprint = !!(f & F.sprint); a.downed = !!(f & F.downed); a.glMode = !!(f & F.gl);
     a.flashlight = !!(f & F.light); a._torchOn = !!(f & F.torch); a.low = !!(f & F.low); a.blind = !!(f & F.blind); a.leanT = s.lt;
-    const type = ACTS[s.act] || ''; if (!type) a.act = null; else if (!a.act || a.act.type !== type) a.act = { type, t: s.at, part: PARTS[s.ap], net: true, cyc: 0 }; else { a.act.t = s.at; a.act.part = PARTS[s.ap]; }
+    const type = ACTS[s.act] || ''; if (!type) { if (!a.act || a.act.type !== 'extract') a.act = null; } else if (type === 'extract') { if (!a.act || a.act.type !== 'extract') a.act = null; } else if (!a.act || a.act.type !== type) a.act = { type, t: s.at, part: PARTS[s.ap], net: true, cyc: 0 }; else { a.act.t = s.at; a.act.part = PARTS[s.ap]; }
     if (a.act) { a.act.target = s.tg ? this.byId.get(s.tg) || null : null; a.act.supply = !!(f & F.supply); } // a quién atiende: esa persona se queda quieta
     const id = WKEYS[s.gc]; if (id && a.guns[a.gi] && a.guns[a.gi].id !== id && !a.mount) { const gun = makeGun(id, 1); a.guns = [gun]; a.gi = 0; }
-    const gun = a.gun; gun.reload = s.rl; gun.empty = !!(f & F.empty);
+    const gun = a.gun, r0 = gun.reload; gun.reload = s.rl; gun.empty = !!(f & F.empty); if (s.rl > 0 && s.rl > r0) playCues(g.audio, gun, r0 < 0 ? 0 : r0, s.rl, a.x, a.y); // la recarga de los demás también se oye
     if (a.veh || a.trans) return; const M = s.mt && s.mt <= 50000 ? g.emp(s.mt - 1) : null;
     if (M !== (a.mount || null)) { if (a.mount) a.mount.dismount(); if (M) { if (M.user && M.user !== a) M.dismount(); M.mount(a); } }
   }
@@ -226,6 +227,7 @@ export class NetGame {
       case 'go': if (!H) this.h.go(); return;
       case 'veh': if (!H) g.vehicles.apply(m); return;
       case 'vb': { if (H) return; const a = actor(m.a); const v = g.vehicles.get(m.v); if (a && a.alive && v) { if (a.trans) g.vehicles.cut(a); if (m.d <= 0 && a.veh !== v) { if (m.d === 0) g.vehicles.sit(v, m.s, a); } else g.vehicles.begin(a, m); } return; }
+      case 'vp': { if (H) return; const a = actor(m.a); if (a) g.vehicles.beginPull(a, m); return; }
       case 'vreq': if (H) this.onVreq(L, m, from); return;
       case 'vhit': case 'vtip': case 'vram': case 'vprop': { if (!H) return; const V = g.vehicles, v = V.get(m.v), d = V.get(m.by ?? m.v)?.seats[0]; if (!v || !d || d.owner !== from) return;
         if (m.t === 'vhit') { V.damageHit(v, m.x, m.y, clamp(m.dv, 0, 40)); g.noise(m.x, m.y, clamp(12 + m.dv * 6, 12, 80), 'impact', d); } else if (m.t === 'vtip') { v.over = m.k > 0 ? 1 : -1; v.stopEngine(); V.tipped(v); } else if (m.t === 'vram') { const l = Math.hypot(m.jx, m.jy), k = l > 0 ? Math.min(1, 40000 * 3 / l) : 0; if (V.mine(v)) V.push(v, m.jx * k, m.jy * k, m.x, m.y); V.damageHit(v, m.x, m.y, l * k / v.def.mass); } else { const p = g.prop(m.k); if (p && Math.hypot(p.x - v.x, p.y - v.y) < v.rad + 3 && !g.brokenIds.has(m.k)) { g.breakProp(m.k); this.T.broadcast({ t: 'prop', k: m.k }); } } return; }
