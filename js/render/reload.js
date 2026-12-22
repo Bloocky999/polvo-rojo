@@ -6,11 +6,21 @@ const PX = window.PIXI, C01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), ease = (u) => 
 export const kf = (t, K) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const [a, p] = K[i - 1], [b, q] = K[i], u = ease((t - a) / (b - a || 1)); return typeof p === 'number' ? p + (q - p) * u : [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; } return K[K.length - 1][1]; };
 const bump = (t, a, w) => { const u = (t - a) / w; return u < 0 || u > 1 ? 0 : Math.sin(u * Math.PI) * (1 - u); }; // golpe seco que se amortigua
 export const FAMILY = { m4: 'ar', m4gl: 'ar', mk14: 'ar', akm: 'ak', ak74: 'ak', rpk: 'ak', svd: 'ak', m249: 'belt', pkm: 'belt', m1014: 'shell', g19: 'pist', rpg: 'rpg' };
-// tapa: bisagra delante, largo y medio ancho · caja: dónde cuelga · palanca: dónde está y cuánto retrocede
-export const BELT = { m249: { cov: [52, 23, 3.6], box: [31, 3.6, 13, 10], at: [37, 8], lever: [42, 4.6, 9] }, pkm: { cov: [58, 28, 3.7], box: [31, 4.2, 14, 10], at: [38, 9], lever: [50, 4.8, 10] }, pkm_t: { cov: [30, 26, 3.9], box: [2, 4.4, 16, 12], at: [10, 10], lever: [22, 5, 10] }, m2: { cov: [22, 34, 5.4], box: [-10, 6.4, 26, 15], at: [3, 13], lever: [4, 7.4, 13] }, dshk: { cov: [20, 32, 5.6], box: [-6, 5.8, 20, 13], at: [4, 12], lever: [-6, 7, 12] } };
+// tapa: bisagra delante, largo y medio ancho · caja: dónde cuelga · palanca: dónde está y cuánto retrocede · rd: largo del cartucho y paso de la cinta
+export const BELT = { m249: { cov: [52, 23, 3.6], box: [31, 3.6, 13, 10], at: [37, 8], lever: [42, 4.6, 9], rd: [5.7, 1.15] }, pkm: { cov: [58, 28, 3.7], box: [31, 4.2, 14, 10], at: [38, 9], lever: [50, 4.8, 10], rd: [7.4, 1.4] }, pkm_t: { cov: [30, 26, 3.9], box: [2, 4.4, 16, 12], at: [10, 10], lever: [22, 5, 10], rd: [7.4, 1.4] }, m2: { cov: [22, 34, 5.4], box: [-10, 6.4, 26, 15], at: [3, 13], lever: [4, 7.4, 13], rd: [13.8, 2.4] }, dshk: { cov: [20, 32, 5.6], box: [-6, 5.8, 20, 13], at: [4, 12], lever: [-6, 7, 12], rd: [14.7, 2.6] } };
+// tira de cartuchos que va de y0 (en la caja) a y1 (en el arma) por x: cada cartucho, paralelo al cañón y con la bala hacia la boca, uno al
+// lado del otro. len: largo del cartucho, p: paso
+export function drawBelt(g, x, y0, y1, len, p, k = 1) {
+  const n = Math.max(1, Math.round(Math.abs(y1 - y0) / p)), s = Math.sign(y1 - y0), a = x - len / 2, w = p * 0.8; for (let i = 0; i < n * k; i++) { const y = y0 + s * p * (i + 0.5), u = n > 1 ? i / (n - 1) : 1;
+    g.beginFill(0x1c1a14).drawRect(a - 0.2, y - p / 2, len * 0.82, p).endFill().beginFill(mix(0x7d6128, 0xc9a24c, u)).drawRect(a, y - w / 2, len * 0.66, w).endFill().beginFill(mix(0xa88842, 0xf0d58c, u)).drawRect(a + len * 0.05, y - w * 0.36, len * 0.56, w * 0.26).endFill();
+    g.beginFill(mix(0x7a4a28, 0xb8743f, u)).drawPolygon([a + len * 0.66, y - w * 0.36, a + len * 0.84, y - w * 0.3, a + len, y, a + len * 0.84, y + w * 0.3, a + len * 0.66, y + w * 0.36]).endFill().beginFill(0x3a3b38).drawRect(a + len * 0.24, y - p / 2, len * 0.16, p).endFill(); }
+}
+const mix = (a, b, t) => { let r = 0; for (const k of [16, 8, 0]) r |= Math.round(((a >> k) & 255) + (((b >> k) & 255) - ((a >> k) & 255)) * t) << k; return r; };
 // devuelve { l, r: manos; dx, dy, rot: arma; mag: { on, x, y, r }; cover, belt, bolt, slide, shell }. pouch: dónde lleva la munición
 export function reloadPose(id, t, empty, G, pouch) {
-  const fam = FAMILY[id] || 'ar', S = G.sup, H = G.grip, mw = [G.mag ? G.mag[0] + 3 : 30, G.mag ? G.mag[1] + 2 : 4], o = { l: S, r: H, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0, slide: 0, shell: null }, hold = (p, r = 0) => (o.mag = { on: true, x: p[0] - mw[0], y: p[1] - mw[1], r }), none = () => (o.mag = { on: false, x: 0, y: 0, r: 0 });
+  const fam = FAMILY[id] || 'ar', S = G.sup, H = G.grip, mw = [G.mag ? G.mag[0] + 3 : 30, G.mag ? G.mag[1] + 2 : 4], o = { l: S, r: H, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0, slide: 0, shell: null }, hold = (p, r = 0) => (o.mag = { on: true, x: p[0] - mw[0], y: p[1], r }), none = () => (o.mag = { on: false, x: 0, y: 0, r: 0 });
+  // al ladear el arma para cambiarlo, el cargador puesto se ve salir por la derecha
+  if (fam === 'ar' || fam === 'ak') o.mag.y = kf(t, [[0, 0], [0.1, mw[1]], [0.66, mw[1]], [0.82, 0]]);
   if (fam === 'ar') {
     const down = [mw[0] - 3, mw[1] + 9]; o.rot = kf(t, [[0, 0], [0.1, 0.3], [0.62, 0.34], [0.78, empty ? 0.2 : 0.06], [1, 0]]); o.dx = kf(t, [[0, 0], [0.12, -4], [0.66, -4], [1, 0]]); o.dy = kf(t, [[0, 0], [0.12, 2.5], [0.66, 2.5], [1, 0]]);
     o.l = kf(t, [[0, S], [0.1, mw], [0.13, mw], [0.2, down], [0.36, pouch], [0.44, pouch], [0.55, down], [0.6, mw], [0.63, [mw[0], mw[1] + 2.5]], [0.66, mw], ...(empty ? [[0.8, [mw[0] + 3, -4.5]], [0.88, [mw[0] + 3, -3]], [1, S]] : [[0.82, S]])]);
@@ -51,7 +61,7 @@ export class BeltParts {
     const B = this.B, c = o ? o.cover : 0, m = o ? o.mag : { on: true, x: 0, y: 0, r: 0 }, k = o ? o.belt : 1; this.cov.scale.set(Math.max(0.12, Math.cos(c * 1.75)), 1 + c * 0.16); this.cov.tint = c > 0.6 ? 0x9a9c96 : 0xffffff; this.tray.visible = c > 0.05;
     this.box.visible = m.on; this.box.position.set(this.c[0] + m.x, this.c[1] + m.y); this.box.rotation = m.r; this.lever.position.set(B.lever[0] - (o ? o.bolt : 0), B.lever[1]);
     // la cinta sale de la caja y cruza la bandeja; con la tapa cerrada solo asoma por el lado
-    const g = this.tape, n = this.big ? 6 : 7, p = this.big ? 3 : 1.9, y1 = c > 0.1 ? -B.cov[2] + 1.4 : B.cov[2] - 0.6, y0 = B.box[1] + 1.2; g.clear(); if (k <= 0.02) return; for (let i = 0; i < n; i++) { const x = B.at[0] - n * p / 2 + i * p + 0.6, y = y0 + (y1 - y0) * k; g.lineStyle(p * 0.62, i % 2 ? 0xb8943f : 0xcdab55).moveTo(x, y0).lineTo(x + 0.7, y).lineStyle(0); } }
+    const g = this.tape, y1 = c > 0.1 ? -B.cov[2] + 1.6 : B.cov[2] - 0.4, y0 = B.box[1] + B.box[3] * 0.42; g.clear(); if (k > 0.02) drawBelt(g, B.at[0], y0, y1, B.rd[0], B.rd[1], k); }
 }
 // manos sobre un arma montada, en el mundo. Empiezan y acaban en las empuñaduras
 export function mountedHands(M, x, y, a) { const o = reloadPose2(beltId(M), C01(M.gun.reload)), c = Math.cos(a) / 100, s = Math.sin(a) / 100, W = (p) => [x + p[0] * c - p[1] * s, y + p[0] * s + p[1] * c]; return [W(o.r), W(o.l)]; }

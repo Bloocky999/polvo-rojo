@@ -13,7 +13,8 @@ export const capOf = (i, k) => INST[i.kind].cap[k] ?? (['base', 'depot', 'fob'].
 
 export function begin(w) {
   const c = (w.camp = { ship: [4 * H, 3 * H], att: [10 * H, 6 * H], raise: [2 * H, 2 * H], n: [0, 0], tpl: [{}, {}], acc: 0 }); for (const u of w.units) if (u.type !== 'gar') c.tpl[u.side][u.type] = (c.tpl[u.side][u.type] || 0) + 1;
-  const fob = w.inst(w.hq[0]); fob.fall = 1; w.garrison(fob, 14, 0); w.unit(fob.gar).pw = 2.4; fob.fort = 3; // con ametralladoras pesadas en puestos hechos for (const i of w.insts) if (i.side === 1) { i.res.parts = Math.max(i.res.parts, ['base', 'depot', 'industry'].includes(i.kind) ? 6 : 1); i.res.build = Math.max(i.res.build, i.kind === 'depot' ? 16 : ['base', 'fort'].includes(i.kind) ? 6 : 2); }
+  const fob = w.inst(w.hq[0]); fob.fall = 1; w.garrison(fob, 14, 0); w.unit(fob.gar).pw = 2.4; fob.fort = 3; // con ametralladoras pesadas en puestos hechos
+  for (const i of w.insts) if (i.side === 1) { i.res.parts = Math.max(i.res.parts, ['base', 'depot', 'industry'].includes(i.kind) ? 6 : 1); i.res.build = Math.max(i.res.build, i.kind === 'depot' ? 16 : ['base', 'fort'].includes(i.kind) ? 6 : 2); }
 }
 // zonas vecinas: hay camino entre las dos y no pasa por una tercera
 export function links(w) {

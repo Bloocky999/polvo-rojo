@@ -2,7 +2,7 @@
 // torso que sigue al arma, brazos resueltos por cinemática inversa hacia las empuñaduras,
 // animaciones de apuntado, carrera, recarga (cambio de cargador), retroceso, impacto y caída.
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
-import { reloadPose, BeltParts, FAMILY, BELT, kf } from './reload.js';
+import { reloadPose, BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
 const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return (r << 16) | (g << 8) | b; };
@@ -29,7 +29,7 @@ function drawMag(g, id) {
   else if (id === 'mk14') g.beginFill(0x0e0f11).drawRect(-3.4, -2.2, 6.8, 5.6).endFill().beginFill(0x26292c).drawRect(-2.8, -1.7, 5.6, 4.6).endFill(); else if (id === 'svd') g.beginFill(0x141414).drawRect(-3.6, -2.4, 7.2, 5.6).endFill().beginFill(0x2b2b2a).drawRect(-3, -1.8, 6, 4.4).endFill();
   else if (id === 'g19') g.beginFill(0x121316).drawRect(-2, -1.4, 4.4, 3.4).endFill().beginFill(0x34373b).drawRect(-1.6, -1, 3.6, 2.2).endFill(); else if (id === 'rpg') g.beginFill(0x4a5236).drawRect(-16, -1.6, 10, 3.2).endFill().beginFill(0x3d4330).moveTo(-7, -4.2).lineTo(6, -3).lineTo(12, 0).lineTo(6, 3).lineTo(-7, 4.2).closePath().endFill();
   else if (FAMILY[id] === 'ak') { const p = id === 'ak74' ? 0x5a2e22 : 0x2a2a29; g.beginFill(0x101010).drawPolygon([-3.8, -2.4, 4.2, -2.4, 6.4, 3.8, -1.4, 3.2]).endFill().beginFill(p).drawPolygon([-3, -1.8, 3.6, -1.8, 5.5, 3, -0.8, 2.5]).endFill(); }
-  return id === 'g19' ? [28, 6] : id === 'rpg' ? [108, 0] : [x + 3, (GUNS[id].mag || [0, 4])[1] + 2];
+  return id === 'g19' ? [28, 6] : id === 'rpg' ? [108, 0] : [x + 3, 0]; // en el eje: desde arriba lo tapa el cajón y solo asoma al ladear el arma
 }
 function drawGun(g, id, keep, bare) {
   const G = GUNS[id]; if (!keep) g.clear();
@@ -56,7 +56,7 @@ function drawGun(g, id, keep, bare) {
     g.beginFill(fu).drawRoundedRect(0, -3.2, 22, 6.4, 1.8).endFill(); g.beginFill(bc).drawRoundedRect(22, -3.4, 30, 6.8, 1).endFill(); g.beginFill(0x2e3134).drawRect(30, -4, 14, 1.2).endFill();
     g.beginFill(0x2b2e31).drawRoundedRect(50, -3, 22, 6, 1.4).endFill(); g.beginFill(0x111).drawRect(72, -1.1, 28, 2.2).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(99, -1.6, 6, 3.2, 0.8).endFill();
     g.lineStyle(1.4, 0x222).moveTo(74, -1).lineTo(92, -3).moveTo(74, 1).lineTo(92, 3).lineStyle(0); g.lineStyle(1.6, 0x1a1a1a).moveTo(40, -5).quadraticCurveTo(46, -9, 52, -5).lineStyle(0);
-    if (bare) return; g.beginFill(0x4a5038).drawRoundedRect(31, 3.6, 13, 10, 1.6).endFill(); g.beginFill(0x5a6046).drawRect(32.5, 5, 10, 1.8).endFill(); g.lineStyle(1.1, 0xb59440, 0.9); for (let k = 0; k < 4; k++) g.moveTo(34 + k * 2, 3.6).lineTo(34.5 + k * 2, 1); g.lineStyle(0); return; }
+    if (bare) return; g.beginFill(0x4a5038).drawRoundedRect(31, 3.6, 13, 10, 1.6).endFill(); g.beginFill(0x5a6046).drawRect(32.5, 5, 10, 1.8).endFill(); drawBelt(g, 37, 6.4, 2.6, 5.7, 1.15); return; }
   if (id === 'mk14') {
     g.beginFill(fu).drawRoundedRect(0, -3.3, 24, 6.6, 1.8).endFill(); g.beginFill(0x000000, 0.35).drawRect(5, -2, 14, 4).endFill(); g.beginFill(bc).drawRoundedRect(24, -2.8, 30, 5.6, 1).endFill();
     g.beginFill(0x3a3b36).drawRoundedRect(52, -3, 22, 6, 1.4).endFill(); for (let x = 54; x < 72; x += 3) g.beginFill(0x252621).drawRect(x, -3, 1.1, 6).endFill();
@@ -75,7 +75,7 @@ function drawGun(g, id, keep, bare) {
     g.beginFill(bc).drawRoundedRect(20, -3.6, 42, 7.2, 1.2).endFill(); g.beginFill(0x3a3a38).drawRect(36, -4.2, 10, 1.2).endFill();
     g.beginFill(0x161616).drawRect(62, -1.3, 52, 2.6).endFill(); for (let x = 64; x < 80; x += 2.2) g.beginFill(0x2c2c2c).drawRect(x, -1.6, 1, 3.2).endFill();
     g.beginFill(0x0a0a0a).drawRoundedRect(112, -1.9, 7, 3.8, 0.8).endFill(); g.lineStyle(1.4, 0x262626).moveTo(84, -1).lineTo(108, -3).moveTo(84, 1).lineTo(108, 3).lineStyle(0);
-    if (bare) return; g.beginFill(0x3e4630).drawRoundedRect(31, 4.2, 14, 10, 1.5).endFill(); g.lineStyle(1.2, 0xb08d3c, 0.9).moveTo(38, 4).lineTo(38, 1).lineStyle(0);
+    if (bare) return; g.beginFill(0x3e4630).drawRoundedRect(31, 4.2, 14, 10, 1.5).endFill(); drawBelt(g, 38, 7.4, 2.8, 7.4, 1.4);
   } else if (id === 'svd') {
     // culata esqueleto, cajón largo, guardamanos de madera, cañón largo con apagallamas, visor PSO lateral, cargador corto recto
     g.beginFill(fu).drawPolygon([0, -3.2, 24, -2.2, 24, 2.2, 0, 3.4]).endFill(); g.beginFill(0x000000, 0.45).drawRoundedRect(4, -1.6, 12, 3.2, 1.2).endFill();
@@ -178,6 +178,8 @@ function getShadowTex() {
 // posición de cada zona herida en coordenadas del tronco (cm; x adelante, y a la derecha)
 const WOUND = { armL: [14, -25], armR: [14, 25], legL: [24, -12], legR: [24, 12], thorax: [7, -3], stomach: [2, 5], head: [8, 0] };
 
+// brazo estirado, en planta (cm): hasta aquí llega la mano; el hombro adelanta un poco antes de llegar al tope
+const ARM = 53, SHO = 6, REACH = ARM + SHO, SH = [[4, 18], [4, -18]];
 const STOW = [13, 13, -1.05, 0.5]; // arma recogida: x, y, giro y escorzo
 export class Rig {
   // tubos AT4 que lleva a la espalda ahora mismo
@@ -190,7 +192,7 @@ export class Rig {
     this.root = new PX.Container(); this.root.scale.set(0.01);
     this.shadow = new PX.Sprite(getShadowTex()); this.shadow.anchor.set(0.5); this.shadow.scale.set(0.95, 0.75);
     this.legs = new PX.Graphics(); this.waist = new PX.Graphics(); this.upper = new PX.Container(); this.torso = new PX.Graphics(); this.arms = new PX.Graphics();
-    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.gunG, this.glG, this.boltG); this.head = new PX.Graphics();
+    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.boltG); this.head = new PX.Graphics();
     this.fxG = new PX.Graphics();
     this.upper.addChild(this.torso, this.gun, this.arms, this.head, this.fxG);
     this.root.addChild(this.legs, this.waist, this.upper);
@@ -201,8 +203,8 @@ export class Rig {
   // el arma y, aparte, lo que se mueve al recargar: cargador, caja y tapa, cerrojo y tubo del M203
   buildGun(id) {
     const own = FAMILY[id] || BELT[id]; drawGun(this.gunG, id, false, !!own); if (this.belt) { this.belt.root.destroy({ children: true }); this.belt = null; } this.magG.visible = false; this.boltG.clear(); this.glG.clear(); this.glG.position.set(0, 0);
-    if (FAMILY[id] === 'belt') { this.belt = new BeltParts(id); this.gun.addChildAt(this.belt.root, 2); } else if (own && id !== 'm1014') this.magAt = drawMag(this.magG, id);
-    if (id === 'm4gl') { this.gunG.beginFill(0x24262a).drawRoundedRect(40, 1.4, 7, 5.2, 1.2).endFill(); this.glG.beginFill(0x2b2e32).drawRoundedRect(46, 1.4, 24, 5.2, 1.2).endFill().beginFill(0x111).drawRect(69, 2.2, 1.6, 3.6).endFill().beginFill(0x3a3c40).drawRect(49, 1.6, 2, 4.8).endFill(); }
+    if (FAMILY[id] === 'belt') { this.belt = new BeltParts(id); this.gun.addChildAt(this.belt.root, 3); } else if (own && id !== 'm1014') this.magAt = drawMag(this.magG, id);
+    if (id === 'm4gl') { this.glG.beginFill(0x141518).drawRoundedRect(43, -3.3, 27, 6.6, 1.2).endFill().beginFill(0x34373c).drawRoundedRect(43.6, -2.8, 25.6, 5.6, 1).endFill().beginFill(0x4b4f55).drawRect(45, -2.2, 23.6, 1).endFill().beginFill(0x0b0b0c).drawRect(69, -2.3, 1.7, 4.6).endFill(); }
     const F = FAMILY[id]; if (F === 'ak') this.boltG.beginFill(0x0e0e0e).drawRoundedRect(GUNS[id].mag[0] + 3.6, 2, 2, 3, 0.6).endFill(); else if (F === 'pist') this.boltG.beginFill(0x3a3d41).drawRoundedRect(22.4, -1.5, 18, 3, 0.8).endFill().beginFill(0x17181a).drawRect(30, -1.1, 4, 1.6).endFill(); else if (F === 'ar' || F === 'shell') this.boltG.beginFill(0x55585b).drawRect(id === 'm1014' ? 36 : 33, -2.2, 3.4, 1.4).endFill(); this.gunPose(null);
   }
   gunPose(o, hide) { if (this.belt) this.belt.pose(o); else if (this.magAt && this.gunId !== 'm1014') { const m = o ? o.mag : { on: this.gunId !== 'g19', x: 0, y: 0, r: 0 }; this.magG.visible = !!FAMILY[this.gunId] && m.on && !hide; this.magG.position.set(this.magAt[0] + m.x, this.magAt[1] + m.y); this.magG.rotation = m.r; } this.boltG.position.x = o ? -(o.bolt || o.slide || 0) : 0; this.glG.position.x = o && o.tube ? o.tube : 0; }
@@ -326,12 +328,18 @@ export class Rig {
     const mode = a.mountHands ? 1 : 0; if (mode !== this.mode) { this.h0 = this.mode === undefined || !this.hands ? null : this.hands; this.mode = mode; this.handT = 0; } this.handT = Math.min(1, this.handT + dt * 4.5);
     if (a.slump || a.pulled) { this.limp(a, dt); return; } if (this.limpT) this.limp(null);
     if (a.mountHands) { // manos en las empuñaduras del arma montada (mundo → local del tronco, en cm)
-      const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), L = (p) => { const dx = (p[0] - a.x) * 100 - this.upper.x, dy = (p[1] - a.y) * 100; return [dx * c0 - dy * s0, dx * s0 + dy * c0]; };
-      const [h1, h2] = a.mountHands; const lean = this.mLean = lerp(this.mLean || 0, a.mountLean || 0, Math.min(1, dt * 7)); if (lean > 0.01) { this.upper.position.x += Math.cos(ur) * 14 * lean; this.upper.position.y += Math.sin(ur) * 14 * lean; } this.head.position.set(2 + lean * 3, 0); this.head.rotation = this.look; this.gun.position.set(gx, gy); this.gun.rotation = gr; this.reach(L(h2), L(h1)); return;
+      const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), L = (p) => { const dx = (p[0] - a.x) * 100 - this.upper.x, dy = (p[1] - a.y) * 100 - this.upper.y; return [dx * c0 - dy * s0, dx * s0 + dy * c0]; };
+      const [h1, h2] = a.mountHands; const lean = this.mLean = lerp(this.mLean || 0, a.mountLean || 0, Math.min(1, dt * 7)); if (lean > 0.01) { this.upper.position.x += Math.cos(ur) * 14 * lean; this.upper.position.y += Math.sin(ur) * 14 * lean; } this.head.position.set(2 + lean * 3, 0); this.head.rotation = this.look; this.gun.position.set(gx, gy); this.gun.rotation = gr; { let o = 0, ox = 0, oy = 0; for (const [p, s] of [[L(h1), SH[0]], [L(h2), SH[1]]]) { const x = p[0] - s[0], y = p[1] - s[1], d = Math.hypot(x, y); if (d - REACH > o) { o = d - REACH; ox = x / d; oy = y / d; } } if (o > 0) { const m = Math.min(o, 24), c = Math.cos(ur), s = Math.sin(ur); this.upper.position.x += (ox * c - oy * s) * m; this.upper.position.y += (ox * s + oy * c) * m; } } // no llega: se inclina hacia el arma
+      this.reach(L(h2), L(h1)); return;
     }
     if (this.upperTwist) this.upper.rotation += this.upperTwist;
     gx += glx; gy += gly; this.gun.position.set(gx, gy); this.gun.rotation = gr;
     const sx = this.gun.scale.x, cs = Math.cos(gr), sn = Math.sin(gr), T = (p) => [gx + p[0] * sx * cs - p[1] * sn, gy + p[0] * sx * sn + p[1] * cs];
+    { // nadie tiene el brazo más largo que su brazo: al recargar se acerca el arma al cuerpo; si solo se sujeta, la mano se agarra más atrás
+      const far = (p, s) => Math.hypot(p[0] - s[0], p[1] - s[1]) - REACH;
+      if (pose) for (const [p, s] of [[sup, SH[1]], [grip, SH[0]]]) { const q = T(p), o = far(q, s); if (o > 0) { gx -= (q[0] - s[0]) / (o + REACH) * o; gy -= (q[1] - s[1]) / (o + REACH) * o; } }
+      else if (far(T(sup), SH[1]) > 0) { let lo = Math.min(sup[0], 26), hi = sup[0]; for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; if (far(T([m, sup[1]]), SH[1]) > 0) hi = m; else lo = m; } sup = [lo, sup[1]]; }
+      this.gun.position.set(gx, gy); }
     let hr = T(grip), hl = T(sup); if (pose && pose.shell) { const p = T(pose.shell), gl = a.gl; fx.beginFill(gl ? 0xb9b48a : 0xb5321f).drawRoundedRect(p[0] - 3, p[1] - (gl ? 2 : 1.1), gl ? 7 : 5.5, gl ? 4 : 2.2, 0.7).endFill().beginFill(0xc9a04a).drawRect(p[0] - 3, p[1] - (gl ? 2 : 1.1), 1.8, gl ? 4 : 2.2).endFill(); }
     if (act && (act.type === 'bandage' || act.type === 'aid')) { hr = freeR; hl = freeL; }
     else { if (freeL) hl = freeL; if (freeR) hr = freeR; }
@@ -356,10 +364,10 @@ export class Rig {
   reach(hr, hl) { const t = this.handT, e = t * t * (3 - 2 * t); if (this.h0 && t < 1) { hr = lerp2(this.h0[0], hr, e); hl = lerp2(this.h0[1], hl, e); } this.hands = [hr, hl]; this.drawArms([4, 18], hr, 1, [4, -18], hl, -1); }
   drawArms(sR, hR, sideR, sL, hL, sideL) {
     const g = this.arms, k = this.k; g.clear();
-    for (const [s, h, side] of [[sL, hL, sideL], [sR, hR, sideR]]) {
+    for (let [s, h, side] of [[sL, hL, sideL], [sR, hR, sideR]]) {
       // codo visto desde arriba: el brazo sobrante se pliega sobre todo hacia abajo (escorzo), así que
       // en planta el codo queda cerca de la línea hombro-mano y solo asoma un poco hacia fuera
-      const dx = h[0] - s[0], dy = h[1] - s[1], d = Math.max(1, Math.hypot(dx, dy)), ux = dx / d, uy = dy / d;
+      let dx = h[0] - s[0], dy = h[1] - s[1], d = Math.max(1, Math.hypot(dx, dy)); const ux = dx / d, uy = dy / d; if (d > ARM) { const q = Math.min(SHO, d - ARM); s = [s[0] + ux * q, s[1] + uy * q]; if (d - q > ARM) h = [s[0] + ux * ARM, s[1] + uy * ARM]; d = ARM; dx = ux * d; dy = uy * d; }
       const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - (d / 2) * (d / 2))), out = Math.min(9, slack * 0.32) * side;
       const e = [s[0] + dx * 0.48 - uy * out, s[1] + dy * 0.48 + ux * out];
       g.lineStyle(10, shade(k.uni, 0.8)).moveTo(s[0], s[1]).lineTo(e[0], e[1]);
