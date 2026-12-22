@@ -34535,6 +34535,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   };
   var DT = 1 / 60;
   var TERR_SIZE = 1024;
+  var mHeld = false;
+  var mUp = -1e9;
   var GAME_KEYS = /* @__PURE__ */ new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyE", "KeyF", "KeyH", "KeyV", "KeyC", "KeyM", "KeyZ", "KeyX", "KeyG", "KeyQ", "KeyB", "KeyT", "KeyN", "KeyL", "Digit4", "Digit5", "Digit6", "Digit7", "Digit1", "Digit2", "Digit3", "KeyY", "KeyI", "KeyJ", "KeyK", "KeyU", "KeyO", "KeyP", "ShiftLeft", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "Space", "Tab"]);
   var inp = { keys: /* @__PURE__ */ new Set(), press: /* @__PURE__ */ new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) {
     return this.keys.has(k);
@@ -34590,13 +34592,18 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     if (!e.repeat) inp.press.add(e.code);
     inp.keys.add(e.code);
     if (e.code === "Escape" && !e.repeat) togglePause();
-    if (e.code === "KeyM" && !e.repeat && game.running) {
+    if (e.code === "KeyM" && !e.repeat && !mHeld && e.timeStamp - mUp > 70 && game.running) {
       game.mapOpen = !game.mapOpen;
       game.hud.showMap(game.mapOpen);
     }
+    if (e.code === "KeyM") mHeld = true;
   });
   addEventListener("keyup", (e) => {
     inp.keys.delete(e.code);
+    if (e.code === "KeyM") {
+      mHeld = false;
+      mUp = e.timeStamp;
+    }
     if ((e.code === "AltLeft" || e.code === "AltRight") && game.running) e.preventDefault();
   });
   addEventListener("keydown", (e) => {
@@ -34650,6 +34657,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
   });
   addEventListener("blur", () => {
+    mHeld = false;
     inp.keys.clear();
     inp.mouseL = inp.mouseR = false;
   });

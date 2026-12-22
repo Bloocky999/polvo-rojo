@@ -33,6 +33,8 @@ const ENV = {
 const DT = 1 / 60, TERR_SIZE = 1024;
 
 // ---------------------------------------------------------------- entrada
+// mapa: una pulsación, un cambio. Con M mantenida el teclado repite la tecla, y algunos sistemas lo hacen soltándola y pulsándola
+let mHeld = false, mUp = -1e9;
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open);
@@ -48,8 +50,8 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && uiOpen()) { closeUI(); return; }
   }
   if (inp.locked) return;
-  if (!e.repeat) inp.press.add(e.code); inp.keys.add(e.code); if (e.code === 'Escape' && !e.repeat) togglePause(); if (e.code === 'KeyM' && !e.repeat && game.running) { game.mapOpen = !game.mapOpen; game.hud.showMap(game.mapOpen); } });
-addEventListener('keyup', (e) => { inp.keys.delete(e.code); if ((e.code === 'AltLeft' || e.code === 'AltRight') && game.running) e.preventDefault(); });
+  if (!e.repeat) inp.press.add(e.code); inp.keys.add(e.code); if (e.code === 'Escape' && !e.repeat) togglePause(); if (e.code === 'KeyM' && !e.repeat && !mHeld && e.timeStamp - mUp > 70 && game.running) { game.mapOpen = !game.mapOpen; game.hud.showMap(game.mapOpen); } if (e.code === 'KeyM') mHeld = true; });
+addEventListener('keyup', (e) => { inp.keys.delete(e.code); if (e.code === 'KeyM') { mHeld = false; mUp = e.timeStamp; } if ((e.code === 'AltLeft' || e.code === 'AltRight') && game.running) e.preventDefault(); });
 // Alt + tecla (atrás, barra de menús…) no debe hacer nada en el navegador durante la partida
 addEventListener('keydown', (e) => { if (e.altKey && game.running && !game.ended) e.preventDefault(); }, { capture: true });
 // ---- protección contra cierres accidentales (Ctrl = agacharse, así que Ctrl+W/S/R/T/N/Q/D salen solos al moverse)
@@ -71,7 +73,7 @@ async function enterLock() {
   try { if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(); } catch (e) { console.warn('Bloqueo de teclado no disponible:', e.message); }
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { try { navigator.keyboard?.unlock(); } catch (e) {} if (game.running && !game.ended && !game.paused) togglePause(true); } });
-addEventListener('blur', () => { inp.keys.clear(); inp.mouseL = inp.mouseR = false; });
+addEventListener('blur', () => { mHeld = false; inp.keys.clear(); inp.mouseL = inp.mouseR = false; });
 addEventListener('mousemove', (e) => { inp.sx = e.clientX; inp.sy = e.clientY; });
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') inp.touchAim = null; });
 addEventListener('mousedown', (e) => { game.audio?.resume(); if (inp.locked) return; if (e.button === 0) inp.mouseL = true; if (e.button === 2) inp.mouseR = true; if (e.button === 1) { e.preventDefault(); inp.press.add('Mark'); } });
