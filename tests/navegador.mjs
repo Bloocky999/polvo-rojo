@@ -7,7 +7,7 @@ import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { busca } from './comprobar.mjs';
 export const RAIZ = process.env.RAIZ || join(dirname(fileURLToPath(import.meta.url)), '..');
-const TIPO = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.json': 'application/json' };
+const TIPO = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.json': 'application/json' };
 export const G = (pg, f, a) => pg.evaluate(f, a);
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
 
@@ -40,11 +40,11 @@ export async function retransmisor(puerto = 9108) {
   wss.on('connection', (w, r) => { const st = createWebSocketStream(w); st.on('error', () => {}); aedes.handle(st, r); }); aedes.on('clientError', () => {}); await new Promise((ok) => srv.listen(puerto, '127.0.0.1', ok)); return { url: `ws://127.0.0.1:${puerto}`, cerrar: () => { for (const c of wss.clients) c.terminate(); aedes.close(); srv.close(); } };
 }
 // invitados: [{ relay: true si entra por el retransmisor, ...ajustes }]
-export async function salaDe(url, anfitrion, invitados) {
+export async function salaDe(url, anfitrion, invitados, salir = true) {
   const S = await senal(), M = invitados.some((q) => q.relay) ? await retransmisor() : null, dir = url + '?peerhost=' + S.host + (M ? '&relay=' + M.url : ''), brs = [], P = [];
   const abre = async (aj, tag, mas = '') => { const br = await navegador(); brs.push(br); const p = await pagina(br, dir + mas, aj, tag); await G(p, () => window.__menuGo('play', 'coop')); P.push(p); return p; };
   const A = await abre(Object.assign({ seed: 5150, mpName: 'Ana' }, anfitrion), 'A'); await A.click('#mpHost'); await A.waitForFunction(() => document.getElementById('mpCodeShow').textContent.length === 5, null, { timeout: 60000 }); const cod = await G(A, () => document.getElementById('mpCodeShow').textContent);
   let n = 1; for (const q of invitados) { const { relay, ...aj } = q, p = await abre(Object.assign({ seed: 9999 }, aj), String.fromCharCode(65 + n), relay ? '&forcerelay=1' : ''); await p.fill('#mpCode', cod); await p.click('#mpJoin'); n++; await A.waitForFunction((k) => document.querySelectorAll('#mpList .mpRow:not(.empty)').length === k, n, { timeout: 60000 }); }
-  await A.click('#go'); await enMarcha(...P); return { P, cerrar: async () => { for (const b of brs) await b.close(); S.cerrar(); M?.cerrar(); } };
+  if (salir) { await A.click('#go'); await enMarcha(...P); } return { P, cerrar: async () => { for (const b of brs) await b.close(); S.cerrar(); M?.cerrar(); } };
 }
 export async function sala(url, ajustesA = {}, ajustesB = {}) { const { P: [A, B], cerrar } = await salaDe(url, ajustesA, [Object.assign({ role: 'medic', mpName: 'Beto' }, ajustesB)]); return { A, B, cerrar }; }

@@ -4,6 +4,7 @@
 import { treatPlan } from '../sim/ai.js';
 import { ITEMS } from '../sim/items.js';
 import { drawIcon } from './inventory.js';
+import { col } from './kit.js';
 const $ = (id) => document.getElementById(id);
 const ZN = { head: 'Cabeza', thorax: 'Tórax', stomach: 'Abdomen', armL: 'Brazo izq.', armR: 'Brazo der.', legL: 'Pierna izq.', legR: 'Pierna der.' };
 const MEDS = ['tourniquet', 'hemostatic', 'bandage', 'ifak', 'splint', 'painkiller', 'plasma', 'surgical'];
@@ -24,10 +25,10 @@ export class MedicalUI {
   constructor(game) {
     this.g = game; this.open = false; this.zone = null; this.patient = null; this.dragMed = null;
     const root = (this.root = document.createElement('div')); root.id = 'medUI'; root.className = 'ui'; root.hidden = true;
-    root.innerHTML = `<div class="uiHead"><b>Atención médica</b><span id="medPats" class="medPats"></span><span class="uiHint">Elige zona y objeto, o arrastra el objeto a la zona · <b>Espacio</b> tratar todo · <b>H</b>/<b>Esc</b> cerrar · compañeros a menos de 2,4 m</span></div>
+    root.innerHTML = `<div class="uiHead"><b>Atención médica</b><span id="medPats" class="medPats"></span><span class="uiHint"><span>Elige zona y objeto, o arrástralo a la zona</span><span><kbd>Espacio</kbd>Tratar todo</span><span><kbd>H</kbd>Cerrar</span></span></div>
       <div class="medBody">
         <div class="medFig"><svg id="medSvg" viewBox="0 0 200 380">${Object.entries(SHAPES).map(([k, s]) => s.replace('/>', ` data-z="${k}" class="mz"/>`)).join('')}</svg><div id="medLbl"></div></div>
-        <div class="medInfo"><div id="medVit"></div><div id="medZone"></div><button class="btn" id="medAuto"></button><div class="medProg"><u id="medProg"></u></div><div id="medLog"></div></div>
+        <div class="medInfo"><div id="medVit"></div><div id="medZone"></div><button class="btn pri" id="medAuto"></button><div class="medProg"><u id="medProg"></u></div><div id="medLog"></div></div>
         <div class="medItems" id="medItems"></div>
       </div>`;
     document.body.appendChild(root);
@@ -53,7 +54,7 @@ export class MedicalUI {
     const part = med === 'plasma' || med === 'painkiller' ? z || 'thorax' : z; const chk = P.health.canTreat(med, part);
     if (!chk.ok) { this.log(`${ITEMS[MED_ID[med]].name}: ${chk.why}`); return this.render(); }
     if (a.busy) { if (this.queue.length < 4) { this.queue.push({ med, zone: z, P }); this.log(`En cola: ${ITEMS[MED_ID[med]].short} → ${ZN[part]}`); } return this.render(); }
-    a.startTreat(P, meds[med].items[0], part, (msg) => { this.log(`${this.nameOf(P)} · ${msg}`); if (P.revived && P !== a) { P.revived = false; this.log(`${this.nameOf(P)} se levanta`); } this.render(); });
+    a.startTreat(P, meds[med].items[0], part, (msg) => { this.log(`${this.nameOf(P)}: ${msg}`); if (P.revived && P !== a) { P.revived = false; this.log(`${this.nameOf(P)} se levanta`); } this.render(); });
     this.render();
   }
   // Espacio: trata todo lo urgente seguido (hemorragias graves, leves, fracturas…) hasta que no quede nada o se
@@ -73,13 +74,13 @@ export class MedicalUI {
   render() {
     const a = this.g.player.a, P = this.patient, H = P.health, inv = a.inv, meds = inv.meds(), plan = treatPlan(H, inv);
     // pacientes
-    $('medPats').innerHTML = this.patients().map((o, i) => { const sv = MedicalUI.sev(o); return `<button data-i="${i}" class="${o === P ? 'on' : ''} sv${Math.ceil(sv)}">${this.nameOf(o)}${o.downed ? ' · caído' : o.health.bleeds.some((b) => b.heavy) ? ' · sangra mucho' : o.health.bleeds.length ? ' · sangra' : o.health.frac.size ? ' · fractura' : ''}</button>`; }).join('');
+    $('medPats').innerHTML = this.patients().map((o, i) => { const sv = MedicalUI.sev(o); return `<button data-i="${i}" class="${o === P ? 'on' : ''} sv${Math.ceil(sv)}">${this.nameOf(o)}${o.downed ? ', caído' : o.health.bleeds.some((b) => b.heavy) ? ', sangra mucho' : o.health.bleeds.length ? ', sangra' : o.health.frac.size ? ', fractura' : ''}</button>`; }).join('');
     $('medPats').querySelectorAll('button').forEach((b) => (b.onclick = () => { this.patient = this.patients()[+b.dataset.i]; const pl = treatPlan(this.patient.health, inv); if (pl) this.zone = pl.part; this.render(); }));
     // zonas
     const lbl = [];
     for (const z in ZN) {
       const el = this.root.querySelector(`[data-z="${z}"]`), f = Math.max(0, H.p[z]) / H.max[z], dead = H.destroyed(z), hb = H.heavy(z), lb = H.light(z), fr = H.frac.has(z), tq = H.tq.has(z);
-      el.style.fill = dead ? '#1c1414' : f > 0.8 ? '#8a8270' : f > 0.45 ? '#b99045' : '#b4503a'; el.classList.toggle('sel', z === this.zone); el.classList.toggle('hb', hb); el.classList.toggle('lb', lb && !hb);
+      el.style.fill = dead ? '#141010' : f > 0.8 ? '#7d8479' : f > 0.45 ? col('wa') : col('no'); el.classList.toggle('sel', z === this.zone); el.classList.toggle('hb', hb); el.classList.toggle('lb', lb && !hb);
       const [x, y] = LBL[z], icons = `${hb ? '<i class="ic hb">Hemorragia grave</i>' : lb ? '<i class="ic lb">Hemorragia</i>' : ''}${fr ? '<i class="ic fr">Fractura</i>' : ''}${tq ? '<i class="ic tq">Torniquete</i>' : ''}${dead ? '<i class="ic dd">Destruida</i>' : ''}`;
       lbl.push(`<div class="zl ${z === this.zone ? 'sel' : ''}" style="left:${(x / 200) * 100}%;top:${(y / 380) * 100}%"><b>${Math.max(0, Math.round(H.p[z]))}<small>/${Math.round(H.max[z])}</small></b>${icons}</div>`);
     }
@@ -88,7 +89,7 @@ export class MedicalUI {
     const bl = Math.round(H.blood), rate = H.bleedRate();
     $('medVit').innerHTML = `<div class="vit"><span>Volumen sanguíneo</span><b class="${bl < 3500 ? 'bad' : bl < 4200 ? 'warn' : ''}">${bl} ml</b><i><u style="width:${Math.max(0, ((bl - 2700) / 2300) * 100)}%"></u></i></div>
       <div class="vit"><span>Pérdida</span><b class="${rate > 8 ? 'bad' : rate > 0 ? 'warn' : ''}">${rate > 0 ? Math.round(rate * 60) + ' ml/min' : 'Ninguna'}</b>${rate > 0 ? `<em>${Math.max(0, Math.round((H.blood - 2700) / rate))} s hasta el colapso</em>` : ''}</div>
-      <div class="vit"><span>Dolor</span><b class="${H.painEff > 0.45 ? 'warn' : ''}">${H.painkT > 0 ? 'Anulado · ' + Math.ceil(H.painkT) + ' s' : H.pain > 0.6 ? 'Fuerte' : H.pain > 0.25 ? 'Moderado' : H.pain > 0.03 ? 'Leve' : 'Ninguno'}</b></div>
+      <div class="vit"><span>Dolor</span><b class="${H.painEff > 0.45 ? 'warn' : ''}">${H.painkT > 0 ? 'Anulado, ' + Math.ceil(H.painkT) + ' s' : H.pain > 0.6 ? 'Fuerte' : H.pain > 0.25 ? 'Moderado' : H.pain > 0.03 ? 'Leve' : 'Ninguno'}</b></div>
       ${P.downed ? '<div class="vit"><b class="bad">Caído: cierra las hemorragias graves y repón sangre (plasma) para ponerlo en pie</b></div>' : ''}`;
     // zona seleccionada
     const z = this.zone || 'thorax', st = [];
@@ -97,8 +98,8 @@ export class MedicalUI {
     else if (H.light(z)) st.push('Hemorragia leve: venda o IFAK');
     if (H.frac.has(z)) st.push('Fractura: férula (mientras tanto, dolor y movilidad reducida)');
     if (!st.length) st.push('Sin lesiones que tratar');
-    $('medZone').innerHTML = `<h5>${ZN[z]} · ${this.nameOf(P)}</h5>${st.map((t) => `<p>${t}</p>`).join('')}`;
-    $('medAuto').textContent = this.chain ? 'Tratando todo… (Espacio para parar)' : plan ? `Tratar todo · primero ${ITEMS[MED_ID[plan.med]].short} → ${ZN[plan.part]}` : 'Nada urgente';
+    $('medZone').innerHTML = `<h5>${ZN[z]}, ${this.nameOf(P)}</h5>${st.map((t) => `<p>${t}</p>`).join('')}`;
+    $('medAuto').textContent = this.chain ? 'Tratando todo… (Espacio para parar)' : plan ? `Tratar todo, primero ${ITEMS[MED_ID[plan.med]].short} → ${ZN[plan.part]}` : 'Nada urgente';
     $('medAuto').disabled = !plan && !this.chain;
     $('medLog').innerHTML = this.logLines.map((t) => `<p>${t}</p>`).join('');
     // objetos
@@ -107,7 +108,7 @@ export class MedicalUI {
       const d = ITEMS[MED_ID[m]], n = meds[m] ? meds[m].n : 0, part = m === 'plasma' || m === 'painkiller' ? z : z, chk = H.canTreat(m, part), rec = plan && plan.med === m && plan.part === z;
       const row = document.createElement('div'); row.className = 'mi' + (n ? '' : ' none') + (chk.ok && n ? ' ok' : '') + (rec ? ' rec' : '') + (this.pref === m ? ' pref' : '');
       const c = document.createElement('canvas'); c.width = 80; c.height = 80; const x = c.getContext('2d'); x.scale(2, 2); drawIcon(x, { def: d, rot: false }, 40, 40);
-      row.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${d.name}</b><span>${d.desc}</span><em>${n ? `× ${n} · ${(d.time * (a.role === 'medic' ? 0.6 : 1)).toFixed(1)} s` : 'No llevas'}${n && !chk.ok && chk.why ? ' · ' + chk.why : rec ? ' · Recomendado' : ''}</em>`; row.appendChild(t);
+      row.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${d.name}</b><span>${d.desc}</span><em>${n ? `${n} disponibles, ${(d.time * (a.role === 'medic' ? 0.6 : 1)).toFixed(1)} s` : 'No llevas'}${n && !chk.ok && chk.why ? '. ' + chk.why : rec ? '. Recomendado' : ''}</em>`; row.appendChild(t);
       row.addEventListener('click', () => this.apply(m));
       row.addEventListener('pointerdown', (e) => { if (!n) return; this.dragMed = m; let gh = document.createElement('div'); gh.id = 'medGhost'; const cc = c.cloneNode(); cc.getContext('2d').drawImage(c, 0, 0); gh.appendChild(cc); document.body.appendChild(gh); gh.style.left = e.clientX - 22 + 'px'; gh.style.top = e.clientY - 22 + 'px'; });
       host.appendChild(row);

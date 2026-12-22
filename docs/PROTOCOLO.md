@@ -129,3 +129,13 @@ El resultado lo aplica solo el anfitrión, una vez por operación: cada salida l
 
 No hay (todavía) reconexión ni protección contra trampas: el anfitrión se fía del inventario y la salud que declara cada
 jugador sobre sí mismo.
+
+## Interfaz (fase 5)
+
+| Mensaje | Sentido | Contenido |
+| --- | --- | --- |
+| `ready` | invitado → anfitrión, en la sala | `v`: 1 si está listo. El anfitrión lo reenvía a todos dentro de `lobby` (`rdy`) |
+| `role` | invitado → anfitrión, en la sala | además del rol y la munición, `gun` (arma que lleva) y `kit` (inventario propio, o nulo) |
+| `tac` | los dos sentidos, en partida | `mk` (marcadores, 12 como mucho) y `rt` (ruta, 60 puntos como mucho). Gana el último que llega |
+
+Son añadidos: una versión que no los conozca los ignora, y el protocolo sigue siendo uc-v5.

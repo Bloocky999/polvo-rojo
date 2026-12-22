@@ -1,0 +1,41 @@
+// Cuadro del vehículo. Quien conduce ve la mecánica; quien dispara, hacia dónde mira la torreta y su sector; quien va de pasajero,
+// qué protección lleva y qué plazas quedan. La planta y los avisos salen de cada vehículo (sim/vehicleDefs.js).
+import { $, h, add, icon, bar, kv, col, HD } from './kit.js';
+import { clamp, TAU } from '../core/util.js';
+import { SM } from '../world/materials.js';
+const paint = (q) => (q <= 0 ? col('no') : q < 0.45 ? col('wa') : q < 0.8 ? '#cfc58d' : 'rgba(233,231,221,.5)');
+const status = (v) => (v.dead ? ['Destruido', 1] : v.over ? ['Volcado', 1] : v.fire > 0 ? ['Fuego: salid', 1] : v.startT > 0 ? ['Arrancando', 0] : !v.engine ? ['Motor parado', 0] : v.dig > 0.45 ? ['Atascado', 0] : v.temp > 0.95 ? ['Motor recalentado', 0] : v.hp.engine < 0.45 ? ['Motor averiado', 0] : null);
+export class VehHud {
+  constructor(g) { this.g = g; this.box = $('carBox'); this.key = ''; }
+  update(a) {
+    const v = a.veh, on = !!v && a.alive, B = this.box; if (B.hidden === on) B.hidden = !on; document.body.classList.toggle('driving', on && a.seat === 0); document.body.classList.toggle('inveh', on); if (!on) { this.key = ''; return; }
+    const S = v.def.seats[a.seat], kind = a.seat === 0 ? 'con' : a.mount ? 'gun' : 'pas', key = v.id + kind + a.seat; if (key !== this.key) { this.key = key; this.build(v, a, S, kind); } const st = status(v), t = st ? st[0] : ''; if (this.st.textContent !== t) { this.st.textContent = t; this.st.classList.toggle('bad', !!(st && st[1])); }
+    if (kind === 'con') this.driver(v); else if (kind === 'gun') this.gunner(v, a, S); else this.rider(v, a); this.plan(v, a);
+  }
+  build(v, a, S, kind) {
+    const D = v.def, B = this.box; B.className = 'hud ' + kind; B.innerHTML = ''; this.st = h('span'); add(B, h('div.vh', this.st, h('b', (kind === 'con' ? D.name : `${D.name}, ${S.name.toLowerCase()}`).replace(' · ', ', ')))); this.cv = h('canvas.vp', { width: 224, height: 336 });
+    if (kind === 'con') { const n = D.drive.gears.length; this.sp = h('b'); this.gr = h('div.gear', ['R', 'N', ...Array.from({ length: n }, (_, i) => i + 1)].map((k) => h('i', String(k)))); this.gz = [['engine', 'Régimen'], ['fuel', 'Combustible'], ['temp', 'Temperatura']].map(([i, t]) => [h('span', { title: t }, icon(i)), h('div', bar(0))]); this.lp = {}; const L = ['engine', 'fuel', 'batt', 'wheel', 'hand', 'light', 'fire']; add(B, h('div.vm', h('div', h('div.spd', this.sp, h('small', 'km/h')), this.gr, h('div.gz', this.gz), h('div.lamps', L.map((k) => (this.lp[k] = h('span', icon(k)))))), this.cv)); }
+    else if (kind === 'gun') { this.arc = h('canvas.arc', { width: 320, height: 208 }); this.dl = h('div'); add(B, h('div.vm', h('div', this.arc, this.dl), this.cv)); }
+    else { this.dl = h('div'); add(B, h('div.vm', this.dl, this.cv)); }
+  }
+  set(e, k, wa) { const u = e.querySelector('u'), b = e.firstChild; u.style.width = clamp(k, 0, 1) * 100 + '%'; b.className = 'bar' + (wa ? ' ' + wa : ''); }
+  driver(v) {
+    const D = v.def, P = D.drive; this.sp.textContent = Math.round(v.speed * 3.6); const g = v.vf < -0.4 ? 'R' : v.engine && v.speed > 0.3 ? String(v.gear) : 'N'; for (const i of this.gr.children) i.classList.toggle('on', i.textContent === g); const f = v.fuel / D.fuel; this.set(this.gz[0][1], v.engine ? v.rpm / P.red : 0, v.rpm > P.red * 0.94 ? 'no' : ''); this.set(this.gz[1][1], f, f < 0.15 || v.leak > 0 ? 'wa' : ''); this.set(this.gz[2][1], v.temp || 0, v.temp > 0.95 ? 'no' : v.temp > 0.8 ? 'wa' : '');
+    const flat = D.comps.some((c) => c.wheel && v.hp[c.id] <= 0), L = this.lp, s = (k, c) => (L[k].className = c); s('engine', v.hp.engine <= 0 ? 'no' : v.hp.engine < 0.45 ? 'wa' : v.engine ? 'on' : ''); s('fuel', v.leak > 0 ? 'no' : f < 0.15 ? 'wa' : ''); s('batt', v.hp.battery <= 0 ? 'no' : ''); s('wheel', flat ? 'no' : ''); s('hand', v.ctl.hand || v.ctl.brake > 0.2 ? 'on' : ''); s('light', v.lit ? 'on' : ''); s('fire', v.fire > 0 ? 'no' : '');
+  }
+  gunner(v, a, S) {
+    const M = a.mount, o = M.o, c = this.arc, x = c.getContext('2d'), D = v.def, rel = ((M.aim - v.h + Math.PI) % TAU + TAU) % TAU - Math.PI, full = o.arc[1] - o.arc[0] > 6.28; x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, 160, 104); x.save(); x.translate(108, 54); x.strokeStyle = 'rgba(233,231,221,.35)'; x.lineWidth = 1; x.beginPath(); x.arc(0, 0, 42, 0, TAU); x.stroke(); for (let k = 0; k < 24; k++) { const q = k * TAU / 24, r = k % 6 ? 39 : 35; x.beginPath(); x.moveTo(Math.cos(q) * 42, Math.sin(q) * 42); x.lineTo(Math.cos(q) * r, Math.sin(q) * r); x.stroke(); }
+    if (!full) { x.fillStyle = 'rgba(205,185,140,.2)'; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 42, -Math.PI / 2 + o.arc[0], -Math.PI / 2 + o.arc[1]); x.fill(); } const k = 30 / D.L; x.strokeStyle = 'rgba(233,231,221,.6)'; x.strokeRect(-D.W / 2 * k, -15, D.W * k, 30); x.beginPath(); x.moveTo(-3, -12); x.lineTo(0, -15); x.lineTo(3, -12); x.stroke(); x.rotate(rel - Math.PI / 2); x.strokeStyle = col('ac'); x.lineWidth = 2; x.beginPath(); x.moveTo(3, 0); x.lineTo(41, 0); x.stroke(); if (o.shield) { x.beginPath(); x.arc(0, 0, 8, -0.8, 0.8); x.stroke(); } x.restore();
+    const deg = Math.round(rel * 180 / Math.PI), br = Math.round(((M.aim * 180 / Math.PI + 90) % 360 + 360) % 360), t = kv([['Torreta', Math.abs(deg) < 6 ? 'al frente' : Math.abs(deg) > 174 ? 'atrás' : `${Math.abs(deg)}° ${deg > 0 ? 'derecha' : 'izquierda'}`], ['Rumbo', String(br).padStart(3, '0')], ['Sector', full ? '360°' : `${Math.round((o.arc[1] - o.arc[0]) * 57.3)}°`], ['Escudo', o.shield ? 'De frente' : 'No'], ['Vehículo', `${Math.round(v.speed * 3.6)} km/h`]]); if (t !== this.tx) { this.tx = t; this.dl.innerHTML = t; }
+  }
+  rider(v, a) {
+    const D = v.def, S = D.seats[a.seat], arm = !!D.body.armor, gl = D.panels.map((p, i) => [p, i]).filter(([p]) => p.m === SM.GLASS || p.m === SM.BGLASS), br = gl.filter(([, i]) => (v.wear[i] || 0) >= 0.95).length, free = v.seats.map((o, i) => (o ? 0 : i + 1)).filter(Boolean), t = kv([['Protección', S.open ? 'Al descubierto' : arm ? 'Blindaje contra fusil' : D.id === 'technical' ? 'Ninguna: chapa' : 'Solo metralla'], ['Lunas', br ? `${br} de ${gl.length} rotas` : 'Enteras'], ['Tu arma', S.fire ? 'Se puede usar' : 'Recogida'], ['Plazas libres', free.length ? free.join(', ') : 'Ninguna'], ['Combustible', `${Math.round(v.fuel / D.fuel * 100)} %`], ['Velocidad', `${Math.round(v.speed * 3.6)} km/h`]]); if (t !== this.tx) { this.tx = t; this.dl.innerHTML = t; }
+  }
+  // planta con el morro arriba: piezas por estado, puertas abiertas y quién ocupa cada plaza
+  plan(v, a) {
+    const D = v.def, x = this.cv.getContext('2d'), k = Math.min(300 / D.L, 176 / D.W); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 224, 336); x.translate(112, 168); x.scale(k, k); x.rotate(-Math.PI / 2); x.lineWidth = 2 / k; x.strokeStyle = D.body.armor ? col('own') : 'rgba(233,231,221,.6)'; x.fillStyle = 'rgba(10,11,11,.55)'; x.beginPath(); const L = D.L / 2, W = D.W / 2; x.moveTo(-L, -W); x.lineTo(L * 0.86, -W); x.lineTo(L, -W * 0.72); x.lineTo(L, W * 0.72); x.lineTo(L * 0.86, W); x.lineTo(-L, W); x.closePath(); x.fill(); x.stroke();
+    for (const q of D.comps) { const b = q.box, p = v.hp[q.id]; if (q.id === 'battery' && p > 0.8) continue; x.fillStyle = paint(p); x.globalAlpha = q.wheel ? 1 : p > 0.8 ? 0.3 : 0.95; x.fillRect(b[0], b[2], b[1] - b[0], b[3] - b[2]); } x.globalAlpha = 1;
+    D.doors.forEach((d, i) => { const q = v.doors[i]; if (!q.open && !q.jam) return; const an = d.dir + (d.drop ? 0 : d.swing * q.ang * d.max); x.strokeStyle = q.jam ? col('no') : col('t1'); x.lineWidth = 4 / k; x.beginPath(); x.moveTo(...d.hinge); x.lineTo(d.hinge[0] + Math.cos(an) * d.len, d.hinge[1] + Math.sin(an) * d.len); x.stroke(); });
+    D.seats.forEach((s, i) => { const o = v.seats[i], me = o === a, r = 15 / k; x.fillStyle = me ? col('ac') : o ? (o.alive ? col('own') : col('no')) : 'rgba(10,11,11,.85)'; x.strokeStyle = 'rgba(233,231,221,.7)'; x.lineWidth = 1.6 / k; x.fillRect(s.x - r, s.y - r, r * 2, r * 2); x.strokeRect(s.x - r, s.y - r, r * 2, r * 2); x.save(); x.translate(s.x, s.y); x.rotate(Math.PI / 2); x.scale(1 / k, 1 / k); x.fillStyle = o ? '#15150f' : col('t1'); x.font = `600 22px ${HD}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 0, 1.5); x.restore(); });
+  }
+}

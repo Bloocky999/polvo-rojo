@@ -63,6 +63,8 @@ export class NetGame {
   ownerLink(a) { return this.isHost && a.owner > 0 ? this.link(a.owner) : null; }
   // ---------------------------------------------------------------- arranque
   // se llama al terminar de construir el mundo y los personajes (mismo orden e ids en todas las máquinas)
+  // ruta y marcadores del mapa: los comparte todo el equipo
+  shareTac(t) { this.send({ t: 'tac', mk: t.mk, rt: t.rt }); }
   attach() {
     const g = this.g; for (const a of g.actors) this.byId.set(a.id, a); g.events.on('spawn', (a) => this.byId.set(a.id, a));
     // territorio: la milicia de cada trozo la crea el anfitrión al cargarlo, y avisa; los invitados no la calculan
@@ -271,6 +273,7 @@ export class NetGame {
         if (a.remote) return; const msg = applyTreat(a, m.med, m.part), who = this.nameOf(actor(m.by));
         if (a === g.player.a && msg) g.hud?.toast(`${who}: ${msg}`); return; }
       case 'mark': if (H) { const by = actor(m.by); if (by) { if (g.time < (by.markCD || 0)) return; by.markCD = g.time + 0.8; } const a = m.id ? actor(m.id) : null; g.mark = { actor: a && a.alive ? a : null, x: m.x, y: m.y, t: g.time, seen: g.time }; this.h.markAck(actor(m.by), !!a); } return;
+      case 'tac': g.hud?.field.got(m); this.relay(m, L); return;
       case 'order': if (H) { const by = actor(m.by); if (by && by.alive) this.h.order(m.type, m.x, m.y, by); } return;
       case 'team': if (!H) this.applyTeam(m); return;
       case 'gone': if (!H) { const a = actor(m.id); if (a && !a.gone) { this.removeActor(a); if (!m.q) g.hud?.toast(`${this.nameOf(a)} se ha desconectado`); } } return;

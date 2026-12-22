@@ -18,6 +18,8 @@ Juego táctico de infantería urbana en vista cenital y en tiempo real, para jug
 - Barrios de 200 × 128 m, uno hecho a mano y otros generados, con interiores, puertas, cristales y materiales que la bala atraviesa o no según su energía.
 - Balística con penetración, rebotes y metralla.
 - Salud por zonas, con hemorragias, fracturas y un menú médico.
+- Equipo propio por rol, preparado sobre las mismas rejillas que en la partida, y un arsenal con los datos reales de cada arma.
+- Mapa táctico interactivo: rutas, marcadores y mediciones que pasan del plan a la partida y se comparten en cooperativo.
 - Inventario en rejilla, cargadores reales, tipos de munición, sobrecalentamiento y M203.
 - Una milicia con IA de células (jefe con radio, emboscadas, fuego a ciegas, granadas, RPG y ametralladoras fijas) y el equipo Halcón a tus órdenes.
 - Sonido procedural y voces sintéticas en dos lenguas inventadas.

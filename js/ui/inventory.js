@@ -17,7 +17,7 @@ export class InventoryUI {
   constructor(game) {
     this.g = game; this.open = false; this.loot = null; this.drag = null;
     const root = (this.root = document.createElement('div')); root.id = 'invUI'; root.className = 'ui'; root.hidden = true;
-    root.innerHTML = `<div class="uiHead"><b>Inventario</b><span id="invKg"></span><span class="uiHint">Arrastrar · <b>R</b> girar mientras arrastras · doble clic: mover · clic derecho: acciones · <b>Tab</b>/<b>Esc</b> cerrar</span></div>
+    root.innerHTML = `<div class="uiHead"><b>Inventario</b><span id="invKg"></span><span class="uiHint"><span>Doble clic: pasar de un lado a otro</span><span>Clic derecho: acciones</span><span><kbd>R</kbd>Girar al arrastrar</span><span><kbd>Tab</kbd>Cerrar</span></span></div>
       <div class="invCols"><div class="invCol" id="invEq"></div><div class="invCol" id="invRig"></div><div class="invCol" id="invPack"></div><div class="invCol" id="invLoot"></div></div>
       <div id="invTip" class="invTip" hidden></div><div id="invMenu" class="invMenu" hidden></div>`;
     document.body.appendChild(root);
@@ -32,28 +32,28 @@ export class InventoryUI {
   // ---------- dibujo
   render() {
     const inv = this.inv, a = this.g.player.a;
-    $('invKg').textContent = `${inv.weight().toFixed(1)} kg`;
+    { const kg = inv.weight(), f = this.g.player.weightFactor(); $('invKg').innerHTML = `<b>${kg.toFixed(1).replace('.', ',')} kg</b><i class="bar ${f < 0.8 ? 'no' : f < 0.92 ? 'wa' : 'ok'}"><u style="width:${Math.min(100, kg / 45 * 100)}%"></u></i><span>Movilidad ${Math.round(f * 100)} %</span>`; }
     const eq = $('invEq'); eq.innerHTML = '<h5>Equipo</h5>';
-    const slotBox = (key, label, w, h) => { const b = document.createElement('div'); b.className = 'slot'; b.dataset.slot = key; b.style.width = w * CELL + 'px'; b.style.height = h * CELL + 'px'; b.innerHTML = `<span class="slotL">${label}${inv.slots[key] ? ' · <b>' + inv.slots[key].def.name + '</b>' : ''}</span>`;
+    const slotBox = (key, label, w, h) => { const b = document.createElement('div'); b.className = 'slot'; b.dataset.slot = key; b.style.width = w * CELL + 'px'; b.style.height = h * CELL + 'px'; b.innerHTML = `<span class="slotL">${label}${inv.slots[key] ? ' <b>' + inv.slots[key].def.name + '</b>' : ''}</span>`;
       const it = inv.slots[key]; if (it) b.appendChild(this.itemEl(it, w * CELL, h * CELL, true)); eq.appendChild(b); };
     const row = (...els) => { const r = document.createElement('div'); r.className = 'slotRow'; eq.appendChild(r); return r; };
     slotBox('primary', 'Arma principal', 5, 2); slotBox('sidearm', 'Pistola', 3, 1);
     const r = document.createElement('div'); r.className = 'slotRow'; eq.appendChild(r);
     for (const [key, label, w, h] of [['helmet', 'Casco', 2, 2], ['armor', 'Portaplacas', 2, 2], ['pack', 'Mochila', 2, 2]]) { slotBox(key, label, w, h); r.appendChild(eq.lastChild); }
     const gl = a.primary && a.primary.gl; const st = document.createElement('div'); st.className = 'eqStat';
-    const H = a.health; st.innerHTML = `<div><span>Placas</span><b>${H.plate > 0 ? Math.round(H.plate) + ' %' : '—'}</b></div><div><span>Casco</span><b>${H.helmet ? 'Sí' : '—'}</b></div>${gl ? `<div><span>40 mm cargado</span><b>${gl.mag + gl.chamber}</b></div>` : ''}<div><span>Velocidad</span><b>${Math.round(this.g.player.weightFactor() * 100)} %</b></div>`;
+    const H = a.health; st.innerHTML = `<div><span>Placas</span><b>${H.plate > 0 ? Math.round(H.plate) + ' %' : '—'}</b></div><div><span>Casco</span><b>${H.helmet ? 'Sí' : '—'}</b></div>${gl ? `<div><span>40 mm cargado</span><b>${gl.mag + gl.chamber}</b></div>` : ''}`;
     eq.appendChild(st);
     // atajos rápidos: se arrastra un objeto médico o una granada a la casilla (el objeto no se mueve)
-    const qs = document.createElement('div'); qs.className = 'quick'; qs.innerHTML = '<h5>Atajos rápidos · teclas 4-7</h5>'; const row2 = document.createElement('div'); row2.className = 'slotRow'; qs.appendChild(row2);
+    const qs = document.createElement('div'); qs.className = 'quick'; qs.innerHTML = '<h5>Atajos <small>teclas 4 a 7</small></h5>'; const row2 = document.createElement('div'); row2.className = 'slotRow'; qs.appendChild(row2);
     for (let k = 0; k < 4; k++) { const id = inv.quick[k], q = document.createElement('div'); q.className = 'qslot'; q.dataset.q = k; q.title = id ? 'Clic derecho: quitar' : 'Arrastra aquí material médico o una granada';
       q.innerHTML = `<span class="qk">${k + 4}</span>`; if (id) { const c = document.createElement('canvas'); c.width = c.height = 80; c.style.width = c.style.height = '40px'; const x = c.getContext('2d'); x.scale(2, 2); drawIcon(x, { def: ITEMS[id], rot: false }, 40, 40); q.appendChild(c); const n = inv.count((i) => i.def.id === id); q.insertAdjacentHTML('beforeend', `<span class="qn ${n ? '' : 'none'}">${n}</span>`); }
       q.addEventListener('contextmenu', (e) => { e.preventDefault(); inv.quick[k] = null; this.render(); }); row2.appendChild(q); }
     eq.appendChild(qs);
-    const gridBlock = (host, title, grid, clear = true) => { if (clear) host.innerHTML = ''; const h = document.createElement('h5'); h.textContent = title; host.appendChild(h); host.appendChild(this.gridEl(grid)); };
-    gridBlock($('invRig'), 'Portaplacas · acceso rápido', inv.rig); gridBlock($('invRig'), 'Bolsillos', inv.pockets, false);
+    const gridBlock = (host, title, grid, clear = true) => { if (clear) host.innerHTML = ''; const h = document.createElement('h5'), used = grid.items.reduce((n, i) => n + i.def.w * i.def.h, 0); h.textContent = title; h.insertAdjacentHTML('beforeend', `<small>${used} de ${grid.w * grid.h}</small>`); host.appendChild(h); host.appendChild(this.gridEl(grid)); };
+    gridBlock($('invRig'), 'Portaplacas', inv.rig); gridBlock($('invRig'), 'Bolsillos', inv.pockets, false);
     const pk = $('invPack'); pk.innerHTML = ''; if (inv.pack) gridBlock(pk, inv.slots.pack.def.name, inv.pack, false); else pk.innerHTML = '<h5>Sin mochila</h5>';
     const lt = $('invLoot'); lt.innerHTML = '';
-    if (this.loot) gridBlock(lt, this.loot.title, this.loot.grid, false); else { lt.innerHTML = '<h5>Suelo</h5>'; }
+    if (this.loot) gridBlock(lt, this.loot.title, this.loot.grid, false); else { lt.innerHTML = '<h5>Suelo</h5><p class="mu">Nada al alcance. Acércate a un cuerpo, una caja o algo caído y vuelve a abrir el inventario.</p>'; }
     const drop = document.createElement('div'); drop.className = 'dropZone'; drop.dataset.drop = '1'; drop.textContent = this.loot ? 'Soltar aquí para tirar al suelo' : 'Arrastra aquí para tirar al suelo'; lt.appendChild(drop);
   }
   gridEl(grid) {
@@ -74,8 +74,8 @@ export class InventoryUI {
     return e;
   }
   tip(ev, it) { if (this.drag) return; const t = $('invTip'), d = it.def; let extra = '';
-    if (d.kind === 'mag') extra = `${it.count} / ${d.cap} cartuchos${it.ammo && AMMO[it.ammo] ? ' · ' + AMMO[it.ammo].name : ''}`; else if (d.kind === 'ammo') extra = `${it.count} / ${d.cap} cartuchos sueltos · arrástrala sobre un cargador para llenarlo`; else if (d.kind === 'med') extra = `${it.uses} uso${it.uses > 1 ? 's' : ''} · ${d.time.toFixed(1)} s`; else if (d.kind === 'weapon') extra = `${it.gun.w.cal} · ${it.gun.mag + it.gun.chamber} en el arma`; else if (d.kind === 'pack') extra = `Capacidad ${d.grid[0]}×${d.grid[1]}`;
-    t.innerHTML = `<b>${d.name}</b><span>${extra}</span>${d.desc ? `<p>${d.desc}</p>` : ''}<i>${itemKg(it).toFixed(2)} kg · ${d.w}×${d.h}</i>`; t.hidden = false; const r = ev.currentTarget.getBoundingClientRect(); t.style.left = Math.min(innerWidth - 280, r.right + 8) + 'px'; t.style.top = Math.max(8, r.top) + 'px'; }
+    if (d.kind === 'mag') extra = `${it.count} / ${d.cap} cartuchos${it.ammo && AMMO[it.ammo] ? ', ' + AMMO[it.ammo].name : ''}`; else if (d.kind === 'ammo') extra = `${it.count} / ${d.cap} cartuchos sueltos, arrástrala sobre un cargador para llenarlo`; else if (d.kind === 'med') extra = `${it.uses} uso${it.uses > 1 ? 's' : ''}, ${d.time.toFixed(1)} s`; else if (d.kind === 'weapon') extra = `${it.gun.w.cal}, ${it.gun.mag + it.gun.chamber} en el arma`; else if (d.kind === 'pack') extra = `Capacidad ${d.grid[0]}×${d.grid[1]}`;
+    t.innerHTML = `<b>${d.name}</b><span>${extra}</span>${d.desc ? `<p>${d.desc}</p>` : ''}<i>${itemKg(it).toFixed(2)} kg, ${d.w}×${d.h}</i>`; t.hidden = false; const r = ev.currentTarget.getBoundingClientRect(); t.style.left = Math.min(innerWidth - 280, r.right + 8) + 'px'; t.style.top = Math.max(8, r.top) + 'px'; }
   // ---------- arrastre
   onDown(ev, it, el) {
     if (ev.button !== 0) return; ev.preventDefault(); $('invTip').hidden = true;
@@ -146,7 +146,7 @@ export class InventoryUI {
     if (it.def.kind === 'med' || it.def.kind === 'grenade') for (let k = 0; k < 4; k++) acts.push([`Asignar a la tecla ${k + 4}`, () => { this.inv.quick[k] = it.def.id; }]);
     if (it.def.slot && from.grid) acts.push(['Equipar', () => this.equip(it, it.def.slot, from)]);
     if (from.slot) acts.push(['Quitar', () => { this.detach(it, from); if (!inv.add(it)) this.toGround(it); this.after(); }]);
-    if (it.def.kind === 'mag' && it.def.cap > 1) { acts.push(['Comprobar munición', () => this.g.hud?.toast(`${it.def.short}: ${it.count}/${it.def.cap} · ${AMMO[it.ammo]?.name || ''}`)]);
+    if (it.def.kind === 'mag' && it.def.cap > 1) { acts.push(['Comprobar munición', () => this.g.hud?.toast(`${it.def.short}: ${it.count}/${it.def.cap}, ${AMMO[it.ammo]?.name || ''}`)]);
       if (it.count > 0) { acts.push(['Recargar con este cargador', () => { this.inv.nextMag = it; this.g.hud?.toast('Siguiente recarga: este cargador'); }]); acts.push(['Vaciar cargador', () => this.unload(it)]); } }
     if (it.def.kind === 'ammo') acts.push(['Llenar cargadores', () => this.fillAll(it)]);
     if (it.def.kind === 'weapon' && it.gun && !it.gun.w.launcher && !it.gun.w.tube && it.gun.mag > 0 && from.grid) acts.push(['Sacar el cargador', () => { const gn = it.gun, m = mkItem(gn.magDef || MAGITEM[gn.w.magType], { count: gn.mag, ammo: gn.ammo }); gn.mag = 0; if (!this.inv.add(m)) this.toGround(m); }]);

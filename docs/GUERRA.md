@@ -8,7 +8,7 @@ sabe su bando. No usa azar del navegador ni reloj: con la misma semilla y los mi
 | `war/war.js` | `War`: el modelo. Instalaciones, unidades, vehículos, recursos, información, órdenes y combates lejanos. Se guarda y se carga entero (`save`, `load`) |
 | `war/front.js` | `Front`: convierte unidades cercanas en personajes y vehículos de verdad y al revés. `Cmd`: la unidad en detalle manda a sus hombres |
 | `war/ops.js` | `plan()`: propone operaciones según la situación. `Ops`: la que está en marcha |
-| `ui/warmap.js`, `ui/theatre.js` | mapa de situación y planificación |
+| `ui/tacmap.js`, `ui/planner.js`, `ui/theatre.js` | mapa de situación y planificación |
 | `audio/war.js` | lo que se oye sin verse |
 
 ## Unidades

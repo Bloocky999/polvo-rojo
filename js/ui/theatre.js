@@ -3,11 +3,11 @@
 import { Territory } from '../world/territory.js';
 import { War } from '../war/war.js';
 import { plan } from '../war/ops.js';
-import { Planner } from './warmap.js';
+import { Planner } from './planner.js';
 const VN = { humvee_gun: ['Humvee artillado', 'ametralladora M2'], humvee_cargo: ['Humvee de carga', 'seis plazas'], humvee_armor: ['Humvee blindado', 'aguanta fusilería'], technical: ['Technical', 'capturada'], truck: ['Camión', 'diez plazas'] };
 const strip = (o) => ({ id: o.id, type: o.type, tn: o.tn, name: o.name, ctx: o.ctx, zone: o.zone, path: o.path, main: o.main, sec: o.sec, ins: o.ins, ext: o.ext, win: o.win, lose: o.lose, est: o.est });
 export class Theatre {
-  constructor(host, size) { this.size = size; this.pl = new Planner(host); this.pl.onChange = (s) => this.onChange && this.onChange(s); this.T = null; this.war = null; this.key = ''; }
+  constructor(size) { this.size = size; this.pl = new Planner(); this.pl.onChange = (s) => this.onChange && this.onChange(s); this.T = null; this.war = null; this.key = ''; }
   terr(seed) { if (!this.T || this.T.seed !== seed) this.T = new Territory(seed, this.size); return this.T; }
   // situación nueva, a partir de la semilla (partida suelta)
   fresh(seed, diff) { const k = 'n' + seed + diff; if (this.key === k) return; this.key = k; this.isCamp = false; this.use(War.create(this.terr(seed), { diff })); }

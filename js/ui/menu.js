@@ -1,15 +1,15 @@
+// Armazón del menú: barra de secciones, pantallas, barra de despliegue y portada. Cada pantalla tiene su módulo (planner, equip,
+// campaign, record, settings); aquí se decide cuál se ve y con qué contexto: partida suelta o campaña, solo o en red.
 import { sectorName } from '../world/procgen.js';
-// Menú principal: ilustración pintada por código (el barrio al atardecer o de noche), pestañas de
-// operación, rol (con el equipo completo en sus rejillas), equipo, ajustes y controles.
-import { ROLES, ROLE_ORDER, squadRoles, buildLoadout, ammoChoices, iw, ih } from '../sim/items.js';
-import { AMMO } from '../sim/weapons.js';
-import { drawIcon, drawGunIcon } from './inventory.js';
+import { ROLES, squadRoles, ROLE_ORDER } from '../sim/items.js';
 import { RNG, store } from '../core/util.js';
+import { $, h, add, icon, esc, seg, kv, pill, bar } from './kit.js';
+import { gunCv } from './equip.js';
+import { last, RES, paintRecord } from './record.js';
 import { synth, radioize, speaker, LINES, VSR } from '../audio/speech.js';
-const $ = (id) => document.getElementById(id);
-const NAMES = ['Vega', 'Ruiz', 'Moreno'];
+export const NAMES = ['Vega', 'Ruiz', 'Moreno'];
 
-// ---------------------------------------------------------------- ilustración
+// ---------------------------------------------------------------- ilustración de la hora del día
 export function paintHero(cv, night) {
   const dpr = Math.min(2, devicePixelRatio || 1), W = (cv.width = Math.round(cv.clientWidth * dpr)), H = (cv.height = Math.round(cv.clientHeight * dpr)); if (!W || !H) return;
   const x = cv.getContext('2d'), r = new RNG(7), u = H / 100, hz = H * 0.64;
@@ -69,95 +69,60 @@ export function paintHero(cv, night) {
   const vg = x.createRadialGradient(W * 0.5, H * 0.55, H * 0.3, W * 0.5, H * 0.55, H * 1.05); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.65)'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
 }
 
-// ---------------------------------------------------------------- vistas del menú
-// portada (título y cuatro opciones) y hojas laterales: preparar la operación (solo o cooperativo), ajustes y controles
-const ROLE_GUN = { rifle: 'm4', mg: 'm249', gren: 'm4gl', medic: 'm4', dmr: 'mk14', assault: 'm1014' };
-const STAT_NAME = (n) => n.charAt(0).toUpperCase() + n.slice(1);
+
+// muestra de voces: una frase al azar de una situación al azar, con un hablante distinto cada vez
+const NM = { spot: 've al enemigo', underfire: 'bajo fuego', attack: 'ataque', reload: 'recarga', grenade_in: 'granada', downed: 'herido', man_down: 'compañero caído', retreat: 'retirada', chat: 'charla', radio: 'radio', ambush_wait: 'emboscada, en susurros', taunt: 'burla', contact: 'contacto', ack_move: 'acuse de orden', hit: 'herido', target_down: 'baja confirmada', medic_go: 'médico en camino', grenade_out: 'granada fuera' }; let AC = null;
+export function sayVoice(lang, out) {
+  const sits = Object.keys(LINES[lang]).filter((k) => NM[k]), sit = sits[(Math.random() * sits.length) | 0], L = LINES[lang][sit], v = (Math.random() * (L.length - 1)) | 0, spk = (Math.random() * 8) | 0; let a = synth(lang, L[v + 1], L[0] === 'r' ? 'n' : L[0], speaker(lang, spk), v + 1 + spk * 31); if (lang === 'varan' || L[0] === 'r') a = radioize(a, v + spk);
+  const C = AC || (AC = new (window.AudioContext || window.webkitAudioContext)()); C.resume?.(); const buf = C.createBuffer(1, a.length, VSR); buf.copyToChannel(a, 0); const s = C.createBufferSource(); s.buffer = buf; const g = C.createGain(); g.gain.value = 0.8; s.connect(g); g.connect(C.destination); s.start(); if (out) out.textContent = `${lang === 'qaliri' ? 'Milicia' : 'Equipo Halcón'}: ${NM[sit]}.`;
+}
+// ---------------------------------------------------------------- navegación
+const NAV = [['camp', 'Campaña', 'camp'], ['ops', 'Operaciones', 'ops'], ['dep', 'Despliegue', 'dep'], ['kit', 'Equipamiento', 'kit'], ['ars', 'Arsenal', 'ars'], ['mp', 'Multijugador', 'mp'], ['log', 'Historial', 'log'], ['set', 'Configuración', 'set']];
 export class Menu {
+  // equip y map (mapa táctico compartido) los pone main.js antes de empezar
   constructor(opts) {
-    this.o = opts; this.o.role = this.o.role || 'rifle'; this.o.squad = this.o.squad || squadRoles(this.o.role); this.mode = 'solo'; this.cur = 'home';
-    document.querySelectorAll('#mNav button').forEach((b) => (b.onclick = () => { if (b.dataset.go === 'play') this.setCamp(!!b.dataset.camp); this.view(b.dataset.go, b.dataset.mode); }));
-    document.querySelectorAll('.mSheet [data-back]').forEach((b) => (b.onclick = () => this.view('home')));
-    document.querySelectorAll('#mMode button').forEach((b) => (b.onclick = () => this.setMode(b.dataset.m)));
-    // teclado: flechas por la portada, Esc para volver
-    addEventListener('keydown', (e) => {
-      if ($('scrStart').hidden || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-      if (e.key === 'Escape' && this.cur !== 'home') { e.preventDefault(); this.view('home'); return; }
-      if (this.cur === 'home' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); const L = [...document.querySelectorAll('#mNav button')], k = L.indexOf(document.activeElement), n = k < 0 ? 0 : (k + (e.key === 'ArrowDown' ? 1 : L.length - 1)) % L.length; L[n].focus(); }
-    });
-    this.camp = false; this.roles(); this.team(); this.paint(); this.paintTimes(); this.view('home');
-    // muestra de voces: una frase al azar de una situación al azar, con un hablante distinto cada vez
-    const NM = { spot: 've al enemigo', underfire: 'bajo fuego', attack: 'ataque', reload: 'recarga', grenade_in: 'granada', downed: 'herido', man_down: 'compañero caído', retreat: 'retirada', chat: 'charla', radio: 'radio', ambush_wait: 'emboscada, en susurros', taunt: 'burla', contact: 'contacto', ack_move: 'acuse de orden', hit: 'herido', target_down: 'baja confirmada', medic_go: 'médico en camino', grenade_out: 'granada fuera' };
-    document.querySelectorAll('#vTest button').forEach((b) => (b.onclick = () => {
-      const lang = b.dataset.l, sits = Object.keys(LINES[lang]).filter((k) => NM[k]), sit = sits[(Math.random() * sits.length) | 0], L = LINES[lang][sit], v = (Math.random() * (L.length - 1)) | 0, spk = (Math.random() * 8) | 0;
-      let a = synth(lang, L[v + 1], L[0] === 'r' ? 'n' : L[0], speaker(lang, spk), v + 1 + spk * 31); if (lang === 'varan' || L[0] === 'r') a = radioize(a, v + spk);
-      const C = this.ac || (this.ac = new (window.AudioContext || window.webkitAudioContext)()); C.resume?.(); const buf = C.createBuffer(1, a.length, VSR); buf.copyToChannel(a, 0); const s = C.createBufferSource(); s.buffer = buf; const g = C.createGain(); g.gain.value = 0.8; s.connect(g); g.connect(C.destination); s.start();
-      document.getElementById('vTestTxt').textContent = `${lang === 'qaliri' ? 'Milicia' : 'Equipo Halcón'}: ${NM[sit]}.`; }));
-    addEventListener('resize', () => { clearTimeout(this._rz); this._rz = setTimeout(() => this.paint(), 150); });
-    window.__menuGo = (v, m) => this.view(v, m);
+    this.o = opts; this.o.role = this.o.role || 'rifle'; this.o.squad = this.o.squad || squadRoles(this.o.role); this.mode = 'solo'; this.cur = 'home'; this.camp = false;
+    const N = $('mNav'); for (const [v, t, i] of NAV) { const b = h('button', { type: 'button', data: { go: v } }, icon(i), t); if (v === 'camp') b.dataset.camp = 1; add(N, b); }
+    document.querySelectorAll('#scrStart [data-go]').forEach((b) => (b.onclick = () => this.go(b.dataset.go)));
+    this.ctx = seg([['camp', 'Campaña'], ['solo', 'Partida suelta']], 'solo', (v) => { if (v === 'camp' && !this.hasCamp()) { this.ctx.set('solo'); this.go('camp'); return; } this.setCamp(v === 'camp'); this.view(this.cur); }); $('ctxSeg').replaceWith(this.ctx); this.ctx.style.borderWidth = '0 0 1px';
+    addEventListener('keydown', (e) => { if ($('scrStart').hidden || this.locked || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape' && this.cur !== 'home') { e.preventDefault(); this.view('home'); return; } if (e.target.closest?.('#mNav') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const L = [...N.children].filter((b) => !b.disabled), k = L.indexOf(document.activeElement); L[(k + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length].focus(); } });
+    addEventListener('resize', () => { clearTimeout(this._rz); this._rz = setTimeout(() => { this.backdrop(); if (this.cur === 'kit') this.equip.render(); }, 150); }); window.__menuGo = (v, m) => this.view(v, m);
   }
-  // cambia de vista; en la portada no hay hoja abierta
+  hasCamp() { return !!(this.campaign && this.campaign()); }
+  start() { this.team(); this.view(this.cur); this.backdrop(); }
+  // pulsar una sección: Campaña abre su contexto; el resto conserva el que haya
+  go(v) { if (this.locked) return; if (v === 'camp') { if (this.roomOpen && !this.camp) return; this.setCamp(true); } else if (v === 'ops' && this.camp && !this.hasCamp()) this.setCamp(false); this.view(v); }
   view(v, mode) {
-    if (this.locked && v !== 'play') return; // desplegando: la hoja de preparación se queda
-    this.cur = v; $('mHome').hidden = false;
-    for (const [id, k] of [['vPlay', 'play'], ['vSet', 'set'], ['vKeys', 'keys']]) $(id).hidden = k !== v;
-    $('mHome').style.visibility = v === 'home' ? 'visible' : 'hidden';
-    if (v === 'play' && mode) this.setMode(mode);
-    if (v === 'home') setTimeout(() => document.querySelector('#mNav button')?.focus({ preventScroll: true }), 0);
-    else setTimeout(() => document.querySelector(`#${v === 'play' ? 'vPlay' : v === 'set' ? 'vSet' : 'vKeys'} .mBack`)?.focus({ preventScroll: true }), 0);
+    if (v === 'play') v = mode === 'coop' ? 'mp' : this.cur !== 'home' && this.locked ? this.cur : 'ops'; if (this.locked && !['ops', 'dep', 'mp', 'camp', 'kit'].includes(v)) return; if (mode) this.setMode(mode); else if (v !== 'mp' && !this.roomOpen) this.setMode('solo'); else if (v === 'mp') this.setMode('coop'); this.cur = v; $('scrStart').dataset.v = v;
+    document.querySelectorAll('#stageM>.view').forEach((e) => (e.hidden = e.dataset.v !== v)); document.querySelectorAll('#mNav button').forEach((b) => { b.classList.toggle('on', b.dataset.go === v); });
+    const slot = document.querySelector(`#stageM [data-slot="${v}"]`); if (slot && this.map) { add(slot, this.map.el); this.onSlot && this.onSlot(v); this.map.paint(); }
+    if (v === 'kit') this.equip.render(); if (v === 'ars') this.equip.paintArs(); if (v === 'log') paintRecord(); if (v === 'home') this.home(); if (v === 'mp') this.room(); if (v === 'dep') { if (!this.tp) { this.tp = 1; this.paintTimes(); } this.reqs(); } this.summary();
   }
-  // campaña: la misma hoja, con sus propias secciones
-  setCamp(v) { if (this.roomOpen && v !== this.camp) return; this.camp = v; document.body.classList.toggle('camp', v); document.querySelector('#vPlay h2').textContent = v ? 'Campaña' : 'Preparar la operación'; this.onCamp && this.onCamp(v); }
-  // solo / cooperativo: en una sala abierta no se puede volver a solo sin salir de ella
-  setMode(m) {
-    if (this.roomOpen && m === 'solo') return;
-    this.mode = m; document.querySelectorAll('#mMode button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-    $('mpBlock').hidden = m !== 'coop'; this.summary(); this.onMode && this.onMode(m);
-  }
-  setRoomOpen(open) { this.roomOpen = open; const sb = document.querySelector('#mMode button[data-m=solo]'); if (sb) sb.disabled = open; }
-  paint() { paintHero($('hero'), this.o.time === 'night'); this.summary(); }
+  setCamp(v) { if (this.roomOpen && v !== this.camp) return; this.camp = v; document.body.classList.toggle('camp', v); this.ctx.set(v ? 'camp' : 'solo'); this.onCamp && this.onCamp(v); }
+  setMode(m) { if (this.roomOpen && m === 'solo') return; if (this.mode === m) return; this.mode = m; this.summary(); this.onMode && this.onMode(m); }
+  // con la sala abierta no se cambia de campaña a partida suelta: los demás ya están viendo ese mapa
+  setRoomOpen(open) { this.roomOpen = open; for (const b of this.ctx.children) b.disabled = open; const c = document.querySelector('#mNav [data-camp]'); c.disabled = open && !this.camp; const m = document.querySelector('#mNav [data-go=mp]'); m.querySelector('i')?.remove(); if (open) add(m, h('i')); }
   paintTimes() { document.querySelectorAll('#optTime canvas').forEach((c) => { c.style.width = '100%'; paintHero(c, c.dataset.night === '1'); }); }
+  paint() { this.summary(); }
+  // fondo: el territorio de la próxima partida visto desde arriba, como en una mesa de mapas
+  backdrop() { const c = $('hero'), B = this.base && this.base(); if (!B || !c.clientWidth) return; const d = Math.min(1.5, devicePixelRatio || 1), W = (c.width = Math.round(c.clientWidth * d)), H = (c.height = Math.round(c.clientHeight * d)), x = c.getContext('2d'), s = Math.max(W, H * 1.4) / B.w * 1.75; x.fillStyle = '#0a0b0b'; x.fillRect(0, 0, W, H); x.save(); x.translate(W * 0.56, H * 0.5); x.rotate(-0.19); x.scale(s, s); x.translate(-B.w * 0.52, -B.h * 0.5); x.imageSmoothingQuality = 'high'; x.drawImage(B.c, 0, 0, B.w, B.h); x.lineWidth = 1 / s; x.strokeStyle = 'rgba(233,231,221,.13)'; x.beginPath(); for (let v = -B.grid * 4; v <= B.w + B.grid * 4; v += B.grid) { x.moveTo(v, -B.h); x.lineTo(v, B.h * 2); x.moveTo(-B.w, v); x.lineTo(B.w * 2, v); } x.stroke(); x.restore(); const g = x.createLinearGradient(0, 0, W * 0.75, 0); g.addColorStop(0, 'rgba(10,11,11,.62)'); g.addColorStop(1, 'rgba(10,11,11,.05)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  // portada: seguir donde se dejó, y con qué
+  async home() {
+    const G = $('hmGo'), R = $('hmR'), k = this.o.role, L = last(); const saves = this.listCamps ? await this.listCamps() : [], c = saves.find((s) => s.ok); if (this.cur !== 'home') return; G.innerHTML = R.innerHTML = '';
+    if (c) add(G, h('button.btn.pri', { type: 'button', onclick: () => this.openCamp(c.id) }, `Continuar ${c.meta.name}`), h('button.btn', { type: 'button', onclick: () => this.go('ops') }, 'Partida suelta')); else add(G, h('button.btn.pri', { type: 'button', onclick: () => this.go('camp') }, 'Empezar una campaña'), h('button.btn', { type: 'button', onclick: () => { this.setCamp(false); this.go('ops'); } }, 'Partida suelta'));
+    if (c) add(R, h('section', h('div.sh', 'Campaña en curso', h('small', `Día ${c.meta.day}, ${c.meta.clock}`)), h('h3', c.meta.name), `<div style="margin:.7rem 0 .35rem">${`<i class="bar own"><u style="width:${c.meta.ctl}%"></u></i>`}</div>`, h('p.mu', `${c.meta.ctl} % del territorio bajo control propio. ${c.meta.n} ${c.meta.n === 1 ? 'operación' : 'operaciones'}.`)));
+    const inv = this.equip.inv(); add(R, h('section', h('div.sh', 'Tu operador', h('small', `${inv.weight().toFixed(1).replace('.', ',')} kg`)), h('h3', ROLES[k].name), gunCv(inv.slots.primary.def.gun, 420, 130), kv([['Arma principal', inv.slots.primary.def.name], ['Cargadores', String(inv.all().filter((i) => i.def.magType === inv.slots.primary.gun.w.magType).length || '—')], ['Granadas', String(inv.count((i) => i.def.kind === 'grenade'))]]), h('button.btn.sm', { type: 'button', style: 'margin-top:var(--s3)', onclick: () => this.go('kit') }, 'Cambiar equipo')));
+    const o = this.next && this.next(); if (o && !c) add(R, h('section', h('div.sh', 'Operación propuesta'), h('h3', o.name), h('p.mu', { style: 'margin:.3rem 0 var(--s3)' }, o.tn), h('button.btn.sm', { type: 'button', onclick: () => this.go('ops') }, 'Ver el informe')));
+    if (L) { const [t, q] = RES[L.r] || RES.fin; add(R, h('section', h('div.sh', 'Última partida'), h('h3', L.n), `<div style="margin:.5rem 0">${pill(t, q)}</div>`, kv([['Bajas propias', String(L.k)], ['Precisión', L.sh ? Math.round(L.hi / L.sh * 100) + ' %' : '—'], ['Equipo en pie', esc(L.eq || '—')]]))); }
+  }
   summary() {
-    if (this.camp && this.campText && this.lobbyState !== 'client') { $('mSum').textContent = this.campText(); return; }
-    const R = ROLES[this.o.role], t = this.o.time === 'night' ? 'de noche' : 'al atardecer';
-    const ls = this.lobbyState; $('mSum').textContent = this.mode === 'coop' ? `Vas de ${R.name.toLowerCase()}.` + (ls === 'host' ? ' Como anfitrión, eliges el mapa, la hora y el equipo IA.' : ls === 'client' ? ' El mapa, la hora y el equipo IA los elige el anfitrión.' : '') : `Vas de ${R.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES[i]).join(', ').replace(/, ([^,]*)$/, ' y $1')}, ${t}, en el ${this.o.map === 'bravo' ? 'sector Bravo' : sectorName(this.o.seed).toLowerCase()}.`;
+    const R = ROLES[this.o.role], t = this.o.time === 'night' ? 'de noche' : 'al atardecer', net = this.roomOpen ? (this.lobbyState === 'client' ? 'invitado en red' : 'anfitrión en red') : '', cl = this.lobbyState === 'client', camp = this.camp && !cl; $('who').innerHTML = ''; add($('who'), h('span', `<b>${esc(this.name ? this.name() : 'Operador')}</b><small>${R.name}</small>`)); $('who').insertAdjacentHTML('beforeend', icon('user'));
+    const o = this.plan && this.plan(); $('mCtx').textContent = (camp ? (this.campName && this.campName()) || 'Campaña' : o || (this.o.map === 'bravo' ? 'Sector Bravo' : sectorName(this.o.seed))) + (net ? `, ${net}` : ''); $('mSum').textContent = camp && this.campText ? this.campText() : cl ? `Vas de ${R.name.toLowerCase()}. El mapa, la hora y el equipo los elige el anfitrión.` : `Vas de ${R.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES[i]).join(', ').replace(/, ([^,]*)$/, ' y $1')}, ${t}.`; if (this.cur === 'dep') this.reqs(); if (this.cur === 'mp') this.room();
   }
-  roles() {
-    const host = $('mRoles'); host.innerHTML = '';
-    for (const k of ROLE_ORDER) {
-      const R = ROLES[k], b = document.createElement('button'); b.className = 'rr' + (k === this.o.role ? ' on' : ''); b.dataset.r = k; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', k === this.o.role);
-      const c = document.createElement('canvas'); c.width = 172; c.height = 58; c.getContext('2d').scale(2, 2); drawGunIcon(c.getContext('2d'), ROLE_GUN[k], 86, 29);
-      b.appendChild(c); const t = document.createElement('div'); t.innerHTML = `<b>${R.name}</b><small>${this.gunName(k)}</small>`; b.appendChild(t);
-      b.onclick = () => { if (this.o.role === k) return; this.o.role = k; store.set('role', k); this.o.squad = squadRoles(k); store.set('squad', this.o.squad); this.roles(); this.team(); this.summary(); this.onRole && this.onRole(k); };
-      host.appendChild(b);
-    }
-    const R = ROLES[this.o.role];
-    $('mRoleInfo').innerHTML = `<h4>${R.name}</h4><p>${R.desc}</p>` + Object.entries(R.stats).map(([n, v]) => `<div class="st"><span>${STAT_NAME(n)}</span><i>${'<u></u>'.repeat(v)}${'<s></s>'.repeat(5 - v)}</i></div>`).join('');
-    // munición del arma principal: la mezcla del rol o un único tipo para todo
-    const ch = ammoChoices(this.o.role); this.o.ammo = this.o.ammo || {}; const cur = this.o.ammo[this.o.role] || 'mix';
-    if (ch.length > 1) { const box = document.createElement('div'); box.className = 'mAmmo'; box.innerHTML = '<span>Munición principal</span>' + ['mix', ...ch].map((k) => `<button type="button" data-a="${k}" class="${k === cur ? 'on' : ''}" title="${k === 'mix' ? 'La que lleva el rol: sobre todo estándar, con algo de perforante o posta y bala' : AMMO[k].d}">${k === 'mix' ? 'Mezcla del rol' : AMMO[k].name}</button>`).join('') + `<p>${cur === 'mix' ? 'Llevas la mezcla habitual del rol. En partida, J cambia el tipo que entra en la próxima recarga.' : AMMO[cur].d}</p>`;
-      box.onclick = (e) => { const k = e.target.dataset?.a; if (!k) return; this.o.ammo[this.o.role] = k; store.set('ammo', this.o.ammo); this.roles(); this.summary(); this.onRole && this.onRole(this.o.role); }; $('mRoleInfo').appendChild(box); }
-    this.loadout();
-  }
-  gunName(k) { try { return buildLoadout(k).slots.primary.def.name; } catch (e) { return ''; } }
-  // vista previa del equipo del rol elegido, en sus rejillas reales
-  loadout() {
-    const inv = buildLoadout(this.o.role, (this.o.ammo || {})[this.o.role]), C = 26, host = $('mLoad'); host.innerHTML = '';
-    const grid = (title, g) => { const w = document.createElement('div'); w.className = 'lg'; w.innerHTML = `<h6>${title}</h6>`; const el = document.createElement('div'); el.className = 'grid mini'; el.style.width = g.w * C + 'px'; el.style.height = g.h * C + 'px'; el.style.backgroundSize = `${C}px ${C}px`;
-      for (const it of g.items) { const W = iw(it) * C, H = ih(it) * C, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style.cssText = `position:absolute;left:${it.x * C}px;top:${it.y * C}px;width:${W}px;height:${H}px`; const x = c.getContext('2d'); x.scale(2, 2); drawIcon(x, it, W, H); el.appendChild(c); }
-      w.appendChild(el); host.appendChild(w); };
-    const slots = document.createElement('div'); slots.className = 'lg'; slots.innerHTML = '<h6>Armas</h6>';
-    for (const k of ['primary', 'sidearm']) { const it = inv.slots[k], W = k === 'primary' ? 5 * C : 3 * C, H = k === 'primary' ? 2 * C : C, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style.cssText = `width:${W}px;height:${H}px;display:block;margin-bottom:4px`; const x = c.getContext('2d'); x.scale(2, 2); drawIcon(x, it, W, H); slots.appendChild(c); slots.insertAdjacentHTML('beforeend', `<small>${it.def.name}</small>`); }
-    host.appendChild(slots); grid('Portaplacas', inv.rig); grid('Bolsillos', inv.pockets); grid(inv.slots.pack.def.name, inv.pack);
-    const kg = inv.weight(); host.insertAdjacentHTML('beforeend', `<div class="lg kg"><h6>Peso total</h6><b>${kg.toFixed(1)} kg</b><small>Con casco y placas de nivel IV</small></div>`);
-  }
-  team() {
-    const host = $('mTeam'); host.innerHTML = '';
-    this.o.squad.forEach((rk, i) => {
-      const card = document.createElement('div'); card.className = 'tm';
-      card.innerHTML = `<b>${NAMES[i]}</b><select aria-label="Rol de ${NAMES[i]}">${ROLE_ORDER.map((k) => `<option value="${k}"${k === rk ? ' selected' : ''}>${ROLES[k].name}</option>`).join('')}</select><p>${ROLES[rk].desc}</p>`;
-      card.querySelector('select').onchange = (e) => { this.o.squad[i] = e.target.value; store.set('squad', this.o.squad); this.team(); this.summary(); };
-      host.appendChild(card);
-    });
-  }
+  // lo que se va a jugar, a la vista de toda la sala
+  room() { const H = $('mpOp'), o = this.next && this.next(); H.innerHTML = ''; add(H, h('div.sh', 'Lo que se va a jugar'), h('h3.opT', $('mCtx').textContent.replace(/, (anfitrión|invitado) en red$/, '')), o ? h('p.mu', { style: 'margin:.3rem 0' }, `${o.tn}. ${o.ctx}`) : h('p.mu', { style: 'margin:.3rem 0' }, 'Limpieza de un barrio: se entra a pie por el extremo este y se termina al despejarlo.'), h('p.mu', this.lobbyState === 'client' ? 'El anfitrión elige el mapa, la operación, la hora y los compañeros de IA. Tú, tu rol y tu equipo.' : 'Se elige en Operaciones y Despliegue; los invitados ven cada cambio.')); }
+  // comprobaciones antes de salir: cada una mira el estado real
+  reqs() { const L = this.checks ? this.checks() : [], U = $('depReq'); U.innerHTML = ''; for (const [t, v, c] of L) add(U, h('li' + (c ? '.' + c : ''), t, h('span', v))); }
+  setRole(k) { if (this.o.role === k) return; this.o.role = k; store.set('role', k); this.o.squad = squadRoles(k); store.set('squad', this.o.squad); this.team(); this.equip.render(); this.summary(); this.onRole && this.onRole(k); }
+  team() { const H = $('mTeam'); H.innerHTML = ''; this.o.squad.forEach((rk, i) => { const s = h('select', { ariaLabel: 'Rol de ' + NAMES[i], onchange: (e) => { this.o.squad[i] = e.target.value; store.set('squad', this.o.squad); this.team(); this.summary(); } }, ROLE_ORDER.map((k) => `<option value="${k}"${k === rk ? ' selected' : ''}>${ROLES[k].name}</option>`).join('')); add(H, h('div.tm', h('b', NAMES[i]), s)); }); }
 }
