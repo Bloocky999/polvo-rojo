@@ -189,6 +189,7 @@ function foley(key, sr, r) {
     case 'lastround': return seq(sr, 0.2, [[clk(sr, r, 2400, 0.03), 0.01, 0.8]]);
     case 'selector': return seq(sr, 0.2, [[clk(sr, r, 3200, 0.01), 0, 1], [clk(sr, r, 3400, 0.01), 0.06, 0.7]]);
     case 'switch': return seq(sr, 0.45, [[friction(sr, r, 0.25, 1500, 2600, 0.8), 0, 0.6], [clk(sr, r, 1600, 0.03), 0.28, 0.8]]);
+    case 'nvg_on': case 'nvg_off': { const n = (0.5 * sr) | 0, a = T(0.5), up = key === 'nvg_on'; add(a, clk(sr, r, 1900, 0.012), 0, 0.8); add(a, clk(sr, r, 2600, 0.02), 0.05 * sr, 1); const w = sweep(n, sr, up ? 5200 : 8600, up ? 9200 : 3800, 0.22, 0.07, up ? 0.07 : 0.02); add(a, w); return fade(norm(a, 0.8), sr, 0.0005, 0.15); }
     case 'flashlight': return seq(sr, 0.12, [[burst(sr, r, (0.02 * sr) | 0, 'bp', 2200, 3, 0.0001, 0.003, 1)[0], 0, 1]]);
     case 'bandage': { const rip = white((0.55 * sr) | 0, r); filt(rip, 'bp', 2500, 0.9, sr); for (let i = 0; i < rip.length; i++) rip[i] *= r.next() < 0.3 ? 1 : 0.15; env(rip, sr, 0.01, 0.2, 0, 0.2); return seq(sr, 1.4, [[rip, 0, 1], [friction(sr, r, 0.7, 1500, 2500, 0.8), 0.6, 0.5]]); }
     case 'door_open': return seq(sr, 0.9, [[clk(sr, r, 1800, 0.02), 0, 0.8], [creak(sr, r, 0.6, 180, 420), 0.06, 0.6], [friction(sr, r, 0.4, 300, 500, 0.7), 0.1, 0.3]]);
@@ -334,6 +335,14 @@ function heli(sr, r) { const len = 14, n = (len * sr) | 0, a = f32(n); let ph = 
   const bb = pink(n, r); filt(bb, 'lp', 1400, 0.7, sr); for (let i = 0; i < n; i++) bb[i] *= Math.exp(-(((i / n) - 0.45) ** 2) / 0.05) * 0.5; add(a, bb);
   const tw = f32(n); for (let i = 0; i < n; i++) { const u = i / n; tw[i] = Math.sin(2 * Math.PI * (5900 - 900 * u) * i / sr) * 0.02 * Math.exp(-((u - 0.42) ** 2) / 0.02); } add(a, tw);
   filt(a, 'lp', 2500, 0.7, sr); return fade(norm(a, 0.85), sr, 0.5, 1); }
+// mortero de 60 mm: golpe seco y hueco del tubo, con la placa clavándose en el suelo
+function mortFire(sr, r) { const n = (1.1 * sr) | 0, a = f32(n); add(a, sweep(n, sr, 165 * r.range(0.96, 1.04), 48, 0.1, 1.25, 0.004)); const b = burst(sr, r, (0.14 * sr) | 0, 'bp', 620, 0.9, 0.0004, 0.028, 1)[0]; add(a, b, 0.004 * sr, 0.9); add(a, modal(n, sr, [{ f: 236 * r.range(0.98, 1.02), d: 0.16, a: 0.5 }, { f: 471, d: 0.1, a: 0.26 }, { f: 905, d: 0.05, a: 0.14 }], r), 0.004 * sr); add(a, clk(sr, r, 1500, 0.02, 0.4), 0); const e = pink((0.5 * sr) | 0, r); filt(e, 'lp', 700, 0.7, sr); env(e, sr, 0.01, 0.12); add(a, e, 0.02 * sr, 0.35); sat(a, 1.7); return fade(norm(a, 0.95), sr, 0.0005, 0.2); }
+// la granada que cae: silbido que baja de tono y crece hasta el final
+function mortWhistle(sr, r) { const L = 1.45, n = (L * sr) | 0, a = f32(n), w = white(n, r), bq = new Biquad('bp', 1500, 14, sr), f0 = r.range(1500, 1800), f1 = r.range(620, 760); let ph = 0; for (let i = 0; i < n; i++) { const u = i / n, f = f0 + (f1 - f0) * u * u; if (i % 64 === 0) bq.set('bp', f, 9, sr); ph += f / sr; const e = Math.pow(u, 2.4) * (1 - Math.pow(u, 40)); a[i] = bq.p(w[i]) * 2.2 * e + Math.sin(ph * 6.2832) * 0.16 * e; } return fade(norm(a, 0.7), sr, 0.1, 0.02); }
+// la bengala que se abre, muy arriba
+function mortPop(sr, r) { const n = (0.9 * sr) | 0, a = f32(n); add(a, sweep(n, sr, 260, 90, 0.05, 0.8, 0.002)); const b = burst(sr, r, (0.4 * sr) | 0, 'bp', 1300, 0.7, 0.001, 0.07, 1)[0]; add(a, b, 0, 0.8); filt(a, 'lp', 2600, 0.7, sr); return fade(norm(a, 0.8), sr, 0.001, 0.2); }
+// tono corto del que avisa de una mina
+function mineFind(sr, r) { const n = (0.35 * sr) | 0, a = f32(n); for (const t of [0, 0.13]) add(a, modal(n, sr, [{ f: 1180, d: 0.05, a: 0.5 }, { f: 2360, d: 0.02, a: 0.15 }], r), t * sr); return fade(norm(a, 0.6), sr, 0.002, 0.05); }
 // ------------------------------------------------------------------ respuestas al impulso
 const IRT = { small: [0.38, 6000, 0.004, 0.018, 10], medium: [0.7, 5000, 0.006, 0.03, 12], hall: [2.3, 4200, 0.02, 0.09, 14], alley: [1.15, 4500, 0.008, 0.05, 18], street: [1.5, 3800, 0.03, 0.25, 8], open: [0.85, 2200, 0.05, 0.45, 5] };
 function ir(type, sr, r) {
@@ -357,14 +366,14 @@ export async function buildBank(sr, onProgress) {
   for (const s of ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'tile', 'wood', 'glass']) J('step_' + s, 6, (r) => step(s, sr, r));
   J('gear', 8, (r) => gear(sr, r));
   for (const k of RELOAD_KEYS) J(k, 2, (r) => reloadSound(k, sr, r));
-  for (const k of ['dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'glass_break', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, k === 'glass_break' ? 3 : 2, (r) => foley(k, sr, r));
+  for (const k of ['dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'nvg_on', 'nvg_off', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'glass_break', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, k === 'glass_break' ? 3 : 2, (r) => foley(k, sr, r));
   J('casing_hard', 6, (r) => foley('casing_hard', sr, r)); J('casing_soft', 4, (r) => foley('casing_soft', sr, r));
   J('breath_in', 4, (r) => foley('breath_in', sr, r)); J('breath_out', 4, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)
   J('radio', 5, (r) => radio(sr, r));
   J('loop_wind', 1, (r) => windLoop(sr, r));
   for (const k of ['generator', 'ac', 'hum', 'fire', 'flap', 'radio', 'plant', 'convoy']) J('loop_' + k, 1, (r) => loopSound(k, sr, r));
-  J('expl_close', 3, (r) => explClose(sr, r)); J('expl_far', 2, (r) => explFar(sr, r)); J('gl_launch', 3, (r) => glLaunch(sr, r)); J('gren_bounce', 5, (r) => grenBounce(sr, r)); J('gren_pin', 2, (r) => grenPin(sr, r));
+  J('expl_close', 3, (r) => explClose(sr, r)); J('expl_far', 2, (r) => explFar(sr, r)); J('gl_launch', 3, (r) => glLaunch(sr, r)); J('gren_bounce', 5, (r) => grenBounce(sr, r)); J('gren_pin', 2, (r) => grenPin(sr, r)); J('mort_fire', 3, (r) => mortFire(sr, r)); J('mort_whistle', 3, (r) => mortWhistle(sr, r)); J('mort_pop', 2, (r) => mortPop(sr, r)); J('mine_find', 1, (r) => mineFind(sr, r));
   J('birds', 8, (r) => birds(sr, r)); J('cricket', 4, (r) => cricket(sr, r)); J('dog', 3, (r) => dog(sr, r)); J('boom', 3, (r) => boom(sr, r)); J('heli', 1, (r) => heli(sr, r));
   for (const t in IRT) J('ir_' + t, 1, (r) => ir(t, sr, r));
   let done = 0; const total = jobs.reduce((s, j) => s + j[1], 0);

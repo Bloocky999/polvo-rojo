@@ -33,14 +33,14 @@ const PX = window.PIXI, $ = (id) => document.getElementById(id);
 const n3 = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const ENV = {
   dusk: { label: '17:40', sun: n3([-0.834, 0.291, 0.469]), sunC: [2.75, 2.15, 1.55], sky: [0.27, 0.36, 0.54], bounce: [0.42, 0.33, 0.24], cloud: 0.55, expo: 1.0, fog: 0.46, night: false },
-  night: { label: '02:10', sun: n3([0.41, 0.49, 0.766]), sunC: [0.11, 0.14, 0.23], sky: [0.022, 0.03, 0.055], bounce: [0.012, 0.012, 0.014], cloud: 0.25, expo: 1.85, fog: 0.4, night: true },
+  night: { label: '02:10', sun: n3([0.41, 0.49, 0.766]), sunC: [0.11, 0.14, 0.23], sky: [0.022, 0.03, 0.055], bounce: [0.012, 0.012, 0.014], cloud: 0.25, expo: 1.55, fog: 0.4, night: true },
 };
 const DT = 1 / 60, TERR_SIZE = 1024;
 
 // ---------------------------------------------------------------- entrada
 // mapa: una pulsación, un cambio. Con M mantenida el teclado repite la tecla, y algunos sistemas lo hacen soltándola y pulsándola
 let mHeld = false, mUp = -1e9;
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'Digit8', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open);
 // mapa abierto: el ratón es del mapa; se puede seguir andando, pero no se apunta ni se dispara
@@ -68,7 +68,7 @@ addEventListener('keydown', (e) => { if (e.altKey && game.running && !game.ended
 // 1) bloqueamos los atajos del navegador que la página puede interceptar (Firefox respeta casi todos);
 // 2) en pantalla completa pedimos el bloqueo de teclado (Chrome/Edge): ahí Ctrl+W llega al juego y no cierra nada;
 // 3) fuera de pantalla completa el navegador no deja anular Ctrl+W: pedimos confirmación antes de salir de la página.
-const BROWSER_COMBOS = new Set(['KeyL', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'KeyW', 'KeyS', 'KeyR', 'KeyT', 'KeyN', 'KeyQ', 'KeyD', 'KeyF', 'KeyH', 'KeyE', 'KeyP', 'KeyA', 'KeyC', 'KeyV', 'KeyM', 'Digit1', 'Digit2', 'Tab']);
+const BROWSER_COMBOS = new Set(['KeyL', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'KeyW', 'KeyS', 'KeyR', 'KeyT', 'KeyN', 'KeyQ', 'KeyD', 'KeyF', 'KeyH', 'KeyE', 'KeyP', 'KeyA', 'KeyC', 'KeyV', 'KeyM', 'Digit1', 'Digit2', 'Tab']);
 // (solo se anula la acción del navegador: la tecla sigue llegando al juego, p. ej. W con Ctrl pulsado para moverse agachado)
 addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && BROWSER_COMBOS.has(e.code) && game.running && !game.ended) e.preventDefault(); }, { capture: true });
 // zoom de la página (Ctrl + rueda, Ctrl + / − / 0, pellizco en el trackpad): desactivado; la rueda es el zoom del juego
@@ -255,6 +255,7 @@ function startRunning() {
   if (game.running || game.ended) return;
   $('scrStart').hidden = true; game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false;
   const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida'; game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : ''));
+  if (game.night && game.player.a.goggles) game.later(4, () => { if (!game.player.a.nvg) game.hud.toast('N baja el visor nocturno'); });
   if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Halcón listo.' : 'Halcón listo. A tus órdenes.', 'ready'));
   requestAnimationFrame(frame);
 }
@@ -321,8 +322,8 @@ function squadOrders() {
   // la supresión va sobre la marca si la hay
   if (type === 'suppress' && game.mark) { x = game.mark.x; y = game.mark.y; } H.showOrders(); giveOrder(type, x, y);
 }
-const ORDER_KEYS = { KeyZ: 'follow', KeyX: 'hold', KeyY: 'move', KeyN: 'suppress', KeyB: 'regroup', KeyT: 'roe', KeyU: 'clear' };
-const ORDER_VOICE = { clear: 'move', at: 'suppress', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
+const ORDER_KEYS = { KeyZ: 'follow', KeyX: 'hold', KeyY: 'move', Digit8: 'suppress', KeyB: 'regroup', KeyT: 'roe', KeyU: 'clear' };
+const ORDER_VOICE = { clear: 'move', mortar: 'move', at: 'suppress', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
 // una orden al equipo, venga de una tecla, del menú o del mapa. o: { v: vehículo, who: a quiénes, map: desde el mapa }. Devuelve si ha salido
 function giveOrder(type, wx, wy, o = {}) {
   const sq = game.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))), P = game.player.a, H = game.hud; if (!sq.length || !P.alive) return false;
@@ -331,11 +332,13 @@ function giveOrder(type, wx, wy, o = {}) {
   game.orderCD = game.time + 1.5;
   // la orden del operador por radio (la ROE pasa a la contraria de la actual)
   game.audio?.speak('varan', type === 'roe' ? (sq[0].roe === 'free' ? 'order_roe_hold' : 'order_roe_free') : 'order_' + (ORDER_VOICE[type] || type), P.x, P.y, 0, { headset: true, gain: 0.8 });
-  if (!o.map && ['move', 'suppress', 'clear', 'defend', 'drive'].includes(type)) H.orderMark(wx, wy, type);
+  if (!o.map && ['move', 'suppress', 'clear', 'defend', 'drive', 'mortar'].includes(type)) H.orderMark(wx, wy, type);
   if (game.net && !game.net.isHost) game.net.toHost({ t: 'order', type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P.id, v: o.v, who: o.who }); else issueOrder(game, type, wx, wy, P, o);
   return true;
 }
 game.giveOrder = giveOrder;
+// fuego de mortero sobre un punto: explosivas, humo o iluminación
+game.askFire = (x, y, sh) => { const F = game.fires; if (!game.player.a.alive) return; if (game.net && !game.net.isHost) { game.net.toHost({ t: 'fuego', by: game.player.a.id, x: Math.round(x), y: Math.round(y), sh }); return; } const e = F.request(game.player.a, x, y, sh); if (e) game.hud.toast(e); };
 game.askSupport = (x, y) => { const F = game.front; if (F && F.ops) game.hud.toast(F.ops.support(game.player.a, x, y)); else game.net?.toHost({ t: 'opsup', by: game.player.a.id, x: Math.round(x), y: Math.round(y) }); };
 function step(dt) {
   game.touch?.update();
@@ -392,7 +395,9 @@ function frame(now) {
   if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0];
   // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra
   if (game.terr && !game.night) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); R.compShader.uniforms.uExpo = game.env.expo * game.adE; }
-  R.frame({ time: game.time, lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
+  // visor nocturno: tarda un instante en encenderse; de día solo se ve un resplandor
+  { const w = pa.alive && pa.nvg ? 1 : 0; game.nvK = (game.nvK || 0) + (w - (game.nvK || 0)) * Math.min(1, rt * (w ? 7 : 12)); if (Math.abs(game.nvK - w) < 0.01) game.nvK = w; }
+  R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
   R.adaptive(dtMs);
   game.audio.update(rt, { listener: { x: pa.x, y: pa.y }, indoor: W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
   if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); }

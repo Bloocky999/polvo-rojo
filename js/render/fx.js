@@ -186,6 +186,12 @@ export class FX {
   }
   // salida de una granada de 40 mm o de un cohete (con su chorro trasero)
   launch(kind, ox, oy, ang) {
+    if (kind === 'mort') { // salida del mortero: llamarada corta en la boca, humo que sube y polvo que salta alrededor de la placa
+      const mx = ox + Math.cos(ang) * 0.3, my = oy + Math.sin(ang) * 0.3; this.spawn('fx', this.T.soft, { x: mx, y: my, s0: 0.7, s1: 1.7, a0: 1, a1: 0, life: 0.09, tint: 0xffd08a }); this.light(mx, my, 1.6, 9, [1, 0.74, 0.42], this.g.night ? 4 : 2.4, 0.1, 6);
+      for (let k = 0; k < 9; k++) this.spawn('high', this.T.puff[k % 3], { x: mx, y: my, z: 1.4, vx: Math.cos(ang) * rnd(0.3, 2) + rnd(-0.6, 0.6), vy: Math.sin(ang) * rnd(0.3, 2) + rnd(-0.6, 0.6), s0: 0.3, s1: rnd(1.1, 2.2), a0: 0.42, a1: 0, life: rnd(1.2, 2.6), drag: 0.35, tint: 0xd6d2c8, wind: 1.4, vr: rnd(-1, 1) });
+      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, v = rnd(1.2, 3.4); this.spawn('low', this.T.puff[k % 3], { x: ox, y: oy, z: 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s0: 0.3, s1: rnd(0.8, 1.4), a0: 0.36, a1: 0, life: rnd(0.7, 1.5), drag: 0.06, tint: 0xb8a47e, wind: 0.6, solid: 0.2 }); } this.shake(0.12 * clamp(1 - Math.hypot(ox - this.g.player.a.x, oy - this.g.player.a.y) / 12, 0, 1)); return; }
+    if (kind === 'smk') { // granada de humo que se abre: chispas de fósforo y el primer golpe de humo
+      this.light(ox, oy, 0.8, 10, [1, 0.86, 0.6], 3.5, 0.2, 7); for (let k = 0; k < 34; k++) { const a = rnd(TAU), v = rnd(3, 11); this.spawn(k % 3 ? 'high' : 'fx', k % 3 ? this.T.puff[k % 3] : this.T.spark, k % 3 ? { x: ox, y: oy, z: 0.6, vx: Math.cos(a) * v * 0.7, vy: Math.sin(a) * v * 0.7, s0: 0.5, s1: rnd(2, 3.6), a0: 0.75, a1: 0, life: rnd(2, 4), drag: 0.06, tint: 0xe6e6e0, wind: 0.8, vr: rnd(-1, 1) } : { x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s0: 0.05, life: rnd(0.4, 1), stretch: 0.02, a0: 1, a1: 0, drag: 0.1, tint: 0xfff0c8 }); } return; }
     if (kind === 'gl') { this.dustStep(ox + Math.cos(ang) * 0.8, oy + Math.sin(ang) * 0.8, 0x9a9488); return; }
     const bx = ox - Math.cos(ang) * 1.2, by = oy - Math.sin(ang) * 1.2;
     if (kind === 'at4' || kind === 'at4cs') { // AT4: llamarada y nube enorme por detrás; el CS suelta una niebla de agua salada, sin fuego
@@ -202,7 +208,7 @@ export class FX {
   // el tamaño va con la carga: una 40 mm es menos que una granada de mano, y un HEDP de 84 mm, mucho más. El polvo choca con los
   // muros, así que dentro de una casa sale por puertas, ventanas y huecos
   blast(x, y, z, kind, am) {
-    const fx = this, S = kind === 'rpg' ? { at4hedp: 1.75, at4heat: 1.35, at4cs: 1.4 }[am] || 1.25 : kind === 'gl' ? 0.9 : 1, N = (n) => Math.round(n * (S > 1 ? S * S * 0.85 : 1)), big = S > 1.2;
+    const fx = this, S = kind === 'rpg' ? { at4hedp: 1.75, at4heat: 1.35, at4cs: 1.4 }[am] || 1.25 : kind === 'gl' ? 0.9 : kind === 'mort' ? 1.42 : kind === 'mine' ? 1.95 : 1, N = (n) => Math.round(n * (S > 1 ? S * S * 0.85 : 1)), big = S > 1.2;
     fx.light(x, y, Math.max(0.6, z), 16 * S, [1.0, 0.72, 0.42], 7 * S, 0.16 * S, 9);
     fx.light(x, y, 1.2, 9 * S, [1.0, 0.55, 0.25], 2 * S, 0.6, 8);
     if (big) { fx.spawn('fx', fx.T.soft, { x, y, z: 0.5, s0: 2.5 * S, s1: 5.5 * S, a0: 1, a1: 0, life: 0.11, tint: 0xffe2b0 }); // destello y frente de la onda, que levanta el polvo del suelo
@@ -213,6 +219,7 @@ export class FX {
     for (let k = 0; k < N(20); k++) { const a = rnd(0, 6.28), v = rnd(4, 11) * S; fx.spawn('low', fx.T.puff[k % 3], { x, y, z: 1.25, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.03, s0: 0.6 * S, s1: rnd(2.2, 3.6) * S, a0: 0.75, a1: 0, life: rnd(1.5, 3) * S, tint: dust, wind: 0.6, vr: rnd(-1, 1), solid: 0.35 }); }
     for (let k = 0; k < N(16); k++) fx.spawn('high', fx.T.puff[k % 3], { x: x + rnd(-1, 1) * S, y: y + rnd(-1, 1) * S, z: 1, vx: rnd(-0.8, 0.8) * S, vy: rnd(-0.8, 0.8) * S, drag: 0.6, s0: 1.2 * S, s1: rnd(4.5, 7) * (0.4 + 0.6 * S), a0: 0.7, a1: 0, life: rnd(5, 9) * (0.6 + 0.4 * S), tint: k < N(6) ? 0x2c2a27 : 0x6e675c, wind: 1.5, vr: rnd(-0.4, 0.4) });
     for (let k = 0; k < N(24); k++) { const a = rnd(0, 6.28), v = rnd(2, 9) * S; fx.spawn('low', fx.T.chip, { x, y, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2, 7), grav: 9.8, bounce: 0.2, drag: 0.4, s0: rnd(0.04, 0.1) * Math.sqrt(S), life: rnd(2, 5), a0: 1, a1: 0.9, tint: 0x6a6258, vr: rnd(-12, 12), solid: 0.35 }); }
+    if (kind === 'mine' || kind === 'mort') { const Q = kind === 'mine' ? 34 : 16; for (let k = 0; k < Q; k++) { const a = rnd(TAU), v = rnd(0.5, 4) * S; fx.spawn(k % 2 ? 'high' : 'low', fx.T.puff[k % 3], { x, y, z: 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2, 7), drag: 0.2, s0: 0.6, s1: rnd(1.6, 3.2) * S * 0.7, a0: 0.85, a1: 0, life: rnd(1, 2.6), tint: k % 3 ? 0x7c6646 : 0x4d3f2c, wind: 0.7, vr: rnd(-1, 1) }); } if (kind === 'mine') fx.decal(fx.T.hole, x, y, 3.4, rnd(TAU), 0x5a4730, 0.8); }
     fx.decal(fx.T.scorch, x, y, (kind === 'gl' ? 2.6 : 3.2) * (big ? S : 1), rnd(0, 6.28), 0x000000, 0.85);
   }
   // ---------------------------------------------------------- fuego persistente

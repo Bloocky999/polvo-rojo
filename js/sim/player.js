@@ -21,8 +21,8 @@ export class PlayerCtl {
   // acciones de la operación (mantener O): lo que hay que tocar está en el mundo y se hace quieto y con las manos libres.
   // P: pedir apoyo. Funciona igual en un invitado: la lista llega del anfitrión y es él quien valida
   operate(dt, inp) {
-    const g = this.g, a = this.a, A = g.warView && g.warView.o && g.warView.o.a; this.actN = null; if (!A || !a.alive || a.downed || a.trans || inp.locked) { this.actT = 0; return; } let b = null; for (const q of A) { if (a.veh && (q.id !== 'salir' || a.veh.speed > 1)) continue; const d = Math.hypot(q.x - a.x, q.y - a.y); if (d < q.r && (!b || d < b.d2)) b = Object.assign({}, q, { d2: d }); }
-    this.actN = b; this.actCD = Math.max(0, (this.actCD || 0) - dt); if (b && inp.held('KeyO') && !a.busy && (a.veh || a.speed < 0.7) && !this.actCD) { this.actT = (this.actT || 0) + dt; if (this.actT >= b.d) { this.actT = 0; this.actCD = 1; if (g.front && g.front.ops) g.front.ops.act(b.id, a); else g.net?.toHost({ t: 'opact', id: b.id, by: a.id }); } } else this.actT = 0;
+    const g = this.g, a = this.a, Mn = g.mines ? g.mines.acts(a) : [], A = ((g.warView && g.warView.o && g.warView.o.a) || []).concat(Mn); this.actN = null; if (!A.length || !a.alive || a.downed || a.trans || inp.locked) { this.actT = 0; return; } let b = null; for (const q of A) { if (a.veh && (q.id !== 'salir' || a.veh.speed > 1)) continue; const d = Math.hypot(q.x - a.x, q.y - a.y); if (d < q.r && (!b || d < b.d2)) b = Object.assign({}, q, { d2: d }); }
+    this.actN = b; this.actCD = Math.max(0, (this.actCD || 0) - dt); if (b && inp.held('KeyO') && !a.busy && (a.veh || a.speed < 0.7) && !this.actCD) { this.actT = (this.actT || 0) + dt; if (this.actT >= b.d) { this.actT = 0; this.actCD = 1; if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: b.id, by: a.id }); else if (b.id.startsWith('mina')) g.mines.disarm(b.id, a); else if (g.front && g.front.ops) g.front.ops.act(b.id, a); } } else this.actT = 0; if (b && b.id.startsWith('mina') && this.actT > 0) a.crouch = true;
     if (inp.pressed('KeyP') && g.warView && g.warView.o) { if (g.front && g.front.ops) g.hud?.toast(g.front.ops.support(a)); else g.net?.toHost({ t: 'opsup', by: a.id }); }
   }
   update(dt, inp) {
@@ -33,6 +33,8 @@ export class PlayerCtl {
     // ---- en un vehículo: conducir, disparar el arma montada o, de pasajero, asomar el fusil
     this.operate(dt, inp);
     if (a.act && a.act.type === 'extract') { this.door = this.emp = this.car = this.cas = null; if (inp.pressed(VKEYS.subir) && a.act.t < 0.6) a.act = null; a.updateGun(dt); this.quiet(dt); return; } // sacando a un caído: E lo deja
+    if (inp.pressed('KeyN') && !inp.locked) { if (!a.goggles) g.hud?.toast('No llevas visor nocturno'); else if (a.toggleNvg()) this.nvK = 1; }
+    if (a.mort) { g.fires.control(this, dt, inp); return; }
     if (a.trans || a.veh) { const V = g.vehicles; if (V.control(this, dt, inp)) { this.door = null; this.emp = null; this.car = null; return; } }
     // ---- arma fija montada
     if (a.mount) {
@@ -71,7 +73,7 @@ export class PlayerCtl {
     if (this.treated) { mx = my = 0; a.sprint = false; }
     a.ads = inp.mouseR && !bandaging && gun.reload < 0.95;
     // Alt: caminar despacio (pisadas casi inaudibles)
-    const walk = inp.held('AltLeft') || inp.held('AltRight'); a.walk = walk && ml > 0;
+    const walk = inp.held('AltLeft') || inp.held('AltRight') || !!a.carry; a.walk = walk && !a.carry && ml > 0;
     const wantSprint = (inp.held('ShiftLeft') || inp.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
     if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
     a.sprint = wantSprint && !a.crouch;
@@ -82,7 +84,7 @@ export class PlayerCtl {
     // apoyo: quieto (o casi) con algo a la altura justa bajo la boca del arma (alféizar, sacos, muro bajo, capó…)
     this.restT -= dt; if (this.restT <= 0) { this.restT = 0.1; const r = inp.locked || bandaging ? null : this.findRest(); if (r && !this.rest) g.audio?.foley('gear', a.x, a.y, 0.3); this.rest = r; }
     const bip = !!(w.barrel || gun.id === 'rpk'), restK = this.rest ? (bip ? 0.18 : 0.3) : 1;
-    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (bandaging) sp *= 0.45;
+    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (a.carry) sp *= 0.72; else if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (bandaging) sp *= 0.45;
     sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
     a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
     // resistencia y respiración
@@ -156,7 +158,7 @@ export class PlayerCtl {
     if (car && inp.pressed(VKEYS.puerta) && car.A.door !== undefined && !door) { g.vehicles.askDoor(a, car.v, car.A.door); a.updateGun(dt); return; }
     // arma fija cercana libre: E para montarla (tiene prioridad sobre puertas más lejanas)
     let emp = null; for (const M of g.emplacements || []) { if (M.off || !M.free()) continue; const [sx, sy] = M.seatRest; const d = Math.min(Math.hypot(a.x - sx, a.y - sy), Math.hypot(a.x - M.x, a.y - M.y) - 0.3); if (d < 1.1 && (!emp || d < emp.d)) emp = { M, d }; }
-    this.emp = emp ? emp.M : null;
+    this.emp = emp ? emp.M : null; if (g.fires.handle(this, dt, inp)) { a.updateGun(dt); return; }
     if (emp && inp.pressed('KeyF') && g.time - (this.dismountT ?? -9) > 0.4 && (!door || Math.hypot(door.cx - a.x, door.cy - a.y) > emp.d + 0.2) && gun.reload < 0 && !bandaging) { emp.M.mount(a); this.door = null; a.updateGun(dt); return; }
     if (inp.pressed('KeyF')) this.eHold = 0;
     if (this.eHold >= 0) {

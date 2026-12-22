@@ -20,11 +20,11 @@ import { healthOf } from '../war/return.js';
 import { packInv } from '../sim/items.js';
 import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
-export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract'];
+export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract', 'mortar', 'nvg'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
 const DELAY = 0.075, now = () => performance.now() / 1000;
-const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048 };
+const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096 };
 // quien está a más de esto de un invitado no se ve ni se oye con detalle desde allí (vista: 62 m; cámara: ~70 m; IA: 120 m):
 // su posición va una de cada FAR_N instantáneas en vez de en todas
 const NEAR = 130, FAR_N = 8, REACH = 4;
@@ -34,7 +34,7 @@ const FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dryfire|lastround|bandage
 
 // ---------------------------------------------------------------- formato binario
 function stateOf(a) {
-  const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F.alive : 0) | (a.crouch ? F.crouch : 0) | (a.ads ? F.ads : 0) | (a.sprint ? F.sprint : 0) | (a.downed ? F.downed : 0) | (a.glMode ? F.gl : 0) | (a.flashlight ? F.light : 0) | (a._torchOn ? F.torch : 0) | (a.low ? F.low : 0) | (a.blind ? F.blind : 0) | (a.gun.empty ? F.empty : 0) | (a.act && a.act.supply ? F.supply : 0);
+  const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F.alive : 0) | (a.crouch ? F.crouch : 0) | (a.ads ? F.ads : 0) | (a.sprint ? F.sprint : 0) | (a.downed ? F.downed : 0) | (a.glMode ? F.gl : 0) | (a.flashlight ? F.light : 0) | (a._torchOn ? F.torch : 0) | (a.low ? F.low : 0) | (a.blind ? F.blind : 0) | (a.gun.empty ? F.empty : 0) | (a.act && a.act.supply ? F.supply : 0) | (a.nvg ? F.nvg : 0);
   const A = a.act, ai = A ? Math.max(0, ACTS.indexOf(A.type)) : 0;
   return { id: a.id, x: a.x, y: a.y, aim: a.aim, vx: a.vx, vy: a.vy, f, act: ai, at: A ? clamp(A.t, 0, 1) : 0, ap: A && A.part ? Math.max(0, PARTS.indexOf(A.part)) : 0, lean: a.lean || 0, lt: a.leanT || 0,
     rl: a.gun.reload < 0 ? -1 : a.gun.reload, gc: Math.max(0, WKEYS.indexOf(gun.id)), mt: a.mount ? a.mount.id + 1 : 0, tg: A && A.type === 'aid' && A.target ? A.target.id : 0 };
@@ -177,7 +177,7 @@ export class NetGame {
   applyDiscrete(a, s) {
     const g = this.g, f = s.f;
     a.crouch = !!(f & F.crouch); a.ads = !!(f & F.ads); a.sprint = !!(f & F.sprint); a.downed = !!(f & F.downed); a.glMode = !!(f & F.gl);
-    a.flashlight = !!(f & F.light); a._torchOn = !!(f & F.torch); a.low = !!(f & F.low); a.blind = !!(f & F.blind); a.leanT = s.lt;
+    a.flashlight = !!(f & F.light); a._torchOn = !!(f & F.torch); a.low = !!(f & F.low); a.blind = !!(f & F.blind); a.leanT = s.lt; a.nvg = !!(f & F.nvg);
     const type = ACTS[s.act] || ''; if (!type) { if (!a.act || a.act.type !== 'extract') a.act = null; } else if (type === 'extract') { if (!a.act || a.act.type !== 'extract') a.act = null; } else if (!a.act || a.act.type !== type) a.act = { type, t: s.at, part: PARTS[s.ap], net: true, cyc: 0 }; else { a.act.t = s.at; a.act.part = PARTS[s.ap]; }
     if (a.act) { a.act.target = s.tg ? this.byId.get(s.tg) || null : null; a.act.supply = !!(f & F.supply); } // a quién atiende: esa persona se queda quieta
     const id = WKEYS[s.gc]; if (id && a.guns[a.gi] && a.guns[a.gi].id !== id && !a.mount) { const gun = makeGun(id, 1); a.guns = [gun]; a.gi = 0; }
@@ -234,7 +234,14 @@ export class NetGame {
       case 'blunt': if (!H) { const me = g.player.a; if (me.alive) g.vehicles.hurt(me, m.part, m.dmg, me.veh, actor(m.s), m.c); } return;
       case 'spawn': if (!H) this.spawn(m); return;
       case 'war': if (!H) { g.warView = m.v; g.events.emit('war', m.v); } return;
-      case 'opact': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) g.front.ops.act(m.id, by); } return;
+      case 'opact': { const by = H && actor(m.by); if (!by || by.owner !== from) return; if (String(m.id).startsWith('mina')) g.mines.disarm(m.id, by); else if (g.front && g.front.ops) g.front.ops.act(m.id, by); return; }
+      // morteros, granadas en vuelo, minas y peticiones de fuego
+      case 'mort': if (!H) g.fires.apply(m); return;
+      case 'shell': if (!H) g.fires.fly(Object.assign({}, m.o)); return;
+      case 'mine': if (!H) g.mines.apply(m.m); return;
+      case 'rad': if (!H) { g.audio?.radio(g.player.a.x, g.player.a.y); g.hud?.squadMsg('Mando', m.x); } return;
+      case 'mreq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive && [m.x, m.y].every((v) => v === undefined || Number.isFinite(v))) g.fires.onReq(m, by); return; }
+      case 'fuego': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.fires.request(by, m.x, m.y, m.sh); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'bag': if (H) { const by = actor(m.by); if (by && by.owner === from && m.inv && m.inv.s) by.bag = { inv: m.inv, H: m.H }; } return;
       case 'opsup': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) L.send({ t: 'optoast', x: Number.isFinite(m.x) && Number.isFinite(m.y) ? g.front.ops.support(by, m.x, m.y) : g.front.ops.support(by) }); } return;
       case 'optoast': if (!H) g.hud?.toast(m.x); return;

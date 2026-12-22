@@ -3,8 +3,9 @@
 import { h, add, icon } from './kit.js';
 import { clearRoute } from '../sim/ai.js';
 import { carOK, carFor } from '../sim/game.js';
+import { SHELL, KINDS } from '../sim/fires.js';
 import { metros } from './tacmap.js';
-export const ORDER_NAME = { follow: 'Seguirte', regroup: 'Reagruparse', hold: 'Mantener', move: 'Ir hasta un punto', defend: 'Defender', suppress: 'Suprimir', clear: 'Limpiar', mount: 'A bordo', drive: 'Conducir', convoy: 'Seguirte en vehículo', route: 'Recorrer la ruta' };
+export const ORDER_NAME = { follow: 'Seguirte', regroup: 'Reagruparse', hold: 'Mantener', move: 'Ir hasta un punto', defend: 'Defender', suppress: 'Suprimir', clear: 'Limpiar', mount: 'A bordo', drive: 'Conducir', mortar: 'Servir el mortero', convoy: 'Seguirte en vehículo', route: 'Recorrer la ruta' };
 // tubos que le quedan: en un invitado, lo que se sepa de él por su rol
 const tubos = (a) => (a.remote ? (a.role === 'at' ? 1 : 0) : a.tubes);
 // qué se puede mandar en (x, y). car: vehículo señalado · sq: quienes la reciben
@@ -17,6 +18,7 @@ export function ordersAt(g, x, y, car, sq) {
   if (Math.hypot(x - P.x, y - P.y) < 260) here.push({ t: 'suppress', n: 'Suprimid este punto', i: 'destruir' }); if (W.loadedAt(x, y) && clearRoute(g, x, y, P.x, P.y)) here.push({ t: 'clear', n: 'Limpiad este edificio', i: 'recon' });
   if (ops) here.push({ t: 'support', n: 'Pedir refuerzos aquí', i: 'info' });
   team.push({ t: 'follow', n: 'Seguidme', i: 'route' }); if (g.terr && v && drv && P.veh !== v) team.push({ t: 'convoy', n: 'Seguidme con el vehículo', s: nm, i: 'convoy', v: v.id }); team.push({ t: 'hold', n: up.length ? 'Alto ahí' : 'Mantened la posición', i: 'stop' }); if (up.length) team.push({ t: 'dismount', n: 'Bajad del vehículo', i: 'dep' });
+  { const M = g.fires && g.fires.tubes.filter((q) => !q.dead && !q.side && (!q.user || !q.user.alive)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (M && sq.some((m) => !m.a.downed)) team.push({ t: 'mortar', n: 'Que uno sirva el mortero', s: metros(Math.hypot(M.x - P.x, M.y - P.y)), i: 'mortero', v: M.id }); }
   if (T && T.length > 1) team.push({ t: 'route', n: 'Recorred la ruta trazada', i: 'route', v: up.length && drv ? v.id : undefined }, { t: 'patrol', n: 'Patrullad la ruta trazada', i: 'undo', v: up.length && drv ? v.id : undefined });
   if (ops && ops.e) team.push({ t: g.terr && up.length && drv ? 'drive' : 'move', n: 'Id a la extracción', i: 'camp', at: [ops.e.x, ops.e.y], v: up.length && drv ? v.id : undefined }); const roe = sq[0] && sq[0].roe; team.push({ t: 'roe', n: roe === 'free' ? 'Alto el fuego' : 'Fuego libre', i: 'ops' });
   return { here, team };
@@ -39,7 +41,12 @@ export class OrderMenu {
     const g = this.g, all = this.squad(), sq = all.filter((m) => this.who.has(m.a.id)), P = g.player.a, { here, team } = ordersAt(g, this.at.x, this.at.y, this.car, sq); this.list = [...here, ...team]; this.el.innerHTML = ''; let n = 0; const every = sq.length === all.length;
     const row = (o) => { const k = ++n; return h('button.oI', { type: 'button', role: 'menuitem', data: { o: o.t }, onclick: () => this.give(o) }, h('kbd', k < 10 ? String(k) : ''), icon(o.i), h('span', o.n), o.s ? h('small', o.s) : null); };
     add(this.el, h('div.oW', { role: 'group', 'aria-label': 'Quién la recibe' }, h('button', { type: 'button', className: every ? 'on' : '', onclick: () => { this.who = new Set(all.map((m) => m.a.id)); this.render(); } }, 'Todos'), all.map((m) => h('button', { type: 'button', className: !every && this.who.has(m.a.id) ? 'on' : '', onclick: () => { const id = m.a.id; if (every) this.who = new Set([id]); else { this.who.has(id) ? this.who.delete(id) : this.who.add(id); if (!this.who.size) this.who = new Set(all.map((q) => q.a.id)); } this.render(); this.place(); } }, m.name))),
-      h('div.oH', this.car ? this.car.def.name.replace(' · ', ', ') : 'En este punto', h('small', 'a ' + metros(Math.hypot(this.at.x - P.x, this.at.y - P.y)))), here.map(row), h('div.oH', every ? 'Equipo' : sq.map((m) => m.name).join(' y ')), team.map(row));
+      h('div.oH', this.car ? this.car.def.name.replace(' · ', ', ') : 'En este punto', h('small', 'a ' + metros(Math.hypot(this.at.x - P.x, this.at.y - P.y)))), here.map(row), this.fires(), h('div.oH', every ? 'Equipo' : sq.map((m) => m.name).join(' y ')), team.map(row));
+  }
+  // fuego de mortero: tres botones con lo que queda de cada granada y lo que tardaría en caer
+  fires() {
+    const F = this.g.fires, { x, y } = this.at; if (!F || (!F.base && !F.tubes.length)) return null; const E = KINDS.map((k) => [k, F.eta(x, y, k)]), t = E.map((q) => q[1]).find(Boolean); if (!t) return h('div.oH', 'Mortero', h('small', 'sin alcance o sin granadas'));
+    return h('div', h('div.oH', 'Mortero', h('small', `${t.base ? 'de la base' : 'del equipo'}, ${t.t} s`)), h('div.oF', { role: 'group', 'aria-label': 'Fuego de mortero en este punto' }, E.map(([k, e]) => h('button', { type: 'button', data: { f: k }, disabled: !e, onclick: () => { this.g.askFire(x, y, k); this.hide(); } }, icon(k === 'he' ? 'destruir' : k === 'smk' ? 'humo' : 'bengala'), h('span', SHELL[k].n), h('small', e ? `${e.n} de ${e.left}` : 'no quedan')))));
   }
   give(o) { const g = this.g, [x, y] = o.at || [this.at.x, this.at.y], all = this.squad(), who = this.who.size < all.length ? [...this.who] : undefined; if (o.t === 'support') g.askSupport(x, y); else if (!g.giveOrder(o.t, x, y, { v: o.v, who, map: !!this.map })) return; this.hide(); }
 }

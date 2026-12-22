@@ -32,12 +32,13 @@ export class TouchControls {
         <button class="tb tt" data-key="Tab">Inv.</button>
         <button class="tb tt" data-key="KeyH">Méd.</button>
         <button class="tb tt" data-key="KeyL">Luz</button>
+        <button class="tb tt" data-key="KeyN">Visor</button>
         <button class="tb tt" data-act="zoomOut">−</button><button class="tb tt" data-act="zoomIn">+</button>
         <button class="tb tt" data-key="Escape">❚❚</button>
       </div>
       <div class="tord" id="tOrd" hidden>
         <button class="tb" data-key="KeyZ">Seguidme</button><button class="tb" data-key="KeyX">Mantened</button><button class="tb" data-key="KeyY">Id a la mira</button>
-        <button class="tb" data-key="KeyN">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-act="more">Más órdenes</button><button class="tb" data-key="KeyP">Pedir apoyo</button>
+        <button class="tb" data-key="Digit8">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-act="more">Más órdenes</button><button class="tb" data-key="KeyP">Pedir apoyo</button>
       </div>
       <div id="rotMsg"><b>Gira el móvil</b><span>Se juega en horizontal</span></div>`;
     document.body.appendChild(root);

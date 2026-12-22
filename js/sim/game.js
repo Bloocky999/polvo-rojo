@@ -24,6 +24,8 @@ import { buildLoadout, ROLES, uidSpace } from './items.js';
 import { ActorIndex, near } from './spatial.js';
 import { Loot } from './loot.js';
 import { Vehicles } from './vehicles.js';
+import { Fires } from './fires.js';
+import { Mines } from './mines.js';
 import { War } from '../war/war.js';
 import { Front } from '../war/front.js';
 import { worldLoad, wear } from '../war/return.js';
@@ -76,6 +78,7 @@ function buildTerritory(g, size, gen, cap, rIn) {
 // simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = null }) {
+  new Fires(g); new Mines(g);
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -99,7 +102,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = n
   if (g.net) g.mates = [...g.squad, ...g.humans.filter((h) => h.owner !== me).map((h) => ({ a: h, name: roster[h.owner].name, status: ROLES[roster[h.owner].role]?.name || 'Jugador', order: { type: 'none' }, human: true, roe: 'free' }))];
   g.events.on('hit', (a, shooter) => { if (shooter === g.player.a) g.stats.hits++; });
   g.events.on('death', (a, killer) => (client ? onDeathClient : onDeath)(g, a, killer)); if (!client) g.events.on('impact', (x, y, m, b) => propHit(g, x, y, b));
-  g.index.rebuild(g.actors);
+  g.index.rebuild(g.actors); g.fires.setup();
 }
 
 const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W.navXY(n) : [x, y]; };
@@ -208,7 +211,7 @@ function onDeathClient(g, a, killer) {
 }
 
 // ---------------------------------------------------------------- órdenes al equipo IA (en el anfitrión)
-const ORDER_ACK = { defend: 'Defendemos esa posición.', mount: 'Subimos.', dismount: 'Abajo. Cubrimos alrededor.', drive: 'En marcha.', convoy: 'Vamos detrás de ti.', route: 'Seguimos la ruta.', patrol: 'Empezamos la patrulla.', clear: 'Entramos a limpiarlo.', at: 'Voy a por él con el AT4.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', regroup: '¡Reagrupando contigo!' };
+const ORDER_ACK = { defend: 'Defendemos esa posición.', mount: 'Subimos.', dismount: 'Abajo. Cubrimos alrededor.', drive: 'En marcha.', convoy: 'Vamos detrás de ti.', route: 'Seguimos la ruta.', patrol: 'Empezamos la patrulla.', clear: 'Entramos a limpiarlo.', at: 'Voy a por él con el AT4.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', mortar: 'Voy al mortero.', regroup: '¡Reagrupando contigo!' };
 const ACK_VOICE = { clear: 'move', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
 // ¿puede usarlo el equipo? Entero, sin gente de otros dentro y, si hace falta, sin un jugador al volante
 export function carOK(g, v, drive) { return !!v && !v.dead && !v.over && !v.away && v.fire <= 0.2 && !v.def.test && !v.seats.some((a) => a && a.alive && !a.human && !g.squad.some((m) => m.a === a)) && !(drive && v.driver && v.driver.alive && v.driver.human); }
@@ -218,6 +221,8 @@ export function carFor(g, sq, x, y, drive) { const n = new Map(); for (const m o
 export function issueOrder(g, type, wx, wy, by, o = {}) {
   // destruir un vehículo: solo quien lleve tubos; los demás siguen con lo suyo
   if (type === 'at') { const v = g.vehicles.get(o.v), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), m = L.filter((q) => q.a.tubes > 0).sort((p, q) => (v ? dist(p.a.x, p.a.y, v.x, v.y) - dist(q.a.x, q.a.y, v.x, v.y) : 0))[0], q = m || L[0]; if (q) { if (m && v && !v.dead) { m.atV = v.id; m.atT = g.time + 75; } g.later(0.75, () => q.a.alive && q.callout(m ? (v && !v.dead ? ORDER_ACK.at : 'Ya está destruido.') : 'Nadie lleva un AT4.', m ? 'ack_move' : undefined)); } return; }
+  // servir un mortero: uno solo, el más cercano de los que reciben la orden; los demás siguen con lo suyo
+  if (type === 'mortar') { const M = g.fires.get(o.v), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), m = M && !M.dead && L.sort((p, q) => dist(p.a.x, p.a.y, M.x, M.y) - dist(q.a.x, q.a.y, M.x, M.y))[0]; if (m) { m.command('mortar', M.x, M.y, by, { id: M.id }); g.later(0.75, () => m.a.alive && m.callout(ORDER_ACK.mortar, 'ack_move')); } return; }
   const sq = g.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))); if (!sq.length || !(type === 'roe' || ORDER_ACK[type])) return; const lead = sq.find((m) => !m.a.downed) || sq[0];
   const say = (txt, sit) => { g.later(0.75, () => lead.a.alive && lead.callout(txt, sit)); };
   if (type === 'mount' || type === 'drive' || type === 'convoy' || type === 'route' || type === 'patrol') {
@@ -270,7 +275,7 @@ export function stepWorld(g, dt, inp) {
   for (const ai of g.ai) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.mines.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);

@@ -202,7 +202,10 @@ export class Actor {
     if (A.mid && A.t >= 0.5) { const f = A.mid; A.mid = null; f(); }
     if (A.t >= 1) { if (A.loop) { A.t = 0; return; } this.act = null; A.done && A.done(); }
   }
-  get busy() { return !!this.act && (this.act.type === 'bandage' || this.act.type === 'aid' || this.act.type === 'switch' || this.act.type === 'extract'); }
+  get busy() { return !!this.act && (this.act.type === 'bandage' || this.act.type === 'aid' || this.act.type === 'switch' || this.act.type === 'extract' || this.act.type === 'mortar'); }
+  // visor nocturno: va en el soporte del casco. Bajarlo o subirlo lleva una mano y algo más de medio segundo
+  get goggles() { return this.team === 0 && !this.captive && this.kit.head === 'helmet' && !!this.kit.headset; }
+  toggleNvg(on = !this.nvg) { if (!this.goggles || !this.alive || this.downed || on === !!this.nvg || this.act || this.gun.reload >= 0) return false; this.g.audio?.foley('selector', this.x, this.y, 0.5); this.act = { type: 'nvg', t: 0, dur: 0.75, on, mid: () => { this.nvg = on; this.g.audio?.foley(on ? 'nvg_on' : 'nvg_off', this.x, this.y, 0.9); } }; return true; }
   // vendaje propio o de un compañero tendido; tapona la hemorragia más grave
   startBandage(target = this) {
     if (!this.alive || !target.alive || !target.health.bleeds.length || this.bandages <= 0 || this.busy) return false;

@@ -7,6 +7,7 @@ sabe su bando. No usa azar del navegador ni reloj: con la misma semilla y los mi
 |---|---|
 | `war/war.js` | `War`: el modelo. Instalaciones, unidades, vehículos, recursos, información, órdenes y combates lejanos. Se guarda y se carga entero (`save`, `load`) |
 | `war/front.js` | `Front`: convierte unidades cercanas en personajes y vehículos de verdad y al revés. `Cmd`: la unidad en detalle manda a sus hombres |
+| `war/minefields.js` | dónde mina la milicia las carreteras; `fields()`, los tramos que aún tienen minas |
 | `war/ops.js` | `plan()`: propone operaciones según la situación. `Ops`: la que está en marcha |
 | `ui/tacmap.js`, `ui/planner.js`, `ui/theatre.js` | mapa de situación y planificación |
 | `audio/war.js` | lo que se oye sin verse |
@@ -47,9 +48,21 @@ electrógeno. Cambian de manos si la guarnición cae y el otro bando se queda de
 
 ## Operaciones
 
-Diez tipos y patrulla libre. Un objetivo es algo del mundo (`demo`, `scan`, `grab`, `free`, `take`, `hold`, `convoy`, `supply`, `hvt`,
-`join`, `bring`), y se cumple cuando le pasa algo a eso, lo haga quien lo haga. Las acciones con las manos se hacen manteniendo **O**;
+Dieciséis tipos y patrulla libre; el menú ofrece ocho a la vez, según la situación. Un objetivo es algo del mundo (`demo`, `scan`, `grab`, `free`, `take`, `hold`, `convoy`, `supply`, `hvt`,
+`join`, `bring`, `kill`, `cars`, `sweep`, `tube`), y se cumple cuando le pasa algo a eso, lo haga quien lo haga. Las acciones con las manos se hacen manteniendo **O**;
 **P** pide una unidad de apoyo. El resultado puede ser éxito, parcial o fracaso.
+
+## Minas
+
+Contracarro (TM-62M), en unos pocos tramos cerca de lo que la milicia protege: tres en Recluta, cinco en Veterano y siete en Élite. Viven en
+`war.mines` (`{ id, c, x, y, st }`: 0 enterrada, 1 localizada, 2 fuera), se guardan con la guerra y no vuelven. `sim/mines.js` las hace saltar bajo la
+rueda de un vehículo que se esté simulando; a pie no saltan y a las unidades que solo son una ficha no les afectan. La milicia conoce las suyas.
+
+## Morteros
+
+`sim/fires.js`. El tiro es balístico, siempre por encima de 45° y desde 70 m. Hay uno de 60 mm junto a la salida (se sirve, se recoge y se monta en otro
+sitio), y otro en la base que tira a petición. En campaña, lo que puede tirar la base sale de su munición. La primera granada va más desviada; repetir
+sobre el mismo punto corrige. El humo corta la vista de todos (`World.haze`) y no para balas ni metralla (`losHard`); la bengala ilumina 40 s.
 
 ## Sonido
 

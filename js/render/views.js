@@ -6,6 +6,7 @@ import { GM } from '../world/materials.js';
 import { Rig, droppedGun } from './rig.js';
 import { paintDoor, TPPM } from './paint.js';
 import { VehicleView, poseOf } from './vehicles.js';
+import { FiresView } from './firesView.js';
 const PX = window.PIXI;
 // manos en el volante: giran con la dirección
 const wheelHands = (v, Q) => { const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38; return [-1, 1].map((k) => (Q.at || ((p, q) => v.toWorld(p, q)))(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17)); };
@@ -63,7 +64,8 @@ export class ActorView {
     // recargando un arma montada, las manos dejan las empuñaduras y trabajan sobre ella
     if (hold && a.mount && a.mount.gun.reload >= 0) { const M = a.mount; let X = M.x, Y = M.y, t = M.aim; if (Q) { const [gx, gy] = Q.at(M.o.x, M.o.y); X = gx + Q.ox; Y = gy + Q.oy; t = Q.aim(M); } hold = mountedHands(M, X, Y, t).reverse(); }
     { const i = a.tube, own = i >= 0; if (own || a.kit.tubes) this.rig.tubes(Math.max(0, (own ? a.tubes : a.remote ? 3 : 0) - (own && a.gi === i && a.guns[i].chamber ? 1 : 0))); }
-    this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, mountLean: hold && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: (a.fall && a.fall.part) || (a.lastHit && a.lastHit.part) || 'thorax', spent: gun.id === 'rpg7' && !gun.chamber, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
+    { const M = a.mort, A = a.act && a.act.type === 'mortar' ? a.act : null; this.work = M ? [M.x + Math.cos(M.aim) * (0.94 * Math.cos(M.el) - 0.24), M.y + Math.sin(M.aim) * (0.94 * Math.cos(M.el) - 0.24)] : A ? [A.x ?? a.x + Math.cos(a.aim) * 0.6, A.y ?? a.y + Math.sin(a.aim) * 0.6] : null; this.rig.load(!!a.carry); }
+    this.rig.update({ nvg: a.nvg, work: this.work, act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, mountLean: hold && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: (a.fall && a.fall.part) || (a.lastHit && a.lastHit.part) || 'thorax', spent: gun.id === 'rpg7' && !gun.chamber, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? 24 : 12) : a.alive ? 10 + y * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over && !(a.pull && a.pull.t > 0.36));
     const sd = this.g.sunShadow || [0.5, -0.2]; const sh = this.rig.shadow; const h = a.alive ? a.height : 0.25;
     const bc = a.alive ? null : this.rig.bodyCenter(); sh.position.set((bc ? bc[0] : x) + sd[0] * h * 0.45, (bc ? bc[1] : y) + sd[1] * h * 0.45); if (bc) sh.scale.set(0.012, 0.009); sh.alpha = (a.alive ? 0.5 : 0.25) * a.sunlit + 0.12; sh.visible = !a.veh && this.rig.root.visible && this.rig.root.alpha > 0.05;
@@ -152,7 +154,7 @@ export class Views {
     // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
     game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team === 1 && a.alive) a.rig.root.alpha = 0; });
-    this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
+    this.fires = new FiresView(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
     game.events.on('flinch', (a, ang) => a.rig && a.rig.hit(ang));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
@@ -163,13 +165,14 @@ export class Views {
   addActor(a) { if (a.view) return; a.view = new ActorView(this.g, a); a.rig = a.view.rig; this.actors.push(a.view); }
   addDoors(list) { for (const d of list) this.doors.push(new DoorView(this.g, d)); }
   lamps(out) { for (const c of this.cars) c.lamps(out); }
+  flares() { return this.fires.lamps(); }
   addEmplacement(M) { this.emps.push(new EmplacementView(this.g, M)); }
   render(dt, alpha) {
     const V = this.g.renderer.view0; for (const v of this.actors) if (!v.a.gone && !v.a.asleep) v.render(dt, alpha, V);
     for (const c of this.cars) c.render(dt, alpha);
     for (const v of this.doors) v.render();
     for (const v of this.emps) v.render();
-    this.renderProjectiles();
+    this.renderProjectiles(); this.fires.render(dt);
   }
   // montones de objetos en el suelo
   pile(b) {

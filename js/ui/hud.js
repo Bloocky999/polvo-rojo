@@ -4,6 +4,7 @@ import { clamp, TAU } from '../core/util.js';
 import { ammoIn } from '../sim/weapons.js';
 import { FieldMap } from './fieldmap.js';
 import { VehHud } from './vehhud.js';
+import { MortarPanel } from './mortar.js';
 import { ui, onUi, col as C, icon, esc } from './kit.js';
 import { rock } from '../sim/explosives.js';
 import { ROLES, ITEMS } from '../sim/items.js';
@@ -14,7 +15,7 @@ const $ = (id) => document.getElementById(id), h2 = (gun) => (gun.heat || 0) > 0
 export class HUD {
   constructor(game) {
     this.g = game; this.ov = $('ov'); this.ox = this.ov.getContext('2d'); this.cmp = $('cmp').getContext('2d');
-    this.ids = ['shade', 'obj', 'compass', 'status', 'weapon', 'prompt', 'squad', 'radio', 'orders', 'quick']; this.qIcons = {}; this.msgs = []; this.toastT = 0; this.domT = 0; this.car = new VehHud(game); this.field = new FieldMap(game); this.on = {}; for (const [i, k] of [['icBlood', 'hurt'], ['icStam', 'lung'], ['icPlate', 'plate']]) $(i).innerHTML = icon(k); onUi(() => { this.qKey = null; for (const k in this.qIcons) delete this.qIcons[k]; });
+    this.ids = ['shade', 'obj', 'compass', 'status', 'weapon', 'prompt', 'squad', 'radio', 'orders', 'quick']; this.qIcons = {}; this.msgs = []; this.toastT = 0; this.domT = 0; this.car = new VehHud(game); this.field = new FieldMap(game); this.mort = new MortarPanel(game); this.on = {}; for (const [i, k] of [['icBlood', 'hurt'], ['icStam', 'lung'], ['icPlate', 'plate']]) $(i).innerHTML = icon(k); onUi(() => { this.qKey = null; for (const k in this.qIcons) delete this.qIcons[k]; });
     addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() { const d = Math.min(devicePixelRatio || 1, 2); this.ov.width = innerWidth * d; this.ov.height = innerHeight * d; this.ov.style.width = innerWidth + 'px'; this.ov.style.height = innerHeight + 'px'; this.ox.setTransform(d, 0, 0, d, 0, 0); }
@@ -107,15 +108,16 @@ export class HUD {
         else { const dead = g.actors.some((o) => !o.alive && o !== a && Math.hypot(o.x - a.x, o.y - a.y) < 1.7), pile = g.loot.pileAt(a.x, a.y); if (dead) pr = [['Tab', 'Registrar el cuerpo']]; else if (pile) pr = [['Tab', 'Recoger del suelo']]; }
       }
       if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [['H', 'Curarte'], ['Espacio', 'en el menú: tratar todo']];
+      if (a.mort) pr = []; else if (a.act && a.act.type === 'mortar') pr = [['', a.carry ? 'Montando el mortero' : 'Recogiendo el mortero']]; else if (pc.tube && a.alive && !a.veh) pr = [['F', `Usar el mortero, ${pc.tube.left} granadas`], ['mantén F', 'Recogerlo']]; else if (a.carry && a.alive && !pr.length) pr = [['mantén F', 'Montar el mortero']];
       if (pc.gHold) pr = [['suelta G', 'Lanzar'], ['clic izq.+der.', 'Cancelar']];
       { const near = g.explosives && g.explosives.list.find((o) => o.kind === 'frag' && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', '¡Granada cerca!']]; alert = true; } }
       if (pc.actN && a.alive && !alert) { const q = ['mantén O', pc.actN.l]; pr = a.veh ? [q, ...pr.slice(0, 2)] : [q]; }
       const key = alert + JSON.stringify(pr); if (key !== this.prKey) { this.prKey = key; $('prompt').className = 'hud' + (alert ? ' alert' : ''); $('prompt').innerHTML = pr.map(([k2, t2]) => `<span>${k2 ? `<kbd>${k2}</kbd>` : ''}${t2}</span>`).join(''); }
       // las órdenes del equipo se enseñan al principio y cuando se usan; luego se apartan
-      this.ordT = (this.ordT ?? 14) - 0.08; $('orders').classList.toggle('fade', !ui.orders || this.ordT <= 0 || !!g.mapOpen); this.field.watch();
+      this.ordT = (this.ordT ?? 14) - 0.08; $('orders').classList.toggle('fade', !ui.orders || this.ordT <= 0 || !!g.mapOpen); this.field.watch(); if (a.nvg !== this.nvT) { this.nvT = a.nvg; document.body.classList.toggle('nvg', !!a.nvg); }
       if (g.showFps) { $('fps').hidden = false; $('fps').textContent = (1000 / g.renderer.frameMs).toFixed(0) + ' FPS, ' + Math.round(g.renderer.iw) + '×' + Math.round(g.renderer.ih); } else $('fps').hidden = true;
     }
-    if ((this.carT = (this.carT || 0) - dt) <= 0) { this.carT = 0.07; this.car.update(a); } if (ui.comp) this.drawCompass(a); this.drawOverlay(inp);
+    if ((this.carT = (this.carT || 0) - dt) <= 0) { this.carT = 0.07; this.car.update(a); } if (ui.comp) this.drawCompass(a); this.mort.update(inp); this.drawOverlay(inp);
   }
   // brújula: rumbo, y sobre ella los objetivos, la marca y los marcadores propios
   drawCompass(a) {
@@ -128,12 +130,12 @@ export class HUD {
     const x = this.ox, g = this.g, pc = g.player, a = pc.a, R = g.renderer; x.clearRect(0, 0, innerWidth, innerHeight);
     if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1;
     const [px, py] = R.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
-    const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140);
+    const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140), noAim = !!a.mort; x.globalAlpha = noAim ? 0 : 1;
     x.lineWidth = 1.5; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.arc(mx, my, rad + 1, 0, TAU); x.stroke();
     x.strokeStyle = a.ads ? 'rgba(235,240,232,0.95)' : 'rgba(225,230,222,0.75)'; x.lineWidth = ui.cross; x.beginPath(); x.arc(mx, my, rad, 0, TAU); x.stroke();
     for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2; x.beginPath(); x.moveTo(mx + Math.cos(an) * (rad + 3), my + Math.sin(an) * (rad + 3)); x.lineTo(mx + Math.cos(an) * (rad + 9), my + Math.sin(an) * (rad + 9)); x.stroke(); }
     x.fillStyle = '#f0f3ee'; x.fillRect(mx - 1, my - 1, 2, 2);
-    const gun = a.gun; const prog = gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel' || a.act.type === 'extract') ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
+    x.globalAlpha = 1; const gun = a.gun; const prog = a.act && a.act.type === 'mortar' && a.act.pack ? a.act.t : gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel' || a.act.type === 'extract') ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
     // M203 / RPG: arco (o línea) hasta el punto apuntado, zona de efecto y distancia
     if (gun.w.launcher && a.alive && !g.mapOpen) { const [tx, ty] = R.toScreen(inp.wx, inp.wy), dd = Math.hypot(tx - px, ty - py), dm = Math.hypot(inp.wx - a.x, inp.wy - a.y);
       const K = gun.w.rocket ? rock(gun.ammo) : null, armed = dm >= (K ? K.arm : 14), col = armed ? '214,163,65' : '200,87,75';
@@ -178,7 +180,9 @@ export class HUD {
       if ((m.order.type === 'hold' || m.order.type === 'move') && m.order.x !== undefined) { const [hx, hy] = R.toScreen(m.order.x, m.order.y); x.strokeStyle = 'rgba(147,177,139,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(hx, hy - 5); x.lineTo(hx + 5, hy); x.lineTo(hx, hy + 5); x.lineTo(hx - 5, hy); x.closePath(); x.stroke(); }
       if (m.order.type === 'suppress') { const [qx, qy] = R.toScreen(m.order.x, m.order.y); x.strokeStyle = 'rgba(214,163,65,0.5)'; x.setLineDash([4, 4]); x.beginPath(); x.arc(qx, qy, 26, 0, TAU); x.stroke(); x.setLineDash([]); }
     }
-    this.opsMarks(x, a, R);
+    this.mort.draw(x, R, inp); this.opsMarks(x, a, R);
+    // minas localizadas: triángulo de aviso sobre cada una
+    for (const m of g.mines ? g.mines.known() : []) { if (Math.hypot(m.x - a.x, m.y - a.y) > 90) continue; const [sx, sy] = R.toScreen(m.x, m.y); if (sx < -20 || sy < -20 || sx > innerWidth + 20 || sy > innerHeight + 20) continue; const y = sy - 16; x.fillStyle = 'rgba(12,12,12,.75)'; x.strokeStyle = C('wa'); x.lineWidth = 1.8; x.beginPath(); x.moveTo(sx, y - 11); x.lineTo(sx + 10, y + 6); x.lineTo(sx - 10, y + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = C('wa'); x.fillRect(sx - 1, y - 5, 2, 6); x.fillRect(sx - 1, y + 2.4, 2, 2); }
     // marca del jugador: rombo sobre el hostil (lleno si se le ve, hueco en su última posición conocida)
     if (g.mark) { const M = g.mark, [mx2, my2] = R.toScreen(M.x, M.y), live = M.actor && g.time - M.seen < 0.3, age = g.time - M.seen, al = clamp(1 - age / 30, 0.25, 1), dm = Math.round(Math.hypot(M.x - a.x, M.y - a.y));
       const cx = clamp(mx2, 20, innerWidth - 20), cy = clamp(my2 - (M.actor ? 30 : 0), 20, innerHeight - 20);
@@ -213,20 +217,20 @@ export class HUD {
   opsPanel() {
     const g = this.g, V = g.warView, o = V && V.o; $('obj').classList.toggle('ops', !!o); $('obj').classList.toggle('mini', !this.fresh('obj', this.opKey || String($('objS').textContent), 12)); $('squad').style.top = o ? Math.round($('obj').getBoundingClientRect().bottom + 8) + 'px' : ''; if (!o) return;
     const L = [...o.m, ...o.s.map((q) => Object.assign({ sec: 1 }, q))], all = o.m.length && o.m.every((q) => q.s === 1), key = JSON.stringify([o.n, L.map((q) => [q.t, q.s, q.p, q.eta]), o.e.n]);
-    if (key !== this.opKey) { this.opKey = key; $('objT').textContent = o.n; $('objL').innerHTML = L.map((q) => `<li class="${q.s === 1 ? 'ok' : q.s === 2 ? 'no' : ''}${q.sec ? ' sec' : !q.s ? ' act' : ''}">${q.t}${q.k === 'convoy' && q.eta > 0 && !q.s ? `. Sale en ${Math.floor(q.eta / 60)}:${String(q.eta % 60).padStart(2, '0')}` : ''}${!q.s && q.p > 0 && q.p < 100 ? `<u style="width:${q.p}%"></u>` : ''}</li>`).join('') + (all || !o.m.length ? `<li class="act">${o.m.length ? 'Salir' : 'Salida'}: ${o.e.n}</li>` : ''); }
+    if (key !== this.opKey) { this.opKey = key; $('objT').textContent = o.n; $('objL').innerHTML = L.map((q) => `<li class="${q.s === 1 ? 'ok' : q.s === 2 ? 'no' : ''}${q.sec ? ' sec' : !q.s ? ' act' : ''}">${q.t}${(q.k === 'convoy' || q.k === 'kill') && q.eta > 0 && !q.s ? `. Sale en ${Math.floor(q.eta / 60)}:${String(q.eta % 60).padStart(2, '0')}` : ''}${!q.s && q.p > 0 && q.p < 100 ? `<u style="width:${q.p}%"></u>` : ''}</li>`).join('') + (all || !o.m.length ? `<li class="act">${o.m.length ? 'Salir' : 'Salida'}: ${o.e.n}</li>` : ''); }
     if (this.opN === undefined) this.opN = 0; if (o.mn > this.opN) { const N = Math.min(o.msg.length, o.mn - this.opN); for (const m of o.msg.slice(-N)) { this.squadMsg('Mando', m.t); if (m.k !== 'info') { this.toast(m.t); this.toastT = 3.2; } } this.opN = o.mn; }
   }
   // objetivos en el terreno: esquinas sobre el sitio o flecha en el borde, con nombre corto y distancia
   opsMarks(x, a, R) {
     const V = this.g.warView, o = V && V.o; for (const m of this.g.troops || []) { const b = m.a; if (!b.alive || b.asleep || b.captive || b.gone || b.veh) continue; const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y); if (sx < 0 || sy < 0 || sx > innerWidth || sy > innerHeight) continue; x.strokeStyle = 'rgba(157,187,140,.75)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx - 4, sy - 22); x.lineTo(sx, sy - 18); x.lineTo(sx + 4, sy - 22); x.stroke(); }
     { const T = this.g.tac; if (T && T.rt.length > 1) { let k = this.rk || 1; if (k >= T.rt.length || this.rN !== T.rt.length) k = 1; this.rN = T.rt.length; while (k < T.rt.length - 1 && Math.hypot(T.rt[k][0] - a.x, T.rt[k][1] - a.y) < 14) k++; this.rk = k; } }
-    const W = innerWidth, H = innerHeight, all = o && o.m.length && o.m.every((q) => q.s), N = { demo: 'Demoler', scan: 'Observar', grab: 'Documentos', free: 'Rehén', take: 'Tomar', hold: 'Defender', convoy: 'Convoy', supply: 'Suministros', hvt: 'Objetivo', join: 'Unidad aislada', bring: 'Unidad aislada' };
+    const W = innerWidth, H = innerHeight, all = o && o.m.length && o.m.every((q) => q.s), N = { demo: 'Demoler', scan: 'Observar', grab: 'Documentos', free: 'Rehén', take: 'Tomar', hold: 'Defender', convoy: 'Convoy', supply: 'Suministros', hvt: 'Objetivo', kill: 'Patrulla', cars: 'Vehículos', sweep: 'Minas', tube: 'Mortero', join: 'Unidad aislada', bring: 'Unidad aislada' };
     const put = (X, Y, t, col, small, man) => { const [sx, sy] = R.toScreen(X, Y), d = Math.hypot(X - a.x, Y - a.y), off = sx < 60 || sy < 60 || sx > W - 60 || sy > H - 60, D = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'; x.save(); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.strokeStyle = x.fillStyle = col; x.textAlign = 'center'; x.font = `600 ${small ? 12 : 13}px "Saira Condensed", sans-serif`;
       if (off) { const cx = W / 2, cy = H / 2, an = Math.atan2(sy - cy, sx - cx), k = Math.min((W / 2 - 300) / Math.abs(Math.cos(an) || 1e-6), (H / 2 - 105) / Math.abs(Math.sin(an) || 1e-6)), ex = cx + Math.cos(an) * k, ey = cy + Math.sin(an) * k; x.globalAlpha = small ? 0.8 : 0.95; x.save(); x.translate(ex, ey); x.rotate(an); x.beginPath(); x.moveTo(9, 0); x.lineTo(0, -6); x.moveTo(9, 0); x.lineTo(0, 6); x.lineWidth = 2; x.stroke(); x.restore(); x.fillText(`${t}, ${D}`, ex, ey + (Math.sin(an) > 0.5 ? -14 : 24)); }
       else { const r = man ? 15 : 22; x.globalAlpha = d < 6 ? 0.45 : 0.9; x.lineWidth = 1.8; x.beginPath(); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { x.moveTo(sx + i * r, sy + j * (r - 7)); x.lineTo(sx + i * r, sy + j * r); x.lineTo(sx + i * (r - 7), sy + j * r); } x.stroke(); x.fillText(d < 6 ? t : `${t}, ${D}`, sx, sy - r - 8); } x.restore(); };
     { const T = this.g.tac, p = T && T.rt.length > 1 && T.rt[this.rk]; if (p && Math.hypot(p[0] - a.x, p[1] - a.y) > 14) put(p[0], p[1], this.rk === T.rt.length - 1 ? 'Fin de la ruta' : 'Ruta', C('ac'), 1); }
     if (!o) return;
-    for (const q of o.m) if (!q.s && q.k !== 'vivos') { if (q.k === 'supply' && !o.m[0].s) continue; if (q.k === 'bring' && !o.m[0].s) continue; put(q.x, q.y, N[q.k] || 'Objetivo', C('t1'), 0, q.k === 'hvt' || q.k === 'free'); }
+    for (const q of o.m) if (!q.s && q.k !== 'vivos') { if (q.k === 'supply' && !o.m[0].s && o.m[0] !== q) continue; if (q.k === 'bring' && !o.m[0].s) continue; put(q.x, q.y, q.wk ? 'Dron' : N[q.k] || 'Objetivo', C('t1'), 0, q.k === 'hvt' || q.k === 'free'); }
     for (const q of o.s) if (!q.s && q.k !== 'vivos' && Math.hypot(q.x - a.x, q.y - a.y) < 190) put(q.x, q.y, N[q.k] || 'Secundario', C('t2'), 1);
     if (all || o.ty === 'libre' || o.m.some((q) => (q.k === 'free' || q.k === 'grab' || q.k === 'bring') && !q.at && q.s === 0 && o.a.every((z) => z.id !== q.id)) || Math.hypot(o.e.x - a.x, o.e.y - a.y) < 60) put(o.e.x, o.e.y, 'Extracción', C('ac'), !all);
     if (o.rv && Math.hypot(o.rv.x - a.x, o.rv.y - a.y) > 8) put(o.rv.x, o.rv.y, 'Reunión', C('own'), 1);

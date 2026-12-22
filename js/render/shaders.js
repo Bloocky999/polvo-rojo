@@ -272,6 +272,8 @@ uniform vec3 uSun, uSunC, uSkyC, uBnc; uniform float uCloud, uExpo, uFogDark, uN
 uniform vec4 uEye; // x, y, z, radio de visión
 uniform int uNL; uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform vec4 uLD[16];
 uniform int uQ;
+uniform vec4 uFl[3]; // bengalas: x, y, altura, intensidad
+uniform vec4 uNV;    // visor nocturno: cuánto está bajado, hacia dónde mira (x, y) y ganancia
 
 // luz horneada al nivel de una superficie, sin mezclar celdas de otra altura: el filtrado bilineal y el
 // pequeño desenfoque cruzaban la frontera coche/suelo o copa/suelo y dejaban un contorno claro alrededor
@@ -321,11 +323,20 @@ vec3 dynLights(vec3 P, vec3 n, vec3 alb){
   }
   return acc;
 }
+// bengala en paracaídas: una luz alta que se balancea; las sombras largas se buscan andando hacia ella por encima del terreno
+vec3 flareLight(vec3 P, vec3 n, vec3 alb, float skyV){
+  vec3 acc=vec3(0);
+  for(int i=0;i<3;i++){ vec4 f=uFl[i]; if(f.w<=0.) continue; vec3 d=f.xyz-P; float h=length(d.xy); if(h>150.) continue; vec3 l=normalize(d); float ndl=max(dot(n,l),0.); if(ndl<=0.) continue;
+    float att=pow(1.-h/150.,1.5), sh=1.;
+    if(uQ>0 && h>4.){ vec2 q=d.xy/h; float tz=d.z/h; for(int k=1;k<=11;k++){ float t=float(k)*float(k)*.045+.12; float z=P.z+t*tz; if(z>7.) break; vec2 p=P.xy+q*t; if(!inW(p)) break; Col c=col(cellOf(p)); if(c.hi>c.lo+.01 ? (z<c.lo || (z>c.hi && z<c.top)) : z<c.top-.06){ sh=.12; break; } } }
+    acc+=alb*vec3(1.,.87,.62)*f.w*att*ndl*sh*(.06+.94*skyV); }
+  return acc;
+}
 vec3 shade(vec3 alb, vec3 n, vec3 P, float sunV, float skyV, float cl, float spec){
   float ndl=max(dot(n,uSun),0.); float sv=sunV*(1.-cl);
   vec3 c=alb*(uSunC*ndl*sv + uSkyC*(0.18+0.82*skyV)*(0.55+0.45*n.z) + uBnc*(0.25+0.75*skyV)*0.6 + vec3(0.012,0.012,0.016));
   if(spec>0.){ vec3 hv=normalize(uSun+vec3(0,0,1)); c+=uSunC*pow(max(dot(n,hv),0.),80.)*spec*sv; }
-  c+=dynLights(P,n,alb);
+  c+=dynLights(P,n,alb); if(uFl[0].w>0.) c+=flareLight(P,n,alb,skyV);
   return c;
 }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
@@ -444,6 +455,8 @@ void main(){
   outc+=toLin(fx.rgb)*2.2;
   if(!inside) outc*=mix(1.,0.45,smoothstep(0.,30.,outD));
   outc*=uExpo;
+  // visor nocturno: amplifica la luz que hay, pero solo hacia donde se mira; de reojo se sigue a oscuras
+  if(uNV.x>0.){ vec2 dv=wp-uEye.xy; float dd=length(dv), cs=dot(dv/max(dd,.01),uNV.yz), cone=max(smoothstep(.18,.56,cs),smoothstep(6.,2.,dd)); outc*=mix(1.,mix(1.15,uNV.w,cone),uNV.x); }
   outc=clamp(outc,0.,64.);
   outc=aces(outc);
   O=vec4(pow(outc,vec3(1./2.2)),1.);
@@ -457,7 +470,7 @@ void main(){ vec3 c=texture(uSrc,vUv).rgb; float l=max(c.r,max(c.g,c.b)); O=vec4
 // ---------------------------------------------------------------- post-proceso final
 export const POST_FS = HEAD + `
 in vec2 vUv; out vec4 O;
-uniform sampler2D uLit, uBloom; uniform vec4 uFX; uniform vec4 uFX2; uniform vec2 uRes; uniform float uT, uNight, uGrain;
+uniform sampler2D uLit, uBloom; uniform vec4 uFX; uniform vec4 uFX2; uniform vec2 uRes; uniform float uT, uNight, uGrain, uNV;
 void main(){
   vec2 uv=vUv, dc=uv-.5; float r2=dot(dc,dc);
   float ca=(uFX.x*0.5+uFX.y*0.8+uFX2.x)*0.006;
@@ -469,6 +482,9 @@ void main(){
   vec3 sh= uNight>.5 ? vec3(0.88,0.96,1.14) : vec3(0.95,1.0,1.05); vec3 hl= uNight>.5 ? vec3(1.0,0.99,0.97) : vec3(1.05,1.0,0.93);
   c*=mix(sh,hl,smoothstep(.15,.8,l));
   c=mix(c,smoothstep(0.,1.,c),0.25);
+  // imagen del visor: fósforo verde, halo en las luces, centelleo de los tubos y el borde redondo de las dos lentes
+  if(uNV>0.){ vec3 hb=texture(uBloom,uv).rgb; float m=dot(c,vec3(.36,.5,.14))+dot(hb,vec3(.5)); vec2 q=dc*vec2(uRes.x/uRes.y,1.); float tl=min(length(q-vec2(.3,0.)),length(q+vec2(.3,0.))), n1=fract(sin(dot(floor(uv*uRes*.5)+fract(uT*7.3)*317.,vec2(12.9898,78.233)))*43758.5453), n2=fract(sin(dot(floor(uv*uRes*.5)+fract(uT*3.1)*911.,vec2(39.346,11.135)))*24634.6345);
+    m=clamp(m,0.,1.4); vec3 g=mix(vec3(.02,.075,.03),vec3(.34,1.,.42),pow(m,.92)); g=mix(g,vec3(.86,1.,.88),smoothstep(.78,1.25,m)); g+=vec3(.25,.8,.35)*((n1-.5)*.085+step(.9985,n2)*.4*(1.-m)); g*=1.-.93*smoothstep(.56,.74,tl)-.18*smoothstep(.3,.56,tl); c=mix(c,g,uNV); }
   c*=clamp(1.-r2*(0.62+uFX.x*1.6+uFX.y*0.9),0.,1.);
   c=mix(c,c*vec3(1.35,0.62,0.58),uFX.w*clamp(r2*2.4,0.,1.));
   float g=fract(sin(dot(uv*uRes+fract(uT)*91.7,vec2(12.9898,78.233)))*43758.5453); c+=(g-.5)*uGrain;

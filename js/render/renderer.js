@@ -49,10 +49,10 @@ export class Renderer {
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar,
       uLow: PX.Texture.EMPTY, uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
       uCam: [0, 0, 1, 1], uRes: [1, 1], uT: 0, uSun: [0, 0, 1], uSunC: [1, 1, 1], uSkyC: [0.3, 0.4, 0.6], uBnc: [0.3, 0.25, 0.2], uCloud: 0, uExpo: 1, uFogDark: 0.3, uNight: 0,
-      uEye: [0, 0, 1.55, 60], uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uQ: 2,
+      uEye: [0, 0, 1.55, 60], uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
     }, common));
     this.brightShader = PX.Shader.from(VS, BRIGHT_FS, { uSrc: PX.Texture.EMPTY, uTh: 0.8 });
-    this.postShader = PX.Shader.from(VS, POST_FS, { uLit: PX.Texture.EMPTY, uBloom: PX.Texture.EMPTY, uFX: [0, 0, 0, 0], uFX2: [0, 0, 0, 0], uRes: [1, 1], uT: 0, uNight: 0, uGrain: 0.03 });
+    this.postShader = PX.Shader.from(VS, POST_FS, { uLit: PX.Texture.EMPTY, uBloom: PX.Texture.EMPTY, uFX: [0, 0, 0, 0], uFX2: [0, 0, 0, 0], uRes: [1, 1], uT: 0, uNight: 0, uGrain: 0.03, uNV: 0 });
     this.blur = new PX.BlurFilter(10, 4); this.blur.padding = 0;
     this.cam = { x: 50, y: 40, zoom: 1, shake: 0, kx: 0, ky: 0 };
     this.bldRoofHidden = []; this.frameMs = 16; this.adapt = 1;
@@ -177,7 +177,7 @@ export class Renderer {
       if (L.spot) LD.set([L.spot[0], L.spot[1], L.spot[2] ?? 0.95, L.spot[3] ?? 0.8], i * 4);
       org.set([L.x, L.y, L.z, L.r], (i + 1) * 4);
     });
-    u.uNL = lights.length;
+    u.uNL = lights.length; u.uFl.fill(0); (st.flares || []).slice(0, 3).forEach((q, i) => u.uFl.set(q, i * 4)); u.uNV.set(st.nv || [0, 1, 0, 1]);
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
     u.uLow = this.rtLow; u.uHigh = this.rtHigh; u.uFx = this.rtFx;
@@ -188,7 +188,7 @@ export class Renderer {
     R.render(this.bloomSprite, { renderTexture: this.rtB2, clear: true });
     // post
     const p = this.postShader.uniforms; p.uLit = this.rtLit; p.uBloom = this.rtB2; p.uRes = [this.sw, this.sh]; p.uT = t;
-    p.uFX = st.post.fx; p.uFX2 = st.post.fx2; p.uGrain = st.post.grain ?? 0.028;
+    p.uFX = st.post.fx; p.uFX2 = st.post.fx2; p.uGrain = st.post.grain ?? 0.028; p.uNV = st.nv ? st.nv[0] : 0;
     R.render(this.postStage, { clear: true });
   }
   // conversiones pantalla ↔ mundo (píxeles CSS)

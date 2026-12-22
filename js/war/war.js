@@ -6,6 +6,7 @@
 import { CALLSIGNS, renamedUnit } from '../sim/names.js';
 import * as Camp from './theatre.js';
 import { RNG, clamp } from '../core/util.js';
+import { layMines } from './minefields.js';
 
 export const VER = 1;
 export const KEEP = { recluta: 0.3, veterano: 0.45, elite: 1 };
@@ -34,7 +35,7 @@ export class War {
     this.units = []; this.insts = []; this.vehs = []; this.mail = []; this.orders = []; this.log = []; this.intel = [new Map(), new Map()]; this.hq = [0, 0]; this.acc = 0; this.cmdT = [3, 2]; this.on = {}; this.near = null;
     this.live = new Set(); // unidades que ahora mismo son personajes de verdad
   }
-  static create(T, o) { const w = new War(T, o); w.setup(); return w; }
+  static create(T, o) { const w = new War(T, o); w.setup(); layMines(w); return w; }
   id() { return this.nid++; }
   emit(k, ...a) { (this.on[k] || []).forEach((f) => f(...a)); }
   unit(id) { return this.units.find((u) => u.id === id) || null; } inst(id) { return this.insts.find((i) => i.id === id) || null; } veh(id) { return this.vehs.find((v) => v.id === id) || null; }
@@ -236,6 +237,6 @@ export class War {
   }
   // en campaña, además, el estado de cada zona y por dónde se abastecen las posiciones propias (se recalcula cada pocos segundos)
   situation() { if (!this.camp) return {}; const n = this.insts.reduce((s, i) => s + i.side * 7 + (i.gone ? 3 : 0) + i.dmg, 0); if (!this._sit || Math.abs(this.t - this._sit.t) > 8 || this._sit.n !== n) this._sit = { t: this.t, n, z: Camp.zones(this), ln: Camp.supplyLines(this) }; return { z: this._sit.z, ln: this._sit.ln }; }
-  save() { const { v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp } = this; return JSON.parse(JSON.stringify({ v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp, rng: this.R.s, intel: this.intel.map((m) => [...m.values()]) })); }
-  static load(T, d) { const w = new War(T, d); for (const k of ['v', 't', 'nid', 'units', 'insts', 'vehs', 'mail', 'orders', 'log', 'hq', 'acc', 'cmdT', 'camp']) if (d[k] !== undefined) w[k] = JSON.parse(JSON.stringify(d[k])); for (const u of w.units) if (u.side === 0) u.name = renamedUnit(u.name); w.R.s = d.rng; w.intel = d.intel.map((L) => new Map(L.map((e) => [e.k, e]))); return w; }
+  save() { const { v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp, mines } = this; return JSON.parse(JSON.stringify({ v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp, mines, rng: this.R.s, intel: this.intel.map((m) => [...m.values()]) })); }
+  static load(T, d) { const w = new War(T, d); for (const k of ['v', 't', 'nid', 'units', 'insts', 'vehs', 'mail', 'orders', 'log', 'hq', 'acc', 'cmdT', 'camp', 'mines']) if (d[k] !== undefined) w[k] = JSON.parse(JSON.stringify(d[k])); for (const u of w.units) if (u.side === 0) u.name = renamedUnit(u.name); w.R.s = d.rng; w.intel = d.intel.map((L) => new Map(L.map((e) => [e.k, e]))); if (!w.mines) layMines(w); return w; }
 }

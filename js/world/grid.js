@@ -147,7 +147,9 @@ export class World {
       if (tmx < tmy) { cx += sx; t0 = tmx; tmx += tdx; } else { cy += sy; t0 = tmy; tmy += tdy; }
     }
   }
-  los(ax, ay, az, bx, by, bz) {
+  // vista entre dos puntos: lo que tapan los muros (losHard) y, además, el humo (haze lo pone sim/fires.js)
+  los(ax, ay, az, bx, by, bz) { return (!this.haze || !this.haze(ax, ay, bx, by)) && this.losHard(ax, ay, az, bx, by, bz); }
+  losHard(ax, ay, az, bx, by, bz) {
     const si = this.idx(ax, ay), ei = this.idx(bx, by); let ok = true;
     this.trace(ax, ay, bx, by, (i, t0, t1) => {
       if (i < 0) { ok = false; return true; }
@@ -372,7 +374,7 @@ export class World {
     const len = S[n]; const [lx, ly] = this.sfOrigin; let px = sx, py = sy, steps = 0;
     for (let m = n; m !== -1 && steps < 600; m = this.sPar[m], steps++) {
       const x = (m % nw + V.x0 + 0.5) * 0.25, y = (((m / nw) | 0) + V.y0 + 0.5) * 0.25;
-      if (steps % 3 === 0 && this.los(lx, ly, 1.5, x, y, 1.5)) { px = x; py = y; break; }
+      if (steps % 3 === 0 && this.losHard(lx, ly, 1.5, x, y, 1.5)) { px = x; py = y; break; }
       px = x; py = y;
     }
     return { len, x: px, y: py };

@@ -113,6 +113,18 @@ function drawHead(g, k) {
     g.beginFill(0xffffff, 0.1).drawEllipse(-3, -4, 6, 4).endFill(); g.beginFill(shade(sc, 0.7)).drawEllipse(-2, 9, 6, 3).endFill();
   }
 }
+// visor de dos tubos en el soporte del casco. k: 0 subido, tumbado sobre el casco y con las lentes hacia arriba · 1 bajado, delante de los ojos
+function drawNvg(g, k) {
+  g.clear(); g.beginFill(0x1b1c19).drawRoundedRect(-14.6, -4.4, 5, 8.8, 1.4).endFill().beginFill(0x33352e).drawRect(-13.8, -3.4, 1.6, 6.8).endFill(); g.lineStyle(0.9, 0x151612, 0.9).moveTo(-10, 2.4).quadraticCurveTo(0, 4.8, 9, 1.8).lineStyle(0); // baterías detrás, de contrapeso, y su cable
+  const x = 5.2 + 8.6 * k, L = 5.6 + 5.2 * k; g.beginFill(0x20221e).drawRoundedRect(8.6, -1.9, x - 6, 3.8, 1).endFill(); g.beginFill(0x2b2d28).drawRoundedRect(x + 0.8, -5.2, 2.8, 10.4, 1.2).endFill();
+  for (const s of [-1, 1]) { const y = s * 3.7; g.beginFill(0x0f100e).drawRoundedRect(x - 0.4, y - 3.3, L + 0.8, 6.6, 2.8).endFill(); g.beginFill(0x34372f).drawRoundedRect(x, y - 2.7, L, 5.4, 2.4).endFill(); g.beginFill(0xffffff, 0.1).drawRoundedRect(x + 0.8, y - 2.1, L - 1.8, 1.5, 0.7).endFill();
+    if (k < 0.75) { const a = 1 - k / 0.75; g.beginFill(0x0b0d0c, a).drawCircle(x + 2.9, y, 2.35).endFill().beginFill(0x3c7a63, 0.85 * a).drawCircle(x + 2.9, y, 1.7).endFill().beginFill(0xcfeee0, 0.75 * a).drawCircle(x + 2.2, y - 0.7, 0.6).endFill(); }
+    if (k > 0.4) { const a = (k - 0.4) / 0.6; g.beginFill(0x15171a, a).drawRoundedRect(x + L - 2, y - 3, 2.6, 6, 0.9).endFill().beginFill(0x4b8f76, 0.9 * a).drawRoundedRect(x + L + 0.2, y - 2.1, 0.8, 4.2, 0.4).endFill(); } }
+  if (k > 0.9) g.beginFill(0x7dff9a, 0.35).drawEllipse(x - 0.8, -3.7, 0.9, 2).drawEllipse(x - 0.8, 3.7, 0.9, 2).endFill();
+}
+// granada de 60 mm vista de lado, con la punta hacia a. c: color del cuerpo · b: banda
+export const MORT = { he: [0x4d5638, 0xd9a93a], smk: [0x8fa695, 0xd9c14a], ill: [0xd4d6cf, 0x2a2a28] };
+export function drawShell(g, x, y, a, sh = 'he', s = 1) { const [c, b] = MORT[sh] || MORT.he, q = Math.cos(a), n = Math.sin(a), P = (L) => L.flatMap(([u, v]) => [x + (u * q - v * n) * s, y + (u * n + v * q) * s]); g.beginFill(0x24261f).drawPolygon(P([[-15, -2.7], [-10, -2.7], [-10, 2.7], [-15, 2.7]])).endFill(); g.beginFill(0x3a3c34).drawPolygon(P([[-11, -1.1], [-4, -1.4], [-4, 1.4], [-11, 1.1]])).endFill(); g.beginFill(c).drawPolygon(P([[-5, -1.8], [-1, -3], [6, -3], [10, -1.9], [10, 1.9], [6, 3], [-1, 3], [-5, 1.8]])).endFill(); g.beginFill(0xffffff, 0.14).drawPolygon(P([[-3, -2.2], [6, -2.5], [8, -1.6], [-3, -1.2]])).endFill(); g.beginFill(b).drawPolygon(P([[4.6, -3], [6, -3], [6, 3], [4.6, 3]])).endFill(); g.beginFill(0xb9b6a8).drawPolygon(P([[10, -1.7], [14, -0.5], [14, 0.5], [10, 1.7]])).endFill(); }
 function drawTorso(g, k, gunId) {
   g.clear();
   if (k.medpack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-27, -16, 20, 32, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-26, -14.5, 17, 29, 4).endFill(); g.beginFill(0xd8d4c8, 0.9).drawRect(-22, -14.5, 3, 29).endFill(); g.lineStyle(1.3, shade(k.pack, 0.6)).moveTo(-14, -12).lineTo(-14, 12).lineStyle(0); }
@@ -120,6 +132,8 @@ function drawTorso(g, k, gunId) {
   if (k.pack && !k.medpack && !k.ammopack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-24, -14, 16, 28, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-23, -12.5, 13, 25, 4).endFill(); g.lineStyle(1.3, shade(k.pack, 0.6)).moveTo(-20, -11).lineTo(-20, 11).moveTo(-14, -11).lineTo(-14, 11).lineStyle(0); }
   if (k.tubesN ?? k.tubes) { // tubos AT4 cruzados sobre la mochila, tantos como le queden
     const N = Math.min(3, k.tubesN ?? k.tubes); for (let i = 0; i < N; i++) { const X = -13 - i * 6.4, y = 34 - i * 2; g.beginFill(0x3b4129).drawRoundedRect(X - 3.6, -y, 7.2, y * 2, 1.4).endFill(); g.beginFill(0x666e4a).drawRect(X - 1.8, -y + 1, 2.1, y * 2 - 2).endFill(); g.beginFill(0x191a17).drawRoundedRect(X - 4.4, -y - 1, 8.8, 6, 1.4).endFill(); g.beginFill(0x191a17).drawRoundedRect(X - 4.4, y - 5, 8.8, 6, 1.4).endFill(); g.beginFill([0xd9a93a, 0xc4502e, 0x6fa3c8][i]).drawRect(X - 3.6, -y + 13, 7.2, 3).endFill(); } }
+  if (k.mort) { // mortero a cuestas: tubo cruzado, placa y bípode plegado
+    g.beginFill(0x2b2e28).drawRoundedRect(-33, -17, 12, 34, 4).endFill().beginFill(0x474b40).drawRoundedRect(-31.6, -15, 8, 30, 3).endFill(); g.lineStyle({ width: 9, color: 0x1c1e1b, cap: 'round' }).moveTo(-24, -44).lineTo(-15, 40).lineStyle({ width: 6.6, color: 0x4b5044, cap: 'round' }).moveTo(-24, -44).lineTo(-15, 40).lineStyle({ width: 1.4, color: 0x80867a, cap: 'round', alpha: 0.7 }).moveTo(-25.4, -42).lineTo(-16.6, 38).lineStyle(0); g.beginFill(0x0c0d0c).drawCircle(-24.2, -46, 3.2).endFill(); g.lineStyle(2.4, 0x2a2c28).moveTo(-30, -28).lineTo(-22, 26).lineStyle(0); }
   g.beginFill(shade(k.uni, 0.78)).drawEllipse(0, 0, 14.5, 24).endFill(); g.beginFill(k.uni).drawEllipse(0.5, 0, 13, 22.5).endFill();
   if (k.chestRig) {
     // portacargadores de pecho: tirantes cruzados a la espalda y fila de bolsillos para cargadores de AK
@@ -168,6 +182,8 @@ const STOW = [13, 13, -1.05, 0.5]; // arma recogida: x, y, giro y escorzo
 export class Rig {
   // tubos AT4 que lleva a la espalda ahora mismo
   tubes(n) { if ((this.k.tubesN ?? this.k.tubes ?? 0) === n) return; this.k.tubesN = n; drawTorso(this.torso, this.k, this.gunId); }
+  // mortero a la espalda
+  load(v) { if (!!this.k.mort === v) return; this.k.mort = v; drawTorso(this.torso, this.k, this.gunId); }
   constructor(kit, gunId) {
     this.lowT = 0; this.emberT = 0;
     this.k = kit; this.gunId = gunId;
@@ -178,7 +194,7 @@ export class Rig {
     this.fxG = new PX.Graphics();
     this.upper.addChild(this.torso, this.gun, this.arms, this.head, this.fxG);
     this.root.addChild(this.legs, this.waist, this.upper);
-    drawTorso(this.torso, kit, gunId); drawHead(this.head, kit); this.buildGun(gunId);
+    drawTorso(this.torso, kit, gunId); drawHead(this.head, kit); this.buildGun(gunId); if (kit.head === 'helmet' && kit.headset) { this.nv = new PX.Graphics(); this.nvK = 0; drawNvg(this.nv, 0); this.head.addChild(this.nv); }
     this.legAng = 0; this.ph = 0; this.flinch = 0; this.deadT = -1; this.ads = 0; this.sprint = 0; this.crouch = 0;
   }
   setGun(id) { if (id !== this.gunId) { this.gunId = id; this.buildGun(id); } }
@@ -293,12 +309,20 @@ export class Rig {
         if (t < 0.12) fx.beginFill(0xb8b8b0).drawCircle(G.sup[0] * 0.4, G.sup[1] - 6, 1.6).endFill(); // anilla
       }
       else if (act.type === 'extract') { sling(); const t = act.t, i = clamp((t - 0.12) / 0.2, 0, 1), y = clamp((t - 0.36) * 6, 0, 1), w = Math.sin(t * 60) * 1.5 * y; freeL = lerp2([20, -14], [lerp(46, 34, y), -10 + w], i); freeR = lerp2([20, 14], [lerp(46, 34, y), 10 - w], i); head[0] += 5 * i; this.upper.position.x += Math.cos(a.aim) * (9 * i - 13 * y); this.upper.position.y += Math.sin(a.aim) * (9 * i - 13 * y); }
+      else if (act.type === 'nvg') { // la mano izquierda va al visor, lo gira sobre el soporte y vuelve al arma
+        const x = 14 + 7 * (this.nvK || 0), P = [head[0] + x, head[1] - 8.6], q = t < 0.28 ? ease(t / 0.28) : t > 0.74 ? 1 - ease((t - 0.74) / 0.26) : 1; gr += 0.2 * q; gy += 2 * q; freeL = lerp2([gx + G.sup[0] * 0.8, gy + G.sup[1]], P, q); headRot += -0.06 * q; }
       else if (act.type === 'drag') { sling(); freeL = [38, -9]; freeR = [38, 9]; head[0] += 3; }
     } else if (a.hurt && !a.ads) { // herido: una mano presiona la herida, el arma en la otra
       const W = WOUND[a.hurt] || WOUND.stomach; freeL = [W[0] + 1, W[1] - 2]; gr += 0.35; gy += 3;
       fx.beginFill(0x7a1a14, 0.6).drawCircle(W[0], W[1], 4).endFill();
     }
     this.gun.visible = !a.mountHands || a.stow;
+    if (this.nv) { const A = act && act.type === 'nvg' ? act : null; if (A && this.nvA !== A) this.nvTo = A.on ?? !a.nvg; this.nvA = A; const k = A ? (this.nvTo ? 0 : 1) + (this.nvTo ? 1 : -1) * ease(clamp((A.t - 0.3) / 0.38, 0, 1)) : a.nvg ? 1 : 0; if (Math.abs(k - this.nvK) > 0.004) { this.nvK = k; drawNvg(this.nv, k); } }
+    if (a.work) { // sirviendo el mortero (o recogiéndolo): coge la granada de la caja, la presenta en la boca, la suelta y se aparta
+      const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), dx = (a.work[0] - a.x) * 100 - this.upper.x, dy = (a.work[1] - a.y) * 100 - this.upper.y, M = [dx * c0 - dy * s0, dx * s0 + dy * c0], far = Math.hypot(M[0], M[1]), top = far > 46 ? [M[0] * 46 / far, M[1] * 46 / far] : M, box = [24, 36], A = act && act.type === 'mortar' ? act : null, t = A ? A.t : 0; sling();
+      if (!A) { freeL = [top[0] * 0.86, top[1] * 0.86 - 7]; freeR = [19, 15]; headRot = 0.12; }
+      else if (A.pack) { const w = Math.sin(t * 34) * 3, q = Math.sin(Math.min(1, t * 5) * Math.PI / 2); freeL = lerp2([20, -14], [top[0] * 0.9 + w, top[1] - 9], q); freeR = lerp2([20, 14], [top[0] * 0.8 - w, top[1] + 9], q); head[0] += 5 * q; }
+      else { const out = clamp((t - 0.58) / 0.1, 0, 1) * (1 - clamp((t - 0.88) / 0.12, 0, 1)), up = clamp(t / 0.18, 0, 1), to = ease(clamp((t - 0.24) / 0.2, 0, 1)), P = lerp2(lerp2([19, 15], box, ease(up)), top, to); freeR = out ? lerp2(top, [9, 11], out) : P; freeL = out ? lerp2([top[0], top[1] - 5], [9, -11], out) : lerp2([20, -14], [top[0] - 1, top[1] - 6], to); if (t > 0.16 && t < 0.56) { const an = lerp(0.5, Math.PI, to); drawShell(fx, freeR[0] + 2, freeR[1] - (1 - to) * 4, an, A.sh, 1 - 0.45 * to); } head[0] += 3 - out * 7; headRot = 0.2 * (1 - out) - out * 0.35; this.upper.position.x -= Math.cos(ur) * 9 * out; this.upper.position.y -= Math.sin(ur) * 9 * out; } }
     const mode = a.mountHands ? 1 : 0; if (mode !== this.mode) { this.h0 = this.mode === undefined || !this.hands ? null : this.hands; this.mode = mode; this.handT = 0; } this.handT = Math.min(1, this.handT + dt * 4.5);
     if (a.slump || a.pulled) { this.limp(a, dt); return; } if (this.limpT) this.limp(null);
     if (a.mountHands) { // manos en las empuñaduras del arma montada (mundo → local del tronco, en cm)
@@ -583,6 +607,7 @@ export class Ragdoll {
     if (up < 0 && !this.flipped) { this.flipped = true; } headG.alpha = 1;
   }
 }
+const ease = (t) => t * t * (3 - 2 * t);
 function lerp2(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
 
 // arma suelta (cae al morir) — gráfico independiente en cm

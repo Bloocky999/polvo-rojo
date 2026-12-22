@@ -121,6 +121,11 @@ La guerra (`js/war`) solo existe en el anfitrión. Los invitados reciben lo que 
 | `war` | anf → todos | cada segundo: contactos con su fiabilidad, zonas, unidades propias, objetivos, acciones posibles y lo que se puede oír |
 | `opact` | inv → anf | acción con las manos terminada (carga, documentos, rehén, detener, salir). El anfitrión comprueba que está al lado y vivo |
 | `hueco` | anf → inv | carga antiestructura: hueco en un muro, `b` = [x, y, radio]. Va también en `state` (`huecos`) y cuenta en el resumen |
+| `mort` | anf → inv | morteros (sitio, granadas, quién los sirve), quién lleva uno a cuestas y lo que le queda al de la base |
+| `mreq` | inv → anf | servir (`in`), dejar (`out`), disparar (`fire`), recoger (`pack`) o montar (`set`) un mortero |
+| `shell` | anf → inv | granada de mortero en vuelo: salida, caída, tipo y tiempo. La explosión llega aparte, en `boom` |
+| `fuego` / `rad` | inv → anf / anf → inv | pedir fuego de mortero sobre un punto (`he`, `smk`, `ill`), y lo que dice el mando por radio |
+| `mine` | anf → inv | una mina cambia de estado |
 | `opsup` / `optoast` | inv → anf / vuelta | pedir apoyo (`x`, `y` opcionales: dónde; si faltan, donde está quien lo pide), y la respuesta |
 | `order` | inv → anf | orden al equipo: `type` (follow, regroup, hold, move, defend, suppress, clear, roe, mount, dismount, drive, convoy, route, patrol, at), `x`, `y`, `by`; opcionales `v` (vehículo) y `who` (ids de quienes la reciben). `route` y `patrol` usan la ruta de `tac`. Un tipo desconocido se ignora |
 | `bag` | inv → anf | en campaña, cada 5 s: inventario y salud del invitado. Si se desconecta, se guarda lo último |

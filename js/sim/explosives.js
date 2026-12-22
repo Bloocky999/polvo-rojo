@@ -21,7 +21,10 @@ export const ROCK = {
 // HEDP 502 no hay cifra pública: se le suponen unos 700 g, y además cuerpo de acero que da metralla
 const FRAG84 = Object.assign({}, FRAG_W, { E0: 620, dmg: 58, k: 0.043 });
 export const rock = (am) => ROCK[am] || ROCK.pg7v;
-const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : 1);
+const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : kind === 'mort' ? 1.65 : kind === 'mine' ? 2.6 : 1);
+// granada de mortero de 60 mm (M720): cuerpo de acero que se parte en trozos grandes; mina TM-62M: siete kilos y medio de trotilo y casi nada de metralla
+export const FRAG60 = Object.assign({}, FRAG_W, { E0: 540, dmg: 54, k: 0.044 });
+const REACH = { gl: 5.8, mort: 7, mine: 7.6 }, NFRAG = { gl: 240, mort: 320, mine: 70 };
 
 // 40 mm: fragmentos prefabricados, más y con más pegada que los de una carga hueca
 export const FRAG40 = Object.assign({}, FRAG_W, { E0: 420, dmg: 46, k: 0.047 });
@@ -65,7 +68,7 @@ export class Explosives {
     }
   }
   // zona de rebufo: quién está en el cono de detrás (hasta r metros), y a cuánto queda una pared
-  behind(a, ang, r = 8) { const W = this.g.world, L = []; for (const o of this.g.actors) { if (o === a || !o.alive || (o.veh && o.veh === a.veh)) continue; const d = dist(o.x, o.y, a.x, a.y); if (d > r || Math.abs(((Math.atan2(o.y - a.y, o.x - a.x) - ang - Math.PI + 15.708) % 6.2832) - 3.1416) > 0.6) continue; if (d < 1 || W.los(a.x, a.y, 1.2, o.x, o.y, 1.1)) L.push([o, d]); } return L; }
+  behind(a, ang, r = 8) { const W = this.g.world, L = []; for (const o of this.g.actors) { if (o === a || !o.alive || (o.veh && o.veh === a.veh)) continue; const d = dist(o.x, o.y, a.x, a.y); if (d > r || Math.abs(((Math.atan2(o.y - a.y, o.x - a.x) - ang - Math.PI + 15.708) % 6.2832) - 3.1416) > 0.6) continue; if (d < 1 || W.losHard(a.x, a.y, 1.2, o.x, o.y, 1.1)) L.push([o, d]); } return L; }
   wallBehind(a, ang, r = 4) { const W = this.g.world, c = Math.cos(ang), s = Math.sin(ang); for (let d = 0.5; d < r; d += 0.12) { const i = W.idx(a.x - c * d, a.y - s * d); if (i < 0 || W.solidAt(i, 1.2)) return d; } return 99; }
   // fuego por detrás del tubo: quema y derriba a quien esté ahí, y si hay una pared cerca, vuelve contra el que dispara
   backblast(a, ox, oy, ang) {
@@ -141,32 +144,32 @@ export class Explosives {
   // explosión que llega del anfitrión: se quita el proyectil visual y se reproducen los efectos
   remoteBoom(m, o) { if (o) this.remove(o); this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am); }
   explode(x, y, z, owner, kind, nid, am) {
-    const g = this.g, W = g.world, shut = kind === 'rpg' && W.indoor(x, y), big = power(kind, am), RR = (kind === 'rpg' ? rock(am).R : kind === 'gl' ? 5.8 : 4.2) * (shut ? 1.3 : 1); // dentro de una habitación la onda rebota y se refuerza
+    const g = this.g, W = g.world, shut = kind === 'rpg' && W.indoor(x, y), big = power(kind, am), RR = (kind === 'rpg' ? rock(am).R : REACH[kind] || 4.2) * (shut ? 1.3 : 1); // dentro de una habitación la onda rebota y se refuerza
     if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, am, o: owner ? owner.id : 0 });
     this.blastFx(x, y, z, owner, kind, false, am);
     g.noise(x, y, 320, 'shot', owner);
     // onda expansiva (con línea de visión)
     for (const a of g.actors) {
       if (!a.alive) continue; const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6), far = Math.max(6, RR); if (d > far) continue;
-      if (!W.los(x, y, Math.max(0.3, z + 0.2), a.x, a.y, a.torsoZ)) { if (d < 2.2) a.supp = 1; continue; }
+      if (!W.losHard(x, y, Math.max(0.3, z + 0.2), a.x, a.y, a.torsoZ)) { if (d < 2.2) a.supp = 1; continue; }
       const k = clamp(1 - d / RR, 0, 1) ** 2 * big * (shut && W.indoor(a.x, a.y) ? 1.35 : 1); a.supp = 1;
       if (k > 0) a.blast(k, x, y, owner);
       if (a.isPlayer) { g.fx.shake(0.4 * (1 - d / far)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / far)); }
     }
-    this.g.vehicles.blast(x, y, z, big, owner);
+    this.g.vehicles.blast(x, y, z, big, owner); g.mines?.near(x, y, kind === 'mine' ? 2.6 : 0.5 + big * 0.7); if (kind !== 'mort') g.fires?.hitTubes(x, y, 0.9 + big * 0.6);
     // cristales y puertas
-    const gr = kind === 'rpg' ? Math.round(RR + 2) : 5; for (let yy = -gr; yy <= gr; yy += 0.5) for (let xx = -gr; xx <= gr; xx += 0.5) { if (xx * xx + yy * yy > gr * gr) continue; const ci = W.idx(x + xx, y + yy); if (ci >= 0 && (W.flag[ci] & F_WIN) && (W.flag[ci] & F_GLASS) && W.los(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci); }
+    const gr = kind === 'rpg' || RR > 6 ? Math.round(RR + 2) : 5; for (let yy = -gr; yy <= gr; yy += 0.5) for (let xx = -gr; xx <= gr; xx += 0.5) { if (xx * xx + yy * yy > gr * gr) continue; const ci = W.idx(x + xx, y + yy); if (ci >= 0 && (W.flag[ci] & F_WIN) && (W.flag[ci] & F_GLASS) && W.losHard(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci); }
     for (const d of g.doors.list) if (!d.open && d.kind === 'door' && dist(d.cx, d.cy, x, y) < (kind === 'rpg' ? RR * 0.6 : 3)) g.doors.toggle(d, null, true);
   }
   // sonido, metralla, luz, fuego, humo, cascotes y quemado; en un invitado (vis), sacudida y destello del jugador local
   blastFx(x, y, z, owner, kind, vis, am) {
     const g = this.g, W = g.world, big = power(kind, am);
     g.audio?.explosion(x, y, z, big);
-    const n = kind === 'gl' ? 240 : kind === 'rpg' ? rock(am).n : 160;
-    for (let k = 0; k < n; k++) { const ang = rnd(0, Math.PI * 2), slope = rnd(-0.18, 0.5) + (z > 0.6 ? rnd(-0.4, 0) : 0); g.ballistics.fire(owner, kind === 'gl' ? FRAG40 : kind === 'rpg' && rock(am).steel ? FRAG84 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k); }
+    const n = kind === 'rpg' ? rock(am).n : NFRAG[kind] || 160;
+    for (let k = 0; k < n; k++) { const ang = rnd(0, Math.PI * 2), slope = rnd(-0.18, 0.5) + (z > 0.6 ? rnd(-0.4, 0) : 0); g.ballistics.fire(owner, kind === 'gl' ? FRAG40 : kind === 'mort' ? FRAG60 : kind === 'rpg' && rock(am).steel ? FRAG84 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k); }
     const P = g.player?.a;
     if (P) { const dp = dist(P.x, P.y, x, y); g.fx.shake(clamp(0.5 - dp / (60 * big), 0, 0.5) * Math.min(1.6, big));
-      if (vis && P.alive && dp < 6 && W.los(x, y, Math.max(0.3, z + 0.2), P.x, P.y, P.torsoZ)) { P.supp = 1; g.fx.shake(0.4 * (1 - dp / 6)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - dp / 6)); } }
+      if (vis && P.alive && dp < 6 && W.losHard(x, y, Math.max(0.3, z + 0.2), P.x, P.y, P.torsoZ)) { P.supp = 1; g.fx.shake(0.4 * (1 - dp / 6)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - dp / 6)); } }
     g.fx.blast(x, y, z, kind, am);
   }
 }
