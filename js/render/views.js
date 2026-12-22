@@ -126,7 +126,11 @@ export class Views {
       rpg: tex((x) => { x.fillStyle = '#4a5236'; x.fillRect(0, 9, 26, 6); x.fillStyle = '#3a3f2a'; x.beginPath(); x.moveTo(26, 4); x.lineTo(40, 9); x.lineTo(46, 12); x.lineTo(40, 15); x.lineTo(26, 20); x.fill(); x.fillStyle = '#2a2a2a'; x.fillRect(0, 6, 4, 12); }, 48, 24),
       gl: tex((x) => { x.fillStyle = '#c9a24a'; x.fillRect(0, 6, 20, 12); x.fillStyle = '#4a4e3a'; x.beginPath(); x.ellipse(22, 12, 10, 6, 0, 0, 6.3); x.fill(); }, 34, 24),
     };
-    game.events.on('spawn', (a) => this.addActor(a));
+    game.events.on('spawn', (a) => this.addActor(a)); game.events.on('door', (d) => this.addDoors([d])); game.events.on('emplacement', (M) => this.addEmplacement(M));
+    game.events.on('doorGone', (d) => { const i = this.doors.findIndex((v) => v.d === d); if (i >= 0) { this.doors[i].sp.destroy(); this.doors.splice(i, 1); } });
+    // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
+    game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
+    game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team === 1 && a.alive) a.rig.root.alpha = 0; });
     game.events.on('flinch', (a, ang) => a.rig && a.rig.hit(ang));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
@@ -138,7 +142,7 @@ export class Views {
   addDoors(list) { for (const d of list) this.doors.push(new DoorView(this.g, d)); }
   addEmplacement(M) { this.emps.push(new EmplacementView(this.g, M)); }
   render(dt, alpha) {
-    const V = this.g.renderer.view0; for (const v of this.actors) if (!v.a.gone) v.render(dt, alpha, V);
+    const V = this.g.renderer.view0; for (const v of this.actors) if (!v.a.gone && !v.a.asleep) v.render(dt, alpha, V);
     for (const v of this.doors) v.render();
     for (const v of this.emps) v.render();
     this.renderProjectiles();

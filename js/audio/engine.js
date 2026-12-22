@@ -170,13 +170,14 @@ export class AudioEngine {
     this.muffle.frequency.cancelScheduledValues(t); this.muffle.frequency.setValueAtTime(this.muffle.frequency.value, t); this.muffle.frequency.linearRampToValueAtTime(Math.max(700, 20000 - a * 50000), t + 0.04); this.muffle.frequency.setTargetAtTime(20000, t + 0.2, 0.6 + a * 2.5);
   }
   // ------------------------------------------------ emisores en bucle y ambiente
-  addEmitter(key, x, y, gain) {
+  dropEmitters(k) { for (const e of this.emit) if (e.ck === k) { try { e.s.stop(); } catch (x) {} for (const n of [e.s, e.g, e.f, e.pn, e.sd]) n.disconnect(); } this.emit = this.emit.filter((e) => e.ck !== k); }
+  addEmitter(key, x, y, gain, ck) {
     const C = this.ctx, b = this.buf.get('loop_' + key); if (!b) return;
     const s = C.createBufferSource(); s.buffer = b[0]; s.loop = true; s.playbackRate.value = rnd(0.96, 1.04);
     const g = C.createGain(); g.gain.value = 0; const f = C.createBiquadFilter(); f.type = 'lowpass'; const pn = C.createStereoPanner();
     s.connect(g); g.connect(f); f.connect(pn); pn.connect(this.sfx); const sd = C.createGain(); sd.gain.value = 0; f.connect(sd);
     const e = this.envAt(x, y); sd.connect(this.rev[e.reduce((a, b2) => (b2[1] > a[1] ? b2 : a))[0]]);
-    s.start(C.currentTime + rnd(0, 1)); this.emit.push({ key, x, y, gain, g, f, pn, sd });
+    s.start(C.currentTime + rnd(0, 1)); this.emit.push({ key, x, y, gain, g, f, pn, sd, s, ck });
   }
   update(dt, st) {
     if (!this.ready) return; const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;

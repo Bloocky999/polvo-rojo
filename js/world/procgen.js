@@ -27,8 +27,10 @@ const rotHead = (s) => { const [nx, ny] = NRM[OPP[s]]; return Math.atan2(-ny, -n
 const SECTORS = ['Alfa', 'Charlie', 'Delta', 'Eco', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Kilo', 'Lima', 'Mike', 'Óscar', 'Sierra', 'Tango', 'Víctor', 'Zulú'];
 export const sectorName = (seed) => 'Sector ' + SECTORS[(seed >>> 0) % SECTORS.length];
 
-export function buildProcedural(world, seed) {
-  seed = seed >>> 0;
+// opt.town: población de un territorio grande, sin zona de despliegue; las vías llegan a los cuatro bordes. ay: altura de la
+// avenida (la fija el territorio, para que empalme con la carretera). budget: efectivos a plena fuerza
+export function buildProcedural(world, seed, opt = {}) {
+  seed = seed >>> 0; const TOWN = !!opt.town;
   const W = world, R = new RNG((seed ^ 0x5bd1e995) >>> 0 || 7);
   const out = { props: [], doors: [], lights: [], emitters: [], spawns: [], marks: [], emplacements: [], labels: [], start: null, seed, name: sectorName(seed), zones: [], dbg: { rooms: [] } };
   const KEEP = []; // zonas que ningún objeto puede ocupar: delante y detrás de puertas y ventanas
@@ -309,9 +311,9 @@ export function buildProcedural(world, seed) {
   }
 
   // ================================================================ CALLES
-  const AY = sn(R.range(40, 86));
-  const av0 = AY - 7.5, av1 = AY + 7.5, X_DEP = 176;
-  const xs = []; { const want = R.int(2, 3); for (let t = 0; t < 200 && xs.length < want; t++) { const x = sn(R.range(22, 156)); if (xs.every((o) => Math.abs(o.x - x) >= 38)) xs.push({ x, n: true, s: true }); } xs.sort((a, b) => a.x - b.x); xs.forEach((c, i) => { if (i && R.chance(0.35)) { if (R.chance(0.5)) c.n = false; else c.s = false; } }); }
+  const AY = opt.ay ?? sn(R.range(40, 86));
+  const av0 = AY - 7.5, av1 = AY + 7.5, X_DEP = TOWN ? W.wm : 176;
+  const xs = []; { const want = R.int(2, 3); for (let t = 0; t < 200 && xs.length < want; t++) { const x = sn(R.range(22, TOWN ? Math.max(23, W.wm - 22) : 156)); if (xs.every((o) => Math.abs(o.x - x) >= 38)) xs.push({ x, n: true, s: true }); } xs.sort((a, b) => a.x - b.x); xs.forEach((c, i) => { if (i && R.chance(0.35)) { if (R.chance(0.5)) c.n = false; else c.s = false; } }); }
   // callejón (calle del mercado) o cauce seco en las mitades amplias
   const halfN = { y0: 0, y1: av0 }, halfS = { y0: av1, y1: W.hm };
   for (const H of [halfN, halfS]) { const hh = H.y1 - H.y0; if (hh >= 44) { const wadi = H === halfS ? R.chance(0.4) : R.chance(0.15); const c = sn(H.y0 + hh * R.range(0.4, 0.6)); H.lane = { y: c, w: wadi ? 12 : 6, wadi, market: !wadi && R.chance(0.6) }; } }
@@ -659,10 +661,11 @@ export function buildProcedural(world, seed) {
   for (let k = 0; k < 8; k++) tryP(R.pick(['trash', 'trash', 'tires', 'jersey', 'dumpster']), R.range(3, X_DEP - 3), R.pick([AY - 6.4, AY + 6.4]), R.range(0, 3));
   // barricada en la avenida: corta la vista desde la zona de despliegue
   // (todo sobre el asfalto: no invade aceras ni portales)
-  { const bx = 152; P('bus_wreck', bx, AY + 1.6, 0.33); P('container', bx + 6.4, AY - 2.5, -0.28, { col: 1 }); P('jersey', bx - 6.2, AY - 2.6, 0.5); P('jersey', bx + 10.5, AY + 2.4, -0.4); P('tires', bx + 3.6, AY - 1.6); P('tires', bx + 4.3, AY - 1.0); M('stain', bx, AY + 1.6, 10, 4, 0.33); }
+  if (!TOWN) { const bx = 152; P('bus_wreck', bx, AY + 1.6, 0.33); P('container', bx + 6.4, AY - 2.5, -0.28, { col: 1 }); P('jersey', bx - 6.2, AY - 2.6, 0.5); P('jersey', bx + 10.5, AY + 2.4, -0.4); P('tires', bx + 3.6, AY - 1.6); P('tires', bx + 4.3, AY - 1.0); M('stain', bx, AY + 1.6, 10, 4, 0.33); }
 
   // ================================================================ DESPLIEGUE (extremo este)
-  { const dy = AY - 44;
+  if (TOWN) { out.start = { x: W.wm - 2, y: AY + 0.6, dir: Math.PI }; out.streets = xs.map((c) => ({ x: c.x, n: c.n, s: c.s })); }
+  else { const dy = AY - 44;
     W.ground(X_DEP, 30 + dy, 200, 60 + dy, GM.DIRT, 1); W.ground(X_DEP, av0, 200, av1, GM.PAVER, 0); W.ground(X_DEP, AY - 4.5, 200, AY + 4.5, GM.ASPHALT, 0);
     for (let y = 30.5; y < 37; y += 1.05) P('hesco', 181.5, y + 0.52 + dy, Math.PI / 2); for (let y = 51; y < 58; y += 1.05) P('hesco', 181.5, y + 0.52 + dy, Math.PI / 2);
     for (let x = 182; x < 199; x += 1.05) { P('hesco', x + 0.52, 30.3 + dy, 0); P('hesco', x + 0.52, 58.4 + dy, 0); }
@@ -676,7 +679,7 @@ export function buildProcedural(world, seed) {
 
   // ================================================================ MILICIA
   // presupuesto de efectivos a plena fuerza (Élite); las demás dificultades lo recortan al arrancar
-  const BUDGET = 56; let used = 0;
+  const BUDGET = opt.budget ?? 56; let used = 0;
   cells.sort((a, b) => a.pri - b.pri);
   const want = cells.reduce((s, c) => s + c.n, 0), scale = Math.min(1, BUDGET / Math.max(1, want));
   for (const c of cells) { const n = Math.max(2, Math.round(c.n * scale)); if (used + 2 > BUDGET + 2) break; used += c.fill(Math.min(n, BUDGET + 2 - used)); }
@@ -714,7 +717,7 @@ export function buildProcedural(world, seed) {
   for (const H of [halfN, halfS]) if (H.lane && !H.lane.wadi && used < BUDGET) { const sq = cellName(), a = [R.range(8, 40), H.lane.y + 1.6], b2 = [R.range(90, 140), H.lane.y + 1.6]; S(sq, a[0], a[1], 0, rifle(), 'patrol', [a, b2]); S(sq, a[0] - 0.9, a[1] - 0.5, 0, rifle(), 'patrol', [[a[0] - 0.9, a[1] - 0.5], [b2[0] - 0.9, b2[1] - 0.5]], { follow: 1 }); used += 2; }
   // ningún hostil cerca de la entrada ni viéndola: se descarta (y una célula de uno se queda en uno)
   const st0 = out.start;
-  out.spawns = out.spawns.filter((s) => { const d = Math.hypot(s.x - st0.x, s.y - st0.y); return d >= 55 && !(d < 115 && W.los(s.x, s.y, 1.5, st0.x, st0.y, 1.5)) && (s.mount !== undefined || reach(s.x, s.y, 8)); });
+  out.spawns = out.spawns.filter((s) => { const d = Math.hypot(s.x - st0.x, s.y - st0.y); return (TOWN || (d >= 55 && !(d < 115 && W.los(s.x, s.y, 1.5, st0.x, st0.y, 1.5)))) && (s.mount !== undefined || reach(s.x, s.y, 8)); });
   out.blocks = blocks.map((b) => ({ r: b.r, theme: b.theme })); out.plans = PLANS;
   out.keep = KEEP;
   return out;

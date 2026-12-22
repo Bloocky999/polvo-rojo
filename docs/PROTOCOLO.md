@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v2
+# Protocolo de red · uc-v3
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -8,7 +8,7 @@ Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.
 `PROTO` se comprueba al entrar en la sala (`hello.p`). Si no coincide, el anfitrión responde `reject` y el invitado lee
 «Tenéis versiones distintas del juego». El prefijo del nombre de la sala (`urbancombat-uc-v1-`) **no** cambia con la versión:
 si cambiara, una versión vieja y una nueva no se encontrarían y el mensaje sería «no hay ninguna partida con ese código».
-Hay que subir `PROTO` con cualquier cambio de este documento. uc-v2 y uc-v1 no pueden jugar juntas.
+Hay que subir `PROTO` con cualquier cambio de este documento. Las versiones distintas no pueden jugar juntas.
 
 ## Canales
 
@@ -22,7 +22,7 @@ grandes van en trozos `part` de 12 000 caracteres (`{id, i, n, s}`) y se recompo
 
 ## Instantáneas (binario, big-endian)
 
-Paquete: `[tipo u8 = 2][hora f32][n u16][n × 28 B][m u8][m × (arma fija u8, ángulo i16)]`
+Paquete: `[tipo u8 = 2][hora f32][n u16][n × 29 B][m u8][m × (arma fija u16, ángulo i16)]`
 
 | Byte | Campo | Tipo |
 |---|---|---|
@@ -34,11 +34,12 @@ Paquete: `[tipo u8 = 2][hora f32][n u16][n × 28 B][m u8][m × (arma fija u8, á
 | 18, 19, 20 | gesto, avance, zona | u8 ×3 |
 | 21 | inclinación | i8 |
 | 22 | recarga (255 = no) | u8 |
-| 23, 24 | arma, arma fija | u8 ×2 |
-| 25 | inclinación pedida | i8 |
-| 26 | **a quién atiende** (cura o munición) | u16 |
+| 23 | arma | u8 |
+| 24 | arma fija: su número + 1 (0, ninguna) | u16 |
+| 26 | inclinación pedida | i8 |
+| 27 | **a quién atiende** (cura o munición) | u16 |
 
-- Cada paquete pesa ≤ 1100 bytes (39 personajes) y se entiende solo. Perder uno no estropea la instantánea entera.
+- Cada paquete pesa ≤ 1100 bytes (37 personajes) y se entiende solo. Perder uno no estropea la instantánea entera.
 - Anfitrión → invitados, 20 por segundo. Invitado → anfitrión, 30 por segundo (20 por retransmisión), solo su operador.
 - Reparto: siempre los del propio bando y quien esté a menos de 130 m; el resto, una de cada 8 instantáneas. Un jugador
   caído lo recibe todo, porque observa a otro. Los invitados de un mismo retransmisor comparten envío (la unión).
@@ -69,6 +70,26 @@ cambiar de manos.
 Cada segundo el anfitrión manda `dig`: huellas de puertas y cerraduras, cristales, objetos rotos, bajas y cajas. Si no
 coincide con la del invitado dos veces seguidas, este pide `sync` y recibe `state` con todo ello. Aplicarlo es idempotente
 y no repite sonidos ni efectos. El anfitrión atiende como mucho una petición cada 2 s por invitado.
+
+## Territorio por trozos
+
+El invitado recibe solo la semilla: genera el mismo terreno en su máquina y carga la zona que tiene alrededor. El
+anfitrión carga la de todos. Todo lo que viaja usa números que valen en el mapa entero, esté o no cargado el sitio:
+
+| Cosa | Número |
+|---|---|
+| celda de cristal (`glass`) | `fila × ancho + columna` del mapa completo |
+| puerta, objeto rompible | `(trozo o población) × 1024 + n` |
+| arma fija | `(población, o 200 + trozo) × 8 + n` |
+
+| Mensaje | Sentido | Contenido |
+|---|---|---|
+| `spawn` | anf → todos | un miliciano: `id`, puesto, posición, armas, papel, `z` (dormido). Los invitados no los calculan |
+| `zz` | anf → todos | un miliciano sale del detalle (`z: 1`) o vuelve (`z: 0`, con su posición) |
+| `state` | anf → uno | además de lo de siempre, `actors` (todos los milicianos despertados alguna vez) y solo las puertas tocadas |
+
+Al terminar de cargar, cada invitado recibe un `state`. Un aviso sobre algo que no tiene cargado queda apuntado y se
+aplica al entrar en la zona. Un miliciano fuera del terreno cargado de un invitado no se dibuja ni suena allí.
 
 No hay (todavía) reconexión ni protección contra trampas: el anfitrión se fía del inventario y la salud que declara cada
 jugador sobre sí mismo.

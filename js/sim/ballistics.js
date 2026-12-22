@@ -74,7 +74,7 @@ export class Ballistics {
         if (!b.inSolid) {
           const ex = ax + (bx - ax) * t0, ey = ay + (by - ay) * t0; enterPt = [ex, ey, z];
           // ¿rebote? cara cruzada según el cambio de celda
-          const pcx = lastI % W.gw, pcy = (lastI / W.gw) | 0, ccx = ci % W.gw, ccy = (ci / W.gw) | 0;
+          const pcx = W.cellX(lastI), pcy = W.cellY(lastI), ccx = W.cellX(ci), ccy = W.cellY(ci);
           const nx = ccx !== pcx ? -Math.sign(b.dx) : 0, ny = ccy !== pcy && ccx === pcx ? -Math.sign(b.dy) : 0;
           const cosI = Math.abs(b.dx * nx + b.dy * ny);
           if (P.hard > 0.3 && cosI < 0.26 && S.next() < P.hard * 0.85 && (nx || ny)) { rico = { x: ex - b.dx * 0.02, y: ey - b.dy * 0.02, z, nx, ny, m }; stopT = t0; return true; }

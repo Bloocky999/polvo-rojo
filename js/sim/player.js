@@ -136,7 +136,7 @@ export class PlayerCtl {
     const door = g.doors.nearest(a.x, a.y, 1.5);
     this.door = door;
     // arma fija cercana libre: E para montarla (tiene prioridad sobre puertas más lejanas)
-    let emp = null; for (const M of g.emplacements || []) { if (!M.free()) continue; const [sx, sy] = M.seatRest; const d = Math.min(Math.hypot(a.x - sx, a.y - sy), Math.hypot(a.x - M.x, a.y - M.y) - 0.3); if (d < 1.1 && (!emp || d < emp.d)) emp = { M, d }; }
+    let emp = null; for (const M of g.emplacements || []) { if (M.off || !M.free()) continue; const [sx, sy] = M.seatRest; const d = Math.min(Math.hypot(a.x - sx, a.y - sy), Math.hypot(a.x - M.x, a.y - M.y) - 0.3); if (d < 1.1 && (!emp || d < emp.d)) emp = { M, d }; }
     this.emp = emp ? emp.M : null;
     if (emp && inp.pressed('KeyF') && g.time - (this.dismountT ?? -9) > 0.4 && (!door || Math.hypot(door.cx - a.x, door.cy - a.y) > emp.d + 0.2) && gun.reload < 0 && !bandaging) { emp.M.mount(a); this.door = null; a.updateGun(dt); return; }
     if (inp.pressed('KeyF')) this.eHold = 0;

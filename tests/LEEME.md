@@ -18,6 +18,10 @@ Sale con código 1 si algo falla. Un solo archivo: `node tests/run.mjs ia`.
 | balistica | penetración idéntica a la referencia, letalidad a varias distancias |
 | medicina, botin, ia, sonido, red | cada sistema sin navegador |
 | determinismo | misma semilla y mismas órdenes, mismo resultado; la simulación no toca el dibujo |
+| territorio | trozos: generación, fronteras, balística, visión, sonido y rutas iguales que en una pieza, persistencia, fugas |
+| enlace | cooperativo completo sin navegador: tres jugadores en zonas separadas, con retardo y pérdidas |
+| webterr, coopterr | lo mismo con dibujo y con red de verdad |
+| medir (suelto) | memoria y tiempos con ventanas de 3 × 3 y 5 × 5 |
 | web | arranque, texturas de la GPU, recorte de sprites, hilo del sonido |
 | coop, coop3 | red real entre navegadores |
 

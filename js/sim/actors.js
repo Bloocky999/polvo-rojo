@@ -101,7 +101,7 @@ export function applyTreat(target, med, part) {
 }
 export class Actor {
   constructor(game, o) {
-    this.g = game; this.id = game.nextId = (game.nextId || 0) + 1; // por partida, no por página: los mismos números en todas las máquinas
+    this.g = game; this.id = o.id || (game.nextId = (game.nextId || 0) + 1); // por partida, no por página: los mismos números en todas las máquinas
      this.team = o.team; this.isPlayer = !!o.player;
     this.x = o.x; this.y = o.y; this.px = o.x; this.py = o.y; this.vx = 0; this.vy = 0; this.r = 0.27;
     this.aim = o.dir || 0; this.aimP = this.aim; this.crouch = !!o.crouch; this.sprint = false; this.ads = false; this.alive = true; this.downed = false;
@@ -167,7 +167,7 @@ export class Actor {
     for (let it = 0; it < 2; it++) {
       const x0 = Math.floor((this.x - r) * inv), x1 = Math.floor((this.x + r) * inv), y0 = Math.floor((this.y - r) * inv), y1 = Math.floor((this.y + r) * inv);
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
-        if (cx < 0 || cy < 0 || cx >= W.gw || cy >= W.gh) continue; if (!W.block[cy * W.gw + cx]) continue;
+        const q = W.at(cx, cy); if (q < 0 ? W.inMap(cx, cy) : W.block[q]) {} else continue; // sin cargar: no se pisa
         const bx = clamp(this.x, cx / inv, (cx + 1) / inv), by = clamp(this.y, cy / inv, (cy + 1) / inv);
         let dx = this.x - bx, dy = this.y - by, d = Math.hypot(dx, dy);
         if (d < r) { if (d < 1e-5) { dx = this.x - (cx + 0.5) / inv; dy = this.y - (cy + 0.5) / inv; d = Math.hypot(dx, dy) || 1; } const push = r - d; this.x += (dx / d) * push; this.y += (dy / d) * push; }
@@ -354,7 +354,7 @@ export class Actor {
       g.ballistics.fire(this, wb, bx, by, mz, pa, ps, n); pel.push([+pa.toFixed(5), +ps.toFixed(5), n]); }
     const mf = w.snd === 'dshk' ? 'pkm' : gun.id === 'pkm_t' ? 'pkm' : gun.id;
     g.fx.muzzle(mx, my, this.aim, mf);
-    if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? g.emplacements.indexOf(M) : -1, st: !!w.steel, snd: w.snd || gun.id });
+    if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? M.id : -1, st: !!w.steel, snd: w.snd || gun.id });
     if (M) { M.recoil = 1; if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); if (this.isPlayer) g.fx.shake(0.06); } }
     g.fx.casing(ox, oy, this.aim, w.steel, (x, y, final) => g.audio?.casing(x, y, g.world.groundAt(x, y), final));
     g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer);

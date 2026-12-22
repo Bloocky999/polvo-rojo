@@ -9,17 +9,27 @@ import { clamp } from '../core/util.js';
 const CELL = 4;
 export class Doors {
   constructor(game, list) {
-    this.g = game; this.list = list; this.cells = new Map(); this.maxW = 0; this.moving = new Set(); this.L = [];
-    list.forEach((d, i) => {
-      d.idx = i; d.base = d.o === 'h' ? 0 : Math.PI / 2;
-      d.cells = []; game.world.rect(d.rect[0], d.rect[1], d.rect[2], d.rect[3], (c) => d.cells.push(c));
+    this.g = game; this.list = []; this.byId = new Map(); this.cells = new Map(); this.maxW = 0; this.moving = new Set(); this.L = [];
+    this.log = new Map(); // cómo está cada puerta que se ha tocado alguna vez: [abierta, cerrada con llave, golpes, giro]
+    list.forEach((d, i) => { d.idx = i; this.put(d); });
+  }
+  get(idx) { return this.byId.get(idx); }
+  put(d) {
+      const game = this.g; this.list.push(d); this.byId.set(d.idx, d); d.base = d.o === 'h' ? 0 : Math.PI / 2; d.locked0 = !!d.locked;
       d.cx = (d.rect[0] + d.rect[2]) / 2; d.cy = (d.rect[1] + d.rect[3]) / 2;
       d.speed = d.kind === 'shutter' ? 0.8 : d.kind === 'gate' ? 1.4 : 2.6;
       if (d.startOpen) { d.open = true; d.ang = d.target = 1; this.applyWorld(d, true); }
       d._phys = d.ang > 0.25; if (d._phys) this.setLeaf(d);
-      const k = Math.floor(d.cx / CELL) * 4096 + Math.floor(d.cy / CELL); if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(d); this.maxW = Math.max(this.maxW, d.w);
-    });
+      const k = d.gk = Math.floor(d.cx / CELL) * 4096 + Math.floor(d.cy / CELL); if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(d); this.maxW = Math.max(this.maxW, d.w);
   }
+  // territorio por trozos: una puerta entra con el primer trozo que la toca y sale con el último, y vuelve como se dejó
+  attach(d) {
+    const o = this.byId.get(d.id); if (o) { o.n++; if (o._phys) this.applyWorld(o, true); return; } d.idx = d.id; d.n = 1; const s = this.log.get(d.id); if (s) { d.startOpen = !!s[0]; d.swing = s[3]; } this.put(d); if (s) { d.locked0 = d.locked0; d.locked = !!s[1]; if (s[2] >= 0) d.lockHP = s[2]; d.open = !!s[0]; } this.g.events.emit('door', d);
+  }
+  detach(id) { const d = this.byId.get(id); if (!d || --d.n > 0) return; this.byId.delete(id); this.list.splice(this.list.indexOf(d), 1); this.moving.delete(d); const c = this.cells.get(d.gk); c.splice(c.indexOf(d), 1); if (!c.length) this.cells.delete(d.gk); if (d.leaf) { this.L.splice(this.L.indexOf(d.leaf), 1); d.leaf = null; } this.g.events.emit('doorGone', d); }
+  touch(d) { this.log.set(d.idx, [d.open ? 1 : 0, d.locked ? 1 : 0, d.lockHP ?? -1, d.swing]); }
+  // estado recibido de fuera (puesta al día), esté o no cargada
+  restore(idx, [open, locked, hp, sw]) { const d = this.byId.get(idx); this.log.set(idx, [open, locked, hp, sw]); if (!d) return; if (d.open !== !!open) this.setState(d, !!open, sw, false, null, true); d.locked = !!locked; if (hp >= 0) d.lockHP = hp; else delete d.lockHP; this.touch(d); }
   // hojas abiertas (o entreabiertas) como paneles: cubren de balas y de la vista
   leaves() { return this.L; }
   setLeaf(d) {
@@ -58,7 +68,7 @@ export class Doors {
         if (by && by.startAct && !by.busy) by.startAct('kick', 0.5); g.audio?.foley('kick', d.cx, d.cy, 1); if (me) g.fx.shake(0.1);
         N.toHost({ t: 'kick', i: d.idx, by: by.id, k: 1 }); return;
       } else {
-        d.lockHP = this.lockLeft(d) - 1;
+        d.lockHP = this.lockLeft(d) - 1; this.touch(d);
         if (d.lockHP > 0) { if (by && by.startAct && !by.busy) by.startAct('kick', 0.5); g.audio?.foley('kick', d.cx, d.cy, 1); g.noise(d.cx, d.cy, 28, 'door', by); if (me) { g.fx.shake(0.1); g.hud?.toast('La puerta aguanta'); } N?.send({ t: 'lock', i: d.idx, hp: d.lockHP, by: by ? by.id : 0 }); return; }
         d.locked = false;
       }
@@ -78,7 +88,7 @@ export class Doors {
   // estado aplicado (local o recibido por red): giro, sonido y ruido para la IA. quiet: puesta al día sin efectos
   setState(d, open, sw, kick, by, quiet) {
     if (open) { d.locked = false; delete d.lockHP; }
-    if (d.open === open) return; d.open = open; d.target = open ? 1 : 0; d.kick = !!kick && open; if (sw !== undefined) d.swing = sw; this.moving.add(d);
+    if (d.open === open) return; d.open = open; if (sw !== undefined) d.swing = sw; this.touch(d); d.target = open ? 1 : 0; d.kick = !!kick && open; if (sw !== undefined) d.swing = sw; this.moving.add(d);
     if (quiet) { d.kick = false; d.ang = d.target; return; }
     const A = this.g.audio, k = d.kind === 'shutter' ? 'shutter' : d.kind === 'gate' ? 'gate' : d.mat === SM.DOOR_METAL ? 'mdoor' : 'door';
     A?.foley(kick ? 'kick' : d.open ? k + '_open' : k + '_close', d.cx, d.cy, 1);
@@ -86,7 +96,7 @@ export class Doors {
   }
   applyWorld(d, open) {
     const W = this.g.world;
-    for (const i of d.cells) { if (open) W.flag[i] &= ~F_CLOSED; else W.flag[i] |= F_CLOSED; }
+    W.rect(d.rect[0], d.rect[1], d.rect[2], d.rect[3], (i) => { if (open) W.flag[i] &= ~F_CLOSED; else W.flag[i] |= F_CLOSED; });
     W.changed(d.rect[0], d.rect[1], d.rect[2], d.rect[3]);
   }
   update(dt) { // solo las que se están moviendo

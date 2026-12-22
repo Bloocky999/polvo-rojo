@@ -18,7 +18,16 @@ precision highp float; precision highp int; precision highp sampler2D;
 const COMMON = `
 uniform sampler2D uHgt; uniform vec2 uGS;
 const float HQ = 7.96875;
+uniform vec4 uWin; // terreno que hay en las texturas, en metros
+#ifdef CHUNKED
+// territorio: las texturas son una ventana de 2048 × 2048 celdas que da la vuelta sobre sí misma, y el azar usa los bits
+// exactos de la coordenada (con la fórmula de abajo el dibujo se rompe en franjas a partir de unos cientos de metros)
+#define WR(c) ((c)&ivec2(2047))
+float h21(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(0.)); uint h=q.x*0x9E3779B1u^(q.y*0x85EBCA77u+0x165667B1u); h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; h^=h>>15; return float(h>>8)/16777216.; }
+#else
+#define WR(c) (c)
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+#endif
 vec2 h22(vec2 p){ float n=h21(p); return vec2(n,h21(p+n+17.31)); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),u.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x),u.y); }
@@ -27,10 +36,10 @@ vec3 voro(vec2 p){ vec2 i=floor(p), f=fract(p); float d1=8., d2=8.; vec2 id=vec2
   for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec2 r=g+h22(i+g)-f; float d=dot(r,r);
     if(d<d1){ d2=d1; d1=d; id=i+g; } else if(d<d2) d2=d; }
   return vec3(sqrt(d1), sqrt(d2)-sqrt(d1), h21(id)); }
-ivec2 cellOf(vec2 w){ return clamp(ivec2(floor(w*8.)), ivec2(0), ivec2(uGS)-1); }
-bool inW(vec2 w){ return w.x>=0. && w.y>=0. && w.x<uGS.x*.125 && w.y<uGS.y*.125; }
+ivec2 cellOf(vec2 w){ return clamp(ivec2(floor(w*8.)), ivec2(uWin.xy*8.), ivec2(uWin.zw*8.)-1); }
+bool inW(vec2 w){ return w.x>=uWin.x && w.y>=uWin.y && w.x<uWin.z && w.y<uWin.w; }
 struct Col{ float top, lo, hi; int sm; bool win, glass, door; };
-Col col(ivec2 c){ vec4 h=texelFetch(uHgt,c,0); Col o; o.top=h.r*HQ; o.lo=h.g*HQ; o.hi=h.b*HQ; int a=int(h.a*255.+.5); o.sm=a&31; o.win=(a&32)!=0; o.glass=(a&64)!=0; o.door=(a&128)!=0; return o; }
+Col col(ivec2 c){ vec4 h=texelFetch(uHgt,WR(c),0); Col o; o.top=h.r*HQ; o.lo=h.g*HQ; o.hi=h.b*HQ; int a=int(h.a*255.+.5); o.sm=a&31; o.win=(a&32)!=0; o.glass=(a&64)!=0; o.door=(a&128)!=0; return o; }
 // transmisión de luz de una columna a la altura z
 float colTrans(Col k, float z){
   if(z>=k.top) return 1.;
@@ -282,7 +291,7 @@ vec2 litAt(vec2 wp, float lvl, vec2 fb){
   return w>0. ? acc/w : fb;
 }
 float surfH(ivec2 c){ Col k=col(c); bool fg = k.hi>k.lo && k.lo<0.05; return fg ? 0. : (k.hi>k.lo ? k.lo : k.top); }
-float roofH(ivec2 c, int bid){ vec4 m=texelFetch(uMat,c,0); int b=int(m.b*255.+.5); if(b!=bid) return 0.; return col(c).top; }
+float roofH(ivec2 c, int bid){ vec4 m=texelFetch(uMat,WR(c),0); int b=int(m.b*255.+.5); if(b!=bid) return 0.; return col(c).top; }
 // bisel en los cantos superiores: normal inclinada cerca de los bordes con un vecino más bajo
 vec3 bevel(vec2 p, float h0, float hl, float hr, float hu, float hd){
   vec2 f=fract(p*8.)*0.125; vec3 n=vec3(0,0,1); float bw=0.045;
@@ -323,12 +332,12 @@ void main(){
   vec2 wp=uCam.xy+vUv*uCam.zw; float mpp=uCam.z/uRes.x;
   vec4 low=texture(uLow,vUv), high=texture(uHigh,vUv), fx=texture(uFx,vUv);
   bool inside=inW(wp);
-  ivec2 c=cellOf(wp); Col k=col(c); vec4 mt=texelFetch(uMat,c,0);
+  ivec2 c=cellOf(wp); Col k=col(c); vec4 mt=texelFetch(uMat,WR(c),0);
   int gm=int(mt.r*255.+.5), gv=int(mt.g*255.+.5), bid=int(mt.b*255.+.5); float dust=mt.a;
   // celda ocupada por un objeto con dibujo propio: fuera de su silueta se ve el suelo, no un bloque
   bool propC=gv>=128; if(propC) gv-=128;
   AA=mpp;
-  float outD = inside ? 0. : length(max(max(-wp, wp-uGS*.125),0.));
+  float outD = inside ? 0. : length(max(max(uWin.xy-wp, wp-uWin.zw),0.));
   if(!inside){ gm=0; bid=0; k.top=0.; k.lo=0.; k.hi=0.; k.sm=0; k.win=false; k.door=false; dust=0.; }
   vec4 bl= bid>0 ? texelFetch(uBld,ivec2(bid,0),0) : vec4(0);
   float roofA=bl.r; int rtype=int(bl.g*255.+.5), rtint=int(bl.b*255.+.5);
@@ -388,7 +397,7 @@ void main(){
     vec2 SO=vec2(sunL,skyL);
     if(!propC && inside){ bool f2=false;
       for(int r=1;r<=2;r++){ if(f2) break;
-        for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; vec4 mq=texelFetch(uMat,cc,0); if(int(mq.g*255.+.5)<128) continue; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01;
+        for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; vec4 mq=texelFetch(uMat,WR(cc),0); if(int(mq.g*255.+.5)<128) continue; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01;
           vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SO=litAt(wq, hg ? kk.lo : kk.top, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
     vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); vec3 cs=shade(a,vec3(0.,0.,1.),Pp,SO.x,max(SO.y,0.12),cl,0.); colL=mix(colL,cs,low.a); }
   // ---- niebla de visión (lo que el operador no puede ver queda oscuro y desaturado)
@@ -409,7 +418,7 @@ void main(){
       for(int i=-2;i<=2;i++){ Col q1=col(c+ivec2(i,0)), q2=col(c+ivec2(0,i));
         if(q1.door||q2.door){ bool op = q1.door ? q1.hi>q1.lo+0.1 : q2.hi>q2.lo+0.1; ow = op ? 4 : 2; }
         else if(ow!=2 && ow!=4 && (q1.win||q2.win)){ bool gl = q1.win ? q1.glass : q2.glass; if(!gl) ow=3; else if(ow==0) ow=1; } }
-      if(ow>0){ int ext=0; for(int i=0;i<4;i++){ ivec2 d=ivec2(i==0?5:i==1?-5:0, i==2?5:i==3?-5:0); if(int(texelFetch(uMat,c+d,0).b*255.+.5)!=bid) ext=1; }
+      if(ow>0){ int ext=0; for(int i=0;i<4;i++){ ivec2 d=ivec2(i==0?5:i==1?-5:0, i==2?5:i==3?-5:0); if(int(texelFetch(uMat,WR(c+d),0).b*255.+.5)!=bid) ext=1; }
         if(ext==1){ vec3 mk= ow==1 ? vec3(0.50,0.66,0.74) : ow==2 ? vec3(0.30,0.18,0.09) : ow==3 ? vec3(0.07,0.075,0.085) : vec3(0.03,0.025,0.02);
           // cristal roto: hueco oscuro con esquirlas claras; puerta abierta: hueco negro con el marco de madera
           if(ow==3){ float sh=step(0.72,fbm(wp*30.,2)); mk=mix(mk,vec3(0.62,0.74,0.8),sh*0.8); }

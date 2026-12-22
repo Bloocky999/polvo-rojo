@@ -21,7 +21,7 @@ const rt = (w, h, linear = true) => PX.RenderTexture.create({ width: Math.max(1,
 
 export class Renderer {
   constructor(game, quality = 'alta') {
-    this.g = game; const W = game.world;
+    this.g = game; const W = game.world, big = (this.big = !!W.chunked), gw = big ? 2048 : W.gw, gh = big ? 2048 : W.gh, wm = gw / 8, hm = gh / 8, cfg = (s) => (big ? s.replace('#version 300 es', '#version 300 es\n#define CHUNKED') : s); this.tw = gw; this.th = gh;
     this.app = new PX.Application({ width: innerWidth, height: innerHeight, antialias: false, autoDensity: true, resolution: 1, backgroundColor: 0x000000, powerPreference: 'high-performance', autoStart: false, hello: false });
     this.app.ticker.stop();
     this.R = this.app.renderer; this.view = this.app.view;
@@ -34,16 +34,18 @@ export class Renderer {
     this.highStatic = new PX.Container(); this.highPart = new PX.Container(); this.high.addChild(this.highStatic, this.highPart);
     this.fxPart = new PX.Container(); this.tracers = new PX.Graphics(); this.fx.addChild(this.tracers, this.fxPart);
     // texturas del mundo
-    this.texHgt = dataTex(W.texHgt, W.gw, W.gh); this.texMat = dataTex(W.texMat, W.gw, W.gh);
+    this.texHgt = dataTex(W.texHgt || new Uint8Array(gw * gh * 4), gw, gh); this.texMat = dataTex(W.texMat || new Uint8Array(gw * gh * 4), gw, gh);
     this.bldArr = new Uint8Array(256 * 4); this.texBld = dataTex(this.bldArr, 256, 1);
-    this.bs = (QUALITY[quality] || QUALITY.alta).bs; this.rtLight = rt(W.gw * this.bs, W.gh * this.bs, true);
-    this.decalPPM = Math.min(24, Math.floor(4096 / Math.max(W.wm, W.hm))); this.rtDecal = rt(W.wm * this.decalPPM, W.hm * this.decalPPM, true);
+    this.bs = (QUALITY[quality] || QUALITY.alta).bs; if (big && this.bs > 1 && this.R.gl.getParameter(this.R.gl.MAX_TEXTURE_SIZE) < gw * this.bs) this.bs = 1; this.rtLight = rt(gw * this.bs, gh * this.bs, true);
+    this.decalPPM = Math.min(24, Math.floor(4096 / Math.max(wm, hm))); this.rtDecal = rt(wm * this.decalPPM, hm * this.decalPPM, true); if (big) for (const t of [this.rtLight, this.rtDecal]) t.baseTexture.wrapMode = PX.WRAP_MODES.REPEAT;
     this.polarRows = 17; this.rtPolar = rt(1024, this.polarRows, false);
-    const common = { uHgt: this.texHgt, uGS: [W.gw, W.gh] };
-    this.bakeShader = PX.Shader.from(BAKE_VS, BAKE_FS, Object.assign({ uSun: [0, 0, 1], uQ: 2 }, common));
-    this.polarShader = PX.Shader.from(VS, POLAR_FS, Object.assign({ uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024 }, common));
+    this.win = new Float32Array(big ? [0, 0, 0, 0] : [0, 0, wm, hm]); const common = { uHgt: this.texHgt, uGS: [gw, gh], uWin: this.win };
+    // territorio: qué trozo hay en cada una de las 4 × 4 casillas de la ventana, y las marcas que hay que reponer al volver
+    this.cells = big ? new Array(16).fill(null) : null; this.marks = new Map(); this.stage = null;
+    this.bakeShader = PX.Shader.from(BAKE_VS, cfg(BAKE_FS), Object.assign({ uSun: [0, 0, 1], uQ: 2 }, common));
+    this.polarShader = PX.Shader.from(VS, cfg(POLAR_FS), Object.assign({ uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024 }, common));
     this.polarMesh = quad(1024, this.polarRows, this.polarShader);
-    this.compShader = PX.Shader.from(VS, COMP_FS, Object.assign({
+    this.compShader = PX.Shader.from(VS, cfg(COMP_FS), Object.assign({
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar,
       uLow: PX.Texture.EMPTY, uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
       uCam: [0, 0, 1, 1], uRes: [1, 1], uT: 0, uSun: [0, 0, 1], uSunC: [1, 1, 1], uSkyC: [0.3, 0.4, 0.6], uBnc: [0.3, 0.25, 0.2], uCloud: 0, uExpo: 1, uFogDark: 0.3, uNight: 0,
@@ -78,11 +80,11 @@ export class Renderer {
     this.bakeShader.uniforms.uSun = env.sun;
   }
   bakeRegion(x0, y0, x1, y1) {
-    const W = this.g.world;
-    x0 = clamp(Math.floor(x0 * 8), 0, W.gw); x1 = clamp(Math.ceil(x1 * 8), 0, W.gw); y0 = clamp(Math.floor(y0 * 8), 0, W.gh); y1 = clamp(Math.ceil(y1 * 8), 0, W.gh);
+    const w = this.win; x0 = clamp(Math.floor(x0 * 8), w[0] * 8, w[2] * 8); x1 = clamp(Math.ceil(x1 * 8), w[0] * 8, w[2] * 8); y0 = clamp(Math.floor(y0 * 8), w[1] * 8, w[3] * 8); y1 = clamp(Math.ceil(y1 * 8), w[1] * 8, w[3] * 8);
     if (x1 <= x0 || y1 <= y0) return;
+    if (this.big) { const X = (Math.floor(x0 / 2048) + 1) * 2048, Y = (Math.floor(y0 / 2048) + 1) * 2048; if (x1 > X) { this.bakeRegion(x0 / 8, y0 / 8, X / 8, y1 / 8); this.bakeRegion(X / 8, y0 / 8, x1 / 8, y1 / 8); return; } if (y1 > Y) { this.bakeRegion(x0 / 8, y0 / 8, x1 / 8, Y / 8); this.bakeRegion(x0 / 8, Y / 8, x1 / 8, y1 / 8); return; } }
     const bs = this.bs, m = quad((x1 - x0) * bs, (y1 - y0) * bs, this.bakeShader, [x0 / 8, y0 / 8, x1 / 8, y0 / 8, x1 / 8, y1 / 8, x0 / 8, y1 / 8]);
-    m.position.set(x0 * bs, y0 * bs);
+    m.position.set((this.big ? x0 % 2048 : x0) * bs, (this.big ? y0 % 2048 : y0) * bs);
     this.R.render(m, { renderTexture: this.rtLight, clear: false });
     m.geometry.destroy(); m.destroy();
   }
@@ -93,7 +95,31 @@ export class Renderer {
     for (let s = 0; s < strips; s++) this.bakeRegion(0, (W.hm * s) / strips, W.wm, (W.hm * (s + 1)) / strips);
     this.bakeShader.uniforms.uQ = this.q.bake;
   }
-  stampDecal(obj) { this.R.render(obj, { renderTexture: this.rtDecal, clear: false, transform: new PX.Matrix(this.decalPPM, 0, 0, this.decalPPM, 0, 0) }); }
+  // calcos pintados en el suelo. En el territorio la textura da la vuelta: lo que cae cerca de un borde se pinta también al otro lado
+  stampDecal(obj) {
+    const p = this.decalPPM, draw = (ox, oy) => this.R.render(obj, { renderTexture: this.rtDecal, clear: false, transform: new PX.Matrix(p, 0, 0, p, -ox * p, -oy * p) }); if (!this.big) { draw(0, 0); return; }
+    const b = obj.getLocalBounds(), T = 256; for (let j = Math.floor((b.y + obj.y) / T); j <= Math.floor((b.y + obj.y + b.height) / T); j++) for (let i = Math.floor((b.x + obj.x) / T); i <= Math.floor((b.x + obj.x + b.width) / T); i++) draw(i * T, j * T);
+  }
+  // ---- ventana de texturas del territorio: 4 × 4 trozos alrededor de la cámara; cada uno va siempre a la misma casilla
+  slide(budget) {
+    const W = this.g.world, C = W.C, bx = Math.round(this.cam.x / 64) - 2, by = Math.round(this.cam.y / 64) - 2, x0 = clamp(bx, 0, Math.max(0, C - 4)), y0 = clamp(by, 0, Math.max(0, C - 4)), w = this.win; const moved = w[0] !== x0 * 64 || w[1] !== y0 * 64 || !w[2]; w[0] = x0 * 64; w[1] = y0 * 64; w[2] = Math.min(W.wm, x0 * 64 + 256); w[3] = Math.min(W.hm, y0 * 64 + 256); if (!moved && !this.pend) return;
+    this.pend = false; const L = []; for (let Y = y0; Y < Math.min(C, y0 + 4); Y++) for (let X = x0; X < Math.min(C, x0 + 4); X++) { const k = Y * C + X, s = (Y & 3) * 4 + (X & 3), c = this.cells[s]; if (c && c.key === k && c.full) continue; if (!W.slots.has(k)) { this.pend = true; if (!c || c.key !== k) { this.cells[s] = { key: k, full: false }; this.blank(X, Y); } continue; } L.push([Math.hypot(X * 64 + 32 - this.cam.x, Y * 64 + 32 - this.cam.y), X, Y, k, s]); }
+    L.sort((a, b) => a[0] - b[0]); for (const [, X, Y, k, s] of L) { if (budget-- <= 0) { this.pend = true; break; } this.cells[s] = { key: k, full: true }; this.chunkUp(X, Y); this.floor(X, Y, k); this.nUp = (this.nUp || 0) + 1;
+      // luz del trozo y de la franja de los vecinos a la que puede dar sombra
+      for (let q = 0; q < 4; q++) W.bakeDirty.push([X * 64, Y * 64 + q * 16, X * 64 + 64, Y * 64 + q * 16 + 16]); W.bakeDirty.push([X * 64 - 14, Y * 64 - 14, X * 64 + 78, Y * 64], [X * 64 - 14, Y * 64 + 64, X * 64 + 78, Y * 64 + 78], [X * 64 - 14, Y * 64, X * 64, Y * 64 + 64], [X * 64 + 64, Y * 64, X * 64 + 78, Y * 64 + 64]); }
+  }
+  drop(key) { if (!this.cells) return; for (const c of this.cells) if (c && c.key === key) { c.full = false; this.pend = true; } } // se recargará desde el mundo cuando vuelva
+  sub(bt, x, y, w, h, data) { const R = this.R, gl = R.gl; R.texture.bind(bt, 0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data); }
+  buf(n) { if (!this.stage || this.stage[0].length < n) this.stage = [new Uint8Array(n), new Uint8Array(n)]; return this.stage; }
+  chunkUp(X, Y) { const W = this.g.world, [H, M] = this.buf(512 * 512 * 4), i0 = W.at(X * 512, Y * 512); W.texels(i0, 512 * 512, H, M); this.sub(this.texHgt.baseTexture, (X & 3) * 512, (Y & 3) * 512, 512, 512, H); this.sub(this.texMat.baseTexture, (X & 3) * 512, (Y & 3) * 512, 512, 512, M); }
+  blank(X, Y) { const [H] = this.buf(512 * 512 * 4); H.fill(0, 0, 512 * 512 * 4); for (const t of [this.texHgt, this.texMat]) this.sub(t.baseTexture, (X & 3) * 512, (Y & 3) * 512, 512, 512, H); }
+  // cambio local (puerta, cristal, objeto roto)
+  patch(r) { const W = this.g.world, x0 = Math.floor(r[0] * 8) - 1, y0 = Math.floor(r[1] * 8) - 1, x1 = Math.ceil(r[2] * 8) + 1, y1 = Math.ceil(r[3] * 8) + 1; for (let Y = y0 >> 9; Y <= (y1 - 1) >> 9; Y++) for (let X = x0 >> 9; X <= (x1 - 1) >> 9; X++) { const c = this.cells[(Y & 3) * 4 + (X & 3)]; if (!c || !c.full || c.key !== Y * W.C + X) continue; const a = Math.max(x0, X * 512), b = Math.min(x1, X * 512 + 512), d = Math.max(y0, Y * 512), e = Math.min(y1, Y * 512 + 512), w = b - a, h = e - d, [H, M] = this.buf(w * h * 4); if (W.at(a, d) < 0) continue; for (let y = 0; y < h; y++) { const i = W.at(a, d + y); for (let x = 0; x < w; x++) W.texel(i + x, H, M, (y * w + x) * 4); } this.sub(this.texHgt.baseTexture, a & 2047, d & 2047, w, h, H); this.sub(this.texMat.baseTexture, a & 2047, d & 2047, w, h, M); } }
+  // suelo de un trozo recién puesto: se borra lo que hubiera en su casilla y se vuelven a pintar sus marcas
+  floor(X, Y, key) { const g = (this._er = this._er || new PX.Graphics()); g.clear(); g.beginFill(0xffffff, 1); g.drawRect(0, 0, 64, 64); g.endFill(); g.blendMode = PX.BLEND_MODES.ERASE; const p = this.decalPPM; this.R.render(g, { renderTexture: this.rtDecal, clear: false, transform: new PX.Matrix(p, 0, 0, p, (X & 3) * 64 * p, (Y & 3) * 64 * p) }); const L = this.marks.get(key); if (!L) return; L.base && L.base(); if (L.dec.length) this.g.fx.paint(L.dec); }
+  setBase(key, f) { const L = this.marks.get(key); if (L) L.base = f; else this.marks.set(key, { base: f, dec: [] }); }
+  // manchas, agujeros y sangre: se guardan las últimas 300 de cada trozo para reponerlas al volver
+  remember(d) { if (!this.big) return; const k = this.g.world.keyAt(d.x, d.y); let L = this.marks.get(k); if (!L) this.marks.set(k, (L = { base: null, dec: [] })); L.dec.push(d); if (L.dec.length > 300) L.dec.shift(); }
   // ------------------------------------------------ fotograma
   // sube solo los rectángulos cambiados (una puerta son ~3 KB, no los 13 MB de las dos texturas). Si la textura aún no
   // está en la GPU, o el navegador solo tiene WebGL 1, se sube entera
@@ -106,18 +132,18 @@ export class Renderer {
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
   }
   // sprites fijos (objetos, copas, sombras): solo se dibujan los que tocan la pantalla. r: alcance del dibujo desde su centro
-  addStatic(s, x, y, r) { (this.statics || (this.statics = [])).push({ s, x, y, r }); }
+  addStatic(s, x, y, r, key) { (this.statics || (this.statics = [])).push({ s, x, y, r, key }); }
   cull(x0, y0, x1, y1) {
     const c = this._cull; if (c && Math.abs(c[0] - x0) < 1 && Math.abs(c[1] - y0) < 1 && Math.abs(c[2] - x1) < 1 && Math.abs(c[3] - y1) < 1 && this._culN === (this.statics || []).length) return; this._cull = [x0, y0, x1, y1]; this._culN = (this.statics || []).length;
     let n = 0; for (const q of this.statics || []) { const v = q.x + q.r > x0 - 1.5 && q.x - q.r < x1 + 1.5 && q.y + q.r > y0 - 1.5 && q.y - q.r < y1 + 1.5; q.s.renderable = v; if (v) n++; } this.nDrawn = n;
   }
   syncWorld() {
-    const W = this.g.world;
+    const W = this.g.world; if (this.big) { this.slide(1); if (W.dirty) { for (const r of W.dirty) this.patch(r); W.dirty = null; } }
     if (W.dirty) { this.upload(this.texHgt.baseTexture, W.texHgt, W.dirty); this.upload(this.texMat.baseTexture, W.texMat, W.dirty); W.dirty = null; }
     if (W.bakeDirty.length) {
       let n = 0; while (W.bakeDirty.length && n < 2) { const r = W.bakeDirty.shift(); this.bakeRegion(r[0], r[1], r[2], r[3]); n++; }
     }
-    const A = this.bldArr; for (let b = 1; b < W.bld.length && b < 256; b++) { const B = W.bld[b]; A[b * 4] = Math.round(clamp(B.alpha, 0, 1) * 255); A[b * 4 + 1] = B.roof; A[b * 4 + 2] = B.tint; A[b * 4 + 3] = 255; }
+    const A = this.bldArr; for (let b = 1; b < W.bld.length && b < 256; b++) { const B = W.bld[b]; if (!B) continue; A[b * 4] = Math.round(clamp(B.alpha, 0, 1) * 255); A[b * 4 + 1] = B.roof; A[b * 4 + 2] = B.tint; A[b * 4 + 3] = 255; }
     this.texBld.baseTexture.update();
   }
   pickLights(list, cx, cy, viewR) {

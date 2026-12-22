@@ -1,0 +1,15 @@
+// Medidas del territorio: memoria, carga, descarga y coste por paso con ventanas de 3 × 3 y 5 × 5, con uno o dos grupos.
+//   node --expose-gc tests/medir.mjs
+import { partida, DT } from './headless.mjs';
+import { stepWorld } from '../js/sim/game.js';
+import { Territory, genChunk } from '../js/world/territory.js';
+import { inmortal } from './andar.mjs';
+const med = (L) => (L.reduce((a, b) => a + b, 0) / (L.length || 1)), p = (L, q) => [...L].sort((a, b) => a - b)[Math.floor((L.length - 1) * q)] ?? 0, f = (v, d = 1) => v.toFixed(d);
+{ const T = new Territory(4242), k = T.sites.find((s) => s.kind === 'town'), a = genChunk(T, 0), b = genChunk(T, k.c[1] * 16 + k.c[0]), por = (q) => { let n = 0; for (const x in q) if (ArrayBuffer.isView(q[x])) n += q[x].byteLength; return n; }; console.log(`Un trozo de 64 × 64 m: ${(por(a) / 1048576).toFixed(2)} MB al viajar entre hilos (${(por(a) / 262144).toFixed(1)} B por celda de 12,5 cm)`); }
+for (const km of [1024, 2048, 4096]) { const t = performance.now(), T = new Territory(4242, km), d = performance.now() - t, h = JSON.stringify([T.sites.map((s) => [s.r, s.name, s.ay, s.seed]), T.fields, T.posts]).length + T.segs.length * 72 + T.V.length * 90; console.log(`Territorio de ${km / 1024} × ${km / 1024} km: ${f(d, 0)} ms, ~${f(h / 1024, 0)} KB, ${T.sites.length} poblaciones, ${T.segs.length} tramos`); }
+console.log('ventana | grupos | trozos (medio/máx.) | celdas MB | montón MB | paso ms media/p95/p99 | carga ms media/máx | descarga ms | cargas');
+for (const [que, rIn, cap] of [['3 × 3', 64, 12], ['5 × 5', 128, 34]]) for (const grupos of [1, 2]) {
+  const g = partida({ map: 'terr', seed: 4242, rIn, cap: cap * grupos, roster: grupos === 2 ? [{ name: 'a', role: 'rifle' }, { name: 'b', role: 'rifle' }] : undefined }), W = g.world, R = g.humans; for (const h of R) inmortal(h); for (const m of g.squad) inmortal(m.a); const P = R.map((h, i) => { const r = g.terr.route(h.x, h.y, g.terr.exits.w.x + 10, g.terr.exits.w.y, 'wheels'); while (r[0][0] > 1012) r.shift(); if (i) r.reverse(); return { h, r, i: 0 }; }); if (P[1]) { P[1].h.x = P[1].r[0][0]; P[1].h.y = P[1].r[0][1]; for (let k = 0; k < 900; k++) stepWorld(g, DT, g.inp); }
+  g.stream.n.ms.length = g.stream.n.msOut.length = 0; const i0 = g.stream.n.in, T = [], S = []; for (let k = 0; k < 60 * 100; k++) { for (const q of P) { const t = q.r[q.i]; if (t) { const d = Math.hypot(t[0] - q.h.x, t[1] - q.h.y), v = 10 * DT; if (d < v) q.i++; else { q.h.x = q.h.px = q.h.x + (t[0] - q.h.x) / d * v; q.h.y = q.h.py = q.h.y + (t[1] - q.h.y) / d * v; } } } const n0 = g.stream.n.in + g.stream.gen.ms.length, t0 = performance.now(); stepWorld(g, DT, g.inp); const d = performance.now() - t0; if (g.stream.n.in + g.stream.gen.ms.length === n0) T.push(d); S.push(W.slots.size); }
+  global.gc?.(); console.log(`${que} | ${grupos} | ${f(med(S), 0)}/${Math.max(...S)} | ${f(W.bytes / 1048576, 0)} (${W.cap} huecos) | ${f(process.memoryUsage().heapUsed / 1048576, 0)} | ${f(med(T), 2)}/${f(p(T, 0.95), 2)}/${f(p(T, 0.99), 2)} | ${f(med(g.stream.n.ms), 1)}/${f(Math.max(...g.stream.n.ms), 1)} | ${f(med(g.stream.n.msOut), 2)} | ${g.stream.n.in - i0} a 36 km/h`);
+}

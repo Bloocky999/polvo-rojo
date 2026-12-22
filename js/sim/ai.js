@@ -92,7 +92,7 @@ export class Command {
     const dd = D(this.g); if (this.active >= dd.qrf || cell.qrfAsked || this.g.time - (this.lastT ?? -999) < dd.qrfGap) return; cell.qrfAsked = true;
     const cands = [];
     for (const name in this.g.squads) { const c = this.g.squads[name]; if (c === cell || c.engaged || c.qrfFor || c.withdrawn) continue;
-      const al = c.alive.filter((m) => !m.a.mount && !m.a.downed && m.role !== 'gunner'); if (al.length < 2) continue;
+      const al = c.alive.filter((m) => !m.a.mount && !m.a.asleep && !m.a.downed && m.role !== 'gunner'); if (al.length < 2) continue;
       const cx = al.reduce((s, m) => s + m.home.x, 0) / al.length, cy = al.reduce((s, m) => s + m.home.y, 0) / al.length, d = dist(cx, cy, k.x, k.y);
       if (d < 85 && d > 15) cands.push({ c, d, al }); }
     cands.sort((p, q) => p.d - q.d); const pick = cands[0]; if (!pick) return;
@@ -383,7 +383,7 @@ export class AI {
     }
     // ¿hay un arma fija libre cerca que cubra al enemigo?
     if (!this.goMount && g.emplacements && this.repoT < 2 && RG.next() < 0.25 && this.cRole !== 'dm') {
-      for (const M of g.emplacements) { if (!M.free() || M.claimT > t) continue; const [sx, sy] = M.seatRest; const d = dist(a.x, a.y, sx, sy);
+      for (const M of g.emplacements) { if (M.off || !M.free() || M.claimT > t) continue; const [sx, sy] = M.seatRest; const d = dist(a.x, a.y, sx, sy);
         if (d < 14 && M.covers(k.x, k.y) && dist(M.x, M.y, k.x, k.y) > 8) { this.goMount = M; M.claimT = t + 8; this.goto(sx, sy); this.state = 'reposition'; this.stateT = 0; this.say('callout', 0.6); return; } }
     }
     if (this.mg) { const ang = Math.atan2(k.y - a.y, k.x - a.x); const inArc = !this.sp.arc || (ang > this.sp.arc[0] && ang < this.sp.arc[1]); if (!inArc && this.repoT < 0 && !this.path) { const c = this.findCover(k, 'hold', 8); if (c) { this.goto(c.x, c.y); this.state = 'reposition'; } this.repoT = 8; } return; }
@@ -444,8 +444,14 @@ export class AI {
   // ------------------------------------------------ acción
   goto(x, y, maxExp = 14000) {
     if (pathBudget <= 0) { this.path = null; this.thinkT = 0.05; return false; }
-    pathBudget--; const p = this.g.world.findPath(this.a.x, this.a.y, x, y, maxExp);
+    if (this.g.terr && dist(this.a.x, this.a.y, x, y) > 75) [x, y] = this.leg(x, y); pathBudget--; const p = this.g.world.findPath(this.a.x, this.a.y, x, y, maxExp);
     this.path = p && p.length ? p : null; this.pi = 0; this.stuckT = 0; return !!this.path;
+  }
+  // territorio: un destino lejano se alcanza por etapas. La red de caminos da la ruta larga y la rejilla táctica solo busca
+  // paso hasta el siguiente punto, a unos 50 m, que siempre está dentro de lo cargado
+  leg(x, y) {
+    const a = this.a, g = this.g, W = g.world; let F = this.legs; if (!F || dist(F.x, F.y, x, y) > 25 || g.time > F.t) { F = this.legs = { x, y, t: g.time + 15, L: g.terr.route(a.x, a.y, x, y) || [[x, y]], i: 0 }; }
+    let k = F.i, best = F.i, bd = 1e9; for (; k < Math.min(F.L.length, F.i + 8); k++) { const d = dist(a.x, a.y, F.L[k][0], F.L[k][1]); if (d < bd) { bd = d; best = k; } } F.i = best; let r = F.L[best]; for (k = best; k < F.L.length; k++) { const q = F.L[k]; if (dist(a.x, a.y, q[0], q[1]) > 55 || !W.loadedAt(q[0], q[1])) break; r = q; } return r;
   }
   // sigue el camino; devuelve la orientación del movimiento o null
   followPath(dt, sp) {
@@ -586,7 +592,7 @@ export class AI {
     for (let i = 0; i < 30; i++) {
       const ang = rnd(0, Math.PI * 2), r = rnd(around ? 0.5 : 2.5, rmax), x = ox + Math.cos(ang) * r, y = oy + Math.sin(ang) * r;
       const n = W.nearestNav(x, y, 3); if (n < 0) continue;
-      const cx = (n % W.nw + 0.5) * 0.25, cy = (((n / W.nw) | 0) + 0.5) * 0.25;
+      const [cx, cy] = W.navXY(n);
       const dT = dist(cx, cy, tx, ty); if (dT < 5) continue;
       const score = (low, shoot) => { let s = (low ? 3 : 2) + (shoot ? 1.2 : 0) - dO * 0.12 - (dT > 45 ? 1.5 : 0) + (indoor ? 0.8 : 0); if (flank) s += fl; if (flee) s += dT * 0.12 - (low ? 1.5 : 0); for (let k = 0; k < crowd; k++) s -= 2; return s; };
       const dO = dist(ox, oy, cx, cy), indoor = !this.friendly && W.indoor(cx, cy), fl = flank ? Math.abs(angDiff(Math.atan2(cy - ty, cx - tx), base)) / Math.PI * 4 : 0; let crowd = 0;
@@ -632,7 +638,7 @@ export class FriendlyAI extends AI {
     if (type === 'roe') { this.roe = this.roe === 'free' ? 'hold' : 'free'; return; }
     if (type === 'suppress') { this.order = { type, x, y, t: this.g.time + 9, prev: this.order.type === 'suppress' ? this.order.prev : this.order }; this.path = null; return; }
     if (type === 'move') { const off = [[0, 0], [1.4, 0.9], [-1.4, 0.9], [0, 1.8]][this.idx % 4]; const ang = Math.atan2(y - P.y, x - P.x), c = Math.cos(ang), s = Math.sin(ang);
-      const gx = x - c * off[1] - s * off[0], gy = y - s * off[1] + c * off[0]; const nn = this.g.world.nearestNav(gx, gy, 6); const pt = nn >= 0 ? [(nn % this.g.world.nw + 0.5) * 0.25, (((nn / this.g.world.nw) | 0) + 0.5) * 0.25] : [x, y];
+      const gx = x - c * off[1] - s * off[0], gy = y - s * off[1] + c * off[0]; const nn = this.g.world.nearestNav(gx, gy, 6); const pt = nn >= 0 ? this.g.world.navXY(nn) : [x, y];
       this.order = { type: 'move', x: pt[0], y: pt[1], dir: ang }; this.path = null; this.repathT = 0; return; }
     if (type === 'hold') { this.order = { type: 'hold', x: this.a.x, y: this.a.y, dir: P.aim }; this.path = null; return; }
     if (type === 'clear') { const R = clearRoute(this.g, x, y, P.x, P.y); if (!R) return; this.order = { type: 'clear', pts: R.pts, i: 0, t0: this.g.time + this.idx * 1.1, pt: this.g.time }; this.path = null; this.repathT = 0; this.leaderA = by || this.leaderA; return; }
@@ -718,7 +724,7 @@ export class FriendlyAI extends AI {
       // nunca delante del cañón del jefe: si está en su línea de tiro y apunta o dispara, se aparta a un lado
       { const c = Math.cos(P.aim), s = Math.sin(P.aim), rx = a.x - P.x, ry = a.y - P.y, along = rx * c + ry * s, perp = -rx * s + ry * c;
         if (along > 0.4 && along < 24 && Math.abs(perp) < 1.1 && (P.ads || t - (P.lastShot ?? -9) < 2.5)) { const sd = perp >= 0 ? 1 : -1, n = g.world.nearestNav(a.x - s * sd * 1.8, a.y + c * sd * 1.8, 3);
-          if (n >= 0) { inLine = true; sx = (n % g.world.nw + 0.5) * 0.25; sy = (((n / g.world.nw) | 0) + 0.5) * 0.25; if (!this.fireLineT || t - this.fireLineT > 4) { this.fireLineT = t; this.repathT = 0; } } } }
+          if (n >= 0) { inLine = true; [sx, sy] = g.world.navXY(n); if (!this.fireLineT || t - this.fireLineT > 4) { this.fireLineT = t; this.repathT = 0; } } } }
       const dS = dist(a.x, a.y, sx, sy); this.slotD = dS;
       if (engaged && dP < 7) { this.state = 'combat'; this.status = 'En contacto'; if (this.path && dist(this.path[this.path.length - 1][0], this.path[this.path.length - 1][1], sx, sy) > 3) this.path = null;
         // en contacto se cubre enseguida (no espera a estar suprimido): la cobertura más cercana a su puesto

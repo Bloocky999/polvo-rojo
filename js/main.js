@@ -3,9 +3,11 @@
 import { World } from './world/grid.js';
 import { buildDistrict } from './world/district.js';
 import { buildProcedural, sectorName } from './world/procgen.js';
-import { drawPlan } from './ui/mapview.js';
+import { drawPlan, drawTerritory } from './ui/mapview.js';
+import { Territory } from './world/territory.js';
 import { Renderer } from './render/renderer.js';
-import { paintProp, TPPM } from './render/paint.js';
+import { Scenery } from './render/scenery.js';
+import { WorkerGen } from './worker/gen.js';
 import { FX } from './render/fx.js';
 import { Views } from './render/views.js';
 import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H } from './sim/game.js';
@@ -18,14 +20,14 @@ import { Menu } from './ui/menu.js';
 import { TouchControls, touchCapable } from './ui/touch.js';
 import { Lobby } from './net/lobby.js';
 import { NetGame } from './net/net.js';
-import { fbm, clamp, store, RNG } from './core/util.js';
+import { clamp, store } from './core/util.js';
 const PX = window.PIXI, $ = (id) => document.getElementById(id);
 const n3 = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const ENV = {
   dusk: { label: '17:40', sun: n3([-0.834, 0.291, 0.469]), sunC: [2.75, 2.15, 1.55], sky: [0.27, 0.36, 0.54], bounce: [0.42, 0.33, 0.24], cloud: 0.55, expo: 1.0, fog: 0.46, night: false },
   night: { label: '02:10', sun: n3([0.41, 0.49, 0.766]), sunC: [0.11, 0.14, 0.23], sky: [0.022, 0.03, 0.055], bounce: [0.012, 0.012, 0.014], cloud: 0.25, expo: 1.85, fog: 0.4, night: true },
 };
-const DT = 1 / 60;
+const DT = 1 / 60, TERR_SIZE = 1024;
 
 // ---------------------------------------------------------------- entrada
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
@@ -95,10 +97,12 @@ window.__game = game;
 // plano del mapa en el menú (se genera aparte, sin tocar la partida)
 let mapT = 0;
 function mapPreview() {
-  const box = $('optMap').closest('.mMap'), proc = opts.map !== 'bravo'; for (const b of $('optMap').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === (proc ? 'proc' : 'bravo')); box.classList.toggle('bravo', !proc); $('mSeedIn').value = opts.seed; $('mSeedLock').checked = !!opts.seedLock;
+  const box = $('optMap').closest('.mMap'), proc = opts.map !== 'bravo'; for (const b of $('optMap').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === opts.map); box.classList.toggle('bravo', !proc); $('mSeedIn').value = opts.seed; $('mSeedLock').checked = !!opts.seedLock;
   $('mMapBusy').hidden = false; clearTimeout(mapT);
   mapT = setTimeout(() => {
     try {
+      if (opts.map === 'terr') { const T = new Territory(opts.seed, TERR_SIZE), cv = $('mMapCv'), s = Math.min(cv.width, cv.height) / T.size; drawTerritory(cv, T, s, (cv.width - T.size * s) / 2, 0); $('mMapName').textContent = T.name; const nT = T.sites.filter((q) => q.kind === 'town').length, nV = T.sites.length - nT; $('mMapZones').textContent = `${nT} poblaciones, ${nV} aldeas, ${T.posts.length} puesto${T.posts.length > 1 ? 's' : ''} de control. Prueba técnica de mundo extenso: ${T.size / 1000 | 0} × ${T.size / 1000 | 0} km.`;
+        $('mBriefMap').textContent = `Un kilómetro cuadrado de campo abierto, carreteras y poblaciones ocupadas por la milicia. Entras por la carretera del este. El terreno se carga a medida que avanzas.`; $('mMapBusy').hidden = true; menu.summary?.(); return; }
       const W = new World(MAP_W, MAP_H), D = proc ? buildProcedural(W, opts.seed) : buildDistrict(W); if (!D.name) D.name = 'Sector Bravo';
       drawPlan($('mMapCv'), W, D);
       const zones = proc ? [...new Set(D.zones)].map((z) => z.toLowerCase()) : ['viviendas', 'mercado', 'tiendas', 'zona industrial', 'gasolinera', 'puesto de control', 'obra', 'complejo', 'palmeral', 'wadi', 'depósito'];
@@ -117,7 +121,7 @@ requestAnimationFrame(() => mapPreview());
 const lobby = new Lobby(opts, (cfg, T) => startNet(cfg, T), updateGo);
 menu.onRole = () => lobby.roleChanged();
 // el invitado ve el mapa que ha elegido el anfitrión
-lobby.onHost = (m) => { const mp = m.map === 'bravo' ? 'bravo' : 'proc', sd = m.seed >>> 0; if (mp !== opts.map || sd !== opts.seed) { opts.map = mp; opts.seed = sd; mapPreview(); } }; $('mpName').addEventListener('change', () => lobby.nameChanged());
+lobby.onHost = (m) => { const mp = ['bravo', 'terr'].includes(m.map) ? m.map : 'proc', sd = m.seed >>> 0; if (mp !== opts.map || sd !== opts.seed) { opts.map = mp; opts.seed = sd; mapPreview(); } }; $('mpName').addEventListener('change', () => lobby.nameChanged());
 function updateGo(L) {
   const b = $('go'); document.body.classList.toggle('mpClient', L.state === 'client'); menu.setRoomOpen(L.state !== 'idle'); menu.lobbyState = L.state; menu.summary(); if (game.booting) return;
   if (L.state === 'host') { b.disabled = false; b.textContent = `Desplegar con ${L.players.length} jugador${L.players.length > 1 ? 'es' : ''}`; }
@@ -141,7 +145,7 @@ async function startNet(cfg, T) {
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
   game.booting = true; $('go').disabled = true; $('go').textContent = 'Preparando…'; document.body.classList.add('netGame'); lockMenu();
   $('resume').textContent = 'Volver a la partida'; $('restart').textContent = 'Abandonar la partida';
-  opts.time = cfg.time; if (cfg.diff) opts.diff = cfg.diff; opts.map = cfg.map === 'proc' ? 'proc' : 'bravo'; opts.seed = (cfg.seed >>> 0) || 1; if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
+  opts.time = cfg.time; if (cfg.diff) opts.diff = cfg.diff; opts.map = ['proc', 'terr'].includes(cfg.map) ? cfg.map : 'bravo'; opts.seed = (cfg.seed >>> 0) || 1; if (Array.isArray(cfg.squad) && cfg.squad.length === 3) opts.squad = cfg.squad;
   game.net = new NetGame(game, T, cfg.roster, cfg.me, NET_HOOKS);
   try { await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); }
 }
@@ -162,28 +166,33 @@ async function boot(cfg) {
   const env = ENV[cfg ? cfg.time : opts.time]; game.diff = opts.diff;
   game.audio = new AudioEngine(game); const audioP = game.audio.init((p, k) => prog(0.45 + p * 0.45, 'Sintetizando sonido · ' + k));
   // mapa: el sector Bravo o uno generado con la semilla (en red, la del anfitrión: el mismo plano en todas las máquinas)
-  const mapK = opts.map === 'bravo' ? 'bravo' : 'proc', seed = opts.seed >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
-  prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : 'Construyendo el distrito'); await tick();
-  const W = buildWorld(game, { map: mapK, seed, env }), D = game.D;
+  const mapK = ['bravo', 'terr'].includes(opts.map) ? opts.map : 'proc', terr = mapK === 'terr', seed = opts.seed >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
+  prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick();
+  game.drawn = true; const gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff) : null, W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: 34 }), D = game.D; if (gen) gen.T = game.terr;
   prog(0.12, 'Inicializando WebGL'); await tick();
   const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env);
   prog(0.18, 'Pintando objetos y vehículos'); await tick();
-  game.fx = new FX(game); game.views = new Views(game); createProps(D.props); game.views.addDoors(game.doors.list); await tick();
-  stampMarks(D.marks);
+  game.fx = new FX(game); game.views = new Views(game); game.scenery = new Scenery(game); if (!terr) { game.scenery.all(D.props); game.views.addDoors(game.doors.list); } await tick();
+  if (!terr) game.scenery.marks(D.marks);
   prog(0.32, 'Horneando luz solar y sombras'); await tick();
-  R.bakeAll(); W.bakeDirty.length = 0; W.dirty = null;
+  if (terr) { // la zona de salida, entera, antes de empezar
+    R.cam.x = D.start.x - 6; R.cam.y = D.start.y; await game.stream.primeAsync(D.start.x, D.start.y, (p) => prog(0.2 + p * 0.2, 'Preparando el terreno')); game.scenery.flush(); R.setEnvironment(env); R.slide(16);
+  } else { R.bakeAll(); W.bakeDirty.length = 0; } W.dirty = null; while (W.bakeDirty.length) { const r = W.bakeDirty.shift(); R.bakeRegion(r[0], r[1], r[2], r[3]); }
   for (const p of D.props) if (p.fire) game.fx.fire(p.x, p.y, p.type === 'barrel' ? 0.45 : 1);
   game.sunShadow = (() => { const s = env.sun, h = Math.hypot(s[0], s[1]); return [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; })();
   const roster = cfg ? cfg.roster : [{ name: 'Tú', role: opts.role, ammo: opts.ammo[opts.role] }], me = cfg ? cfg.me : 0;
   deploy(game, { roster, me, client, squadRoles: opts.squad }); const pa = game.player.a;
-  for (const M of game.emplacements) game.views.addEmplacement(M);
+  if (!terr) for (const M of game.emplacements) game.views.addEmplacement(M);
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   game.hud = new HUD(game);
   game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game);
   if (touchCapable() && !game.touch) { game.touch = new TouchControls(game, inp); game.zoomT = Math.min(game.zoomT || 1, 0.8); }
-  game.trees = D.props.filter((p) => p.type === 'palm' || p.type === 'olive' || p.type === 'shrub');
+  const tree = (p) => p.type === 'palm' || p.type === 'olive' || p.type === 'shrub'; game.trees = D.props.filter(tree);
   await audioP; prog(0.95, 'Colocando fuentes de sonido'); game.audio.setVolumes(opts.vol);
   for (const e of D.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain);
+  if (terr) { // lo que suena, lo que arde y los árboles entran y salen con su trozo
+    const on = (p) => { for (const e of p.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain, p.key); for (const q of p.props) if (tree(q)) game.trees.push(Object.assign({ key: p.key }, { type: q.type, x: q.x, y: q.y })); for (const q of p.props) if (q.fire) game.fx.fire(q.x, q.y, q.type === 'barrel' ? 0.45 : 1, p.key); };
+    for (const p of game.stream.kept) on(p); game.stream.kept = null; game.events.on('chunk', on); game.events.on('chunkGone', (k) => { game.audio.dropEmitters(k); game.trees = game.trees.filter((t) => t.key !== k); game.fx.emitters = game.fx.emitters.filter((e) => e.key !== k); }); }
   // voces: se generan en segundo plano las frases que más se oyen (equipo por radio, órdenes, gritos de combate)
   { const L = []; for (const k of ['ready', 'ack_follow', 'ack_hold', 'ack_move', 'ack_suppress', 'ack_regroup', 'roe_free', 'roe_hold']) L.push(['varan', k, 1, true]);
     for (const k of ['order_follow', 'order_hold', 'order_move', 'order_suppress', 'order_regroup', 'order_roe_free', 'order_roe_hold']) L.push(['varan', k, 0, true]);
@@ -215,42 +224,8 @@ function startRunning() {
   requestAnimationFrame(frame);
 }
 
-// ---------------------------------------------------------------- objetos
-function createProps(list) {
-  const R = game.renderer, W = game.world; game.roofProps = {};
-  const artCache = {};
-  list.forEach((p) => {
-    // la vegetación repetida comparte textura (6 variantes por tipo); cada instancia gira distinta
-    const shareKey = (p.type === 'palm' || p.type === 'shrub') && !p.scale ? p.type + (p.v % 6) : null;
-    const art = shareKey ? (artCache[shareKey] || (artCache[shareKey] = paintProp(Object.assign({}, p, { v: p.v % 6 })))) : paintProp(p);
-    if (shareKey && !art._tex) art._tex = { low: art.low && PX.Texture.from(art.low), high: art.high && PX.Texture.from(art.high) };
-    if (art.low) { const s = new PX.Sprite(art._tex ? art._tex.low : PX.Texture.from(art.low)); s.anchor.set(0.5); s.scale.set(1 / TPPM); s.position.set(p.x, p.y); s.rotation = p.rot; (p.type === 'rug' || p.type === 'trash' ? R.lowProps : R.lowProps).addChild(s); p.sprite = s; R.addStatic(s, p.x, p.y, Math.hypot(s.width, s.height) / 2); if (p.type === 'rug') { s.parent.removeChild(s); R.lowProps.addChildAt(s, 0); } }
-    if (art.high) { const s = new PX.Sprite(art._tex ? art._tex.high : PX.Texture.from(art.high)); s.anchor.set(0.5); s.scale.set(1 / TPPM); s.position.set(p.x, p.y); s.rotation = p.rot; const bid = W.bid[W.idx(p.x, p.y)];
-      if (art.highRoof && bid) { let c = game.roofProps[bid]; if (!c) { c = game.roofProps[bid] = new PX.Container(); R.highStatic.addChild(c); } c.addChild(s); } else R.highStatic.addChild(s); p.hsprite = s; R.addStatic(s, p.x, p.y, Math.hypot(s.width, s.height) / 2); }
-    // cables entre postes eléctricos
-  });
-  const poles = list.filter((p) => p.type === 'pole').sort((a, b) => a.x - b.x), g = new PX.Graphics(), sh = new PX.Graphics();
-  for (let k = 0; k + 1 < poles.length; k++) { const a = poles[k], b = poles[k + 1]; if (b.x - a.x > 18) continue; for (const o of [-0.75, -0.25, 0.25, 0.75]) { g.lineStyle({ width: 0.025, color: 0x151515, alpha: 0.9, native: true }); g.moveTo(a.x, a.y + o); g.bezierCurveTo(a.x + 3, a.y + o + 0.35, b.x - 3, b.y + o + 0.35, b.x, b.y + o); const sd = game.sunShadow || [1, 0]; sh.lineStyle({ width: 0.03, color: 0x000000, alpha: 0.18, native: true }); sh.moveTo(a.x + sd[0] * 7, a.y + o + sd[1] * 7); sh.bezierCurveTo(a.x + 3 + sd[0] * 6.5, a.y + o + sd[1] * 6.5 + 0.35, b.x - 3 + sd[0] * 6.5, b.y + o + sd[1] * 6.5 + 0.35, b.x + sd[0] * 7, b.y + o + sd[1] * 7); } }
-  R.highStatic.addChild(g); R.lowProps.addChild(sh); game.cableShadow = sh;
-}
-function stampMarks(marks) {
-  const R = game.renderer, st = new PX.Container(), g = new PX.Graphics(); st.addChild(g); const fx = game.fx;
-  const mh = PX.Texture.from((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(28, 28, 2, 32, 32, 31); gr.addColorStop(0, '#5a5650'); gr.addColorStop(1, '#2a2826'); x.fillStyle = gr; x.beginPath(); x.arc(32, 32, 30, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 2; for (let k = 8; k < 60; k += 7) { x.beginPath(); x.moveTo(k, 6); x.lineTo(k, 58); x.stroke(); } x.strokeStyle = '#1a1816'; x.lineWidth = 3; x.beginPath(); x.arc(32, 32, 29, 0, 6.3); x.stroke(); return c; })());
-  const dr = PX.Texture.from((() => { const c = document.createElement('canvas'); c.width = 64; c.height = 24; const x = c.getContext('2d'); x.fillStyle = '#3a3836'; x.fillRect(0, 0, 64, 24); x.fillStyle = '#0a0a0a'; for (let k = 4; k < 60; k += 6) x.fillRect(k, 4, 3, 16); return c; })());
-  for (const m of marks) {
-    if (m.type === 'manhole' || m.type === 'drain') { const s = new PX.Sprite(m.type === 'manhole' ? mh : dr); s.anchor.set(0.5); s.width = m.w; s.height = m.h; s.position.set(m.x, m.y); st.addChild(s); continue; }
-    if (m.type === 'oil' || m.type === 'stain' || m.type === 'tire') { const s = new PX.Sprite(fx.T.soft); s.anchor.set(0.5); s.width = m.w; s.height = m.h; s.rotation = m.rot; s.position.set(m.x, m.y); s.tint = m.type === 'stain' ? 0x3a2c1e : 0x0c0b0a; s.alpha = m.type === 'oil' ? 0.45 : m.type === 'tire' ? 0.22 : 0.25; st.addChild(s); continue; }
-    g.beginFill(m.type === 'bay' ? 0xd8d4c8 : 0xe2ddd0, 0.9); g.drawRect(m.x - m.w / 2, m.y - m.h / 2, m.w, m.h); g.endFill();
-  }
-  R.stampDecal(st);
-  // desgaste de la pintura: borrado con ruido
-  const NW = Math.round(game.world.wm * 8), NH = Math.round(game.world.hm * 8); const nc = document.createElement('canvas'); nc.width = NW; nc.height = NH; const nx = nc.getContext('2d'), im = nx.createImageData(NW, NH), rr = new RNG(5);
-  for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) { const v = fbm(x * 0.05, y * 0.05, 4, 11) * 0.7 + rr.next() * 0.45, o = (y * NW + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = clamp((v - 0.48) * 2.2, 0, 1) * 255; }
-  nx.putImageData(im, 0, 0); const er = new PX.Sprite(PX.Texture.from(nc)); er.width = game.world.wm; er.height = game.world.hm; er.blendMode = PX.BLEND_MODES.ERASE;
-  R.stampDecal(er);
-}
 // objeto roto: queda aplastado y oscuro
-game.events.on('propBroken', (p) => { if (p.sprite) { p.sprite.tint = 0x555046; p.sprite.alpha = 0.6; p.sprite.scale.set(p.sprite.scale.x * 0.92); } });
+game.events.on('propBroken', (p) => game.scenery?.crush(p));
 // la interfaz de inventario se repinta si cambia (por otro jugador) lo que está mirando
 game.events.on('boxChanged', (b) => game.invUI?.boxChanged(b));
 function endGame(win, why) {
@@ -355,9 +330,10 @@ function frame(now) {
   { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   cam.shake *= Math.exp(-rt * 9); const kk = cam.kick || 0; cam.kx = -Math.cos(pa.aim) * kk * 0.2; cam.ky = -Math.sin(pa.aim) * kk * 0.2; cam.kick = kk * Math.exp(-rt * 18);
   // techos: se ocultan en el edificio donde está el operador
-  for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; const inside = B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt * 7); const c = game.roofProps[b]; if (c) c.alpha = B.alpha; }
+  if (game.stream) game.scenery.update();
+  for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt * 7); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
   // los hostiles aparecen y desaparecen poco a poco según se les vea (a._vis lo calcula la simulación)
-  for (const ai of game.hostiles) { const a = ai.a; const tgt = a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * Math.min(1, rt * 9); a.rig.root.visible = a.rig.root.alpha > 0.02; }
+  for (const ai of game.hostiles) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * Math.min(1, rt * 9); a.rig.root.visible = a.rig.root.alpha > 0.02; }
   // efectos y personajes
   game.fx.update(rt, game.time);
   game.views.render(rt, alpha);
@@ -368,7 +344,7 @@ function frame(now) {
   const lights = game.lights.concat(game.fx.lights);
   const torch = (a, int) => lights.push({ x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 22, color: [1, 0.97, 0.9], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.985, 0.9], prio: 4 });
   for (const h of game.humans) if (h.flashlight && h.alive && !h.gone) torch(h, game.night ? 2.4 : 1.3);
-  for (const h of game.hostiles) if (h.a._torchOn && h.a.rig.root.alpha > 0.05) torch(h.a, 1.7);
+  for (const h of game.hostiles) if (h.a._torchOn && !h.a.asleep && h.a.rig && h.a.rig.root.alpha > 0.05) torch(h.a, 1.7);
   // post
   const H = me.health, hitF = pc.hitDirs.length ? Math.max(...pc.hitDirs.map((h) => h.t)) / 1.6 : 0;
   const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), clamp((4200 - H.blood) / 1400, 0, 1), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6, 0, 1), 0, 0], grain: game.night ? 0.045 : 0.026 };

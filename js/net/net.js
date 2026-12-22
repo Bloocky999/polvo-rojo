@@ -34,7 +34,7 @@ function stateOf(a) {
   const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F.alive : 0) | (a.crouch ? F.crouch : 0) | (a.ads ? F.ads : 0) | (a.sprint ? F.sprint : 0) | (a.downed ? F.downed : 0) | (a.glMode ? F.gl : 0) | (a.flashlight ? F.light : 0) | (a._torchOn ? F.torch : 0) | (a.low ? F.low : 0) | (a.blind ? F.blind : 0) | (a.gun.empty ? F.empty : 0) | (a.act && a.act.supply ? F.supply : 0);
   const A = a.act, ai = A ? Math.max(0, ACTS.indexOf(A.type)) : 0;
   return { id: a.id, x: a.x, y: a.y, aim: a.aim, vx: a.vx, vy: a.vy, f, act: ai, at: A ? clamp(A.t, 0, 1) : 0, ap: A && A.part ? Math.max(0, PARTS.indexOf(A.part)) : 0, lean: a.lean || 0, lt: a.leanT || 0,
-    rl: a.gun.reload < 0 ? -1 : a.gun.reload, gc: Math.max(0, WKEYS.indexOf(gun.id)), mt: a.mount ? a.g.emplacements.indexOf(a.mount) + 1 : 0, tg: A && A.type === 'aid' && A.target ? A.target.id : 0 };
+    rl: a.gun.reload < 0 ? -1 : a.gun.reload, gc: Math.max(0, WKEYS.indexOf(gun.id)), mt: a.mount ? a.mount.id + 1 : 0, tg: A && A.type === 'aid' && A.target ? A.target.id : 0 };
 }
 // salud para el espejo de los demás (panel de equipo, menú médico, decisiones del médico IA)
 function packHealth(a) { const H = a.health; return { p: H.p, max: H.max, blood: Math.round(H.blood), bl: H.bleeds.map((b) => [b.part, +b.rate.toFixed(2), b.heavy ? 1 : 0, b.n || 1]), fr: [...H.frac], tq: [...H.tq], pl: Math.round(H.plate), hm: H.helmet, pk: Math.round(H.painkT), pn: +H.pain.toFixed(2), dn: a.downed ? 1 : 0 }; }
@@ -62,7 +62,9 @@ export class NetGame {
   // ---------------------------------------------------------------- arranque
   // se llama al terminar de construir el mundo y los personajes (mismo orden e ids en todas las máquinas)
   attach() {
-    const g = this.g; for (const a of g.actors) this.byId.set(a.id, a);
+    const g = this.g; for (const a of g.actors) this.byId.set(a.id, a); g.events.on('spawn', (a) => this.byId.set(a.id, a));
+    // territorio: la milicia de cada trozo la crea el anfitrión al cargarlo, y avisa; los invitados no la calculan
+    if (this.isHost && g.stream) { g.events.on('spawn', (a) => this.toReady(Object.assign({ t: 'spawn' }, this.describe(a)))); g.events.on('sleep', (a) => this.toReady({ t: 'zz', id: a.id, z: 1 })); g.events.on('wake', (a) => this.toReady({ t: 'zz', id: a.id, z: 0, x: +a.x.toFixed(2), y: +a.y.toFixed(2) })); }
     g.ballistics.vis = !this.isHost;
     // voces y ruidos de manejo: lo que dice o hace alguien que se simula aquí lo oyen los demás
     const A = g.audio, speak = A.speak.bind(A), foley = A.foley.bind(A), play = A.play.bind(A);
@@ -85,19 +87,19 @@ export class NetGame {
       if (this.hpT <= 0) { this.hpT = 0.5; for (const a of [g.player.a, ...g.squad.map((m) => m.a)]) if (a.alive) this.T.broadcast({ t: 'hp', id: a.id, h: packHealth(a), am: ammoStr(a), w: ammoState(a) }); }
     } else {
       const me = g.player.a;
-      if (this.sendT <= 0) { this.sendT = this.T.list()[0]?.relay ? 0.05 : 1 / 30; const emps = me.mount ? [[g.emplacements.indexOf(me.mount), me.mount.aim]] : []; const L = this.T.list()[0]; if (L) for (const b of encode(g.time, me.alive ? [stateOf(me)] : [], emps)) L.sendBin(b); }
+      if (this.sendT <= 0) { this.sendT = this.T.list()[0]?.relay ? 0.05 : 1 / 30; const emps = me.mount ? [[me.mount.id, me.mount.aim]] : []; const L = this.T.list()[0]; if (L) for (const b of encode(g.time, me.alive ? [stateOf(me)] : [], emps)) L.sendBin(b); }
       if (this.hpT <= 0) { this.hpT = 0.5; if (me.alive) this.toHost({ t: 'hp', id: me.id, h: packHealth(me), am: ammoStr(me), w: ammoState(me) }); }
     }
   }
   // cada invitado recibe a todos los suyos, a quien tiene cerca, y al resto con menos frecuencia
   snapshot() {
-    const g = this.g, all = g.actors.filter((a) => a.alive && !a.gone), st = new Map(), far = this.snapN++ % FAR_N === 0, emps = g.emplacements.map((M, i) => [i, M.aim]);
+    const g = this.g, all = (g.stream ? g.actors.concat(g.stream.sleeping.filter((q) => q.friendly).map((q) => q.a)) : g.actors).filter((a) => a.alive && !a.gone), st = new Map(), far = this.snapN++ % FAR_N === 0, guns = g.emplacements.filter((M) => !M.off);
     const state = (a) => { let s = st.get(a); if (!s) st.set(a, (s = a.remote ? a.netLast || stateOf(a) : stateOf(a))); return s; };
     for (const G of this.T.binGroups()) {
       const me = G.links.map((L) => g.humans.find((h) => h.owner === L.idx)), full = far || me.some((a) => !a || !a.alive); // un caído observa a otro: lo recibe todo
       const own = me.length === 1 ? me[0] : null, ents = [];
       for (const a of all) if (a !== own && (full || a.team === 0 || me.some((m) => Math.abs(m.x - a.x) < NEAR && Math.abs(m.y - a.y) < NEAR))) ents.push(state(a));
-      for (const b of encode(g.time, ents, emps)) { G.send(b); this.stats.tx += b.byteLength; }
+      const emps = guns.filter((M) => full || me.some((m) => Math.abs(m.x - M.x) < NEAR && Math.abs(m.y - M.y) < NEAR)).map((M) => [M.id, M.aim]); for (const b of encode(g.time, ents, emps)) { G.send(b); this.stats.tx += b.byteLength; }
     }
   }
   sendTeam() {
@@ -111,8 +113,14 @@ export class NetGame {
     // reloj del emisor: nos quedamos con el desfase de los paquetes que llegan antes (menor latencia)
     const prev = this.off[src]; this.off[src] = prev === undefined || o > prev ? o : prev + (o - prev) * 0.02;
     for (const s of S.ents) { const a = this.byId.get(s.id); if (!a || !a.remote || a.gone) continue; if (this.isHost && a.owner !== L.idx) continue; if (!(Number.isFinite(s.x) && Number.isFinite(s.y))) continue; this.ingest(a, S.t, s); }
-    const g = this.g; for (const [i, ang] of S.emps) { const M = g.emplacements[i]; if (!M || M.user === g.player.a) continue; if (this.isHost && !(M.user && M.user.owner === L.idx)) continue; M.aim = ang; }
+    const g = this.g; for (const [i, ang] of S.emps) { const M = g.emp(i); if (!M || M.user === g.player.a) continue; if (this.isHost && !(M.user && M.user.owner === L.idx)) continue; M.aim = ang; }
   }
+  // territorio: un miliciano, tal como lo describe el anfitrión, y su marioneta
+  toReady(m) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) L.send(m); }
+  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0 }; }
+  spawn(d) { const g = this.g; if (this.byId.has(d.id)) { this.byId.get(d.id).nz = !!d.z; return; } g.spawnHostile(d); this.byId.get(d.id).nz = !!d.z; }
+  // una marioneta fuera del terreno cargado aquí (o dormida en el anfitrión) no se dibuja ni suena
+  zone(a) { const g = this.g, z = !!a.nz || !g.world.loadedAt(a.x, a.y); if (z === !!a.asleep) return; a.asleep = z; if (z) a._vis = false; g.events.emit(z ? 'sleep' : 'wake', a); }
   ingest(a, t, s) {
     const B = a.nb || (a.nb = []); if (B.length && t <= B[B.length - 1].t) return; s.t = t; B.push(s); if (B.length > 12) B.shift(); a.netLast = s;
   }
@@ -122,7 +130,7 @@ export class NetGame {
       if (!a.remote || a.gone) continue;
       if (a.gun.recoil > 0) a.gun.recoil = Math.max(0, a.gun.recoil - dt * 9);
       if (a.act && a.act.net) a.act.cyc = (a.act.cyc || 0) + dt;
-      const B = a.nb; if (!B || !B.length || !a.alive) continue;
+      const B = a.nb; if (!B || !B.length || !a.alive) { if (g.stream) this.zone(a); continue; }
       const off = this.off[this.isHost ? a.owner : 0]; if (off === undefined) continue; const rt = tl + off - DELAY;
       let s0 = B[0], s1 = B[0], k = 0;
       if (rt >= B[B.length - 1].t) { s0 = s1 = B[B.length - 1]; } else if (rt > B[0].t) { for (let i = 0; i + 1 < B.length; i++) if (B[i].t <= rt && B[i + 1].t >= rt) { s0 = B[i]; s1 = B[i + 1]; k = (rt - s0.t) / Math.max(1e-4, s1.t - s0.t); break; } }
@@ -130,7 +138,7 @@ export class NetGame {
       let x, y; if (s0 === s1) { const ex = clamp(rt - s1.t, 0, 0.25); x = s1.x + s1.vx * ex; y = s1.y + s1.vy * ex; } else { x = lerp(s0.x, s1.x, k); y = lerp(s0.y, s1.y, k); }
       a.px = a.x; a.py = a.y; a.x = x; a.y = y; a.aim = s0 === s1 ? s1.aim : lerpA(s0.aim, s1.aim, k);
       a.vx = lerp(s0.vx, s1.vx, k); a.vy = lerp(s0.vy, s1.vy, k); a.speed = Math.hypot(a.vx, a.vy);
-      this.applyDiscrete(a, s1);
+      if (g.stream) this.zone(a); this.applyDiscrete(a, s1); if (a.asleep) continue;
       a.updateLean(dt);
       // pisadas propias de la marioneta (sonido, huellas y, en el anfitrión, ruido para la IA)
       if (a.speed > 0.3 && !a.mount) { a.stepD += a.speed * dt; const stride = a.crouch ? 0.55 : a.sprint ? 0.95 : 0.72; if (a.stepD > stride) { a.stepD = 0; a.onStep(); } }
@@ -144,7 +152,7 @@ export class NetGame {
     if (a.act) { a.act.target = s.tg ? this.byId.get(s.tg) || null : null; a.act.supply = !!(f & F.supply); } // a quién atiende: esa persona se queda quieta
     const id = WKEYS[s.gc]; if (id && a.guns[a.gi] && a.guns[a.gi].id !== id && !a.mount) { const gun = makeGun(id, 1); a.guns = [gun]; a.gi = 0; }
     const gun = a.gun; gun.reload = s.rl; gun.empty = !!(f & F.empty);
-    const M = s.mt ? g.emplacements[s.mt - 1] : null;
+    const M = s.mt ? g.emp(s.mt - 1) : null;
     if (M !== (a.mount || null)) { if (a.mount) a.mount.dismount(); if (M) { if (M.user && M.user !== a) M.dismount(); M.mount(a); } }
   }
   onDrop(L, why) {
@@ -185,19 +193,21 @@ export class NetGame {
     const g = this.g, H = this.isHost, from = H ? L.idx : 0, A = this.raw;
     const actor = (id) => this.byId.get(id);
     switch (m.t) {
-      case 'loaded': if (H) { this.loaded.add(from); this.h.loadedChanged(); } return;
+      case 'loaded': if (H) { this.loaded.add(from); if (g.stream && g.player) sendBig(L, fullState(g, this, L)); this.h.loadedChanged(); } return;
       case 'go': if (!H) this.h.go(); return;
+      case 'spawn': if (!H) this.spawn(m); return;
+      case 'zz': { const a = !H && actor(m.id); if (!a) return; a.nz = !!m.z; if (!m.z) { a.nb = []; a.x = a.px = m.x; a.y = a.py = m.y; } return; }
       case 'fire': { const a = actor(m.o); if (!a || (H && a.owner !== from)) return; this.remoteFire(a, m); this.relay(m, L); return; }
       case 'xreq': if (H) this.hostProjectile(m, from); return;
       case 'xadd': if (!H) this.clientProjectile(m); return;
       case 'boom': if (!H) { this.g.explosives.remoteBoom(m, this.xmap.get(m.nid)); this.xmap.delete(m.nid); } return;
       case 'dud': if (!H) { const o = this.xmap.get(m.nid); if (o) g.explosives.remove(o); this.xmap.delete(m.nid); A.foley('weapondrop', m.x, m.y, 0.6); } return;
       case 'part': { const src = H ? L.idx : 0, st = this.parts[src] || (this.parts[src] = new Map()), w = joinPart(st, m); if (w) this.onMsg(L, w); return; }
-      case 'door': { const d = g.doors.list[m.i]; if (!d) return;
+      case 'door': { const d = g.doors.get(m.i); if (!d) { if (H) L.send({ t: 'door', i: m.i, open: false, kick: false, by: 0 }); else g.doors.restore(m.i, [m.open ? 1 : 0, m.locked ? 1 : 0, -1, m.sw ?? 1]); return; }
         if (H && (!this.reach(m.by, from, d.cx, d.cy, REACH + d.w) || (m.open && d.locked))) { L.send({ t: 'door', i: m.i, open: d.open, sw: d.swing, kick: false, by: 0, locked: d.locked }); return; } // no vale: que vuelva a como está
-        g.doors.setState(d, m.open, m.sw, m.kick, H ? actor(m.by) : null); if (m.locked !== undefined) d.locked = m.locked; this.relay(m, L); return; }
-      case 'kick': { if (!H) return; const d = g.doors.list[m.i], by = d && this.reach(m.by, from, d.cx, d.cy, REACH + d.w); if (!by || d.open) return; g.doors.toggle(d, by, !!m.k); return; }
-      case 'lock': { if (H) return; const d = g.doors.list[m.i]; if (!d) return; d.lockHP = m.hp; if (m.by === g.player.a.id) g.hud?.toast('La puerta aguanta'); else A.foley('kick', d.cx, d.cy, 1); return; }
+        g.doors.setState(d, m.open, m.sw, m.kick, H ? actor(m.by) : null); if (m.locked !== undefined) { d.locked = m.locked; g.doors.touch(d); } this.relay(m, L); return; }
+      case 'kick': { if (!H) return; const d = g.doors.get(m.i), by = d && this.reach(m.by, from, d.cx, d.cy, REACH + d.w); if (!by || d.open) return; g.doors.toggle(d, by, !!m.k); return; }
+      case 'lock': { if (H) return; const d = g.doors.get(m.i); if (!d) { g.doors.log.set(m.i, [0, 1, m.hp, 1]); return; } d.lockHP = m.hp; g.doors.touch(d); if (m.by === g.player.a.id) g.hud?.toast('La puerta aguanta'); else A.foley('kick', d.cx, d.cy, 1); return; }
       case 'glass': if (!H) g.breakGlassCell(m.ci, true); return;
       case 'prop': if (!H) g.breakProp(m.k); return;
       case 'box': if (!H) g.loot.receive(m); return;
@@ -235,7 +245,7 @@ export class NetGame {
     const g = this.g, base = m.w === 'frag' ? FRAG_W : WEAPONS[m.w]; if (!base) return; const wb = ammoW(base, m.am);
     for (const p of m.p) g.ballistics.fire(a, wb, m.ox, m.oy, m.z, p[0], p[1], p[2]);
     g.fx.muzzle(m.mx, m.my, m.a, m.mf); if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2);
-    if (m.mt >= 0 && g.emplacements[m.mt]) g.emplacements[m.mt].recoil = 1;
+    { const M = m.mt >= 0 && g.emp(m.mt); if (M) M.recoil = 1; }
     g.fx.casing(m.ox, m.oy, m.a, m.st, (x, y, final) => g.audio?.casing(x, y, g.world.groundAt(x, y), final));
     g.audio?.gunshot(m.snd, m.mx, m.my, m.z, false);
     if (this.isHost) g.noise(m.mx, m.my, base.loud, 'shot', a);

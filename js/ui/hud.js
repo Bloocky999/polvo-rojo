@@ -3,6 +3,7 @@
 import { clamp, TAU } from '../core/util.js';
 import { ammoIn } from '../sim/weapons.js';
 import { GM } from '../world/materials.js';
+import { drawTerritory } from './mapview.js';
 import { ROLES, ITEMS } from '../sim/items.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
@@ -194,7 +195,8 @@ export class HUD {
     for (const h of pc.hitDirs) { const al = clamp(h.t / 1.6, 0, 1); x.strokeStyle = `rgba(210,70,55,${0.75 * al})`; x.lineWidth = 5; x.beginPath(); x.arc(px, py, 64, h.ang - 0.32, h.ang + 0.32); x.stroke(); }
   }
   buildMap() {
-    const W = this.g.world, c = $('map'), s = 6; c.width = W.wm * s; c.height = W.hm * s; const x = c.getContext('2d'), im = x.createImageData(c.width, c.height);
+    const W = this.g.world, c = $('map'); if (this.g.terr) { const s = (this.mapS = 1200 / W.wm); c.width = c.height = 1200; drawTerritory(c, this.g.terr, s); this.mapBase = c.getContext('2d').getImageData(0, 0, 1200, 1200); this.mapBuilt = true; return; }
+    const s = 6; c.width = W.wm * s; c.height = W.hm * s; const x = c.getContext('2d'), im = x.createImageData(c.width, c.height);
     const col = { [GM.SAND]: [176, 150, 112], [GM.DIRT]: [150, 124, 96], [GM.ASPHALT]: [62, 62, 64], [GM.PAVER]: [128, 120, 110], [GM.CURB]: [150, 148, 140], [GM.SLAB]: [126, 124, 118], [GM.TILE]: [96, 92, 86], [GM.WOODF]: [96, 76, 56], [GM.GARAGE]: [100, 98, 92], [GM.TERRAZZO]: [110, 106, 100], [GM.GRASS]: [120, 120, 76], [GM.RUBBLE]: [130, 124, 114], [GM.THRESH]: [140, 136, 126], [GM.GRAVEL]: [130, 126, 116] };
     for (let y = 0; y < c.height; y++) for (let X = 0; X < c.width; X++) { const i = W.idx((X + 0.5) / s, (y + 0.5) / s), o = (y * c.width + X) * 4; let cc = col[W.gmat[i]] || [120, 120, 120]; const t = W.top[i];
       if (W.bid[i] && W.hi[i] > W.lo[i]) cc = cc.map((v) => v * 0.7); if (t > 0.3 && !(W.hi[i] > W.lo[i] && W.lo[i] < 0.05)) cc = t > 2.3 ? [32, 34, 34] : [70, 72, 70];
@@ -203,11 +205,11 @@ export class HUD {
   }
   showMap(v) {
     if (v && !this.mapBuilt) this.buildMap(); $('mapov').hidden = !v; if (!v) return;
-    const c = $('map'), x = c.getContext('2d'), s = 6, a = this.g.player.a; x.putImageData(this.mapBase, 0, 0);
+    const c = $('map'), x = c.getContext('2d'), s = this.mapS || 6, a = this.g.player.a; x.putImageData(this.mapBase, 0, 0);
     x.save(); x.translate(a.x * s, a.y * s); x.rotate(a.aim); x.fillStyle = '#e8c870'; x.beginPath(); x.moveTo(12, 0); x.lineTo(-7, 6); x.lineTo(-4, 0); x.lineTo(-7, -6); x.closePath(); x.fill(); x.restore();
     x.fillStyle = 'rgba(230,230,220,0.85)'; x.font = '600 13px "Barlow Condensed", sans-serif';
-    for (const [t, X, Y] of (this.g.D.labels || [])) x.fillText(t, X * s, Y * s);
+    if (!this.g.terr) for (const [t, X, Y] of (this.g.D.labels || [])) x.fillText(t, X * s, Y * s);
     for (const m of this.g.mates || this.g.squad || []) { if (!m.a.alive) continue; x.fillStyle = m.human ? '#c9b27b' : '#93b18b'; x.beginPath(); x.arc(m.a.x * s, m.a.y * s, 5, 0, TAU); x.fill(); }
-    for (const M of this.g.emplacements || []) { x.strokeStyle = '#d6a341'; x.lineWidth = 2; x.beginPath(); x.moveTo(M.x * s, M.y * s); x.arc(M.x * s, M.y * s, 26, M.dir + M.arc[0], M.dir + M.arc[1]); x.closePath(); x.stroke(); }
+    for (const M of this.g.terr ? [] : this.g.emplacements || []) { x.strokeStyle = '#d6a341'; x.lineWidth = 2; x.beginPath(); x.moveTo(M.x * s, M.y * s); x.arc(M.x * s, M.y * s, 26, M.dir + M.arc[0], M.dir + M.arc[1]); x.closePath(); x.stroke(); }
   }
 }

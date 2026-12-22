@@ -72,9 +72,12 @@ export class FX {
   // ---------------------------------------------------------- calcos
   decal(tex, x, y, size, rot, tint, alpha, sx = 1, blend) { this.decalQ.push({ tex, x, y, size, rot, tint, alpha, sx, blend }); }
   flushDecals() {
-    if (!this.decalQ.length) return; const st = this.decalStage; st.removeChildren();
-    for (const d of this.decalQ) { const s = new PX.Sprite(d.tex); s.anchor.set(0.5); s.position.set(d.x, d.y); s.rotation = d.rot; s.tint = d.tint; s.alpha = d.alpha; const k = d.size / d.tex.width; s.scale.set(k * d.sx, k); if (d.blend) s.blendMode = d.blend; st.addChild(s); }
-    this.R.stampDecal(st); for (const c of st.children) c.destroy(); st.removeChildren(); this.decalQ.length = 0;
+    if (!this.decalQ.length) return; for (const d of this.decalQ) this.R.remember(d); this.paint(this.decalQ); this.decalQ.length = 0;
+  }
+  paint(list) {
+    const st = this.decalStage; st.removeChildren();
+    for (const d of list) { const s = new PX.Sprite(d.tex); s.anchor.set(0.5); s.position.set(d.x, d.y); s.rotation = d.rot; s.tint = d.tint; s.alpha = d.alpha; const k = d.size / d.tex.width; s.scale.set(k * d.sx, k); if (d.blend) s.blendMode = d.blend; st.addChild(s); }
+    this.R.stampDecal(st); for (const c of st.children.slice()) c.destroy(); st.removeChildren();
   }
   // ---------------------------------------------------------- disparos
   muzzle(x, y, ang, kind) {
@@ -191,9 +194,9 @@ export class FX {
     fx.decal(fx.T.scorch, x, y, kind === 'gl' ? 2.6 : 3.2, rnd(0, 6.28), 0x000000, 0.85);
   }
   // ---------------------------------------------------------- fuego persistente
-  fire(x, y, scale = 1) {
+  fire(x, y, scale = 1, key) {
     let acc = 0, accS = 0;
-    this.emitters.push({ update: (dt, t) => {
+    this.emitters.push({ key, update: (dt, t) => {
       acc += dt * 26 * scale; accS += dt * 5 * scale;
       while (acc > 1) { acc--; this.spawn('fx', this.T.flame, { x: x + rnd(-0.6, 0.6) * scale, y: y + rnd(-0.4, 0.4) * scale, vx: rnd(-0.2, 0.2), vy: rnd(-0.2, 0.2), s0: rnd(0.35, 0.7) * scale, s1: 0.1, a0: 0.9, a1: 0, life: rnd(0.3, 0.7), rise: 0, wind: 0.6, rot: rnd(TAU), vr: rnd(-2, 2) }); }
       while (accS > 1) { accS--; this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: x + rnd(-0.4, 0.4), y: y + rnd(-0.3, 0.3), vx: rnd(-0.2, 0.2), vy: rnd(-0.2, 0.2), s0: 0.6 * scale, s1: rnd(3, 5.5) * scale, a0: 0.55, a1: 0, life: rnd(5, 8), drag: 0.8, tint: 0x2a2724, wind: 1.6, vr: rnd(-0.4, 0.4) }); }

@@ -1,0 +1,27 @@
+// Cooperativo en el territorio con dos navegadores de verdad (WebRTC): cada uno en su zona, y luego juntos.
+import { informe } from './comprobar.mjs';
+import { servidor, sala, espera, G } from './navegador.mjs';
+export default async function () {
+  const R = informe('Cooperativo en territorio · dos navegadores'), srv = await servidor(), { A, B, cerrar } = await sala(srv.url, { map: 'terr', seed: 4242 });
+  try {
+    for (const p of [A, B]) { await p.setViewportSize({ width: 480, height: 300 }); await G(p, async () => { window.__S = await import('./js/net/state.js'); const g = window.__game; for (const h of g.humans) h.health.hit = () => ({ pen: false, prot: '', part: 'thorax', dmg: 0 }); for (const m of g.squad) m.a.health.hit = () => ({ pen: false, prot: '', part: 'thorax', dmg: 0 }); window.__dig = () => window.__S.digest(g, g.net); }); }
+    const igual = async () => JSON.stringify(await G(A, () => window.__dig())) === JSON.stringify(await G(B, () => window.__dig())), pronto = async (f, n = 40) => { for (let i = 0; i < n; i++) { if (await f()) return true; await A.waitForTimeout(1000); } return false; };
+    R.igual(await G(B, () => [window.__game.terr.seed, window.__game.terr.size]), [4242, 1024], 'el invitado genera el mismo territorio, con la semilla del anfitrión'); R.si(await pronto(igual), 'los dos mundos empiezan iguales');
+    const s = await G(B, () => { const g = window.__game, q = g.terr.sites.filter((z) => z.kind === 'town').sort((a, b) => a.r[0] - b.r[0])[0], a = g.player.a; a.x = a.px = q.r[0] + 60; a.y = a.py = q.r[1] + q.ay; return [a.x, a.y]; });
+    const cerca = (p) => G(p, (q) => window.__game.actors.filter((a) => a.team === 1 && a.alive && !a.asleep && Math.hypot(a.x - q[0], a.y - q[1]) < 90).map((a) => a.id).sort((x, y) => x - y), s);
+    R.si(await pronto(async () => { const a = await cerca(A), b = await cerca(B); return a.length > 3 && b.length >= a.length - 1; }), 'el invitado, a cientos de metros: el anfitrión activa esa zona y el invitado ve a su milicia', `${(await cerca(A)).length} y ${(await cerca(B)).length} milicianos`);
+    const z = await G(A, (q) => { const g = window.__game; return { lejos: Math.round(Math.hypot(g.player.a.x - q[0], g.player.a.y - q[1])), trozos: g.world.slots.size, mb: Math.round(g.world.bytes / 1048576) }; }, s); R.nota(`anfitrión: ${JSON.stringify(z)} · invitado: ${JSON.stringify(await G(B, () => ({ trozos: window.__game.world.slots.size, mb: Math.round(window.__game.world.bytes / 1048576) })))}`);
+    // cambios del invitado en una zona que el anfitrión no ve en pantalla
+    const c = await G(B, () => { const g = window.__game, a = g.player.a, d = g.doors.list.filter((q) => !q.open && !q.locked && q.kind === 'door').sort((p, q) => Math.hypot(p.cx - a.x, p.cy - a.y) - Math.hypot(q.cx - a.x, q.cy - a.y))[0], n = g.world.nearestNav(d.cx + (d.o === 'h' ? 0 : 0.8), d.cy + (d.o === 'h' ? 0.8 : 0), 4), [x, y] = g.world.navXY(n); a.x = a.px = x; a.y = a.py = y; return d.idx; }); await espera(B, 0.8); await G(B, (i) => { const g = window.__game; g.doors.toggle(g.doors.get(i), g.player.a); }, c);
+    R.si(await pronto(() => G(A, (i) => window.__game.doors.get(i)?.open === true, c)), 'el invitado abre una puerta en su zona y el anfitrión la abre'); R.si(await pronto(igual), 'mundos iguales después de los cambios');
+    // disparo del invitado: el daño lo decide el anfitrión aunque esté lejos
+    const v = await G(B, () => { const g = window.__game, a = g.player.a; const t = g.actors.filter((q) => q.team === 1 && q.alive && !q.asleep && !q.mount).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0]; return t && t.id; });
+    await G(A, (id) => { const g = window.__game, t = g.net.byId.get(id), ai = g.hostiles.find((h) => h.a === t); ai.update = () => {}; t.vx = t.vy = 0; }, v); await espera(B, 0.5);
+    for (let i = 0; i < 14; i++) { await G(B, (id) => { const g = window.__game, a = g.player.a, t = g.net.byId.get(id); if (!t.alive) return; for (let k = 0; k < 16; k++) { const an = k * 0.39, x = t.x + Math.cos(an) * 3, y = t.y + Math.sin(an) * 3; if (g.world.nav[g.world.navCell(x, y)] && g.world.los(x, y, 1.4, t.x, t.y, 1.2)) { a.x = a.px = x; a.y = a.py = y; break; } } a.aim = Math.atan2(t.y - a.y, t.x - a.x); a.gun.cd = 0; a.gun.mag = 30; a.gun.chamber = 1; a.sprint = false; a.fire(0.002, t.aimZFrom(a), 3); }, v); await espera(B, 0.35); }
+    R.si(await pronto(async () => !(await G(A, (id) => window.__game.net.byId.get(id).alive, v)) && !(await G(B, (id) => window.__game.net.byId.get(id).alive, v)), 15), 'el invitado abate a un miliciano: la baja la decide el anfitrión y la ven los dos');
+    // el anfitrión llega a la zona
+    await G(A, (q) => { const a = window.__game.player.a; a.x = a.px = q[0]; a.y = a.py = q[1] + 1; }, s); R.si(await pronto(async () => (await G(A, (q) => window.__game.world.loadedAt(q[0], q[1]) && window.__game.world.slots.size < 30, s)) && (await igual())), 'el anfitrión entra en la zona del invitado: una sola zona y mundos iguales'); R.igual(await G(A, ([i, id]) => [window.__game.doors.get(i).open, window.__game.net.byId.get(id).alive, !!window.__game.net.byId.get(id).rig], [c, v]), [true, false, true], 'y encuentra la puerta abierta y el cuerpo en su sitio');
+    R.igual([...A.errores, ...B.errores], [], 'sin errores en ninguna consola');
+  } finally { await cerrar(); srv.cerrar(); }
+  return R.fin();
+}
