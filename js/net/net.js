@@ -239,7 +239,10 @@ export class NetGame {
       case 'mort': if (!H) g.fires.apply(m); return;
       case 'shell': if (!H) g.fires.fly(Object.assign({}, m.o)); return;
       case 'mine': if (!H) g.mines.apply(m.m); return;
-      case 'rad': if (!H) { g.audio?.radio(g.player.a.x, g.player.a.y); g.hud?.squadMsg('Mando', m.x); } return;
+      case 'rad': if (!H) { g.audio?.radio(g.player.a.x, g.player.a.y); g.hud?.squadMsg(m.n || 'Mando', m.x); } return;
+      case 'join': if (!H) g.allies.apply([m.id, m.n, m.r, m.i, m.un]); return;
+      case 'licen': if (!H) g.allies.gone(m.id); return;
+      case 'aliado': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && g.front) { const t = g.allies.onReq(m, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'mreq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive && [m.x, m.y].every((v) => v === undefined || Number.isFinite(v))) g.fires.onReq(m, by); return; }
       case 'fuego': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.fires.request(by, m.x, m.y, m.sh); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'bag': if (H) { const by = actor(m.by); if (by && by.owner === from && m.inv && m.inv.s) by.bag = { inv: m.inv, H: m.H }; } return;

@@ -123,6 +123,8 @@ La guerra (`js/war`) solo existe en el anfitrión. Los invitados reciben lo que 
 | `hueco` | anf → inv | carga antiestructura: hueco en un muro, `b` = [x, y, radio]. Va también en `state` (`huecos`) y cuenta en el resumen |
 | `mort` | anf → inv | morteros (sitio, granadas, quién los sirve), quién lleva uno a cuestas y lo que le queda al de la base |
 | `mreq` | inv → anf | servir (`in`), dejar (`out`), disparar (`fire`), recoger (`pack`) o montar (`set`) un mortero |
+| `aliado` | inv → anf | reclutar (`rec`), devolver a un reclutado (`fuera`) o mandar a una unidad (`u`, con `o`: seguir, ir, asaltar, libre) |
+| `join` / `licen` | anf → inv | un hombre entra en el equipo o vuelve a su unidad. Quien se une tarde los recibe en `rec` con el estado completo |
 | `shell` | anf → inv | granada de mortero en vuelo: salida, caída, tipo y tiempo. La explosión llega aparte, en `boom` |
 | `fuego` / `rad` | inv → anf / anf → inv | pedir fuego de mortero sobre un punto (`he`, `smk`, `ill`), y lo que dice el mando por radio |
 | `mine` | anf → inv | una mina cambia de estado |

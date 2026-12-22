@@ -641,7 +641,7 @@ export const ORDERS = { clear: 'Limpiad el edificio', follow: 'Seguidme', hold: 
 const CAR = new Set(['mount', 'drive', 'convoy']);
 // ¿trabaja por su cuenta, lejos del jefe? (el detalle del mundo le acompaña)
 export const alone = (m) => { const O = m.order; if (O && O.type === 'follow') return !!m.a.veh && m.L.veh !== m.a.veh; return !!O && O.type !== 'suppress' && (O.type !== 'hold' || !!O.def || !!O.far); };
-const SLOTS = [[-2.0, 1.7], [-2.0, -1.7], [-3.9, 0.3], [-3.6, 2.9]]; // cuña tras el operador (x atrás, y lateral)
+const SLOTS = [[-2.0, 1.7], [-2.0, -1.7], [-3.9, 0.3], [-3.6, 2.9], [-3.6, -2.9], [-5.6, 1.1]]; // cuña tras el operador (x atrás, y lateral)
 
 const SHARED_CALL = new Set(['grenade_in', 'contact', 'man_down', 'target_down', 'rpg_in']);
 const R_CALM = ['Aquí estoy, tápame.', 'Rápido, por favor.', 'Gracias, aguanto.'];
@@ -671,7 +671,7 @@ export class FriendlyAI extends AI {
     if (type === 'dismount') { if (this.a.veh || this.a.trans || CAR.has(this.order.type)) { this.order = { type: 'out' }; this.path = null; } return; }
     if (type === 'route') { this.order = { type, pts: o.pts.map((p) => p.slice()), i: 0, loop: o.loop }; this.path = null; this.repathT = 0; return; }
     if (type === 'defend') { const ang = P.aim + (o.k || 0) * Math.PI * 2 / (o.n || 1); this.order = { type: 'move', def: 1, far, x, y, dir: ang, cx: x, cy: y }; if (!far) this.guard(); this.path = null; this.repathT = 0; return; }
-    if (type === 'move') { const off = [[0, 0], [1.4, 0.9], [-1.4, 0.9], [0, 1.8]][this.idx % 4]; const ang = Math.atan2(y - P.y, x - P.x), c = Math.cos(ang), s = Math.sin(ang);
+    if (type === 'move') { const off = [[0, 0], [1.4, 0.9], [-1.4, 0.9], [0, 1.8], [1.5, 2.7], [-1.5, 2.7]][this.idx % 6]; const ang = Math.atan2(y - P.y, x - P.x), c = Math.cos(ang), s = Math.sin(ang);
       const gx = x - c * off[1] - s * off[0], gy = y - s * off[1] + c * off[0]; const nn = this.g.world.nearestNav(gx, gy, 6); const pt = nn >= 0 ? this.g.world.navXY(nn) : [x, y];
       this.order = { type: 'move', x: pt[0], y: pt[1], dir: ang, far }; this.path = null; this.repathT = 0; return; }
     if (type === 'hold') { this.order = { type: 'hold', far: dist(this.a.x, this.a.y, P.x, P.y) > 90 ? 1 : 0, x: this.a.x, y: this.a.y, dir: P.aim }; this.path = null; return; }
@@ -965,7 +965,7 @@ export class FriendlyAI extends AI {
       // en marcha al paso, el arma vigila su sector en vez de apuntar al suelo del camino (corriendo, mira al frente)
       if (face !== null && O.type === 'follow' && sp <= 2.8 && !P.sprint) face = null;
       if (face === null) { // vigilancia: cada uno cubre un sector distinto
-        const base = O.type === 'hold' && O.dir !== undefined ? O.dir : P.aim, sect = [0.9, -0.9, Math.PI, 0.3][this.idx % 4];
+        const base = O.type === 'hold' && O.dir !== undefined ? O.dir : P.aim, sect = [0.9, -0.9, Math.PI, 0.3, 2.2, -2.2][this.idx % 6];
         this.lookT -= dt; if (this.lookT <= 0) { this.lookT = rnd(1.5, 3.5); this.lookAng = base + (O.def ? 0 : sect) + rnd(-0.5, 0.5); }
         face = this.lookAng;
       }

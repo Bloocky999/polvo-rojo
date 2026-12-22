@@ -17,7 +17,7 @@ export const sameDigest = (p, q) => p.d === q.d && p.g === q.g && p.p === q.p &&
 export function fullState(g, N, L) {
   return { t: 'state', doors: g.stream ? [...g.doors.log] : g.doors.list.map((d) => [d.idx, state(d)]),
     actors: g.stream ? [...N.byId.values()].filter((a) => (a.team === 1 || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)) : [], glass: [...g.brokenGlass], huecos: g.breaches, props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
-    dead: [...N.byId.values()].filter((a) => !a.alive && !a.gone).map((a) => [a.id, +(a.fall ? a.fall.ang : a.aim).toFixed(2), a.health.cause || '', +a.x.toFixed(2), +a.y.toFixed(2)]), boxes: g.loot.list.map((b) => N.packBox(b, L)), mort: g.fires ? g.fires.state() : null, mines: g.mines ? g.mines.state() : [] };
+    dead: [...N.byId.values()].filter((a) => !a.alive && !a.gone).map((a) => [a.id, +(a.fall ? a.fall.ang : a.aim).toFixed(2), a.health.cause || '', +a.x.toFixed(2), +a.y.toFixed(2)]), boxes: g.loot.list.map((b) => N.packBox(b, L)), mort: g.fires ? g.fires.state() : null, mines: g.mines ? g.mines.state() : [], rec: g.allies ? g.allies.state() : [] };
 }
 export function applyState(g, N, m) {
   for (const d of m.actors) N.spawn(d); for (const [i, s] of m.doors) g.doors.restore(i, s);
@@ -26,7 +26,7 @@ export function applyState(g, N, m) {
   for (const k of m.props) g.breakProp(k, true);
   for (const id of m.gone) { const a = N.byId.get(id); if (a && !a.gone && a !== g.player.a) N.removeActor(a); }
   for (const [id, ang, cause, x, y] of m.dead) { const a = N.byId.get(id); if (!a || !a.alive || a === g.player.a) continue; a.x = a.px = x; a.y = a.py = y; a.health.cause = cause; a._netDie = true; a.die(ang, null); }
-  if (m.mort) g.fires.apply(m.mort); for (const q of m.mines || []) g.mines.apply(q); for (const v of m.vehs) g.vehicles.apply(v); const ids = new Set(m.boxes.map((b) => b.id)); for (const b of g.loot.list) if (!b.tmp && !ids.has(b.id)) g.loot.remove(b); for (const b of m.boxes) g.loot.receive(b);
+  for (const q of m.rec || []) g.allies.apply(q); if (m.mort) g.fires.apply(m.mort); for (const q of m.mines || []) g.mines.apply(q); for (const v of m.vehs) g.vehicles.apply(v); const ids = new Set(m.boxes.map((b) => b.id)); for (const b of g.loot.list) if (!b.tmp && !ids.has(b.id)) g.loot.remove(b); for (const b of m.boxes) g.loot.receive(b);
 }
 // Los mensajes JSON de PeerJS no pueden pasar de 16 300 bytes: los grandes van en trozos por el canal fiable y ordenado
 export const PART = 12000;

@@ -26,6 +26,7 @@ import { Loot } from './loot.js';
 import { Vehicles } from './vehicles.js';
 import { Fires } from './fires.js';
 import { Mines } from './mines.js';
+import { Allies } from '../war/allies.js';
 import { War } from '../war/war.js';
 import { Front } from '../war/front.js';
 import { worldLoad, wear } from '../war/return.js';
@@ -78,7 +79,7 @@ function buildTerritory(g, size, gen, cap, rIn) {
 // simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = null }) {
-  new Fires(g); new Mines(g);
+  new Fires(g); new Mines(g); new Allies(g);
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -275,7 +276,7 @@ export function stepWorld(g, dt, inp) {
   for (const ai of g.ai) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.mines.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.mines.update(dt); g.allies.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);

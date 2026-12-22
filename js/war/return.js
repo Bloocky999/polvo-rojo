@@ -18,7 +18,9 @@ export function repaired(d, inst) { if (!d || !d.tg || !d.tg[inst]) return; cons
 export const wear = (a, m) => { if (!m) return; a.cid = m.id; if (m.inv) a.setInventory(unpackInv(m.inv)); if (m.H) { Object.assign(a.health.p, m.H.p); a.health.blood = m.H.b; if (m.H.pl !== undefined) a.health.plate = m.H.pl; } };
 export const healthOf = (a) => { const H = a.health, p = {}; for (const k in H.p) p[k] = +Math.max(0, Math.min(H.p[k], H.max[k])).toFixed(1); return { p, b: Math.round(H.blood), pl: Math.round(H.plate) }; };
 export function bringBack(g, done) {
-  const ops = g.front.ops; g.front.flush(); const w = g.war; for (const u of w.units) { if (u.wait > 1e6) u.wait = 60; delete u.hold; delete u.opGo; delete u.route0; } const o = ops && ops.op.main[0];
+  const ops = g.front.ops; g.front.flush(); const w = g.war; for (const u of w.units) { if (u.wait > 1e6) u.wait = 60; delete u.hold; delete u.fol; delete u.sent; delete u.opGo; delete u.route0; } const o = ops && ops.op.main[0];
   const crew = [...g.humans, ...g.squad.map((m) => m.a)].filter((a) => a.cid).map((a) => { const bag = a.bag; return { id: a.cid, dead: !a.alive, down: !!a.downed && a.alive, H: !a.alive ? null : a.remote && bag && bag.H ? bag.H : healthOf(a), inv: !a.alive ? null : a.remote ? (bag && bag.inv) || null : a.inv ? packInv(a.inv) : null, kills: a.kc || 0 }; });
-  return { war: w.save(), world: worldSave(g, g.worldOld), crew, ext: ops ? { x: ops.ext.x, y: ops.ext.y } : null, done: Object.assign({}, done, { inst: o ? o.inst : 0 }) };
+  // reclutados sobre el terreno: los que vuelven en pie o heridos; quien no quepa en el equipo se queda en su unidad
+  const rec = g.squad.filter((m) => m.a.rec && m.a.alive).map((m) => ({ name: m.name, role: m.a.role, u: m.a.rec.u, un: m.a.rec.un, m: m.a.rec.m, H: healthOf(m.a), inv: m.a.inv ? packInv(m.a.inv) : null, kills: m.a.kc || 0 }));
+  return { rec, war: w.save(), world: worldSave(g, g.worldOld), crew, ext: ops ? { x: ops.ext.x, y: ops.ext.y } : null, done: Object.assign({}, done, { inst: o ? o.inst : 0 }) };
 }

@@ -5,7 +5,7 @@ import { carOK } from '../sim/game.js';
 import { TacMap, terrBase, cityBase, MARKS, metros, largo } from './tacmap.js';
 export class FieldMap {
   constructor(g) {
-    this.g = g; g.tac = g.tac || { mk: [], rt: [] }; this.seen = new Map(); this.guns = new Set(); this.cars = new Set(); this.map = new TacMap({ data: () => this.data(), notes: () => g.tac, pick: (q, x, y) => this.order(q, x, y), changed: () => { this.share(); this.info(true); } }); $('mapSlot').replaceChildren(this.map.el); this.map.pad = () => [0, 0, innerWidth > 860 ? $('mapInfo').offsetWidth + 14 : 0, 54]; this.cv = this.map.cv; this.cv.id = 'map'; this.leg = 0; this.open = false;
+    this.g = g; g.tac = g.tac || { mk: [], rt: [] }; this.seen = new Map(); this.guns = new Set(); this.cars = new Set(); this.map = new TacMap({ data: () => this.data(), notes: () => g.tac, pick: (q, x, y) => this.order(q, x, y), changed: () => { this.share(); this.info(true); } }); this.map.live = 1; $('mapSlot').replaceChildren(this.map.el); this.map.pad = () => [0, 0, innerWidth > 860 ? $('mapInfo').offsetWidth + 14 : 0, 54]; this.cv = this.map.cv; this.cv.id = 'map'; this.leg = 0; this.open = false;
   }
   // lo que hayan visto los nuestros, apuntado aunque el mapa esté cerrado
   watch() {
@@ -19,7 +19,7 @@ export class FieldMap {
     return { me, mates, cars, goals, pin, contacts: [...this.seen.values()].map((c) => ({ x: c.x, y: c.y, a: g.time - c.t })), guns: [...this.guns].map((M) => ({ x: M.x, y: M.y, a: M.dir + M.arc[0], b: M.dir + M.arc[1], n: M.kind === 'dshk' ? 'DShK' : 'PKM en trípode' })) };
   }
   // clic en el mapa: órdenes para ese sitio
-  order(q, x, y) { if (this.g.player.a.mort) { this.g.fires.shot(this.g.player.a, x, y); this.map.paint(); return; } this.used = 1; const g = this.g, M = this.map, c = M.cv.getBoundingClientRect(), k = M.cv.width / c.width, v = q && q.t === 'car' ? g.vehicles.get(q.d.id) : null; if (v) { x = v.x; y = v.y; } else if (q && q.t === 'mark') { x = q.d.x; y = q.d.y; } g.orderMenu.show(c.left + (M.ox + x * M.s) / k, c.top + (M.oy + y * M.s) / k, x, y, v, M); M.paint(); }
+  order(q, x, y) { if (this.g.player.a.mort) { this.g.fires.shot(this.g.player.a, x, y); this.map.paint(); return; } this.used = 1; const g = this.g, M = this.map, c = M.cv.getBoundingClientRect(), k = M.cv.width / c.width, v = q && q.t === 'car' ? g.vehicles.get(q.d.id) : null; if (v) { x = v.x; y = v.y; } else if (q && q.t === 'mark') { x = q.d.x; y = q.d.y; } g.orderMenu.show(c.left + (M.ox + x * M.s) / k, c.top + (M.oy + y * M.s) / k, x, y, v, M, q && q.t === 'own' && q.d.c > 0 ? q.d.id : 0); M.paint(); }
   // a dónde va cada uno según su orden: la ruta de verdad si se conoce (en quien lleva la partida), o la línea recta
   goals() { const g = this.g, out = [], used = new Set(); for (const m of g.squad) { const a = m.a, O = m.order, v = a.veh; if (!a.alive || !O || (v && used.has(v))) continue; if (v && v.pilot && v.pilot.L) { used.add(v); out.push([[v.x, v.y], ...v.pilot.L.slice(v.pilot.i)]); } else if (O.type === 'route' && O.pts) out.push([[a.x, a.y], ...O.pts.slice(O.i)]); else if ((O.type === 'move' || O.type === 'drive') && O.x !== undefined && Math.hypot(O.x - a.x, O.y - a.y) > 4) { if (v) used.add(v); out.push([[a.x, a.y], [O.x, O.y]]); } } return out; }
   show(v) {

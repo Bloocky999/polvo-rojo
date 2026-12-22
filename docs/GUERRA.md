@@ -64,6 +64,14 @@ rueda de un vehículo que se esté simulando; a pie no saltan y a las unidades q
 sitio), y otro en la base que tira a petición. En campaña, lo que puede tirar la base sale de su munición. La primera granada va más desviada; repetir
 sobre el mismo punto corrige. El humo corta la vista de todos (`World.haze`) y no para balas ni metralla (`losHard`); la bengala ilumina 40 s.
 
+## Aliados
+
+`js/war/allies.js`. Solo decide el anfitrión; un invitado pide y él valida.
+
+- **Reclutar.** Junto a un soldado de otra unidad, mantener O 1,4 s. Deja de estar en su unidad (que pierde a ese hombre de verdad) y pasa a Halcón como uno más: panel, órdenes, vehículos, morteros. No viene si su unidad está en combate, si es el jefe, si va en un vehículo o si en su unidad quedarían menos de dos. El equipo llega a seis contando jugadores. Desde el menú de órdenes, con él solo elegido, se le puede devolver. En campaña, quien vuelve vivo se queda en el equipo si hay sitio (siete); si no, sigue en su unidad.
+- **Mandar a una unidad.** El menú de órdenes (º, o el mapa) tiene una segunda fila con las unidades propias cercanas: «Seguidnos», «Id a este punto y mantenedlo», «Asaltad este punto» y, si ya os siguen, «Volved a lo vuestro». En el mapa se elige pulsando la unidad, esté donde esté. Como mucho siguen dos a la vez. Una guarnición no se mueve, y la unidad que forma parte de la operación tampoco cambia de tarea.
+- **Cómo siguen.** A pie van detrás a unos metros. Motorizadas avanzan a saltos: con el jugador a pie esperan y le alcanzan; con el jugador en vehículo van en columna. Mientras siguen (`u.fol`) nadie más las reclama. Si se hunden, se retiran como siempre. `fol` no se guarda.
+
 ## Sonido
 
 `Front.sounds()` da lo que se podría oír cerca de algún jugador: columnas en marcha (hasta 520 m), combates (950 m), sirenas (430 m) y

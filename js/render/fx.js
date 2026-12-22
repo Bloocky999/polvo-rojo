@@ -187,7 +187,7 @@ export class FX {
   // salida de una granada de 40 mm o de un cohete (con su chorro trasero)
   launch(kind, ox, oy, ang) {
     if (kind === 'mort') { // salida del mortero: llamarada corta en la boca, humo que sube y polvo que salta alrededor de la placa
-      const mx = ox + Math.cos(ang) * 0.3, my = oy + Math.sin(ang) * 0.3; this.spawn('fx', this.T.soft, { x: mx, y: my, s0: 0.7, s1: 1.7, a0: 1, a1: 0, life: 0.09, tint: 0xffd08a }); this.light(mx, my, 1.6, 9, [1, 0.74, 0.42], this.g.night ? 4 : 2.4, 0.1, 6);
+      const mx = ox + Math.cos(ang) * 0.42, my = oy + Math.sin(ang) * 0.42; this.spawn('fx', this.T.soft, { x: mx, y: my, s0: 0.7, s1: 1.7, a0: 1, a1: 0, life: 0.09, tint: 0xffd08a }); this.light(mx, my, 1.6, 9, [1, 0.74, 0.42], this.g.night ? 4 : 2.4, 0.1, 6);
       for (let k = 0; k < 9; k++) this.spawn('high', this.T.puff[k % 3], { x: mx, y: my, z: 1.4, vx: Math.cos(ang) * rnd(0.3, 2) + rnd(-0.6, 0.6), vy: Math.sin(ang) * rnd(0.3, 2) + rnd(-0.6, 0.6), s0: 0.3, s1: rnd(1.1, 2.2), a0: 0.42, a1: 0, life: rnd(1.2, 2.6), drag: 0.35, tint: 0xd6d2c8, wind: 1.4, vr: rnd(-1, 1) });
       for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, v = rnd(1.2, 3.4); this.spawn('low', this.T.puff[k % 3], { x: ox, y: oy, z: 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s0: 0.3, s1: rnd(0.8, 1.4), a0: 0.36, a1: 0, life: rnd(0.7, 1.5), drag: 0.06, tint: 0xb8a47e, wind: 0.6, solid: 0.2 }); } this.shake(0.12 * clamp(1 - Math.hypot(ox - this.g.player.a.x, oy - this.g.player.a.y) / 12, 0, 1)); return; }
     if (kind === 'smk') { // granada de humo que se abre: chispas de fósforo y el primer golpe de humo
