@@ -5,7 +5,7 @@
 //  · lo que se ha cambiado (puertas, cristales, objetos rotos, botín) queda apuntado y se repone al volver.
 // El anfitrión carga la zona de todos y es quien crea a la milicia; un invitado carga solo la suya, con la misma semilla.
 import { Actor } from './actors.js';
-import { AI, Squad } from './ai.js';
+import { AI, Squad, alone } from './ai.js';
 import { Emplacement } from './emplacements.js';
 import { CH_M } from '../world/chunks.js';
 import { sat } from './vehicles.js';
@@ -27,7 +27,9 @@ export class Stream {
   // puntos que necesitan detalle: los jugadores (en un invitado, solo él) y lo que enseña la cámara de esta máquina
   focus() {
     const g = this.g, L = []; for (const a of g.humans) if (!a.gone && a.alive && (this.auth || a === g.player.a)) L.push([a.x, a.y, this.rIn]);
-    const v = g.viewer || (g.player && g.player.a); if (v && (!v.alive || v !== g.player.a || !this.auth)) L.push([v.x, v.y, this.rIn]); const f = g.player && g.player.a.field; if (f) L.push([(f[0] + f[2]) / 2, (f[1] + f[3]) / 2, R_CAM]); if (g.extraFocus) L.push(...g.extraFocus()); return L;
+    const v = g.viewer || (g.player && g.player.a); if (v && (!v.alive || v !== g.player.a || !this.auth)) L.push([v.x, v.y, this.rIn]); const f = g.player && g.player.a.field; if (f) L.push([(f[0] + f[2]) / 2, (f[1] + f[3]) / 2, R_CAM]); if (g.extraFocus) L.push(...g.extraFocus());
+    // los compañeros que cumplen una orden lejos: su entorno es tan real como el del jugador
+    if (this.auth) for (const m of g.squad) if (m.a.alive && m.friendly && alone(m) && L.every((q) => q[2] < R_CAM || Math.hypot(q[0] - m.a.x, q[1] - m.a.y) > q[2] - 60)) L.push([m.a.x, m.a.y, R_CAM]); return L;
   }
   near(L, extra) { const C = this.W.C, out = new Map(); for (const [x, y, r0] of L) { const r = r0 + extra, x0 = Math.max(0, Math.floor((x - r) / CH_M)), x1 = Math.min(C - 1, Math.floor((x + r) / CH_M)), y0 = Math.max(0, Math.floor((y - r) / CH_M)), y1 = Math.min(C - 1, Math.floor((y + r) / CH_M)); for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) { const d = Math.hypot(Math.max(X * CH_M - x, 0, x - (X + 1) * CH_M), Math.max(Y * CH_M - y, 0, y - (Y + 1) * CH_M)); if (d <= r) { const k = Y * C + X, q = out.get(k); if (q === undefined || d < q) out.set(k, d); } } } return out; }
   // carga inmediata alrededor de un punto (arranque, o emergencia)
@@ -90,7 +92,7 @@ export class Stream {
   wake() { if (!this.auth) return; for (const ai of this.sleeping.slice()) { const a = ai.a; if (ai.cmd) continue; if (a.alive && !a.veh) this.travel(ai); if (this.W.loadedAt(a.x, a.y)) this.rouse(ai); } }
   // avance de un dormido: sin celdas, a paso constante por la red de caminos (0,2 s cada vez)
   travel(ai) {
-    const a = ai.a, g = this.g; let v = 0, L = null; if (ai.friendly) { if (ai.order.type === 'hold') return; const P = ai.L || g.player.a; if (!ai.far || ai.fi >= ai.far.length || Math.hypot(P.x - ai.farX, P.y - ai.farY) > 25) { ai.far = this.T.route(a.x, a.y, P.x, P.y); ai.fi = 0; ai.farX = P.x; ai.farY = P.y; } L = ai.far; v = 3; }
+    const a = ai.a, g = this.g; let v = 0, L = null; if (ai.friendly) { const O = ai.order; if (O.type === 'hold') return; const P = O.type === 'move' ? O : O.type === 'route' ? { x: O.pts[O.i][0], y: O.pts[O.i][1] } : ai.L || g.player.a; if (!ai.far || ai.fi >= ai.far.length || Math.hypot(P.x - ai.farX, P.y - ai.farY) > 25) { ai.far = this.T.route(a.x, a.y, P.x, P.y); ai.fi = 0; ai.farX = P.x; ai.farY = P.y; } L = ai.far; v = 3; }
     else if (ai.state === 'patrol' && ai.route) { if (ai.sp.pl > 0) { const M = ai.squad.members.find((m) => m.sp.pl === 0 && m.a.alive && m.a.asleep); if (M) { a.x = M.a.x - 1.3 * ai.sp.pl; a.y = M.a.y + (ai.sp.pl % 2 ? 0.6 : -0.6); ai.ri = M.ri; return; } } v = 1.15; }
     if (!v) return; let d = v * 0.2; while (d > 0) { const p = L ? L[ai.fi] : ai.route[ai.ri]; if (!p) return; const q = Math.hypot(p[0] - a.x, p[1] - a.y); if (q <= d) { a.x = p[0]; a.y = p[1]; d -= q; if (L) { if (++ai.fi >= L.length) return; } else ai.ri = (ai.ri + 1) % ai.route.length; if (q < 1e-6 && !L && ai.route.length < 2) return; } else { a.x += (p[0] - a.x) / q * d; a.y += (p[1] - a.y) / q * d; a.aim = Math.atan2(p[1] - a.y, p[0] - a.x); d = 0; } }
   }

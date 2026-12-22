@@ -3,6 +3,7 @@
 // ocurre aquí; lo que ocurre cerca lo simulan los personajes de verdad y front.js devuelve el resultado a estas fichas.
 // Nadie sale de la nada: cada soldado, vehículo, caja de munición y litro de combustible es una cantidad que existe,
 // se mueve por la red de caminos y se gasta.
+import { CALLSIGNS, renamedUnit } from '../sim/names.js';
 import * as Camp from './theatre.js';
 import { RNG, clamp } from '../core/util.js';
 
@@ -67,7 +68,7 @@ export class War {
   newVeh(type, side, i, o = {}) { return Object.assign({ id: this.id(), type, side, x: i.gate[0][0], y: i.gate[0][1], h: 0, hp: 1, fuel: 0.85, dead: false, u: 0, load: null }, o); }
   addVeh(...a) { const v = this.newVeh(...a); this.vehs.push(v); return v; }
   raise(type, side, i, n, vt = []) {
-    const R = this.R, NM = side ? ['Halcones', 'Lobos', 'Zorros', 'Cuervos', 'Víboras', 'Chacales', 'Buitres', 'Escorpiones', 'Linces', 'Erizos'] : ['Ariete', 'Bastión', 'Cincel', 'Dardo', 'Yunque', 'Faro'], k = this.units.filter((u) => u.side === side && u.type !== 'gar').length;
+    const R = this.R, NM = side ? ['Halcones', 'Lobos', 'Zorros', 'Cuervos', 'Víboras', 'Chacales', 'Buitres', 'Escorpiones', 'Linces', 'Erizos'] : CALLSIGNS, k = this.units.filter((u) => u.side === side && u.type !== 'gar').length;
     const u = { id: this.id(), side, type, name: (type === 'convoy' ? 'Convoy ' : '') + NM[(k + (side ? this.seed : 0)) % NM.length] + (k >= NM.length ? ' ' + (1 + ((k / NM.length) | 0)) : ''), home: i.id, men: [], vehs: [], x: i.gate[0][0], y: i.gate[0][1], h: 0, st: 'home', n0: n, moral: R.range(0.8, 1), ammo: 1, med: 2, alert: 0, rep: { t: 0, x: i.x, y: i.y }, wait: 20 };
     for (let q = 0; q < n; q++) { const w = side ? (type === 'recon' ? (q ? 'ak74' : 'svd') : type === 'apoyo' ? ['pkm', 'akm', 'pkm', 'rpk'][q % 4] : q % 5 === 3 ? 'pkm' : q % 3 === 2 ? 'ak74' : 'akm') : type === 'recon' ? (q ? 'm4' : 'mk14') : q % 4 === 3 ? 'm249' : 'm4'; const m = this.man(w, q === 0 ? 'leader' : undefined); if (side && ((type === 'apoyo' && q === 1) || (type === 'qrf' && q === 2) || (type === 'asalto' && q === 2))) m.r = 'rpg'; u.men.push(m); }
     for (const t of vt) u.vehs.push(this.addVeh(t, side, i, { u: u.id }).id); this.units.push(u); return u;
@@ -236,5 +237,5 @@ export class War {
   // en campaña, además, el estado de cada zona y por dónde se abastecen las posiciones propias (se recalcula cada pocos segundos)
   situation() { if (!this.camp) return {}; const n = this.insts.reduce((s, i) => s + i.side * 7 + (i.gone ? 3 : 0) + i.dmg, 0); if (!this._sit || Math.abs(this.t - this._sit.t) > 8 || this._sit.n !== n) this._sit = { t: this.t, n, z: Camp.zones(this), ln: Camp.supplyLines(this) }; return { z: this._sit.z, ln: this._sit.ln }; }
   save() { const { v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp } = this; return JSON.parse(JSON.stringify({ v, seed, diff, t, nid, units, insts, vehs, mail, orders, log, hq, acc, cmdT, camp, rng: this.R.s, intel: this.intel.map((m) => [...m.values()]) })); }
-  static load(T, d) { const w = new War(T, d); for (const k of ['v', 't', 'nid', 'units', 'insts', 'vehs', 'mail', 'orders', 'log', 'hq', 'acc', 'cmdT', 'camp']) if (d[k] !== undefined) w[k] = JSON.parse(JSON.stringify(d[k])); w.R.s = d.rng; w.intel = d.intel.map((L) => new Map(L.map((e) => [e.k, e]))); return w; }
+  static load(T, d) { const w = new War(T, d); for (const k of ['v', 't', 'nid', 'units', 'insts', 'vehs', 'mail', 'orders', 'log', 'hq', 'acc', 'cmdT', 'camp']) if (d[k] !== undefined) w[k] = JSON.parse(JSON.stringify(d[k])); for (const u of w.units) if (u.side === 0) u.name = renamedUnit(u.name); w.R.s = d.rng; w.intel = d.intel.map((L) => new Map(L.map((e) => [e.k, e]))); return w; }
 }

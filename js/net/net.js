@@ -234,7 +234,7 @@ export class NetGame {
       case 'war': if (!H) { g.warView = m.v; g.events.emit('war', m.v); } return;
       case 'opact': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) g.front.ops.act(m.id, by); } return;
       case 'bag': if (H) { const by = actor(m.by); if (by && by.owner === from && m.inv && m.inv.s) by.bag = { inv: m.inv, H: m.H }; } return;
-      case 'opsup': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) L.send({ t: 'optoast', x: g.front.ops.support(by) }); } return;
+      case 'opsup': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) L.send({ t: 'optoast', x: Number.isFinite(m.x) && Number.isFinite(m.y) ? g.front.ops.support(by, m.x, m.y) : g.front.ops.support(by) }); } return;
       case 'optoast': if (!H) g.hud?.toast(m.x); return;
       case 'zz': { const a = !H && actor(m.id); if (!a) return; a.nz = !!m.z; if (!m.z) { a.nb = []; a.x = a.px = m.x; a.y = a.py = m.y; } return; }
       case 'fire': { const a = actor(m.o); if (!a || (H && a.owner !== from)) return; this.remoteFire(a, m); this.relay(m, L); return; }
@@ -274,7 +274,7 @@ export class NetGame {
         if (a === g.player.a && msg) g.hud?.toast(`${who}: ${msg}`); return; }
       case 'mark': if (H) { const by = actor(m.by); if (by) { if (g.time < (by.markCD || 0)) return; by.markCD = g.time + 0.8; } const a = m.id ? actor(m.id) : null; g.mark = { actor: a && a.alive ? a : null, x: m.x, y: m.y, t: g.time, seen: g.time }; this.h.markAck(actor(m.by), !!a); } return;
       case 'tac': g.hud?.field.got(m); this.relay(m, L); return;
-      case 'order': if (H) { const by = actor(m.by); if (by && by.alive) this.h.order(m.type, m.x, m.y, by); } return;
+      case 'order': if (H) { const by = actor(m.by); if (by && by.alive) this.h.order(String(m.type), +m.x || 0, +m.y || 0, by, { v: m.v ? +m.v : undefined, who: Array.isArray(m.who) ? m.who.slice(0, 8).map(Number) : undefined }); } return;
       case 'team': if (!H) this.applyTeam(m); return;
       case 'gone': if (!H) { const a = actor(m.id); if (a && !a.gone) { this.removeActor(a); if (!m.q) g.hud?.toast(`${this.nameOf(a)} se ha desconectado`); } } return;
       case 'end': if (!H) this.h.end(m.win, m.why, m.d); return;

@@ -3,7 +3,7 @@
 import { informe } from './comprobar.mjs';
 import { pasos, mandos, SQUAD, DUSK, DT } from './headless.mjs';
 import { piloto, inmortal } from './andar.mjs';
-import { newGame, buildWorld, deploy, stepWorld } from '../js/sim/game.js';
+import { newGame, buildWorld, deploy, stepWorld, issueOrder } from '../js/sim/game.js';
 import { NetGame } from '../js/net/net.js';
 import { digest, sameDigest } from '../js/net/state.js';
 import { F_GLASS } from '../js/world/grid.js';
@@ -15,7 +15,7 @@ export function red(n, { seed = 4242, map = 'terr', lag = 0.05, loss = 0.05, ini
   const roster = Array.from({ length: n }, (_, i) => ({ name: 'J' + (i + 1), role: ['rifle', 'medic', 'mg', 'gren'][i] })), G = [], T = [];
   const cable = (a, b) => ({ idx: b, send: (m) => { const s = JSON.stringify(m); if (a === 0) C.json += s.length; C.q.push([C.t + lag, () => { const L = T[b].links.find((l) => l.idx === a); T[b].on.msg(L, JSON.parse(s)); }]); }, sendBin: (d) => { if (a === 0) C.bytes += d.byteLength; if (C.rx.next() < loss) return; const c = d.slice(0); C.q.push([C.t + lag, () => { const L = T[b].links.find((l) => l.idx === a); T[b].on.bin(L, c); }]); } });
   for (let i = 0; i < n; i++) { const t = { on: {}, links: i ? [cable(i, 0)] : [], list() { return this.links; }, broadcast(m, ex) { for (const L of this.links) if (L !== ex) L.send(m); }, binGroups() { return this.links.map((L) => ({ links: [L], send: (b) => L.sendBin(b) })); }, destroy() {} }; T.push(t); } for (let i = 1; i < n; i++) T[0].links.push(cable(0, i));
-  const hooks = { lost() {}, checkEnd() {}, loadedChanged() {}, go() {}, markAck() {}, order() {}, end() {} };
+  const hooks = { lost() {}, checkEnd() {}, loadedChanged() {}, go() {}, markAck() {}, order: (type, x, y, by, o) => issueOrder(G[0], type, x, y, by, o), end() {} };
   for (let i = 0; i < n; i++) { const g = newGame({ diff: 'veterano' }); g.net = new NetGame(g, T[i], roster, i, hooks); buildWorld(g, { map, seed, env: DUSK, size, war }); if (g.stream) { if (inicio) Object.assign(g.terr.start, inicio); g.stream.prime(g.terr.start.x, g.terr.start.y); } deploy(g, { roster, me: i, client: i > 0, squadRoles: SQUAD }); g.net.attach(); g.inp = mandos(); g.inp.wx = g.player.a.x - 9; g.inp.wy = g.player.a.y; g.running = true; inmortal(g.player.a); G.push(g); if (i) g.net.toHost({ t: 'loaded' }); }
   C.reparte = () => { for (let k = 0; k < C.q.length; k++) if (C.q[k][0] <= C.t) { const f = C.q[k][1]; C.q.splice(k--, 1); f(); } };
   C.pasos = (N, antes) => { for (let i = 0; i < N; i++) { C.t += DT; C.reparte(); antes && antes(i); for (const g of G) { stepWorld(g, DT, g.inp); g.inp.press.clear(); } } };

@@ -39,7 +39,7 @@ html,body{margin:0;height:100%;background:var(--c0);color:var(--t1);overflow:hid
 body{font:400 var(--f2)/1.4 var(--bd);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
 [hidden]{display:none!important}
 #stage,#stage canvas{position:fixed;inset:0;display:block}#ov{position:fixed;inset:0;pointer-events:none}
-body.playing{cursor:none}body.playing.mapping,body.ui-open{cursor:default!important}
+body.playing{cursor:none}body.playing.mapping,body.playing.ordering,body.ui-open{cursor:default!important}
 h1,h2,h3,h4,h5,p,ul,dl,dd{margin:0;padding:0;font-weight:inherit;font-size:inherit}ul{list-style:none}
 button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
 :focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
@@ -219,6 +219,13 @@ body.camp:not(.mpClient) .noCamp{display:none!important}body:not(.camp) .campOnl
 #rotMsg{display:none}@media (orientation:portrait){body.touch #rotMsg{display:flex;position:fixed;inset:0;z-index:40;background:var(--c0);flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:auto}body.touch #rotMsg b{font:600 24px var(--hd)}body.touch #rotMsg span{color:var(--t2)}}
 body.touch #orders,body.touch #compass,body.touch .uiHint{display:none}body.touch #quick{right:10px;top:48px;bottom:auto;pointer-events:auto;z-index:6}body.touch #quick .qb{width:46px;height:46px}body.touch #prompt{pointer-events:auto;z-index:6;bottom:26px;background:rgba(17,19,18,.8);border:1px solid var(--ac);padding:8px 14px}body.touch #prompt:empty{display:none}
 body.touch #weapon{right:auto;left:50%;bottom:auto;top:44px;transform:translateX(-50%) scale(.8);transform-origin:top center;text-align:center}body.touch #toast{top:40%}.tclose{display:none}body.touch .tclose{display:inline-flex;margin-left:8px}body.touch .uiHead .tclose:first-of-type{margin-left:auto}body.touch .ui{touch-action:none;overflow:auto}
+
+/* menú de órdenes */
+#ordM{position:fixed;z-index:9;width:21.5rem;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:rgba(14,15,15,.96);border:1px solid var(--ln3);box-shadow:0 10px 30px rgba(0,0,0,.5);animation:fd .08s}
+.oW{display:flex;border-bottom:1px solid var(--ln2)}.oW button{flex:1;min-width:0;min-height:2rem;padding:0 .35rem;background:none;border:0;border-right:1px solid var(--ln);color:var(--t2);font:600 var(--f1)/1 var(--hd);cursor:pointer}.oW button:last-child{border-right:0}.oW button:hover{color:var(--t1);background:var(--c3)}.oW button.on{background:var(--ac);color:var(--ac-ink)}
+.oH{display:flex;justify-content:space-between;gap:var(--s3);padding:.5rem var(--s3) .2rem;color:var(--t2);font:600 var(--f1)/1.3 var(--hd)}.oH small{color:var(--t3);font-size:inherit;font-weight:500}
+.oI{display:grid;grid-template-columns:1.35rem 1.3rem minmax(0,1fr) auto;align-items:center;gap:.5rem;width:100%;min-height:1.9rem;padding:.1rem var(--s3);background:none;border:0;color:var(--t1);text-align:left;font:500 var(--f1)/1.25 var(--bd);cursor:pointer}.oI:hover,.oI:focus-visible{background:var(--c3)}.oI kbd{justify-self:center}.oI kbd:empty{visibility:hidden}.oI .ico{width:1.15rem;height:1.15rem;color:var(--ac)}.oI small{color:var(--t3);font-size:.85em;white-space:nowrap}
+@media (pointer:coarse){.oI{min-height:2.5rem}.oI kbd{display:none}.oI{grid-template-columns:1.3rem minmax(0,1fr) auto}}
 </style>
 </head>
 <body>
@@ -244,7 +251,7 @@ body.touch #weapon{right:auto;left:50%;bottom:auto;top:44px;transform:translateX
 <div id="fps" class="hud" hidden></div>
 <div id="squad" class="hud" hidden><div class="hd"><span>Halcón</span><span class="roe" id="roe"></span></div><div id="sqRows"></div></div>
 <div id="radio" class="hud" hidden></div>
-<div id="orders" class="hud fade" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>N</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>U</kbd>Limpiar</span><span><kbd>T</kbd>Fuego</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
+<div id="orders" class="hud fade" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>N</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>U</kbd>Limpiar</span><span><kbd>T</kbd>Fuego</span><span><kbd>º</kbd>Más órdenes</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
 <div id="mapov" hidden><div id="mapSlot"></div><aside id="mapInfo"></aside></div>
 
 <!-- menú -->
@@ -6071,6 +6078,55 @@ void main(void)\r
         hit2.push({ t: "mark", x: px, y: py, r: r + 4 * u, d: m, i });
       });
     }
+    if (on("propias")) for (const L of o.goals || []) {
+      x.strokeStyle = "#0a0b0b";
+      x.lineWidth = 5 * u;
+      line3(L);
+      x.strokeStyle = OWN2;
+      x.lineWidth = 2.2 * u;
+      x.setLineDash([7 * u, 4 * u]);
+      line3(L);
+      x.setLineDash([]);
+      x.globalAlpha = 1;
+      const e = L[L.length - 1], r = 5.5 * u;
+      x.beginPath();
+      x.moveTo(X(e[0]), Y(e[1]) - r);
+      x.lineTo(X(e[0]) + r, Y(e[1]));
+      x.lineTo(X(e[0]), Y(e[1]) + r);
+      x.lineTo(X(e[0]) - r, Y(e[1]));
+      x.closePath();
+      x.fillStyle = "#0a0b0b";
+      x.fill();
+      x.stroke();
+    }
+    for (const c of o.cars || []) {
+      const L = Math.max(8 * u, 2.6 * s), w = L * 0.46;
+      x.save();
+      x.translate(X(c.x), Y(c.y));
+      x.rotate(c.h);
+      x.fillStyle = c.in ? OWN2 : "#0a0b0b";
+      x.strokeStyle = c.in ? "#0a0b0b" : OWN2;
+      x.lineWidth = 1.7 * u;
+      x.beginPath();
+      x.rect(-L, -w, L * 1.45, w * 2);
+      x.rect(L * 0.45, -w * 0.82, L * 0.55, w * 1.64);
+      x.fill();
+      x.stroke();
+      x.restore();
+      hit2.push({ t: "car", x: X(c.x), y: Y(c.y), r: L + 3 * u, d: c });
+    }
+    if (o.pin) {
+      const px = X(o.pin.x), py = Y(o.pin.y);
+      x.strokeStyle = T1;
+      x.lineWidth = 2 * u;
+      x.beginPath();
+      x.arc(px, py, 7 * u, 0, TAU2);
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        x.moveTo(px + i * 4 * u, py + j * 4 * u);
+        x.lineTo(px + i * 12 * u, py + j * 12 * u);
+      }
+      x.stroke();
+    }
     for (const m of o.mates || []) {
       x.fillStyle = OWN2;
       x.strokeStyle = "#0a0b0b";
@@ -6103,6 +6159,7 @@ void main(void)\r
   var ZST = { aliado: "bajo control propio", enemigo: "control enemigo", disputado: "en disputa", abandonado: "sin guarnici\xF3n", amenazado: "amenazada" };
   function tip(h3) {
     const d = h3.d;
+    if (h3.t === "car") return `${d.n}: ${d.in ? `${d.in} a bordo de ${d.of}` : `vac\xEDo, ${d.of} plazas`}. Clic para dar \xF3rdenes`;
     if (h3.t === "zone") return "Zona sin reconocer: no se sabe qu\xE9 hay";
     if (h3.t === "inst" && d.z && ZST[d.z.st]) return `${d.n}, ${KIND[d.k].toLowerCase()}. ${ZST[d.z.st].replace(/^./, (c) => c.toUpperCase())}${d.g ? `, ${d.side ? `unos ${d.g} hombres (${LABEL[d.l].toLowerCase()})` : `${d.g} hombres`}` : ""}${d.z.dmg >= 1 ? ". Averiada" : ""}${d.z.sup === 0 ? ". Carretera cortada: no recibe suministros" : ""}${d.z.res && d.k !== "fob" ? `. Quedan ${d.z.res.ammo} cajas y ${d.z.res.fuel} l` : ""}`;
     if (h3.t === "inst") return `${d.n}, ${KIND[d.k]}${d.side ? `, ${LABEL[d.l].toLowerCase()}${d.a > 60 && d.l !== "estimado" && d.l !== "posible" ? ", " + ago(d.a) : ""}${d.g ? `, unos ${d.g} hombres` : ""}` : `, propia${d.g ? `, ${d.g} hombres` : ", sin guarnici\xF3n"}${d.th ? ", amenazada" : ""}`}`;
@@ -6125,6 +6182,7 @@ void main(void)\r
   };
   var LAY = [["inst", "Instalaciones"], ["enemigas", "Contactos enemigos"], ["propias", "Fuerzas propias"], ["op", "Operaci\xF3n"], ["ruta", "Rutas y marcadores"], ["nombres", "Nombres"], ["reja", "Cuadr\xEDcula"]];
   var TacMap = class {
+    // en data(), además de la situación: cars (vehículos del equipo), goals (rutas de las órdenes en curso) y pin (punto elegido)
     // o: { data(): lo que hay que dibujar, pick(hit, x, y): clic con la herramienta de selección, notes(): { mk, rt }, changed(): han cambiado rutas o marcas }
     constructor(o) {
       Object.assign(this, o);
@@ -6194,7 +6252,7 @@ void main(void)\r
         }
         const q = hitAt(this.hits, ...p);
         this.say(q ? tip(q) : "", w);
-        if (!d || !d.mv) c.style.cursor = this.tool !== "sel" ? "crosshair" : q && (q.t === "pt" || q.t === "mark") ? "pointer" : "default";
+        if (!d || !d.mv) c.style.cursor = this.tool !== "sel" ? "crosshair" : q && (q.t === "pt" || q.t === "mark" || q.t === "car") ? "pointer" : "default";
       });
       c.addEventListener("pointerup", (e) => {
         const D2 = d;
@@ -10793,7 +10851,7 @@ void main(void)\r
   };
 
   // js/ui/settings.js
-  var KEYS = [["Moverse", [["W A S D", "Mover"], ["May\xFAs", "Correr"], ["Alt", "Caminar despacio y en silencio"], ["Ctrl", "Agacharse (tambi\xE9n C)"], ["Q E", "Inclinarse a un lado, manteniendo"], ["F", "Abrir o cerrar; mantener, patada"]]], ["Combatir", [["Clic izq.", "Disparar"], ["Clic der.", "Apuntar: con visor, se ve m\xE1s lejos"], ["R", "Recargar o desencasquillar; mantener con una ametralladora, cambiar el ca\xF1\xF3n"], ["V", "Modo de tiro, y el M203 si lo llevas"], ["J", "Tipo de munici\xF3n de la pr\xF3xima recarga"], ["1 2 3", "Arma principal, pistola, M203"], ["G", "Granada: mantener para apuntar, soltar para lanzar"], ["Apoyo", "Quieto ante un alf\xE9izar, sacos o un muro bajo, el arma se apoya sola"]]], ["Equipo", [["Z X Y", "Seguir, mantener la posici\xF3n, ir al cursor"], ["N B U", "Suprimir, reagrupar, limpiar"], ["T", "Fuego libre o alto el fuego"], ["Clic central", "Marcar enemigo o posici\xF3n"], ["K", "Pasar munici\xF3n (municionero)"]]], ["Objetos y salud", [["Tab", "Inventario; registra cuerpos y suelo (tambi\xE9n I)"], ["H", "Atenci\xF3n m\xE9dica, propia o de un compa\xF1ero al lado"], ["4 5 6 7", "Atajos, se asignan en el inventario"], ["L", "Linterna"]]], ["Veh\xEDculos", [["E", "Subir por esa puerta; dentro, bajar"], ["May\xFAs E", "Subir a la ametralladora"], ["W S A D", "Acelerar, marcha atr\xE1s y direcci\xF3n"], ["Espacio", "Freno"], ["R", "Arrancar o parar el motor"], ["L", "Luces"], ["1 a 6", "Cambiar de plaza"], ["F", "Puerta"]]], ["Operaci\xF3n", [["M", "Mapa t\xE1ctico: rutas, marcadores y mediciones"], ["O", "Mantener: cargas, documentos, rehenes, detener y extraer"], ["P", "Pedir apoyo a una unidad propia"], ["Rueda", "Acercar o alejar la vista"], ["Esc", "Pausa"]]], ["En el m\xF3vil", [["Izquierda", "Mueve; al fondo corre, con poco recorrido camina despacio"], ["Derecha", "Apunta, y dispara al llegar al borde"], ["Tocar", "Apunta a ese punto; dos veces, marca"], ["Botones", "Recarga, agacharse, granada y arma; arriba, \xF3rdenes, mapa, inventario y m\xE9dico"]]]];
+  var KEYS = [["Moverse", [["W A S D", "Mover"], ["May\xFAs", "Correr"], ["Alt", "Caminar despacio y en silencio"], ["Ctrl", "Agacharse (tambi\xE9n C)"], ["Q E", "Inclinarse a un lado, manteniendo"], ["F", "Abrir o cerrar; mantener, patada"]]], ["Combatir", [["Clic izq.", "Disparar"], ["Clic der.", "Apuntar: con visor, se ve m\xE1s lejos"], ["R", "Recargar o desencasquillar; mantener con una ametralladora, cambiar el ca\xF1\xF3n"], ["V", "Modo de tiro, y el M203 si lo llevas"], ["J", "Tipo de munici\xF3n de la pr\xF3xima recarga"], ["1 2 3", "Arma principal, pistola, M203"], ["G", "Granada: mantener para apuntar, soltar para lanzar"], ["Apoyo", "Quieto ante un alf\xE9izar, sacos o un muro bajo, el arma se apoya sola"]]], ["Equipo", [["Z X Y", "Seguir, mantener la posici\xF3n, ir al cursor"], ["N B U", "Suprimir, reagrupar, limpiar"], ["T", "Fuego libre o alto el fuego"], ["\xBA", "Todas las \xF3rdenes sobre lo que apuntas: conducir, defender, patrullar\u2026 (tecla encima de Tab)"], ["Mapa", "Clic en un sitio o un veh\xEDculo: \xF3rdenes para ese punto"], ["Clic central", "Marcar enemigo o posici\xF3n"], ["K", "Pasar munici\xF3n (municionero)"]]], ["Objetos y salud", [["Tab", "Inventario; registra cuerpos y suelo (tambi\xE9n I)"], ["H", "Atenci\xF3n m\xE9dica, propia o de un compa\xF1ero al lado"], ["4 5 6 7", "Atajos, se asignan en el inventario"], ["L", "Linterna"]]], ["Veh\xEDculos", [["E", "Subir por esa puerta; dentro, bajar"], ["May\xFAs E", "Subir a la ametralladora"], ["W S A D", "Acelerar, marcha atr\xE1s y direcci\xF3n"], ["Espacio", "Freno"], ["R", "Arrancar o parar el motor"], ["L", "Luces"], ["1 a 6", "Cambiar de plaza"], ["F", "Puerta"]]], ["Operaci\xF3n", [["M", "Mapa t\xE1ctico: rutas, marcadores y mediciones"], ["O", "Mantener: cargas, documentos, rehenes, detener y extraer"], ["P", "Pedir apoyo a una unidad propia"], ["Rueda", "Acercar o alejar la vista"], ["Esc", "Pausa"]]], ["En el m\xF3vil", [["Izquierda", "Mueve; al fondo corre, con poco recorrido camina despacio"], ["Derecha", "Apunta, y dispara al llegar al borde"], ["Tocar", "Apunta a ese punto; dos veces, marca"], ["Botones", "Recarga, agacharse, granada y arma; arriba, \xF3rdenes, mapa, inventario y m\xE9dico"]]]];
   var vis = /* @__PURE__ */ new Set();
   var Settings = class {
     // o: { opts, volumes(), quality(), fps(), voice(lang, el), main: es la del menú (lleva la casilla de pantalla completa) }
@@ -10859,7 +10917,7 @@ void main(void)\r
         }, id))).concat(this.row("Voces", "La milicia habla qaliri y el equipo, varan por radio: dos lenguas inventadas con frases para cada situaci\xF3n.", h("div", h("div.mpBtns", btn("Milicia", () => this.voice("qaliri", out), "sm"), btn("Halc\xF3n", () => this.voice("varan", out), "sm")), out = h("p.mu", { style: "margin-top:.4rem" })))),
         int: () => [this.row("Tama\xF1o de la interfaz", "Afecta a men\xFAs y a todo lo que se ve en partida.", this.range(ui.scale, 0.8, 1.4, 0.05, pc, U("scale"))), this.row("Informaci\xF3n en partida", "Con \xABCuando importa\xBB, cada dato aparece al cambiar o al necesitarse y luego se aparta.", seg2([["din", "Cuando importa"], ["fijo", "Siempre"]], ui.hud, U("hud"))), this.row("Opacidad", "", this.range(ui.op, 0.4, 1, 0.05, pc, U("op"))), this.row("Br\xFAjula", "", this.check(ui.comp, "Mostrar", U("comp"))), this.row("Panel del equipo", "Los heridos se ense\xF1an siempre.", this.check(ui.squad, "Mostrar", U("squad"))), this.row("Nombres sobre los compa\xF1eros", "", this.check(ui.names, "Mostrar", U("names"))), this.row("Recordatorio de \xF3rdenes", "Las teclas del equipo, al empezar y al usarlas.", this.check(ui.orders, "Mostrar", U("orders")))],
         acc: () => [this.row("Colores de estado", "La alternativa cambia verde, \xE1mbar y rojo por azul, amarillo y naranja, m\xE1s f\xE1ciles de separar con daltonismo.", seg2([["std", "Normal"], ["alt", "Alternativa"]], ui.pal, U("pal"))), this.row("Contraste alto", "L\xEDneas y textos secundarios m\xE1s claros.", this.check(ui.con, "Activar", U("con"))), this.row("Reducir animaciones", "Quita las transiciones de la interfaz.", this.check(ui.mov, "Activar", U("mov"))), this.row("Sacudida de la c\xE1mara", "Explosiones, choques y retroceso.", this.range(ui.shake, 0, 1, 0.05, pc, U("shake"))), this.row("Grosor de la ret\xEDcula", "", this.range(ui.cross, 1, 2.5, 0.25, (v) => "\xD7" + String(v).replace(".", ","), U("cross")))],
-        con: () => h("div.keysT", KEYS.map(([t, L]) => h("section", h("div.sh", t), L.map(([k, d]) => h("div", h("span", /^(Apoyo|Izquierda|Derecha|Tocar|Botones)$/.test(k) ? k : (/^(Clic|Mayús$|Rueda|Espacio|1 a)/.test(k) ? [k] : k.split(" ")).map((q) => h("kbd", q))), h("span", d))))))
+        con: () => h("div.keysT", KEYS.map(([t, L]) => h("section", h("div.sh", t), L.map(([k, d]) => h("div", h("span", /^(Mapa|Apoyo|Izquierda|Derecha|Tocar|Botones)$/.test(k) ? k : (/^(Clic|Mayús$|Rueda|Espacio|1 a)/.test(k) ? [k] : k.split(" ")).map((q) => h("kbd", q))), h("span", d))))))
       };
       let out;
       add(B, ...[P2[this.tab]()].flat());
@@ -11958,6 +12016,18 @@ void main(void)\r
     return out;
   }
 
+  // js/sim/names.js
+  var TEAM = ["Miller", "Hayes", "Brooks"];
+  var POOL = [...TEAM, "Carter", "Sullivan", "Walker", "Bennett", "Foster", "Dawson", "Palmer", "Hudson", "Parker", "Mason", "Reed", "Shaw", "Archer", "Cole", "Chapman", "Graham", "Harper", "Lawson", "Murphy", "Porter", "Quinn", "Rhodes", "Turner", "Vaughn", "Wyatt"];
+  var CALLSIGNS = ["Anvil", "Bastion", "Chisel", "Dagger", "Hammer", "Beacon"];
+  var CAPTIVES = ["el cabo Luke Norton", "la sargento Megan Ross", "el doctor Ian Sawyer", "la piloto Claire Ellis", "el int\xE9rprete Adam Blake"];
+  var OLD = ["Vega", "Ruiz", "Moreno", "Salas", "Ibarra", "Quiroga", "Beltr\xE1n", "Navas", "Duarte", "Ferrer", "Lozano", "Prieto", "Montes", "Rey", "Solano", "Arce", "Bravo", "Casta\xF1o", "Gil", "Herrera", "Luna", "Mena", "Otero", "Pardo", "Robles", "Tello", "Vidal", "Zamora"];
+  var MAP = new Map(OLD.map((n, i) => [n, POOL[i]]));
+  for (const [a, b] of [["Soler", "Sawyer"], ["Nieto", "Ellis"], ["Said", "Blake"]]) MAP.set(a, b);
+  var UNITS = new Map(["Ariete", "Basti\xF3n", "Cincel", "Dardo", "Yunque", "Faro"].map((n, i) => [n, CALLSIGNS[i]]));
+  var renamed = (n) => MAP.get(n) || n;
+  var renamedUnit = (n) => String(n).replace(/[A-Za-zÀ-ÿ]+/g, (w) => UNITS.get(w) || w);
+
   // js/war/theatre.js
   var hyp = Math.hypot;
   var H2 = 3600;
@@ -12493,7 +12563,7 @@ void main(void)\r
       return v;
     }
     raise(type, side, i, n, vt = []) {
-      const R2 = this.R, NM2 = side ? ["Halcones", "Lobos", "Zorros", "Cuervos", "V\xEDboras", "Chacales", "Buitres", "Escorpiones", "Linces", "Erizos"] : ["Ariete", "Basti\xF3n", "Cincel", "Dardo", "Yunque", "Faro"], k = this.units.filter((u2) => u2.side === side && u2.type !== "gar").length;
+      const R2 = this.R, NM2 = side ? ["Halcones", "Lobos", "Zorros", "Cuervos", "V\xEDboras", "Chacales", "Buitres", "Escorpiones", "Linces", "Erizos"] : CALLSIGNS, k = this.units.filter((u2) => u2.side === side && u2.type !== "gar").length;
       const u = { id: this.id(), side, type, name: (type === "convoy" ? "Convoy " : "") + NM2[(k + (side ? this.seed : 0)) % NM2.length] + (k >= NM2.length ? " " + (1 + (k / NM2.length | 0)) : ""), home: i.id, men: [], vehs: [], x: i.gate[0][0], y: i.gate[0][1], h: 0, st: "home", n0: n, moral: R2.range(0.8, 1), ammo: 1, med: 2, alert: 0, rep: { t: 0, x: i.x, y: i.y }, wait: 20 };
       for (let q = 0; q < n; q++) {
         const w = side ? type === "recon" ? q ? "ak74" : "svd" : type === "apoyo" ? ["pkm", "akm", "pkm", "rpk"][q % 4] : q % 5 === 3 ? "pkm" : q % 3 === 2 ? "ak74" : "akm" : type === "recon" ? q ? "m4" : "mk14" : q % 4 === 3 ? "m249" : "m4";
@@ -13364,6 +13434,7 @@ void main(void)\r
     static load(T3, d) {
       const w = new _War(T3, d);
       for (const k of ["v", "t", "nid", "units", "insts", "vehs", "mail", "orders", "log", "hq", "acc", "cmdT", "camp"]) if (d[k] !== void 0) w[k] = JSON.parse(JSON.stringify(d[k]));
+      for (const u of w.units) if (u.side === 0) u.name = renamedUnit(u.name);
       w.R.s = d.rng;
       w.intel = d.intel.map((L) => new Map(L.map((e) => [e.k, e])));
       return w;
@@ -15632,6 +15703,12 @@ void main(void)\r
       return best;
     }
   };
+  var CAR = /* @__PURE__ */ new Set(["mount", "drive", "convoy"]);
+  var alone = (m) => {
+    const O2 = m.order;
+    if (O2 && O2.type === "follow") return !!m.a.veh && m.L.veh !== m.a.veh;
+    return !!O2 && O2.type !== "suppress" && (O2.type !== "hold" || !!O2.def || !!O2.far);
+  };
   var SLOTS = [[-2, 1.7], [-2, -1.7], [-3.9, 0.3], [-3.6, 2.9]];
   var SHARED_CALL = /* @__PURE__ */ new Set(["grenade_in", "contact", "man_down", "target_down", "rpg_in"]);
   var R_CALM = ["Aqu\xED estoy, t\xE1pame.", "R\xE1pido, por favor.", "Gracias, aguanto."];
@@ -15688,8 +15765,10 @@ void main(void)\r
       const H5 = this.g.humans;
       return H5 && H5.find((h3) => h3.alive && !h3.gone) || this.g.player.a;
     }
-    command(type, x, y, by) {
-      if (by && (type === "follow" || type === "regroup" || type === "hold" || type === "move")) this.leaderA = by;
+    // o: { v: vehículo, pts: ruta, loop: ida y vuelta, k y n: qué puesto le toca y entre cuántos se reparten }
+    command(type, x, y, by, o = {}) {
+      if (by && type !== "roe" && type !== "suppress" && type !== "clear") this.leaderA = by;
+      const far = x !== void 0 && !this.g.world.loadedAt(x, y) ? 1 : 0;
       const P2 = by || this.L;
       if (type === "roe") {
         this.roe = this.roe === "free" ? "hold" : "free";
@@ -15700,19 +15779,47 @@ void main(void)\r
         this.path = null;
         return;
       }
+      if (CAR.has(type)) {
+        this.order = { type, v: o.v, x, y, pts: o.pts, loop: o.loop, back: o.back, t0: this.g.time };
+        this.path = null;
+        this.pick = null;
+        this.repathT = 0;
+        return;
+      }
+      if (type === "dismount") {
+        if (this.a.veh || this.a.trans || CAR.has(this.order.type)) {
+          this.order = { type: "out" };
+          this.path = null;
+        }
+        return;
+      }
+      if (type === "route") {
+        this.order = { type, pts: o.pts.map((p) => p.slice()), i: 0, loop: o.loop };
+        this.path = null;
+        this.repathT = 0;
+        return;
+      }
+      if (type === "defend") {
+        const ang = P2.aim + (o.k || 0) * Math.PI * 2 / (o.n || 1);
+        this.order = { type: "move", def: 1, far, x, y, dir: ang, cx: x, cy: y };
+        if (!far) this.guard();
+        this.path = null;
+        this.repathT = 0;
+        return;
+      }
       if (type === "move") {
         const off = [[0, 0], [1.4, 0.9], [-1.4, 0.9], [0, 1.8]][this.idx % 4];
         const ang = Math.atan2(y - P2.y, x - P2.x), c = Math.cos(ang), s = Math.sin(ang);
         const gx = x - c * off[1] - s * off[0], gy = y - s * off[1] + c * off[0];
         const nn = this.g.world.nearestNav(gx, gy, 6);
         const pt = nn >= 0 ? this.g.world.navXY(nn) : [x, y];
-        this.order = { type: "move", x: pt[0], y: pt[1], dir: ang };
+        this.order = { type: "move", x: pt[0], y: pt[1], dir: ang, far };
         this.path = null;
         this.repathT = 0;
         return;
       }
       if (type === "hold") {
-        this.order = { type: "hold", x: this.a.x, y: this.a.y, dir: P2.aim };
+        this.order = { type: "hold", far: dist(this.a.x, this.a.y, P2.x, P2.y) > 90 ? 1 : 0, x: this.a.x, y: this.a.y, dir: P2.aim };
         this.path = null;
         return;
       }
@@ -15728,6 +15835,28 @@ void main(void)\r
       this.order = { type: type === "regroup" ? "follow" : type, fast: type === "regroup" };
       this.path = null;
       this.repathT = 0;
+    }
+    // puesto de defensa: a cubierto, a pocos metros del centro y mirando hacia fuera en la dirección que le toca
+    guard() {
+      const O2 = this.order, W = this.g.world, c = Math.cos(O2.dir), s = Math.sin(O2.dir), ex = O2.cx + c * 30, ey = O2.cy + s * 30;
+      let b = null;
+      for (let r = 1.5; r <= 7; r += 1.1) for (const q of [0, 0.35, -0.35, 0.7, -0.7]) {
+        const x = O2.cx + Math.cos(O2.dir + q) * r, y = O2.cy + Math.sin(O2.dir + q) * r, n = W.nearestNav(x, y, 0.8);
+        if (n < 0) continue;
+        const [px, py] = W.navXY(n), k = (W.los(ex, ey, 1.5, px, py, 0.75) ? 0 : 3) + (W.los(ex, ey, 1.5, px, py, 1.5) ? 2 : 0) - Math.abs(r - 4) * 0.25 - Math.abs(q) * 0.4 - (W.los(O2.cx, O2.cy, 1.4, px, py, 1.4) ? 0 : 2);
+        if (!b || k > b.k) b = { x: px, y: py, k };
+      }
+      if (!b) {
+        const n = W.nearestNav(O2.cx, O2.cy, 12);
+        if (n >= 0) {
+          const [x, y] = W.navXY(n);
+          b = { x, y };
+        }
+      }
+      if (b) {
+        O2.x = b.x;
+        O2.y = b.y;
+      }
     }
     // puesto en la formación alcanzable EN LÍNEA RECTA desde el operador (misma estancia): si la cuña
     // cae al otro lado de una pared, se acorta o se prueba otro lado; nunca un punto que obligue a rodear el edificio
@@ -15928,6 +16057,7 @@ void main(void)\r
           }
         }
       }
+      if (a.veh && this.order.type === "suppress" && t > this.order.t) this.order = this.order.prev || { type: "follow" };
       if (g.vehicles.list.length && this.ride(t)) return;
       if (this.role === "medic" && !this.visible && t - this.engageT > 1.5 && this.order.type !== "suppress" && this.medicThink(t)) return;
       if (this.a.role === "ammo" && !this.visible && t - this.engageT > 1.5 && this.order.type !== "suppress" && this.order.type !== "clear" && this.supplyThink(t)) return;
@@ -15996,7 +16126,34 @@ void main(void)\r
           } else if (dS < 0.9 || near2) this.path = null;
           if (O2.fast && dP < 3) this.order = { type: "follow" };
         }
+      } else if (O2.type === "route") {
+        const p = O2.pts[O2.i], [px, py] = [p[0] + (this.idx % 3 - 1) * 1.3, p[1] + this.idx % 2 * 1.3], d = dist(a.x, a.y, px, py), n = O2.pts.length;
+        this.state = engaged ? "combat" : "reposition";
+        this.status = engaged ? "En contacto" : O2.loop ? "Patrullando" : "Siguiendo la ruta";
+        if (d < 2.6 || d < 9 && this.repathT <= t && !this.path && O2.try > 2) {
+          O2.try = 0;
+          this.path = null;
+          if (++O2.i >= n) {
+            if (O2.loop) {
+              O2.pts.reverse();
+              O2.i = 1;
+            } else this.order = { type: "hold", far: 1, x: a.x, y: a.y, dir: a.aim };
+          }
+        } else if (engaged) this.path = null;
+        else if (!this.path || this.repathT <= t) {
+          if (!this.goto(px, py, 6e4)) O2.try = (O2.try || 0) + 1;
+          this.repathT = t + 2.5;
+        }
       } else if (O2.type === "move" || O2.type === "hold") {
+        if (O2.far && !O2.set && g.world.loadedAt(O2.x, O2.y)) {
+          O2.set = 1;
+          if (O2.def) this.guard();
+          else {
+            const n = g.world.nearestNav(O2.x, O2.y, 12);
+            if (n >= 0) [O2.x, O2.y] = g.world.navXY(n);
+          }
+          this.path = null;
+        }
         const d = dist(a.x, a.y, O2.x, O2.y);
         if (d > 0.8) {
           this.state = O2.type === "move" ? "reposition" : "follow";
@@ -16008,7 +16165,7 @@ void main(void)\r
         } else {
           this.path = null;
           this.state = engaged ? "combat" : "hold";
-          this.status = engaged ? "En contacto" : O2.type === "move" ? "En posici\xF3n" : "Manteniendo";
+          this.status = engaged ? "En contacto" : O2.def ? "Defendiendo" : O2.type === "move" ? "En posici\xF3n" : "Manteniendo";
           if (O2.type === "move") {
             O2.type = "hold";
           }
@@ -16056,7 +16213,7 @@ void main(void)\r
     }
     // vehículos: sube cuando sube el jefe, baja cuando baja. Si le toca el volante y se le ordena moverse, conduce él
     ride(t) {
-      const g = this.g, a = this.a, V2 = g.vehicles, P2 = this.L, O2 = this.order;
+      const g = this.g, a = this.a, V2 = g.vehicles, P2 = this.L, O2 = this.order.type === "suppress" && a.veh ? this.order.prev || { type: "follow" } : this.order;
       if (a.trans) {
         this.path = null;
         this.status = a.trans.d < 0 ? "Bajando" : "Subiendo";
@@ -16067,13 +16224,18 @@ void main(void)\r
         this.path = null;
         this.state = this.know && t - this.engageT < 3 ? "combat" : "follow";
         if (this.visible && this.tgt && this.roe === "free") this.engageT = t;
-        if (v2.dead || v2.over || v2.fire > 0.2 || O2.type === "follow" && !con || O2.type === "clear" || O2.type === "move" && !chofer) {
+        const own2 = CAR.has(O2.type);
+        if (v2.dead || v2.over || v2.fire > 0.2 || O2.type === "follow" && !con || O2.type === "clear" || O2.type === "out" || O2.type === "route" || O2.type === "move" && (!chofer || O2.def) || own2 && O2.v !== v2.id && V2.get(O2.v)) {
           this.status = "Bajando";
+          if (a.seat === 0) v2.pilot = null;
           if (v2.speed < 1.2 || v2.fire > 0.2) V2.leave(a);
           return true;
         }
+        if (own2 && this.crew(v2, O2, t)) return true;
         if (a.seat === 0) {
-          if (O2.type === "move") {
+          if (own2) {
+            if (this.order === O2) this.wheel(v2, O2, t);
+          } else if (O2.type === "move") {
             if (!O2.drv) {
               O2.drv = 1;
               if (!V2.driveTo(v2, O2.x, O2.y)) this.callout("No veo camino hasta ah\xED.");
@@ -16093,8 +16255,26 @@ void main(void)\r
         }
         return true;
       }
-      const v = P2.veh;
-      if (O2.type !== "follow" || !v || v.dead || v.over || v.fire > 0 || v.speed > 3 || dist(a.x, a.y, v.x, v.y) > 40) {
+      if (O2.type === "out") {
+        this.order = { type: "hold", far: 1, x: a.x, y: a.y, dir: a.aim };
+        this.pick = null;
+        return false;
+      }
+      const own = CAR.has(O2.type), v = own ? V2.get(O2.v) : P2.veh;
+      if (own && (!v || v.dead || v.over || v.fire > 0.2 || v.away)) {
+        this.order = { type: "hold", far: 1, x: a.x, y: a.y, dir: a.aim };
+        this.pick = null;
+        if (O2.t0 !== void 0) this.callout("Hemos perdido el veh\xEDculo.");
+        return false;
+      }
+      if (own) {
+        if (v.speed > 3) {
+          this.state = "hold";
+          this.status = "Esperando el veh\xEDculo";
+          this.path = null;
+          return true;
+        }
+      } else if (O2.type !== "follow" || !v || v.dead || v.over || v.fire > 0 || v.speed > 3 || dist(a.x, a.y, v.x, v.y) > 40) {
         this.pick = null;
         return false;
       }
@@ -16106,12 +16286,21 @@ void main(void)\r
           const [x, y] = v.toWorld(...A.out);
           for (const s of A.seats) {
             if (!V2.empty(v, s) || g.squad.some((m) => m !== this && m.pick && m.pick.v === v && m.pick.s === s && m.a.alive)) continue;
-            const q = dist(a.x, a.y, x, y) + (s === 0 ? 5 : v.def.seats[s].gun !== void 0 ? -6 : 0) + (A.climb ? 1.5 : 0);
+            const q = dist(a.x, a.y, x, y) + (s === 0 ? own ? -25 : 5 : v.def.seats[s].gun !== void 0 ? -6 : 0) + (A.climb ? 1.5 : 0);
             if (!K3 || q < K3.q) K3 = { v, k, s, q, t: t + 9 };
           }
         });
         this.pick = K3;
-        if (!K3) return false;
+        if (!K3) {
+          if (!own) return false;
+          O2.no = O2.no || t;
+          if (t - O2.no > 5) {
+            this.callout("No queda sitio en el veh\xEDculo. Me quedo aqu\xED.");
+            this.order = { type: "hold", x: a.x, y: a.y, dir: a.aim };
+          }
+          return false;
+        }
+        O2.no = 0;
       }
       const p = V2.spot(v, K3.k);
       if (!p) {
@@ -16128,6 +16317,94 @@ void main(void)\r
         this.repathT = t + 1;
       }
       return true;
+    }
+    // con orden de conducir y nadie al volante: pasa delante quien pueda; si ninguna plaza comunica, baja uno y vuelve a subir de conductor
+    crew(v, O2, t) {
+      if (O2.type === "mount" || !this.g.vehicles.empty(v, 0) || v.speed > 1) return false;
+      const a = this.a, V2 = this.g.vehicles, L = this.g.squad.filter((m) => m.a.alive && !m.a.downed && m.order && m.order.type === O2.type && m.order.v === v.id);
+      if (L.some((m) => m.a.trans || !m.a.veh && m.pick && m.pick.s === 0)) return false;
+      const up = L.filter((m) => m.a.veh === v), can = up.filter((m) => v.def.seats[m.a.seat].to.includes(0)), who = can[0] || up.find((m) => v.def.seats[m.a.seat].gun === void 0) || up[0];
+      if (who !== this) return false;
+      if (can.length) return V2.shift(a, 0);
+      this.pick = null;
+      return V2.leave(a);
+    }
+    // al volante, por orden: esperar a que suban, ir al destino (o por la ruta), o ir detrás del jefe
+    wheel(v, O2, t) {
+      const g = this.g, V2 = g.vehicles, P2 = this.L, stay = (msg, sit) => {
+        v.pilot = null;
+        for (const m of g.squad) if (m.order && m.order.v === v.id && CAR.has(m.order.type)) m.order = O2.back ? { type: "follow" } : { type: "mount", v: v.id, t0: t };
+        if (msg) this.callout(msg, sit);
+      };
+      if (O2.type === "mount") {
+        v.pilot = null;
+        this.status = "Al volante";
+        return;
+      }
+      if (v.pilot && v.pilot.jams >= 4) return stay("No podemos seguir por aqu\xED, el paso est\xE1 cortado.");
+      if (!v.engine && O2.go && t - O2.go > 14) return stay("El veh\xEDculo no responde.");
+      if (O2.type === "convoy") {
+        const u = P2.veh === v ? null : P2.veh, T3 = u || P2, d = dist(v.x, v.y, T3.x, T3.y);
+        this.status = "Sigui\xE9ndote con el veh\xEDculo";
+        if (P2.veh === v) {
+          v.pilot = null;
+          this.status = "Al volante";
+          return;
+        }
+        if (d < (u ? 13 : 14)) {
+          v.pilot = null;
+          if (O2.back && !u) stay();
+          return;
+        }
+        if (d < 22 && !v.pilot) return;
+        if (v.pilot && dist(v.pilot.x, v.pilot.y, T3.x, T3.y) < 16) return;
+        if (O2.rt > t) return;
+        O2.rt = t + 2.5;
+        if (V2.driveTo(v, T3.x, T3.y, { max: u ? 15 : 9, after: u })) O2.go = O2.go || t;
+        else if (!O2.lost || t - O2.lost > 15) {
+          O2.lost = t;
+          this.callout("No veo camino hasta ah\xED.");
+        }
+        return;
+      }
+      if (!O2.go) {
+        const w = g.squad.some((m) => m.a.alive && !m.a.downed && m.order && m.order.type === "drive" && m.order.v === v.id && m.a.veh !== v) || g.squad.some((m) => m.a.veh === v && m.a.trans) || P2.trans && P2.trans.v === v;
+        if (w && t - O2.t0 < 40) {
+          this.status = "Esperando a que suban";
+          return;
+        }
+        let L;
+        if (O2.pts) {
+          L = [];
+          let q = [v.x, v.y];
+          for (const p of O2.pts) {
+            const R2 = g.terr && g.terr.route(q[0], q[1], p[0], p[1], "wheels");
+            if (!R2) {
+              L = null;
+              break;
+            }
+            L.push(...R2);
+            q = p;
+          }
+          if (!L) return stay("No veo camino para esa ruta.");
+        }
+        const e = O2.pts ? O2.pts[O2.pts.length - 1] : [O2.x, O2.y];
+        if (!V2.driveTo(v, e[0], e[1], { L })) return stay("No veo camino hasta ah\xED.");
+        O2.go = t;
+      }
+      if (v.pilot && v.pilot.jams >= 2 && dist(v.x, v.y, v.pilot.x, v.pilot.y) < 25) {
+        v.pilot = null;
+        O2.near = 1;
+      }
+      this.status = O2.loop ? "Patrullando en veh\xEDculo" : "Conduciendo";
+      if (v.pilot) return;
+      if (O2.loop) {
+        O2.pts = O2.pts.slice().reverse();
+        O2.go = 0;
+        O2.t0 = -99;
+        return;
+      }
+      stay(O2.near ? "Con el veh\xEDculo no llegamos m\xE1s cerca." : "Hemos llegado.");
     }
     callout(text2, sit) {
       const g = this.g;
@@ -16218,7 +16495,8 @@ void main(void)\r
       } else if (O2.type === "clear" && st === "reposition") {
         const W = this.g.world, i = W.idx(a.x, a.y);
         sp = i >= 0 && W.bid[i] ? 1.9 : 3.6;
-      } else sp = st === "reposition" ? O2.fast || dist(a.x, a.y, P2.x, P2.y) > 9 ? 4.4 : 3.2 : st === "combat" ? 1.3 : st === "wounded" ? 0.35 : P2.crouch ? 1.4 : 2.5;
+      } else if (O2.type === "route") sp = st === "reposition" ? O2.loop ? 1.7 : 2.9 : 1.3;
+      else sp = st === "reposition" ? O2.fast || dist(a.x, a.y, P2.x, P2.y) > 9 ? 4.4 : 3.2 : st === "combat" ? 1.3 : st === "wounded" ? 0.35 : P2.crouch ? 1.4 : 2.5;
       let face = this.followPath(dt, sp);
       const tgt = this.tgt, vis2 = this.visible && tgt && tgt.alive;
       if (O2.type === "suppress") {
@@ -16246,7 +16524,7 @@ void main(void)\r
           this.lookT -= dt;
           if (this.lookT <= 0) {
             this.lookT = srnd(1.5, 3.5);
-            this.lookAng = base + sect + srnd(-0.5, 0.5);
+            this.lookAng = base + (O2.def ? 0 : sect) + srnd(-0.5, 0.5);
           }
           face = this.lookAng;
         }
@@ -16323,7 +16601,7 @@ void main(void)\r
   };
   var es = (s) => s.replace(/\bde el\b/g, "del").replace(/\ba el\b/g, "al").replace(/\bA el\b/g, "Al");
   var NAMES = ["Karim Daoud", "Yusuf Harrak", "Tarek Benali", "Samir Qadri", "Nabil Osmani", "Faris Zerhouni"];
-  var CAP = ["el cabo Luis Ferrer", "la sargento Marta Rey", "el doctor Iv\xE1n Soler", "la piloto Clara Nieto", "el int\xE9rprete Omar Said"];
+  var CAP = CAPTIVES;
   var TNAME = { mast: "el m\xE1stil de comunicaciones", ammo_dump: "el dep\xF3sito de munici\xF3n", genset: "el grupo electr\xF3geno" };
   var hyp3 = Math.hypot;
   var ART = { base: "la ", depot: "el ", comms: "", industry: "la ", town: "", village: "la ", control: "el puesto ", fort: "el ", obs: "el puesto de " };
@@ -16956,14 +17234,14 @@ void main(void)\r
       for (const i of w.insts) if (i.side === 1 && !w.intel[0].has("i" + i.id)) w.know(0, { k: "i" + i.id, x: i.x, y: i.y, err: 0, t: w.t, st: "est", n: INST[i.kind].men * 0.4 | 0, src: "Documentos" });
     }
     // pedir apoyo a una unidad propia: acude la que esté libre, si hay
-    support(a) {
+    support(a, x = a.x, y = a.y) {
       const w = this.w;
       if (w.t - (this.supT ?? -99) < 60) return "Ya hay una petici\xF3n en curso";
-      const p = w.pick(0, a.x, a.y, ["qrf", "mot", "inf"]);
+      const p = w.pick(0, x, y, ["qrf", "mot", "inf"]);
       if (!p) return "No hay ninguna unidad libre";
       this.supT = w.t;
-      w.order(p.u, { k: "help", x: a.x, y: a.y, tx: a.x, ty: a.y });
-      w.event("refuerzo", a.x, a.y, `${p.u.name} acude a la petici\xF3n de Halc\xF3n`, { side: 0, u: [p.u.id] });
+      w.order(p.u, { k: "help", x, y, tx: x, ty: y });
+      w.event("refuerzo", x, y, `${p.u.name} acude a la petici\xF3n de Halc\xF3n`, { side: 0, u: [p.u.id] });
       return `${p.u.name} va hacia all\xED: unos ${Math.max(1, Math.round(p.e / 60))} min`;
     }
     // ---------------------------------------------------------------- final
@@ -17285,7 +17563,7 @@ void main(void)\r
   // js/war/campaign.js
   var CVER = 1;
   var H4 = 3600;
-  var NAMES2 = ["Vega", "Ruiz", "Moreno", "Salas", "Ibarra", "Quiroga", "Beltr\xE1n", "Navas", "Duarte", "Ferrer", "Lozano", "Prieto", "Montes", "Rey", "Solano", "Arce", "Bravo", "Casta\xF1o", "Gil", "Herrera", "Luna", "Mena", "Otero", "Pardo", "Robles", "Tello", "Vidal", "Zamora"];
+  var NAMES2 = POOL;
   var MAXP = { head: 35, thorax: 85, stomach: 70, armL: 60, armR: 60, legL: 65, legR: 65 };
   var clone = (o) => JSON.parse(JSON.stringify(o));
   var mapSig = (T3) => {
@@ -17329,6 +17607,7 @@ void main(void)\r
       const c = new _Campaign(T3);
       Object.assign(c, clone(d));
       c.w = War.load(T3, d.w);
+      for (const m of c.team) m.name = renamed(m.name);
       if (c.cur) {
         c.notes.push(`La operaci\xF3n ${c.cur.name} se interrumpi\xF3. La situaci\xF3n es la de antes de salir.`);
         c.cur = null;
@@ -24692,6 +24971,9 @@ void main(){
       const f = g.player && g.player.a.field;
       if (f) L.push([(f[0] + f[2]) / 2, (f[1] + f[3]) / 2, R_CAM]);
       if (g.extraFocus) L.push(...g.extraFocus());
+      if (this.auth) {
+        for (const m of g.squad) if (m.a.alive && m.friendly && alone(m) && L.every((q) => q[2] < R_CAM || Math.hypot(q[0] - m.a.x, q[1] - m.a.y) > q[2] - 60)) L.push([m.a.x, m.a.y, R_CAM]);
+      }
       return L;
     }
     near(L, extra) {
@@ -24957,8 +25239,9 @@ void main(){
       const a = ai.a, g = this.g;
       let v = 0, L = null;
       if (ai.friendly) {
-        if (ai.order.type === "hold") return;
-        const P2 = ai.L || g.player.a;
+        const O2 = ai.order;
+        if (O2.type === "hold") return;
+        const P2 = O2.type === "move" ? O2 : O2.type === "route" ? { x: O2.pts[O2.i][0], y: O2.pts[O2.i][1] } : ai.L || g.player.a;
         if (!ai.far || ai.fi >= ai.far.length || Math.hypot(P2.x - ai.farX, P2.y - ai.farY) > 25) {
           ai.far = this.T.route(a.x, a.y, P2.x, P2.y);
           ai.fi = 0;
@@ -26687,6 +26970,7 @@ void main(){
     closest(x, y) {
       let d = 1e9;
       for (const h3 of this.g.humans) if (h3.alive && !h3.gone) d = Math.min(d, dist(h3.x, h3.y, x, y));
+      for (const m of this.g.squad) if (m.a.alive && alone(m) && dist(m.a.x, m.a.y, m.L.x, m.L.y) > 60) d = Math.min(d, dist(m.a.x, m.a.y, x, y));
       return d;
     }
     loaded(x, y) {
@@ -27967,7 +28251,7 @@ void main(){
     for (const e of D2.emplacements || []) g.emplacements.push(new Emplacement(g, e));
     const fsq = client ? null : g.fsq = new Squad(g, "Halc\xF3n");
     if (!client) g.command = new Command(g);
-    (crew ? crew.map((m) => m.name) : ["Vega", "Ruiz", "Moreno"]).slice(0, Math.max(0, 4 - roster.length)).forEach((nm2, k) => {
+    (crew ? crew.map((m) => m.name) : TEAM).slice(0, Math.max(0, 4 - roster.length)).forEach((nm2, k) => {
       const [x, y] = spot(roster.length + k), role = crew ? crew[k].role : squadRoles2[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ["m4"], kit: "operator", role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });
       a.setInventory(buildLoadout(role));
       if (crew) wear(a, crew[k]);
@@ -28290,17 +28574,50 @@ void main(){
     if (a.team === 1 && killer === me) g.player.kills++;
     if (a.human) g.hud?.toast(`${g.net.nameOf(a)} ha ca\xEDdo`);
   }
-  var ORDER_ACK = { clear: "Entramos a limpiarlo.", follow: "\xA1Recibido, te seguimos!", hold: "Mantenemos posici\xF3n.", move: "Moviendo a la posici\xF3n.", suppress: "\xA1Fuego de supresi\xF3n!", regroup: "\xA1Reagrupando contigo!" };
-  function issueOrder(g, type, wx, wy, by) {
-    const sq = g.squad.filter((m) => m.a.alive);
-    if (!sq.length) return;
+  var ORDER_ACK = { defend: "Defendemos esa posici\xF3n.", mount: "Subimos.", dismount: "Abajo. Cubrimos alrededor.", drive: "En marcha.", convoy: "Vamos detr\xE1s de ti.", route: "Seguimos la ruta.", patrol: "Empezamos la patrulla.", clear: "Entramos a limpiarlo.", follow: "\xA1Recibido, te seguimos!", hold: "Mantenemos posici\xF3n.", move: "Moviendo a la posici\xF3n.", suppress: "\xA1Fuego de supresi\xF3n!", regroup: "\xA1Reagrupando contigo!" };
+  var ACK_VOICE = { clear: "move", mount: "move", drive: "move", route: "move", patrol: "move", dismount: "hold", defend: "hold", convoy: "follow" };
+  function carOK(g, v, drive) {
+    return !!v && !v.dead && !v.over && !v.away && v.fire <= 0.2 && !v.def.test && !v.seats.some((a) => a && a.alive && !a.human && !g.squad.some((m) => m.a === a)) && !(drive && v.driver && v.driver.alive && v.driver.human);
+  }
+  function carFor(g, sq, x, y, drive) {
+    const n = /* @__PURE__ */ new Map();
+    for (const m of sq) if (m.a.veh) n.set(m.a.veh, (n.get(m.a.veh) || 0) + 1);
+    const U = [...n].filter(([v]) => carOK(g, v, drive)).sort((a, b2) => b2[1] - a[1] || a[0].id - b2[0].id);
+    if (U.length) return U[0][0];
+    let b = null, bd = 130;
+    for (const v of g.vehicles.list) {
+      if (v.asleep || !carOK(g, v, drive) || v.hp.engine <= 0.12 || !v.def.seats.some((s, i) => g.vehicles.empty(v, i))) continue;
+      const d = dist(v.x, v.y, x, y);
+      if (d < bd) {
+        bd = d;
+        b = v;
+      }
+    }
+    return b;
+  }
+  function issueOrder(g, type, wx, wy, by, o = {}) {
+    const sq = g.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id)));
+    if (!sq.length || !(type === "roe" || ORDER_ACK[type])) return;
     const lead = sq.find((m) => !m.a.downed) || sq[0];
     const say = (txt, sit) => {
       g.later(0.75, () => lead.a.alive && lead.callout(txt, sit));
     };
-    for (const m of sq) m.command(type, wx, wy, by);
+    if (type === "mount" || type === "drive" || type === "convoy" || type === "route" || type === "patrol") {
+      const path = type === "route" || type === "patrol", rt2 = path && g.tac && g.tac.rt;
+      if (path && (!rt2 || rt2.length < 2)) return say("No tenemos ninguna ruta en el mapa.");
+      const aboard2 = sq.some((m) => m.a.veh || m.order && m.order.v), P2 = sq.find((m) => !m.a.downed) || sq[0], v = path && !o.v && !aboard2 ? null : o.v ? g.vehicles.get(o.v) : carFor(g, sq, type === "mount" && wx !== void 0 ? wx : P2.a.x, type === "mount" && wy !== void 0 ? wy : P2.a.y, type !== "mount");
+      if (!(path && !v && !aboard2)) {
+        if (v && type !== "mount" && v.driver && v.driver.alive && v.driver.human) return say("Conduces t\xFA.");
+        if (!carOK(g, v, type !== "mount")) return say("No hay ning\xFAn veh\xEDculo cerca que podamos usar.");
+      }
+      const pts = path ? rt2.map((p) => p.slice()) : void 0, loop = type === "patrol" ? 1 : 0;
+      for (const m of sq) m.command(path ? v ? "drive" : "route" : type, wx, wy, by, { v: v && v.id, pts, loop });
+      return say(ORDER_ACK[type], "ack_" + ACK_VOICE[type]);
+    }
+    const back = (m) => (type === "follow" || type === "regroup") && m.a.veh && by && by.veh !== m.a.veh && dist(m.a.x, m.a.y, by.x, by.y) > 60 && carOK(g, m.a.veh, true) && m.a.veh.hp.engine > 0.12;
+    sq.forEach((m, k) => back(m) ? m.command("convoy", wx, wy, by, { v: m.a.veh.id, back: 1 }) : m.command(type, wx, wy, by, { k, n: sq.length }));
     if (type === "roe") say(sq[0].roe === "free" ? "Fuego libre." : "Alto el fuego, solo si nos disparan.", sq[0].roe === "free" ? "roe_free" : "roe_hold");
-    else say(ORDER_ACK[type] || "", type === "clear" ? "ack_move" : "ack_" + type);
+    else say(ORDER_ACK[type] || "", "ack_" + (ACK_VOICE[type] || type));
   }
   function updateMark(g) {
     const M = g.mark;
@@ -30615,6 +30932,138 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
   };
 
+  // js/ui/orders.js
+  function ordersAt(g, x, y, car2, sq) {
+    const P2 = g.player.a, V2 = g.vehicles, up = sq.filter((m) => m.a.veh), v = car2 && carOK(g, car2) ? car2 : carFor(g, sq, P2.x, P2.y), drv = v && !(v.driver && v.driver.alive && v.driver.human), W = g.world, here = [], team = [], ops = g.warView && g.warView.o, T3 = g.tac && g.tac.rt, nm2 = v && v.def.name.replace(/ · .*/, "");
+    if (car2 && carOK(g, car2) && sq.some((m) => m.a.veh !== car2)) here.push({ t: "mount", n: "Subid a este veh\xEDculo", i: "mp", v: car2.id });
+    if (g.terr && v && drv) here.push({ t: "drive", n: "Conducid hasta aqu\xED", s: nm2, i: "convoy", v: v.id });
+    here.push({ t: "move", n: up.length && drv && g.terr ? "Moveos hasta aqu\xED" : "Id a pie hasta aqu\xED", i: "ruta", out: up.length > 0 });
+    here.push({ t: "defend", n: "Defended esta posici\xF3n", i: "defensa" });
+    if (Math.hypot(x - P2.x, y - P2.y) < 260) here.push({ t: "suppress", n: "Suprimid este punto", i: "destruir" });
+    if (W.loadedAt(x, y) && clearRoute(g, x, y, P2.x, P2.y)) here.push({ t: "clear", n: "Limpiad este edificio", i: "recon" });
+    if (ops) here.push({ t: "support", n: "Pedir refuerzos aqu\xED", i: "info" });
+    team.push({ t: "follow", n: "Seguidme", i: "route" });
+    if (g.terr && v && drv && P2.veh !== v) team.push({ t: "convoy", n: "Seguidme con el veh\xEDculo", s: nm2, i: "convoy", v: v.id });
+    team.push({ t: "hold", n: up.length ? "Alto ah\xED" : "Mantened la posici\xF3n", i: "stop" });
+    if (up.length) team.push({ t: "dismount", n: "Bajad del veh\xEDculo", i: "dep" });
+    if (T3 && T3.length > 1) team.push({ t: "route", n: "Recorred la ruta trazada", i: "route", v: up.length && drv ? v.id : void 0 }, { t: "patrol", n: "Patrullad la ruta trazada", i: "undo", v: up.length && drv ? v.id : void 0 });
+    if (ops && ops.e) team.push({ t: g.terr && up.length && drv ? "drive" : "move", n: "Id a la extracci\xF3n", i: "camp", at: [ops.e.x, ops.e.y], v: up.length && drv ? v.id : void 0 });
+    const roe = sq[0] && sq[0].roe;
+    team.push({ t: "roe", n: roe === "free" ? "Alto el fuego" : "Fuego libre", i: "ops" });
+    return { here, team };
+  }
+  var OrderMenu = class {
+    constructor(g) {
+      this.g = g;
+      this.el = h("div#ordM", { hidden: true, role: "menu", "aria-label": "\xD3rdenes al equipo" });
+      document.body.append(this.el);
+      this.open = false;
+      for (const t of ["mousedown", "pointerdown", "wheel", "contextmenu"]) this.el.addEventListener(t, (e) => {
+        e.stopPropagation();
+        if (t === "contextmenu") e.preventDefault();
+      });
+      this.off = (e) => {
+        if (!this.open || this.el.contains(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.hide();
+      };
+      addEventListener("mousedown", this.off, true);
+      addEventListener("pointerdown", this.off, true);
+      this.key = (e) => {
+        if (!this.open) return;
+        const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+        if (d) {
+          const b = this.list[+d[1] - 1];
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (b && !e.repeat) this.give(b);
+        } else if (e.code === "Escape") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.hide();
+        }
+      };
+      addEventListener("keydown", this.key, true);
+    }
+    destroy() {
+      removeEventListener("mousedown", this.off, true);
+      removeEventListener("pointerdown", this.off, true);
+      removeEventListener("keydown", this.key, true);
+      this.el.remove();
+    }
+    squad() {
+      return this.g.squad.filter((m) => m.a.alive);
+    }
+    // sx, sy: dónde se abre en la pantalla · x, y: el punto del mundo · car: vehículo señalado
+    show(sx, sy, x, y, car2, map) {
+      const sq = this.squad();
+      if (!sq.length) {
+        this.g.hud.toast("No queda nadie del equipo a quien mandar");
+        return;
+      }
+      this.at = { x, y };
+      this.car = car2 || null;
+      this.map = map;
+      this.pos = [sx, sy];
+      this.who = new Set(sq.map((m) => m.a.id));
+      this.open = true;
+      document.body.classList.add("ordering");
+      this.render();
+      this.el.hidden = false;
+      this.place();
+    }
+    hide() {
+      if (!this.open) return;
+      this.open = false;
+      this.el.hidden = true;
+      document.body.classList.remove("ordering");
+      this.map && this.map.paint();
+    }
+    place() {
+      const r = this.el.getBoundingClientRect(), [x, y] = this.pos;
+      this.el.style.left = Math.max(8, x + 14 + r.width > innerWidth - 8 ? x - 14 - r.width : x + 14) + "px";
+      this.el.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y - 30)) + "px";
+    }
+    render() {
+      const g = this.g, all = this.squad(), sq = all.filter((m) => this.who.has(m.a.id)), P2 = g.player.a, { here, team } = ordersAt(g, this.at.x, this.at.y, this.car, sq);
+      this.list = [...here, ...team];
+      this.el.innerHTML = "";
+      let n = 0;
+      const every = sq.length === all.length;
+      const row = (o) => {
+        const k = ++n;
+        return h("button.oI", { type: "button", role: "menuitem", data: { o: o.t }, onclick: () => this.give(o) }, h("kbd", k < 10 ? String(k) : ""), icon(o.i), h("span", o.n), o.s ? h("small", o.s) : null);
+      };
+      add(
+        this.el,
+        h("div.oW", { role: "group", "aria-label": "Qui\xE9n la recibe" }, h("button", { type: "button", className: every ? "on" : "", onclick: () => {
+          this.who = new Set(all.map((m) => m.a.id));
+          this.render();
+        } }, "Todos"), all.map((m) => h("button", { type: "button", className: !every && this.who.has(m.a.id) ? "on" : "", onclick: () => {
+          const id = m.a.id;
+          if (every) this.who = /* @__PURE__ */ new Set([id]);
+          else {
+            this.who.has(id) ? this.who.delete(id) : this.who.add(id);
+            if (!this.who.size) this.who = new Set(all.map((q) => q.a.id));
+          }
+          this.render();
+          this.place();
+        } }, m.name))),
+        h("div.oH", this.car ? this.car.def.name.replace(" \xB7 ", ", ") : "En este punto", h("small", "a " + metros(Math.hypot(this.at.x - P2.x, this.at.y - P2.y)))),
+        here.map(row),
+        h("div.oH", every ? "Equipo" : sq.map((m) => m.name).join(" y ")),
+        team.map(row)
+      );
+    }
+    give(o) {
+      const g = this.g, [x, y] = o.at || [this.at.x, this.at.y], all = this.squad(), who = this.who.size < all.length ? [...this.who] : void 0;
+      if (o.t === "support") g.askSupport(x, y);
+      else if (!g.giveOrder(o.t, x, y, { v: o.v, who, map: !!this.map })) return;
+      this.hide();
+    }
+  };
+
   // js/ui/fieldmap.js
   var FieldMap = class {
     constructor(g) {
@@ -30622,7 +31071,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       g.tac = g.tac || { mk: [], rt: [] };
       this.seen = /* @__PURE__ */ new Map();
       this.guns = /* @__PURE__ */ new Set();
-      this.map = new TacMap({ data: () => this.data(), notes: () => g.tac, changed: () => {
+      this.cars = /* @__PURE__ */ new Set();
+      this.map = new TacMap({ data: () => this.data(), notes: () => g.tac, pick: (q, x, y) => this.order(q, x, y), changed: () => {
         this.share();
         this.info(true);
       } });
@@ -30634,7 +31084,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
     // lo que hayan visto los nuestros, apuntado aunque el mapa esté cerrado
     watch() {
-      const g = this.g, a = g.player.a;
+      const g = this.g, a = g.player.a, ours = (o) => o && o.alive && (o.human || g.squad.some((m) => m.a === o));
+      for (const v of g.vehicles.list) if (!v.away && !this.cars.has(v) && !v.asleep && !v.def.test && (Math.hypot(v.x - a.x, v.y - a.y) < 45 || v.seats.some(ours))) this.cars.add(v);
       if (g.warView) return;
       for (const q of g.hostiles) {
         const o = q.a;
@@ -30647,9 +31098,39 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       for (const M of g.emplacements || []) if (!this.guns.has(M) && (M.user && M.user._vis || Math.hypot(M.x - a.x, M.y - a.y) < 9)) this.guns.add(M);
     }
     data() {
-      const g = this.g, a = g.player.a, V2 = g.warView, o = V2 && V2.o, mates = (g.mates || g.squad).filter((m) => m.a.alive).map((m) => ({ x: m.a.x, y: m.a.y, h: m.human, n: m.human || this.map.zoom > 2.2 ? m.name : "" })), me = { x: a.x, y: a.y, aim: a.aim };
-      if (V2) return { V: V2, op: o ? { z: o.ty === "libre" ? null : o.z, m: o.m, s: o.s, path: o.path } : null, exit: o && o.e, rv: o && o.rv, me, mates };
-      return { me, mates, contacts: [...this.seen.values()].map((c) => ({ x: c.x, y: c.y, a: g.time - c.t })), guns: [...this.guns].map((M) => ({ x: M.x, y: M.y, a: M.dir + M.arc[0], b: M.dir + M.arc[1], n: M.kind === "dshk" ? "DShK" : "PKM en tr\xEDpode" })) };
+      const g = this.g, a = g.player.a, V2 = g.warView, o = V2 && V2.o, mates = (g.mates || g.squad).filter((m) => m.a.alive).map((m) => ({ x: m.a.x, y: m.a.y, h: m.human, n: m.human || this.map.zoom > 2.2 ? m.name : "" })), me = { x: a.x, y: a.y, aim: a.aim }, cars = [...this.cars].filter((v) => carOK(g, v)).map((v) => ({ x: v.x, y: v.y, h: v.h, n: v.def.name.replace(" \xB7 ", ", "), id: v.id, in: v.seats.filter((q) => q && q.alive).length, of: v.seats.length })), goals = this.goals(), pin = g.orderMenu && g.orderMenu.open && g.orderMenu.map ? g.orderMenu.at : null;
+      if (V2) return { V: V2, op: o ? { z: o.ty === "libre" ? null : o.z, m: o.m, s: o.s, path: o.path } : null, exit: o && o.e, rv: o && o.rv, me, mates, cars, goals, pin };
+      return { me, mates, cars, goals, pin, contacts: [...this.seen.values()].map((c) => ({ x: c.x, y: c.y, a: g.time - c.t })), guns: [...this.guns].map((M) => ({ x: M.x, y: M.y, a: M.dir + M.arc[0], b: M.dir + M.arc[1], n: M.kind === "dshk" ? "DShK" : "PKM en tr\xEDpode" })) };
+    }
+    // clic en el mapa: órdenes para ese sitio
+    order(q, x, y) {
+      const g = this.g, M = this.map, c = M.cv.getBoundingClientRect(), k = M.cv.width / c.width, v = q && q.t === "car" ? g.vehicles.get(q.d.id) : null;
+      if (v) {
+        x = v.x;
+        y = v.y;
+      } else if (q && q.t === "mark") {
+        x = q.d.x;
+        y = q.d.y;
+      }
+      g.orderMenu.show(c.left + (M.ox + x * M.s) / k, c.top + (M.oy + y * M.s) / k, x, y, v, M);
+      M.paint();
+    }
+    // a dónde va cada uno según su orden: la ruta de verdad si se conoce (en quien lleva la partida), o la línea recta
+    goals() {
+      const g = this.g, out = [], used = /* @__PURE__ */ new Set();
+      for (const m of g.squad) {
+        const a = m.a, O2 = m.order, v = a.veh;
+        if (!a.alive || !O2 || v && used.has(v)) continue;
+        if (v && v.pilot && v.pilot.L) {
+          used.add(v);
+          out.push([[v.x, v.y], ...v.pilot.L.slice(v.pilot.i)]);
+        } else if (O2.type === "route" && O2.pts) out.push([[a.x, a.y], ...O2.pts.slice(O2.i)]);
+        else if ((O2.type === "move" || O2.type === "drive") && O2.x !== void 0 && Math.hypot(O2.x - a.x, O2.y - a.y) > 4) {
+          if (v) used.add(v);
+          out.push([[a.x, a.y], [O2.x, O2.y]]);
+        }
+      }
+      return out;
     }
     show(v) {
       const g = this.g;
@@ -30678,7 +31159,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       this.info();
     }
     info(force) {
-      const g = this.g, V2 = g.warView, o = V2 && V2.o, N = g.tac, key = JSON.stringify([o && o.mn, V2 && V2.rd, o && o.c, N.mk.length, N.rt.length, o && [...o.m, ...o.s].map((q) => q.s)]);
+      const g = this.g, V2 = g.warView, o = V2 && V2.o, N = g.tac, key = JSON.stringify([o && o.mn, V2 && V2.rd, o && o.c, N.mk.length, N.rt.length, g.squad.map((m) => m.a.alive ? m.status : 0), o && [...o.m, ...o.s].map((q) => q.s)]);
       if (!force && key === this.key) return;
       this.key = key;
       const I2 = $("mapInfo");
@@ -30688,6 +31169,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         add(I2, h("div.sh", "Objetivos"), h("ul", [...o.m, ...o.s].map((q) => h("li", { className: q.s === 1 ? "ok" : q.s === 2 ? "bad" : "" }, q.t))), h("div.sh", "Situaci\xF3n"), h("p", o.c ? `Quedan ${o.c} cargas de demolici\xF3n.` : "Sin cargas de demolici\xF3n."), h("p", V2.rd < 1 ? "La milicia se ha quedado sin radio: sus avisos tardan." : "La milicia tiene radio: avisa en segundos."));
         if (o.msg.length) add(I2, h("div.sh", "\xDAltimos avisos"), o.msg.slice(-5).reverse().map((m) => h("p", m.t)));
       } else add(I2, h("div.sh", "Situaci\xF3n"), h("p", this.seen.size ? `${this.seen.size} hostiles vistos y todav\xEDa en pie.` : "Ning\xFAn hostil localizado."));
+      const T3 = g.squad.filter((m) => m.a.alive);
+      if (T3.length) add(I2, h("div.sh", "Equipo"), h("ul", T3.map((m) => h("li", m.name, h("span", { style: "color:var(--t3)" }, m.status || "")))), h("p", "Haz clic en un sitio o en un veh\xEDculo del mapa para dar una orden."));
       add(I2, h("div.sh", "Plan"));
       if (N.rt.length > 1) add(I2, h("p", `Ruta de ${metros(largo(N.rt))}.`));
       if (N.mk.length) add(I2, h("ul", N.mk.map((m, i) => h("li", `${i + 1}. ${(MARKS.find((q) => q[0] === m.k) || MARKS[0])[1]}`, h("span", { style: "color:var(--t3)" }, metros(Math.hypot(m.x - g.player.a.x, m.y - g.player.a.y))), h("button", { type: "button", ariaLabel: "Quitar marcador", onclick: () => {
@@ -32484,7 +32967,6 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   };
 
   // js/ui/menu.js
-  var NAMES3 = ["Vega", "Ruiz", "Moreno"];
   function paintHero(cv, night) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = Math.round(cv.clientWidth * dpr), H5 = cv.height = Math.round(cv.clientHeight * dpr);
     if (!W || !H5) return;
@@ -32946,7 +33428,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       $("who").insertAdjacentHTML("beforeend", icon("user"));
       const o = this.plan && this.plan();
       $("mCtx").textContent = (camp ? this.campName && this.campName() || "Campa\xF1a" : o || (this.o.map === "bravo" ? "Sector Bravo" : sectorName(this.o.seed))) + (net ? `, ${net}` : "");
-      $("mSum").textContent = camp && this.campText ? this.campText() : cl ? `Vas de ${R2.name.toLowerCase()}. El mapa, la hora y el equipo los elige el anfitri\xF3n.` : `Vas de ${R2.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES3[i]).join(", ").replace(/, ([^,]*)$/, " y $1")}, ${t}.`;
+      $("mSum").textContent = camp && this.campText ? this.campText() : cl ? `Vas de ${R2.name.toLowerCase()}. El mapa, la hora y el equipo los elige el anfitri\xF3n.` : `Vas de ${R2.name.toLowerCase()} con ${this.o.squad.map((k, i) => TEAM[i]).join(", ").replace(/, ([^,]*)$/, " y $1")}, ${t}.`;
       if (this.cur === "dep") this.reqs();
       if (this.cur === "mp") this.room();
     }
@@ -32977,13 +33459,13 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       const H5 = $("mTeam");
       H5.innerHTML = "";
       this.o.squad.forEach((rk, i) => {
-        const s = h("select", { ariaLabel: "Rol de " + NAMES3[i], onchange: (e) => {
+        const s = h("select", { ariaLabel: "Rol de " + TEAM[i], onchange: (e) => {
           this.o.squad[i] = e.target.value;
           store.set("squad", this.o.squad);
           this.team();
           this.summary();
         } }, ROLE_ORDER.map((k) => `<option value="${k}"${k === rk ? " selected" : ""}>${ROLES[k].name}</option>`).join(""));
-        add(H5, h("div.tm", h("b", NAMES3[i]), s));
+        add(H5, h("div.tm", h("b", TEAM[i]), s));
       });
     }
   };
@@ -33027,7 +33509,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       </div>
       <div class="tord" id="tOrd" hidden>
         <button class="tb" data-key="KeyZ">Seguidme</button><button class="tb" data-key="KeyX">Mantened</button><button class="tb" data-key="KeyY">Id a la mira</button>
-        <button class="tb" data-key="KeyN">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-key="KeyP">Pedir apoyo</button>
+        <button class="tb" data-key="KeyN">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-act="more">M\xE1s \xF3rdenes</button><button class="tb" data-key="KeyP">Pedir apoyo</button>
       </div>
       <div id="rotMsg"><b>Gira el m\xF3vil</b><span>Se juega en horizontal</span></div>`;
       document.body.appendChild(root);
@@ -33087,6 +33569,10 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
             this.tap(P2 && P2.gi === 0 ? "Digit2" : "Digit1");
           }
           if (a === "orders") $7("#tOrd").hidden = !$7("#tOrd").hidden;
+          if (a === "more") {
+            this.inp.press.add("Backquote");
+            $7("#tOrd").hidden = true;
+          }
           if (a === "mark") {
             this.inp.press.add("Mark");
             $7("#tOrd").hidden = true;
@@ -35188,7 +35674,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         case "opsup":
           if (H5 && g.front && g.front.ops) {
             const by = actor(m.by);
-            if (by && by.owner === from) L.send({ t: "optoast", x: g.front.ops.support(by) });
+            if (by && by.owner === from) L.send({ t: "optoast", x: Number.isFinite(m.x) && Number.isFinite(m.y) ? g.front.ops.support(by, m.x, m.y) : g.front.ops.support(by) });
           }
           return;
         case "optoast":
@@ -35423,7 +35909,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         case "order":
           if (H5) {
             const by = actor(m.by);
-            if (by && by.alive) this.h.order(m.type, m.x, m.y, by);
+            if (by && by.alive) this.h.order(String(m.type), +m.x || 0, +m.y || 0, by, { v: m.v ? +m.v : void 0, who: Array.isArray(m.who) ? m.who.slice(0, 8).map(Number) : void 0 });
           }
           return;
         case "team":
@@ -35590,7 +36076,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   var TERR_SIZE = 1024;
   var mHeld = false;
   var mUp = -1e9;
-  var GAME_KEYS = /* @__PURE__ */ new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyE", "KeyF", "KeyH", "KeyV", "KeyC", "KeyM", "KeyZ", "KeyX", "KeyG", "KeyQ", "KeyB", "KeyT", "KeyN", "KeyL", "Digit4", "Digit5", "Digit6", "Digit7", "Digit1", "Digit2", "Digit3", "KeyY", "KeyI", "KeyJ", "KeyK", "KeyU", "KeyO", "KeyP", "ShiftLeft", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "Space", "Tab"]);
+  var GAME_KEYS = /* @__PURE__ */ new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyE", "KeyF", "KeyH", "KeyV", "KeyC", "KeyM", "KeyZ", "KeyX", "KeyG", "KeyQ", "KeyB", "KeyT", "KeyN", "KeyL", "Digit4", "Digit5", "Digit6", "Digit7", "Digit1", "Digit2", "Digit3", "KeyY", "KeyI", "KeyJ", "KeyK", "KeyU", "KeyO", "KeyP", "Backquote", "IntlBackslash", "ShiftLeft", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "Space", "Tab"]);
   var inp = { keys: /* @__PURE__ */ new Set(), press: /* @__PURE__ */ new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) {
     return this.keys.has(k);
   }, pressed(k) {
@@ -35598,11 +36084,13 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   } };
   var uiOpen = () => game.invUI && game.invUI.open || game.medUI && game.medUI.open;
   function openMap(v) {
+    game.orderMenu?.hide();
     game.mapOpen = v;
     inp.mouseL = inp.mouseR = false;
     game.hud.showMap(v);
   }
   function closeUI() {
+    game.orderMenu?.hide();
     game.invUI?.open && game.invUI.hide();
     game.medUI?.open && game.medUI.hide();
     inp.locked = false;
@@ -36117,10 +36605,10 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       const L = sq[Math.random() * sq.length | 0];
       if (L) game.later(0.7, () => L.a.alive && L.callout(isActor ? "Visto, lo tenemos." : "Recibido, posici\xF3n marcada.", "ack_mark"));
     },
-    order: (type, x, y, by) => {
+    order: (type, x, y, by, o) => {
       if (game.time < (by.orderCD || 0)) return;
       by.orderCD = game.time + 1.2;
-      issueOrder(game, type, x, y, by);
+      issueOrder(game, type, x, y, by, o);
     },
     end: (win, why, done) => endGame(win, why, done)
   };
@@ -36187,6 +36675,8 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       game.tac = { mk: JSON.parse(JSON.stringify(S2.mk || [])), rt: JSON.parse(JSON.stringify(S2.rt || [])) };
     }
     game.hud = new HUD(game);
+    game.orderMenu?.destroy();
+    game.orderMenu = new OrderMenu(game);
     game.invUI = new InventoryUI(game);
     game.medUI = new MedicalUI(game);
     if (touchCapable() && !game.touch) {
@@ -36327,6 +36817,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   };
   function togglePause(v) {
     if (!game.running || game.ended || document.querySelector(".modal")) return;
+    game.orderMenu?.hide();
     if (uiOpen()) closeUI();
     if (game.mapOpen) openMap(false);
     if (game.net) {
@@ -36394,46 +36885,57 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     const sq = game.squad.filter((m) => m.a.alive);
     if (!sq.length || !game.player.a.alive) return;
     const P2 = game.player.a, H5 = game.hud;
-    let order = null;
-    if (inp.pressed("KeyZ")) order = ["follow", "\xA1Recibido, te seguimos!"];
-    else if (inp.pressed("KeyX")) order = ["hold", "Mantenemos posici\xF3n."];
-    else if (inp.pressed("KeyY")) order = ["move", "Moviendo a la posici\xF3n."];
-    else if (inp.pressed("KeyN")) order = ["suppress", "\xA1Fuego de supresi\xF3n!"];
-    else if (inp.pressed("KeyB")) order = ["regroup", "\xA1Reagrupando contigo!"];
-    else if (inp.pressed("KeyT")) order = ["roe", ""];
-    else if (inp.pressed("KeyU")) {
-      const R0 = clearRoute(game, inp.wx, inp.wy, P2.x, P2.y);
-      if (!R0) {
-        H5.toast("Apunta a un edificio para que el equipo lo limpie");
-        return;
+    if (inp.pressed("Backquote") || inp.pressed("IntlBackslash")) {
+      if (game.orderMenu.open) game.orderMenu.hide();
+      else if (!game.mapOpen) {
+        const x2 = inp.wx, y2 = inp.wy, v = game.vehicles.list.find((q) => !q.asleep && !q.away && Math.hypot(q.x - x2, q.y - y2) < q.rad);
+        game.orderMenu.show(inp.sx, inp.sy, x2, y2, v);
       }
-      order = ["clear", "Limpiando el edificio."];
+      return;
     }
-    if (!order) return;
+    let type = null;
+    for (const k in ORDER_KEYS) if (inp.pressed(k)) {
+      type = ORDER_KEYS[k];
+      break;
+    }
+    if (!type) return;
+    let x = inp.wx, y = inp.wy;
+    if (type === "clear" && !clearRoute(game, x, y, P2.x, P2.y)) {
+      H5.toast("Apunta a un edificio para que el equipo lo limpie");
+      return;
+    }
+    if (type === "suppress" && game.mark) {
+      x = game.mark.x;
+      y = game.mark.y;
+    }
     H5.showOrders();
+    giveOrder(type, x, y);
+  }
+  var ORDER_KEYS = { KeyZ: "follow", KeyX: "hold", KeyY: "move", KeyN: "suppress", KeyB: "regroup", KeyT: "roe", KeyU: "clear" };
+  var ORDER_VOICE = { clear: "move", mount: "move", drive: "move", route: "move", patrol: "move", dismount: "hold", defend: "hold", convoy: "follow" };
+  function giveOrder(type, wx, wy, o = {}) {
+    const sq = game.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))), P2 = game.player.a, H5 = game.hud;
+    if (!sq.length || !P2.alive) return false;
     if (game.time < (game.orderCD || 0)) {
       if (game.time - (game.orderWarnT ?? -9) > 1) {
         game.orderWarnT = game.time;
         H5.toast("Espera a que el equipo acuse la orden anterior");
       }
-      return;
+      return false;
     }
     game.orderCD = game.time + 1.5;
-    const [type] = order;
-    let wx = inp.wx, wy = inp.wy;
-    if (type === "suppress" && game.mark) {
-      wx = game.mark.x;
-      wy = game.mark.y;
-    }
-    const ordSit = type === "clear" ? "order_move" : type === "roe" ? sq[0].roe === "free" ? "order_roe_hold" : "order_roe_free" : "order_" + type;
-    game.audio?.speak("varan", ordSit, P2.x, P2.y, 0, { headset: true, gain: 0.8 });
-    if (type === "move" || type === "suppress" || type === "clear") H5.orderMark(wx, wy, type);
-    if (game.net && !game.net.isHost) {
-      game.net.toHost({ t: "order", type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P2.id });
-      return;
-    }
-    issueOrder(game, type, wx, wy, P2);
+    game.audio?.speak("varan", type === "roe" ? sq[0].roe === "free" ? "order_roe_hold" : "order_roe_free" : "order_" + (ORDER_VOICE[type] || type), P2.x, P2.y, 0, { headset: true, gain: 0.8 });
+    if (!o.map && ["move", "suppress", "clear", "defend", "drive"].includes(type)) H5.orderMark(wx, wy, type);
+    if (game.net && !game.net.isHost) game.net.toHost({ t: "order", type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P2.id, v: o.v, who: o.who });
+    else issueOrder(game, type, wx, wy, P2, o);
+    return true;
   }
+  game.giveOrder = giveOrder;
+  game.askSupport = (x, y) => {
+    const F2 = game.front;
+    if (F2 && F2.ops) game.hud.toast(F2.ops.support(game.player.a, x, y));
+    else game.net?.toHost({ t: "opsup", by: game.player.a.id, x: Math.round(x), y: Math.round(y) });
+  };
   function step2(dt) {
     game.touch?.update();
     const R2 = game.renderer, [wx, wy] = R2.toWorld(inp.sx, inp.sy);

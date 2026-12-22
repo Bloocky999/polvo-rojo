@@ -39,7 +39,7 @@ html,body{margin:0;height:100%;background:var(--c0);color:var(--t1);overflow:hid
 body{font:400 var(--f2)/1.4 var(--bd);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
 [hidden]{display:none!important}
 #stage,#stage canvas{position:fixed;inset:0;display:block}#ov{position:fixed;inset:0;pointer-events:none}
-body.playing{cursor:none}body.playing.mapping,body.ui-open{cursor:default!important}
+body.playing{cursor:none}body.playing.mapping,body.playing.ordering,body.ui-open{cursor:default!important}
 h1,h2,h3,h4,h5,p,ul,dl,dd{margin:0;padding:0;font-weight:inherit;font-size:inherit}ul{list-style:none}
 button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
 :focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
@@ -219,6 +219,13 @@ body.camp:not(.mpClient) .noCamp{display:none!important}body:not(.camp) .campOnl
 #rotMsg{display:none}@media (orientation:portrait){body.touch #rotMsg{display:flex;position:fixed;inset:0;z-index:40;background:var(--c0);flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:auto}body.touch #rotMsg b{font:600 24px var(--hd)}body.touch #rotMsg span{color:var(--t2)}}
 body.touch #orders,body.touch #compass,body.touch .uiHint{display:none}body.touch #quick{right:10px;top:48px;bottom:auto;pointer-events:auto;z-index:6}body.touch #quick .qb{width:46px;height:46px}body.touch #prompt{pointer-events:auto;z-index:6;bottom:26px;background:rgba(17,19,18,.8);border:1px solid var(--ac);padding:8px 14px}body.touch #prompt:empty{display:none}
 body.touch #weapon{right:auto;left:50%;bottom:auto;top:44px;transform:translateX(-50%) scale(.8);transform-origin:top center;text-align:center}body.touch #toast{top:40%}.tclose{display:none}body.touch .tclose{display:inline-flex;margin-left:8px}body.touch .uiHead .tclose:first-of-type{margin-left:auto}body.touch .ui{touch-action:none;overflow:auto}
+
+/* menú de órdenes */
+#ordM{position:fixed;z-index:9;width:21.5rem;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:rgba(14,15,15,.96);border:1px solid var(--ln3);box-shadow:0 10px 30px rgba(0,0,0,.5);animation:fd .08s}
+.oW{display:flex;border-bottom:1px solid var(--ln2)}.oW button{flex:1;min-width:0;min-height:2rem;padding:0 .35rem;background:none;border:0;border-right:1px solid var(--ln);color:var(--t2);font:600 var(--f1)/1 var(--hd);cursor:pointer}.oW button:last-child{border-right:0}.oW button:hover{color:var(--t1);background:var(--c3)}.oW button.on{background:var(--ac);color:var(--ac-ink)}
+.oH{display:flex;justify-content:space-between;gap:var(--s3);padding:.5rem var(--s3) .2rem;color:var(--t2);font:600 var(--f1)/1.3 var(--hd)}.oH small{color:var(--t3);font-size:inherit;font-weight:500}
+.oI{display:grid;grid-template-columns:1.35rem 1.3rem minmax(0,1fr) auto;align-items:center;gap:.5rem;width:100%;min-height:1.9rem;padding:.1rem var(--s3);background:none;border:0;color:var(--t1);text-align:left;font:500 var(--f1)/1.25 var(--bd);cursor:pointer}.oI:hover,.oI:focus-visible{background:var(--c3)}.oI kbd{justify-self:center}.oI kbd:empty{visibility:hidden}.oI .ico{width:1.15rem;height:1.15rem;color:var(--ac)}.oI small{color:var(--t3);font-size:.85em;white-space:nowrap}
+@media (pointer:coarse){.oI{min-height:2.5rem}.oI kbd{display:none}.oI{grid-template-columns:1.3rem minmax(0,1fr) auto}}
 </style>
 </head>
 <body>
@@ -244,7 +251,7 @@ body.touch #weapon{right:auto;left:50%;bottom:auto;top:44px;transform:translateX
 <div id="fps" class="hud" hidden></div>
 <div id="squad" class="hud" hidden><div class="hd"><span>Halcón</span><span class="roe" id="roe"></span></div><div id="sqRows"></div></div>
 <div id="radio" class="hud" hidden></div>
-<div id="orders" class="hud fade" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>N</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>U</kbd>Limpiar</span><span><kbd>T</kbd>Fuego</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
+<div id="orders" class="hud fade" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>N</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>U</kbd>Limpiar</span><span><kbd>T</kbd>Fuego</span><span><kbd>º</kbd>Más órdenes</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
 <div id="mapov" hidden><div id="mapSlot"></div><aside id="mapInfo"></aside></div>
 
 <!-- menú -->
@@ -311,6 +318,6 @@ body.touch #weapon{right:auto;left:50%;bottom:auto;top:44px;transform:translateX
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
 <script>window.__speechWorkerURL = "build/voces.d8c43082e9.js"; window.__genWorkerURL = "build/trozos.d24f1094da.js";</script>
-<script src="build/polvo-rojo.b7c2c8f537.js"></script>
+<script src="build/polvo-rojo.51a03c8724.js"></script>
 </body>
 </html>

@@ -24,6 +24,7 @@ Una hoja de estilos (`css/polvo.css`), un módulo de piezas (`js/ui/kit.js`) y u
 | `campaign.js` | Campaña: situación, fuerzas, logística e historial |
 | `record.js` | Hoja de servicio, en `localStorage` |
 | `settings.js` | Configuración, la misma en el menú y en la pausa |
+| `orders.js` | Menú de órdenes, el mismo en el campo (tecla º) y en el mapa (clic). `ordersAt()` decide qué se puede mandar en un punto; todo sale por `game.giveOrder` |
 | `hud.js`, `vehhud.js`, `fieldmap.js` | Partida: HUD, cuadro del vehículo según la plaza, y mapa (M) |
 | `inventory.js`, `medical.js` | Inventario y atención médica |
 

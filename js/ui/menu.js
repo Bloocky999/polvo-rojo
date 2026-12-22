@@ -1,5 +1,6 @@
 // Armazón del menú: barra de secciones, pantallas, barra de despliegue y portada. Cada pantalla tiene su módulo (planner, equip,
 // campaign, record, settings); aquí se decide cuál se ve y con qué contexto: partida suelta o campaña, solo o en red.
+import { TEAM } from '../sim/names.js';
 import { sectorName } from '../world/procgen.js';
 import { ROLES, squadRoles, ROLE_ORDER } from '../sim/items.js';
 import { RNG, store } from '../core/util.js';
@@ -7,7 +8,7 @@ import { $, h, add, icon, esc, seg, kv, pill, bar } from './kit.js';
 import { gunCv } from './equip.js';
 import { last, RES, paintRecord } from './record.js';
 import { synth, radioize, speaker, LINES, VSR } from '../audio/speech.js';
-export const NAMES = ['Vega', 'Ruiz', 'Moreno'];
+export { TEAM as NAMES };
 
 // ---------------------------------------------------------------- ilustración de la hora del día
 export function paintHero(cv, night) {
@@ -117,12 +118,12 @@ export class Menu {
   }
   summary() {
     const R = ROLES[this.o.role], t = this.o.time === 'night' ? 'de noche' : 'al atardecer', net = this.roomOpen ? (this.lobbyState === 'client' ? 'invitado en red' : 'anfitrión en red') : '', cl = this.lobbyState === 'client', camp = this.camp && !cl; $('who').innerHTML = ''; add($('who'), h('span', `<b>${esc(this.name ? this.name() : 'Operador')}</b><small>${R.name}</small>`)); $('who').insertAdjacentHTML('beforeend', icon('user'));
-    const o = this.plan && this.plan(); $('mCtx').textContent = (camp ? (this.campName && this.campName()) || 'Campaña' : o || (this.o.map === 'bravo' ? 'Sector Bravo' : sectorName(this.o.seed))) + (net ? `, ${net}` : ''); $('mSum').textContent = camp && this.campText ? this.campText() : cl ? `Vas de ${R.name.toLowerCase()}. El mapa, la hora y el equipo los elige el anfitrión.` : `Vas de ${R.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES[i]).join(', ').replace(/, ([^,]*)$/, ' y $1')}, ${t}.`; if (this.cur === 'dep') this.reqs(); if (this.cur === 'mp') this.room();
+    const o = this.plan && this.plan(); $('mCtx').textContent = (camp ? (this.campName && this.campName()) || 'Campaña' : o || (this.o.map === 'bravo' ? 'Sector Bravo' : sectorName(this.o.seed))) + (net ? `, ${net}` : ''); $('mSum').textContent = camp && this.campText ? this.campText() : cl ? `Vas de ${R.name.toLowerCase()}. El mapa, la hora y el equipo los elige el anfitrión.` : `Vas de ${R.name.toLowerCase()} con ${this.o.squad.map((k, i) => TEAM[i]).join(', ').replace(/, ([^,]*)$/, ' y $1')}, ${t}.`; if (this.cur === 'dep') this.reqs(); if (this.cur === 'mp') this.room();
   }
   // lo que se va a jugar, a la vista de toda la sala
   room() { const H = $('mpOp'), o = this.next && this.next(); H.innerHTML = ''; add(H, h('div.sh', 'Lo que se va a jugar'), h('h3.opT', $('mCtx').textContent.replace(/, (anfitrión|invitado) en red$/, '')), o ? h('p.mu', { style: 'margin:.3rem 0' }, `${o.tn}. ${o.ctx}`) : h('p.mu', { style: 'margin:.3rem 0' }, 'Limpieza de un barrio: se entra a pie por el extremo este y se termina al despejarlo.'), h('p.mu', this.lobbyState === 'client' ? 'El anfitrión elige el mapa, la operación, la hora y los compañeros de IA. Tú, tu rol y tu equipo.' : 'Se elige en Operaciones y Despliegue; los invitados ven cada cambio.')); }
   // comprobaciones antes de salir: cada una mira el estado real
   reqs() { const L = this.checks ? this.checks() : [], U = $('depReq'); U.innerHTML = ''; for (const [t, v, c] of L) add(U, h('li' + (c ? '.' + c : ''), t, h('span', v))); }
   setRole(k) { if (this.o.role === k) return; this.o.role = k; store.set('role', k); this.o.squad = squadRoles(k); store.set('squad', this.o.squad); this.team(); this.equip.render(); this.summary(); this.onRole && this.onRole(k); }
-  team() { const H = $('mTeam'); H.innerHTML = ''; this.o.squad.forEach((rk, i) => { const s = h('select', { ariaLabel: 'Rol de ' + NAMES[i], onchange: (e) => { this.o.squad[i] = e.target.value; store.set('squad', this.o.squad); this.team(); this.summary(); } }, ROLE_ORDER.map((k) => `<option value="${k}"${k === rk ? ' selected' : ''}>${ROLES[k].name}</option>`).join('')); add(H, h('div.tm', h('b', NAMES[i]), s)); }); }
+  team() { const H = $('mTeam'); H.innerHTML = ''; this.o.squad.forEach((rk, i) => { const s = h('select', { ariaLabel: 'Rol de ' + TEAM[i], onchange: (e) => { this.o.squad[i] = e.target.value; store.set('squad', this.o.squad); this.team(); this.summary(); } }, ROLE_ORDER.map((k) => `<option value="${k}"${k === rk ? ' selected' : ''}>${ROLES[k].name}</option>`).join('')); add(H, h('div.tm', h('b', TEAM[i]), s)); }); }
 }

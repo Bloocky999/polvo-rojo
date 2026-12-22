@@ -1,0 +1,42 @@
+// Menú de órdenes: el mismo en el campo (tecla º, sobre lo que se apunta) y en el mapa (clic en un sitio). Enseña solo lo que se
+// puede mandar ahí y ahora, a todo el equipo o a quien se elija. Las órdenes salen por game.giveOrder, igual que las de una tecla.
+import { h, add, icon } from './kit.js';
+import { clearRoute } from '../sim/ai.js';
+import { carOK, carFor } from '../sim/game.js';
+import { metros } from './tacmap.js';
+export const ORDER_NAME = { follow: 'Seguirte', regroup: 'Reagruparse', hold: 'Mantener', move: 'Ir hasta un punto', defend: 'Defender', suppress: 'Suprimir', clear: 'Limpiar', mount: 'A bordo', drive: 'Conducir', convoy: 'Seguirte en vehículo', route: 'Recorrer la ruta' };
+// qué se puede mandar en (x, y). car: vehículo señalado · sq: quienes la reciben
+export function ordersAt(g, x, y, car, sq) {
+  const P = g.player.a, V = g.vehicles, up = sq.filter((m) => m.a.veh), v = car && carOK(g, car) ? car : carFor(g, sq, P.x, P.y), drv = v && !(v.driver && v.driver.alive && v.driver.human), W = g.world, here = [], team = [], ops = g.warView && g.warView.o, T = g.tac && g.tac.rt, nm = v && v.def.name.replace(/ · .*/, '');
+  if (car && carOK(g, car) && sq.some((m) => m.a.veh !== car)) here.push({ t: 'mount', n: 'Subid a este vehículo', i: 'mp', v: car.id });
+  if (g.terr && v && drv) here.push({ t: 'drive', n: 'Conducid hasta aquí', s: nm, i: 'convoy', v: v.id });
+  here.push({ t: 'move', n: up.length && drv && g.terr ? 'Moveos hasta aquí' : 'Id a pie hasta aquí', i: 'ruta', out: up.length > 0 }); here.push({ t: 'defend', n: 'Defended esta posición', i: 'defensa' });
+  if (Math.hypot(x - P.x, y - P.y) < 260) here.push({ t: 'suppress', n: 'Suprimid este punto', i: 'destruir' }); if (W.loadedAt(x, y) && clearRoute(g, x, y, P.x, P.y)) here.push({ t: 'clear', n: 'Limpiad este edificio', i: 'recon' });
+  if (ops) here.push({ t: 'support', n: 'Pedir refuerzos aquí', i: 'info' });
+  team.push({ t: 'follow', n: 'Seguidme', i: 'route' }); if (g.terr && v && drv && P.veh !== v) team.push({ t: 'convoy', n: 'Seguidme con el vehículo', s: nm, i: 'convoy', v: v.id }); team.push({ t: 'hold', n: up.length ? 'Alto ahí' : 'Mantened la posición', i: 'stop' }); if (up.length) team.push({ t: 'dismount', n: 'Bajad del vehículo', i: 'dep' });
+  if (T && T.length > 1) team.push({ t: 'route', n: 'Recorred la ruta trazada', i: 'route', v: up.length && drv ? v.id : undefined }, { t: 'patrol', n: 'Patrullad la ruta trazada', i: 'undo', v: up.length && drv ? v.id : undefined });
+  if (ops && ops.e) team.push({ t: g.terr && up.length && drv ? 'drive' : 'move', n: 'Id a la extracción', i: 'camp', at: [ops.e.x, ops.e.y], v: up.length && drv ? v.id : undefined }); const roe = sq[0] && sq[0].roe; team.push({ t: 'roe', n: roe === 'free' ? 'Alto el fuego' : 'Fuego libre', i: 'ops' });
+  return { here, team };
+}
+export class OrderMenu {
+  constructor(g) {
+    this.g = g; this.el = h('div#ordM', { hidden: true, role: 'menu', 'aria-label': 'Órdenes al equipo' }); document.body.append(this.el); this.open = false;
+    for (const t of ['mousedown', 'pointerdown', 'wheel', 'contextmenu']) this.el.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'contextmenu') e.preventDefault(); });
+    // un clic fuera lo cierra y no dispara; los números eligen
+    this.off = (e) => { if (!this.open || this.el.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); this.hide(); }; addEventListener('mousedown', this.off, true); addEventListener('pointerdown', this.off, true);
+    this.key = (e) => { if (!this.open) return; const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (d) { const b = this.list[+d[1] - 1]; e.preventDefault(); e.stopImmediatePropagation(); if (b && !e.repeat) this.give(b); } else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.hide(); } }; addEventListener('keydown', this.key, true);
+  }
+  destroy() { removeEventListener('mousedown', this.off, true); removeEventListener('pointerdown', this.off, true); removeEventListener('keydown', this.key, true); this.el.remove(); }
+  squad() { return this.g.squad.filter((m) => m.a.alive); }
+  // sx, sy: dónde se abre en la pantalla · x, y: el punto del mundo · car: vehículo señalado
+  show(sx, sy, x, y, car, map) { const sq = this.squad(); if (!sq.length) { this.g.hud.toast('No queda nadie del equipo a quien mandar'); return; } this.at = { x, y }; this.car = car || null; this.map = map; this.pos = [sx, sy]; this.who = new Set(sq.map((m) => m.a.id)); this.open = true; document.body.classList.add('ordering'); this.render(); this.el.hidden = false; this.place(); }
+  hide() { if (!this.open) return; this.open = false; this.el.hidden = true; document.body.classList.remove('ordering'); this.map && this.map.paint(); }
+  place() { const r = this.el.getBoundingClientRect(), [x, y] = this.pos; this.el.style.left = Math.max(8, x + 14 + r.width > innerWidth - 8 ? x - 14 - r.width : x + 14) + 'px'; this.el.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y - 30)) + 'px'; }
+  render() {
+    const g = this.g, all = this.squad(), sq = all.filter((m) => this.who.has(m.a.id)), P = g.player.a, { here, team } = ordersAt(g, this.at.x, this.at.y, this.car, sq); this.list = [...here, ...team]; this.el.innerHTML = ''; let n = 0; const every = sq.length === all.length;
+    const row = (o) => { const k = ++n; return h('button.oI', { type: 'button', role: 'menuitem', data: { o: o.t }, onclick: () => this.give(o) }, h('kbd', k < 10 ? String(k) : ''), icon(o.i), h('span', o.n), o.s ? h('small', o.s) : null); };
+    add(this.el, h('div.oW', { role: 'group', 'aria-label': 'Quién la recibe' }, h('button', { type: 'button', className: every ? 'on' : '', onclick: () => { this.who = new Set(all.map((m) => m.a.id)); this.render(); } }, 'Todos'), all.map((m) => h('button', { type: 'button', className: !every && this.who.has(m.a.id) ? 'on' : '', onclick: () => { const id = m.a.id; if (every) this.who = new Set([id]); else { this.who.has(id) ? this.who.delete(id) : this.who.add(id); if (!this.who.size) this.who = new Set(all.map((q) => q.a.id)); } this.render(); this.place(); } }, m.name))),
+      h('div.oH', this.car ? this.car.def.name.replace(' · ', ', ') : 'En este punto', h('small', 'a ' + metros(Math.hypot(this.at.x - P.x, this.at.y - P.y)))), here.map(row), h('div.oH', every ? 'Equipo' : sq.map((m) => m.name).join(' y ')), team.map(row));
+  }
+  give(o) { const g = this.g, [x, y] = o.at || [this.at.x, this.at.y], all = this.squad(), who = this.who.size < all.length ? [...this.who] : undefined; if (o.t === 'support') g.askSupport(x, y); else if (!g.giveOrder(o.t, x, y, { v: o.v, who, map: !!this.map })) return; this.hide(); }
+}

@@ -617,7 +617,11 @@ export class AI {
 // ======================================================================================
 // Escuadra aliada: obedece órdenes del operador (seguir en formación, mantener, moverse a un
 // punto, suprimir una zona, reglas de enfrentamiento) y combate por su cuenta según esas reglas.
-export const ORDERS = { clear: 'Limpiad el edificio', follow: 'Seguidme', hold: 'Mantened posición', move: 'Moveos', suppress: 'Fuego de supresión', regroup: 'Reagrupad' };
+export const ORDERS = { clear: 'Limpiad el edificio', follow: 'Seguidme', hold: 'Mantened posición', move: 'Moveos', suppress: 'Fuego de supresión', regroup: 'Reagrupad', defend: 'Defended esa posición', mount: 'Subid al vehículo', dismount: 'Bajad', drive: 'Conducid hasta ahí', convoy: 'Seguidme con el vehículo', route: 'Recorred la ruta', patrol: 'Patrullad la ruta' };
+// órdenes que se cumplen a bordo sin que el jefe suba: O.v es el vehículo
+const CAR = new Set(['mount', 'drive', 'convoy']);
+// ¿trabaja por su cuenta, lejos del jefe? (el detalle del mundo le acompaña)
+export const alone = (m) => { const O = m.order; if (O && O.type === 'follow') return !!m.a.veh && m.L.veh !== m.a.veh; return !!O && O.type !== 'suppress' && (O.type !== 'hold' || !!O.def || !!O.far); };
 const SLOTS = [[-2.0, 1.7], [-2.0, -1.7], [-3.9, 0.3], [-3.6, 2.9]]; // cuña tras el operador (x atrás, y lateral)
 
 const SHARED_CALL = new Set(['grenade_in', 'contact', 'man_down', 'target_down', 'rpg_in']);
@@ -637,17 +641,28 @@ export class FriendlyAI extends AI {
   attention() { return this.state === 'combat' ? 2.4 : 1.7; }
   // jefe al que se sigue: el jugador que dio la última orden (si sigue vivo) o, si no, el primero en pie
   get L() { const l = this.leaderA; if (l && l.alive && !l.gone) return l; const H = this.g.humans; return (H && H.find((h) => h.alive && !h.gone)) || this.g.player.a; }
-  command(type, x, y, by) {
-    if (by && (type === 'follow' || type === 'regroup' || type === 'hold' || type === 'move')) this.leaderA = by;
+  // o: { v: vehículo, pts: ruta, loop: ida y vuelta, k y n: qué puesto le toca y entre cuántos se reparten }
+  command(type, x, y, by, o = {}) {
+    if (by && type !== 'roe' && type !== 'suppress' && type !== 'clear') this.leaderA = by; const far = x !== undefined && !this.g.world.loadedAt(x, y) ? 1 : 0;
     const P = by || this.L;
     if (type === 'roe') { this.roe = this.roe === 'free' ? 'hold' : 'free'; return; }
     if (type === 'suppress') { this.order = { type, x, y, t: this.g.time + 9, prev: this.order.type === 'suppress' ? this.order.prev : this.order }; this.path = null; return; }
+    if (CAR.has(type)) { this.order = { type, v: o.v, x, y, pts: o.pts, loop: o.loop, back: o.back, t0: this.g.time }; this.path = null; this.pick = null; this.repathT = 0; return; }
+    if (type === 'dismount') { if (this.a.veh || this.a.trans || CAR.has(this.order.type)) { this.order = { type: 'out' }; this.path = null; } return; }
+    if (type === 'route') { this.order = { type, pts: o.pts.map((p) => p.slice()), i: 0, loop: o.loop }; this.path = null; this.repathT = 0; return; }
+    if (type === 'defend') { const ang = P.aim + (o.k || 0) * Math.PI * 2 / (o.n || 1); this.order = { type: 'move', def: 1, far, x, y, dir: ang, cx: x, cy: y }; if (!far) this.guard(); this.path = null; this.repathT = 0; return; }
     if (type === 'move') { const off = [[0, 0], [1.4, 0.9], [-1.4, 0.9], [0, 1.8]][this.idx % 4]; const ang = Math.atan2(y - P.y, x - P.x), c = Math.cos(ang), s = Math.sin(ang);
       const gx = x - c * off[1] - s * off[0], gy = y - s * off[1] + c * off[0]; const nn = this.g.world.nearestNav(gx, gy, 6); const pt = nn >= 0 ? this.g.world.navXY(nn) : [x, y];
-      this.order = { type: 'move', x: pt[0], y: pt[1], dir: ang }; this.path = null; this.repathT = 0; return; }
-    if (type === 'hold') { this.order = { type: 'hold', x: this.a.x, y: this.a.y, dir: P.aim }; this.path = null; return; }
+      this.order = { type: 'move', x: pt[0], y: pt[1], dir: ang, far }; this.path = null; this.repathT = 0; return; }
+    if (type === 'hold') { this.order = { type: 'hold', far: dist(this.a.x, this.a.y, P.x, P.y) > 90 ? 1 : 0, x: this.a.x, y: this.a.y, dir: P.aim }; this.path = null; return; }
     if (type === 'clear') { const R = clearRoute(this.g, x, y, P.x, P.y); if (!R) return; this.order = { type: 'clear', pts: R.pts, i: 0, t0: this.g.time + this.idx * 1.1, pt: this.g.time }; this.path = null; this.repathT = 0; this.leaderA = by || this.leaderA; return; }
     this.order = { type: type === 'regroup' ? 'follow' : type, fast: type === 'regroup' }; this.path = null; this.repathT = 0;
+  }
+  // puesto de defensa: a cubierto, a pocos metros del centro y mirando hacia fuera en la dirección que le toca
+  guard() {
+    const O = this.order, W = this.g.world, c = Math.cos(O.dir), s = Math.sin(O.dir), ex = O.cx + c * 30, ey = O.cy + s * 30; let b = null;
+    for (let r = 1.5; r <= 7; r += 1.1) for (const q of [0, 0.35, -0.35, 0.7, -0.7]) { const x = O.cx + Math.cos(O.dir + q) * r, y = O.cy + Math.sin(O.dir + q) * r, n = W.nearestNav(x, y, 0.8); if (n < 0) continue; const [px, py] = W.navXY(n), k = (W.los(ex, ey, 1.5, px, py, 0.75) ? 0 : 3) + (W.los(ex, ey, 1.5, px, py, 1.5) ? 2 : 0) - Math.abs(r - 4) * 0.25 - Math.abs(q) * 0.4 - (W.los(O.cx, O.cy, 1.4, px, py, 1.4) ? 0 : 2); if (!b || k > b.k) b = { x: px, y: py, k }; }
+    if (!b) { const n = W.nearestNav(O.cx, O.cy, 12); if (n >= 0) { const [x, y] = W.navXY(n); b = { x, y }; } } if (b) { O.x = b.x; O.y = b.y; }
   }
   // puesto en la formación alcanzable EN LÍNEA RECTA desde el operador (misma estancia): si la cuña
   // cae al otro lado de una pared, se acorta o se prueba otro lado; nunca un punto que obligue a rodear el edificio
@@ -711,6 +726,7 @@ export class FriendlyAI extends AI {
     if (this.evadeT > t) { this.status = '¡Granada!'; this.state = 'reposition'; return; }
     // autotratamiento cuando nadie le dispara
     if ((a.health.bleeds.length || a.health.frac.size) && !this.visible && t - this.engageT > 2) { const pl = treatPlan(a.health, a.inv); if (pl && pl.med !== 'plasma') { this.path = null; if (a.startTreat(a, pl.item, pl.part)) { if (a.health.bleeds.length) this.callout('Me estoy tratando una herida.', 'self_treat'); return; } } }
+    if (a.veh && this.order.type === 'suppress' && t > this.order.t) this.order = this.order.prev || { type: 'follow' };
     if (g.vehicles.list.length && this.ride(t)) return;
     if (this.role === 'medic' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.medicThink(t)) return;
     if (this.a.role === 'ammo' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.order.type !== 'clear' && this.supplyThink(t)) return;
@@ -741,10 +757,16 @@ export class FriendlyAI extends AI {
         if ((dS > 1.6 || (inLine && dS > 0.4)) && !near && (this.repathT <= t || !this.path)) { this.goto(sx, sy); this.repathT = t + (dS > 6 ? 0.6 : 1.1); if (!this.sane(sx, sy) && dP < 10 && g.world.los(a.x, a.y, 0.7, P.x, P.y, 0.7)) { this.goto(P.x, P.y); if (!this.sane(P.x, P.y)) this.path = null; } }
         else if (dS < 0.9 || near) this.path = null;
         if (O.fast && dP < 3) this.order = { type: 'follow' }; }
+    } else if (O.type === 'route') {
+      const p = O.pts[O.i], [px, py] = [p[0] + (this.idx % 3 - 1) * 1.3, p[1] + (this.idx % 2) * 1.3], d = dist(a.x, a.y, px, py), n = O.pts.length; this.state = engaged ? 'combat' : 'reposition'; this.status = engaged ? 'En contacto' : O.loop ? 'Patrullando' : 'Siguiendo la ruta';
+      if (d < 2.6 || (d < 9 && this.repathT <= t && !this.path && O.try > 2)) { O.try = 0; this.path = null; if (++O.i >= n) { if (O.loop) { O.pts.reverse(); O.i = 1; } else this.order = { type: 'hold', far: 1, x: a.x, y: a.y, dir: a.aim }; } }
+      else if (engaged) this.path = null; else if (!this.path || this.repathT <= t) { if (!this.goto(px, py, 60000)) O.try = (O.try || 0) + 1; this.repathT = t + 2.5; }
     } else if (O.type === 'move' || O.type === 'hold') {
+      // destino que no estaba cargado al dar la orden: al acercarse se elige el sitio exacto
+      if (O.far && !O.set && g.world.loadedAt(O.x, O.y)) { O.set = 1; if (O.def) this.guard(); else { const n = g.world.nearestNav(O.x, O.y, 12); if (n >= 0) [O.x, O.y] = g.world.navXY(n); } this.path = null; }
       const d = dist(a.x, a.y, O.x, O.y);
       if (d > 0.8) { this.state = O.type === 'move' ? 'reposition' : 'follow'; this.status = 'Moviéndose'; if (!this.path || this.repathT <= t) { this.goto(O.x, O.y, 60000); this.repathT = t + 2.5; } }
-      else { this.path = null; this.state = engaged ? 'combat' : 'hold'; this.status = engaged ? 'En contacto' : O.type === 'move' ? 'En posición' : 'Manteniendo'; if (O.type === 'move') { O.type = 'hold'; } }
+      else { this.path = null; this.state = engaged ? 'combat' : 'hold'; this.status = engaged ? 'En contacto' : O.def ? 'Defendiendo' : O.type === 'move' ? 'En posición' : 'Manteniendo'; if (O.type === 'move') { O.type = 'hold'; } }
     } else if (O.type === 'suppress') { this.state = 'combat'; this.status = 'Suprimiendo'; this.path = null; }
     else if (O.type === 'clear') {
       // limpiar: en fila (uno detrás de otro, con un segundo de separación), estancia a estancia; si hay contacto, se combate
@@ -759,16 +781,41 @@ export class FriendlyAI extends AI {
   }
   // vehículos: sube cuando sube el jefe, baja cuando baja. Si le toca el volante y se le ordena moverse, conduce él
   ride(t) {
-    const g = this.g, a = this.a, V = g.vehicles, P = this.L, O = this.order; if (a.trans) { this.path = null; this.status = a.trans.d < 0 ? 'Bajando' : 'Subiendo'; return true; }
+    const g = this.g, a = this.a, V = g.vehicles, P = this.L, O = this.order.type === 'suppress' && a.veh ? this.order.prev || { type: 'follow' } : this.order; if (a.trans) { this.path = null; this.status = a.trans.d < 0 ? 'Bajando' : 'Subiendo'; return true; }
     if (a.veh) {
       const v = a.veh, con = P.veh === v || (P.trans && P.trans.v === v), chofer = v.driver && v.driver.ai; this.path = null; this.state = this.know && t - this.engageT < 3 ? 'combat' : 'follow'; if (this.visible && this.tgt && this.roe === 'free') this.engageT = t;
-      if (v.dead || v.over || v.fire > 0.2 || (O.type === 'follow' && !con) || O.type === 'clear' || (O.type === 'move' && !chofer)) { this.status = 'Bajando'; if (v.speed < 1.2 || v.fire > 0.2) V.leave(a); return true; }
-      if (a.seat === 0) { if (O.type === 'move') { if (!O.drv) { O.drv = 1; if (!V.driveTo(v, O.x, O.y)) this.callout('No veo camino hasta ahí.'); } this.status = v.pilot ? 'Conduciendo' : 'Al volante'; } else { if (O.type !== 'hold' || v.pilot) v.pilot = null; this.status = 'Al volante'; } } else { this.status = this.visible && this.tgt ? 'En contacto' : v.def.seats[a.seat].name; if (O.type === 'move' && O.drv === undefined && !v.driver && v.def.seats[a.seat].to.includes(0) && V.empty(v, 0)) V.shift(a, 0); }
+      const own = CAR.has(O.type); if (v.dead || v.over || v.fire > 0.2 || (O.type === 'follow' && !con) || O.type === 'clear' || O.type === 'out' || O.type === 'route' || (O.type === 'move' && (!chofer || O.def)) || (own && O.v !== v.id && V.get(O.v))) { this.status = 'Bajando'; if (a.seat === 0) v.pilot = null; if (v.speed < 1.2 || v.fire > 0.2) V.leave(a); return true; }
+      if (own && this.crew(v, O, t)) return true;
+      if (a.seat === 0) { if (own) { if (this.order === O) this.wheel(v, O, t); } else if (O.type === 'move') { if (!O.drv) { O.drv = 1; if (!V.driveTo(v, O.x, O.y)) this.callout('No veo camino hasta ahí.'); } this.status = v.pilot ? 'Conduciendo' : 'Al volante'; } else { if (O.type !== 'hold' || v.pilot) v.pilot = null; this.status = 'Al volante'; } } else { this.status = this.visible && this.tgt ? 'En contacto' : v.def.seats[a.seat].name; if (O.type === 'move' && O.drv === undefined && !v.driver && v.def.seats[a.seat].to.includes(0) && V.empty(v, 0)) V.shift(a, 0); }
       if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout('¡Contacto!', 'contact'); } return true;
     }
-    const v = P.veh; if (O.type !== 'follow' || !v || v.dead || v.over || v.fire > 0 || v.speed > 3 || dist(a.x, a.y, v.x, v.y) > 40) { this.pick = null; return false; }
-    let K = this.pick; if (!K || K.v !== v || !V.empty(v, K.s) || t > K.t) { K = null; v.def.access.forEach((A, k) => { if (A.door !== undefined && v.doors[A.door].jam) return; const [x, y] = v.toWorld(...A.out); for (const s of A.seats) { if (!V.empty(v, s) || g.squad.some((m) => m !== this && m.pick && m.pick.v === v && m.pick.s === s && m.a.alive)) continue; const q = dist(a.x, a.y, x, y) + (s === 0 ? 5 : v.def.seats[s].gun !== undefined ? -6 : 0) + (A.climb ? 1.5 : 0); if (!K || q < K.q) K = { v, k, s, q, t: t + 9 }; } }); this.pick = K; if (!K) return false; }
+    if (O.type === 'out') { this.order = { type: 'hold', far: 1, x: a.x, y: a.y, dir: a.aim }; this.pick = null; return false; }
+    const own = CAR.has(O.type), v = own ? V.get(O.v) : P.veh; if (own && (!v || v.dead || v.over || v.fire > 0.2 || v.away)) { this.order = { type: 'hold', far: 1, x: a.x, y: a.y, dir: a.aim }; this.pick = null; if (O.t0 !== undefined) this.callout('Hemos perdido el vehículo.'); return false; }
+    if (own) { if (v.speed > 3) { this.state = 'hold'; this.status = 'Esperando el vehículo'; this.path = null; return true; } } else if (O.type !== 'follow' || !v || v.dead || v.over || v.fire > 0 || v.speed > 3 || dist(a.x, a.y, v.x, v.y) > 40) { this.pick = null; return false; }
+    let K = this.pick; if (!K || K.v !== v || !V.empty(v, K.s) || t > K.t) { K = null; v.def.access.forEach((A, k) => { if (A.door !== undefined && v.doors[A.door].jam) return; const [x, y] = v.toWorld(...A.out); for (const s of A.seats) { if (!V.empty(v, s) || g.squad.some((m) => m !== this && m.pick && m.pick.v === v && m.pick.s === s && m.a.alive)) continue; const q = dist(a.x, a.y, x, y) + (s === 0 ? (own ? -25 : 5) : v.def.seats[s].gun !== undefined ? -6 : 0) + (A.climb ? 1.5 : 0); if (!K || q < K.q) K = { v, k, s, q, t: t + 9 }; } }); this.pick = K; if (!K) { if (!own) return false; O.no = O.no || t; if (t - O.no > 5) { this.callout('No queda sitio en el vehículo. Me quedo aquí.'); this.order = { type: 'hold', x: a.x, y: a.y, dir: a.aim }; } return false; } O.no = 0; }
     const p = V.spot(v, K.k); if (!p) { this.pick = null; return false; } this.state = 'reposition'; this.status = 'Al vehículo'; if (dist(a.x, a.y, ...v.toWorld(...v.def.access[K.k].out)) < 1.5) { this.path = null; V.board(a, v, K.k, K.s); } else if (!this.path || this.repathT <= t) { this.goto(p[0], p[1]); this.repathT = t + 1; } return true;
+  }
+  // con orden de conducir y nadie al volante: pasa delante quien pueda; si ninguna plaza comunica, baja uno y vuelve a subir de conductor
+  crew(v, O, t) {
+    if (O.type === 'mount' || !this.g.vehicles.empty(v, 0) || v.speed > 1) return false; const a = this.a, V = this.g.vehicles, L = this.g.squad.filter((m) => m.a.alive && !m.a.downed && m.order && m.order.type === O.type && m.order.v === v.id); if (L.some((m) => m.a.trans || (!m.a.veh && m.pick && m.pick.s === 0))) return false;
+    const up = L.filter((m) => m.a.veh === v), can = up.filter((m) => v.def.seats[m.a.seat].to.includes(0)), who = can[0] || up.find((m) => v.def.seats[m.a.seat].gun === undefined) || up[0]; if (who !== this) return false; if (can.length) return V.shift(a, 0); this.pick = null; return V.leave(a);
+  }
+  // al volante, por orden: esperar a que suban, ir al destino (o por la ruta), o ir detrás del jefe
+  wheel(v, O, t) {
+    const g = this.g, V = g.vehicles, P = this.L, stay = (msg, sit) => { v.pilot = null; for (const m of g.squad) if (m.order && m.order.v === v.id && CAR.has(m.order.type)) m.order = O.back ? { type: 'follow' } : { type: 'mount', v: v.id, t0: t }; if (msg) this.callout(msg, sit); };
+    if (O.type === 'mount') { v.pilot = null; this.status = 'Al volante'; return; }
+    if (v.pilot && v.pilot.jams >= 4) return stay('No podemos seguir por aquí, el paso está cortado.'); if (!v.engine && O.go && t - O.go > 14) return stay('El vehículo no responde.');
+    if (O.type === 'convoy') {
+      const u = P.veh === v ? null : P.veh, T = u || P, d = dist(v.x, v.y, T.x, T.y); this.status = 'Siguiéndote con el vehículo'; if (P.veh === v) { v.pilot = null; this.status = 'Al volante'; return; }
+      if (d < (u ? 13 : 14)) { v.pilot = null; if (O.back && !u) stay(); return; } if (d < 22 && !v.pilot) return; if (v.pilot && dist(v.pilot.x, v.pilot.y, T.x, T.y) < 16) return; if (O.rt > t) return; O.rt = t + 2.5;
+      if (V.driveTo(v, T.x, T.y, { max: u ? 15 : 9, after: u })) O.go = O.go || t; else if (!O.lost || t - O.lost > 15) { O.lost = t; this.callout('No veo camino hasta ahí.'); } return;
+    }
+    if (!O.go) { const w = g.squad.some((m) => m.a.alive && !m.a.downed && m.order && m.order.type === 'drive' && m.order.v === v.id && m.a.veh !== v) || g.squad.some((m) => m.a.veh === v && m.a.trans) || (P.trans && P.trans.v === v); if (w && t - O.t0 < 40) { this.status = 'Esperando a que suban'; return; }
+      let L; if (O.pts) { L = []; let q = [v.x, v.y]; for (const p of O.pts) { const R = g.terr && g.terr.route(q[0], q[1], p[0], p[1], 'wheels'); if (!R) { L = null; break; } L.push(...R); q = p; } if (!L) return stay('No veo camino para esa ruta.'); }
+      const e = O.pts ? O.pts[O.pts.length - 1] : [O.x, O.y]; if (!V.driveTo(v, e[0], e[1], { L })) return stay('No veo camino hasta ahí.'); O.go = t; }
+    // el último tramo puede acabar en rocas o zanjas: si está al lado y no entra, ahí se queda
+    if (v.pilot && v.pilot.jams >= 2 && dist(v.x, v.y, v.pilot.x, v.pilot.y) < 25) { v.pilot = null; O.near = 1; } this.status = O.loop ? 'Patrullando en vehículo' : 'Conduciendo'; if (v.pilot) return;
+    if (O.loop) { O.pts = O.pts.slice().reverse(); O.go = 0; O.t0 = -99; return; } stay(O.near ? 'Con el vehículo no llegamos más cerca.' : 'Hemos llegado.');
   }
   callout(text, sit) { const g = this.g;
     // el mismo aviso de varios compañeros a la vez se dice una sola vez (granada, contacto…); los personales, por persona
@@ -798,7 +845,8 @@ export class FriendlyAI extends AI {
       const dS = this.slotD ?? 0, lead = this.lsp > 0.35 ? clamp(this.lsp, 1.1, 5.1) : (P.crouch ? 1.3 : 1.7);
       sp = lead * (1 + clamp((dS - 1.5) / 3.5, 0, 1.1)); if (P.crouch && dS < 9) sp = Math.min(sp, 2.7); if (dS > 9) sp = Math.max(sp, 4.4); sp = Math.min(sp, 5.1);
     } else if (O.type === 'clear' && st === 'reposition') { const W = this.g.world, i = W.idx(a.x, a.y); sp = i >= 0 && W.bid[i] ? 1.9 : 3.6; // dentro del edificio, paso de limpieza
-    } else sp = st === 'reposition' ? (O.fast || dist(a.x, a.y, P.x, P.y) > 9 ? 4.4 : 3.2) : st === 'combat' ? 1.3 : st === 'wounded' ? 0.35 : P.crouch ? 1.4 : 2.5;
+    } else if (O.type === 'route') sp = st === 'reposition' ? (O.loop ? 1.7 : 2.9) : 1.3;
+    else sp = st === 'reposition' ? (O.fast || dist(a.x, a.y, P.x, P.y) > 9 ? 4.4 : 3.2) : st === 'combat' ? 1.3 : st === 'wounded' ? 0.35 : P.crouch ? 1.4 : 2.5;
     let face = this.followPath(dt, sp);
     const tgt = this.tgt, vis = this.visible && tgt && tgt.alive;
     if (O.type === 'suppress') { face = Math.atan2(O.y - a.y, O.x - a.x); this.aimTurn(dt, face, true); this.lastSeen = g.time; this.fireLogic(dt, O.x, O.y, true, true); a.crouch = true; a.ads = true; return; }
@@ -812,7 +860,7 @@ export class FriendlyAI extends AI {
       if (face !== null && O.type === 'follow' && sp <= 2.8 && !P.sprint) face = null;
       if (face === null) { // vigilancia: cada uno cubre un sector distinto
         const base = O.type === 'hold' && O.dir !== undefined ? O.dir : P.aim, sect = [0.9, -0.9, Math.PI, 0.3][this.idx % 4];
-        this.lookT -= dt; if (this.lookT <= 0) { this.lookT = rnd(1.5, 3.5); this.lookAng = base + sect + rnd(-0.5, 0.5); }
+        this.lookT -= dt; if (this.lookT <= 0) { this.lookT = rnd(1.5, 3.5); this.lookAng = base + (O.def ? 0 : sect) + rnd(-0.5, 0.5); }
         face = this.lookAng;
       }
       this.aimTurn(dt, face, false);

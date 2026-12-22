@@ -1,12 +1,13 @@
 // Campaña: una guerra que sigue entre operación y operación, el equipo que la juega y lo que cambia cada vez. Es el dueño del
 // estado que se guarda; no sabe nada de pantallas ni de la red. El anfitrión (o quien juega solo) es el único que la toca.
+import { POOL, renamed } from '../sim/names.js';
 import { RNG, clamp } from '../core/util.js';
 import { War, INST } from './war.js';
 import * as Th from './theatre.js';
 import { repaired } from './return.js';
 import { packInv, unpackInv, topUp, buildLoadout, ROLES, squadRoles } from '../sim/items.js';
 export const CVER = 1;
-const H = 3600, NAMES = ['Vega', 'Ruiz', 'Moreno', 'Salas', 'Ibarra', 'Quiroga', 'Beltrán', 'Navas', 'Duarte', 'Ferrer', 'Lozano', 'Prieto', 'Montes', 'Rey', 'Solano', 'Arce', 'Bravo', 'Castaño', 'Gil', 'Herrera', 'Luna', 'Mena', 'Otero', 'Pardo', 'Robles', 'Tello', 'Vidal', 'Zamora'];
+const H = 3600, NAMES = POOL;
 const MAXP = { head: 35, thorax: 85, stomach: 70, armL: 60, armR: 60, legL: 65, legR: 65 }, clone = (o) => JSON.parse(JSON.stringify(o));
 // huella del mapa: si una versión nueva del juego lo generara distinto, las posiciones guardadas dejarían de valer
 export const mapSig = (T) => { let h = 2166136261; const s = JSON.stringify([T.size, T.sites.map((q) => [q.id, q.inst || q.kind, q.r.map(Math.round)]), T.posts.map((p) => [p.id, p.kind, Math.round(p.x), Math.round(p.y)])]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -23,7 +24,7 @@ export class Campaign {
   soldier(name, role, me) { return { id: 'h' + this.mid++, name, role, me: me ? 1 : 0, st: 'ok', hp: 1, H: null, inv: packInv(buildLoadout(role)), rest: 0, ops: 0, kills: 0 }; }
   // ---------------------------------------------------------------- guardar y cargar (datos sueltos, sin objetos del juego)
   save() { const { v, id, name, sig, size, seed, h0, n, cur, res, hist, seenEv, world, over, mid, extra, notes, team, guests } = this; return clone({ v, id, name, sig, size, seed, h0, n, cur, res, hist, seenEv, world, over, mid, extra, notes, team, guests, w: this.w.save() }); }
-  static load(T, d) { const c = new Campaign(T); Object.assign(c, clone(d)); c.w = War.load(T, d.w); if (c.cur) { c.notes.push(`La operación ${c.cur.name} se interrumpió. La situación es la de antes de salir.`); c.cur = null; } return c.hook(); }
+  static load(T, d) { const c = new Campaign(T); Object.assign(c, clone(d)); c.w = War.load(T, d.w); for (const m of c.team) m.name = renamed(m.name); if (c.cur) { c.notes.push(`La operación ${c.cur.name} se interrumpió. La situación es la de antes de salir.`); c.cur = null; } return c.hook(); }
   // ---------------------------------------------------------------- reloj
   get day() { return Math.floor(this.hours / 24) + 1; } get hours() { return this.h0 + this.w.t / H; } get hour() { return this.hours % 24; } get clock() { const h = this.hour; return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; } get night() { const h = this.hour; return h < 6 || h >= 20; }
   when(t) { const h = this.h0 + t / H; return `Día ${Math.floor(h / 24) + 1}, ${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; }

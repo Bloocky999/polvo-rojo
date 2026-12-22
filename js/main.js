@@ -19,6 +19,7 @@ import { FX } from './render/fx.js';
 import { Views } from './render/views.js';
 import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H } from './sim/game.js';
 import { AudioEngine } from './audio/engine.js';
+import { OrderMenu } from './ui/orders.js';
 import { HUD } from './ui/hud.js';
 import { squadRoles, ROLES } from './sim/items.js';
 import { InventoryUI } from './ui/inventory.js';
@@ -39,12 +40,12 @@ const DT = 1 / 60, TERR_SIZE = 1024;
 // ---------------------------------------------------------------- entrada
 // mapa: una pulsación, un cambio. Con M mantenida el teclado repite la tecla, y algunos sistemas lo hacen soltándola y pulsándola
 let mHeld = false, mUp = -1e9;
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open);
 // mapa abierto: el ratón es del mapa; se puede seguir andando, pero no se apunta ni se dispara
-function openMap(v) { game.mapOpen = v; inp.mouseL = inp.mouseR = false; game.hud.showMap(v); }
-function closeUI() { game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
+function openMap(v) { game.orderMenu?.hide(); game.mapOpen = v; inp.mouseL = inp.mouseR = false; game.hud.showMap(v); }
+function closeUI() { game.orderMenu?.hide(); game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.has(e.code) && game.running) e.preventDefault();
   // con un menú abierto (inventario o médico) el juego sigue en tiempo real, pero el operador no se mueve
@@ -186,7 +187,7 @@ const NET_HOOKS = {
   loadedChanged: () => maybeGo(),
   go: () => startRunning(),
   markAck: (by, isActor) => { const sq = game.squad.filter((m) => m.a.alive && !m.a.downed); const L = sq[(Math.random() * sq.length) | 0]; if (L) game.later(0.7, () => L.a.alive && L.callout(isActor ? 'Visto, lo tenemos.' : 'Recibido, posición marcada.', 'ack_mark')); },
-  order: (type, x, y, by) => { if (game.time < (by.orderCD || 0)) return; by.orderCD = game.time + 1.2; issueOrder(game, type, x, y, by); },
+  order: (type, x, y, by, o) => { if (game.time < (by.orderCD || 0)) return; by.orderCD = game.time + 1.2; issueOrder(game, type, x, y, by, o); },
   end: (win, why, done) => endGame(win, why, done),
 };
 
@@ -216,7 +217,7 @@ async function boot(cfg) {
   if (!terr) for (const M of game.emplacements) game.views.addEmplacement(M);
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   { const S = theatre.pl.sel; game.tac = { mk: JSON.parse(JSON.stringify(S.mk || [])), rt: JSON.parse(JSON.stringify(S.rt || [])) }; } // ruta y marcadores del plan
-  game.hud = new HUD(game);
+  game.hud = new HUD(game); game.orderMenu?.destroy(); game.orderMenu = new OrderMenu(game);
   game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game);
   if (touchCapable() && !game.touch) { game.touch = new TouchControls(game, inp); game.zoomT = Math.min(game.zoomT || 1, 0.8); }
   const tree = (p) => p.type === 'palm' || p.type === 'olive' || p.type === 'shrub'; game.trees = D.props.filter(tree);
@@ -276,7 +277,7 @@ function endGame(win, why, done) {
 // botón «atrás» de la app Android: pausa en lugar de salir
 window.__back = () => { if (uiOpen()) closeUI(); else togglePause(); };
 function togglePause(v) {
-  if (!game.running || game.ended || document.querySelector('.modal')) return; if (uiOpen()) closeUI(); if (game.mapOpen) openMap(false);
+  if (!game.running || game.ended || document.querySelector('.modal')) return; game.orderMenu?.hide(); if (uiOpen()) closeUI(); if (game.mapOpen) openMap(false);
   if (game.net) { game.menuOpen = v === undefined ? !game.menuOpen : v; $('scrPause').hidden = !game.menuOpen; inp.locked = game.menuOpen; inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.body.classList.toggle('playing', !game.menuOpen);
     $('pauseInfo').textContent = `La partida sigue en marcha. ${game.humans.filter((h) => h.alive && !h.gone).length}/${game.humans.length} jugadores en pie`; return; }
   game.paused = v === undefined ? !game.paused : v;
@@ -311,29 +312,29 @@ function squadOrders() {
   if (inp.pressed('Mark')) placeMark();
   const sq = game.squad.filter((m) => m.a.alive); if (!sq.length || !game.player.a.alive) return;
   const P = game.player.a, H = game.hud;
-  let order = null;
-  if (inp.pressed('KeyZ')) order = ['follow', '¡Recibido, te seguimos!'];
-  else if (inp.pressed('KeyX')) order = ['hold', 'Mantenemos posición.'];
-  else if (inp.pressed('KeyY')) order = ['move', 'Moviendo a la posición.'];
-  else if (inp.pressed('KeyN')) order = ['suppress', '¡Fuego de supresión!'];
-  else if (inp.pressed('KeyB')) order = ['regroup', '¡Reagrupando contigo!'];
-  else if (inp.pressed('KeyT')) order = ['roe', ''];
-  else if (inp.pressed('KeyU')) { const R0 = clearRoute(game, inp.wx, inp.wy, P.x, P.y); if (!R0) { H.toast('Apunta a un edificio para que el equipo lo limpie'); return; } order = ['clear', 'Limpiando el edificio.']; }
-  if (!order) return;
-  H.showOrders();
-  // sin ráfagas de órdenes: una cada 1,5 s (el equipo necesita oír y acusar la anterior)
-  if (game.time < (game.orderCD || 0)) { if (game.time - (game.orderWarnT ?? -9) > 1) { game.orderWarnT = game.time; H.toast('Espera a que el equipo acuse la orden anterior'); } return; }
-  game.orderCD = game.time + 1.5;
-  const [type] = order; let wx = inp.wx, wy = inp.wy;
+  // menú de órdenes sobre lo que se apunta
+  if (inp.pressed('Backquote') || inp.pressed('IntlBackslash')) { if (game.orderMenu.open) game.orderMenu.hide(); else if (!game.mapOpen) { const x = inp.wx, y = inp.wy, v = game.vehicles.list.find((q) => !q.asleep && !q.away && Math.hypot(q.x - x, q.y - y) < q.rad); game.orderMenu.show(inp.sx, inp.sy, x, y, v); } return; }
+  let type = null; for (const k in ORDER_KEYS) if (inp.pressed(k)) { type = ORDER_KEYS[k]; break; } if (!type) return;
+  let x = inp.wx, y = inp.wy; if (type === 'clear' && !clearRoute(game, x, y, P.x, P.y)) { H.toast('Apunta a un edificio para que el equipo lo limpie'); return; }
   // la supresión va sobre la marca si la hay
-  if (type === 'suppress' && game.mark) { wx = game.mark.x; wy = game.mark.y; }
-  // la orden del operador por radio (la ROE pasa a la contraria de la actual)
-  const ordSit = type === 'clear' ? 'order_move' : type === 'roe' ? (sq[0].roe === 'free' ? 'order_roe_hold' : 'order_roe_free') : 'order_' + type;
-  game.audio?.speak('varan', ordSit, P.x, P.y, 0, { headset: true, gain: 0.8 });
-  if (type === 'move' || type === 'suppress' || type === 'clear') H.orderMark(wx, wy, type);
-  if (game.net && !game.net.isHost) { game.net.toHost({ t: 'order', type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P.id }); return; }
-  issueOrder(game, type, wx, wy, P);
+  if (type === 'suppress' && game.mark) { x = game.mark.x; y = game.mark.y; } H.showOrders(); giveOrder(type, x, y);
 }
+const ORDER_KEYS = { KeyZ: 'follow', KeyX: 'hold', KeyY: 'move', KeyN: 'suppress', KeyB: 'regroup', KeyT: 'roe', KeyU: 'clear' };
+const ORDER_VOICE = { clear: 'move', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
+// una orden al equipo, venga de una tecla, del menú o del mapa. o: { v: vehículo, who: a quiénes, map: desde el mapa }. Devuelve si ha salido
+function giveOrder(type, wx, wy, o = {}) {
+  const sq = game.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))), P = game.player.a, H = game.hud; if (!sq.length || !P.alive) return false;
+  // sin ráfagas de órdenes: una cada 1,5 s (el equipo necesita oír y acusar la anterior)
+  if (game.time < (game.orderCD || 0)) { if (game.time - (game.orderWarnT ?? -9) > 1) { game.orderWarnT = game.time; H.toast('Espera a que el equipo acuse la orden anterior'); } return false; }
+  game.orderCD = game.time + 1.5;
+  // la orden del operador por radio (la ROE pasa a la contraria de la actual)
+  game.audio?.speak('varan', type === 'roe' ? (sq[0].roe === 'free' ? 'order_roe_hold' : 'order_roe_free') : 'order_' + (ORDER_VOICE[type] || type), P.x, P.y, 0, { headset: true, gain: 0.8 });
+  if (!o.map && ['move', 'suppress', 'clear', 'defend', 'drive'].includes(type)) H.orderMark(wx, wy, type);
+  if (game.net && !game.net.isHost) game.net.toHost({ t: 'order', type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P.id, v: o.v, who: o.who }); else issueOrder(game, type, wx, wy, P, o);
+  return true;
+}
+game.giveOrder = giveOrder;
+game.askSupport = (x, y) => { const F = game.front; if (F && F.ops) game.hud.toast(F.ops.support(game.player.a, x, y)); else game.net?.toHost({ t: 'opsup', by: game.player.a.id, x: Math.round(x), y: Math.round(y) }); };
 function step(dt) {
   game.touch?.update();
   const R = game.renderer, [wx, wy] = R.toWorld(inp.sx, inp.sy); inp.wx = wx; inp.wy = wy;

@@ -1,6 +1,7 @@
 // Operaciones: qué se le pide al equipo, sobre el territorio y las fuerzas que ya existen (war.js). Un objetivo no es un
 // texto: es una instalación, una unidad, una persona o un objeto que está en el mapa, y se cumple cuando le pasa algo.
 // plan() propone operaciones a partir de la situación; Ops lleva la que está en marcha. Solo en el anfitrión.
+import { CAPTIVES } from '../sim/names.js';
 import { RNG, clamp, dist, S } from '../core/util.js';
 import { INST } from './war.js';
 import { TARGET } from '../world/territory.js';
@@ -11,7 +12,7 @@ import { buildLoadout } from '../sim/items.js';
 export const TYPES = { destruir: 'Destrucción de una instalación', recon: 'Reconocimiento', info: 'Recuperación de información', rescate: 'Rescate de personal', captura: 'Captura de una posición', defensa: 'Defensa de una instalación', convoy: 'Intercepción de un convoy', ruta: 'Seguridad de una ruta', objetivo: 'Objetivo de interés', extraer: 'Extracción de una unidad aliada', libre: 'Patrulla libre' };
 const A1 = [['Tormenta', 1], ['Martillo', 0], ['Sable', 0], ['Lince', 0], ['Yunque', 0], ['Relámpago', 0], ['Cuchilla', 1], ['Brújula', 1], ['Granito', 0], ['Espina', 1], ['Cantera', 1], ['Mirador', 0]], A2 = [['Rojo', 'Roja'], ['Nocturno', 'Nocturna'], ['Seco', 'Seca'], ['de Hierro'], ['Silencioso', 'Silenciosa'], ['del Este'], ['Roto', 'Rota'], ['Amargo', 'Amarga'], ['de Sal'], ['Lejano', 'Lejana']];
 const opName = (R, U) => { const free = (L, k) => { const F = L.filter((q) => !U.has(q[0])), q = R.pick(F.length ? F : L); U.add(q[0]); return q; }, [n, f] = free(A1), a = free(A2); return n + ' ' + (a[f] || a[0]); }, es = (s) => s.replace(/\bde el\b/g, 'del').replace(/\ba el\b/g, 'al').replace(/\bA el\b/g, 'Al');
-const NAMES = ['Karim Daoud', 'Yusuf Harrak', 'Tarek Benali', 'Samir Qadri', 'Nabil Osmani', 'Faris Zerhouni'], CAP = ['el cabo Luis Ferrer', 'la sargento Marta Rey', 'el doctor Iván Soler', 'la piloto Clara Nieto', 'el intérprete Omar Said'];
+const NAMES = ['Karim Daoud', 'Yusuf Harrak', 'Tarek Benali', 'Samir Qadri', 'Nabil Osmani', 'Faris Zerhouni'], CAP = CAPTIVES;
 const TNAME = { mast: 'el mástil de comunicaciones', ammo_dump: 'el depósito de munición', genset: 'el grupo electrógeno' };
 const hyp = Math.hypot, ART = { base: 'la ', depot: 'el ', comms: '', industry: 'la ', town: '', village: 'la ', control: 'el puesto ', fort: 'el ', obs: 'el puesto de ' };
 const nm = (i) => (i.kind === 'comms' ? 'el centro de comunicaciones ' + i.name.replace(/^\S+ /, '') : i.kind === 'obs' ? 'el puesto de observación ' + i.name.replace(/^\S+ /, '') : i.kind === 'control' ? 'el puesto de control ' + i.name.replace(/^\S+ /, '') : (ART[i.kind] || '') + i.name);
@@ -106,7 +107,7 @@ export class Ops {
   // los documentos enseñan posiciones: estimadas, no seguidas en directo
   reveal() { const w = this.w; for (const u of w.units) if (u.side === 1 && !u.dead && u.type !== 'gar') w.know(0, Object.assign(w.asContact(u, 'est'), { err: 40, src: 'Documentos' })); for (const i of w.insts) if (i.side === 1 && !w.intel[0].has('i' + i.id)) w.know(0, { k: 'i' + i.id, x: i.x, y: i.y, err: 0, t: w.t, st: 'est', n: INST[i.kind].men * 0.4 | 0, src: 'Documentos' }); }
   // pedir apoyo a una unidad propia: acude la que esté libre, si hay
-  support(a) { const w = this.w; if (w.t - (this.supT ?? -99) < 60) return 'Ya hay una petición en curso'; const p = w.pick(0, a.x, a.y, ['qrf', 'mot', 'inf']); if (!p) return 'No hay ninguna unidad libre'; this.supT = w.t; w.order(p.u, { k: 'help', x: a.x, y: a.y, tx: a.x, ty: a.y }); w.event('refuerzo', a.x, a.y, `${p.u.name} acude a la petición de Halcón`, { side: 0, u: [p.u.id] }); return `${p.u.name} va hacia allí: unos ${Math.max(1, Math.round(p.e / 60))} min`; }
+  support(a, x = a.x, y = a.y) { const w = this.w; if (w.t - (this.supT ?? -99) < 60) return 'Ya hay una petición en curso'; const p = w.pick(0, x, y, ['qrf', 'mot', 'inf']); if (!p) return 'No hay ninguna unidad libre'; this.supT = w.t; w.order(p.u, { k: 'help', x, y, tx: x, ty: y }); w.event('refuerzo', x, y, `${p.u.name} acude a la petición de Halcón`, { side: 0, u: [p.u.id] }); return `${p.u.name} va hacia allí: unos ${Math.max(1, Math.round(p.e / 60))} min`; }
   // ---------------------------------------------------------------- final
   end(how) {
     if (this.done) return; const M = this.op.main, ok = M.filter((o) => o.s === 1).length, g = this.g; for (const o of this.op.sec) if (o.k === 'vivos' && !o.s) o.s = 1; const st = how === 'caidos' ? (ok && ok === M.length ? 'parcial' : 'fracaso') : !M.length ? 'fin' : ok === M.length ? 'exito' : ok ? 'parcial' : 'fracaso';

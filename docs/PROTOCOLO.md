@@ -120,7 +120,8 @@ La guerra (`js/war`) solo existe en el anfitrión. Los invitados reciben lo que 
 | `start` | anf → todos | además de lo de siempre, `start` (punto de entrada) y, en campaña, `camp` y la ficha de cada jugador en `roster[].char`. Va en trozos si hace falta |
 | `war` | anf → todos | cada segundo: contactos con su fiabilidad, zonas, unidades propias, objetivos, acciones posibles y lo que se puede oír |
 | `opact` | inv → anf | acción con las manos terminada (carga, documentos, rehén, detener, salir). El anfitrión comprueba que está al lado y vivo |
-| `opsup` / `optoast` | inv → anf / vuelta | pedir apoyo, y la respuesta |
+| `opsup` / `optoast` | inv → anf / vuelta | pedir apoyo (`x`, `y` opcionales: dónde; si faltan, donde está quien lo pide), y la respuesta |
+| `order` | inv → anf | orden al equipo: `type` (follow, regroup, hold, move, defend, suppress, clear, roe, mount, dismount, drive, convoy, route, patrol), `x`, `y`, `by`; opcionales `v` (vehículo) y `who` (ids de quienes la reciben). `route` y `patrol` usan la ruta de `tac`. Un tipo desconocido se ignora |
 | `bag` | inv → anf | en campaña, cada 5 s: inventario y salud del invitado. Si se desconecta, se guarda lo último |
 | `end.d` | anf → todos | resultado de la operación y, en campaña, sus consecuencias |
 

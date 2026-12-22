@@ -2,7 +2,7 @@
 // convierte en personajes al acercarse un jugador y vuelve a apuntar su estado exacto al alejarse. No tiene IA propia: los
 // personajes usan la de siempre (sim/ai.js); aquí solo se les dice a qué unidad pertenecen, a dónde va y en qué plaza suben.
 // Solo existe en el anfitrión. Los invitados reciben lo que su bando sabe (view()).
-import { AI, Squad } from '../sim/ai.js';
+import { AI, Squad, alone } from '../sim/ai.js';
 import { Actor } from '../sim/actors.js';
 import { War, INST, UNIT, CARGO } from './war.js';
 import { clamp, dist, angDiff, S, srnd as rnd } from '../core/util.js';
@@ -20,7 +20,7 @@ export class Front {
     for (const u of war.units) for (const m of u.men) delete m.a; for (const v of war.vehs) delete v.live;
     g.events.on('death', (a, k) => this.onDeath(a, k)); const noise = g.noise; g.noise = (x, y, r, type, src, b) => { noise(x, y, r, type, src, b); if (type === 'shot' && src && r >= 60) this.heard(x, y, src.team); };
     war.on.dead = [(u) => { const c = this.cmds.get(u.id); if (c) c.drop(); }]; war.on.split = [(u, G, L) => { const c = this.cmds.get(u.id); for (const m of L) { const ai = this.men.get(m.id); if (ai) { ai.wu = G; ai.cmd = null; ai.seat = null; ai.route = null; if (c) c.ais = c.ais.filter((q) => q !== ai); } } }]; war.on.control = [(i, old) => this.flipped(i, old)]; }
-  closest(x, y) { let d = 1e9; for (const h of this.g.humans) if (h.alive && !h.gone) d = Math.min(d, dist(h.x, h.y, x, y)); return d; }
+  closest(x, y) { let d = 1e9; for (const h of this.g.humans) if (h.alive && !h.gone) d = Math.min(d, dist(h.x, h.y, x, y)); for (const m of this.g.squad) if (m.a.alive && alone(m) && dist(m.a.x, m.a.y, m.L.x, m.L.y) > 60) d = Math.min(d, dist(m.a.x, m.a.y, x, y)); return d; }
   loaded(x, y) { return this.g.world.loadedAt(x, y); }
   heard(x, y, side) { const k = side + ':' + Math.round(x / 60) + ':' + Math.round(y / 60), t = this.w.t; if (t - (this.shotT.get(k) ?? -99) < 8) return; this.shotT.set(k, t); this.w.noise(x, y, 430, side); }
   // ================================================================ vehículos

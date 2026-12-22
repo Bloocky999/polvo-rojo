@@ -1,6 +1,7 @@
 // La partida sin pantalla: construye el mundo, despliega a todos, aplica las reglas y avanza paso a paso (60 por segundo).
 // No importa nada de render/, ui/ ni del navegador. main.js la conecta con el dibujo, el sonido y los mandos; las pruebas
 // la usan tal cual. Con la misma semilla, el mismo despliegue y las mismas órdenes, el resultado es idéntico.
+import { TEAM } from './names.js';
 import { World, F_GLASS, F_WIN } from '../world/grid.js';
 import { buildDistrict } from '../world/district.js';
 import { buildProcedural } from '../world/procgen.js';
@@ -85,7 +86,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = n
   for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
   // equipo Halcón: la IA ocupa los puestos que no llevan jugadores (en un invitado son marionetas)
   const fsq = client ? null : (g.fsq = new Squad(g, 'Halcón')); if (!client) g.command = new Command(g);
-  (crew ? crew.map((m) => m.name) : ['Vega', 'Ruiz', 'Moreno']).slice(0, Math.max(0, 4 - roster.length)).forEach((nm, k) => {
+  (crew ? crew.map((m) => m.name) : TEAM).slice(0, Math.max(0, 4 - roster.length)).forEach((nm, k) => {
     const [x, y] = spot(roster.length + k), role = crew ? crew[k].role : squadRoles[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ['m4'], kit: 'operator', role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });
     a.setInventory(buildLoadout(role)); if (crew) wear(a, crew[k]); a.owner = 0; a.remote = client; g.addActor(a);
     if (client) g.squad.push({ a, name: nm, idx: k, status: '', roe: 'free', order: { type: 'follow' }, visible: false, tgt: null, callout() {}, command() {} });
@@ -197,12 +198,26 @@ function onDeathClient(g, a, killer) {
 }
 
 // ---------------------------------------------------------------- órdenes al equipo IA (en el anfitrión)
-const ORDER_ACK = { clear: 'Entramos a limpiarlo.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', regroup: '¡Reagrupando contigo!' };
-export function issueOrder(g, type, wx, wy, by) {
-  const sq = g.squad.filter((m) => m.a.alive); if (!sq.length) return; const lead = sq.find((m) => !m.a.downed) || sq[0];
+const ORDER_ACK = { defend: 'Defendemos esa posición.', mount: 'Subimos.', dismount: 'Abajo. Cubrimos alrededor.', drive: 'En marcha.', convoy: 'Vamos detrás de ti.', route: 'Seguimos la ruta.', patrol: 'Empezamos la patrulla.', clear: 'Entramos a limpiarlo.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', regroup: '¡Reagrupando contigo!' };
+const ACK_VOICE = { clear: 'move', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
+// ¿puede usarlo el equipo? Entero, sin gente de otros dentro y, si hace falta, sin un jugador al volante
+export function carOK(g, v, drive) { return !!v && !v.dead && !v.over && !v.away && v.fire <= 0.2 && !v.def.test && !v.seats.some((a) => a && a.alive && !a.human && !g.squad.some((m) => m.a === a)) && !(drive && v.driver && v.driver.alive && v.driver.human); }
+// vehículo para una orden que no dice cuál: donde ya va la mayoría; si no, el útil más cercano al punto o al grupo
+export function carFor(g, sq, x, y, drive) { const n = new Map(); for (const m of sq) if (m.a.veh) n.set(m.a.veh, (n.get(m.a.veh) || 0) + 1); const U = [...n].filter(([v]) => carOK(g, v, drive)).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id); if (U.length) return U[0][0]; let b = null, bd = 130; for (const v of g.vehicles.list) { if (v.asleep || !carOK(g, v, drive) || v.hp.engine <= 0.12 || !v.def.seats.some((s, i) => g.vehicles.empty(v, i))) continue; const d = dist(v.x, v.y, x, y); if (d < bd) { bd = d; b = v; } } return b; }
+// o: { who: ids de quienes la reciben (todos si falta), v: id del vehículo }
+export function issueOrder(g, type, wx, wy, by, o = {}) {
+  const sq = g.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))); if (!sq.length || !(type === 'roe' || ORDER_ACK[type])) return; const lead = sq.find((m) => !m.a.downed) || sq[0];
   const say = (txt, sit) => { g.later(0.75, () => lead.a.alive && lead.callout(txt, sit)); };
-  for (const m of sq) m.command(type, wx, wy, by);
-  if (type === 'roe') say(sq[0].roe === 'free' ? 'Fuego libre.' : 'Alto el fuego, solo si nos disparan.', sq[0].roe === 'free' ? 'roe_free' : 'roe_hold'); else say(ORDER_ACK[type] || '', type === 'clear' ? 'ack_move' : 'ack_' + type);
+  if (type === 'mount' || type === 'drive' || type === 'convoy' || type === 'route' || type === 'patrol') {
+    const path = type === 'route' || type === 'patrol', rt = path && g.tac && g.tac.rt; if (path && (!rt || rt.length < 2)) return say('No tenemos ninguna ruta en el mapa.');
+    const aboard = sq.some((m) => m.a.veh || (m.order && m.order.v)), P = sq.find((m) => !m.a.downed) || sq[0], v = path && !o.v && !aboard ? null : o.v ? g.vehicles.get(o.v) : carFor(g, sq, type === 'mount' && wx !== undefined ? wx : P.a.x, type === 'mount' && wy !== undefined ? wy : P.a.y, type !== 'mount');
+    if (!(path && !v && !aboard)) { if (v && type !== 'mount' && v.driver && v.driver.alive && v.driver.human) return say('Conduces tú.'); if (!carOK(g, v, type !== 'mount')) return say('No hay ningún vehículo cerca que podamos usar.'); }
+    const pts = path ? rt.map((p) => p.slice()) : undefined, loop = type === 'patrol' ? 1 : 0; for (const m of sq) m.command(path ? (v ? 'drive' : 'route') : type, wx, wy, by, { v: v && v.id, pts, loop }); return say(ORDER_ACK[type], 'ack_' + ACK_VOICE[type]);
+  }
+  // «seguidme» a quien está lejos y a bordo: viene con el vehículo, y al llegar se baja
+  const back = (m) => (type === 'follow' || type === 'regroup') && m.a.veh && by && by.veh !== m.a.veh && dist(m.a.x, m.a.y, by.x, by.y) > 60 && carOK(g, m.a.veh, true) && m.a.veh.hp.engine > 0.12;
+  sq.forEach((m, k) => back(m) ? m.command('convoy', wx, wy, by, { v: m.a.veh.id, back: 1 }) : m.command(type, wx, wy, by, { k, n: sq.length }));
+  if (type === 'roe') say(sq[0].roe === 'free' ? 'Fuego libre.' : 'Alto el fuego, solo si nos disparan.', sq[0].roe === 'free' ? 'roe_free' : 'roe_hold'); else say(ORDER_ACK[type] || '', 'ack_' + (ACK_VOICE[type] || type));
 }
 export function updateMark(g) {
   const M = g.mark; if (!M || (g.net && !g.net.isHost)) return;

@@ -37,7 +37,7 @@ export class TouchControls {
       </div>
       <div class="tord" id="tOrd" hidden>
         <button class="tb" data-key="KeyZ">Seguidme</button><button class="tb" data-key="KeyX">Mantened</button><button class="tb" data-key="KeyY">Id a la mira</button>
-        <button class="tb" data-key="KeyN">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-key="KeyP">Pedir apoyo</button>
+        <button class="tb" data-key="KeyN">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-act="more">Más órdenes</button><button class="tb" data-key="KeyP">Pedir apoyo</button>
       </div>
       <div id="rotMsg"><b>Gira el móvil</b><span>Se juega en horizontal</span></div>`;
     document.body.appendChild(root);
@@ -61,6 +61,7 @@ export class TouchControls {
         if (a === 'ads') { this.adsOn = !this.adsOn; b.classList.toggle('lit', this.adsOn); }
         if (a === 'weapon') { const P = this.g.player?.a; this.tap(P && P.gi === 0 ? 'Digit2' : 'Digit1'); }
         if (a === 'orders') $('#tOrd').hidden = !$('#tOrd').hidden;
+        if (a === 'more') { this.inp.press.add('Backquote'); $('#tOrd').hidden = true; }
         if (a === 'mark') { this.inp.press.add('Mark'); $('#tOrd').hidden = true; }
         if (a === 'zoomIn') this.g.zoomT = Math.min(1.75, (this.g.zoomT || 1) * 1.18);
         if (a === 'zoomOut') this.g.zoomT = Math.max(0.42, (this.g.zoomT || 1) / 1.18);
