@@ -264,6 +264,8 @@ function radio(sr, r) {
   return fade(norm(a, 0.85), sr, 0.002, 0.05);
 }
 // ------------------------------------------------------------------ ambiente
+// viento: ruido rosa sin resonancias ni pulsos, estéreo, en un bucle largo
+function windLoop(sr, r) { return [0, 1].map(() => { const a = pink(Math.round(9 * sr), r); filt(a, 'hp', 70, 0.6, sr); filt(a, 'lp', 1400, 0.5, sr); return norm(loopify(a, sr, 1), 0.7); }); }
 function loopify(a, sr, xf = 0.25) { const x = (xf * sr) | 0, n = a.length - x, o = f32(n); for (let i = 0; i < n; i++) o[i] = a[i]; for (let i = 0; i < x; i++) { const t = i / x; o[i] = a[n + i] * (1 - t) + a[i] * t; } return o; }
 export function loopSound(key, sr, r) {
   if (key === 'plant' || key === 'convoy') return warLoop(key, sr, r);
@@ -370,6 +372,7 @@ export async function buildBank(sr, onProgress) {
   J('breath_in', 4, (r) => foley('breath_in', sr, r)); J('breath_out', 4, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)
   J('radio', 5, (r) => radio(sr, r));
+  J('loop_wind', 1, (r) => windLoop(sr, r));
   for (const k of ['generator', 'ac', 'hum', 'fire', 'flap', 'radio', 'plant', 'convoy']) J('loop_' + k, 1, (r) => loopSound(k, sr, r));
   J('expl_close', 3, (r) => explClose(sr, r)); J('expl_far', 2, (r) => explFar(sr, r)); J('gl_launch', 3, (r) => glLaunch(sr, r)); J('gren_bounce', 5, (r) => grenBounce(sr, r)); J('gren_pin', 2, (r) => grenPin(sr, r));
   J('birds', 8, (r) => birds(sr, r)); J('cricket', 4, (r) => cricket(sr, r)); J('dog', 3, (r) => dog(sr, r)); J('boom', 3, (r) => boom(sr, r)); J('heli', 1, (r) => heli(sr, r));

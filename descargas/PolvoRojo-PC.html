@@ -30550,6 +30550,14 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
     add2(a, hiss, 0, 0.04);
     return fade(norm(a, 0.85), sr, 2e-3, 0.05);
   }
+  function windLoop(sr, r) {
+    return [0, 1].map(() => {
+      const a = pink(Math.round(9 * sr), r);
+      filt(a, "hp", 70, 0.6, sr);
+      filt(a, "lp", 1400, 0.5, sr);
+      return norm(loopify(a, sr, 1), 0.7);
+    });
+  }
   function loopify(a, sr, xf = 0.25) {
     const x = xf * sr | 0, n = a.length - x, o = f32(n);
     for (let i = 0; i < n; i++) o[i] = a[i];
@@ -30869,6 +30877,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
     J("breath_in", 4, (r) => foley("breath_in", sr, r));
     J("breath_out", 4, (r) => foley("breath_out", sr, r));
     J("radio", 5, (r) => radio(sr, r));
+    J("loop_wind", 1, (r) => windLoop(sr, r));
     for (const k of ["generator", "ac", "hum", "fire", "flap", "radio", "plant", "convoy"]) J("loop_" + k, 1, (r) => loopSound(k, sr, r));
     J("expl_close", 3, (r) => explClose(sr, r));
     J("expl_far", 2, (r) => explFar(sr, r));
@@ -31368,11 +31377,6 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
 
   // js/audio/engine.js
   var import_meta2 = {};
-  var WIND = `class W extends AudioWorkletProcessor{static get parameterDescriptors(){return[{name:'amount',defaultValue:0.5,minValue:0,maxValue:1}]}
-constructor(){super();this.s=[{l:0,lo:0,bd:0,hp:0},{l:0,lo:0,bd:0,hp:0}];this.g=0.3;this.tg=0.3;this.t=0;this.nt=0}
-process(i,o,p){const out=o[0],amt=p.amount[0],n=out[0].length;for(let k=0;k<n;k++){this.t+=1/sampleRate;if(this.t>this.nt){this.nt=this.t+1+Math.random()*4;this.tg=0.12+Math.random()*0.88}this.g+=(this.tg-this.g)*0.00003;const gu=this.g*amt;
-for(let c=0;c<out.length;c++){const s=this.s[c],w=Math.random()*2-1;s.l=(s.l+0.02*w)/1.02;const f=2*Math.sin(Math.PI*(360+gu*720+c*70)/sampleRate),h=w-s.lo-0.06*s.bd;s.bd+=f*h;s.lo+=f*s.bd;const hi=w-s.hp;s.hp=w*0.55+s.hp*0.45;
-out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registerProcessor('uc-wind',W);`;
   var STEP_DB = { sand: -11.7, dirt: -12.8, gravel: -16.9, asphalt: -18.3, concrete: -19.8, tile: -15.6, wood: -11.2, glass: -17.4 };
   var STEP_REL = { sand: -7, dirt: -5, gravel: -1, asphalt: -1, concrete: 0, tile: 1, wood: 1, glass: 2 };
   var STEP_GAIN = Object.fromEntries(Object.keys(STEP_DB).map((k) => [k, Math.pow(10, (-18 - STEP_DB[k] + STEP_REL[k]) / 20)]));
@@ -31450,24 +31454,20 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         this.rev[t] = cv;
       }
       this.windG = C4.createGain();
-      this.windG.gain.value = 0.25;
+      this.windG.gain.value = 0;
       this.windLP = C4.createBiquadFilter();
       this.windLP.type = "lowpass";
-      this.windLP.frequency.value = 7e3;
+      this.windLP.frequency.value = 900;
+      this.windLP.Q.value = 0.3;
       this.windLP.connect(this.windG);
       this.windG.connect(this.ambBus);
-      try {
-        await C4.audioWorklet.addModule(URL.createObjectURL(new Blob([WIND], { type: "application/javascript" })));
-        this.wind = new AudioWorkletNode(C4, "uc-wind", { numberOfInputs: 0, outputChannelCount: [2] });
-        this.wind.connect(this.windLP);
-      } catch (e) {
-        const s = C4.createBufferSource();
-        s.buffer = this.buf.get("loop_flap")[0];
-        s.loop = true;
-        s.playbackRate.value = 0.3;
-        s.connect(this.windLP);
-        s.start();
-      }
+      const w = C4.createBufferSource();
+      w.buffer = this.buf.get("loop_wind")[0];
+      w.loop = true;
+      w.connect(this.windLP);
+      w.start();
+      this.gust = 0.5;
+      this.gustT = 0;
       this.vehicle = new VehicleAudio(this);
       this.war = new WarSound(this);
       await this.vehicle.init();
@@ -31849,9 +31849,13 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         }
       }
       const inside3 = st.indoor;
-      this.windG.gain.setTargetAtTime(inside3 ? 0.05 : st.night ? 0.16 : 0.26, t, 0.6);
-      this.windLP.frequency.setTargetAtTime(inside3 ? 700 : 7e3, t, 0.6);
-      if (this.wind) this.wind.parameters.get("amount").setTargetAtTime(st.night ? 0.35 : 0.6, t, 2);
+      this.gustT -= dt;
+      if (this.gustT <= 0) {
+        this.gustT = rnd(6, 14);
+        this.gust = rnd(0.6, 1);
+      }
+      this.windG.gain.setTargetAtTime((inside3 ? 0.012 : st.night ? 0.035 : 0.05) * this.gust, t, 3);
+      this.windLP.frequency.setTargetAtTime(inside3 ? 260 : 500 + 500 * this.gust, t, 3);
       const P2 = st.player;
       if (P2) {
         this.breathT -= dt;

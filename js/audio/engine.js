@@ -12,11 +12,6 @@ import { GM } from '../world/materials.js';
 import { VehicleAudio } from './vehicle.js';
 import { WarSound } from './war.js';
 
-const WIND = `class W extends AudioWorkletProcessor{static get parameterDescriptors(){return[{name:'amount',defaultValue:0.5,minValue:0,maxValue:1}]}
-constructor(){super();this.s=[{l:0,lo:0,bd:0,hp:0},{l:0,lo:0,bd:0,hp:0}];this.g=0.3;this.tg=0.3;this.t=0;this.nt=0}
-process(i,o,p){const out=o[0],amt=p.amount[0],n=out[0].length;for(let k=0;k<n;k++){this.t+=1/sampleRate;if(this.t>this.nt){this.nt=this.t+1+Math.random()*4;this.tg=0.12+Math.random()*0.88}this.g+=(this.tg-this.g)*0.00003;const gu=this.g*amt;
-for(let c=0;c<out.length;c++){const s=this.s[c],w=Math.random()*2-1;s.l=(s.l+0.02*w)/1.02;const f=2*Math.sin(Math.PI*(360+gu*720+c*70)/sampleRate),h=w-s.lo-0.06*s.bd;s.bd+=f*h;s.lo+=f*s.bd;const hi=w-s.hp;s.hp=w*0.55+s.hp*0.45;
-out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registerProcessor('uc-wind',W);`;
 
 // energía de cada paso del banco (dB, máximo en 50 ms) → ganancia para llevarlos a −18 dB y luego a su sonoridad relativa
 const STEP_DB = { sand: -11.7, dirt: -12.8, gravel: -16.9, asphalt: -18.3, concrete: -19.8, tile: -15.6, wood: -11.2, glass: -17.4 };
@@ -40,10 +35,9 @@ export class AudioEngine {
     await this.loadManifest();
     this.rev = {};
     for (const t of ['small', 'medium', 'hall', 'alley', 'street', 'open']) { const cv = C.createConvolver(); cv.normalize = false; cv.buffer = this.buf.get('ir_' + t)[0]; const g = C.createGain(); g.gain.value = 0.85; cv.connect(g); g.connect(comp); this.rev[t] = cv; }
-    // viento
-    this.windG = C.createGain(); this.windG.gain.value = 0.25; this.windLP = C.createBiquadFilter(); this.windLP.type = 'lowpass'; this.windLP.frequency.value = 7000; this.windLP.connect(this.windG); this.windG.connect(this.ambBus);
-    try { await C.audioWorklet.addModule(URL.createObjectURL(new Blob([WIND], { type: 'application/javascript' }))); this.wind = new AudioWorkletNode(C, 'uc-wind', { numberOfInputs: 0, outputChannelCount: [2] }); this.wind.connect(this.windLP); }
-    catch (e) { const s = C.createBufferSource(); s.buffer = this.buf.get('loop_flap')[0]; s.loop = true; s.playbackRate.value = 0.3; s.connect(this.windLP); s.start(); }
+    // viento: un soplo grave y continuo, siempre del banco. Nace callado y solo lo abre update(): en la carga no suena nada
+    this.windG = C.createGain(); this.windG.gain.value = 0; this.windLP = C.createBiquadFilter(); this.windLP.type = 'lowpass'; this.windLP.frequency.value = 900; this.windLP.Q.value = 0.3; this.windLP.connect(this.windG); this.windG.connect(this.ambBus);
+    const w = C.createBufferSource(); w.buffer = this.buf.get('loop_wind')[0]; w.loop = true; w.connect(this.windLP); w.start(); this.gust = 0.5; this.gustT = 0;
     this.vehicle = new VehicleAudio(this); this.war = new WarSound(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
   }
   async loadManifest() {
@@ -197,8 +191,8 @@ export class AudioEngine {
     this._emT = (this._emT || 0) - dt;
     if (this._emT <= 0) { this._emT = 0.12; for (const e of this.emit) { const d = dist(e.x, e.y, L.x, L.y); if (d > 75) { e.g.gain.setTargetAtTime(0, t, 0.3); continue; } const P = this.prop(e.x, e.y, 1); e.g.gain.setTargetAtTime(P.g * e.gain * 0.55, t, 0.12); e.f.frequency.setTargetAtTime(P.lp, t, 0.12); e.pn.pan.setTargetAtTime(P.pan, t, 0.12); e.sd.gain.setTargetAtTime(Math.sqrt(P.g) * e.gain * 0.12, t, 0.2); } }
     // viento según interior/exterior
-    const inside = st.indoor; this.windG.gain.setTargetAtTime(inside ? 0.05 : st.night ? 0.16 : 0.26, t, 0.6); this.windLP.frequency.setTargetAtTime(inside ? 700 : 7000, t, 0.6);
-    if (this.wind) this.wind.parameters.get('amount').setTargetAtTime(st.night ? 0.35 : 0.6, t, 2);
+    const inside = st.indoor; this.gustT -= dt; if (this.gustT <= 0) { this.gustT = rnd(6, 14); this.gust = rnd(0.6, 1); } // rachas largas y suaves
+    this.windG.gain.setTargetAtTime((inside ? 0.012 : st.night ? 0.035 : 0.05) * this.gust, t, 3); this.windLP.frequency.setTargetAtTime(inside ? 260 : 500 + 500 * this.gust, t, 3);
     // respiración y latido del operador
     const P = st.player;
     if (P) {
