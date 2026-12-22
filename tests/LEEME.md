@@ -25,6 +25,12 @@ Sale con código 1 si algo falla. Un solo archivo: `node tests/run.mjs ia`.
 | vehiculos | conducción, suelos, choques, piezas, blindaje, plazas, trozos, anomalías, IA, rendimiento |
 | enlaceveh, coopveh | vehículos en red, simulada y de verdad |
 | sonidoveh, webveh | síntesis del motor medida; mandos, dibujo y sonido en el navegador |
+| guerra | el modelo sin personajes: órdenes, información, convoyes, refuerzos, control, guardado y coste con muchas unidades |
+| frente | unidades convertidas en personajes y vehículos: patrullas, convoyes, emboscadas, bloqueos, instalaciones y operaciones |
+| enlaceguerra | la guerra con dos invitados separados, sin navegador |
+| campana | campaña: semillas, guardado y copias dañadas, consecuencias, logística, bajas, información y cuarenta días seguidos |
+| webguerra, webcampana | planificar y jugar una operación; crear, guardar, cerrar, volver y cortar una campaña, en el navegador |
+| coopguerra, coopcampana | lo mismo con dos navegadores: separados, con desconexión y volviendo a entrar |
 | web | arranque, texturas de la GPU, recorte de sprites, hilo del sonido |
 | coop, coop3 | red real entre navegadores |
 

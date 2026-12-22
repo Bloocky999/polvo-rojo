@@ -10,6 +10,7 @@ import { synth, radioize, speaker, LINES, VSR, speechDur } from './speech.js';
 import { clamp, rnd, R, dist } from '../core/util.js';
 import { GM } from '../world/materials.js';
 import { VehicleAudio } from './vehicle.js';
+import { WarSound } from './war.js';
 
 const WIND = `class W extends AudioWorkletProcessor{static get parameterDescriptors(){return[{name:'amount',defaultValue:0.5,minValue:0,maxValue:1}]}
 constructor(){super();this.s=[{l:0,lo:0,bd:0,hp:0},{l:0,lo:0,bd:0,hp:0}];this.g=0.3;this.tg=0.3;this.t=0;this.nt=0}
@@ -42,7 +43,7 @@ export class AudioEngine {
     this.windG = C.createGain(); this.windG.gain.value = 0.25; this.windLP = C.createBiquadFilter(); this.windLP.type = 'lowpass'; this.windLP.frequency.value = 7000; this.windLP.connect(this.windG); this.windG.connect(this.ambBus);
     try { await C.audioWorklet.addModule(URL.createObjectURL(new Blob([WIND], { type: 'application/javascript' }))); this.wind = new AudioWorkletNode(C, 'uc-wind', { numberOfInputs: 0, outputChannelCount: [2] }); this.wind.connect(this.windLP); }
     catch (e) { const s = C.createBufferSource(); s.buffer = this.buf.get('loop_flap')[0]; s.loop = true; s.playbackRate.value = 0.3; s.connect(this.windLP); s.start(); }
-    this.vehicle = new VehicleAudio(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
+    this.vehicle = new VehicleAudio(this); this.war = new WarSound(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
   }
   async loadManifest() {
     for (const k in MANIFEST) { try { const list = []; for (const url of MANIFEST[k]) { const ab = await (await fetch(url)).arrayBuffer(); list.push(await this.ctx.decodeAudioData(ab)); } if (list.length) this.buf.set(k, list); } catch (e) { /* se mantiene la versión sintetizada */ } }
@@ -184,7 +185,7 @@ export class AudioEngine {
     s.start(C.currentTime + rnd(0, 1)); this.emit.push({ key, x, y, gain, g, f, pn, sd, s, ck });
   }
   update(dt, st) {
-    if (!this.ready) return; if (this.lis) this.vehicle.update(dt); const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
+    if (!this.ready) return; if (this.lis) { this.vehicle.update(dt); this.war.update(dt); } const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
     this.lis = { x: L.x, y: L.y };
     // campo acústico (en un hilo aparte): solo si el oyente se ha movido o ha cambiado el aire a su alcance
     this._sfT = (this._sfT || 0) - dt; if (this._sfT <= 0) { const F = this.field || (this.field = new FieldRunner(W)); if (F.stale(L.x, L.y)) { F.run(L.x, L.y); this._sfT = 0.25; } }
@@ -205,6 +206,7 @@ export class AudioEngine {
     if (!st.night && T.birds <= 0) { T.birds = rnd(2.5, 8); const trees = st.trees; if (trees.length) { const tr = trees[R.int(0, trees.length - 1)]; if (dist(tr.x, tr.y, L.x, L.y) < 45) this.play('birds', tr.x, tr.y, { gain: 0.55, wet: 0.3, z: 5 }); } }
     if (st.night && T.crick <= 0) { T.crick = rnd(0.8, 2.5); const a = rnd(0, 6.28), r = rnd(6, 25); this.play('cricket', L.x + Math.cos(a) * r, L.y + Math.sin(a) * r, { gain: 0.35, wet: 0.2, z: 0 }); }
     if (st.night && T.dog <= 0) { T.dog = rnd(14, 35); this.far('dog', rnd(0, 6.28), 0.12, 900); }
+    if (this.g.warView) T.battle = T.boom = 20; // en guerra suena lo que ocurre (war.js), no un combate de fondo inventado
     if (T.battle <= 0) { T.battle = rnd(7, 22); const a = rnd(0, 6.28), w = R.pick(['akm', 'akm', 'pkm', 'ak74', 'm4']), n = R.int(2, 9), gap = 60 / (w === 'pkm' ? 680 : 600), g = rnd(0.05, 0.16); for (let k = 0; k < n; k++) this.far('gund_' + w, a, g * rnd(0.8, 1.1), rnd(700, 1500), k * gap * rnd(0.9, 1.3)); }
     if (T.boom <= 0) { T.boom = rnd(40, 100); this.far('boom', rnd(0, 6.28), rnd(0.12, 0.3), 600); }
     if (T.heli <= 0) { T.heli = rnd(80, 160); this.heli(); }

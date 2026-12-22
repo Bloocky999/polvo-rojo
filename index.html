@@ -36,6 +36,8 @@ body.playing{cursor:none}
 .hud[hidden]{display:none}
 .hud .fade,.hud.fade{opacity:0}
 .hud kbd{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;margin-right:6px;border:1px solid rgba(236,223,200,.55);border-bottom-width:2px;border-radius:3px;font:600 11px/1 'IBM Plex Mono',monospace;color:#ecdfc8;background:rgba(27,19,16,.55);text-shadow:none;box-sizing:border-box}
+/* sombra muy suave bajo los textos: a pleno sol la arena se los comía */
+#shade{inset:0;background:radial-gradient(400px 470px at 0 90px,rgba(18,11,8,.56),rgba(18,11,8,.34) 48%,rgba(18,11,8,0)),radial-gradient(420px 210px at 100% 100%,rgba(18,11,8,.5),rgba(18,11,8,0)),radial-gradient(380px 190px at 0 100%,rgba(18,11,8,.45),rgba(18,11,8,0)),linear-gradient(0deg,rgba(18,11,8,.3),rgba(18,11,8,0)) 0 100%/100% 74px no-repeat,radial-gradient(330px 74px at 50% 0,rgba(18,11,8,.42),rgba(18,11,8,0));mask-image:none}
 #obj{left:24px;top:18px;width:250px}
 #obj .oSec{display:flex;justify-content:space-between;font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;color:#c2a477}
 #obj .oT{margin-top:6px;font:600 19px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
@@ -107,6 +109,8 @@ body.playing{cursor:none}
 #radio div{font:400 13px/1.3 'Barlow',sans-serif;transition:opacity .6s}
 #radio b{color:#c2a477;font:600 13px 'Barlow Condensed',sans-serif;letter-spacing:.03em;margin-right:7px}
 #orders{left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:14px;white-space:nowrap;font:600 13px/1 'Barlow Condensed',sans-serif;color:rgba(236,223,200,.8);transition:opacity .5s,transform .5s}
+@media (max-width:1500px){#orders{left:calc(50% + 36px)}.kit{max-width:182px}}
+@media (max-width:1240px){#orders .sep~span{display:none}#orders .sep{display:none}}
 #orders.fade{opacity:0;transform:translate(-50%,8px)}
 #orders>span{display:inline-flex;align-items:center}
 #orders .sep{width:1px;height:16px;background:rgba(236,223,200,.25)}
@@ -138,6 +142,7 @@ body.playing{cursor:none}
 input[type=range]{width:160px;accent-color:#c9b27b}
 .stats{display:grid;grid-template-columns:auto auto;gap:6px 28px;font-size:13px;margin-top:18px}
 .stats span:nth-child(odd){color:var(--dim)}
+#endOps:not(:empty){margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}#endOps p{margin:3px 0;font-size:13px}#endOps .ok{color:var(--ok)}#endOps .no{color:var(--bad)}#endOps h4{margin:14px 0 4px;font:600 16px 'Barlow Condensed',sans-serif;color:var(--acc)}
 #mapov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,5,5,.72);z-index:5}
 #mapov[hidden]{display:none}
 #mapov canvas{max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);border:1px solid var(--line2);image-rendering:auto}
@@ -232,6 +237,61 @@ body.mpClient .hostOnly .mMapSide{opacity:.45;pointer-events:none}
 .mMap.bravo #mSeedRow,.mMap.bravo #mSeedLockRow{display:none}
 .mBrief summary{cursor:pointer;font:600 20px 'Barlow Condensed',sans-serif;color:var(--sand)}
 .mBrief p{max-width:68ch;margin:10px 0 0}
+/* planificación: mapa de situación y operación */
+.mMap.terr{grid-template-columns:1fr}.mMap.terr .mMapPrev{display:none}
+.plan{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,1fr);gap:22px;align-items:start}
+.plMap{position:sticky;top:14px;aspect-ratio:1;background:#0e0907;border:1px solid var(--rule)}
+.plMap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.plTip{position:absolute;left:0;right:0;bottom:0;padding:6px 10px;background:rgba(18,12,10,.86);color:var(--bone);font-size:14px;pointer-events:none}.plTip:empty{display:none}
+.plOps{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.plOp{background:none;border:1px solid var(--rule);color:var(--bone);text-align:left;padding:8px 11px;cursor:pointer;font:inherit}
+.plOp b{display:block;font:600 19px/1.1 'Barlow Condensed',sans-serif}.plOp span{display:block;margin-top:2px;color:var(--smoke);font-size:13px;line-height:1.25}
+.plOp:hover,.plOp:focus-visible{border-color:var(--sand);outline:none}.plOp.on{background:rgba(181,65,42,.2);border-color:var(--oxide)}.plOp:disabled{cursor:default}
+.plInfo p{margin:14px 0 0;color:#d9cbb2;font-size:15px;line-height:1.5}
+.plan h4{margin:14px 0 4px;font:600 16px 'Barlow Condensed',sans-serif;color:var(--sand)}
+.plInfo ul{margin:0;padding:0;list-style:none}.plInfo li{position:relative;padding:2px 0 2px 21px;font-size:15px}.plInfo li::before{content:'';position:absolute;left:1px;top:9px;width:8px;height:8px;border:2px solid var(--bone);transform:rotate(45deg)}.plInfo .sec li{color:#c9bba2}.plInfo .sec li::before{border-color:var(--sand)}
+.plInfo dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:14px 0 0;font-size:14px}.plInfo dt{color:var(--smoke)}.plInfo dd{margin:0}
+.plPts{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:16px 0 8px}
+.plPts button{background:none;border:1px solid var(--rule);color:var(--bone);text-align:left;padding:7px 11px;cursor:pointer;font:inherit}.plPts span{display:block;color:var(--smoke);font-size:13px}.plPts b{font:600 17px 'Barlow Condensed',sans-serif}.plPts button.on{border-color:var(--sand)}.plPts button:focus-visible{outline:2px solid var(--sand)}
+.plVeh .chk{display:flex;padding:3px 0;font-size:15px}.plVeh select{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--rule);color:var(--bone);font:500 15px 'Barlow',sans-serif;padding:8px 10px}.plVeh .mNote{margin:6px 0 0}
+@media (max-width:760px){.plan{grid-template-columns:1fr}.plMap{position:relative;top:0}}
+/* objetivos en partida y mapa de situación */
+#objL{margin:9px 0 0;padding:0;list-style:none;display:none}#obj.ops #objL{display:block}#obj.ops .oT{margin-bottom:0}#obj.ops .oProg{display:none}
+#objL li{position:relative;padding:3px 0 3px 17px;font:500 14px/1.25 'Barlow',sans-serif}
+#objL li::before{content:'';position:absolute;left:1px;top:8px;width:7px;height:7px;border:1.5px solid #ecdfc8;transform:rotate(45deg)}
+#objL li.sec{color:rgba(236,223,200,.68);font-size:13px}#objL li.sec::before{border-color:#c2a477}
+#objL li.ok{color:rgba(157,187,140,.95)}#objL li.ok::before{background:#9dbb8c;border-color:#9dbb8c}#objL li.no{color:rgba(224,120,96,.9)}#objL li.no::before{background:#b5412a;border-color:#b5412a}
+#objL u{display:block;height:2px;margin-top:4px;background:#c2a477}
+#mapov.war{gap:22px}#mapInfo{display:none;width:270px;max-height:calc(100vh - 32px);overflow:hidden;color:#ecdfc8;font:400 14px/1.4 'Barlow',sans-serif}#mapov.war #mapInfo{display:block}
+#mapInfo h3{margin:0 0 6px;font:600 26px/1 'Barlow Condensed',sans-serif}#mapInfo h4{margin:18px 0 5px;font:600 16px 'Barlow Condensed',sans-serif;color:#c2a477}#mapInfo p{margin:0 0 5px;color:rgba(236,223,200,.8)}
+#mapInfo .lg1{display:grid;grid-template-columns:22px 1fr;gap:3px 9px;align-items:center;font-size:13px;color:rgba(236,223,200,.78)}#mapInfo .lg1 canvas{width:22px;height:18px}
+@media (max-width:980px){#mapov.war #mapInfo{display:none}}
+/* móvil en horizontal: poca altura */
+@media (max-height:520px){.mNav span{display:none}.plan{grid-template-columns:minmax(0,260px) minmax(0,1fr)}.plMap{position:sticky;top:8px}.cpAct .btn{padding:6px 10px;font-size:14px}.cpTeam{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}#scrEnd .card,#scrPause .card{padding:16px 20px;max-height:calc(100vh - 16px)}}
+/* pausa y final: la misma letra y los mismos colores que el menú */
+#scrPause,#scrEnd{--bone:#ecdfc8;--sand:#c2a477;--smoke:#9a8b7b;--oxide:#b5412a;--rule:rgba(236,223,200,.13);color:var(--bone);font:15px/1.5 'Barlow',system-ui,sans-serif;background:radial-gradient(1200px 800px at 50% 40%,rgba(24,13,10,.62),rgba(12,7,5,.93))}
+#scrPause .card,#scrEnd .card{background:rgba(27,19,16,.97);border:1px solid var(--rule);padding:30px 34px;box-shadow:0 30px 90px rgba(0,0,0,.55)}
+#scrPause .brand,#scrEnd .brand{font:600 42px/1 'Barlow Condensed',sans-serif!important;letter-spacing:0;color:var(--bone)}
+#scrPause .brief,#scrEnd .brief{margin-top:8px;color:#d9cbb2;font-size:16px;line-height:1.5}
+#scrEnd .stats{grid-template-columns:repeat(2,auto 1fr);gap:5px 18px;margin-top:20px;font-size:15px}#scrEnd .stats span:nth-child(odd){color:var(--smoke)}#scrEnd .stats span:nth-child(even){font:600 18px/1.25 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+#scrEnd #endOps:not(:empty){border-color:var(--rule)}#endOps p{font-size:15px;line-height:1.4}#endOps .ok{color:#9dbb8c}#endOps .no{color:#e8907a}#endOps h4{color:var(--sand);font-size:19px}
+#scrPause .btn,#scrEnd .btn{background:var(--oxide);color:var(--bone);font:600 19px 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:none;padding:11px 26px}#scrPause .btn:hover,#scrEnd .btn:hover{background:#c9502f}#scrPause .btn.ghost{background:none;border:1px solid var(--sand)}#scrPause .btn.ghost:hover{background:rgba(194,164,119,.12);color:var(--bone)}#scrPause .btn:focus-visible,#scrEnd .btn:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+#scrPause .k{font:500 15px 'Barlow',sans-serif;letter-spacing:0;color:#c9bba2}#scrPause .seg{border-color:var(--rule)}#scrPause .seg button{font:600 15px 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:none;color:var(--smoke)}#scrPause .seg button.on{background:rgba(181,65,42,.22);color:var(--bone)}#scrPause input{accent-color:#b5412a}
+/* campaña */
+.campOnly{display:none}body.camp:not(.mpClient) .campOnly{display:block}body.camp:not(.mpClient) .noCamp,body.camp #briefSec{display:none}
+.cpTop{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}.cpTop h3{margin:0;font-size:30px;color:var(--bone)}.cpTop b{display:block;margin-top:3px;font:500 20px 'Barlow Condensed',sans-serif;color:var(--sand)}
+.cpAct{display:flex;gap:6px;flex-wrap:wrap}.cpAct .btn{padding:8px 14px;font-size:16px}
+.cpBar{height:5px;margin:16px 0 8px;background:rgba(181,65,42,.55)}.cpBar i{display:block;height:100%;background:#9dbb8c}
+.cpNews{margin:12px 0 0;padding:0;list-style:none;border-left:3px solid var(--sand)}.cpNews li{padding:2px 0 2px 12px;font-size:15px;color:#d9cbb2}
+.cpList{display:flex;flex-direction:column;gap:4px}.cpRow{display:flex;gap:4px}.cpOpen{flex:1;background:none;border:1px solid var(--rule);color:var(--bone);text-align:left;padding:10px 14px;cursor:pointer;font:inherit}.cpOpen b{display:block;font:600 22px/1.1 'Barlow Condensed',sans-serif}.cpOpen span{color:var(--smoke);font-size:14px}.cpOpen:hover,.cpOpen:focus-visible{border-color:var(--sand);outline:none}.cpOpen:disabled{opacity:.5;cursor:default}
+.cpDel{background:none;border:1px solid var(--rule);color:var(--smoke);padding:0 16px;cursor:pointer;font:500 15px 'Barlow Condensed',sans-serif}.cpDel:hover,.cpDel:focus-visible{color:#e8907a;border-color:#e8907a;outline:none}
+.cpNew{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.4fr);gap:16px;max-width:820px;margin-bottom:16px}.cpNew label{display:block;color:var(--smoke);font-size:14px}.cpNew .inp,.cpNew .seg{margin-top:5px}
+.cpRes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;margin-bottom:14px}.cpRes span{display:block;color:var(--smoke);font-size:14px;white-space:nowrap}.cpRes b{font:600 30px/1.1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}.cpRes small{display:block;color:var(--smoke);font-size:12px}.cpRes i{display:block;height:3px;margin-top:6px;background:rgba(236,223,200,.13)}.cpRes u{display:block;height:100%;background:var(--sand)}.cpRes .low b{color:#e8907a}.cpRes .low u{background:var(--oxide)}
+.cpTeam{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 20px;margin-bottom:14px}.cpMan{padding:9px 0 11px;border-bottom:1px solid var(--rule)}.cpMan b{font:600 21px/1.1 'Barlow Condensed',sans-serif}.cpMan em{font-style:normal;color:var(--sand);font-size:15px}.cpMan>span{display:block;font-size:14px;color:#a9c199}.cpMan .s_herido{color:#e8907a}.cpMan .s_camino{color:var(--sand)}.cpMan .s_baja{color:var(--smoke)}.cpMan i{display:block;height:3px;margin:6px 0;background:rgba(236,223,200,.13)}.cpMan i u{display:block;height:100%;background:#9dbb8c}.cpMan small{display:block;color:var(--smoke);font-size:13px}.cpMan.dead{opacity:.55}
+.cpMan select{margin-top:6px;background:rgba(0,0,0,.3);border:1px solid var(--rule);color:var(--bone);font:500 14px 'Barlow',sans-serif;padding:5px 8px;max-width:130px}.cpMe{margin-left:6px;background:none;border:0;color:var(--sand);font:500 14px 'Barlow',sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.cpOps{margin-bottom:16px}.cpOps details{border-left:3px solid var(--smoke);margin-bottom:4px;padding:5px 0 5px 12px}.cpOps .st_exito{border-color:#9dbb8c}.cpOps .st_parcial{border-color:var(--sand)}.cpOps .st_fracaso{border-color:var(--oxide)}.cpOps summary{cursor:pointer}.cpOps summary b{font:600 18px 'Barlow Condensed',sans-serif}.cpOps summary span{margin-left:10px;color:var(--smoke);font-size:14px}.cpOps ul{margin:6px 0;padding-left:18px;font-size:14px;color:#d9cbb2}.cpOps h4{margin:8px 0 0;font:600 15px 'Barlow Condensed',sans-serif;color:var(--sand)}
+.cpFil{max-width:480px;margin-bottom:10px}.cpLog{max-height:340px;overflow:auto}.cpLog div{display:grid;grid-template-columns:112px 1fr;gap:12px;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}.cpLog time{color:var(--smoke);font-variant-numeric:tabular-nums}.cpLog p{margin:0}.cpLog small{display:block;color:var(--smoke);font-size:13px}.cpLog small:empty{display:none}
+@media (max-width:760px){.cpRes{grid-template-columns:repeat(3,minmax(0,1fr))}.cpNew{grid-template-columns:1fr}}
 /* barra inferior */
 .mFootBar{display:flex;align-items:center;gap:20px;padding:14px 28px;border-top:1px solid var(--rule);background:rgba(20,13,11,.98);flex-wrap:wrap}
 .mSum{flex:1;min-width:200px;color:var(--sand);font-size:16px}
@@ -426,12 +486,14 @@ body.touch .medFig{height:min(70vh,520px)}
 </head>
 <body>
 <div id="stage"></div>
+<div id="shade" class="hud" hidden></div>
 <canvas id="ov"></canvas>
 
 <div id="obj" class="hud" hidden>
   <div class="oSec"><span id="objK">Sector Bravo</span><span id="objClock"></span></div>
   <div class="oT" id="objT">Neutralizar hostiles</div>
   <div class="oProg"><i><u id="objBar"></u></i><span id="objS"></span></div>
+  <ul id="objL"></ul>
 </div>
 <div id="compass" class="hud" hidden><canvas id="cmp" width="460" height="40"></canvas></div>
 <div id="status" class="hud" hidden>
@@ -467,7 +529,7 @@ body.touch .medFig{height:min(70vh,520px)}
 <div id="squad" class="hud" hidden><div class="hd"><span>Halcón</span><span class="roe" id="roe">Fuego libre</span></div><div id="sqRows"></div></div>
 <div id="radio" class="hud" hidden></div>
 <div id="orders" class="hud" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>N</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>U</kbd>Limpiar</span><span><kbd>T</kbd>Fuego</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
-<div id="mapov" hidden><canvas id="map"></canvas></div>
+<div id="mapov" hidden><canvas id="map"></canvas><div id="mapInfo"></div></div>
 
 <section id="scrStart" class="screen menu">
   <canvas id="hero"></canvas>
@@ -475,12 +537,13 @@ body.touch .medFig{height:min(70vh,520px)}
   <div class="mHome" id="mHome">
     <h1 class="mTitle">POLVO<span>ROJO</span></h1>
     <nav class="mNav" id="mNav" aria-label="Menú principal">
-      <button data-go="play" data-mode="solo"><b>Jugar</b><span>Tú y el equipo Halcón contra la milicia del sector Bravo</span></button>
+      <button data-go="play" data-mode="solo" data-camp="1"><b>Campaña</b><span>Una guerra que sigue entre operación y operación</span></button>
+      <button data-go="play" data-mode="solo"><b>Partida suelta</b><span>Un barrio, o una operación en territorio abierto</span></button>
       <button data-go="play" data-mode="coop"><b>Multijugador</b><span>Cooperativo de 2 a 4 jugadores con un código</span></button>
       <button data-go="set"><b>Ajustes</b><span>Calidad gráfica, pantalla completa y voces</span></button>
       <button data-go="keys"><b>Controles</b><span>Teclado y ratón, y cómo se juega en el móvil</span></button>
     </nav>
-    <p class="mFoot">Versión 0.8. <a href="https://github.com/Bloocky999/polvo-rojo" target="_blank" rel="noopener">Código en GitHub</a></p>
+    <p class="mFoot">Versión 0.9. <a href="https://github.com/Bloocky999/polvo-rojo" target="_blank" rel="noopener">Código en GitHub</a></p>
   </div>
 
   <aside class="mSheet" id="vPlay" hidden aria-label="Preparar la operación">
@@ -505,22 +568,23 @@ body.touch .medFig{height:min(70vh,520px)}
         <p id="mpProbeOut" class="mNote" style="margin:8px 0 0"></p>
         <p class="mNote" style="margin:8px 0 0">Hace falta internet. Si no hay conexión directa entre vosotros, la partida pasa sola por un servidor público de retransmisión (algo más de retardo). El anfitrión simula la milicia: si se va, termina la partida. La pausa no detiene el mundo y el botín de cuerpos y suelo es individual.</p>
       </section>
-      <section class="mSec">
+      <div id="campBox" class="campOnly"></div>
+      <section class="mSec noCamp">
         <h3>Tu rol</h3>
         <div class="mRoleWrap"><div id="mRoles" class="mRoles" role="listbox" aria-label="Rol"></div><div id="mRoleInfo" class="mRoleInfo"></div></div>
         <div id="mLoad" class="mLoad"></div>
       </section>
-      <section class="mSec hostOnly">
+      <section class="mSec hostOnly noCamp">
         <h3>Hora</h3>
         <div class="mTimes" id="optTime"><button data-v="dusk"><canvas data-night="0"></canvas><b>Atardecer, 17:40</b><span>Luz rasante y sombras largas</span></button><button data-v="night"><canvas data-night="1"></canvas><b>Noche, 02:10</b><span>Linternas, farolas y fogonazos</span></button></div>
         <p class="mHostNote">La elige el anfitrión.</p>
       </section>
-      <section class="mSec hostOnly">
+      <section class="mSec hostOnly noCamp">
         <h3>Mapa</h3>
         <div class="mMap">
           <div class="mMapPrev"><canvas id="mMapCv" width="600" height="384" aria-label="Plano del sector"></canvas><span id="mMapBusy" class="mMapBusy" hidden>Generando…</span></div>
           <div class="mMapSide">
-            <div class="seg" id="optMap"><button data-v="proc">Generado</button><button data-v="bravo">Sector Bravo</button><button data-v="terr">Territorio (prueba)</button></div>
+            <div class="seg" id="optMap"><button data-v="proc">Generado</button><button data-v="bravo">Sector Bravo</button><button data-v="terr">Territorio</button></div>
             <div id="mMapName" class="mMapName"></div>
             <p id="mMapZones" class="mMapZones"></p>
             <div class="mSeedRow" id="mSeedRow"><label for="mSeedIn">Semilla</label><input id="mSeedIn" inputmode="numeric" maxlength="9" autocomplete="off" spellcheck="false"><button class="btn ghost sm" id="mReroll">Otro</button></div>
@@ -529,13 +593,18 @@ body.touch .medFig{height:min(70vh,520px)}
         </div>
         <p class="mHostNote">Lo elige el anfitrión.</p>
       </section>
-      <section class="mSec hostOnly">
+      <section class="mSec" id="planSec" hidden>
+        <h3>Operación</h3>
+        <div id="plan"></div>
+      </section>
+      <div id="campAfter" class="campOnly"></div>
+      <section class="mSec hostOnly noCamp">
         <h3>Equipo Halcón</h3>
         <p class="mNote">Tus tres compañeros de IA. En cooperativo ocupan los puestos que no llevan jugadores.</p>
         <div id="mTeam" class="mTeam"></div>
         <p class="mHostNote">Lo elige el anfitrión.</p>
       </section>
-      <details class="mBrief"><summary>Informe de la misión</summary>
+      <details class="mBrief" id="briefSec"><summary>Informe de la misión</summary>
         <p id="mBriefMap">Una milicia armada controla el sector Bravo: viviendas con patio, la calle del mercado, la fila de tiendas, la zona industrial y la gasolinera. Varias PKM en trípode y una DShK de 12,7 mm defienden sus posiciones; al sur, el cauce seco del wadi separa el barrio del depósito de combustible.</p>
         <p>Entras por el extremo este de la avenida y tienes que neutralizar a todos los hostiles. No hay reabastecimiento: lo que lleves encima y lo que quites a los muertos.</p>
         <p>Los hostiles solo saben lo que ven y oyen. Se organizan en células con un jefe que pide refuerzos por radio, emboscan, disparan a ciegas, lanzan granadas y rescatan a sus heridos. El ladrillo y el bloque paran casi todo; la chapa, la madera y las puertas no.</p>
@@ -575,6 +644,7 @@ body.touch .medFig{height:min(70vh,520px)}
           <b>L · M · Esc</b><span>Linterna · mapa · pausa · rueda: zoom</span>
           <b>E</b><span>Junto a la puerta de un vehículo: subir por ese lado. Mayús+E: a la ametralladora. Dentro: bajar</span>
           <b>Al volante</b><span>W/S acelerar y marcha atrás · A/D dirección · Espacio freno · R arrancar o parar · L luces · 1–6 cambiar de plaza · F puerta</span>
+          <b>O · P</b><span>En el Territorio. O (mantener): cargas, documentos, rehenes, detener y extraer · P: pedir apoyo de una unidad propia</span>
           <b>Z X Y N B T</b><span>Órdenes: seguir · mantener · moverse al cursor · suprimir (la marca o el cursor) · reagrupar · fuego libre/alto</span>
         </div>
       </section>
@@ -584,7 +654,7 @@ body.touch .medFig{height:min(70vh,520px)}
 </section>
 <section id="scrPause" class="screen" hidden>
   <div class="card" style="grid-template-columns:1fr 1fr;width:min(760px,calc(100vw - 32px))">
-    <div><div class="brand" style="font-size:34px">PAUSA</div><div class="brief" id="pauseInfo"></div>
+    <div><div class="brand" style="font-size:34px">Pausa</div><div class="brief" id="pauseInfo"></div>
       <div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap"><button class="btn" id="resume">Reanudar</button><button class="btn ghost" id="restart">Reiniciar</button></div></div>
     <div class="opts">
       <div class="row"><span class="k">Volumen general</span><input type="range" id="vMaster" min="0" max="1" step="0.01"></div>
@@ -597,14 +667,14 @@ body.touch .medFig{height:min(70vh,520px)}
 </section>
 <section id="scrEnd" class="screen" hidden>
   <div class="card" style="grid-template-columns:1fr;width:min(560px,calc(100vw - 32px))">
-    <div><div class="brand" id="endT" style="font-size:36px">MISIÓN CUMPLIDA</div><div class="brief" id="endS"></div>
-      <div class="stats" id="endStats"></div>
-      <div style="display:flex;gap:10px;margin-top:26px"><button class="btn" id="again">Repetir</button></div></div>
+    <div><div class="brand" id="endT" style="font-size:36px">Misión cumplida</div><div class="brief" id="endS"></div>
+      <div class="stats" id="endStats"></div><div id="endOps"></div>
+      <div style="display:flex;gap:10px;margin-top:26px"><button class="btn" id="again">Volver al menú</button></div></div>
   </div>
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
-<script>window.__speechWorkerURL = "build/voces.d8c43082e9.js"; window.__genWorkerURL = "build/trozos.a700b9b584.js";</script>
-<script src="build/polvo-rojo.7a4e6d9523.js"></script>
+<script>window.__speechWorkerURL = "build/voces.d8c43082e9.js"; window.__genWorkerURL = "build/trozos.d24f1094da.js";</script>
+<script src="build/polvo-rojo.b13f19794c.js"></script>
 </body>
 </html>

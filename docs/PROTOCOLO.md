@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v4
+# Protocolo de red · uc-v5
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -109,6 +109,23 @@ devuelve el vehículo a su sitio.
 | `blunt` | anf → inv | golpe o quemadura sin herida abierta (atropello, choque, fuego) |
 
 `dig` y `state` incluyen los vehículos.
+
+## Guerra, operaciones y campaña
+
+La guerra (`js/war`) solo existe en el anfitrión. Los invitados reciben lo que sabe su bando, nunca el modelo.
+
+| Mensaje | Sentido | Contenido |
+|---|---|---|
+| `lobby.plan` | anf → sala | situación conocida, operación elegida, entrada, salida, reunión y vehículos (solo para verlo) |
+| `start` | anf → todos | además de lo de siempre, `start` (punto de entrada) y, en campaña, `camp` y la ficha de cada jugador en `roster[].char`. Va en trozos si hace falta |
+| `war` | anf → todos | cada segundo: contactos con su fiabilidad, zonas, unidades propias, objetivos, acciones posibles y lo que se puede oír |
+| `opact` | inv → anf | acción con las manos terminada (carga, documentos, rehén, detener, salir). El anfitrión comprueba que está al lado y vivo |
+| `opsup` / `optoast` | inv → anf / vuelta | pedir apoyo, y la respuesta |
+| `bag` | inv → anf | en campaña, cada 5 s: inventario y salud del invitado. Si se desconecta, se guarda lo último |
+| `end.d` | anf → todos | resultado de la operación y, en campaña, sus consecuencias |
+
+`spawn` lleva además el bando (`tm`), si es un rehén (`cap`) y su vehículo (`v`); el estado de los vehículos, si se ha alejado (`aw`).
+El resultado lo aplica solo el anfitrión, una vez por operación: cada salida lleva un número y uno ya aplicado se ignora.
 
 No hay (todavía) reconexión ni protección contra trampas: el anfitrión se fía del inventario y la salud que declara cada
 jugador sobre sí mismo.

@@ -386,10 +386,14 @@ export function buildProcedural(world, seed, opt = {}) {
   }
   const take = (b, t) => { if (b) { b.theme = t; carve(b, t); } return b; };
   for (const b of blocks) if (b.min < 11) b.theme = 'park';
+  // instalación: la función de cada mitad la fija el territorio
+  if (opt.themes) for (const [k, H] of [[0, 'N'], [1, 'S']]) { const b = free().filter((q) => q.half === H).sort((p, q) => q.w * q.h - p.w * p.h)[0]; if (b && opt.themes[k]) { b.theme = opt.themes[k]; carve(b, b.theme); } }
+  if (!opt.themes) {
   take(free().filter((b) => b.av && b.cx > 70 && b.min >= 14 && b.w >= 18).sort((a, b) => Math.abs(a.cx - 120) - Math.abs(b.cx - 120))[0], 'checkpoint');
   take(shuffle(free().filter((b) => b.min >= 24 && b.cx < 80).sort((a, b) => a.cx - b.cx).slice(0, 2))[0] || free().filter((b) => b.min >= 22).sort((a, b) => a.cx - b.cx)[0], 'compound');
   take(shuffle(free().filter((b) => b.min >= 22 && !b.av))[0] || shuffle(free().filter((b) => b.min >= 22))[0], 'industrial');
   if (R.chance(0.85)) take(shuffle(free().filter((b) => b.av && b.min >= 20 && b.cx > 50))[0], 'gas');
+  }
   for (const b of free()) if (b.cx > 132 && !b.av && b.min >= 11) b.theme = 'farm';
   for (const b of free()) if (b.min < 11) b.theme = 'park';
   if (R.chance(0.75)) take(shuffle(free().filter((b) => b.min >= 16 && b.min < 40))[0], 'construction');

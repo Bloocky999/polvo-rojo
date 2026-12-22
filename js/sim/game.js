@@ -23,12 +23,15 @@ import { buildLoadout, ROLES, uidSpace } from './items.js';
 import { ActorIndex, near } from './spatial.js';
 import { Loot } from './loot.js';
 import { Vehicles } from './vehicles.js';
+import { War } from '../war/war.js';
+import { Front } from '../war/front.js';
+import { worldLoad, wear } from '../war/return.js';
 export { clearRoute };
 export const MAP_W = 200, MAP_H = 128;
 const DIFF_N = { recluta: 1, veterano: 2, elite: 3 };
 
 export function newGame(o = {}) {
-  const g = Object.assign({ time: 0, timers: [], events: new Emitter(), actors: [], ai: [], hostiles: [], squad: [], emplacements: [], squads: {}, humans: [], running: false, paused: false, stats: { hits: 0 }, wind: [0.55, 0.18], fx: new NullFX(), audio: new NullAudio(), hud: null, net: null, diff: 'veterano', night: false }, o);
+  const g = Object.assign({ time: 0, timers: [], events: new Emitter(), actors: [], ai: [], hostiles: [], troops: [], squad: [], emplacements: [], squads: {}, humans: [], running: false, paused: false, stats: { hits: 0 }, wind: [0.55, 0.18], fx: new NullFX(), audio: new NullAudio(), hud: null, net: null, diff: 'veterano', night: false }, o);
   // acciones diferidas en tiempo de juego (se detienen con la pausa)
   g.later = (d, f) => g.timers.push({ t: g.time + d, f });
   // un ruido llega solo a la IA que está a su alcance (hear() descarta lo que esté más lejos de r)
@@ -43,9 +46,10 @@ export function newGame(o = {}) {
 
 // ---------------------------------------------------------------- mundo
 // map: 'proc' (barrio generado) · 'bravo' · 'terr' (territorio por trozos: size en metros, gen = quien genera los trozos)
-export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn }) {
+// war: guerra ya empezada (objeto War), o true para crear la situación inicial de esta semilla. Solo en el anfitrión
+export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn, war, start, changes }) {
   if (!g.net) uidSpace(0); g.seed = seed >>> 0; seedSim(Math.imul(g.seed ^ 0x9e3779b9, 1597334677) + (DIFF_N[g.diff] || 2)); g.env = env; g.night = !!(env && env.night);
-  if (map === 'terr') return buildTerritory(g, size, gen, cap, rIn);
+  if (map === 'terr') { const W = buildTerritory(g, size, gen, cap, rIn); if (start) g.D.start = start; if (changes) { g.worldOld = changes; worldLoad(g, changes); } if (war && (!g.net || g.net.isHost)) new Front(g, war === true ? War.create(g.terr, { diff: g.diff }) : war.tick ? war : War.load(g.terr, war)); return W; }
   const W = (g.world = new World(MAP_W, MAP_H)), D = (g.D = map === 'bravo' ? buildDistrict(W) : buildProcedural(W, g.seed)); D.name = D.name || 'Sector Bravo';
   // algunas puertas están cerradas con llave (las mismas en todas las máquinas): solo ceden a patadas
   for (const d of D.doors) { if (d.kind !== 'door' || d.startOpen) continue; const h = Math.imul((g.seed + 7) ^ Math.imul(d.id + 1, 2654435761), 1597334677) >>> 0; if (h % 100 < 16) d.locked = true; }
@@ -68,21 +72,22 @@ function buildTerritory(g, size, gen, cap, rIn) {
 // ---------------------------------------------------------------- despliegue
 // roster: jugadores [{ name, role, ammo }] en orden (0 = anfitrión) · me: cuál es el de esta máquina · client: invitado (no
 // simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
-export function deploy(g, { roster, me = 0, client = false, squadRoles }) {
+// crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
+export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = null }) {
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
   roster.forEach((p, k) => {
     const [x, y] = spot(k), a = new Actor(g, { team: 0, player: k === me, x, y, dir: st.dir, guns: ['m4', 'g19'], kit: 'operator', role: p.role, armor: { plate: 3, helmet: 1 } });
-    a.setInventory(buildLoadout(p.role, p.ammo)); a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
+    a.setInventory(buildLoadout(p.role, p.ammo)); wear(a, p.char); a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
     g.humans.push(a); if (k === me) g.player = new PlayerCtl(g, a); g.addActor(a);
   });
   for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
   // equipo Halcón: la IA ocupa los puestos que no llevan jugadores (en un invitado son marionetas)
   const fsq = client ? null : (g.fsq = new Squad(g, 'Halcón')); if (!client) g.command = new Command(g);
-  ['Vega', 'Ruiz', 'Moreno'].slice(0, Math.max(0, 4 - roster.length)).forEach((nm, k) => {
-    const [x, y] = spot(roster.length + k), role = squadRoles[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ['m4'], kit: 'operator', role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });
-    a.setInventory(buildLoadout(role)); a.owner = 0; a.remote = client; g.addActor(a);
+  (crew ? crew.map((m) => m.name) : ['Vega', 'Ruiz', 'Moreno']).slice(0, Math.max(0, 4 - roster.length)).forEach((nm, k) => {
+    const [x, y] = spot(roster.length + k), role = crew ? crew[k].role : squadRoles[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ['m4'], kit: 'operator', role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });
+    a.setInventory(buildLoadout(role)); if (crew) wear(a, crew[k]); a.owner = 0; a.remote = client; g.addActor(a);
     if (client) g.squad.push({ a, name: nm, idx: k, status: '', roe: 'free', order: { type: 'follow' }, visible: false, tgt: null, callout() {}, command() {} });
     else { const ai = new FriendlyAI(g, a, { dir: st.dir, role }, fsq, k, nm); g.ai.push(ai); g.squad.push(ai); }
   });
@@ -98,7 +103,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles }) {
 const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W.navXY(n) : [x, y]; };
 // un miliciano a partir de su puesto. asleep: nace fuera de la zona de detalle (territorio)
 function spawnHostile(g, s, asleep) {
-  const W = g.world, client = !!g.net && !g.net.isHost, [x, y] = s.mount !== undefined || asleep || s.id ? [s.x, s.y] : snapTo(W, s.x, s.y);
+  if (s.tm === 0) return spawnAlly(g, s); const W = g.world, client = !!g.net && !g.net.isHost, [x, y] = s.mount !== undefined || asleep || s.id ? [s.x, s.y] : snapTo(W, s.x, s.y);
   const a = new Actor(g, { id: s.id, team: 1, x, y, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: 'militia', role: s.role || (s.wpn === 'svd' ? 'dm' : null), armor: { helmet: 0 }, mags: s.wpn === 'pkm' ? 3 : 4, crouch: s.crouch, bandages: s.role === 'leader' ? 3 : 2 }); a.sp = s;
   a.indoor = W.indoor(a.x, a.y); if (a.kit.head === 'helmet') a.health.helmet = 1; a.owner = 0; a.remote = client; let ai = null;
   if (client) g.hostiles.push({ a, state: 'idle', squad: { name: s.sq }, say() {} });
@@ -111,6 +116,8 @@ function spawnHostile(g, s, asleep) {
   for (const q of a.guns) if (q.w.rocket) { q.mag = 0; q.chamber = 1; q.mags = [1, 1]; }
   a.grenades = s.role === 'leader' ? 2 : s.mount === undefined && s.wpn !== 'pkm' && S.next() < 0.35 ? 1 : 0; return ai;
 }
+// un invitado crea la marioneta de un soldado propio que no es del equipo, o del rehén
+function spawnAlly(g, s) { const a = new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: 'operator', role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap; g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
 // reparto de la milicia: cuántos quedan según la dificultad, patrullas móviles y armas de apoyo
 function planHostiles(g) {
   const W = g.world, D = g.D;
@@ -166,11 +173,12 @@ function breakGlass(g, ci, fromNet, quiet) {
 // ---------------------------------------------------------------- bajas y final
 // el final se anuncia con el evento 'over' (ganada, motivo): quién lo muestra no es cosa de la simulación
 function over(g, delay, win, why) { if (g.overT) return; g.overT = true; g.later(delay, () => g.events.emit('over', win, why)); }
-export function checkEnd(g) { if (g.net && g.net.isHost && g.humans.every((h) => !h.alive || h.gone)) over(g, 3.2, false, 'Han caído todos los operadores.'); }
+const fallen = (g, why) => { if (g.front && g.front.ops) { g.overT = true; g.later(3.2, () => g.front.ops.end('caidos')); } else over(g, 3.2, false, why); };
+export function checkEnd(g) { if (g.net && g.net.isHost && !g.overT && g.humans.every((h) => !h.alive || h.gone)) fallen(g, 'Han caído todos los operadores.'); }
 function onDeath(g, a, killer) {
   g.loot.body(a); // su equipo queda disponible para registrarlo: una sola vez y para todos
   const alive = g.squad.filter((q) => q.a.alive), name = a.human && g.net ? g.net.nameOf(a) : '';
-  if (a === g.player.a) { a.deathT = g.time; if (!g.net) { over(g, 3.2, false); return; } g.hud?.toast('Has caído. Sigues la operación con tus compañeros.'); checkEnd(g); return; }
+  if (a === g.player.a) { a.deathT = g.time; if (!g.net) { if (!g.overT) fallen(g); return; } g.hud?.toast('Has caído. Sigues la operación con tus compañeros.'); checkEnd(g); return; }
   if (a.human) { g.hud?.toast(`${name} ha caído`); if (alive.length) alive[0].callout(`¡${name} ha caído!`, 'man_down'); checkEnd(g); return; }
   if (a.team === 0) { const m = g.squad.find((q) => q.a === a); if (m && alive.length) alive[0].callout(`¡${m.name} ha caído!`, 'man_down'); if (killer && killer.team === 1) { const k = g.hostiles.find((h) => h.a === killer); if (k) g.later(srnd(0.6, 1.4), () => k.say('taunt', 0.7)); } else if (m) g.hud?.toast(`${m.name} ha caído`); return; }
   if (killer === g.player.a) g.player.kills++;
@@ -179,7 +187,7 @@ function onDeath(g, a, killer) {
   { const by = g.hostiles.filter((h) => h.a.alive && h.a !== a && !h.a.downed && dist(h.a.x, h.a.y, a.x, a.y) < 18 && g.world.los(h.a.x, h.a.y, 1.5, a.x, a.y, 0.6)); const w = by[(S.next() * by.length) | 0]; if (w) g.later(srnd(0.4, 1.2), () => { if (w.a.alive) { w.voiceT = 0; w.say('man_down', 0.75); } }); }
   { const sm = g.squad.find((q) => q.a === killer); if (sm && S.next() < 0.55) { const txt = ['¡Abatido!', 'Uno menos.', 'Lo tengo.'][(S.next() * 3) | 0]; g.later(srnd(0.5, 1.2), () => sm.a.alive && sm.callout(txt, 'target_down')); } }
   for (const ai of g.hostiles) if (ai.a.alive && dist(ai.a.x, ai.a.y, a.x, a.y) < 22) { ai.morale -= 0.18; if (ai.state === 'idle' || ai.state === 'patrol') { ai.set('alert'); ai.alertGoal = { x: a.x, y: a.y }; } }
-  if (g.hostiles.every((x) => !x.a.alive) && !(g.stream && g.stream.left())) over(g, 2.6, true);
+  if (!g.front && g.hostiles.every((x) => !x.a.alive) && !(g.stream && g.stream.left())) over(g, 2.6, true);
 }
 // en un invitado solo se anotan las bajas propias y el aviso de compañero caído
 function onDeathClient(g, a, killer) {
@@ -226,7 +234,7 @@ function perceive(g, dt) {
 // inp: mandos del operador, ya en coordenadas del mundo (wx, wy). g.onInput(): órdenes de la interfaz, tras mover al jugador
 export function stepWorld(g, dt, inp) {
   g.time += dt; resetPathBudget(); g.index?.rebuild(g.actors);
-  if (g.stream) g.stream.update(dt);
+  if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt);
   g.player.update(dt, inp); g.vehicles.update(dt);
   if (g.net) { g.net.update(dt); g.index?.rebuild(g.actors); }
   g.onInput?.(); updateMark(g);

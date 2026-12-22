@@ -254,7 +254,8 @@ function radio(sr, r) {
 }
 // ------------------------------------------------------------------ ambiente
 function loopify(a, sr, xf = 0.25) { const x = (xf * sr) | 0, n = a.length - x, o = f32(n); for (let i = 0; i < n; i++) o[i] = a[i]; for (let i = 0; i < x; i++) { const t = i / x; o[i] = a[n + i] * (1 - t) + a[i] * t; } return o; }
-function loopSound(key, sr, r) {
+export function loopSound(key, sr, r) {
+  if (key === 'siren' || key === 'plant' || key === 'convoy') return warLoop(key, sr, r);
   const len = 3.2, n = (len * sr) | 0; let a = f32(n);
   if (key === 'generator') { const f = 24.5; for (let i = 0; i < n; i++) { const t = i / sr, ph = (t * f) % 1; a[i] = Math.exp(-ph * 9) * (Math.sin(2 * Math.PI * 49 * t) * 0.6 + Math.sin(2 * Math.PI * 98 * t) * 0.3); } const nz = white(n, r); filt(nz, 'bp', 1800, 0.8, sr); am(nz, sr, 24.5, 0.8, r); add(a, nz, 0, 0.12); const ex = pink(n, r); filt(ex, 'lp', 600, 0.7, sr); add(a, ex, 0, 0.35); }
   else if (key === 'ac') { for (let i = 0; i < n; i++) { const t = i / sr; a[i] = Math.sin(2 * Math.PI * 100 * t) * 0.15 + Math.sin(2 * Math.PI * 41 * t) * 0.2; } const nz = pink(n, r); filt(nz, 'lp', 2600, 0.7, sr); am(nz, sr, 41, 0.25, r); add(a, nz, 0, 0.8); }
@@ -263,6 +264,15 @@ function loopSound(key, sr, r) {
   else if (key === 'flap') { const nz = white(n, r); filt(nz, 'bp', 900, 0.7, sr); let g = 0; for (let i = 0; i < n; i++) { if (r.next() < 6 / sr) g = 1; g *= 0.9993; nz[i] *= g * (0.5 + 0.5 * Math.sin(i / sr * 2 * Math.PI * 7)); } add(a, nz, 0, 1); }
   else if (key === 'radio') { const hs = white(n, r); filt(hs, 'bp', 1800, 0.7, sr); add(a, hs, 0, 0.15); let t = 0.3; while (t < len - 1) { const v = voice(r.pick(['callout', 'reload']), sr, r, r.range(100, 150)); filt(v, 'bp', 1500, 0.6, sr); sat(v, 3); add(a, v, t * sr, 0.6); t += v.length / sr + r.range(0.4, 1.2); } }
   a = loopify(a, sr); return norm(a, 0.7);
+}
+// sirena de mano, planta en marcha y columna de vehículos a lo lejos; los ciclos caben enteros en el bucle
+function warLoop(key, sr, r) {
+  const len = key === 'siren' ? 7 : 5, n = (len * sr) | 0, a = f32(n), TP = 2 * Math.PI;
+  if (key === 'siren') { let ph = 0; for (let i = 0; i < n; i++) { const u = i / n, w = 0.5 - 0.5 * Math.cos(TP * u), f = 235 + 330 * Math.pow(w, 0.7); ph += f / sr; const s = Math.sin(TP * ph), c = Math.max(0, s); a[i] = (Math.tanh(s * 2.4) * 0.5 + c * c * 0.5 + Math.sin(TP * ph * 2.01) * 0.2) * (0.45 + 0.55 * w); } const nz = white(n, r); filt(nz, 'bp', 900, 0.8, sr); for (let i = 0; i < n; i++) nz[i] *= 0.4 - 0.4 * Math.cos(TP * i / n); add(a, nz, 0, 0.1); filt(a, 'lp', 2600, 0.7, sr); const k = (0.06 * sr) | 0; for (let i = 0; i < k; i++) { const u = i / k; a[i] *= u; a[n - 1 - i] *= u; } return norm(a, 0.8); }
+  const m = n + ((0.25 * sr) | 0), b = f32(m);
+  if (key === 'plant') { for (let i = 0; i < m; i++) { const t = i / sr; b[i] = Math.sin(TP * 50 * t) * 0.18 + Math.sin(TP * 100 * t + 0.6) * 0.16 + Math.sin(TP * 151 * t) * 0.05; } const nz = pink(m, r); filt(nz, 'lp', 900, 0.7, sr); am(nz, sr, 6, 0.35, r); add(b, nz, 0, 0.55); for (let k = 0; k < 4; k++) { const h = (0.5 * sr) | 0, q = brown(h, r); env(q, sr, 0.004, 0.11); filt(q, 'lp', 260, 1.1, sr); add(b, q, (k * 1.25 + 0.2) * sr, 2.6); const c = white((0.2 * sr) | 0, r); env(c, sr, 0.002, 0.05); filt(c, 'bp', 1300 + r.range(-200, 200), 2, sr); add(b, c, (k * 1.25 + 0.27) * sr, 0.25); } }
+  else { for (const [f0, g] of [[27, 0.5], [31, 0.42], [36.5, 0.34]]) { let ph = r.next(), dr = 0; for (let i = 0; i < m; i++) { if (i % 512 === 0) dr = dr * 0.96 + r.range(-0.012, 0.012); ph += f0 * (1 + dr) / sr; const p = ph % 1; b[i] += Math.exp(-p * 6) * Math.sin(TP * ph * 3) * g + Math.sin(TP * ph) * g * 0.7; } } const nz = brown(m, r); filt(nz, 'lp', 420, 0.7, sr); am(nz, sr, 1.1, 0.4, r, 0.5); add(b, nz, 0, 1.1); const ty = pink(m, r); filt(ty, 'bp', 1200, 0.5, sr); am(ty, sr, 0.8, 0.4, r, 0.6); add(b, ty, 0, 0.16); }
+  return norm(loopify(b, sr), 0.75);
 }
 function birds(sr, r) { const notes = r.int(3, 9), n = ((notes * 0.12 + 0.3) * sr) | 0, a = f32(n); let t = 0.02; const base = r.range(2600, 5200);
   for (let k = 0; k < notes; k++) { const d = r.range(0.03, 0.09), m = (d * sr) | 0, f0 = base * r.range(0.8, 1.3), f1 = f0 * r.range(0.7, 1.5); let ph = 0; for (let i = 0; i < m; i++) { const u = i / m, f = f0 + (f1 - f0) * u + Math.sin(i / sr * 2 * Math.PI * 60) * 180; ph += f / sr; a[((t * sr) | 0) + i] += Math.sin(2 * Math.PI * ph) * Math.sin(Math.PI * u); } t += d + r.range(0.02, 0.08); }
@@ -350,7 +360,7 @@ export async function buildBank(sr, onProgress) {
   J('breath_in', 4, (r) => foley('breath_in', sr, r)); J('breath_out', 4, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)
   J('radio', 5, (r) => radio(sr, r));
-  for (const k of ['generator', 'ac', 'hum', 'fire', 'flap', 'radio']) J('loop_' + k, 1, (r) => loopSound(k, sr, r));
+  for (const k of ['generator', 'ac', 'hum', 'fire', 'flap', 'radio', 'siren', 'plant', 'convoy']) J('loop_' + k, 1, (r) => loopSound(k, sr, r));
   J('expl_close', 3, (r) => explClose(sr, r)); J('expl_far', 2, (r) => explFar(sr, r)); J('gl_launch', 3, (r) => glLaunch(sr, r)); J('gren_bounce', 5, (r) => grenBounce(sr, r)); J('gren_pin', 2, (r) => grenPin(sr, r));
   J('birds', 8, (r) => birds(sr, r)); J('cricket', 4, (r) => cricket(sr, r)); J('dog', 3, (r) => dog(sr, r)); J('boom', 3, (r) => boom(sr, r)); J('heli', 1, (r) => heli(sr, r));
   for (const t in IRT) J('ir_' + t, 1, (r) => ir(t, sr, r));

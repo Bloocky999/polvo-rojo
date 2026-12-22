@@ -12,7 +12,10 @@ Juego táctico de infantería urbana en vista cenital y en tiempo real, para jug
 
 ## Qué hay
 
-- Un barrio de 200 × 128 m con interiores, puertas, cristales y materiales que la bala atraviesa o no según su energía.
+- Una **campaña** que sigue entre operación y operación: control del territorio, suministros por carretera, unidades que se mueven y se desgastan, y un equipo con heridas, equipo y bajas permanentes. Se guarda sola.
+- Un territorio de 1 × 1 km con diez tipos de operación, planificación sobre el mapa, patrullas motorizadas, convoyes, instalaciones y refuerzos que existen antes de llegar.
+- Vehículos con conducción, plazas, blindaje por paneles y averías: tres Humvee, la Technical y un camión.
+- Barrios de 200 × 128 m, uno hecho a mano y otros generados, con interiores, puertas, cristales y materiales que la bala atraviesa o no según su energía.
 - Balística con penetración, rebotes y metralla.
 - Salud por zonas, con hemorragias, fracturas y un menú médico.
 - Inventario en rejilla, cargadores reales, tipos de munición, sobrecalentamiento y M203.
@@ -26,10 +29,10 @@ En la pestaña «Multijugador», uno crea la partida y comparte el código de 5 
 
 ## Controles (teclado y ratón)
 
-WASD mover · Shift correr · Ctrl/C agacharse · ratón apuntar y disparar · clic derecho mira · R recargar · 1/2 armas · 3/V M203 · G granada · Tab inventario · H médico · Q/E asomarse · F puertas y armas fijas · 4–7 atajos · clic central marcar · Z X Y N B T órdenes · L linterna · M mapa · Esc pausa.
+WASD mover · Shift correr · Ctrl/C agacharse · ratón apuntar y disparar · clic derecho mira · R recargar · 1/2 armas · 3/V M203 · G granada · Tab inventario · H médico · Q/E asomarse · F puertas y armas fijas · 4–7 atajos · clic central marcar · Z X Y N B T órdenes · E vehículos · O acciones de la operación · P pedir apoyo · L linterna · M mapa · Esc pausa.
 
 ## Técnica
 
 HTML5 con PixiJS 7 (WebGL y GLSL), Web Audio con DSP procedural y módulos ES sin paso de compilación: `index.html` arranca `js/main.js`.
 
-La simulación (`js/sim`, `js/world`) no depende del dibujo ni del navegador: `js/sim/game.js` monta una partida entera en Node, y con la misma semilla y las mismas órdenes da el mismo resultado. El protocolo del cooperativo está en [docs/PROTOCOLO.md](docs/PROTOCOLO.md) y las pruebas en [tests/LEEME.md](tests/LEEME.md) (`npm install && npm test`).
+La simulación (`js/sim`, `js/world`) no depende del dibujo ni del navegador: `js/sim/game.js` monta una partida entera en Node, y con la misma semilla y las mismas órdenes da el mismo resultado. Cómo funciona cada parte: [territorio](docs/TERRITORIO.md), [vehículos](docs/VEHICULOS.md), [guerra](docs/GUERRA.md) y [campaña](docs/CAMPANA.md). El protocolo del cooperativo está en [docs/PROTOCOLO.md](docs/PROTOCOLO.md) y las pruebas en [tests/LEEME.md](tests/LEEME.md) (`npm install && npm test`).

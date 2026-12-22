@@ -15,6 +15,8 @@ import { applyTreat } from '../sim/actors.js';
 import { uidSpace, ROLES, ammoState, packItem, unpackItem, suits, receiveItems } from '../sim/items.js';
 import { clamp, lerp } from '../core/util.js';
 import { encode, decode, encodeVeh, decodeVeh, wrapA } from './codec.js';
+import { healthOf } from '../war/return.js';
+import { packInv } from '../sim/items.js';
 import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
 export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat'];
@@ -97,6 +99,7 @@ export class NetGame {
   }
   // ---------------------------------------------------------------- por paso de simulación
   update(dt) {
+    if (this.camp && !this.isHost) { this.bagT = (this.bagT ?? 3) - dt; if (this.bagT <= 0) { this.bagT = 5; this.sendBag(); } }
     const g = this.g; this.updatePuppets(dt);
     this.sendT -= dt; this.teamT -= dt; this.hpT -= dt;
     if (this.isHost) {
@@ -137,7 +140,10 @@ export class NetGame {
   }
   // territorio: un miliciano, tal como lo describe el anfitrión, y su marioneta
   toReady(m) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) L.send(m); }
-  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0 }; }
+  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, cap: a.captive ? 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
+  // campaña: el invitado manda cada pocos segundos lo que lleva y cómo está, para que el anfitrión pueda guardarlo aunque se vaya
+  sendBag() { const a = this.g.player && this.g.player.a; if (!this.isHost && this.camp && a && a.alive && a.inv && this.T.list()[0]) sendBig(this.T.list()[0], { t: 'bag', by: a.id, inv: packInv(a.inv), H: healthOf(a) }); }
+  sendWar(v) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) sendBig(L, { t: 'war', v }); }
   spawn(d) { const g = this.g; if (this.byId.has(d.id)) { this.byId.get(d.id).nz = !!d.z; return; } g.spawnHostile(d); this.byId.get(d.id).nz = !!d.z; }
   // una marioneta fuera del terreno cargado aquí (o dormida en el anfitrión) no se dibuja ni suena
   zone(a) { const g = this.g, z = !!a.nz || !g.world.loadedAt(a.x, a.y); if (z === !!a.asleep) return; a.asleep = z; if (z) a._vis = false; g.events.emit(z ? 'sleep' : 'wake', a); }
@@ -217,12 +223,17 @@ export class NetGame {
       case 'loaded': if (H) { this.loaded.add(from); if (g.stream && g.player) sendBig(L, fullState(g, this, L)); this.h.loadedChanged(); } return;
       case 'go': if (!H) this.h.go(); return;
       case 'veh': if (!H) g.vehicles.apply(m); return;
-      case 'vb': { if (H) return; const a = actor(m.a); if (a && a.alive && g.vehicles.get(m.v)) { if (a.trans) g.vehicles.cut(a); g.vehicles.begin(a, m); } return; }
+      case 'vb': { if (H) return; const a = actor(m.a); const v = g.vehicles.get(m.v); if (a && a.alive && v) { if (a.trans) g.vehicles.cut(a); if (m.d <= 0 && a.veh !== v) { if (m.d === 0) g.vehicles.sit(v, m.s, a); } else g.vehicles.begin(a, m); } return; }
       case 'vreq': if (H) this.onVreq(L, m, from); return;
       case 'vhit': case 'vtip': case 'vram': case 'vprop': { if (!H) return; const V = g.vehicles, v = V.get(m.v), d = V.get(m.by ?? m.v)?.seats[0]; if (!v || !d || d.owner !== from) return;
         if (m.t === 'vhit') { V.damageHit(v, m.x, m.y, clamp(m.dv, 0, 40)); g.noise(m.x, m.y, clamp(12 + m.dv * 6, 12, 80), 'impact', d); } else if (m.t === 'vtip') { v.over = m.k > 0 ? 1 : -1; v.stopEngine(); V.tipped(v); } else if (m.t === 'vram') { const l = Math.hypot(m.jx, m.jy), k = l > 0 ? Math.min(1, 40000 * 3 / l) : 0; if (V.mine(v)) V.push(v, m.jx * k, m.jy * k, m.x, m.y); V.damageHit(v, m.x, m.y, l * k / v.def.mass); } else { const p = g.prop(m.k); if (p && Math.hypot(p.x - v.x, p.y - v.y) < v.rad + 3 && !g.brokenIds.has(m.k)) { g.breakProp(m.k); this.T.broadcast({ t: 'prop', k: m.k }); } } return; }
       case 'blunt': if (!H) { const me = g.player.a; if (me.alive) g.vehicles.hurt(me, m.part, m.dmg, me.veh, actor(m.s), m.c); } return;
       case 'spawn': if (!H) this.spawn(m); return;
+      case 'war': if (!H) { g.warView = m.v; g.events.emit('war', m.v); } return;
+      case 'opact': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) g.front.ops.act(m.id, by); } return;
+      case 'bag': if (H) { const by = actor(m.by); if (by && by.owner === from && m.inv && m.inv.s) by.bag = { inv: m.inv, H: m.H }; } return;
+      case 'opsup': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) L.send({ t: 'optoast', x: g.front.ops.support(by) }); } return;
+      case 'optoast': if (!H) g.hud?.toast(m.x); return;
       case 'zz': { const a = !H && actor(m.id); if (!a) return; a.nz = !!m.z; if (!m.z) { a.nb = []; a.x = a.px = m.x; a.y = a.py = m.y; } return; }
       case 'fire': { const a = actor(m.o); if (!a || (H && a.owner !== from)) return; this.remoteFire(a, m); this.relay(m, L); return; }
       case 'xreq': if (H) this.hostProjectile(m, from); return;
@@ -262,8 +273,8 @@ export class NetGame {
       case 'mark': if (H) { const by = actor(m.by); if (by) { if (g.time < (by.markCD || 0)) return; by.markCD = g.time + 0.8; } const a = m.id ? actor(m.id) : null; g.mark = { actor: a && a.alive ? a : null, x: m.x, y: m.y, t: g.time, seen: g.time }; this.h.markAck(actor(m.by), !!a); } return;
       case 'order': if (H) { const by = actor(m.by); if (by && by.alive) this.h.order(m.type, m.x, m.y, by); } return;
       case 'team': if (!H) this.applyTeam(m); return;
-      case 'gone': if (!H) { const a = actor(m.id); if (a && !a.gone) { this.removeActor(a); g.hud?.toast(`${this.nameOf(a)} se ha desconectado`); } } return;
-      case 'end': if (!H) this.h.end(m.win, m.why); return;
+      case 'gone': if (!H) { const a = actor(m.id); if (a && !a.gone) { this.removeActor(a); if (!m.q) g.hud?.toast(`${this.nameOf(a)} se ha desconectado`); } } return;
+      case 'end': if (!H) this.h.end(m.win, m.why, m.d); return;
     }
   }
   // ---------------------------------------------------------------- disparos

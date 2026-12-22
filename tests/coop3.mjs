@@ -19,7 +19,7 @@ export default async function () {
     const xs = await Promise.all([A, B, C].map((p) => G(p, (id) => window.__game.net.byId.get(id).x.toFixed(2), lejos[0]))); R.igual(xs, [xs[0], xs[0], xs[0]], 'y aun así todos acaban viendo al lejano en su sitio');
     // un invitado se va; los demás siguen
     await B.context().close(); await A.waitForFunction(() => window.__game.humans[1].gone, null, { timeout: 60000 }); await espera(C, 2); R.si(await G(C, () => window.__game.net.byId.get(2).gone && window.__game.running), 'si uno se va, los demás siguen y lo ven irse'); R.igual(await G(C, () => window.__game.net.syncs), 0, 'sin necesidad de puesta al día completa');
-    await G(A, () => { const g = window.__game; for (const h of g.hostiles) if (h.a.alive) h.a.die(0, g.player.a); }); for (const p of [A, C]) await p.waitForFunction(() => window.__game.ended, null, { timeout: 90000 }); R.igual([await G(A, () => document.getElementById('endT').textContent), await G(C, () => document.getElementById('endT').textContent)], ['SECTOR DESPEJADO', 'SECTOR DESPEJADO'], 'final de partida para todos');
+    await G(A, () => { const g = window.__game; for (const h of g.hostiles) if (h.a.alive) h.a.die(0, g.player.a); }); for (const p of [A, C]) await p.waitForFunction(() => window.__game.ended, null, { timeout: 90000 }); R.igual([await G(A, () => document.getElementById('endT').textContent), await G(C, () => document.getElementById('endT').textContent)], ['Sector despejado', 'Sector despejado'], 'final de partida para todos');
     R.igual([...A.errores, ...C.errores], [], 'sin errores en la consola');
   } finally { await cerrar(); srv.cerrar(); }
   return R.fin();

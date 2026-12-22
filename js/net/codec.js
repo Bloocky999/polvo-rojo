@@ -1,4 +1,4 @@
-// Formato binario de las instantáneas (protocolo uc-v4; descrito en docs/PROTOCOLO.md). Sin dependencias del juego.
+// Formato binario de las instantáneas (protocolo uc-v5; descrito en docs/PROTOCOLO.md). Sin dependencias del juego.
 //   paquete: [tipo u8 = 2][hora f32][n u16][n × 29 B][m u8][m × (arma fija u16, ángulo i16)]
 //   personaje: id u16 · x, y i32 en milímetros · aim i16 (1e-4 rad) · vx, vy i16 (cm/s) · indicadores u16 · gesto u8 ·
 //   avance del gesto u8 · zona u8 · inclinación i8 · recarga u8 · arma u8 · arma fija u16 (su número + 1; 0, ninguna) · inclinación pedida i8 · a quién atiende u16

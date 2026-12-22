@@ -88,7 +88,7 @@ export class MedicalUI {
     const bl = Math.round(H.blood), rate = H.bleedRate();
     $('medVit').innerHTML = `<div class="vit"><span>Volumen sanguíneo</span><b class="${bl < 3500 ? 'bad' : bl < 4200 ? 'warn' : ''}">${bl} ml</b><i><u style="width:${Math.max(0, ((bl - 2700) / 2300) * 100)}%"></u></i></div>
       <div class="vit"><span>Pérdida</span><b class="${rate > 8 ? 'bad' : rate > 0 ? 'warn' : ''}">${rate > 0 ? Math.round(rate * 60) + ' ml/min' : 'Ninguna'}</b>${rate > 0 ? `<em>${Math.max(0, Math.round((H.blood - 2700) / rate))} s hasta el colapso</em>` : ''}</div>
-      <div class="vit"><span>Dolor</span><b class="${H.painEff > 0.45 ? 'warn' : ''}">${H.painkT > 0 ? 'Anulado · ' + Math.ceil(H.painkT) + ' s' : H.pain > 0.6 ? 'Fuerte' : H.pain > 0.25 ? 'Moderado' : 'Leve'}</b></div>
+      <div class="vit"><span>Dolor</span><b class="${H.painEff > 0.45 ? 'warn' : ''}">${H.painkT > 0 ? 'Anulado · ' + Math.ceil(H.painkT) + ' s' : H.pain > 0.6 ? 'Fuerte' : H.pain > 0.25 ? 'Moderado' : H.pain > 0.03 ? 'Leve' : 'Ninguno'}</b></div>
       ${P.downed ? '<div class="vit"><b class="bad">Caído: cierra las hemorragias graves y repón sangre (plasma) para ponerlo en pie</b></div>' : ''}`;
     // zona seleccionada
     const z = this.zone || 'thorax', st = [];

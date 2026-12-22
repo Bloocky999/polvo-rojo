@@ -76,7 +76,7 @@ const STAT_NAME = (n) => n.charAt(0).toUpperCase() + n.slice(1);
 export class Menu {
   constructor(opts) {
     this.o = opts; this.o.role = this.o.role || 'rifle'; this.o.squad = this.o.squad || squadRoles(this.o.role); this.mode = 'solo'; this.cur = 'home';
-    document.querySelectorAll('#mNav button').forEach((b) => (b.onclick = () => this.view(b.dataset.go, b.dataset.mode)));
+    document.querySelectorAll('#mNav button').forEach((b) => (b.onclick = () => { if (b.dataset.go === 'play') this.setCamp(!!b.dataset.camp); this.view(b.dataset.go, b.dataset.mode); }));
     document.querySelectorAll('.mSheet [data-back]').forEach((b) => (b.onclick = () => this.view('home')));
     document.querySelectorAll('#mMode button').forEach((b) => (b.onclick = () => this.setMode(b.dataset.m)));
     // teclado: flechas por la portada, Esc para volver
@@ -85,7 +85,7 @@ export class Menu {
       if (e.key === 'Escape' && this.cur !== 'home') { e.preventDefault(); this.view('home'); return; }
       if (this.cur === 'home' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); const L = [...document.querySelectorAll('#mNav button')], k = L.indexOf(document.activeElement), n = k < 0 ? 0 : (k + (e.key === 'ArrowDown' ? 1 : L.length - 1)) % L.length; L[n].focus(); }
     });
-    this.roles(); this.team(); this.paint(); this.paintTimes(); this.view('home');
+    this.camp = false; this.roles(); this.team(); this.paint(); this.paintTimes(); this.view('home');
     // muestra de voces: una frase al azar de una situación al azar, con un hablante distinto cada vez
     const NM = { spot: 've al enemigo', underfire: 'bajo fuego', attack: 'ataque', reload: 'recarga', grenade_in: 'granada', downed: 'herido', man_down: 'compañero caído', retreat: 'retirada', chat: 'charla', radio: 'radio', ambush_wait: 'emboscada, en susurros', taunt: 'burla', contact: 'contacto', ack_move: 'acuse de orden', hit: 'herido', target_down: 'baja confirmada', medic_go: 'médico en camino', grenade_out: 'granada fuera' };
     document.querySelectorAll('#vTest button').forEach((b) => (b.onclick = () => {
@@ -106,6 +106,8 @@ export class Menu {
     if (v === 'home') setTimeout(() => document.querySelector('#mNav button')?.focus({ preventScroll: true }), 0);
     else setTimeout(() => document.querySelector(`#${v === 'play' ? 'vPlay' : v === 'set' ? 'vSet' : 'vKeys'} .mBack`)?.focus({ preventScroll: true }), 0);
   }
+  // campaña: la misma hoja, con sus propias secciones
+  setCamp(v) { if (this.roomOpen && v !== this.camp) return; this.camp = v; document.body.classList.toggle('camp', v); document.querySelector('#vPlay h2').textContent = v ? 'Campaña' : 'Preparar la operación'; this.onCamp && this.onCamp(v); }
   // solo / cooperativo: en una sala abierta no se puede volver a solo sin salir de ella
   setMode(m) {
     if (this.roomOpen && m === 'solo') return;
@@ -116,6 +118,7 @@ export class Menu {
   paint() { paintHero($('hero'), this.o.time === 'night'); this.summary(); }
   paintTimes() { document.querySelectorAll('#optTime canvas').forEach((c) => { c.style.width = '100%'; paintHero(c, c.dataset.night === '1'); }); }
   summary() {
+    if (this.camp && this.campText && this.lobbyState !== 'client') { $('mSum').textContent = this.campText(); return; }
     const R = ROLES[this.o.role], t = this.o.time === 'night' ? 'de noche' : 'al atardecer';
     const ls = this.lobbyState; $('mSum').textContent = this.mode === 'coop' ? `Vas de ${R.name.toLowerCase()}.` + (ls === 'host' ? ' Como anfitrión, eliges el mapa, la hora y el equipo IA.' : ls === 'client' ? ' El mapa, la hora y el equipo IA los elige el anfitrión.' : '') : `Vas de ${R.name.toLowerCase()} con ${this.o.squad.map((k, i) => NAMES[i]).join(', ').replace(/, ([^,]*)$/, ' y $1')}, ${t}, en el ${this.o.map === 'bravo' ? 'sector Bravo' : sectorName(this.o.seed).toLowerCase()}.`;
   }

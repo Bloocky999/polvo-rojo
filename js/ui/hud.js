@@ -4,6 +4,7 @@ import { clamp, TAU } from '../core/util.js';
 import { ammoIn } from '../sim/weapons.js';
 import { GM } from '../world/materials.js';
 import { drawTerritory } from './mapview.js';
+import { drawWar } from './warmap.js';
 import { ROLES, ITEMS } from '../sim/items.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
@@ -12,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 export class HUD {
   constructor(game) {
     this.g = game; this.ov = $('ov'); this.ox = this.ov.getContext('2d'); this.cmp = $('cmp').getContext('2d');
-    this.ids = ['obj', 'compass', 'status', 'weapon', 'prompt', 'squad', 'radio', 'orders', 'quick']; this.qIcons = {}; this.msgs = []; this.toastT = 0; this.domT = 0;
+    this.ids = ['shade', 'obj', 'compass', 'status', 'weapon', 'prompt', 'squad', 'radio', 'orders', 'quick']; this.qIcons = {}; this.msgs = []; this.toastT = 0; this.domT = 0;
     addEventListener('resize', () => this.resize()); this.resize(); this.mapBuilt = false;
   }
   resize() { const d = Math.min(devicePixelRatio || 1, 2); this.ov.width = innerWidth * d; this.ov.height = innerHeight * d; this.ov.style.width = innerWidth + 'px'; this.ov.style.height = innerHeight + 'px'; this.ox.setTransform(d, 0, 0, d, 0, 0); }
@@ -68,9 +69,10 @@ export class HUD {
       $('wMode').textContent = a.glMode ? '40 mm' : gun.w.modes[gun.mode]; $('wStance').textContent = (a.sprint ? 'Corriendo' : a.crouch ? 'Agachado' : a.walk ? 'Paso lento' : 'De pie') + (pc.rest ? ' · arma apoyada' : '');
       // objetivo
       const H2 = g.hostiles || g.ai, alive = H2.filter((x) => x.a.alive).length, tot = H2.length;
-      $('objT').textContent = alive ? 'Neutralizar hostiles' : 'Sector despejado';
+      if (!(g.warView && g.warView.o)) $('objT').textContent = alive ? 'Neutralizar hostiles' : 'Sector despejado';
       const t = g.time | 0; $('objS').innerHTML = `<b>${tot - alive}</b>/${tot}`; $('objBar').style.width = (tot ? ((tot - alive) / tot) * 100 : 0) + '%';
       $('objClock').textContent = `${String((t / 60) | 0).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+      this.opsPanel();
       // equipo: estado, munición y, si está herido, qué le pasa y a qué distancia
       const MT = g.mates || g.squad;
       if (MT && MT.length) {
@@ -102,6 +104,7 @@ export class HUD {
       if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [['H', 'Curarte'], ['Espacio', 'en el menú: tratar todo']];
       if (pc.gHold) pr = [['suelta G', 'Lanzar'], ['clic izq.+der.', 'Cancelar']];
       { const near = g.explosives && g.explosives.list.find((o) => o.kind === 'frag' && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', '¡Granada cerca!']]; alert = true; } }
+      if (pc.actN && a.alive && !alert) { const q = ['mantén O', pc.actN.l]; pr = a.veh ? [q, ...pr.slice(0, 2)] : [q]; }
       const key = alert + JSON.stringify(pr); if (key !== this.prKey) { this.prKey = key; $('prompt').className = 'hud' + (alert ? ' alert' : ''); $('prompt').innerHTML = pr.map(([k2, t2]) => `<span>${k2 ? `<kbd>${k2}</kbd>` : ''}${t2}</span>`).join(''); }
       // las órdenes del equipo se enseñan al principio y cuando se usan; luego se apartan
       this.ordT = (this.ordT ?? 25) - 0.08; $('orders').classList.toggle('fade', this.ordT <= 0 && !g.mapOpen);
@@ -139,7 +142,7 @@ export class HUD {
     x.strokeStyle = a.ads ? 'rgba(235,240,232,0.95)' : 'rgba(225,230,222,0.75)'; x.lineWidth = 1; x.beginPath(); x.arc(mx, my, rad, 0, TAU); x.stroke();
     for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2; x.beginPath(); x.moveTo(mx + Math.cos(an) * (rad + 3), my + Math.sin(an) * (rad + 3)); x.lineTo(mx + Math.cos(an) * (rad + 9), my + Math.sin(an) * (rad + 9)); x.stroke(); }
     x.fillStyle = '#f0f3ee'; x.fillRect(mx - 1, my - 1, 2, 2);
-    const gun = a.gun; const prog = gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel') ? a.act.t : -1;
+    const gun = a.gun; const prog = gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel') ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
     // M203 / RPG: arco (o línea) hasta el punto apuntado, zona de efecto y distancia
     if (gun.w.launcher && a.alive && !g.mapOpen) { const [tx, ty] = R.toScreen(inp.wx, inp.wy), dd = Math.hypot(tx - px, ty - py), dm = Math.hypot(inp.wx - a.x, inp.wy - a.y);
       const armed = dm >= (gun.w.rocket ? 5 : 14), col = armed ? '214,163,65' : '200,87,75';
@@ -180,6 +183,7 @@ export class HUD {
       if ((m.order.type === 'hold' || m.order.type === 'move') && m.order.x !== undefined) { const [hx, hy] = R.toScreen(m.order.x, m.order.y); x.strokeStyle = 'rgba(147,177,139,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(hx, hy - 5); x.lineTo(hx + 5, hy); x.lineTo(hx, hy + 5); x.lineTo(hx - 5, hy); x.closePath(); x.stroke(); }
       if (m.order.type === 'suppress') { const [qx, qy] = R.toScreen(m.order.x, m.order.y); x.strokeStyle = 'rgba(214,163,65,0.5)'; x.setLineDash([4, 4]); x.beginPath(); x.arc(qx, qy, 26, 0, TAU); x.stroke(); x.setLineDash([]); }
     }
+    this.opsMarks(x, a, R);
     // marca del jugador: rombo sobre el hostil (lleno si se le ve, hueco en su última posición conocida)
     if (g.mark) { const M = g.mark, [mx2, my2] = R.toScreen(M.x, M.y), live = M.actor && g.time - M.seen < 0.3, age = g.time - M.seen, al = clamp(1 - age / 30, 0.25, 1), dm = Math.round(Math.hypot(M.x - a.x, M.y - a.y));
       const cx = clamp(mx2, 20, innerWidth - 20), cy = clamp(my2 - (M.actor ? 30 : 0), 20, innerHeight - 20);
@@ -209,6 +213,33 @@ export class HUD {
     }
     for (const h of pc.hitDirs) { const al = clamp(h.t / 1.6, 0, 1); x.strokeStyle = `rgba(210,70,55,${0.75 * al})`; x.lineWidth = 5; x.beginPath(); x.arc(px, py, 64, h.ang - 0.32, h.ang + 0.32); x.stroke(); }
   }
+  // ---------------------------------------------------------------- operación en marcha
+  // panel de objetivos (izquierda) y mensajes del mando; en un invitado llegan con la situación
+  opsPanel() {
+    const g = this.g, V = g.warView, o = V && V.o; $('obj').classList.toggle('ops', !!o); $('squad').style.top = o ? Math.round($('obj').getBoundingClientRect().bottom + 16) + 'px' : ''; if (!o) return;
+    const L = [...o.m, ...o.s.map((q) => Object.assign({ sec: 1 }, q))], all = o.m.length && o.m.every((q) => q.s === 1), key = JSON.stringify([o.n, L.map((q) => [q.t, q.s, q.p, q.eta]), o.e.n]);
+    if (key !== this.opKey) { this.opKey = key; $('objT').textContent = o.n; $('objL').innerHTML = L.map((q) => `<li class="${q.s === 1 ? 'ok' : q.s === 2 ? 'no' : ''}${q.sec ? ' sec' : ''}">${q.t}${q.k === 'convoy' && q.eta > 0 && !q.s ? `. Sale en ${Math.floor(q.eta / 60)}:${String(q.eta % 60).padStart(2, '0')}` : ''}${!q.s && q.p > 0 && q.p < 100 ? `<u style="width:${q.p}%"></u>` : ''}</li>`).join('') + (all || !o.m.length ? `<li>${o.m.length ? 'Salir' : 'Salida'}: ${o.e.n}</li>` : ''); }
+    if (this.opN === undefined) this.opN = 0; if (o.mn > this.opN) { const N = Math.min(o.msg.length, o.mn - this.opN); for (const m of o.msg.slice(-N)) { this.squadMsg('Mando', m.t); if (m.k !== 'info') { this.toast(m.t); this.toastT = 3.2; } } this.opN = o.mn; }
+  }
+  // objetivos en el terreno: esquinas sobre el sitio o flecha en el borde, con nombre corto y distancia
+  opsMarks(x, a, R) {
+    const V = this.g.warView, o = V && V.o; for (const m of this.g.troops || []) { const b = m.a; if (!b.alive || b.asleep || b.captive || b.gone || b.veh) continue; const [sx, sy] = R.toScreen(b.x, b.y); if (sx < 0 || sy < 0 || sx > innerWidth || sy > innerHeight) continue; x.strokeStyle = 'rgba(157,187,140,.75)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx - 4, sy - 22); x.lineTo(sx, sy - 18); x.lineTo(sx + 4, sy - 22); x.stroke(); }
+    if (!o) return; const W = innerWidth, H = innerHeight, all = o.m.length && o.m.every((q) => q.s), N = { demo: 'Demoler', scan: 'Observar', grab: 'Documentos', free: 'Rehén', take: 'Tomar', hold: 'Defender', convoy: 'Convoy', supply: 'Suministros', hvt: 'Objetivo', join: 'Unidad aislada', bring: 'Unidad aislada' };
+    const put = (X, Y, t, col, small, man) => { const [sx, sy] = R.toScreen(X, Y), d = Math.hypot(X - a.x, Y - a.y), off = sx < 60 || sy < 60 || sx > W - 60 || sy > H - 60, D = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'; x.save(); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.strokeStyle = x.fillStyle = col; x.textAlign = 'center'; x.font = `600 ${small ? 12 : 13}px "Barlow Condensed", sans-serif`;
+      if (off) { const cx = W / 2, cy = H / 2, an = Math.atan2(sy - cy, sx - cx), k = Math.min((W / 2 - 300) / Math.abs(Math.cos(an) || 1e-6), (H / 2 - 105) / Math.abs(Math.sin(an) || 1e-6)), ex = cx + Math.cos(an) * k, ey = cy + Math.sin(an) * k; x.globalAlpha = small ? 0.8 : 0.95; x.save(); x.translate(ex, ey); x.rotate(an); x.beginPath(); x.moveTo(9, 0); x.lineTo(0, -6); x.moveTo(9, 0); x.lineTo(0, 6); x.lineWidth = 2; x.stroke(); x.restore(); x.fillText(`${t}, ${D}`, ex, ey + (Math.sin(an) > 0.5 ? -14 : 24)); }
+      else { const r = man ? 15 : 22; x.globalAlpha = d < 6 ? 0.45 : 0.9; x.lineWidth = 1.8; x.beginPath(); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { x.moveTo(sx + i * r, sy + j * (r - 7)); x.lineTo(sx + i * r, sy + j * r); x.lineTo(sx + i * (r - 7), sy + j * r); } x.stroke(); x.fillText(d < 6 ? t : `${t}, ${D}`, sx, sy - r - 8); } x.restore(); };
+    for (const q of o.m) if (!q.s && q.k !== 'vivos') { if (q.k === 'supply' && !o.m[0].s) continue; if (q.k === 'bring' && !o.m[0].s) continue; put(q.x, q.y, N[q.k] || 'Objetivo', '#fff1d8', 0, q.k === 'hvt' || q.k === 'free'); }
+    for (const q of o.s) if (!q.s && q.k !== 'vivos' && Math.hypot(q.x - a.x, q.y - a.y) < 190) put(q.x, q.y, N[q.k] || 'Secundario', '#c2a477', 1);
+    if (all || o.ty === 'libre' || o.m.some((q) => (q.k === 'free' || q.k === 'grab' || q.k === 'bring') && !q.at && q.s === 0 && o.a.every((z) => z.id !== q.id)) || Math.hypot(o.e.x - a.x, o.e.y - a.y) < 60) put(o.e.x, o.e.y, 'Extracción', '#e8c870', !all);
+    if (o.rv && Math.hypot(o.rv.x - a.x, o.rv.y - a.y) > 8) put(o.rv.x, o.rv.y, 'Reunión', '#a9d8ee', 1);
+  }
+  // mapa de situación: el mismo dibujo que en la planificación, con lo que se sabe ahora
+  warMap() {
+    const g = this.g, V = g.warView, c = $('map'), n = g.time - (this.wmT ?? -9); $('mapov').classList.add('war'); if (n < 0.12 && n >= 0) return; this.wmT = g.time; if (c.width !== 1200) c.width = c.height = 1200; const a = g.player.a, o = V.o, s = 1200 / g.terr.size, op = o ? { z: o.ty === 'libre' ? null : o.z, m: o.m, s: o.s, path: o.path } : null;
+    drawWar(c, g.terr, V, { s, op, exit: o && o.e, rv: o && o.rv, me: { x: a.x, y: a.y, aim: a.aim }, mates: (g.mates || g.squad).filter((m) => m.a.alive).map((m) => ({ x: m.a.x, y: m.a.y, c: m.human ? '#ffd977' : '#9dbb8c' })) });
+    const key = JSON.stringify([o && o.mn, V.rd, o && o.c]); if (key === this.miKey) return; this.miKey = key; const I = $('mapInfo'); I.innerHTML = `<h3>${o ? o.n : g.D.name}</h3>${o ? `<p>${o.c ? `${o.c} cargas de demolición` : 'Sin cargas de demolición'}</p>` : ''}<p>${V.rd < 1 ? 'La milicia se ha quedado sin radio: sus avisos tardan.' : 'La milicia tiene radio: avisa en segundos.'}</p>${o && o.msg.length ? `<h4>Últimos avisos</h4>${o.msg.slice().reverse().map((m) => `<p>${m.t}</p>`).join('')}` : ''}<h4>Fiabilidad</h4><div class="lg1"></div>`;
+    const L = I.querySelector('.lg1'); for (const [k, t] of [['confirmado', 'Visto o confirmado'], ['comunicado', 'Comunicado por radio'], ['antiguo', 'Antiguo: puede haberse movido'], ['posible', 'Sin confirmar'], ['own', 'Unidad propia']]) { const q = document.createElement('canvas'), x = q.getContext('2d'); q.width = 44; q.height = 36; x.translate(22, 18); if (k === 'own') { x.fillStyle = '#9dbb8c'; x.fillRect(-11, -8, 22, 16); } else if (k === 'posible') { x.fillStyle = '#ffb59a'; x.font = "600 30px 'Barlow Condensed',sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 0, 1); } else { x.globalAlpha = k === 'antiguo' ? 0.45 : 1; x.rotate(Math.PI / 4); x.lineWidth = 4; x.strokeStyle = '#d4553a'; x.fillStyle = k === 'confirmado' ? '#d4553a' : '#1b1310'; x.beginPath(); x.rect(-8, -8, 16, 16); x.fill(); x.stroke(); } const e = document.createElement('span'); e.textContent = t; L.append(q, e); }
+  }
   buildMap() {
     const W = this.g.world, c = $('map'); if (this.g.terr) { const s = (this.mapS = 1200 / W.wm); c.width = c.height = 1200; drawTerritory(c, this.g.terr, s); this.mapBase = c.getContext('2d').getImageData(0, 0, 1200, 1200); this.mapBuilt = true; return; }
     const s = 6; c.width = W.wm * s; c.height = W.hm * s; const x = c.getContext('2d'), im = x.createImageData(c.width, c.height);
@@ -219,7 +250,7 @@ export class HUD {
     x.putImageData(im, 0, 0); this.mapBase = x.getImageData(0, 0, c.width, c.height); this.mapBuilt = true;
   }
   showMap(v) {
-    if (v && !this.mapBuilt) this.buildMap(); $('mapov').hidden = !v; if (!v) return;
+    $('mapov').hidden = !v; if (v && this.g.warView) { this.warMap(); return; } if (v && !this.mapBuilt) this.buildMap(); if (!v) return;
     const c = $('map'), x = c.getContext('2d'), s = this.mapS || 6, a = this.g.player.a; x.putImageData(this.mapBase, 0, 0);
     x.save(); x.translate(a.x * s, a.y * s); x.rotate(a.aim); x.fillStyle = '#e8c870'; x.beginPath(); x.moveTo(12, 0); x.lineTo(-7, 6); x.lineTo(-4, 0); x.lineTo(-7, -6); x.closePath(); x.fill(); x.restore();
     x.fillStyle = 'rgba(230,230,220,0.85)'; x.font = '600 13px "Barlow Condensed", sans-serif';

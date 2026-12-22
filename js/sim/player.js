@@ -18,12 +18,20 @@ export class PlayerCtl {
     actor.onHit = (res, shooter) => { if (shooter) { const ang = Math.atan2(shooter.y - actor.y, shooter.x - actor.x); this.hitDirs.push({ ang, t: 1.6 }); this.threat(shooter, true); } this.dmgTaken += res.dmg; game.audio?.hurt(res.pen ? 1 : 0.5); };
     actor.onNearMiss = (b, d) => { if (d < 1.5) game.fx.shake(0.05); if (b.owner) this.threat(b.owner, false, d); };
   }
+  // acciones de la operación (mantener O): lo que hay que tocar está en el mundo y se hace quieto y con las manos libres.
+  // P: pedir apoyo. Funciona igual en un invitado: la lista llega del anfitrión y es él quien valida
+  operate(dt, inp) {
+    const g = this.g, a = this.a, A = g.warView && g.warView.o && g.warView.o.a; this.actN = null; if (!A || !a.alive || a.downed || a.trans || inp.locked) { this.actT = 0; return; } let b = null; for (const q of A) { if (a.veh && (q.id !== 'salir' || a.veh.speed > 1)) continue; const d = Math.hypot(q.x - a.x, q.y - a.y); if (d < q.r && (!b || d < b.d2)) b = Object.assign({}, q, { d2: d }); }
+    this.actN = b; this.actCD = Math.max(0, (this.actCD || 0) - dt); if (b && inp.held('KeyO') && !a.busy && (a.veh || a.speed < 0.7) && !this.actCD) { this.actT = (this.actT || 0) + dt; if (this.actT >= b.d) { this.actT = 0; this.actCD = 1; if (g.front && g.front.ops) g.front.ops.act(b.id, a); else g.net?.toHost({ t: 'opact', id: b.id, by: a.id }); } } else this.actT = 0;
+    if (inp.pressed('KeyP') && g.warView && g.warView.o) { if (g.front && g.front.ops) g.hud?.toast(g.front.ops.support(a)); else g.net?.toHost({ t: 'opsup', by: a.id }); }
+  }
   update(dt, inp) {
     const a = this.a, g = this.g, gun = a.gun, w = gun.w;
     a.health.update(dt, a.sprint && a.speed > 2 ? 1.25 : a.speed < 0.3 || a.crouch ? 0.85 : 1);
     if (a.alive && a.health.dead) a.die(this.lastHitAng ?? a.aim, null);
     if (!a.alive) { if (a.mount) a.mount.dismount(); a.move(dt, 0, 0); return; }
     // ---- en un vehículo: conducir, disparar el arma montada o, de pasajero, asomar el fusil
+    this.operate(dt, inp);
     if (a.trans || a.veh) { const V = g.vehicles; if (V.control(this, dt, inp)) { this.door = null; this.emp = null; this.car = null; return; } }
     // ---- arma fija montada
     if (a.mount) {

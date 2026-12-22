@@ -142,6 +142,30 @@ function boxes(x, o, rng) {
 }
 function tires2(x, o, rng) { const r = 0.36; x.fillStyle = '#141414'; x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(255,255,255,0.07)'; x.lineWidth = 0.012; for (let a = 0; a < 6.28; a += 0.13) { x.beginPath(); x.moveTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82); x.lineTo(Math.cos(a) * r * 0.97, Math.sin(a) * r * 0.97); x.stroke(); } x.fillStyle = '#2a2826'; x.beginPath(); x.arc(0, 0, r * 0.6, 0, 6.3); x.fill(); x.fillStyle = '#080808'; x.beginPath(); x.arc(0, 0, r * 0.42, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 0.02; x.beginPath(); x.arc(0, 0, r * 0.8, 0, 6.3); x.stroke(); }
 function gascyl(x, o, rng) { const col = rng.pick(['#2e5aa0', '#c8641e', '#8a8a8a']); const r = 0.16; x.fillStyle = rg(x, -0.04, -0.04, 0, r, [[0, tone(col, 1.2)], [1, tone(col, 0.6)]]); x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.fill(); x.fillStyle = '#9a9a92'; x.beginPath(); x.arc(0, 0, 0.05, 0, 6.3); x.fill(); x.fillStyle = '#222'; x.fillRect(-0.015, -0.08, 0.03, 0.06); }
+// ---------- objetivos de demolición ----------
+// pie del mástil: zapata, celosía vista desde arriba, armario de equipos y anclajes
+function mastBase(x, rng) {
+  box(x, 0, 0, 1.15, 1.15, 0.04, '#8f8b82', { edge: 0.08 }); grit(x, 1.1, 1.1, rng, 60, 0.25); x.strokeStyle = '#5c6163'; x.lineWidth = 0.07; x.strokeRect(-0.34, -0.34, 0.68, 0.68); x.lineWidth = 0.035; for (const k of [1, -1]) { x.beginPath(); x.moveTo(-0.34, -0.34 * k); x.lineTo(0.34, 0.34 * k); x.stroke(); }
+  for (const i of [-1, 1]) for (const j of [-1, 1]) { x.fillStyle = '#34383a'; x.beginPath(); x.arc(i * 0.34, j * 0.34, 0.075, 0, 6.3); x.fill(); x.fillStyle = '#a9adab'; x.beginPath(); x.arc(i * 0.34, j * 0.34, 0.03, 0, 6.3); x.fill(); } box(x, 0, 0.47, 0.5, 0.2, 0.02, '#6d7364', { edge: 0.03 });
+}
+// remate del mástil: brazos con antenas, parábola y baliza roja; los tirantes bajan hacia las esquinas
+function mastTop(x) {
+  x.lineCap = 'round'; x.strokeStyle = 'rgba(30,32,33,.55)'; x.lineWidth = 0.018; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { x.beginPath(); x.moveTo(0, 0); x.lineTo(i * 1.55, j * 1.55); x.stroke(); }
+  x.strokeStyle = '#a8432f'; x.lineWidth = 0.05; x.strokeRect(-0.2, -0.2, 0.4, 0.4); x.beginPath(); x.moveTo(-0.2, -0.2); x.lineTo(0.2, 0.2); x.moveTo(0.2, -0.2); x.lineTo(-0.2, 0.2); x.stroke();
+  x.strokeStyle = '#5a5f61'; x.lineWidth = 0.045; x.beginPath(); x.moveTo(-0.95, 0); x.lineTo(0.95, 0); x.moveTo(0, -0.95); x.lineTo(0, 0.95); x.stroke(); for (const [i, j] of [[-0.95, 0], [0.95, 0], [0, -0.95]]) box(x, i, j, i ? 0.12 : 0.4, i ? 0.4 : 0.12, 0.02, '#d8d6cd', { edge: 0.03 });
+  x.fillStyle = '#c9c6bb'; x.beginPath(); x.ellipse(0.1, 0.92, 0.34, 0.2, 0.2, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 0.02; x.stroke(); x.fillStyle = '#5a5f61'; x.beginPath(); x.arc(0.13, 0.98, 0.045, 0, 6.3); x.fill(); x.fillStyle = '#e0452e'; x.beginPath(); x.arc(0, 0, 0.075, 0, 6.3); x.fill();
+}
+// pila de munición: palés con cajas verdes, vainas de cohetes, una lona a medio echar
+function ammoDump(x, w, d, rng) {
+  for (const px of [-w / 4, w / 4]) { x.fillStyle = '#7b6545'; for (let k = 0; k < 6; k++) x.fillRect(px - w / 4 + 0.03, -d / 2 + 0.04 + k * d / 6, w / 2 - 0.06, d / 6 - 0.05); }
+  const cw = 0.74, ch = 0.36; for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) { const cx = -w / 2 + 0.42 + i * 0.79, cy = -d / 2 + 0.27 + j * 0.415; if (rng.chance(0.06)) continue; box(x, cx, cy, cw, ch, 0.02, rng.pick(['#566043', '#4f583d', '#5d6547', '#6b5f41']), { edge: 0.05 }); x.fillStyle = 'rgba(224,206,150,.75)'; x.fillRect(cx - 0.2, cy - 0.05, 0.24, 0.035); x.fillRect(cx - 0.2, cy + 0.02, 0.15, 0.03); x.fillStyle = '#2b2d22'; for (const e of [-1, 1]) x.fillRect(cx + e * cw * 0.36 - 0.02, cy - ch / 2, 0.04, ch); }
+  x.save(); x.beginPath(); x.moveTo(w / 2, -d / 2); x.lineTo(w * 0.12, -d / 2); x.quadraticCurveTo(w * 0.2, -d * 0.1, w * 0.06, d * 0.12); x.quadraticCurveTo(w * 0.2, d * 0.3, w * 0.16, d / 2); x.lineTo(w / 2, d / 2); x.closePath(); x.fillStyle = '#7d7350'; x.fill(); x.clip(); for (let k = 0; k < 9; k++) { x.strokeStyle = k % 2 ? 'rgba(0,0,0,.2)' : 'rgba(255,245,210,.14)'; x.lineWidth = 0.05; x.beginPath(); const y = -d / 2 + k * d / 8; x.moveTo(0, y); x.bezierCurveTo(w * 0.2, y + 0.12, w * 0.35, y - 0.12, w / 2, y + 0.04); x.stroke(); } blotch(x, w, d, rng, 8, '40,34,20', 0.3, 0.4); x.restore(); grit(x, w, d, rng, 120, 0.2);
+}
+// grupo electrógeno grande en contenedor abierto: rejillas, escape, depósito y cuadro
+function genset(x, w, d, rng) {
+  box(x, 0, 0, w, d, 0.05, '#77807a', { edge: 0.1 }); for (let k = 0; k < 15; k++) { x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(-w * 0.43 + k * 0.075, -d * 0.36, 0.035, d * 0.72); } box(x, w * 0.16, 0, w * 0.28, d * 0.78, 0.04, '#6a726c', { edge: 0.06 }); x.fillStyle = '#23262a'; x.beginPath(); x.arc(w * 0.16, -d * 0.18, 0.15, 0, 6.3); x.fill(); x.fillStyle = '#0c0d0e'; x.beginPath(); x.arc(w * 0.16, -d * 0.18, 0.09, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 0.02; x.beginPath(); x.arc(w * 0.16, d * 0.18, 0.2, 0, 6.3); x.stroke();
+  box(x, w * 0.4, 0, w * 0.16, d * 0.84, 0.03, '#c79a2a', { edge: 0.05 }); x.fillStyle = '#17191b'; x.fillRect(w * 0.36, -d * 0.24, w * 0.08, d * 0.2); x.fillStyle = '#d6553a'; x.beginPath(); x.arc(w * 0.4, d * 0.12, 0.04, 0, 6.3); x.fill(); x.fillStyle = '#7ba05a'; x.beginPath(); x.arc(w * 0.4, d * 0.24, 0.04, 0, 6.3); x.fill(); blotch(x, w, d, rng, 7, '25,18,10', 0.35, 0.35); grit(x, w, d, rng, 130, 0.22);
+}
 function generator(x, o, rng) { const { w, d } = o; box(x, 0, 0, w, d, 0.05, '#c79a2a', { edge: 0.06 }); x.strokeStyle = '#2a2a2a'; x.lineWidth = 0.04; x.strokeRect(-w / 2 + 0.02, -d / 2 + 0.02, w - 0.04, d - 0.04); for (let k = 0; k < 9; k++) { x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(-w * 0.35 + k * 0.07, -d * 0.3, 0.035, d * 0.6); } x.fillStyle = '#333'; x.beginPath(); x.arc(w * 0.32, -d * 0.2, 0.06, 0, 6.3); x.fill(); x.fillStyle = '#1a1a1a'; rr(x, w * 0.3, d * 0.2, 0.18, 0.12, 0.02); x.fill(); blotch(x, w, d, rng, 4, '30,25,20', 0.4, 0.3); }
 function acUnit(x, o, rng) { const { w, d } = o; box(x, 0, 0, w, d, 0.03, '#d4d2cb', { edge: 0.03 }); x.fillStyle = '#1e1e1e'; x.beginPath(); x.arc(-w * 0.12, 0, d * 0.38, 0, 6.3); x.fill(); x.strokeStyle = '#6a6a66'; x.lineWidth = 0.008; for (let k = 1; k < 5; k++) { x.beginPath(); x.arc(-w * 0.12, 0, d * 0.38 * k / 5, 0, 6.3); x.stroke(); } for (let k = 0; k < 8; k++) { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(w * 0.15 + k * 0.03, -d * 0.35, 0.012, d * 0.7); } blotch(x, w, d, rng, 3, '120,90,50', 0.3, 0.2); }
 function waterTank(x, o, rng) { const r = 0.55, col = rng.pick(['#1a1a1c', '#2b4b6b', '#d0c8b0']); x.fillStyle = rg(x, -0.12, -0.12, 0, r, [[0, tone(col, 1.4)], [0.7, col], [1, tone(col, 0.6)]]); x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 0.015; for (const k of [0.92, 0.75, 0.55]) { x.beginPath(); x.arc(0, 0, r * k, 0, 6.3); x.stroke(); } x.fillStyle = tone(col, 0.7); x.beginPath(); x.arc(0, 0, 0.17, 0, 6.3); x.fill(); blotch(x, 1.1, 1.1, rng, 4, '190,170,130', 0.35, 0.3); }
@@ -318,6 +342,9 @@ export function paintProp(inst) {
     case 'boxes': L((x) => boxes(x, o, rng)); break;
     case 'tires': L((x) => tires2(x, o, rng)); break;
     case 'gascyl': L((x) => gascyl(x, o, rng)); break;
+    case 'mast': L((x) => mastBase(x, rng), 1.2, 1.2); H((x) => mastTop(x), 3.3, 3.3, 0); res.highOffset = 0; break;
+    case 'ammo_dump': L((x) => ammoDump(x, w, dd, rng)); break;
+    case 'genset': L((x) => genset(x, w, dd, rng)); break;
     case 'generator': L((x) => generator(x, o, rng)); break;
     case 'ac_unit': L((x) => acUnit(x, o, rng)); break;
     case 'water_tank': L((x) => waterTank(x, o, rng)); break;

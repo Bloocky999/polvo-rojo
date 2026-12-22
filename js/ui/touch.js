@@ -37,7 +37,7 @@ export class TouchControls {
       </div>
       <div class="tord" id="tOrd" hidden>
         <button class="tb" data-key="KeyZ">Seguidme</button><button class="tb" data-key="KeyX">Mantened</button><button class="tb" data-key="KeyY">Id a la mira</button>
-        <button class="tb" data-key="KeyN">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button>
+        <button class="tb" data-key="KeyN">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-key="KeyP">Pedir apoyo</button>
       </div>
       <div id="rotMsg"><b>Gira el móvil</b><span>Se juega en horizontal</span></div>`;
     document.body.appendChild(root);
@@ -81,8 +81,8 @@ export class TouchControls {
     // ---- atajos 4-7 (la barra del HUD se vuelve tocable) y acción contextual (el aviso del centro)
     document.getElementById('quick').addEventListener('pointerdown', (e) => { const qb = e.target.closest('.qb'); if (!qb) return; e.preventDefault(); e.stopPropagation(); const k = [...qb.parentNode.children].indexOf(qb); this.tap('Digit' + (4 + k)); });
     const pr = document.getElementById('prompt');
-    pr.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const t = (pr.querySelector('kbd')?.textContent || '') + ' ', P = this.g.player.a; if (P.veh || /^E /.test(t)) this.tap('KeyE'); else if (/^F /.test(t)) { this.keyDown('KeyF'); this.held.add('KeyF'); } else if (/^Tab /.test(t)) this.tap('Tab'); else if (/^H /.test(t)) this.tap('KeyH'); });
-    const prUp = () => { if (this.held.has('KeyF')) { this.keyUp('KeyF'); this.held.delete('KeyF'); } }; pr.addEventListener('pointerup', prUp); pr.addEventListener('pointercancel', prUp);
+    pr.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const t = (pr.querySelector('kbd')?.textContent || '') + ' ', P = this.g.player.a; if (/ O /.test(t)) { this.keyDown('KeyO'); this.held.add('KeyO'); } else if (P.veh || /^E /.test(t)) this.tap('KeyE'); else if (/^F /.test(t)) { this.keyDown('KeyF'); this.held.add('KeyF'); } else if (/^Tab /.test(t)) this.tap('Tab'); else if (/^H /.test(t)) this.tap('KeyH'); });
+    const prUp = () => { if (this.held.has('KeyO')) { this.keyUp('KeyO'); this.held.delete('KeyO'); } if (this.held.has('KeyF')) { this.keyUp('KeyF'); this.held.delete('KeyF'); } }; pr.addEventListener('pointerup', prUp); pr.addEventListener('pointercancel', prUp);
     // las interfaces (inventario, médico) necesitan botón de cerrar y de girar en táctil
     // (se activan al levantar el dedo solo si el toque empezó en ellos: así el «click» fantasma del botón
     // que abrió el menú no los dispara)

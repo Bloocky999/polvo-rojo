@@ -145,8 +145,9 @@ void gAsphalt(vec2 p,int v,out vec3 c,out float h){
   vec3 base= v==1 ? mix(vec3(0.17,0.17,0.175),vec3(0.24,0.235,0.23),lf*0.8+mf*0.3) : mix(vec3(0.20,0.195,0.19),vec3(0.31,0.30,0.285),lf*0.8+mf*0.3);
   float ag=vn(p*95.), ag2=vn(p*47.+7.); c=base*(0.82+0.34*ag); c=mix(c,vec3(0.52,0.5,0.46),smoothstep(.8,.94,ag2)*0.55);
   vec2 q=p*0.5+vec2(fbm(p*0.65,3),fbm(p*0.65+5.,3))*1.3; vec3 vo=voro(q); float crack=(1.-smoothstep(0.,.03,vo.y))*smoothstep(.42,.68,fbm(p*0.11+2.,3));
-  vec2 pc=floor(p/vec2(2.7,1.8)); float ph=h21(pc+31.+float(v)*7.);
-  if(ph>0.87){ vec2 f=fract(p/vec2(2.7,1.8)); float e=min(min(f.x,1.-f.x)*2.7,min(f.y,1.-f.y)*1.8); if(e>0.12){ c=mix(c,vec3(0.13,0.13,0.135)*(0.88+0.25*ag),0.92); crack=0.; } else if(e>0.08){ c*=0.55; } }
+  // remiendos: cada uno con su tamaño, su giro y el borde irregular
+  vec2 ps=vec2(6.3,5.1), pc=floor(p/ps); float ph=h21(pc+31.+float(v)*7.);
+  if(ph>0.7){ float r1=h21(pc+5.), r2=h21(pc+17.); vec2 q2=(fract(p/ps)-.5-vec2(r1-.5,r2-.5)*.3)*ps; float an=(r2-.5)*.7, ca=cos(an), sa=sin(an); q2=vec2(q2.x*ca+q2.y*sa,q2.y*ca-q2.x*sa)+(vec2(vn(p*2.1),vn(p*2.1+8.))-.5)*.3; vec2 hs=vec2(.6+r1*.9,.5+r2*.6), b2=abs(q2)-hs; float e=-(length(max(b2,0.))+min(max(b2.x,b2.y),0.)-.12); float in2=smoothstep(0.,.05,e); c=mix(c,vec3(0.135,0.133,0.13)*(0.85+0.3*ag)*(0.9+.25*fbm(p*.9,2)),in2*.72); crack*=1.-in2; c*=1.-.3*(1.-smoothstep(0.,.05,abs(e))); }
   float oil=smoothstep(.6,.82,fbm(p*0.55+11.,4))*step(.52,fbm(p*0.07+4.,2)); c*=1.-0.32*oil;
   float tar=(1.-smoothstep(0.,.05,voro(p*0.32+40.).y))*step(.62,fbm(p*0.19,2)); c=mix(c,vec3(0.07),tar*0.75);
   c=mix(c,vec3(0.045),crack*0.85);
@@ -338,7 +339,12 @@ void main(){
   bool propC=gv>=128; if(propC) gv-=128;
   AA=mpp;
   float outD = inside ? 0. : length(max(max(uWin.xy-wp, wp-uWin.zw),0.));
-  if(!inside){ gm=0; bid=0; k.top=0.; k.lo=0.; k.hi=0.; k.sm=0; k.win=false; k.door=false; dust=0.; }
+  if(!inside){ gm=0; bid=0; k.top=0.; k.lo=0.; k.hi=0.; k.sm=0; k.win=false; k.door=false; dust=0.;
+#ifdef CHUNKED
+    // más allá del borde sigue el mismo terreno (y la carretera): el límite del mapa no se ve como un corte
+    vec4 me=texelFetch(uMat,WR(cellOf(clamp(wp+(vec2(vn(wp*2.3),vn(wp*2.3+17.))-.5)*.6,uWin.xy+.2,uWin.zw-.2))),0); int ge=int(me.r*255.+.5); if(ge<=3 && int(me.b*255.+.5)==0){ gm=ge; gv=int(me.g*255.+.5)&127; dust=me.a; } else { gm=0; gv=0; }
+#endif
+  }
   vec4 bl= bid>0 ? texelFetch(uBld,ivec2(bid,0),0) : vec4(0);
   float roofA=bl.r; int rtype=int(bl.g*255.+.5), rtint=int(bl.b*255.+.5);
   vec4 Lb=vec4(1.);
@@ -365,6 +371,10 @@ void main(){
     nMac=bevel(wp,k.top,col(cl1).top,col(cr1).top,col(cu1).top,col(cd1).top);
     albL*=1.-0.35*(1.-nMac.z);
   } else {
+#ifdef CHUNKED
+    // campo abierto: el borde de la carretera y las manchas de tierra no siguen la cuadrícula
+    if(inside && bid==0 && !propC && gm!=4 && gm<=3){ vec2 wq=wp+(vec2(vn(wp*2.3),vn(wp*2.3+17.))-.5)*.62+(vec2(vn(wp*8.),vn(wp*8.+5.))-.5)*.24; ivec2 c3=cellOf(wq); vec4 m3=texelFetch(uMat,WR(c3),0); int g3=int(m3.r*255.+.5), v3=int(m3.g*255.+.5); if(inW(wq) && g3<=3 && v3<128 && int(m3.b*255.+.5)==0 && col(c3).top<0.1){ gm=g3; gv=v3; vec2 fq=wq*8.-.5, ff=fract(fq); ivec2 b0=ivec2(floor(fq)); dust=mix(mix(texelFetch(uMat,WR(b0),0).a,texelFetch(uMat,WR(b0+ivec2(1,0)),0).a,ff.x),mix(texelFetch(uMat,WR(b0+ivec2(0,1)),0).a,texelFetch(uMat,WR(b0+ivec2(1,1)),0).a,ff.x),ff.y); } }
+#endif
     groundMat(wp,gm,gv,albL,hL,rough);
     if(dust>0.){ float dm=clamp(dust*1.6*smoothstep(.25,.75,fbm(wp*1.1,3)+dust*0.6),0.,1.); vec3 sc; float sh2; gSand(wp,sc,sh2); albL=mix(albL,sc,dm); hL=mix(hL,sh2,dm); }
     zL= floorGap ? 0. : (hasGap ? k.lo : k.top);

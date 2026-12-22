@@ -78,7 +78,19 @@ export function packItem(it) {
 }
 export function unpackItem(o) {
   const d = o && ITEMS[o.i]; if (!d) return null; const it = mkItem(o.i, { count: o.c === undefined ? undefined : Math.max(0, Math.min(d.cap ?? 1, o.c | 0)), ammo: AMMO[o.a] ? o.a : undefined, uses: o.n, gun: o.g && WEAPONS[o.g.id] ? unpackGun(o.g) : undefined });
-  if (o.a && AMMO[o.a]) it.ammo = o.a; if (o.gl) it.gl = unpackGun(o.gl); it.uid = o.u; it.x = o.x | 0; it.y = o.y | 0; it.rot = !!o.r; if (o.in && it.grid) for (const q of o.in) { const c = unpackItem(q); if (c) it.grid.place(c, c.x, c.y, c.rot) || it.grid.add(c); } return it;
+  if (o.a && AMMO[o.a]) it.ammo = o.a; if (o.gl) it.gl = unpackGun(o.gl); if (o.u !== undefined) it.uid = o.u; it.x = o.x | 0; it.y = o.y | 0; it.rot = !!o.r; if (o.in && it.grid) for (const q of o.in) { const c = unpackItem(q); if (c) it.grid.place(c, c.x, c.y, c.rot) || it.grid.add(c); } return it;
+}
+// inventario entero ↔ datos, para guardarlo entre partidas. Los números de objeto no se guardan: son de cada sesión
+const bare = (o) => { delete o.u; if (o.in) o.in.forEach(bare); return o; };
+export function packInv(inv) { const s = {}; for (const k in inv.slots) if (inv.slots[k]) s[k] = bare(packItem(inv.slots[k])); return { s, r: inv.rig.items.map((i) => bare(packItem(i))), p: inv.pockets.items.map((i) => bare(packItem(i))), q: inv.quick.slice() }; }
+export function unpackInv(d) { const inv = new Inventory(); for (const k in inv.slots) inv.slots[k] = d.s[k] ? unpackItem(d.s[k]) : null; for (const [g, L] of [[inv.rig, d.r], [inv.pockets, d.p]]) for (const o of L) { const it = unpackItem(o); if (it) g.place(it, it.x, it.y, it.rot) || inv.add(it); } if (Array.isArray(d.q)) inv.quick = d.q.slice(0, 4); return inv; }
+// repone hasta la dotación del rol lo que falte. Devuelve lo que ha costado, en cajas de munición y botiquines
+export function topUp(inv, role, ammo, have) {
+  const full = buildLoadout(role, ammo), cost = { ammo: 0, med: 0, no: 0 }, pay = (k, q) => { if (have[k] - cost[k] < q) { cost.no++; return false; } cost[k] += q; return true; }, med = (d) => d.kind === 'med';
+  for (const k in full.slots) if (!inv.slots[k] && full.slots[k] && pay('ammo', k === 'primary' ? 3 : 0.5)) inv.slots[k] = full.slots[k].grid ? mkItem(full.slots[k].id) : full.slots[k];
+  for (const it of inv.all()) if (it.def.cap > 1 && it.count < it.def.cap) { const q = 0.12 * (1 - it.count / it.def.cap); if (pay('ammo', q)) it.count = it.def.cap; } for (const k of ['primary', 'sidearm']) { const G = inv.slots[k] && inv.slots[k].gun; if (G) { G.jam = 0; G.heat = 0; G.hot = false; } }
+  const n = {}, w = {}; for (const it of inv.all()) n[it.id] = (n[it.id] || 0) + 1; for (const it of full.all()) w[it.id] = (w[it.id] || 0) + 1; for (const it of full.all().slice()) { if ((n[it.id] || 0) >= w[it.id]) continue; const m = med(it.def); if (!pay(m ? 'med' : 'ammo', m ? 0.25 : 0.12)) continue; it.parent.remove(it); if (inv.add(it)) n[it.id] = (n[it.id] || 0) + 1; }
+  return cost;
 }
 export const iw = (it) => (it.rot ? it.def.h : it.def.w);
 export const ih = (it) => (it.rot ? it.def.w : it.def.h);

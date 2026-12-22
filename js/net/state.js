@@ -16,7 +16,7 @@ export function digest(g, N) {
 export const sameDigest = (p, q) => p.d === q.d && p.g === q.g && p.p === q.p && p.a === q.a && p.b === q.b && p.v === q.v;
 export function fullState(g, N, L) {
   return { t: 'state', doors: g.stream ? [...g.doors.log] : g.doors.list.map((d) => [d.idx, state(d)]),
-    actors: g.stream ? [...N.byId.values()].filter((a) => a.team === 1 && !a.gone).map((a) => N.describe(a)) : [], glass: [...g.brokenGlass], props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
+    actors: g.stream ? [...N.byId.values()].filter((a) => (a.team === 1 || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)) : [], glass: [...g.brokenGlass], props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
     dead: [...N.byId.values()].filter((a) => !a.alive && !a.gone).map((a) => [a.id, +(a.fall ? a.fall.ang : a.aim).toFixed(2), a.health.cause || '', +a.x.toFixed(2), +a.y.toFixed(2)]), boxes: g.loot.list.map((b) => N.packBox(b, L)) };
 }
 export function applyState(g, N, m) {

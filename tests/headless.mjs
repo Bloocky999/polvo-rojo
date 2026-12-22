@@ -5,8 +5,8 @@ const n3 = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 export const DUSK = { sun: n3([-0.834, 0.291, 0.469]), night: false }, NIGHT = { sun: n3([0.41, 0.49, 0.766]), night: true };
 export const DT = 1 / 60, SQUAD = ['mg', 'medic', 'ammo'];
 export function mandos() { return { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } }; }
-export function partida({ seed = 4242, map = 'proc', diff = 'veterano', env = DUSK, role = 'rifle', net = null, roster, me = 0, client = false, size, cap, rIn, inicio } = {}) {
-  const g = newGame({ diff }); g.net = net; buildWorld(g, { map, seed, env, size, cap, rIn }); if (g.stream) { if (inicio) Object.assign(g.terr.start, inicio); g.stream.prime(g.terr.start.x, g.terr.start.y); } deploy(g, { roster: roster || [{ name: 'Tú', role }], me, client, squadRoles: SQUAD });
+export function partida({ seed = 4242, map = 'proc', diff = 'veterano', env = DUSK, role = 'rifle', net = null, roster, me = 0, client = false, size, cap, rIn, inicio, war, changes, crew } = {}) {
+  const g = newGame({ diff }); g.net = net; buildWorld(g, { map, seed, env, size, cap, rIn, war, changes }); if (g.stream) { if (inicio) Object.assign(g.terr.start, inicio); g.stream.prime(g.terr.start.x, g.terr.start.y); } deploy(g, { roster: roster || [{ name: 'Tú', role }], me, client, squadRoles: SQUAD, crew });
   g.inp = mandos(); g.inp.wx = g.player.a.x - 10; g.inp.wy = g.player.a.y; g.running = true; return g;
 }
 export function pasos(g, n, antes) { for (let i = 0; i < n; i++) { antes && antes(i, g); stepWorld(g, DT, g.inp); g.inp.press.clear(); } return g; }

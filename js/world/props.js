@@ -86,6 +86,10 @@ export const CAT = {
   lantern: { w: 0.2, d: 0.2, h: 0, mat: 0 },
   laundry: { w: 5, d: 0.2, h: 0, mat: 0 },
   dumpster: { w: 1.9, d: 1.1, h: 1.3, mat: SM.STEEL },
+  // instalaciones: aguantan balas, pero no una carga de demolición (demo)
+  mast: { w: 1.1, d: 1.1, h: 9, mat: SM.STEEL, hp: 900, demo: 1 },
+  ammo_dump: { w: 3.2, d: 2.2, h: 1.5, mat: SM.WOOD, hp: 900, demo: 1 },
+  genset: { w: 3.0, d: 1.5, h: 1.7, mat: SM.STEEL, hp: 900, demo: 1, emitter: 'generator' },
   fuel_tank: { w: 6.2, d: 6.2, h: 5.6, mat: SM.STEEL, circle: 1 },
   haybale: { w: 1.2, d: 0.9, h: 0.9, mat: SM.FABRIC },
   rocks: { w: 1.6, d: 1.2, h: 0.6, mat: SM.STONE },

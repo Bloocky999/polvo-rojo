@@ -62,7 +62,7 @@ export class Squad {
   get alive() { return this.members.filter((m) => m.a.alive); }
   // aviso a la célula: llega con retraso (voz o radio) y con error; nunca como «visto»
   share(from, know, delay = [0.7, 1.8]) {
-    if (!know) return; const err = know.seen ? rnd(1.5, 4) : rnd(3, 7);
+    if (!know || !Number.isFinite(know.x)) return; const err = know.seen ? rnd(1.5, 4) : rnd(3, 7);
     for (const m of this.members) if (m !== from && m.a.alive && !m.a.downed) {
       const a = rnd(0, 6.283), e = rnd(0.3, 1) * err;
       this.pending.push({ m, know: { x: know.x + Math.cos(a) * e, y: know.y + Math.sin(a) * e, t: know.t, seen: false, conf: 0.45 }, t: this.g.time + rnd(delay[0], delay[1]), from });
@@ -91,7 +91,7 @@ export class Command {
   requestQRF(cell, k) {
     const dd = D(this.g); if (this.active >= dd.qrf || cell.qrfAsked || this.g.time - (this.lastT ?? -999) < dd.qrfGap) return; cell.qrfAsked = true;
     const cands = [];
-    for (const name in this.g.squads) { const c = this.g.squads[name]; if (c === cell || c.engaged || c.qrfFor || c.withdrawn) continue;
+    for (const name in this.g.squads) { const c = this.g.squads[name]; if (c === cell || !c.members[0] || c.members[0].a.team !== cell.members[0].a.team || c.members[0].cmd || c.engaged || c.qrfFor || c.withdrawn) continue;
       const al = c.alive.filter((m) => !m.a.mount && !m.a.asleep && !m.a.downed && m.role !== 'gunner'); if (al.length < 2) continue;
       const cx = al.reduce((s, m) => s + m.home.x, 0) / al.length, cy = al.reduce((s, m) => s + m.home.y, 0) / al.length, d = dist(cx, cy, k.x, k.y);
       if (d < 85 && d > 15) cands.push({ c, d, al }); }
@@ -156,7 +156,7 @@ export class AI {
     this.visible = false; let best = null, bestD = 1e9, glimpse = null, maxDet = 0;
     const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, night = g.night;
     for (const T of this.enemies()) {
-      if (!T.alive) continue; // caído en este mismo paso
+      if (!T.alive || T.captive) continue; // caído en este mismo paso, o un rehén
       let det = this.dets.get(T) || 0;
       const d = dist(a.x, a.y, T.x, T.y), lit = clamp(litOf(g, T) * (night ? this.nightEyes : 1), 0, 1.3);
       const maxR = night ? 12 + 70 * clamp(lit - 0.15, 0, 1) : 120;
@@ -325,7 +325,7 @@ export class AI {
     this.actT = rnd(5, 15);
   }
   think() {
-    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
+    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
     // cadáver de un compañero a la vista: lo anuncia y se pone en guardia
     if (!a.downed && this.state !== 'combat' && RG.next() < 0.15) for (const o of g.actors) { if (o.alive || o.team !== a.team || o._reported || dist(o.x, o.y, a.x, a.y) > 6) continue; if (!g.world.los(a.x, a.y, a.eyeZ, o.x, o.y, 0.4)) continue; o._reported = true; this.voiceT = 0; this.say('found_body', 1); if (CALM[this.state]) { this.set('alert'); this.alertGoal = { x: o.x, y: o.y, t }; } break; }
     if (this.morale < 0.2 && !this.fled && !this.mg && this.state !== 'wounded' && this.state !== 'withdraw' && this.know && this.role !== 'leader') { this.fled = true; if (a.mount) a.mount.dismount(); this.set('flee'); this.voiceT = 0; this.say('flee', 1); const c = this.findCover(this.know, 'flee'); if (c) this.goto(c.x, c.y); }
@@ -473,7 +473,7 @@ export class AI {
   act(dt) {
     const a = this.a, g = this.g, P = this.P, k = this.know, st = this.state;
     const drag = st === 'assist' && this.assist && this.assist.phase === 'drag';
-    const sp = drag ? 1.0 : st === 'reposition' || st === 'withdraw' ? 3.6 : st === 'reinforce' ? 3.0 : st === 'flee' ? 4.2 : st === 'assist' ? 3.4 : st === 'wounded' ? 0.35 : st === 'patrol' || st === 'idle' ? 1.2 : st === 'combat' ? 1.6 : 1.8;
+    const sp = drag ? 1.0 : st === 'reposition' || st === 'withdraw' ? 3.6 : st === 'reinforce' ? 3.0 : st === 'flee' ? 4.2 : st === 'assist' ? 3.4 : st === 'wounded' ? 0.35 : st === 'patrol' || st === 'idle' ? (this.hurry ? 2.9 : 1.2) : st === 'combat' ? 1.6 : 1.8;
     // disparo de RPG: quieto, cambia al lanzacohetes, apunta un momento, dispara, recarga o vuelve al fusil
     if (this.rpgShot) { const S = this.rpgShot; a.move(dt, 0, 0, 10, 14); a.crouch = false;
       if (!a.alive || a.downed || g.time - S.t0 > 14) { this.rpgShot = null; if (a.gi !== 0) a.switchGun(0); return; }

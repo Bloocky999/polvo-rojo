@@ -1,0 +1,58 @@
+# Guerra: unidades, instalaciones y operaciones
+
+El territorio tiene una guerra en marcha. Solo existe en el anfitrión (o en quien juega solo); los invitados reciben lo que
+sabe su bando. No usa azar del navegador ni reloj: con la misma semilla y los mismos pasos sale lo mismo.
+
+| Archivo | Qué hace |
+|---|---|
+| `war/war.js` | `War`: el modelo. Instalaciones, unidades, vehículos, recursos, información, órdenes y combates lejanos. Se guarda y se carga entero (`save`, `load`) |
+| `war/front.js` | `Front`: convierte unidades cercanas en personajes y vehículos de verdad y al revés. `Cmd`: la unidad en detalle manda a sus hombres |
+| `war/ops.js` | `plan()`: propone operaciones según la situación. `Ops`: la que está en marcha |
+| `ui/warmap.js`, `ui/theatre.js` | mapa de situación y planificación |
+| `audio/war.js` | lo que se oye sin verse |
+
+## Unidades
+
+`{ id, side, type, name, home, men[], vehs[], x, y, h, st, goal, route, moral, ammo, med, alert, fight, rep }`. Tipos: guarnición,
+patrulla a pie, reconocimiento, asalto, seguridad, armas de apoyo, patrulla motorizada, convoy y refuerzo. Cada hombre es una
+ficha (`id`, arma, puesto, estado, vida) y cada vehículo también (combustible, daño, carga). Nada se crea por estar el
+jugador: los refuerzos son unidades que ya existían en otro sitio y tardan lo que tarda el camino.
+
+## Tres niveles
+
+1. **Detalle** (a menos de 128 m de un jugador; se deja a más de 150 m y si nadie la ve): personajes con su IA, vehículos físicos.
+2. **Cercano** (hasta 420 m): avanza por la red de caminos cada medio segundo.
+3. **Lejano**: igual, cada dos segundos.
+
+Al cambiar de nivel se conservan posición, ruta, heridas, munición, combustible, daños de cada pieza, composición, objetivo e
+información. Los combates sin jugadores cerca se resuelven por potencia de fuego, moral y cobertura, con bajas en fichas concretas.
+
+## Motorizada
+
+Embarca por las puertas (cada uno a su plaza: conductor, tirador, jefe), forma columna con separación, sigue la red de caminos,
+frena en pasos estrechos y rodea lo que sabe que es peligroso. Si la atacan, los tiradores contestan, el resto se baja, y según
+fuerza y moral asalta, aguanta o se retira. Si un vehículo queda inútil, su gente sigue a pie o en otro.
+
+## Información
+
+Cada bando tiene un mapa de contactos: `vis` (visto), `com` (comunicado), `est` (estimado) y `pos` (rumor), con hora, error en metros
+y fuente. La confianza baja con el tiempo. Un aviso tarda de 4 a 11 s con radio y de 45 a 110 s sin ella: tirar el mástil del
+centro de comunicaciones es exactamente eso. Los planos y horarios de una guarnición enseñan posiciones estimadas.
+
+## Instalaciones
+
+Base, depósito, comunicaciones, planta, aldea, población, control, fortín y observación, más la base avanzada propia. Tienen reservas
+(munición, combustible, material médico, hombres), guarnición y un punto débil si lo hay: depósito de munición, mástil o grupo
+electrógeno. Cambian de manos si la guarnición cae y el otro bando se queda dentro 15 s.
+
+## Operaciones
+
+Diez tipos y patrulla libre. Un objetivo es algo del mundo (`demo`, `scan`, `grab`, `free`, `take`, `hold`, `convoy`, `supply`, `hvt`,
+`join`, `bring`), y se cumple cuando le pasa algo a eso, lo haga quien lo haga. Las acciones con las manos se hacen manteniendo **O**;
+**P** pide una unidad de apoyo. El resultado puede ser éxito, parcial o fracaso.
+
+## Sonido
+
+`Front.sounds()` da lo que se podría oír cerca de algún jugador: columnas en marcha (hasta 520 m), combates (950 m), sirenas (430 m) y
+plantas. `audio/war.js` lo sintetiza con su dirección, filtrado por la distancia y con un tope de voces. En guerra no suena el
+tiroteo de fondo inventado de los otros mapas.

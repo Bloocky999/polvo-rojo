@@ -4,6 +4,7 @@ import { Transport, PROTO, cleanCode, errText, probeNetwork, probeBrokers } from
 import { ownServer } from './relay.js';
 import { ROLES } from '../sim/items.js';
 import { store } from '../core/util.js';
+import { sendBig, joinPart } from './state.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MAX = 4;
@@ -63,7 +64,7 @@ export class Lobby {
   sendLobby() {
     if (this.state !== 'host') return; this.players[0].name = this.name; this.players[0].role = this.opts.role; this.players[0].ammo = this.myAmmo();
     const list = this.players.map((p) => ({ idx: p.idx, name: p.name, role: p.role }));
-    for (const p of this.players) if (p.L) p.L.send({ t: 'lobby', players: list, you: p.idx, time: this.opts.time, map: this.opts.map, seed: this.opts.seed });
+    for (const p of this.players) if (p.L) p.L.send({ t: 'lobby', players: list, you: p.idx, time: this.opts.time, map: this.mapAt ? this.mapAt() : this.opts.map, seed: this.opts.seed, plan: this.plan ? this.plan() : null });
     this.render();
   }
   // ---------------------------------------------------------------- invitado
@@ -79,21 +80,24 @@ export class Lobby {
   }
   clientMsg(m) {
     if (m.t === 'lobby') { this.players = m.players; this.me = m.you; this.time = m.time; if (m.map) this.onHost?.(m); this.render(); return; }
+    if (m.t === 'part') { const w = joinPart(this.parts || (this.parts = new Map()), m); if (w) this.clientMsg(w); return; }
     if (m.t === 'reject') { this.reset(); this.msg(m.why, true); return; }
-    if (m.t === 'start') { if (this.state === 'started') return; this.state = 'started'; this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff, map: m.map, seed: m.seed }, this.T); }
+    if (m.t === 'start') { if (this.state === 'started') return; this.state = 'started'; this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff, map: m.map, seed: m.seed, start: m.start, camp: m.camp }, this.T); }
   }
   // cambios hechos en el menú mientras se está en la sala
   myAmmo() { return (this.opts.ammo || {})[this.opts.role] || 'mix'; }
   roleChanged() { if (this.state === 'client') this.T.list()[0]?.send({ t: 'role', role: this.opts.role, ammo: this.myAmmo() }); if (this.state === 'host') this.sendLobby(); this.render(); }
   nameChanged() { if (this.state === 'client') this.T.list()[0]?.send({ t: 'name', name: this.name }); if (this.state === 'host') this.sendLobby(); }
   // ---------------------------------------------------------------- arranque (anfitrión)
-  start() {
-    if (this.state !== 'host') return false; const ps = this.players.slice().sort((a, b) => a.idx - b.idx);
+  // equip(roster): en campaña, las fichas de cada jugador y de los compañeros, que se guardan antes de salir
+  async start() {
+    if (this.state !== 'host' || this.going) return false; this.going = true; const ps = this.players.slice().sort((a, b) => a.idx - b.idx);
     ps.forEach((p, k) => { p.idx = k; if (p.L) p.L.idx = k; });
-    const roster = ps.map((p) => ({ name: p.name, role: p.role, ammo: p.ammo || 'mix' })), squad = this.opts.squad;
+    let roster = ps.map((p) => ({ name: p.name, role: p.role, ammo: p.ammo || 'mix' })), camp = null, time = this.opts.time, map = this.opts.map, seed = this.opts.seed; const squad = this.opts.squad;
+    if (this.equip) { try { const e = await this.equip(roster); if (e) { roster = e.roster; camp = e.camp; time = e.time; map = 'terr'; seed = e.seed; } } catch (e) { this.going = false; this.msg('No se puede salir: ' + (e.message || e), true); return false; } } this.going = false;
     this.state = 'started'; this.T.started = true; this.T.peer?.disconnect(); // la sala ya no admite a nadie más
-    for (const p of ps) if (p.L) p.L.send({ t: 'start', roster, you: p.idx, time: this.opts.time, squad, diff: this.opts.diff, map: this.opts.map, seed: this.opts.seed });
-    this.onStart({ roster, me: 0, time: this.opts.time, squad, diff: this.opts.diff, map: this.opts.map, seed: this.opts.seed }, this.T); return true;
+    for (const p of ps) if (p.L) sendBig(p.L, { t: 'start', roster, you: p.idx, time, squad, diff: this.opts.diff, map, seed, start: this.startAt && this.startAt(), camp });
+    this.onStart({ roster, me: 0, time, squad, diff: this.opts.diff, map, seed, camp }, this.T); return true;
   }
   leave() { this.T?.destroy(); this.reset(); this.msg(''); }
   reset() { this.T?.destroy(); this.T = null; this.state = 'idle'; this.players = []; this.render(); }
