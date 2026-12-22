@@ -10,18 +10,19 @@ const doors = (g) => (g.stream ? sum(g.doors.log, ([i, s]) => h32(i + ':' + s[0]
 const state = (d) => [d.open ? 1 : 0, d.locked ? 1 : 0, d.lockHP ?? -1, d.swing];
 const gone = (N) => { const L = []; for (const a of N.byId.values()) if (a.gone) L.push(a.id); return L; };
 export function digest(g, N) {
-  return { d: doors(g), g: sum(g.brokenGlass, (c) => c), p: sum(g.brokenProps, (k) => k), a: sum(N.byId.values(), (a) => (a.gone ? a.id + 7e5 : a.alive ? a.id : a.id + 3e5)),
+  return { d: doors(g), g: (sum(g.brokenGlass, (c) => c) + sum(g.breaches, (b) => h32('b' + b.join()))) >>> 0, p: sum(g.brokenProps, (k) => k), a: sum(N.byId.values(), (a) => (a.gone ? a.id + 7e5 : a.alive ? a.id : a.id + 3e5)),
     v: sum(g.vehicles.list, (v) => h32(v.id + ':' + v.rev)), b: sum(g.loot.list.filter((b) => !b.tmp), (b) => h32(b.id + ':' + b.rev)) };
 }
 export const sameDigest = (p, q) => p.d === q.d && p.g === q.g && p.p === q.p && p.a === q.a && p.b === q.b && p.v === q.v;
 export function fullState(g, N, L) {
   return { t: 'state', doors: g.stream ? [...g.doors.log] : g.doors.list.map((d) => [d.idx, state(d)]),
-    actors: g.stream ? [...N.byId.values()].filter((a) => (a.team === 1 || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)) : [], glass: [...g.brokenGlass], props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
+    actors: g.stream ? [...N.byId.values()].filter((a) => (a.team === 1 || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)) : [], glass: [...g.brokenGlass], huecos: g.breaches, props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
     dead: [...N.byId.values()].filter((a) => !a.alive && !a.gone).map((a) => [a.id, +(a.fall ? a.fall.ang : a.aim).toFixed(2), a.health.cause || '', +a.x.toFixed(2), +a.y.toFixed(2)]), boxes: g.loot.list.map((b) => N.packBox(b, L)) };
 }
 export function applyState(g, N, m) {
   for (const d of m.actors) N.spawn(d); for (const [i, s] of m.doors) g.doors.restore(i, s);
   for (const c of m.glass) if (!g.brokenGlass.has(c)) g.breakGlassCell(c, true, true);
+  for (const b of m.huecos || []) g.breach(b[0], b[1], b[2], true, true);
   for (const k of m.props) g.breakProp(k, true);
   for (const id of m.gone) { const a = N.byId.get(id); if (a && !a.gone && a !== g.player.a) N.removeActor(a); }
   for (const [id, ang, cause, x, y] of m.dead) { const a = N.byId.get(id); if (!a || !a.alive || a === g.player.a) continue; a.x = a.px = x; a.y = a.py = y; a.health.cause = cause; a._netDie = true; a.die(ang, null); }

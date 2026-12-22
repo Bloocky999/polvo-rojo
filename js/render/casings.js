@@ -3,14 +3,15 @@
 const MAX = 2400, K = 2.1; // K: algo mayores que en la realidad, para que se distingan desde arriba
 const BRASS = ['#ffe9a0', '#d9a441', '#7a5518'], STEEL = ['#c4c3a4', '#7d7c5e', '#3c3b2a'], COPPER = ['#f0b48a', '#a9683f', '#55301a'], GREEN = ['#a9b48e', '#66704c', '#2f3522'];
 //        largo y grueso (m), colores, forma: b botella, r recto, c cartucho, g 40 mm
-const CAL = { '9': [0.019, 0.010, BRASS, 'r'], '556': [0.045, 0.0096, BRASS, 'b'], '545': [0.040, 0.010, GREEN, 'b'], '39': [0.039, 0.0113, STEEL, 'b'], '51': [0.051, 0.012, BRASS, 'b'], '54': [0.054, 0.0125, COPPER, 'b'], '12': [0.066, 0.021, ['#ff7a5a', '#c22a1c', '#5c0f0a'], 'c'], '50': [0.099, 0.0205, BRASS, 'b'], '108': [0.108, 0.0217, STEEL, 'b'], '40': [0.046, 0.041, ['#f2f2ea', '#b4b5ad', '#5f605a'], 'g'], link: [0.020, 0.013, ['#77797c', '#3d3f42', '#1b1c1e'], 'l'] };
+const CAL = { '9': [0.019, 0.010, BRASS, 'r'], '556': [0.045, 0.0096, BRASS, 'b'], '545': [0.040, 0.010, GREEN, 'b'], '39': [0.039, 0.0113, STEEL, 'b'], '51': [0.051, 0.012, BRASS, 'b'], '54': [0.054, 0.0125, COPPER, 'b'], '12': [0.066, 0.021, ['#ff7a5a', '#c22a1c', '#5c0f0a'], 'c'], '50': [0.099, 0.0205, BRASS, 'b'], '108': [0.108, 0.0217, STEEL, 'b'], '40': [0.046, 0.041, ['#f2f2ea', '#b4b5ad', '#5f605a'], 'g'], tubo: [0.55, 0.052, ['#7d8560', '#565d3e', '#2b2f1d'], 't'], link: [0.020, 0.013, ['#77797c', '#3d3f42', '#1b1c1e'], 'l'] };
 // calibre, hacia dónde salta respecto al cañón (rad; + es la derecha), velocidad (m/s), y si suelta eslabón de cinta
-const GUN = { m4: ['556', 1.85, 3], m4gl: ['556', 1.85, 3], m249: ['556', 1.6, 2.2, 1], g19: ['9', 1.9, 2.2], akm: ['39', 1.0, 4.6], rpk: ['39', 1.0, 4.4], ak74: ['545', 1.0, 4.4], pkm: ['54', -1.55, 2.6], pkm_t: ['54', -1.55, 2.6], svd: ['54', 1.0, 4.2], mk14: ['51', 1.2, 3.6], m1014: ['12', 1.6, 2.6], dshk: ['108', 0.1, 0.8], m2: ['50', 2.6, 0.7, 1], m203: ['40', 2.7, 0.5] };
+const GUN = { m4: ['556', 1.85, 3], m4gl: ['556', 1.85, 3], m249: ['556', 1.6, 2.2, 1], g19: ['9', 1.9, 2.2], akm: ['39', 1.0, 4.6], rpk: ['39', 1.0, 4.4], ak74: ['545', 1.0, 4.4], pkm: ['54', -1.55, 2.6], pkm_t: ['54', -1.55, 2.6], svd: ['54', 1.0, 4.2], mk14: ['51', 1.2, 3.6], m1014: ['12', 1.6, 2.6], dshk: ['108', 0.1, 0.8], m2: ['50', 2.6, 0.7, 1], m203: ['40', 2.7, 0.5], at4: ['tubo', 2.2, 0.8] };
 export const caseOf = (gun) => (GUN[gun] || GUN.m4)[0];
 function draw(x, ox, oy, w, h, C, f) {
   x.save(); x.translate(ox, oy); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, C[1]); g.addColorStop(0.28, C[0]); g.addColorStop(0.55, C[1]); g.addColorStop(1, C[2]); x.fillStyle = g; x.beginPath();
   if (f === 'b') { x.moveTo(0, 0); x.lineTo(w * 0.72, h * 0.04); x.lineTo(w * 0.83, h * 0.24); x.lineTo(w, h * 0.24); x.lineTo(w, h * 0.76); x.lineTo(w * 0.83, h * 0.76); x.lineTo(w * 0.72, h * 0.96); x.lineTo(0, h); }
   else if (f === 'l') { x.ellipse(w * 0.35, h / 2, w * 0.35, h / 2, 0, 0, 6.283); x.rect(w * 0.45, h * 0.2, w * 0.5, h * 0.6); } else x.rect(0, 0, w, h);
+  if (f === 't') { x.fill(); x.fillStyle = '#1a1b18'; x.fillRect(0, 0, w * 0.06, h); x.fillRect(w * 0.93, 0, w * 0.07, h); x.fillRect(w * 0.52, 0, w * 0.13, h); x.restore(); return; }
   x.fill(); if (f === 'l') { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(w * 0.35, h / 2, h * 0.2, 0, 6.283); x.fill(); x.restore(); return; }
   if (f === 'c') { const b = x.createLinearGradient(0, 0, 0, h); b.addColorStop(0, BRASS[1]); b.addColorStop(0.3, BRASS[0]); b.addColorStop(1, BRASS[2]); x.fillStyle = b; x.fillRect(0, 0, w * 0.3, h); }
   // culote, ranura de extracción y boca abierta, tiznada
@@ -19,7 +20,7 @@ function draw(x, ox, oy, w, h, C, f) {
 export class Casings {
   constructor(fx, R) {
     const PX = window.PIXI, c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); this.T = {}; let y = 4; const base = new PX.BaseTexture(c, { mipmap: PX.MIPMAP_MODES.ON, scaleMode: PX.SCALE_MODES.LINEAR });
-    let X = 4, row = 0; for (const k in CAL) { const [L, D, C, f] = CAL[k], w = Math.round(28 + L * 560), h = Math.max(7, Math.round(w * D / L)); if (X + w > 250) { X = 4; y += row + 8; row = 0; } draw(x, X, y, w, h, C, f); this.T[k] = new PX.Texture(base, new PX.Rectangle(X - 1, y - 1, w + 2, h + 2)); row = Math.max(row, h); X += w + 8; } base.update();
+    let X = 4, row = 0; for (const k in CAL) { const [L, D, C, f] = CAL[k], w = Math.min(238, Math.round(28 + L * 560)), h = Math.max(7, Math.round(w * D / L)); if (X + w > 250) { X = 4; y += row + 8; row = 0; } draw(x, X, y, w, h, C, f); this.T[k] = new PX.Texture(base, new PX.Rectangle(X - 1, y - 1, w + 2, h + 2)); row = Math.max(row, h); X += w + 8; } base.update();
     this.fx = fx; this.g = fx.g; this.box = new PX.ParticleContainer(MAX, { position: true, rotation: true, uvs: true, tint: true, vertices: true }, MAX, false); R.low.addChildAt(this.box, 0); this.list = []; this.i = 0;
   }
   // sale del arma: vuela, rebota y se queda. onLand(x, y, final, calibre)

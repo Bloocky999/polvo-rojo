@@ -15,7 +15,8 @@ export const ITEMS = {
   mag_svd: { name: 'Cargador SVD', short: 'SVD', w: 1, h: 1, kind: 'mag', magType: 'svd10', cap: 10, kg: 0.33, desc: 'Cargador de 10 cartuchos 7.62×54R.' },
   mag_rpk45: { name: 'Cargador RPK 45', short: 'RPK 45', w: 1, h: 3, kind: 'mag', magType: 'akm30', cap: 45, kg: 1.1, desc: 'Cargador largo de 45 cartuchos 7.62×39 mm. Encaja en el RPK y en cualquier AK de ese calibre.' },
   pg7v: { name: 'Cohete PG-7V', short: 'PG-7V', w: 1, h: 3, kind: 'mag', magType: 'pg7', cap: 1, kg: 2.2, desc: 'Cohete de carga hueca para el RPG-7. Se arma a los 5 m.' },
-  gl40: { name: 'Granada 40 mm HE', short: '40 mm', w: 1, h: 1, kind: 'mag', magType: '40mm', cap: 1, kg: 0.23, desc: 'Granada de alto explosivo para el lanzagranadas M203. Se arma a los 14 m.' },
+  gl40: { name: 'Granada 40 mm HE', short: '40 mm', w: 1, h: 1, kind: 'mag', magType: '40mm', cap: 1, kg: 0.23, desc: 'Granada de alto explosivo para el lanzagranadas M203. Mata a quien esté a menos de 5 m y su metralla hiere bastante más lejos. Se arma a los 14 m.' },
+  at4t: { name: 'Tubo AT4', short: 'AT4', w: 5, h: 1, kind: 'mag', magType: 'at4', cap: 1, kg: 6.7, desc: 'Lanzacohetes de 84 mm de un solo disparo. HEAT contra blindaje, HEDP que estalla al otro lado de la pared, o CS AST que abre un hueco en el muro.' },
   // ---- explosivos de mano
   frag: { name: 'Granada M67', short: 'M67', w: 1, h: 1, kind: 'grenade', kg: 0.4, desc: 'Granada de fragmentación. Espoleta de 4 s. Radio letal unos 5 m; la metralla hiere hasta 15 m. Lanzar con G.' },
   // ---- médico
@@ -39,6 +40,7 @@ export const ITEMS = {
   w_m1014: { name: 'Benelli M1014', short: 'M1014', w: 4, h: 2, kind: 'weapon', gun: 'm1014', slot: 'primary', kg: 3.8 },
   w_rpk: { name: 'RPK', short: 'RPK', w: 5, h: 2, kind: 'weapon', gun: 'rpk', slot: 'primary', kg: 4.8 },
   w_rpg7: { name: 'RPG-7', short: 'RPG-7', w: 5, h: 2, kind: 'weapon', gun: 'rpg7', slot: 'primary', kg: 6.3 },
+  w_at4: { name: 'AT4', short: 'AT4', w: 5, h: 1, kind: 'weapon', gun: 'at4', slot: 'launcher', kg: 6.7 },
   w_g19: { name: 'Glock 19', short: 'Glock', w: 2, h: 1, kind: 'weapon', gun: 'g19', slot: 'sidearm', kg: 0.8 },
   // ---- equipo
   helmet: { name: 'Casco balístico', short: 'Casco', w: 2, h: 2, kind: 'helmet', slot: 'helmet', kg: 1.4, desc: 'Detiene metralla y pistola; a veces desvía un fusil.' },
@@ -47,14 +49,15 @@ export const ITEMS = {
   pack_med: { name: 'Mochila médica', short: 'Médica', w: 3, h: 3, kind: 'pack', slot: 'pack', grid: [6, 5], kg: 1.6 },
   pack_mg: { name: 'Mochila de munición', short: 'Munición', w: 3, h: 3, kind: 'pack', slot: 'pack', grid: [5, 5], kg: 1.5 },
   pack_ammo: { name: 'Mochila de municionero', short: 'Munic.', w: 3, h: 4, kind: 'pack', slot: 'pack', grid: [7, 6], kg: 1.9 },
+  pack_at: { name: 'Portatubos', short: 'Tubos', w: 3, h: 4, kind: 'pack', slot: 'pack', grid: [5, 5], kg: 1.4 },
 };
 // cajas de cartuchos sueltos: una por tipo de munición (para llenar o vaciar cargadores)
 const BOXN = { '556': 60, '762n': 40, '762s': 60, '545': 60, '762r': 40, '9': 50, '12g': 25 };
 for (const a in AMMO) { const A = AMMO[a], n = BOXN[A.cal]; if (!n) continue; ITEMS['ammo_' + a] = { name: 'Cartuchos ' + A.name, short: A.short, w: 1, h: 1, kind: 'ammo', ammo: a, cal: A.cal, cap: n, kg: A.cal === '12g' ? 0.045 * n : A.cal === '9' ? 0.012 * n : 0.02 * n, desc: A.d }; }
 for (const k in ITEMS) ITEMS[k].id = k;
 // tipo de cargador de cada arma
-export const MAGTYPE = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' };
-export const MAGITEM = { stanag30: 'mag_stanag', m249_200: 'box_m249', m14_20: 'mag_m14', glock15: 'mag_glock', akm30: 'mag_akm', ak74_30: 'mag_ak74', pkm100: 'box_pkm', svd10: 'mag_svd', '40mm': 'gl40', pg7: 'pg7v' };
+export const MAGTYPE = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' };
+export const MAGITEM = { stanag30: 'mag_stanag', m249_200: 'box_m249', m14_20: 'mag_m14', glock15: 'mag_glock', akm30: 'mag_akm', ak74_30: 'mag_ak74', pkm100: 'box_pkm', svd10: 'mag_svd', '40mm': 'gl40', pg7: 'pg7v', at4: 'at4t' };
 
 let UID = 1;
 // en red cada máquina numera sus objetos en su propio tramo: un objeto que cambia de manos conserva su número y no choca
@@ -109,12 +112,12 @@ export class Grid {
   remove(it) { const i = this.items.indexOf(it); if (i >= 0) this.items.splice(i, 1); if (it.parent === this) it.parent = null; }
   weight() { return this.items.reduce((s, it) => s + itemKg(it), 0); }
 }
-export function itemKg(it) { let k = it.def.kg || 0.1; if (it.grid) k += it.grid.weight(); if (it.def.kind === 'mag') k *= 0.35 + 0.65 * (it.count / it.def.cap); return k; }
+export function itemKg(it) { let k = it.def.kg || 0.1; if (it.grid) k += it.grid.weight(); if (it.def.gun === 'at4' && !it.gun.chamber) return 0.1; if (it.def.kind === 'mag') k *= 0.35 + 0.65 * (it.count / it.def.cap); return k; }
 
 // Inventario de un personaje: ranuras de equipo, portaplacas con portacargadores, bolsillos y mochila
 export class Inventory {
   constructor() {
-    this.slots = { primary: null, sidearm: null, helmet: null, armor: null, pack: null };
+    this.slots = { primary: null, sidearm: null, launcher: null, helmet: null, armor: null, pack: null };
     this.rig = new Grid(5, 3, 'Portaplacas'); this.pockets = new Grid(4, 1, 'Bolsillos');
     this.quick = ['bandage', 'tourniquet', 'frag', 'ifak']; // atajos 4-7: tipo de objeto
   }
@@ -127,7 +130,7 @@ export class Inventory {
   // el cargador elegido a mano tiene prioridad; si no, el del mismo tipo de munición con más balas (chaleco antes que mochila)
   bestMag(magType, pref) {
     if (this.nextMag && this.nextMag.parent && this.nextMag.count > 0 && this.nextMag.def.magType === magType && this.grids().includes(this.nextMag.parent)) { const m = this.nextMag; this.nextMag = null; return m; }
-    let best = null, bs = -1; for (const g of this.grids()) for (const it of g.items) if (it.def.magType === magType && it.count > 0) { const sc = it.count + (it.ammo === pref ? 1000 : 0) - (g === this.pack ? 3 : 0); if (sc > bs) { bs = sc; best = it; } } return best; }
+    let best = null, bs = -1e9; for (const g of this.grids()) for (const it of g.items) if (it.def.magType === magType && it.count > 0) { const sc = it.count + (it.ammo === pref ? 1000 : 0) - (g === this.pack ? 3 : 0); if (sc > bs) { bs = sc; best = it; } } return best; }
   // cartuchos sueltos de un calibre (cajas), con preferencia de tipo
   shells(cal, pref) { const am = (it) => it.ammo || it.def.ammo; let best = null; for (const it of this.all()) if (it.def.kind === 'ammo' && it.def.cal === cal && it.count > 0 && (!best || (am(it) === pref) > (am(best) === pref))) best = it; return best; }
   // tipos de munición que llevas para un arma (cargadores de su tipo o cartuchos de su calibre)
@@ -155,10 +158,12 @@ export const ROLES = {
     gear: { primary: 'w_mk14', pack: 'pack_assault', rig: [['mag_m14', 4], ['mag_m14', 2, 'm993']], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['mag_m14', 2], ['ammo_m993', 1], ['ifak', 1], ['bandage', 1], ['painkiller', 1], ['mag_glock', 1]] } },
   ammo: { name: 'Municionero', tag: 'MUN', desc: 'Lleva munición para todo el equipo: cargadores de fusil, cintas, cartuchos y 40 mm. Se la pasa a quien va corto (K al lado de un compañero).', stats: { fuego: 3, movilidad: 2, alcance: 3, apoyo: 5 },
     gear: { primary: 'w_m4', pack: 'pack_ammo', rig: [['mag_stanag', 4], ['frag', 1]], pockets: [['bandage', 1], ['tourniquet', 1], ['mag_glock', 1]], packItems: [['mag_stanag', 6], ['box_m249', 1], ['mag_m14', 3], ['ammo_buck', 2], ['ammo_slug', 1], ['gl40', 4], ['mag_glock', 2], ['ifak', 1]] } },
+  at: { name: 'Antitanque', tag: 'ANT', desc: 'M4 y tres tubos AT4: HEAT contra blindaje, HEDP que estalla al otro lado de la pared y CS para abrir muros. Va muy cargado. Se saca con 3; J cambia de tubo; cuidado con el rebufo.', stats: { fuego: 5, movilidad: 1, alcance: 4, apoyo: 3 },
+    gear: { primary: 'w_m4', launcher: 'w_at4', pack: 'pack_at', rig: [['mag_stanag', 5]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['at4t', 1, 'at4hedp'], ['at4t', 1, 'at4cs'], ['mag_stanag', 2], ['ifak', 1], ['bandage', 1]] } },
   assault: { name: 'Asalto', tag: 'ASL', desc: 'Benelli M1014 para entrar en habitaciones: perdigones 00 a corta distancia y slugs para puertas y chapa. Se recarga cartucho a cartucho (R).', stats: { fuego: 5, movilidad: 4, alcance: 1, apoyo: 2 },
     gear: { primary: 'w_m1014', pack: 'pack_assault', rig: [['ammo_buck', 2], ['ammo_slug', 1], ['frag', 2]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['ammo_buck', 2], ['ammo_slug', 1], ['ifak', 1], ['bandage', 2], ['mag_glock', 2], ['ammo_jhp9', 1], ['frag', 1]] } },
 };
-export const ROLE_ORDER = ['rifle', 'mg', 'gren', 'medic', 'dmr', 'assault', 'ammo'];
+export const ROLE_ORDER = ['rifle', 'mg', 'gren', 'medic', 'dmr', 'assault', 'at', 'ammo'];
 // --- reparto de munición (municionero)
 // De quien se simula en otra máquina no hay inventario aquí: netAmmo es lo que esa máquina cuenta de él dos veces por
 // segundo ({ w: arma principal, gl: lleva lanzagranadas, n: cargadores de recambio }).
@@ -195,7 +200,7 @@ function setLoadAmmo(inv, ammo) { const P = inv.slots.primary, w = P?.gun?.w, A 
   P.gun.ammo = ammo; }
 function buildLoadout0(role) {
   const R = ROLES[role].gear, inv = new Inventory();
-  inv.slots.primary = mkItem(R.primary); inv.slots.sidearm = mkItem('w_g19'); inv.slots.helmet = mkItem('helmet'); inv.slots.armor = mkItem('armor'); inv.slots.pack = mkItem(R.pack);
+  inv.slots.primary = mkItem(R.primary); inv.slots.sidearm = mkItem('w_g19'); if (R.launcher) inv.slots.launcher = mkItem(R.launcher); inv.slots.helmet = mkItem('helmet'); inv.slots.armor = mkItem('armor'); inv.slots.pack = mkItem(R.pack);
   // [objeto, cantidad, munición opcional]
   const mk = (id, am) => mkItem(id, am ? { ammo: am } : {});
   for (const [id, n, am] of R.rig) for (let k = 0; k < n; k++) inv.rig.add(mk(id, am)) || inv.pack.add(mk(id, am));

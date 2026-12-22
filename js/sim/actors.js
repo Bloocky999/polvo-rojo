@@ -260,11 +260,22 @@ export class Actor {
     const S = this.inv.slots, list = [];
     if (S.primary) { list.push(S.primary.gun); }
     if (S.sidearm) list.push(S.sidearm.gun);
+    if (S.launcher) list.push(S.launcher.gun);
     if (S.primary && S.primary.def.gun === 'm4gl') { S.primary.gl = S.primary.gl || makeGun('m203', 1); S.primary.gun.gl = S.primary.gl; }
     if (!S.primary || !S.primary.gun.gl) this.glMode = false;
     const cur = this.guns && this.guns[this.gi]; this.guns = list.length ? list : [makeGun('g19', 1)];
     this.gi = Math.max(0, this.guns.indexOf(cur));
     this.health.helmet = S.helmet ? 1 : 0; if (!S.armor) this.health.plate = 0; else if (!this.health.plate && !this._plateGone) this.health.plate = 100;
+  }
+  // tubos AT4: índice del arma, cuántos quedan, y cambiar el que va listo por otro de los que lleva
+  get tube() { return this.guns.findIndex((q) => q.id === 'at4'); }
+  get tubes() { const i = this.tube; return i < 0 ? 0 : this.guns[i].chamber + this.guns[i].mags.length; }
+  swapTube(type) {
+    const G = this.guns[this.tube]; if (!G || !this.inv || G.reload >= 0 || G.ammo === type && G.chamber) return !!G && G.ammo === type && !!G.chamber; const it = this.inv.all().find((q) => q.def.magType === 'at4' && q.ammo === type); if (!it) return false; const p = it.parent, x = it.x, y = it.y, r = it.rot; p.remove(it); if (G.chamber) { const o = mkItem('at4t', { ammo: G.ammo }); p.place(o, x, y, r) || this.inv.add(o); } G.ammo = type; G.chamber = 1; G.mag = 0; G.cd = 1.1; this.g.audio?.foley('switch', this.x, this.y, 0.9); this.syncMags(); return true;
+  }
+  // el tubo gastado se tira; si queda otro, se prepara; si no, vuelve al fusil
+  tubeSpent() {
+    const g = this.g; g.later(0.7, () => { const i = this.tube; if (i < 0 || !this.alive || this.guns[i].chamber) return; this.syncMags(); if (this.guns[i].mags.length) { if (this.gi === i) this.startReload(); return; } const gi = this.gi === i; if (this.inv && this.inv.slots.launcher) { this.inv.slots.launcher = null; const P = this.guns[0]; if (gi) this.act = null; this.gunsFromInv(); this.syncMags(); if (gi) { this.gi = Math.max(0, this.guns.indexOf(P)); this.gun.cd = 0.6; g.audio?.foley('switch', this.x, this.y, 0.8); } } else if (gi) this.switchGun(0); if (this.isPlayer) g.hud?.toast('No quedan tubos AT4'); });
   }
   syncMags() { if (!this.inv) return; for (const gun of this.guns.concat(this.guns.filter((q) => q.gl).map((q) => q.gl))) { if (gun.w.tube) { const n = this.inv.shellCount('12g'); gun.mags = n ? [n] : []; } else if (gun.w.magType) gun.mags = this.inv.mags(gun.w.magType); } }
   get grenadeCount() { return this.inv ? this.inv.count((it) => it.def.kind === 'grenade') : this.grenades || 0; }
@@ -284,7 +295,7 @@ export class Actor {
     const gun = this.gun, w = gun.w; gun.cd -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 0.05 - gun.bloom * dt * 3); gun.recoil = Math.max(0, gun.recoil - dt * 9);
     if (gun.reload >= 0) {
       gun.reload += dt / gun.reloadDur; const t = gun.reload, A = this.g.audio, fam = gun.id === 'g19' ? 'g19' : gun.id === 'm4' ? 'm4' : (gun.id === 'pkm' || gun.w.mounted) ? 'pkm' : 'ak';
-      if (gun._stage === 0 && t > 0.12) { gun._stage = 1; A?.foley(fam + '_out', this.x, this.y, 1); if ((gun.empty || this.isPlayer === false) && !gun.w.mounted) this.g.fx.magDrop(this.x + Math.cos(this.aim) * 0.3, this.y + Math.sin(this.aim) * 0.3, this.aim); }
+      if (gun._stage === 0 && t > 0.12) { gun._stage = 1; A?.foley(fam + '_out', this.x, this.y, 1); if (gun.id !== 'at4' && (gun.empty || this.isPlayer === false) && !gun.w.mounted) this.g.fx.magDrop(this.x + Math.cos(this.aim) * 0.3, this.y + Math.sin(this.aim) * 0.3, this.aim); }
       if (gun._stage === 1 && t > 0.6) { gun._stage = 2; A?.foley(fam + '_in', this.x, this.y, 1); }
       if (gun._stage === 2 && gun.empty && t > 0.86) { gun._stage = 3; A?.foley(fam + '_bolt', this.x, this.y, 1); }
       if (gun.tubeLoad) { if (t >= 1) { gun.reload = -1; const box = this.inv && this.inv.shells('12g', gun.prefAmmo || gun.ammo);
@@ -338,8 +349,8 @@ export class Actor {
     // error de altura del tirador: crece con la distancia, así que a lo lejos parte de las balas pegan en la cobertura baja
     if (!w.launcher) aimZ += RNGG.gauss() * (0.05 + Math.min(aimDist, 150) * 0.0042) * (this.mount ? 0.45 : this.ads ? 0.8 : 1);
     if (w.rocket) { // RPG-7: cohete casi recto, con chorro trasero
-      const a0 = this.aim + RNGG.gauss() * spread * 0.6; g.explosives.rocket(this, a0, aimDist, this.muzzleZ + 0.1, aimZ);
-      gun.recoil = 1; this.lastShot = g.time; return true;
+      const a0 = this.aim + RNGG.gauss() * spread * 0.6; g.explosives.rocket(this, a0, aimDist, this.muzzleZ + 0.1, aimZ, gun.ammo);
+      gun.recoil = 1; this.lastShot = g.time; if (gun.id === 'at4') this.tubeSpent(); return true;
     }
     if (w.launcher) { // M203: la granada sale hacia el punto apuntado con arco
       const a0 = this.aim + RNGG.gauss() * spread * 0.6; g.explosives.launch(this, a0, aimDist * (1 + RNGG.gauss() * 0.04), this.muzzleZ);

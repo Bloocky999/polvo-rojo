@@ -171,6 +171,11 @@ export class FX {
   launch(kind, ox, oy, ang) {
     if (kind === 'gl') { this.dustStep(ox + Math.cos(ang) * 0.8, oy + Math.sin(ang) * 0.8, 0x9a9488); return; }
     const bx = ox - Math.cos(ang) * 1.2, by = oy - Math.sin(ang) * 1.2;
+    if (kind === 'at4' || kind === 'at4cs') { // AT4: llamarada y nube enorme por detrás; el CS suelta una niebla de agua salada, sin fuego
+      const cs = kind === 'at4cs', n = cs ? 22 : 40; for (let k = 0; k < n; k++) { const a = ang + Math.PI + rnd(-0.42, 0.42), sp = rnd(4, cs ? 9 : 22); this.spawn(k % 4 ? 'low' : 'high', this.T.puff[k % 3], { x: bx, y: by, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 0.03, s0: 0.5, s1: rnd(1.8, cs ? 2.6 : 4), a0: cs ? 0.42 : 0.7, a1: 0, life: rnd(1.4, cs ? 2.2 : 4), tint: cs ? 0xe4eaee : k % 5 ? 0xb8ac94 : 0x7a7468, wind: 0.8, rise: 0.4 }); }
+      for (let k = 0; k < 6; k++) this.spawn('low', this.T.puff[k % 3], { x: ox + Math.cos(ang) * 0.9, y: oy + Math.sin(ang) * 0.9, z: 1.3, vx: Math.cos(ang) * rnd(1, 5) + rnd(-1, 1), vy: Math.sin(ang) * rnd(1, 5) + rnd(-1, 1), drag: 0.08, s0: 0.3, s1: rnd(1, 1.8), a0: 0.45, a1: 0, life: rnd(0.8, 1.6), tint: 0xcfc6b2, wind: 0.8 });
+      if (!cs) { const p = this.spawn('fx', this.T.flash[1], { x: bx - Math.cos(ang) * 1.3, y: by - Math.sin(ang) * 1.3, s0: 3.2, s1: 4, a0: 1, a1: 0, life: 0.09, rot: ang + Math.PI }); p.sy = 0.8; this._apply(p); this.light(bx, by, 1.2, 14, [1, 0.68, 0.36], 6, 0.14, 8); } this.light(ox, oy, 1.4, 9, [1, 0.8, 0.5], 3, 0.09, 6); this.shake(0.35 * clamp(1 - Math.hypot(ox - this.g.player.a.x, oy - this.g.player.a.y) / 25, 0, 1)); return;
+    }
     // chorro trasero: polvo y humo detrás del tirador
     for (let k = 0; k < 14; k++) { const a = ang + Math.PI + rnd(-0.5, 0.5), sp = rnd(3, 11); this.spawn('low', this.T.puff[k % 3], { x: bx, y: by, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 0.04, s0: 0.4, s1: rnd(1.6, 2.8), a0: 0.6, a1: 0, life: rnd(1.4, 2.6), tint: 0xb8ac94, wind: 0.6 }); }
     this.light(ox, oy, 1.3, 10, [1, 0.7, 0.4], 3, 0.12, 6);

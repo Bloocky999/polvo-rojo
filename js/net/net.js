@@ -248,6 +248,7 @@ export class NetGame {
         g.doors.setState(d, m.open, m.sw, m.kick, H ? actor(m.by) : null); if (m.locked !== undefined) { d.locked = m.locked; g.doors.touch(d); } this.relay(m, L); return; }
       case 'kick': { if (!H) return; const d = g.doors.get(m.i), by = d && this.reach(m.by, from, d.cx, d.cy, REACH + d.w); if (!by || d.open) return; g.doors.toggle(d, by, !!m.k); return; }
       case 'lock': { if (H) return; const d = g.doors.get(m.i); if (!d) { g.doors.log.set(m.i, [0, 1, m.hp, 1]); return; } d.lockHP = m.hp; g.doors.touch(d); if (m.by === g.player.a.id) g.hud?.toast('La puerta aguanta'); else A.foley('kick', d.cx, d.cy, 1); return; }
+      case 'hueco': if (!H && Array.isArray(m.b)) g.breach(+m.b[0], +m.b[1], Math.min(1.5, +m.b[2]), true); return;
       case 'glass': if (!H) g.breakGlassCell(m.ci, true); return;
       case 'prop': if (!H) g.breakProp(m.k); return;
       case 'box': if (!H) g.loot.receive(m); return;
@@ -308,17 +309,17 @@ export class NetGame {
   sendTreat(target, med, part, by) { const m = { t: 'treat', id: target.id, med, part, by: by ? by.id : 0 }; if (this.isHost) this.link(target.owner)?.send(m); else this.toHost(m); }
   // ---------------------------------------------------------------- explosivos
   // invitado: su propia granada se ve al momento; el anfitrión crea la de verdad y le devuelve el número
-  localProjectile(o) { o.vis = true; o.cid = ++this.cseq; this.xmap.set('c' + o.cid, o); this.toHost({ t: 'xreq', cid: o.cid, k: o.kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: o.fuse, o: o.owner.id }); }
+  localProjectile(o) { o.vis = true; o.cid = ++this.cseq; this.xmap.set('c' + o.cid, o); this.toHost({ t: 'xreq', cid: o.cid, k: o.kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: o.fuse, am: o.am, o: o.owner.id }); }
   hostProjectile(m, from) {
     const g = this.g, owner = this.byId.get(m.o); if (!owner || owner.owner !== from) return;
-    const o = g.explosives.add({ kind: m.k, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, fuse: m.fuse, owner, flown: 0 }, { cid: m.cid, by: from });
+    const o = g.explosives.add({ kind: m.k, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, fuse: m.fuse, owner, flown: 0, am: m.am }, { cid: m.cid, by: from });
     g.explosives.launchFx(o, true);
   }
-  announceProjectile(o, extra) { o.nid = ++this.xseq; this.T.broadcast(Object.assign({ t: 'xadd', nid: o.nid, k: o.kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: o.fuse, o: o.owner ? o.owner.id : 0 }, extra || {})); }
+  announceProjectile(o, extra) { o.nid = ++this.xseq; this.T.broadcast(Object.assign({ t: 'xadd', nid: o.nid, k: o.kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: o.fuse, am: o.am, o: o.owner ? o.owner.id : 0 }, extra || {})); }
   clientProjectile(m) {
     const g = this.g;
     if (m.by === this.me && m.cid && this.xmap.has('c' + m.cid)) { const o = this.xmap.get('c' + m.cid); this.xmap.delete('c' + m.cid); o.nid = m.nid; this.xmap.set(m.nid, o); return; }
-    const o = g.explosives.add({ kind: m.k, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, fuse: m.fuse, owner: this.byId.get(m.o) || null, flown: 0, vis: true, nid: m.nid }, null, true);
+    const o = g.explosives.add({ kind: m.k, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, fuse: m.fuse, owner: this.byId.get(m.o) || null, flown: 0, vis: true, nid: m.nid, am: m.am }, null, true);
     this.xmap.set(m.nid, o); g.explosives.launchFx(o, false);
   }
   // ---------------------------------------------------------------- equipo (invitados)

@@ -57,6 +57,7 @@ export class ActorView {
       else if (S.gun !== undefined) { const G = car.guns[S.gun], t = Q.aim(G); [x, y] = Q.at(G.o.x, G.o.y); x += Q.ox - Math.cos(t) * G.seatD; y += Q.oy - Math.sin(t) * G.seatD; } else { [x, y] = Q.at(S.x, S.y); if (S.open) { x += Q.ox; y += Q.oy; } } }
     a._dx = x; a._dy = y; // dónde queda dibujado: los rótulos de la interfaz van con él
     let hold = null; if (a.alive && !a.trans) { if (a.mount && Q) { const M = a.mount, t = Q.aim(M) - M.aim, c = Math.cos(t), s = Math.sin(t), [gx, gy] = Q.at(M.o.x, M.o.y); hold = M.hands().map(([X, Y]) => [gx + Q.ox + c * (X - M.x) - s * (Y - M.y), gy + Q.oy + s * (X - M.x) + c * (Y - M.y)]); } else if (a.mount) hold = a.mount.hands(); else if (a.veh && a.seat === 0) hold = wheelHands(car, Q || car); }
+    { const i = a.tube, own = i >= 0; if (own || a.kit.tubes) this.rig.tubes(Math.max(0, (own ? a.tubes : a.remote ? 3 : 0) - (own && a.gi === i && a.guns[i].chamber ? 1 : 0))); }
     this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? 24 : 12) : a.alive ? 10 + y * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over);
     const sd = this.g.sunShadow || [0.5, -0.2]; const sh = this.rig.shadow; const h = a.alive ? a.height : 0.25;
@@ -141,6 +142,7 @@ export class Views {
     this.g = game; this.actors = []; this.doors = []; this.emps = []; this.proj = new Map(); this.piles = new Map();
     this.T = {
       frag: tex((x) => { const gr = x.createRadialGradient(13, 13, 2, 16, 16, 15); gr.addColorStop(0, '#7d8560'); gr.addColorStop(1, '#2e3322'); x.fillStyle = gr; x.beginPath(); x.arc(16, 16, 13, 0, 6.3); x.fill(); x.fillStyle = '#9a9a8c'; x.fillRect(22, 10, 8, 4); }, 32, 32),
+      at4: tex((x) => { x.fillStyle = '#2c2e26'; x.fillRect(4, 10, 22, 4); x.fillStyle = '#5a5f42'; x.beginPath(); x.moveTo(24, 6); x.lineTo(38, 6); x.lineTo(47, 12); x.lineTo(38, 18); x.lineTo(24, 18); x.fill(); x.fillStyle = '#c9a03c'; x.fillRect(28, 6, 3, 12); x.fillStyle = '#1c1c1a'; x.fillRect(0, 5, 5, 2); x.fillRect(0, 17, 5, 2); x.fillRect(0, 11, 5, 2); }, 48, 24),
       rpg: tex((x) => { x.fillStyle = '#4a5236'; x.fillRect(0, 9, 26, 6); x.fillStyle = '#3a3f2a'; x.beginPath(); x.moveTo(26, 4); x.lineTo(40, 9); x.lineTo(46, 12); x.lineTo(40, 15); x.lineTo(26, 20); x.fill(); x.fillStyle = '#2a2a2a'; x.fillRect(0, 6, 4, 12); }, 48, 24),
       gl: tex((x) => { x.fillStyle = '#c9a24a'; x.fillRect(0, 6, 20, 12); x.fillStyle = '#4a4e3a'; x.beginPath(); x.ellipse(22, 12, 10, 6, 0, 0, 6.3); x.fill(); }, 34, 24),
     };
@@ -180,7 +182,7 @@ export class Views {
     for (const o of g.explosives.list) {
       let v = this.proj.get(o);
       if (!v) { v = { sp: new PX.Sprite(this.T[o.kind] || this.T.frag), sh: new PX.Sprite(soft) }; v.sp.anchor.set(0.5); v.sh.anchor.set(0.5); v.sh.tint = 0x000000; v.sh.scale.set(0.12 / soft.width); R.fxPart.addChild(v.sp); R.lowShadow.addChild(v.sh); this.proj.set(o, v); }
-      const flat = o.kind === 'gl' || o.kind === 'rpg';
+      const flat = o.kind === 'gl' || o.kind === 'rpg'; if (o.am && o.am !== 'pg7v' && v.sp.texture !== this.T.at4) v.sp.texture = this.T.at4;
       v.sp.position.set(o.x, o.y); v.sp.rotation = flat ? Math.atan2(o.vy, o.vx) : o.t * 9; v.sp.scale.set((PROJ_K[o.kind] || PROJ_K.frag) * (1 + o.z * 0.08));
       v.sh.position.set(o.x + sd[0] * o.z, o.y + sd[1] * o.z); v.sh.alpha = 0.35 / (1 + o.z * 0.3);
     }

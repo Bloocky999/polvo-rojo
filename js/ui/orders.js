@@ -5,9 +5,12 @@ import { clearRoute } from '../sim/ai.js';
 import { carOK, carFor } from '../sim/game.js';
 import { metros } from './tacmap.js';
 export const ORDER_NAME = { follow: 'Seguirte', regroup: 'Reagruparse', hold: 'Mantener', move: 'Ir hasta un punto', defend: 'Defender', suppress: 'Suprimir', clear: 'Limpiar', mount: 'A bordo', drive: 'Conducir', convoy: 'Seguirte en vehículo', route: 'Recorrer la ruta' };
+// tubos que le quedan: en un invitado, lo que se sepa de él por su rol
+const tubos = (a) => (a.remote ? (a.role === 'at' ? 1 : 0) : a.tubes);
 // qué se puede mandar en (x, y). car: vehículo señalado · sq: quienes la reciben
 export function ordersAt(g, x, y, car, sq) {
   const P = g.player.a, V = g.vehicles, up = sq.filter((m) => m.a.veh), v = car && carOK(g, car) ? car : carFor(g, sq, P.x, P.y), drv = v && !(v.driver && v.driver.alive && v.driver.human), W = g.world, here = [], team = [], ops = g.warView && g.warView.o, T = g.tac && g.tac.rt, nm = v && v.def.name.replace(/ · .*/, '');
+  const caza = car && !car.dead && !carOK(g, car) && car.seats.some((o) => o && o.alive && o.team === 1); if (car && !car.dead && sq.some((m) => tubos(m.a) > 0) && (caza || !car.seats.some((o) => o && o.alive))) here.push({ t: 'at', n: caza ? 'Destruid ese vehículo' : 'Destruid este vehículo con AT4', s: 'AT4', i: 'destruir', v: car.id });
   if (car && carOK(g, car) && sq.some((m) => m.a.veh !== car)) here.push({ t: 'mount', n: 'Subid a este vehículo', i: 'mp', v: car.id });
   if (g.terr && v && drv) here.push({ t: 'drive', n: 'Conducid hasta aquí', s: nm, i: 'convoy', v: v.id });
   here.push({ t: 'move', n: up.length && drv && g.terr ? 'Moveos hasta aquí' : 'Id a pie hasta aquí', i: 'ruta', out: up.length > 0 }); here.push({ t: 'defend', n: 'Defended esta posición', i: 'defensa' });

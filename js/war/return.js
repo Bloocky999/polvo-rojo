@@ -5,11 +5,11 @@ import { TARGET } from '../world/territory.js';
 export function worldSave(g, old) {
   const hp = new Map(g.propHp); for (const [id, r] of g.refs) if (r.hp0 !== undefined && !g.brokenIds.has(id)) hp.set(id, r.hp); const tg = Object.assign({}, old && old.tg);
   for (const i of g.war.insts) { const T = TARGET[i.kind]; if (!T) continue; const L = (g.front.felled || []).filter((p) => p.type === T && p.x > i.r[0] && p.x < i.r[2] && p.y > i.r[1] && p.y < i.r[3]).map((p) => p.id); if (L.length) tg[i.id] = [...new Set((tg[i.id] || []).concat(L))]; }
-  return { d: [...g.doors.log], g: [...g.brokenGlass], p: [...g.brokenIds], h: [...hp].map(([k, v]) => [k, Math.round(v)]), tg };
+  return { d: [...g.doors.log], g: [...g.brokenGlass], p: [...g.brokenIds], h: [...hp].map(([k, v]) => [k, Math.round(v)]), b: g.breaches.slice(), tg };
 }
 // antes de cargar ningún trozo: al instalarse, cada uno repone lo suyo
 export function worldLoad(g, d) {
-  if (!d) return; for (const [k, v] of d.d) g.doors.log.set(k, v); for (const k of d.p) if (!g.brokenIds.has(k)) { g.brokenIds.add(k); g.brokenProps.push(k); } for (const [k, v] of d.h) g.propHp.set(k, v);
+  if (!d) return; for (const b of d.b || []) g.breaches.push(b); for (const [k, v] of d.d) g.doors.log.set(k, v); for (const k of d.p) if (!g.brokenIds.has(k)) { g.brokenIds.add(k); g.brokenProps.push(k); } for (const [k, v] of d.h) g.propHp.set(k, v);
   const W = g.world; for (const c of d.g) { if (g.brokenGlass.has(c)) continue; g.brokenGlass.add(c); const k = (Math.floor(c / W.gw) >> 9) * W.C + ((c % W.gw) >> 9), L = g.stream.glass.get(k); L ? L.push(c) : g.stream.glass.set(k, [c]); }
 }
 // una instalación reparada vuelve a tener lo suyo en pie

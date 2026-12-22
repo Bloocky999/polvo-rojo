@@ -9,6 +9,19 @@ const G = 9.81;
 // fragmento de metralla: muy rápido y con mucho arrastre (pierde ~55 % de velocidad en 15 m)
 export const FRAG_W = { id: 'frag', name: 'Metralla', v0: 1250, E0: 300, k: 0.053, dmg: 32, frag: 1, steel: true, loud: 0 };
 
+// Lo que hace cada cohete. v: m/s · g: cuánto cae · arm: metros hasta armarse · jet: mm de acero que perfora · big y R: fuerza y
+// radio de la onda · n: metralla · back: rebufo peligroso · delay: atraviesa la pared y estalla detrás · hole: abre un hueco de ese radio
+export const ROCK = {
+  pg7v: { v: 115, g: 0.3, arm: 5, jet: 260, big: 1.3, R: 5.2, n: 150, motor: 1 },
+  at4heat: { v: 285, g: 1, arm: 12, jet: 420, big: 1.05, R: 4.4, n: 90, back: 1, at4: 1 },
+  at4hedp: { v: 285, g: 1, arm: 12, jet: 150, big: 1.35, R: 5.6, n: 190, back: 1, delay: 1, at4: 1 },
+  at4cs: { v: 215, g: 1, arm: 12, jet: 8, big: 1.2, R: 4.8, n: 80, hole: 0.8, at4: 1 },
+};
+export const rock = (am) => ROCK[am] || ROCK.pg7v;
+const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : 1);
+
+// 40 mm: fragmentos prefabricados, más y con más pegada que los de una carga hueca
+export const FRAG40 = Object.assign({}, FRAG_W, { E0: 420, dmg: 46, k: 0.047 });
 export class Explosives {
   constructor(g) {
     this.g = g; this.list = []; // cada proyectil es solo datos; render/views.js lo dibuja
@@ -36,6 +49,10 @@ export class Explosives {
       g.audio?.play('gl_launch', ox, oy, { gain: owner && owner.isPlayer ? 1.1 : 1.6, wet: 0.4 });
       g.fx.launch('gl', ox, oy, ang);
       if (auth) g.noise(ox, oy, 45, 'shot', owner);
+    } else if (o.kind === 'rpg' && rock(o.am).at4) {
+      const R = rock(o.am); g.audio?.play('expl_close', ox, oy, { gain: owner && owner.isPlayer ? 1.1 : 1.7, wet: 0.7, rate: R.back ? 1.7 : 2.1 }); g.audio?.play('gl_launch', ox, oy, { gain: 2.2, wet: 0.5, rate: 0.7 }); g.audio?.play('gund_dshk', ox, oy, { gain: 2.2, wet: 0.3, rate: 1.25 });
+      g.fx.launch(R.back ? 'at4' : 'at4cs', ox, oy, ang); g.later(0.8, () => g.fx.casing(ox, oy, ang, 'at4', (x, y, fin) => fin && g.audio?.foley('weapondrop', x, y, 1)));
+      if (auth) { g.noise(ox, oy, 230, 'shot', owner); if (R.back) this.backblast(owner, ox, oy, ang); }
     } else if (o.kind === 'rpg') {
       g.audio?.play('gl_launch', ox, oy, { gain: 2.6, wet: 0.6, rate: 0.55 }); g.audio?.play('expl_far', ox, oy, { gain: 0.9, wet: 0.5, rate: 1.4 });
       g.fx.launch('rpg', ox, oy, ang);
@@ -44,10 +61,17 @@ export class Explosives {
         if (owner && owner.team === 1 && g.squad.some((m) => m.callout)) { const sq = g.squad.filter((m) => m.a.alive && dist(m.a.x, m.a.y, ox, oy) < 140 && g.world.los(m.a.x, m.a.y, 1.5, ox, oy, 1.4)); if (sq[0]) sq[0].callout('¡RPG!', 'rpg_in'); } }
     }
   }
-  // RPG-7: cohete de 115 m/s casi recto (el motor compensa buena parte de la caída), chorro trasero
-  rocket(owner, ang, distT, z0, aimZ = 1.0) {
-    const v = 115, d = clamp(distT, 6, 600), t = d / v, gEff = G * 0.3, vz = (aimZ - z0 + 0.5 * gEff * t * t) / t;
-    const o = this.add({ kind: 'rpg', x: owner.x + Math.cos(ang) * 0.8, y: owner.y + Math.sin(ang) * 0.8, z: z0, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vz, owner, flown: 0 });
+  // zona de rebufo: quién está en el cono de detrás (hasta r metros), y a cuánto queda una pared
+  behind(a, ang, r = 8) { const W = this.g.world, L = []; for (const o of this.g.actors) { if (o === a || !o.alive || (o.veh && o.veh === a.veh)) continue; const d = dist(o.x, o.y, a.x, a.y); if (d > r || Math.abs(((Math.atan2(o.y - a.y, o.x - a.x) - ang - Math.PI + 15.708) % 6.2832) - 3.1416) > 0.6) continue; if (d < 1 || W.los(a.x, a.y, 1.2, o.x, o.y, 1.1)) L.push([o, d]); } return L; }
+  wallBehind(a, ang, r = 4) { const W = this.g.world, c = Math.cos(ang), s = Math.sin(ang); for (let d = 0.5; d < r; d += 0.12) { const i = W.idx(a.x - c * d, a.y - s * d); if (i < 0 || W.solidAt(i, 1.2)) return d; } return 99; }
+  // fuego por detrás del tubo: quema y derriba a quien esté ahí, y si hay una pared cerca, vuelve contra el que dispara
+  backblast(a, ox, oy, ang) {
+    if (!a) return; const g = this.g; for (const [o, d] of this.behind(a, ang, 9)) { const k = clamp(1 - d / 9, 0, 1) * 0.9; o.supp = 1; if (k > 0.08) o.blast(k, a.x, a.y, a); } const w = this.wallBehind(a, ang), room = g.world.indoor(a.x, a.y) ? 0.14 : 0, k = room + clamp(1 - w / 4, 0, 1) * 0.42; if (k > 0.05) { a.supp = 1; a.blast(k, a.x - Math.cos(ang) * Math.min(w, 2), a.y - Math.sin(ang) * Math.min(w, 2), a); if (a.isPlayer) g.hud?.toast('El rebufo ha rebotado contra ti: deja 4 m libres detrás'); }
+  }
+  // cohete casi recto. am: qué lleva (ROCK)
+  rocket(owner, ang, distT, z0, aimZ = 1.0, am = 'pg7v') {
+    const K = rock(am), v = K.v, d = clamp(distT, 6, 600), t = d / v, gEff = G * K.g, vz = (aimZ - z0 + 0.5 * gEff * t * t) / t;
+    const o = this.add({ kind: 'rpg', x: owner.x + Math.cos(ang) * 0.8, y: owner.y + Math.sin(ang) * 0.8, z: z0, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vz, owner, flown: 0, am });
     this.launchFx(o, true);
   }
   add(o, extra, fromNet) {
@@ -80,7 +104,7 @@ export class Explosives {
   }
   stepGL(o, dt) {
     const W = this.g.world, x0 = o.x, y0 = o.y, z0 = o.z;
-    o.vz -= G * (o.kind === 'rpg' ? 0.3 : 1) * dt; if (o.kind === 'rpg') { this.g.fx.rocketSmoke(o); if (o.flown > 900) { this.remove(o); this.explode(o.x, o.y, o.z, o.owner, 'rpg'); return; } }
+    const K = o.kind === 'rpg' ? rock(o.am) : null; o.vz -= G * (K ? K.g : 1) * dt; if (K) { if (K.motor || o.flown < 40) this.g.fx.rocketSmoke(o); if (o.flown > 900) { this.remove(o); this.explode(o.x, o.y, o.z, o.owner, 'rpg', undefined, o.am); return; } }
     const x1 = x0 + o.vx * dt, y1 = y0 + o.vy * dt, z1 = z0 + o.vz * dt; o.flown += Math.hypot(x1 - x0, y1 - y0);
     // impacto contra muros/objetos a su altura, contra personajes o contra el suelo
     let hit = null;
@@ -91,12 +115,15 @@ export class Explosives {
     if (!hit) { o.x = x1; o.y = y1; o.z = z1; this.g.fx.smokeTrail(o.x, o.y); return; }
     const hx = x0 + (x1 - x0) * hit.t, hy = y0 + (y1 - y0) * hit.t, hz = Math.max(0.05, z0 + (z1 - z0) * hit.t);
     this.remove(o); if (hit.out || o.vis) return; // el visual de un invitado espera la explosión del anfitrión
-    if (o.flown < (o.kind === 'rpg' ? 5 : 14)) { // sin armar: golpe y queda en el suelo
+    if (o.flown < (K ? K.arm : 14)) { // sin armar: golpe y queda en el suelo
       this.g.audio?.impact('metal', hx, hy, hz, false); if (hit.actor) hit.actor.takeHit('thorax', 25, 600, o.vx / 76, o.vy / 76, o.owner);
       if (this.g.net?.isHost) this.g.net.T.broadcast({ t: 'dud', nid: o.nid, x: +hx.toFixed(2), y: +hy.toFixed(2) }); return;
     }
-    if (hit.veh) this.g.vehicles.jet(hit.veh, o.vx, o.vy, o.vz, o.kind === 'rpg' ? 260 : 45, o.owner);
-    const vv = Math.hypot(o.vx, o.vy) || 1; this.explode(hx - (o.vx / vv) * 0.15, hy - (o.vy / vv) * 0.15, hz, o.owner, o.kind, o.nid);
+    if (hit.veh) this.g.vehicles.jet(hit.veh, o.vx, o.vy, o.vz, K ? K.jet : 65, o.owner);
+    const vv = Math.hypot(o.vx, o.vy) || 1, ux = o.vx / vv, uy = o.vy / vv;
+    if (K && (K.delay || K.hole) && !hit.veh && !hit.actor && hz > 0.1) { // pared: al otro lado, si no es más gruesa de lo que puede
+      let e = 0.05; const W1 = this.g.world, max = K.hole ? 0.9 : 0.65; for (; e < max; e += 0.06) { const i = W1.idx(hx + ux * e, hy + uy * e); if (i < 0) break; if (e > 0.1 && !W1.solidAt(i, hz)) break; } if (K.hole) this.g.breach(hx + ux * Math.min(e, 0.6) / 2, hy + uy * Math.min(e, 0.6) / 2, K.hole); if (e < max) { const i = W1.idx(hx + ux * (e + 0.7), hy + uy * (e + 0.7)), q = i >= 0 && !W1.solidAt(i, hz) ? e + 0.7 : e + 0.1; this.explode(hx + ux * q, hy + uy * q, Math.max(0.5, hz), o.owner, o.kind, o.nid, o.am); return; } }
+    this.explode(hx - (o.vx / vv) * 0.15, hy - (o.vy / vv) * 0.15, hz, o.owner, o.kind, o.nid, o.am);
   }
   // aviso de granada: la IA corre y el jugador ve el indicador
   warn() {
@@ -109,17 +136,17 @@ export class Explosives {
   }
   // ------------------------------------------------ explosión
   // explosión que llega del anfitrión: se quita el proyectil visual y se reproducen los efectos
-  remoteBoom(m, o) { if (o) this.remove(o); this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true); }
-  explode(x, y, z, owner, kind, nid) {
-    const g = this.g, W = g.world, big = kind === 'gl' ? 0.85 : kind === 'rpg' ? 1.3 : 1;
-    if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, o: owner ? owner.id : 0 });
-    this.blastFx(x, y, z, owner, kind, false);
+  remoteBoom(m, o) { if (o) this.remove(o); this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am); }
+  explode(x, y, z, owner, kind, nid, am) {
+    const g = this.g, W = g.world, big = power(kind, am), RR = kind === 'rpg' ? rock(am).R : kind === 'gl' ? 5.8 : 4.2;
+    if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, am, o: owner ? owner.id : 0 });
+    this.blastFx(x, y, z, owner, kind, false, am);
     g.noise(x, y, 320, 'shot', owner);
     // onda expansiva (con línea de visión)
     for (const a of g.actors) {
       if (!a.alive) continue; const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6); if (d > 6) continue;
       if (!W.los(x, y, Math.max(0.3, z + 0.2), a.x, a.y, a.torsoZ)) { if (d < 2.2) a.supp = 1; continue; }
-      const k = clamp(1 - d / (kind === 'rpg' ? 5.2 : 4.2), 0, 1) ** 2 * big; a.supp = 1;
+      const k = clamp(1 - d / RR, 0, 1) ** 2 * big; a.supp = 1;
       if (k > 0) a.blast(k, x, y, owner);
       if (a.isPlayer) { g.fx.shake(0.4 * (1 - d / 6)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / 6)); }
     }
@@ -129,11 +156,11 @@ export class Explosives {
     for (const d of g.doors.list) if (!d.open && d.kind === 'door' && dist(d.cx, d.cy, x, y) < 3) g.doors.toggle(d, null, true);
   }
   // sonido, metralla, luz, fuego, humo, cascotes y quemado; en un invitado (vis), sacudida y destello del jugador local
-  blastFx(x, y, z, owner, kind, vis) {
-    const g = this.g, W = g.world, big = kind === 'gl' ? 0.85 : kind === 'rpg' ? 1.3 : 1;
+  blastFx(x, y, z, owner, kind, vis, am) {
+    const g = this.g, W = g.world, big = power(kind, am);
     g.audio?.explosion(x, y, z, big);
-    const n = kind === 'gl' ? 120 : kind === 'rpg' ? 150 : 160;
-    for (let k = 0; k < n; k++) { const ang = rnd(0, Math.PI * 2), slope = rnd(-0.18, 0.5) + (z > 0.6 ? rnd(-0.4, 0) : 0); g.ballistics.fire(owner, FRAG_W, x, y, Math.max(0.15, z), ang, slope, k); }
+    const n = kind === 'gl' ? 240 : kind === 'rpg' ? rock(am).n : 160;
+    for (let k = 0; k < n; k++) { const ang = rnd(0, Math.PI * 2), slope = rnd(-0.18, 0.5) + (z > 0.6 ? rnd(-0.4, 0) : 0); g.ballistics.fire(owner, kind === 'gl' ? FRAG40 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k); }
     const P = g.player?.a;
     if (P) { const dp = dist(P.x, P.y, x, y); g.fx.shake(clamp(0.5 - dp / 60, 0, 0.5));
       if (vis && P.alive && dp < 6 && W.los(x, y, Math.max(0.3, z + 0.2), P.x, P.y, P.torsoZ)) { P.supp = 1; g.fx.shake(0.4 * (1 - dp / 6)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - dp / 6)); } }

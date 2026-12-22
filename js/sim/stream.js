@@ -51,6 +51,7 @@ export class Stream {
     for (const r of p.refs) { const q = g.refs.get(r.id); if (!q) g.refs.set(r.id, Object.assign(r, { n: 1 })); else q.n++; if (g.brokenIds.has(r.id)) g.clearProp(g.refs.get(r.id)); }
     for (const q of p.props) { const r = g.refs.get(q.id); if (r) r.view = q; q.broken = g.brokenIds.has(q.id); }
     for (const d of p.doors) g.doors.attach(d); const C = W.C, X = p.key % C, Y = (p.key / C) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const c of this.glass.get((Y + dy) * C + X + dx) || []) g.shatter(c);
+    for (const b of g.breaches) if (b[0] > X * CH_M - 2 && b[0] < (X + 1) * CH_M + 2 && b[1] > Y * CH_M - 2 && b[1] < (Y + 1) * CH_M + 2) g.openBreach(b);
     W.buildNavEdge(p.key); for (const e of p.emplacements) if (!g.emp(e.id)) { const M = new Emplacement(g, e); M.key = p.key; g.emplacements.push(M); g.events.emit('emplacement', M); }
     this.data.set(p.key, { lights: p.lights, doors: p.doors.map((d) => d.id), refs: p.refs.map((r) => r.id), spawns: p.spawns }); this.lights(); g.events.emit('chunk', p, W); if (this.kept) this.kept.push({ key: p.key, emitters: p.emitters, props: p.props }); // hasta que haya sonido
     if (this.open) this.populate(p.key); this.n.in++; this.n.ms.push(performance.now() - t0); this.n.peak = Math.max(this.n.peak, W.slots.size);

@@ -5,6 +5,7 @@ import { ammoIn } from '../sim/weapons.js';
 import { FieldMap } from './fieldmap.js';
 import { VehHud } from './vehhud.js';
 import { ui, onUi, col as C, icon, esc } from './kit.js';
+import { rock } from '../sim/explosives.js';
 import { ROLES, ITEMS } from '../sim/items.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
@@ -133,10 +134,12 @@ export class HUD {
     const gun = a.gun; const prog = gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel') ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
     // M203 / RPG: arco (o línea) hasta el punto apuntado, zona de efecto y distancia
     if (gun.w.launcher && a.alive && !g.mapOpen) { const [tx, ty] = R.toScreen(inp.wx, inp.wy), dd = Math.hypot(tx - px, ty - py), dm = Math.hypot(inp.wx - a.x, inp.wy - a.y);
-      const armed = dm >= (gun.w.rocket ? 5 : 14), col = armed ? '214,163,65' : '200,87,75';
+      const K = gun.w.rocket ? rock(gun.ammo) : null, armed = dm >= (K ? K.arm : 14), col = armed ? '214,163,65' : '200,87,75';
       x.strokeStyle = `rgba(${col},0.7)`; x.setLineDash([4, 6]); x.lineWidth = 1.4; x.beginPath(); x.moveTo(px, py);
       if (gun.w.rocket) x.lineTo(tx, ty); else x.quadraticCurveTo((px + tx) / 2, (py + ty) / 2 - Math.min(dd * 0.25, 60) - dm * 0.08, tx, ty); x.stroke(); x.setLineDash([]);
-      const rr = (gun.w.rocket ? 5 : 4) * R.view0.ppm; x.strokeStyle = `rgba(${col},0.55)`; x.beginPath(); x.arc(tx, ty, rr, 0, TAU); x.stroke();
+      const rr = (K ? K.R * 0.95 : 5.4) * R.view0.ppm; x.strokeStyle = `rgba(${col},0.55)`; x.beginPath(); x.arc(tx, ty, rr, 0, TAU); x.stroke();
+      // zona de rebufo: roja si hay alguien del equipo o una pared demasiado cerca
+      if (K && K.back) { const X = g.explosives, bad = X.behind(a, a.aim, 8).some(([o]) => o.team === a.team) || X.wallBehind(a, a.aim) < 4, an = Math.atan2(ty - py, tx - px) + Math.PI, r8 = 8 * R.view0.ppm; x.fillStyle = bad ? 'rgba(220,90,64,.28)' : 'rgba(214,163,65,.1)'; x.strokeStyle = bad ? 'rgba(220,90,64,.9)' : 'rgba(214,163,65,.45)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(px, py); x.arc(px, py, r8, an - 0.5, an + 0.5); x.closePath(); x.fill(); x.stroke(); if (bad) { x.font = '600 12px "Saira Condensed", sans-serif'; x.fillStyle = 'rgba(240,150,125,1)'; x.textAlign = 'center'; x.fillText('Rebufo: despeja detrás', px + Math.cos(an) * r8 * 0.6, py + Math.sin(an) * r8 * 0.6); x.textAlign = 'left'; } }
       x.font = '500 11px "Saira Semi Condensed", sans-serif'; x.fillStyle = `rgba(${col},0.95)`; x.textAlign = 'center'; x.fillText(`${Math.round(dm)} m${armed ? '' : ', sin armar'}`, tx, ty - rr - 6); x.textAlign = 'left'; }
     // trayectoria de la granada mientras se mantiene G
     if (pc.gAim) { const [tx, ty] = R.toScreen(pc.gAim.x, pc.gAim.y), dd = Math.hypot(tx - px, ty - py); x.strokeStyle = 'rgba(214,163,65,0.75)'; x.setLineDash([5, 5]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo((px + tx) / 2, (py + ty) / 2 - dd * 0.35, tx, ty); x.stroke(); x.setLineDash([]);

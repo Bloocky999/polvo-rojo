@@ -17,7 +17,7 @@ import { Scenery } from './render/scenery.js';
 import { WorkerGen } from './worker/gen.js';
 import { FX } from './render/fx.js';
 import { Views } from './render/views.js';
-import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H } from './sim/game.js';
+import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H, sight } from './sim/game.js';
 import { AudioEngine } from './audio/engine.js';
 import { OrderMenu } from './ui/orders.js';
 import { HUD } from './ui/hud.js';
@@ -87,7 +87,7 @@ addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') inp.touc
 addEventListener('mousedown', (e) => { game.audio?.resume(); if (inp.locked || (game.mapOpen && game.running)) return; if (e.button === 0) inp.mouseL = true; if (e.button === 2) inp.mouseR = true; if (e.button === 1) { e.preventDefault(); inp.press.add('Mark'); } });
 addEventListener('mouseup', (e) => { if (e.button === 0) inp.mouseL = false; if (e.button === 2) inp.mouseR = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('wheel', (e) => { if (game.running && !inp.locked && !game.mapOpen && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75); }, { passive: true });
+addEventListener('wheel', (e) => { if (game.running && !inp.locked && !game.mapOpen && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), game.terr ? 0.34 : 0.42, 1.75); }, { passive: true });
 
 // ---------------------------------------------------------------- opciones y menús
 const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
@@ -320,7 +320,7 @@ function squadOrders() {
   if (type === 'suppress' && game.mark) { x = game.mark.x; y = game.mark.y; } H.showOrders(); giveOrder(type, x, y);
 }
 const ORDER_KEYS = { KeyZ: 'follow', KeyX: 'hold', KeyY: 'move', KeyN: 'suppress', KeyB: 'regroup', KeyT: 'roe', KeyU: 'clear' };
-const ORDER_VOICE = { clear: 'move', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
+const ORDER_VOICE = { clear: 'move', at: 'suppress', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
 // una orden al equipo, venga de una tecla, del menú o del mapa. o: { v: vehículo, who: a quiénes, map: desde el mapa }. Devuelve si ha salido
 function giveOrder(type, wx, wy, o = {}) {
   const sq = game.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))), P = game.player.a, H = game.hud; if (!sq.length || !P.alive) return false;
@@ -358,12 +358,12 @@ function frame(now) {
   let ox, oy;
   if (pa.ads || pa.mount) {
     // apuntando: el cursor en el borde de la pantalla lleva la cámara a su alcance máximo en ese eje (suave cerca del centro)
-    const reach = pa.mount ? Math.max(18, big * 0.7) : scoped ? Math.max(30, big * 1.1) : Math.max(13, big * 0.8);
+    const wide = game.terr ? 1.3 : 1, reach = pa.mount ? (pa.veh ? Math.max(36, big * 1.15) : Math.max(18, big * 0.7) * wide) : scoped ? Math.max(30, big * 1.1) * wide : Math.max(13, big * 0.8) * wide, top = game.terr ? Math.max(18, sight(game, pa) - big * 0.45) : 1e9; // la pantalla no se va más allá de lo que se ve
     const nx = clamp((inp.sx - innerWidth / 2) / (innerWidth / 2), -1, 1), ny = clamp((inp.sy - innerHeight / 2) / (innerHeight / 2), -1, 1), cv = (n) => Math.sign(n) * Math.pow(Math.abs(n), 1.35);
-    ox = cv(nx) * reach * (vv.vw / big); oy = cv(ny) * reach * (vv.vh / big) * 1.7;
+    ox = cv(nx) * Math.min(reach, top) * (vv.vw / big); oy = cv(ny) * Math.min(reach, top) * (vv.vh / big) * 1.7;
   } else { ox = (inp.wx - pa.x) * 0.26; oy = (inp.wy - pa.y) * 0.26; const ol = Math.hypot(ox, oy); if (ol > 9) { ox *= 9 / ol; oy *= 9 / ol; } }
   // en un vehículo la cámara va por delante según la velocidad y se aleja un poco
-  const veh = pa.veh, vz = veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + 0.16) : 1; if (veh && !pa.mount && !pa.ads) { const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22); ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34); oy = clamp(oy * 0.7 + clamp(veh.vy * 0.62, -ly, ly), -vv.vh * 0.32, vv.vh * 0.32); } // sin que el vehículo se salga de la pantalla, por cerca que esté la vista
+  const veh = pa.veh, vz = (veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + (pa.mount ? 0.5 : 0.16)) : 1) * (game.terr ? 0.84 : 1); if (veh && !pa.mount && !pa.ads) { const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22); ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34); oy = clamp(oy * 0.7 + clamp(veh.vy * 0.62, -ly, ly), -vv.vh * 0.32, vv.vh * 0.32); } // sin que el vehículo se salga de la pantalla, por cerca que esté la vista
   const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k; cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k; cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) * vz - cam.zoom) * Math.min(1, rt * 5);
   { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   if (cam.shake > ui.shake * 1.2) cam.shake = ui.shake * 1.2; cam.shake *= Math.exp(-rt * 9); const kick = cam.kick || 0, kk = kick * ui.shake; cam.kx = -Math.cos(pa.aim) * kk * 0.2; cam.ky = -Math.sin(pa.aim) * kk * 0.2; cam.kick = kick * Math.exp(-rt * 18);
@@ -390,7 +390,7 @@ function frame(now) {
   if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0];
   // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra
   if (game.terr && !game.night) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); R.compShader.uniforms.uExpo = game.env.expo * game.adE; }
-  R.frame({ time: game.time, lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: 66 }, post });
+  R.frame({ time: game.time, lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
   R.adaptive(dtMs);
   game.audio.update(rt, { listener: { x: pa.x, y: pa.y }, indoor: W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
   if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); }

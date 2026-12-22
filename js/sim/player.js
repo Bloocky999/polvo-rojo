@@ -122,8 +122,10 @@ export class PlayerCtl {
     this.warnGun(gun, inp);
     if (inp.pressed('Digit1') && !a.veh) a.switchGun(0); if (inp.pressed('Digit2') && !a.veh) { const k = a.guns.findIndex((q) => q.id === 'g19'); if (k >= 0) a.switchGun(k); }
     // lanzagranadas bajo el cañón: 3 lo alterna; V recorre los modos del fusil y después el M203
-    if (inp.pressed('Digit3') && !a.veh) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
+    if (inp.pressed('Digit3') && !a.veh && a.tube >= 0) { const i = a.tube; if (a.gi === i) a.switchGun(0); else { a.switchGun(i); const G = a.guns[i]; g.hud?.toast(`${AMMO[G.ammo].name}. J cambia de tubo${G.ammo === 'at4cs' ? '' : '; deja 4 m libres detrás'}`); } }
+    else if (inp.pressed('Digit3') && !a.veh) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
     // J: tipo de munición para la próxima recarga (en la escopeta, para los próximos cartuchos que metas)
+    if (inp.pressed('KeyJ') && a.inv && !a.mount && a.gun.id === 'at4') { const G = a.gun, L = [...new Set([G.chamber ? G.ammo : null, ...a.inv.ammoTypes(G.w)].filter(Boolean))].sort(), nx = L[(L.indexOf(G.ammo) + 1) % L.length]; if (L.length < 2) g.hud?.toast('No llevas otro tipo de tubo'); else if (a.swapTube(nx)) g.hud?.toast(`${AMMO[nx].name}: ${{ at4heat: 'contra blindaje', at4hedp: 'estalla al otro lado de la pared', at4cs: 'abre el muro y no tiene rebufo' }[nx]}`); }
     if (inp.pressed('KeyJ') && a.inv && !a.mount && !a.gun.w.launcher) { const G = a.gun, L = a.inv.ammoTypes(G.w); const cur = G.prefAmmo || G.ammo;
       if (L.length < 2) g.hud?.toast(L.length ? 'Solo llevas ' + (AMMO[L[0]]?.name || L[0]) : 'No llevas munición de recambio para esta arma');
       else { const nx = L[(L.indexOf(cur) + 1) % L.length]; G.prefAmmo = nx; g.audio?.foley('switch', a.x, a.y, 0.4); g.hud?.toast((G.w.tube ? 'Próximos cartuchos: ' : 'Próxima recarga: ') + (AMMO[nx]?.name || nx)); } }

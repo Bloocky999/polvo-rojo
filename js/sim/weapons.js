@@ -16,6 +16,8 @@ export const WEAPONS = {
   rpk: { name: 'RPK', cal: '7.62×39 mm', rpm: 600, modes: ['AUTO'], mag: 45, mags: 4, v0: 745, E0: 2150, k: 0.0015, dmg: 48, hip: 0.045, ads: 0.0105, kick: 0.015, bloom: 0.0045, tac: 3.2, empty: 3.8, loud: 205, sup: true, steel: true, adsT: 0.35, move: 0.88, snd: 'akm' },
   // lanzacohetes RPG-7 con PG-7V: el cohete sale a 115 m/s y se arma a los 5 m
   rpg7: { name: 'RPG-7', cal: 'PG-7V 85 mm', rpm: 20, modes: ['SEMI'], mag: 1, mags: 3, v0: 115, E0: 0, k: 0, dmg: 0, hip: 0.035, ads: 0.012, kick: 0.07, bloom: 0, tac: 5.5, empty: 5.5, loud: 120, sup: false, steel: false, adsT: 0.45, move: 0.85, launcher: 1, rocket: 1, draw: 'rpg' },
+  // AT4: tubo de 84 mm de un solo disparo; se tira al usarlo. Lo que hace al llegar depende del modelo (ROCK, en explosives.js)
+  at4: { name: 'AT4', cal: '84 mm', rpm: 30, modes: ['SEMI'], mag: 1, mags: 1, v0: 285, E0: 0, k: 0, dmg: 0, hip: 0.03, ads: 0.0042, kick: 0.06, bloom: 0, tac: 3.6, empty: 3.6, loud: 220, sup: false, steel: false, adsT: 0.5, move: 0.8, launcher: 1, rocket: 1, draw: 'at4' },
   // armas montadas en emplazamiento (trípode): sin balanceo del tirador, retroceso absorbido por el montaje
   pkm_t: { name: 'PKM · trípode', cal: '7.62×54R', rpm: 680, modes: ['AUTO'], mag: 200, mags: 3, v0: 825, E0: 3500, k: 0.0010, dmg: 58, hip: 0.0075, ads: 0.0045, kick: 0.006, bloom: 0.0018, tac: 7.5, empty: 8.0, loud: 230, sup: true, steel: true, adsT: 0.3, move: 0, tracer: 4, snd: 'pkm', mounted: 1, traverse: 2.6 },
   dshk: { name: 'DShKM 12,7', cal: '12.7×108 mm', rpm: 580, modes: ['AUTO'], mag: 50, mags: 4, v0: 850, E0: 18000, k: 0.0006, dmg: 160, hip: 0.0085, ads: 0.005, kick: 0.012, bloom: 0.0026, tac: 9.0, empty: 9.5, loud: 270, sup: true, steel: true, adsT: 0.35, move: 0, tracer: 3, snd: 'dshk', mounted: 1, traverse: 1.5 },
@@ -23,9 +25,9 @@ export const WEAPONS = {
 };
 // calor por disparo (fracción del límite del cañón): con fuego continuo un fusil se satura hacia los 130-160
 // disparos, una ametralladora de cinta hacia los 250-350; el ánima se enfría más deprisa cuanto más caliente está
-const HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, dshk: 1 / 220, m2: 1 / 240 };
+const HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, at4: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, dshk: 1 / 220, m2: 1 / 240 };
 export function coolGun(gun, dt) { if (gun.heat > 0) gun.heat = Math.max(0, gun.heat - dt * (0.006 + 0.03 * gun.heat)); if (gun.hot && gun.heat < 0.8) gun.hot = false; }
-const MT = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7',  m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' };
+const MT = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' };
 for (const k in WEAPONS) { WEAPONS[k].id = k; WEAPONS[k].magType = MT[k] || null; WEAPONS[k].heat = HEAT[k] ?? 1 / 150; WEAPONS[k].barrel = k === 'm249' || k === 'pkm' || k === 'pkm_t'; }
 
 // Estado de un arma concreta: cargadores con su número real de balas y bala en recámara
@@ -40,7 +42,7 @@ export const ammoIn = (gun) => gun.mag + gun.chamber;
 // calibre de cada tipo de cargador y variantes de cartucho. Modificadores sobre el arma:
 // E energía, dmg daño en carne, pen desgaste al atravesar material (menos = penetra más), plate energía
 // efectiva contra placas y cascos, tracer todas trazadoras, pellets/E/dmg para escopeta (bala única)
-export const CAL = { stanag30: '556', m249_200: '556', m14_20: '762n', akm30: '762s', ak74_30: '545', pkm100: '762r', svd10: '762r', glock15: '9', '12g': '12g', '40mm': '40', pg7: 'pg7' };
+export const CAL = { stanag30: '556', m249_200: '556', m14_20: '762n', akm30: '762s', ak74_30: '545', pkm100: '762r', svd10: '762r', glock15: '9', '12g': '12g', '40mm': '40', pg7: 'pg7', at4: '84' };
 export const AMMO = {
   m855: { cal: '556', name: 'M855 FMJ', short: 'FMJ', d: 'Bala estándar con núcleo de acero parcial.' },
   m995: { cal: '556', name: 'M995 AP', short: 'AP', pen: 0.5, plate: 2.3, dmg: 0.9, d: 'Perforante de wolframio: atraviesa muros finos, chapa y placas de nivel III.' },
@@ -62,9 +64,12 @@ export const AMMO = {
   slug: { cal: '12g', name: '12/70 Slug', short: 'SLUG', pellets: 1, E: 7.2, dmg: 4.8, k: 0.55, pen: 0.8, plate: 0.8, d: 'Bala única de 28 g: alcance y penetración en puertas y chapa.' },
   he40: { cal: '40', name: 'M433 HEDP', short: 'HEDP', d: 'Doble propósito: fragmentación y carga hueca ligera.' },
   pg7v: { cal: 'pg7', name: 'PG-7V', short: 'PG-7V', d: 'Cohete de carga hueca.' },
+  at4heat: { cal: '84', name: 'AT4 HEAT', short: 'HEAT', d: 'Carga hueca: perfora 420 mm de blindaje. Contra vehículos y blindados; contra gente, poca metralla. Necesita espacio libre detrás.' },
+  at4hedp: { cal: '84', name: 'AT4 HEDP 502', short: 'HEDP', d: 'Doble propósito con retardo: atraviesa la pared y estalla dentro. Contra gente a cubierto y vehículos ligeros (150 mm). Necesita espacio libre detrás.' },
+  at4cs: { cal: '84', name: 'AT4 CS AST', short: 'CS AST', d: 'Antiestructura: abre en el muro un hueco por el que se pasa. Sin rebufo, así que se puede disparar desde dentro de una casa. Casi nada contra blindaje.' },
 };
 for (const k in AMMO) AMMO[k].id = k;
-export const AMMO_DEF = { '556': 'm855', '762n': 'm80', '762s': 'ps', '545': 'n7n6', '762r': 'lps', '9': 'fmj9', '12g': 'buck', '40': 'he40', pg7: 'pg7v' };
+export const AMMO_DEF = { '556': 'm855', '762n': 'm80', '762s': 'ps', '545': 'n7n6', '762r': 'lps', '9': 'fmj9', '12g': 'buck', '40': 'he40', pg7: 'pg7v', '84': 'at4heat' };
 export const ammoOf = (w) => AMMO_DEF[CAL[w.magType]] || null;
 // arma con los modificadores de un tipo de munición (se cachea)
 const AW = new Map();

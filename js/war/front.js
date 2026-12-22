@@ -2,6 +2,7 @@
 // convierte en personajes al acercarse un jugador y vuelve a apuntar su estado exacto al alejarse. No tiene IA propia: los
 // personajes usan la de siempre (sim/ai.js); aquí solo se les dice a qué unidad pertenecen, a dónde va y en qué plaza suben.
 // Solo existe en el anfitrión. Los invitados reciben lo que su bando sabe (view()).
+import { sight } from '../sim/game.js';
 import { AI, Squad, alone } from '../sim/ai.js';
 import { Actor } from '../sim/actors.js';
 import { War, INST, UNIT, CARGO } from './war.js';
@@ -74,15 +75,15 @@ export class Front {
   }
   // ¿aparecería delante de alguien? Entonces entra desde más atrás de su camino, donde no se le vea; si no hay dónde, espera a que no miren
   unseen(u) {
-    if (this.first) return true; const W = this.g.world, H = this.g.humans.filter((h) => h.alive && !h.gone), ve = (x, y) => H.some((h) => { const d = dist(h.x, h.y, x, y); return d < 100 && (d < 25 || W.los(h.x, h.y, 1.7, x, y, 1.6)); }); if (!ve(u.x, u.y)) return true;
+    if (this.first) return true; const g = this.g, W = g.world, H = g.humans.filter((h) => h.alive && !h.gone), ve = (x, y) => H.some((h) => { const d = dist(h.x, h.y, x, y); return d < sight(g, h) + 3 && (d < 25 || W.los(h.x, h.y, 1.7, x, y, 1.6)); }); if (!ve(u.x, u.y)) return true;
     if (u.st === 'move') for (let d = 12; d <= 140; d += 8) { const p = this.w.behind(u, d); if (!p || !this.loaded(p[0], p[1])) break; if (!ve(p[0], p[1])) { u.x = p[0]; u.y = p[1]; if (p[2] !== undefined) u.h = p[2]; return true; } }
-    u.hid = u.hid ?? this.w.t; if (this.w.t - u.hid > 45 && this.closest(u.x, u.y) > 60) { u.hid = undefined; return true; } return false;
+    u.hid = u.hid ?? this.w.t; if (this.w.t - u.hid > 45 && this.closest(u.x, u.y) > 100) { u.hid = undefined; return true; } return false;
   }
   // ¿está cargado lo que va a pisar en los próximos metros? Si no, sigue siendo una ficha
   ahead(u) { if (u.st !== 'move' || !u.route) return true; let d = 0, x = u.x, y = u.y; for (let k = u.ri || 0; k < u.route.length && d < 30; k++) { const p = u.route[k]; d += dist(p[0], p[1], x, y); [x, y] = p; if (!this.loaded(x, y)) return false; } return true; }
   // lo que ven los jugadores y sus compañeros: contactos al momento
   watch() {
-    const g = this.g, w = this.w, seen = new Map(), eyes = [...g.humans, ...g.squad.map((m) => m.a), ...(g.troops || []).map((t) => t.a)].filter((a) => a.alive && !a.gone && !a.asleep && !a.downed); for (const h of g.hostiles) { const a = h.a, u = h.wu; if (!u || a.asleep || !a.alive) continue; const by = eyes.find((e) => { const d = dist(e.x, e.y, a.x, a.y); return d < (e.human ? 72 : 60) && (e.ai ? e.ai.tgt === a && e.ai.visible : g.world.los(e.x, e.y, 1.6, a.x, a.y, a.height - 0.15)); }); if (!by) continue; const s = seen.get(u.id) || { n: 0, x: 0, y: 0, by }; s.n++; s.x += a.x; s.y += a.y; seen.set(u.id, s); }
+    const g = this.g, w = this.w, seen = new Map(), eyes = [...g.humans, ...g.squad.map((m) => m.a), ...(g.troops || []).map((t) => t.a)].filter((a) => a.alive && !a.gone && !a.asleep && !a.downed); for (const h of g.hostiles) { const a = h.a, u = h.wu; if (!u || a.asleep || !a.alive) continue; const by = eyes.find((e) => { const d = dist(e.x, e.y, a.x, a.y); return d < (e.human ? sight(g, e) : 60) && (e.ai ? e.ai.tgt === a && e.ai.visible : g.world.los(e.x, e.y, 1.6, a.x, a.y, a.height - 0.15)); }); if (!by) continue; const s = seen.get(u.id) || { n: 0, x: 0, y: 0, by }; s.n++; s.x += a.x; s.y += a.y; seen.set(u.id, s); }
     for (const [id, s] of seen) { const u = w.unit(id), src = s.by.human || g.squad.some((m) => m.a === s.by); const e = { k: u.type === 'gar' ? 'g' + id : 'u' + id, x: s.x / s.n, y: s.y / s.n, err: 0, t: w.t, st: 'vis', src: src ? 'Halcón' : s.by.ai.wu.name, n: s.n, ty: u.type, mot: u.vehs.length ? 1 : 0 }; if (src) w.know(0, e); else w.spot(s.by.ai.wu, e); }
     for (const i of w.insts) if (i.side === 1 || w.intel[0].has('i' + i.id)) for (const h of g.humans) { if (!h.alive || h.gone) continue; const d = Math.hypot(Math.max(i.r[0] - h.x, 0, h.x - i.r[2]), Math.max(i.r[1] - h.y, 0, h.y - i.r[3])); if (d < 55) { const G = w.unit(i.gar), o = w.intel[0].get('i' + i.id); w.know(0, { k: 'i' + i.id, x: i.x, y: i.y, err: 0, t: w.t, st: 'vis', src: 'Halcón', n: o && o.st === 'vis' ? Math.min(o.n, G && !G.dead ? w.able(G).length : 0) || (G && !G.dead ? w.able(G).length : 0) : G && !G.dead ? Math.round(w.able(G).length * 1.2) : 0 }); break; } }
   }

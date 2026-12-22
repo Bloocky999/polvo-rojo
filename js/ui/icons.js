@@ -329,8 +329,20 @@ function gunRPG(x) {
   part(x, { r: [1040, 18, 18, 84, 0], c: '#3e4630', edge: 0 }); part(x, { r: [1260, 54, 24, 12, 4], c: '#8a8a80', metal: 0.4 });
   x.fillStyle = 'rgba(230,220,180,0.6)'; x.font = '14px monospace'; x.fillText('ПГ-7В', 1080, 66);
 }
-const GUN_BOX = { m1014: [-2, -30, 1020, 156], rpk: [-2, -4, 1040, 322], rpg7: [-2, -4, 1288, 174], m4: [-2, -60, 862, 188], m4gl: [-2, -60, 862, 188], akm: [-2, -4, 900, 258], ak74: [-2, -4, 930, 258], m249: [-2, -30, 1022, 182], pkm: [-2, -22, 1116, 184], mk14: [-2, -68, 1042, 194], svd: [-2, -70, 1232, 134], g19: [-2, -2, 194, 136] };
-const GUN_FN = { m1014: gunM1014, rpk: (x) => gunAKx(x, 'rpk'), rpg7: gunRPG, m4: (x) => gunM4(x, false), m4gl: (x) => gunM4(x, true), akm: (x) => gunAKx(x, 'akm'), ak74: (x) => gunAKx(x, 'ak74'), m249: gunM249, pkm: gunPKM, mk14: gunMk14, svd: gunSVD, g19: gunG19 };
+// AT4 (84 mm): tubo de fibra verde oliva, protectores en las bocas, abrazadera, miras plegadas y correa. La banda dice qué lleva
+const TUBEBAND = { at4heat: ['#d9a93a', 'HEAT'], at4hedp: ['#c4502e', 'HEDP'], at4cs: ['#6fa3c8', 'CS AST'] }; let TUBE = 'at4heat';
+function gunAT4(x) {
+  const [bc, bt] = TUBEBAND[TUBE] || TUBEBAND.at4heat;
+  x.strokeStyle = '#2b2d22'; x.lineWidth = 7; x.beginPath(); x.moveTo(170, 96); x.quadraticCurveTo(420, 172, 690, 96); x.stroke();
+  part(x, { p: [[0, 16], [54, 24], [54, 96], [0, 104]], c: '#1a1b18', hl: 0.14 }); part(x, { r: [48, 26, 890, 68, 6], c: '#59603f', hl: 0.34, sh: 0.45 });
+  for (let X = 90; X < 900; X += 14) line(x, [[X, 30], [X + 20, 90]], 'rgba(255,255,255,0.035)', 2); // trama de la fibra
+  part(x, { r: [928, 14, 62, 92, 9], c: '#1b1c19', hl: 0.16 }); part(x, { r: [40, 20, 22, 80, 4], c: '#24251f' });
+  part(x, { r: [214, 25, 34, 70, 0], c: bc, edge: 0 }); part(x, { r: [798, 25, 34, 70, 0], c: bc, edge: 0 }); x.fillStyle = 'rgba(236,232,210,0.82)'; x.font = 'bold 30px "Saira Condensed", sans-serif'; x.fillText(bt, 268, 71); x.font = '17px "Saira Condensed", sans-serif'; x.fillText('AT4  84 MM', 400, 68);
+  part(x, { r: [556, 18, 128, 84, 7], c: '#3a3d2c', hl: 0.2 }); part(x, { r: [592, 4, 58, 18, 3], c: '#1d1e1b', metal: 0.2 }); part(x, { r: [742, 6, 36, 20, 3], c: '#1d1e1b', metal: 0.2 }); part(x, { r: [330, 8, 40, 18, 3], c: '#23241f', metal: 0.2 });
+  part(x, { p: [[560, 100], [600, 100], [592, 140], [566, 140]], c: '#20211c', hl: 0.12 }); part(x, { r: [636, 100, 40, 14, 5], c: '#7e2f22' });
+}
+const GUN_BOX = { at4: [-6, -4, 1000, 156], m1014: [-2, -30, 1020, 156], rpk: [-2, -4, 1040, 322], rpg7: [-2, -4, 1288, 174], m4: [-2, -60, 862, 188], m4gl: [-2, -60, 862, 188], akm: [-2, -4, 900, 258], ak74: [-2, -4, 930, 258], m249: [-2, -30, 1022, 182], pkm: [-2, -22, 1116, 184], mk14: [-2, -68, 1042, 194], svd: [-2, -70, 1232, 134], g19: [-2, -2, 194, 136] };
+const GUN_FN = { at4: gunAT4, m1014: gunM1014, rpk: (x) => gunAKx(x, 'rpk'), rpg7: gunRPG, m4: (x) => gunM4(x, false), m4gl: (x) => gunM4(x, true), akm: (x) => gunAKx(x, 'akm'), ak74: (x) => gunAKx(x, 'ak74'), m249: gunM249, pkm: gunPKM, mk14: gunMk14, svd: gunSVD, g19: gunG19 };
 export function drawGunIcon(x, id, W, H, pad = 0.05) {
   const fn = GUN_FN[id] || GUN_FN.m4; x.save(); fit(x, GUN_BOX[id] || GUN_BOX.m4, W, H, pad); LIFT = 0.3; softShadow(x, (k) => fn(k)); LIFT = 0.1; x.restore();
 }
@@ -439,6 +451,7 @@ const ITEMF = {
 export function drawItem(x, it, W, H) {
   const d = it.def; x.clearRect(0, 0, W, H); x.save();
   if (it.rot) { x.translate(W, 0); x.rotate(Math.PI / 2); [W, H] = [H, W]; }
+  if (d.gun === 'at4' || d.id === 'at4t') { TUBE = (it.gun && it.gun.ammo) || it.ammo || 'at4heat'; if (it.gun && !it.gun.chamber) x.globalAlpha = 0.45; drawGunIcon(x, 'at4', W, H); TUBE = 'at4heat'; x.restore(); return; }
   if (d.kind === 'weapon') { drawGunIcon(x, d.gun, W, H); x.restore(); return; }
   if (d.kind === 'ammo') { fit(x, [-4, -14, 124, 114], W, H, 0.07); LIFT = 0.12; softShadow(x, (k) => ammoBox(k, d)); x.restore(); return; }
   const spec = MAG[d.id] || ITEMF[d.id] || (d.kind === 'pack' ? ITEMF.pack : null) || ITEMF[d.med];

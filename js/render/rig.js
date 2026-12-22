@@ -19,12 +19,17 @@ export const GUNS = {
   rpk: { len: 104, grip: [22, 3.5], sup: [60, -0.5], mag: [40, 6], col: 0x232426, furn: 0x6b4426, curved: 1 },
   m1014: { len: 100, grip: [22, 3.5], sup: [58, -0.5], mag: [40, 3], col: 0x1c1d1f, furn: 0x222325 },
   rpg: { len: 120, grip: [40, 3.5], sup: [56, -0.5], mag: [44, 3], col: 0x3a3e2a, furn: 0x6b4426 },
+  at4: { len: 104, grip: [46, 3.5], sup: [60, -0.5], mag: [52, 3], col: 0x59603f, furn: 0x3a3d2c },
   g19: { len: 19, grip: [30, 1.5], sup: [31, -1.5], pistol: 1, col: 0x1b1c1e },
 };
 function drawGun(g, id, keep) {
   const G = GUNS[id]; if (!keep) g.clear();
   if (G.pistol) { g.beginFill(0x111214).drawRoundedRect(22, -1.7, 19, 3.4, 1).endFill(); g.beginFill(0x2b2d30).drawRect(23, -1.0, 16, 2.0).endFill(); g.beginFill(0x8a8a86, 0.5).drawRect(39.5, -0.5, 1.2, 1).endFill(); return; }
   const L = G.len, fu = G.furn, bc = G.col;
+  if (id === 'at4') { // tubo al hombro: la mitad queda detrás de la cabeza
+    g.beginFill(0x1a1b18).drawPolygon([-34, -4.6, -28, -3.9, -28, 3.9, -34, 4.6]).endFill(); g.beginFill(0x4a5034).drawRoundedRect(-29, -3.8, 96, 7.6, 1).endFill(); g.beginFill(0x6a7250).drawRect(-28, -2.4, 94, 1.8).endFill(); g.beginFill(0x3a402a).drawRect(-28, 1.8, 94, 1.6).endFill();
+    g.beginFill(0x1b1c19).drawRoundedRect(65, -4.8, 7, 9.6, 1.4).endFill(); g.beginFill(0xd9a93a).drawRect(-10, -3.8, 3, 7.6).endFill(); g.beginFill(0xd9a93a).drawRect(56, -3.8, 3, 7.6).endFill();
+    g.beginFill(0x2c2f22).drawRoundedRect(34, -4.3, 15, 8.6, 1).endFill(); g.beginFill(0x17181a).drawRect(38, -5.6, 6, 1.8).endFill(); g.beginFill(0x17181a).drawRect(50, -5.2, 4, 1.6).endFill(); return; }
   if (id === 'rpg') { // RPG-7: tubo, protectores de madera, empuñaduras y cohete PG-7V asomando por delante
     g.beginFill(0x2e3224).drawRoundedRect(0, -2.4, 92, 4.8, 1.2).endFill(); g.beginFill(0x3a3f2c).drawRect(2, -1.2, 88, 1.4).endFill();
     g.beginFill(G.furn).drawRoundedRect(30, -3.2, 26, 6.4, 1.4).endFill(); g.beginFill(0x1a1a1a).drawRect(40, 2.4, 4, 4).endFill(); g.beginFill(0x1a1a1a).drawRect(24, 2.4, 4, 3.5).endFill();
@@ -104,6 +109,8 @@ function drawTorso(g, k, gunId) {
   if (k.medpack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-27, -16, 20, 32, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-26, -14.5, 17, 29, 4).endFill(); g.beginFill(0xd8d4c8, 0.9).drawRect(-22, -14.5, 3, 29).endFill(); g.lineStyle(1.3, shade(k.pack, 0.6)).moveTo(-14, -12).lineTo(-14, 12).lineStyle(0); }
   if (k.ammopack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-26, -15, 18, 30, 4).endFill(); g.beginFill(k.pack).drawRoundedRect(-25, -13.5, 15, 27, 3).endFill(); for (const y of [-9, 0, 9]) g.beginFill(shade(k.pack, 0.7)).drawRect(-24, y - 3, 13, 5).endFill(); }
   if (k.pack && !k.medpack && !k.ammopack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-24, -14, 16, 28, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-23, -12.5, 13, 25, 4).endFill(); g.lineStyle(1.3, shade(k.pack, 0.6)).moveTo(-20, -11).lineTo(-20, 11).moveTo(-14, -11).lineTo(-14, 11).lineStyle(0); }
+  if (k.tubesN ?? k.tubes) { // tubos AT4 cruzados sobre la mochila, tantos como le queden
+    const N = Math.min(3, k.tubesN ?? k.tubes); for (let i = 0; i < N; i++) { const X = -13 - i * 6.4, y = 34 - i * 2; g.beginFill(0x3b4129).drawRoundedRect(X - 3.6, -y, 7.2, y * 2, 1.4).endFill(); g.beginFill(0x666e4a).drawRect(X - 1.8, -y + 1, 2.1, y * 2 - 2).endFill(); g.beginFill(0x191a17).drawRoundedRect(X - 4.4, -y - 1, 8.8, 6, 1.4).endFill(); g.beginFill(0x191a17).drawRoundedRect(X - 4.4, y - 5, 8.8, 6, 1.4).endFill(); g.beginFill([0xd9a93a, 0xc4502e, 0x6fa3c8][i]).drawRect(X - 3.6, -y + 13, 7.2, 3).endFill(); } }
   g.beginFill(shade(k.uni, 0.78)).drawEllipse(0, 0, 14.5, 24).endFill(); g.beginFill(k.uni).drawEllipse(0.5, 0, 13, 22.5).endFill();
   if (k.chestRig) {
     // portacargadores de pecho: tirantes cruzados a la espalda y fila de bolsillos para cargadores de AK
@@ -150,6 +157,8 @@ const WOUND = { armL: [14, -25], armR: [14, 25], legL: [24, -12], legR: [24, 12]
 
 const STOW = [13, 13, -1.05, 0.5]; // arma recogida: x, y, giro y escorzo
 export class Rig {
+  // tubos AT4 que lleva a la espalda ahora mismo
+  tubes(n) { if ((this.k.tubesN ?? this.k.tubes ?? 0) === n) return; this.k.tubesN = n; drawTorso(this.torso, this.k, this.gunId); }
   constructor(kit, gunId) {
     this.lowT = 0; this.emberT = 0;
     this.k = kit; this.gunId = gunId;

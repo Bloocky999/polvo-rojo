@@ -110,7 +110,7 @@ uniform vec4 uOrg[24]; uniform float uRows; uniform float uAng;
 void main(){
   int row=int(floor(vUv.y*uRows)); float ai=floor(vUv.x*uAng); float a=(ai+.5)/uAng*6.2831853;
   vec4 o=uOrg[row]; if(o.w<=0.){ O=vec4(1.,0.,0.,1.); return; }
-  vec2 d=vec2(cos(a),sin(a)); float R=o.w, dist=R, stp=0.045; int n=int(R/stp);
+  vec2 d=vec2(cos(a),sin(a)); float R=o.w, dist=R, stp=max(0.045,R/1480.); int n=int(R/stp);
   for(int i=3;i<1500;i++){ if(i>n) break; float t=float(i)*stp; vec2 q=o.xy+d*t;
     if(inW(q) && opaq(col(cellOf(q)),o.z)){ dist=t; break; } }
   float v=clamp(dist/R,0.,1.); float hi=floor(v*255.)/255.; O=vec4(hi,fract(v*255.),0.,1.);
@@ -411,7 +411,7 @@ void main(){
           vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SO=litAt(wq, hg ? kk.lo : kk.top, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
     vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); vec3 cs=shade(a,vec3(0.,0.,1.),Pp,SO.x,max(SO.y,0.12),cl,0.); colL=mix(colL,cs,low.a); }
   // ---- niebla de visión (lo que el operador no puede ver queda oscuro y desaturado)
-  float vis = polar(0,uEye.xy,uEye.w,wp,0.28);
+  float vis = polar(0,uEye.xy,uEye.w,wp,0.28)*(1.-smoothstep(uEye.w*0.93,uEye.w,distance(wp,uEye.xy)));
   float lum=dot(colL,vec3(0.3,0.59,0.11));
   colL=mix(mix(vec3(lum),colL,0.3)*uFogDark*vec3(0.9,0.96,1.1),colL,vis);
   vec3 outc=colL;

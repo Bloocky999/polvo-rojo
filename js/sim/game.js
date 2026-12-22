@@ -2,7 +2,7 @@
 // No importa nada de render/, ui/ ni del navegador. main.js la conecta con el dibujo, el sonido y los mandos; las pruebas
 // la usan tal cual. Con la misma semilla, el mismo despliegue y las mismas órdenes, el resultado es idéntico.
 import { TEAM } from './names.js';
-import { World, F_GLASS, F_WIN } from '../world/grid.js';
+import { World, F_GLASS, F_WIN, F_PROP } from '../world/grid.js';
 import { buildDistrict } from '../world/district.js';
 import { buildProcedural } from '../world/procgen.js';
 import { ChunkWorld } from '../world/chunks.js';
@@ -40,6 +40,7 @@ export function newGame(o = {}) {
   g.addActor = (a) => { g.actors.push(a); a.announced = true; g.events.emit('spawn', a); return a; };
   g.emp = (id) => g.emplacements.find((M) => M.id === id) || null; g.spawnHostile = (s, asleep) => spawnHostile(g, s, asleep);
   g.vehicles = new Vehicles(g); g.loot = new Loot(g); g.brokenGlass = new Set(); g.brokenProps = []; g.brokenIds = new Set(); g.refs = new Map(); g.propHp = new Map();
+  g.breaches = []; g.breach = (x, y, r, fromNet, quiet) => breach(g, x, y, r, fromNet, quiet); g.openBreach = (b) => openBreach(g, b);
   g.breakGlassCell = (ci, fromNet, quiet) => breakGlass(g, ci, fromNet, quiet);
   g.breakProp = (k, quiet) => breakProp(g, k, quiet); g.clearProp = (p) => clearProp(g, p); g.shatter = (gid) => shatter(g, gid, true);
   return g;
@@ -163,6 +164,15 @@ function shatter(g, gid) {
     for (const [ax, ay] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) { const i = W.at(ax, ay); if (i < 0 || !(W.flag[i] & F_WIN)) continue; const k = W.gid(i); if (!seen.has(k)) { seen.add(k); q.push([ax, ay]); } } }
   if (!n) return null; const bx0 = x0 / 8, by0 = y0 / 8, bx1 = (x1 + 1) / 8, by1 = (y1 + 1) / 8; W.rect(bx0 - 0.9, by0 - 0.9, bx1 + 0.9, by1 + 0.9, (i) => { if (!W.block[i]) W.debris[i] = 1; }); W.changed(bx0, by0, bx1, by1); return [bx0, by0, bx1, by1];
 }
+// hueco abierto en un muro por una carga: se quitan sus celdas y queda escombro que se puede pisar. b: [x, y, radio]
+function openBreach(g, [x, y, r]) {
+  const W = g.world; if (!W.loadedAt || !W.loadedAt(x, y)) { if (W.loadedAt) return 0; } let n = 0; W.rect(x - r - 0.4, y - r - 0.4, x + r + 0.4, y + r + 0.4, (i) => { const cx = (W.cellX(i) + 0.5) / 8, cy = (W.cellY(i) + 0.5) / 8, d = Math.hypot(cx - x, cy - y), e = r + (((W.cellX(i) * 7 + W.cellY(i) * 13) % 5) - 2) * 0.045; if (d > e) { if (!W.block[i] && d < r + 0.4) W.debris[i] = 1; return; } if (W.flag[i] & F_PROP || !(W.top[i] > 0.05 || W.hi[i] > W.lo[i])) { if (!W.block[i]) W.debris[i] = 1; return; } W.top[i] = W.lo[i] = W.hi[i] = 0; W.smat[i] = 0; W.block[i] = 0; W.flag[i] &= ~(F_WIN | F_GLASS); W.gmat[i] = 10; W.debris[i] = 1; n++; });
+  if (n) W.changed(x - r - 0.5, y - r - 0.5, x + r + 0.5, y + r + 0.5); return n;
+}
+function breach(g, x, y, r, fromNet, quiet) {
+  if (g.net && !g.net.isHost && !fromNet) return; const b = [+x.toFixed(2), +y.toFixed(2), r]; if (g.breaches.some((q) => q[0] === b[0] && q[1] === b[1])) return; g.breaches.push(b); if (g.net && !fromNet) g.net.send({ t: 'hueco', b }); openBreach(g, b); if (quiet) return;
+  for (let k = 0; k < 5; k++) g.fx.impact(x + (k - 2) * 0.2, y + ((k * 7) % 5 - 2) * 0.2, 0.8, 'concrete', 0xb0a48c, 0, 0, false); g.audio.foley('kick', x, y, 1.6);
+}
 // ci: índice de una celda de cristal; desde la red llega su número de celda en el mapa (gid)
 function breakGlass(g, ci, fromNet, quiet) {
   const W = g.world; let gid = ci; if (!fromNet) { if (!(W.flag[ci] & F_GLASS)) return; gid = W.gid(ci); if (g.net) { if (!g.net.isHost) return; g.net.send({ t: 'glass', ci: gid }); } }
@@ -198,7 +208,7 @@ function onDeathClient(g, a, killer) {
 }
 
 // ---------------------------------------------------------------- órdenes al equipo IA (en el anfitrión)
-const ORDER_ACK = { defend: 'Defendemos esa posición.', mount: 'Subimos.', dismount: 'Abajo. Cubrimos alrededor.', drive: 'En marcha.', convoy: 'Vamos detrás de ti.', route: 'Seguimos la ruta.', patrol: 'Empezamos la patrulla.', clear: 'Entramos a limpiarlo.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', regroup: '¡Reagrupando contigo!' };
+const ORDER_ACK = { defend: 'Defendemos esa posición.', mount: 'Subimos.', dismount: 'Abajo. Cubrimos alrededor.', drive: 'En marcha.', convoy: 'Vamos detrás de ti.', route: 'Seguimos la ruta.', patrol: 'Empezamos la patrulla.', clear: 'Entramos a limpiarlo.', at: 'Voy a por él con el AT4.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', regroup: '¡Reagrupando contigo!' };
 const ACK_VOICE = { clear: 'move', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
 // ¿puede usarlo el equipo? Entero, sin gente de otros dentro y, si hace falta, sin un jugador al volante
 export function carOK(g, v, drive) { return !!v && !v.dead && !v.over && !v.away && v.fire <= 0.2 && !v.def.test && !v.seats.some((a) => a && a.alive && !a.human && !g.squad.some((m) => m.a === a)) && !(drive && v.driver && v.driver.alive && v.driver.human); }
@@ -206,6 +216,8 @@ export function carOK(g, v, drive) { return !!v && !v.dead && !v.over && !v.away
 export function carFor(g, sq, x, y, drive) { const n = new Map(); for (const m of sq) if (m.a.veh) n.set(m.a.veh, (n.get(m.a.veh) || 0) + 1); const U = [...n].filter(([v]) => carOK(g, v, drive)).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id); if (U.length) return U[0][0]; let b = null, bd = 130; for (const v of g.vehicles.list) { if (v.asleep || !carOK(g, v, drive) || v.hp.engine <= 0.12 || !v.def.seats.some((s, i) => g.vehicles.empty(v, i))) continue; const d = dist(v.x, v.y, x, y); if (d < bd) { bd = d; b = v; } } return b; }
 // o: { who: ids de quienes la reciben (todos si falta), v: id del vehículo }
 export function issueOrder(g, type, wx, wy, by, o = {}) {
+  // destruir un vehículo: solo quien lleve tubos; los demás siguen con lo suyo
+  if (type === 'at') { const v = g.vehicles.get(o.v), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), m = L.filter((q) => q.a.tubes > 0).sort((p, q) => (v ? dist(p.a.x, p.a.y, v.x, v.y) - dist(q.a.x, q.a.y, v.x, v.y) : 0))[0], q = m || L[0]; if (q) { if (m && v && !v.dead) { m.atV = v.id; m.atT = g.time + 75; } g.later(0.75, () => q.a.alive && q.callout(m ? (v && !v.dead ? ORDER_ACK.at : 'Ya está destruido.') : 'Nadie lleva un AT4.', m ? 'ack_move' : undefined)); } return; }
   const sq = g.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))); if (!sq.length || !(type === 'roe' || ORDER_ACK[type])) return; const lead = sq.find((m) => !m.a.downed) || sq[0];
   const say = (txt, sit) => { g.later(0.75, () => lead.a.alive && lead.callout(txt, sit)); };
   if (type === 'mount' || type === 'drive' || type === 'convoy' || type === 'route' || type === 'patrol') {
@@ -219,6 +231,8 @@ export function issueOrder(g, type, wx, wy, by, o = {}) {
   sq.forEach((m, k) => back(m) ? m.command('convoy', wx, wy, by, { v: m.a.veh.id, back: 1 }) : m.command(type, wx, wy, by, { k, n: sq.length }));
   if (type === 'roe') say(sq[0].roe === 'free' ? 'Fuego libre.' : 'Alto el fuego, solo si nos disparan.', sq[0].roe === 'free' ? 'roe_free' : 'roe_hold'); else say(ORDER_ACK[type] || '', 'ack_' + (ACK_VOICE[type] || type));
 }
+// hasta dónde ve alguien (m). En el territorio, campo abierto, bastante más que entre casas; desde un vehículo, más alto; y tras su ametralladora, más
+export const sight = (g, a) => (!g.terr ? 62 : a.mount ? (a.veh ? 118 : 110) : a.veh ? 106 : a.ads && a.gun && a.gun.w.scope ? 110 : 96);
 export function updateMark(g) {
   const M = g.mark; if (!M || (g.net && !g.net.isHost)) return;
   if (M.actor) { const a = M.actor; if (!a.alive) { g.mark = null; return; }
@@ -239,8 +253,8 @@ function light(g, a, z) {
 function perceive(g, dt) {
   // hostiles a la vista desde los ojos de quien mira (tu operador, o el compañero al que observas si has caído)
   const V = g.viewer && !g.viewer.gone ? g.viewer : g.player.a, W = g.world; g.visT = (g.visT || 0) - dt;
-  if (g.visT <= 0) { g.visT = 0.05; for (const h of g.hostiles) { const a = h.a; if (a.asleep) continue; a._vis = V.alive && dist(a.x, a.y, V.x, V.y) < 62 && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
-  if (g.vehicles.list.length && g.visT === 0.05) for (const v of g.vehicles.list) { if (v.asleep) { v._vis = false; continue; } const d = dist(v.x, v.y, V.x, V.y); v._vis = d < 90 && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => { const [x, y] = v.toWorld(a, b); return W.los(V.lx, V.ly, V.eyeZ, x, y, v.def.H + 0.05); })); }
+  if (g.visT <= 0) { g.visT = 0.05; for (const h of g.hostiles) { const a = h.a; if (a.asleep) continue; a._vis = V.alive && dist(a.x, a.y, V.x, V.y) < sight(g, V) && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
+  if (g.vehicles.list.length && g.visT === 0.05) for (const v of g.vehicles.list) { if (v.asleep) { v._vis = false; continue; } const d = dist(v.x, v.y, V.x, V.y); v._vis = d < Math.max(90, sight(g, V) + 14) && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => { const [x, y] = v.toWorld(a, b); return W.los(V.lx, V.ly, V.eyeZ, x, y, v.def.H + 0.05); })); }
   g.lightT = (g.lightT || 0) - dt; if (g.lightT <= 0) { g.lightT = 0.22; const me = g.player.a; light(g, me, 1.2); for (const a of g.actors) if (a !== me && S.next() < 0.3) light(g, a, 1.0); }
   const client = g.net && !g.net.isHost; if (!client) for (const h of g.hostiles) h.a._torchOn = h.a.alive && h.a.torch && h.state !== 'idle' && h.state !== 'patrol'; else for (const h of g.hostiles) if (!h.a.alive) h.a._torchOn = false;
 }

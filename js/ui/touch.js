@@ -64,7 +64,7 @@ export class TouchControls {
         if (a === 'more') { this.inp.press.add('Backquote'); $('#tOrd').hidden = true; }
         if (a === 'mark') { this.inp.press.add('Mark'); $('#tOrd').hidden = true; }
         if (a === 'zoomIn') this.g.zoomT = Math.min(1.75, (this.g.zoomT || 1) * 1.18);
-        if (a === 'zoomOut') this.g.zoomT = Math.max(0.42, (this.g.zoomT || 1) / 1.18);
+        if (a === 'zoomOut') this.g.zoomT = Math.max(this.g.terr ? 0.34 : 0.42, (this.g.zoomT || 1) / 1.18);
         if (b.dataset.toggle === 'crouch') setTimeout(() => b.classList.toggle('lit', !!this.g.player?.crouchT), 60);
       };
       const up = (e) => { b.classList.remove('on'); const h = b.dataset.hold; if (h && this.held.has(h)) { this.keyUp(h); this.held.delete(h); } if (b.dataset.act === 'fire') this.fireBtn = false; };

@@ -37,7 +37,7 @@ export class InventoryUI {
     const slotBox = (key, label, w, h) => { const b = document.createElement('div'); b.className = 'slot'; b.dataset.slot = key; b.style.width = w * CELL + 'px'; b.style.height = h * CELL + 'px'; b.innerHTML = `<span class="slotL">${label}${inv.slots[key] ? ' <b>' + inv.slots[key].def.name + '</b>' : ''}</span>`;
       const it = inv.slots[key]; if (it) b.appendChild(this.itemEl(it, w * CELL, h * CELL, true)); eq.appendChild(b); };
     const row = (...els) => { const r = document.createElement('div'); r.className = 'slotRow'; eq.appendChild(r); return r; };
-    slotBox('primary', 'Arma principal', 5, 2); slotBox('sidearm', 'Pistola', 3, 1);
+    slotBox('primary', 'Arma principal', 5, 2); slotBox('sidearm', 'Pistola', 3, 1); if (inv.slots.launcher || inv.all().some((i) => i.def.slot === 'launcher')) slotBox('launcher', 'A la espalda (tecla 3)', 5, 1);
     const r = document.createElement('div'); r.className = 'slotRow'; eq.appendChild(r);
     for (const [key, label, w, h] of [['helmet', 'Casco', 2, 2], ['armor', 'Portaplacas', 2, 2], ['pack', 'Mochila', 2, 2]]) { slotBox(key, label, w, h); r.appendChild(eq.lastChild); }
     const gl = a.primary && a.primary.gl; const st = document.createElement('div'); st.className = 'eqStat';

@@ -6485,17 +6485,19 @@ void main(void)\r
     rpk: { name: "RPK", cal: "7.62\xD739 mm", rpm: 600, modes: ["AUTO"], mag: 45, mags: 4, v0: 745, E0: 2150, k: 15e-4, dmg: 48, hip: 0.045, ads: 0.0105, kick: 0.015, bloom: 45e-4, tac: 3.2, empty: 3.8, loud: 205, sup: true, steel: true, adsT: 0.35, move: 0.88, snd: "akm" },
     // lanzacohetes RPG-7 con PG-7V: el cohete sale a 115 m/s y se arma a los 5 m
     rpg7: { name: "RPG-7", cal: "PG-7V 85 mm", rpm: 20, modes: ["SEMI"], mag: 1, mags: 3, v0: 115, E0: 0, k: 0, dmg: 0, hip: 0.035, ads: 0.012, kick: 0.07, bloom: 0, tac: 5.5, empty: 5.5, loud: 120, sup: false, steel: false, adsT: 0.45, move: 0.85, launcher: 1, rocket: 1, draw: "rpg" },
+    // AT4: tubo de 84 mm de un solo disparo; se tira al usarlo. Lo que hace al llegar depende del modelo (ROCK, en explosives.js)
+    at4: { name: "AT4", cal: "84 mm", rpm: 30, modes: ["SEMI"], mag: 1, mags: 1, v0: 285, E0: 0, k: 0, dmg: 0, hip: 0.03, ads: 42e-4, kick: 0.06, bloom: 0, tac: 3.6, empty: 3.6, loud: 220, sup: false, steel: false, adsT: 0.5, move: 0.8, launcher: 1, rocket: 1, draw: "at4" },
     // armas montadas en emplazamiento (trípode): sin balanceo del tirador, retroceso absorbido por el montaje
     pkm_t: { name: "PKM \xB7 tr\xEDpode", cal: "7.62\xD754R", rpm: 680, modes: ["AUTO"], mag: 200, mags: 3, v0: 825, E0: 3500, k: 1e-3, dmg: 58, hip: 75e-4, ads: 45e-4, kick: 6e-3, bloom: 18e-4, tac: 7.5, empty: 8, loud: 230, sup: true, steel: true, adsT: 0.3, move: 0, tracer: 4, snd: "pkm", mounted: 1, traverse: 2.6 },
     dshk: { name: "DShKM 12,7", cal: "12.7\xD7108 mm", rpm: 580, modes: ["AUTO"], mag: 50, mags: 4, v0: 850, E0: 18e3, k: 6e-4, dmg: 160, hip: 85e-4, ads: 5e-3, kick: 0.012, bloom: 26e-4, tac: 9, empty: 9.5, loud: 270, sup: true, steel: true, adsT: 0.35, move: 0, tracer: 3, snd: "dshk", mounted: 1, traverse: 1.5 },
     m2: { name: "M2HB .50", cal: "12.7\xD799 mm", rpm: 550, modes: ["AUTO"], mag: 100, mags: 5, v0: 890, E0: 17e3, k: 6e-4, dmg: 155, hip: 85e-4, ads: 48e-4, kick: 0.011, bloom: 24e-4, tac: 8, empty: 8.8, loud: 270, sup: true, steel: false, adsT: 0.35, move: 0, tracer: 5, snd: "dshk", mounted: 1, traverse: 1.7 }
   };
-  var HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, dshk: 1 / 220, m2: 1 / 240 };
+  var HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, at4: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, dshk: 1 / 220, m2: 1 / 240 };
   function coolGun(gun, dt) {
     if (gun.heat > 0) gun.heat = Math.max(0, gun.heat - dt * (6e-3 + 0.03 * gun.heat));
     if (gun.hot && gun.heat < 0.8) gun.hot = false;
   }
-  var MT = { m1014: "12g", rpk: "akm30", rpg7: "pg7", m4: "stanag30", m4gl: "stanag30", m249: "m249_200", mk14: "m14_20", g19: "glock15", akm: "akm30", ak74: "ak74_30", pkm: "pkm100", svd: "svd10", m203: "40mm" };
+  var MT = { m1014: "12g", rpk: "akm30", rpg7: "pg7", at4: "at4", m4: "stanag30", m4gl: "stanag30", m249: "m249_200", mk14: "m14_20", g19: "glock15", akm: "akm30", ak74: "ak74_30", pkm: "pkm100", svd: "svd10", m203: "40mm" };
   for (const k in WEAPONS) {
     WEAPONS[k].id = k;
     WEAPONS[k].magType = MT[k] || null;
@@ -6508,7 +6510,7 @@ void main(void)\r
     return { ammo: ammoOf(w), w, id, mag: w.mag, chamber: 1, mags: Array(Math.max(0, n - 1)).fill(w.mag), mode: w.modes.length - 1, cd: 0, reload: -1, reloadDur: 0, empty: false, bloom: 0, recoil: 0, trig: false, heat: 0, jam: false, hot: false };
   }
   var ammoIn = (gun) => gun.mag + gun.chamber;
-  var CAL = { stanag30: "556", m249_200: "556", m14_20: "762n", akm30: "762s", ak74_30: "545", pkm100: "762r", svd10: "762r", glock15: "9", "12g": "12g", "40mm": "40", pg7: "pg7" };
+  var CAL = { stanag30: "556", m249_200: "556", m14_20: "762n", akm30: "762s", ak74_30: "545", pkm100: "762r", svd10: "762r", glock15: "9", "12g": "12g", "40mm": "40", pg7: "pg7", at4: "84" };
   var AMMO = {
     m855: { cal: "556", name: "M855 FMJ", short: "FMJ", d: "Bala est\xE1ndar con n\xFAcleo de acero parcial." },
     m995: { cal: "556", name: "M995 AP", short: "AP", pen: 0.5, plate: 2.3, dmg: 0.9, d: "Perforante de wolframio: atraviesa muros finos, chapa y placas de nivel III." },
@@ -6529,10 +6531,13 @@ void main(void)\r
     buck: { cal: "12g", name: "12/70 00 Buck", short: "BUCK", d: "Nueve perdigones de 8,4 mm. Devastador de cerca, se dispersa con la distancia." },
     slug: { cal: "12g", name: "12/70 Slug", short: "SLUG", pellets: 1, E: 7.2, dmg: 4.8, k: 0.55, pen: 0.8, plate: 0.8, d: "Bala \xFAnica de 28 g: alcance y penetraci\xF3n en puertas y chapa." },
     he40: { cal: "40", name: "M433 HEDP", short: "HEDP", d: "Doble prop\xF3sito: fragmentaci\xF3n y carga hueca ligera." },
-    pg7v: { cal: "pg7", name: "PG-7V", short: "PG-7V", d: "Cohete de carga hueca." }
+    pg7v: { cal: "pg7", name: "PG-7V", short: "PG-7V", d: "Cohete de carga hueca." },
+    at4heat: { cal: "84", name: "AT4 HEAT", short: "HEAT", d: "Carga hueca: perfora 420 mm de blindaje. Contra veh\xEDculos y blindados; contra gente, poca metralla. Necesita espacio libre detr\xE1s." },
+    at4hedp: { cal: "84", name: "AT4 HEDP 502", short: "HEDP", d: "Doble prop\xF3sito con retardo: atraviesa la pared y estalla dentro. Contra gente a cubierto y veh\xEDculos ligeros (150 mm). Necesita espacio libre detr\xE1s." },
+    at4cs: { cal: "84", name: "AT4 CS AST", short: "CS AST", d: "Antiestructura: abre en el muro un hueco por el que se pasa. Sin rebufo, as\xED que se puede disparar desde dentro de una casa. Casi nada contra blindaje." }
   };
   for (const k in AMMO) AMMO[k].id = k;
-  var AMMO_DEF = { "556": "m855", "762n": "m80", "762s": "ps", "545": "n7n6", "762r": "lps", "9": "fmj9", "12g": "buck", "40": "he40", pg7: "pg7v" };
+  var AMMO_DEF = { "556": "m855", "762n": "m80", "762s": "ps", "545": "n7n6", "762r": "lps", "9": "fmj9", "12g": "buck", "40": "he40", pg7: "pg7v", "84": "at4heat" };
   var ammoOf = (w) => AMMO_DEF[CAL[w.magType]] || null;
   var AW = /* @__PURE__ */ new Map();
   function ammoW(w, ammo) {
@@ -6561,7 +6566,8 @@ void main(void)\r
     mag_svd: { name: "Cargador SVD", short: "SVD", w: 1, h: 1, kind: "mag", magType: "svd10", cap: 10, kg: 0.33, desc: "Cargador de 10 cartuchos 7.62\xD754R." },
     mag_rpk45: { name: "Cargador RPK 45", short: "RPK 45", w: 1, h: 3, kind: "mag", magType: "akm30", cap: 45, kg: 1.1, desc: "Cargador largo de 45 cartuchos 7.62\xD739 mm. Encaja en el RPK y en cualquier AK de ese calibre." },
     pg7v: { name: "Cohete PG-7V", short: "PG-7V", w: 1, h: 3, kind: "mag", magType: "pg7", cap: 1, kg: 2.2, desc: "Cohete de carga hueca para el RPG-7. Se arma a los 5 m." },
-    gl40: { name: "Granada 40 mm HE", short: "40 mm", w: 1, h: 1, kind: "mag", magType: "40mm", cap: 1, kg: 0.23, desc: "Granada de alto explosivo para el lanzagranadas M203. Se arma a los 14 m." },
+    gl40: { name: "Granada 40 mm HE", short: "40 mm", w: 1, h: 1, kind: "mag", magType: "40mm", cap: 1, kg: 0.23, desc: "Granada de alto explosivo para el lanzagranadas M203. Mata a quien est\xE9 a menos de 5 m y su metralla hiere bastante m\xE1s lejos. Se arma a los 14 m." },
+    at4t: { name: "Tubo AT4", short: "AT4", w: 5, h: 1, kind: "mag", magType: "at4", cap: 1, kg: 6.7, desc: "Lanzacohetes de 84 mm de un solo disparo. HEAT contra blindaje, HEDP que estalla al otro lado de la pared, o CS AST que abre un hueco en el muro." },
     // ---- explosivos de mano
     frag: { name: "Granada M67", short: "M67", w: 1, h: 1, kind: "grenade", kg: 0.4, desc: "Granada de fragmentaci\xF3n. Espoleta de 4 s. Radio letal unos 5 m; la metralla hiere hasta 15 m. Lanzar con G." },
     // ---- médico
@@ -6585,6 +6591,7 @@ void main(void)\r
     w_m1014: { name: "Benelli M1014", short: "M1014", w: 4, h: 2, kind: "weapon", gun: "m1014", slot: "primary", kg: 3.8 },
     w_rpk: { name: "RPK", short: "RPK", w: 5, h: 2, kind: "weapon", gun: "rpk", slot: "primary", kg: 4.8 },
     w_rpg7: { name: "RPG-7", short: "RPG-7", w: 5, h: 2, kind: "weapon", gun: "rpg7", slot: "primary", kg: 6.3 },
+    w_at4: { name: "AT4", short: "AT4", w: 5, h: 1, kind: "weapon", gun: "at4", slot: "launcher", kg: 6.7 },
     w_g19: { name: "Glock 19", short: "Glock", w: 2, h: 1, kind: "weapon", gun: "g19", slot: "sidearm", kg: 0.8 },
     // ---- equipo
     helmet: { name: "Casco bal\xEDstico", short: "Casco", w: 2, h: 2, kind: "helmet", slot: "helmet", kg: 1.4, desc: "Detiene metralla y pistola; a veces desv\xEDa un fusil." },
@@ -6592,7 +6599,8 @@ void main(void)\r
     pack_assault: { name: "Mochila de asalto", short: "Mochila", w: 3, h: 3, kind: "pack", slot: "pack", grid: [5, 4], kg: 1.2 },
     pack_med: { name: "Mochila m\xE9dica", short: "M\xE9dica", w: 3, h: 3, kind: "pack", slot: "pack", grid: [6, 5], kg: 1.6 },
     pack_mg: { name: "Mochila de munici\xF3n", short: "Munici\xF3n", w: 3, h: 3, kind: "pack", slot: "pack", grid: [5, 5], kg: 1.5 },
-    pack_ammo: { name: "Mochila de municionero", short: "Munic.", w: 3, h: 4, kind: "pack", slot: "pack", grid: [7, 6], kg: 1.9 }
+    pack_ammo: { name: "Mochila de municionero", short: "Munic.", w: 3, h: 4, kind: "pack", slot: "pack", grid: [7, 6], kg: 1.9 },
+    pack_at: { name: "Portatubos", short: "Tubos", w: 3, h: 4, kind: "pack", slot: "pack", grid: [5, 5], kg: 1.4 }
   };
   var BOXN = { "556": 60, "762n": 40, "762s": 60, "545": 60, "762r": 40, "9": 50, "12g": 25 };
   for (const a in AMMO) {
@@ -6601,8 +6609,8 @@ void main(void)\r
     ITEMS["ammo_" + a] = { name: "Cartuchos " + A.name, short: A.short, w: 1, h: 1, kind: "ammo", ammo: a, cal: A.cal, cap: n, kg: A.cal === "12g" ? 0.045 * n : A.cal === "9" ? 0.012 * n : 0.02 * n, desc: A.d };
   }
   for (const k in ITEMS) ITEMS[k].id = k;
-  var MAGTYPE = { m1014: "12g", rpk: "akm30", rpg7: "pg7", m4: "stanag30", m4gl: "stanag30", m249: "m249_200", mk14: "m14_20", g19: "glock15", akm: "akm30", ak74: "ak74_30", pkm: "pkm100", svd: "svd10", m203: "40mm" };
-  var MAGITEM = { stanag30: "mag_stanag", m249_200: "box_m249", m14_20: "mag_m14", glock15: "mag_glock", akm30: "mag_akm", ak74_30: "mag_ak74", pkm100: "box_pkm", svd10: "mag_svd", "40mm": "gl40", pg7: "pg7v" };
+  var MAGTYPE = { m1014: "12g", rpk: "akm30", rpg7: "pg7", at4: "at4", m4: "stanag30", m4gl: "stanag30", m249: "m249_200", mk14: "m14_20", g19: "glock15", akm: "akm30", ak74: "ak74_30", pkm: "pkm100", svd: "svd10", m203: "40mm" };
+  var MAGITEM = { stanag30: "mag_stanag", m249_200: "box_m249", m14_20: "mag_m14", glock15: "mag_glock", akm30: "mag_akm", ak74_30: "mag_ak74", pkm100: "box_pkm", svd10: "mag_svd", "40mm": "gl40", pg7: "pg7v", at4: "at4t" };
   var UID = 1;
   var uidSpace = (k) => {
     UID = k * 1e9 + 1;
@@ -6761,12 +6769,13 @@ void main(void)\r
   function itemKg(it) {
     let k = it.def.kg || 0.1;
     if (it.grid) k += it.grid.weight();
+    if (it.def.gun === "at4" && !it.gun.chamber) return 0.1;
     if (it.def.kind === "mag") k *= 0.35 + 0.65 * (it.count / it.def.cap);
     return k;
   }
   var Inventory = class {
     constructor() {
-      this.slots = { primary: null, sidearm: null, helmet: null, armor: null, pack: null };
+      this.slots = { primary: null, sidearm: null, launcher: null, helmet: null, armor: null, pack: null };
       this.rig = new Grid(5, 3, "Portaplacas");
       this.pockets = new Grid(4, 1, "Bolsillos");
       this.quick = ["bandage", "tourniquet", "frag", "ifak"];
@@ -6796,7 +6805,7 @@ void main(void)\r
         this.nextMag = null;
         return m;
       }
-      let best = null, bs = -1;
+      let best = null, bs = -1e9;
       for (const g of this.grids()) for (const it of g.items) if (it.def.magType === magType && it.count > 0) {
         const sc = it.count + (it.ammo === pref ? 1e3 : 0) - (g === this.pack ? 3 : 0);
         if (sc > bs) {
@@ -6910,6 +6919,13 @@ void main(void)\r
       stats: { fuego: 3, movilidad: 2, alcance: 3, apoyo: 5 },
       gear: { primary: "w_m4", pack: "pack_ammo", rig: [["mag_stanag", 4], ["frag", 1]], pockets: [["bandage", 1], ["tourniquet", 1], ["mag_glock", 1]], packItems: [["mag_stanag", 6], ["box_m249", 1], ["mag_m14", 3], ["ammo_buck", 2], ["ammo_slug", 1], ["gl40", 4], ["mag_glock", 2], ["ifak", 1]] }
     },
+    at: {
+      name: "Antitanque",
+      tag: "ANT",
+      desc: "M4 y tres tubos AT4: HEAT contra blindaje, HEDP que estalla al otro lado de la pared y CS para abrir muros. Va muy cargado. Se saca con 3; J cambia de tubo; cuidado con el rebufo.",
+      stats: { fuego: 5, movilidad: 1, alcance: 4, apoyo: 3 },
+      gear: { primary: "w_m4", launcher: "w_at4", pack: "pack_at", rig: [["mag_stanag", 5]], pockets: [["bandage", 1], ["tourniquet", 1], ["frag", 1], ["mag_glock", 1]], packItems: [["at4t", 1, "at4hedp"], ["at4t", 1, "at4cs"], ["mag_stanag", 2], ["ifak", 1], ["bandage", 1]] }
+    },
     assault: {
       name: "Asalto",
       tag: "ASL",
@@ -6918,7 +6934,7 @@ void main(void)\r
       gear: { primary: "w_m1014", pack: "pack_assault", rig: [["ammo_buck", 2], ["ammo_slug", 1], ["frag", 2]], pockets: [["bandage", 1], ["tourniquet", 1], ["frag", 1], ["mag_glock", 1]], packItems: [["ammo_buck", 2], ["ammo_slug", 1], ["ifak", 1], ["bandage", 2], ["mag_glock", 2], ["ammo_jhp9", 1], ["frag", 1]] }
     }
   };
-  var ROLE_ORDER = ["rifle", "mg", "gren", "medic", "dmr", "assault", "ammo"];
+  var ROLE_ORDER = ["rifle", "mg", "gren", "medic", "dmr", "assault", "at", "ammo"];
   var needsOf = (a) => {
     if (a.remote) return a.netAmmo && WEAPONS[a.netAmmo.w] ? { w: WEAPONS[a.netAmmo.w], gl: !!a.netAmmo.gl, n: a.netAmmo.n } : null;
     const g = a.primary || a.guns && a.guns[0];
@@ -7006,6 +7022,7 @@ void main(void)\r
     const R2 = ROLES[role].gear, inv = new Inventory();
     inv.slots.primary = mkItem(R2.primary);
     inv.slots.sidearm = mkItem("w_g19");
+    if (R2.launcher) inv.slots.launcher = mkItem(R2.launcher);
     inv.slots.helmet = mkItem("helmet");
     inv.slots.armor = mkItem("armor");
     inv.slots.pack = mkItem(R2.pack);
@@ -9599,9 +9616,22 @@ void main(void)\r
         const k = a.guns.findIndex((q) => q.id === "g19");
         if (k >= 0) a.switchGun(k);
       }
-      if (inp2.pressed("Digit3") && !a.veh) {
+      if (inp2.pressed("Digit3") && !a.veh && a.tube >= 0) {
+        const i = a.tube;
+        if (a.gi === i) a.switchGun(0);
+        else {
+          a.switchGun(i);
+          const G5 = a.guns[i];
+          g.hud?.toast(`${AMMO[G5.ammo].name}. J cambia de tubo${G5.ammo === "at4cs" ? "" : "; deja 4 m libres detr\xE1s"}`);
+        }
+      } else if (inp2.pressed("Digit3") && !a.veh) {
         if (a.primary && a.primary.gl) a.toggleGL();
         else g.hud?.toast("Tu arma no lleva lanzagranadas");
+      }
+      if (inp2.pressed("KeyJ") && a.inv && !a.mount && a.gun.id === "at4") {
+        const G5 = a.gun, L = [...new Set([G5.chamber ? G5.ammo : null, ...a.inv.ammoTypes(G5.w)].filter(Boolean))].sort(), nx = L[(L.indexOf(G5.ammo) + 1) % L.length];
+        if (L.length < 2) g.hud?.toast("No llevas otro tipo de tubo");
+        else if (a.swapTube(nx)) g.hud?.toast(`${AMMO[nx].name}: ${{ at4heat: "contra blindaje", at4hedp: "estalla al otro lado de la pared", at4cs: "abre el muro y no tiene rebufo" }[nx]}`);
       }
       if (inp2.pressed("KeyJ") && a.inv && !a.mount && !a.gun.w.launcher) {
         const G5 = a.gun, L = a.inv.ammoTypes(G5.w);
@@ -10355,8 +10385,37 @@ void main(void)\r
     x.font = "14px monospace";
     x.fillText("\u041F\u0413-7\u0412", 1080, 66);
   }
-  var GUN_BOX = { m1014: [-2, -30, 1020, 156], rpk: [-2, -4, 1040, 322], rpg7: [-2, -4, 1288, 174], m4: [-2, -60, 862, 188], m4gl: [-2, -60, 862, 188], akm: [-2, -4, 900, 258], ak74: [-2, -4, 930, 258], m249: [-2, -30, 1022, 182], pkm: [-2, -22, 1116, 184], mk14: [-2, -68, 1042, 194], svd: [-2, -70, 1232, 134], g19: [-2, -2, 194, 136] };
-  var GUN_FN = { m1014: gunM1014, rpk: (x) => gunAKx(x, "rpk"), rpg7: gunRPG, m4: (x) => gunM4(x, false), m4gl: (x) => gunM4(x, true), akm: (x) => gunAKx(x, "akm"), ak74: (x) => gunAKx(x, "ak74"), m249: gunM249, pkm: gunPKM, mk14: gunMk14, svd: gunSVD, g19: gunG19 };
+  var TUBEBAND = { at4heat: ["#d9a93a", "HEAT"], at4hedp: ["#c4502e", "HEDP"], at4cs: ["#6fa3c8", "CS AST"] };
+  var TUBE = "at4heat";
+  function gunAT4(x) {
+    const [bc, bt] = TUBEBAND[TUBE] || TUBEBAND.at4heat;
+    x.strokeStyle = "#2b2d22";
+    x.lineWidth = 7;
+    x.beginPath();
+    x.moveTo(170, 96);
+    x.quadraticCurveTo(420, 172, 690, 96);
+    x.stroke();
+    part(x, { p: [[0, 16], [54, 24], [54, 96], [0, 104]], c: "#1a1b18", hl: 0.14 });
+    part(x, { r: [48, 26, 890, 68, 6], c: "#59603f", hl: 0.34, sh: 0.45 });
+    for (let X = 90; X < 900; X += 14) line(x, [[X, 30], [X + 20, 90]], "rgba(255,255,255,0.035)", 2);
+    part(x, { r: [928, 14, 62, 92, 9], c: "#1b1c19", hl: 0.16 });
+    part(x, { r: [40, 20, 22, 80, 4], c: "#24251f" });
+    part(x, { r: [214, 25, 34, 70, 0], c: bc, edge: 0 });
+    part(x, { r: [798, 25, 34, 70, 0], c: bc, edge: 0 });
+    x.fillStyle = "rgba(236,232,210,0.82)";
+    x.font = 'bold 30px "Saira Condensed", sans-serif';
+    x.fillText(bt, 268, 71);
+    x.font = '17px "Saira Condensed", sans-serif';
+    x.fillText("AT4  84 MM", 400, 68);
+    part(x, { r: [556, 18, 128, 84, 7], c: "#3a3d2c", hl: 0.2 });
+    part(x, { r: [592, 4, 58, 18, 3], c: "#1d1e1b", metal: 0.2 });
+    part(x, { r: [742, 6, 36, 20, 3], c: "#1d1e1b", metal: 0.2 });
+    part(x, { r: [330, 8, 40, 18, 3], c: "#23241f", metal: 0.2 });
+    part(x, { p: [[560, 100], [600, 100], [592, 140], [566, 140]], c: "#20211c", hl: 0.12 });
+    part(x, { r: [636, 100, 40, 14, 5], c: "#7e2f22" });
+  }
+  var GUN_BOX = { at4: [-6, -4, 1e3, 156], m1014: [-2, -30, 1020, 156], rpk: [-2, -4, 1040, 322], rpg7: [-2, -4, 1288, 174], m4: [-2, -60, 862, 188], m4gl: [-2, -60, 862, 188], akm: [-2, -4, 900, 258], ak74: [-2, -4, 930, 258], m249: [-2, -30, 1022, 182], pkm: [-2, -22, 1116, 184], mk14: [-2, -68, 1042, 194], svd: [-2, -70, 1232, 134], g19: [-2, -2, 194, 136] };
+  var GUN_FN = { at4: gunAT4, m1014: gunM1014, rpk: (x) => gunAKx(x, "rpk"), rpg7: gunRPG, m4: (x) => gunM4(x, false), m4gl: (x) => gunM4(x, true), akm: (x) => gunAKx(x, "akm"), ak74: (x) => gunAKx(x, "ak74"), m249: gunM249, pkm: gunPKM, mk14: gunMk14, svd: gunSVD, g19: gunG19 };
   function drawGunIcon(x, id, W, H5, pad = 0.05) {
     const fn = GUN_FN[id] || GUN_FN.m4;
     x.save();
@@ -10683,6 +10742,14 @@ void main(void)\r
       x.rotate(Math.PI / 2);
       [W, H5] = [H5, W];
     }
+    if (d.gun === "at4" || d.id === "at4t") {
+      TUBE = it.gun && it.gun.ammo || it.ammo || "at4heat";
+      if (it.gun && !it.gun.chamber) x.globalAlpha = 0.45;
+      drawGunIcon(x, "at4", W, H5);
+      TUBE = "at4heat";
+      x.restore();
+      return;
+    }
     if (d.kind === "weapon") {
       drawGunIcon(x, d.gun, W, H5);
       x.restore();
@@ -10707,9 +10774,10 @@ void main(void)\r
   }
 
   // js/ui/equip.js
-  var ROLE_GUN = { rifle: "m4", mg: "m249", gren: "m4gl", medic: "m4", dmr: "mk14", assault: "m1014", ammo: "m4" };
+  var ROLE_GUN = { rifle: "m4", mg: "m249", gren: "m4gl", medic: "m4", dmr: "mk14", assault: "m1014", at: "at4", ammo: "m4" };
   var OWN = ["w_m4", "w_m4gl", "w_m249", "w_mk14", "w_m1014"];
-  var PACKS = ["pack_assault", "pack_med", "pack_mg", "pack_ammo"];
+  var PACKS = ["pack_assault", "pack_med", "pack_mg", "pack_ammo", "pack_at"];
+  var TUBES = ["at4heat", "at4hedp", "at4cs"];
   var MED = ["bandage", "tourniquet", "hemostatic", "ifak", "splint", "painkiller", "plasma", "surgical"];
   var gunCv = (id, w, hh) => canvas(w, hh, (x) => drawGunIcon(x, id, w, hh));
   var itemCv = (id, w, hh) => canvas(w, hh, (x) => drawItem(x, { def: ITEMS[id], rot: false }, w, hh));
@@ -10717,7 +10785,7 @@ void main(void)\r
   var mob = (inv) => PlayerCtl.prototype.weightFactor.call({ a: { inv } });
   var sum = (inv) => {
     const P2 = inv.slots.primary && inv.slots.primary.gun.w, A = inv.all(), n = (f) => A.filter(f).reduce((s, i) => s + (i.count ?? i.uses ?? 1), 0);
-    return { kg: inv.weight(), mob: mob(inv) * 100, bal: P2 ? n((i) => P2.tube ? i.def.kind === "ammo" && i.def.cal === "12g" : i.def.magType === P2.magType) + inv.slots.primary.gun.mag : 0, car: P2 ? A.filter((i) => i.def.magType === P2.magType).length : 0, gr: n((i) => i.def.kind === "grenade"), gl: n((i) => i.id === "gl40"), med: A.filter((i) => i.def.kind === "med").length };
+    return { kg: inv.weight(), mob: mob(inv) * 100, bal: P2 ? n((i) => P2.tube ? i.def.kind === "ammo" && i.def.cal === "12g" : i.def.magType === P2.magType) + inv.slots.primary.gun.mag : 0, car: P2 ? A.filter((i) => i.def.magType === P2.magType).length : 0, gr: n((i) => i.def.kind === "grenade"), gl: n((i) => i.id === "gl40"), at: A.filter((i) => i.id === "at4t").length + (inv.slots.launcher ? 1 : 0), med: A.filter((i) => i.def.kind === "med").length };
   };
   var Equip = class {
     // o: { opts, changed(), camp(): campaña abierta o null }
@@ -10781,7 +10849,7 @@ void main(void)\r
       H5.innerHTML = "";
       for (const k of ROLE_ORDER) {
         const R3 = ROLES[k], g = this.own(k);
-        add(H5, h("button.li.rr" + (k === cur ? ".on" : ""), { type: "button", role: "option", data: { r: k }, ariaSelected: k === cur, onclick: () => this.setRole(k) }, gunCv(g ? g.slots.primary.def.gun : ROLE_GUN[k], 104, 35), h("span", `<b>${R3.name}</b>`, h("span", g && !c ? "Configuraci\xF3n propia" : ITEMS[R3.gear.primary].name))));
+        add(H5, h("button.li.rr" + (k === cur ? ".on" : ""), { type: "button", role: "option", data: { r: k }, ariaSelected: k === cur, onclick: () => this.setRole(k) }, gunCv(k === "at" && (!g || g.slots.launcher) ? "at4" : g ? g.slots.primary.def.gun : ROLE_GUN[k], 104, 35), h("span", `<b>${R3.name}</b>`, h("span", g && !c ? "Configuraci\xF3n propia" : ITEMS[R3.gear.primary].name + (R3.gear.launcher ? " y AT4" : "")))));
       }
       const R2 = ROLES[cur];
       add(H5, h("div", { style: "padding:var(--s4)" }, h("p.mu", R2.desc), h("div", { style: "margin-top:.7rem" }, Object.entries(R2.stats).map(([n, v]) => `<div class="stt"><span>${n[0].toUpperCase() + n.slice(1)}</span>${bar(v / 5)}<b></b></div>`).join(""))));
@@ -10800,7 +10868,7 @@ void main(void)\r
           this.render();
         } }, `<small>${l}</small><b>${it ? esc(it.def.name) : "Vac\xEDo"}</b>`, it ? canvas(w, hh, (x) => drawItem(x, it, w, hh)) : null, it ? h("small", it.def.kind === "weapon" ? `${it.gun.w.cal}, ${num(itemKg(it), 1)} kg` : `${num(it.def.kg, 1)} kg`) : null);
       };
-      add(B, h("div.kitW", S2("primary", "Arma principal", C4 * 8.5, C4 * 3.4, "arm"), S2("sidearm", "Arma secundaria", C4 * 4.5, C4 * 2.5)));
+      add(B, h("div.kitW", S2("primary", "Arma principal", C4 * 8.5, C4 * 3.4, "arm"), S2("sidearm", "Arma secundaria", C4 * 4.5, C4 * 2.5), inv.slots.launcher ? S2("launcher", "A la espalda", C4 * 6.5, C4 * 1.5, "gra") : null));
       const G5 = (t, g) => {
         const e = h("div.grid", { style: `width:${g.w * C4 + 2}px;height:${g.h * C4 + 2}px;background-size:${C4}px ${C4}px` });
         for (const it of g.items) add(e, h("button.kI", { type: "button", data: { tip: `${it.def.name}${it.ammo && AMMO[it.ammo] ? ", " + AMMO[it.ammo].name : ""}${ro ? "" : ". Clic para quitar"}` }, ariaLabel: it.def.name, style: `left:${it.x * C4}px;top:${it.y * C4}px;width:${iw(it) * C4}px;height:${ih(it) * C4}px`, onclick: () => {
@@ -10864,6 +10932,18 @@ void main(void)\r
         add(R2, row("frag", null, null, ITEMS.frag.desc));
         if (w.id === "m4gl") add(R2, row("gl40", null, null, ITEMS.gl40.desc));
         else add(R2, pad(h("p.mu", "Las granadas de 40 mm solo sirven con el M4A1 + M203.")));
+        const L = inv.slots.launcher;
+        add(R2, pad(h("div.sh", "Lanzacohetes AT4"), h("button.btn.sm", { type: "button", onclick: () => {
+          if (L) {
+            inv.slots.launcher = null;
+            for (const i of inv.all().filter((q) => q.id === "at4t")) i.parent.remove(i);
+          } else inv.slots.launcher = mkItem("w_at4");
+          this.save(inv);
+        } }, L ? "Dejar los AT4" : "Llevar un AT4 a la espalda"), L ? h("div", { style: "margin-top:.6rem" }, h("p.mu", "El que va listo:"), h("div.mAmmo", TUBES.map((k) => h("button" + (L.gun.ammo === k ? ".on" : ""), { type: "button", data: { a: k }, onclick: () => {
+          L.gun.ammo = k;
+          this.save(inv);
+        } }, AMMO[k].short)))) : null));
+        if (L) for (const k of TUBES) add(R2, row("at4t", k, AMMO[k].name, AMMO[k].d));
       }
       if (this.tab === "med") for (const id of MED) add(R2, row(id, null, null, ITEMS[id].desc));
       if (this.tab === "arm") {
@@ -10911,7 +10991,7 @@ void main(void)\r
       if (id === "w_m4gl") for (let k = 0; k < 8; k++) inv.add(mkItem("gl40"));
     }
     table(a, b, ta, tb) {
-      const A = sum(a), B = sum(b), R2 = [["Peso", "kg", 1, "kg", -1], ["Movilidad", "mob", 0, "%", 1], ["Cartuchos del arma principal", "bal", 0, "", 1], ["Cargadores de recambio", "car", 0, "", 1], ["Granadas de mano", "gr", 0, "", 1], ["Granadas de 40 mm", "gl", 0, "", 1], ["Objetos m\xE9dicos", "med", 0, "", 1]];
+      const A = sum(a), B = sum(b), R2 = [["Peso", "kg", 1, "kg", -1], ["Movilidad", "mob", 0, "%", 1], ["Cartuchos del arma principal", "bal", 0, "", 1], ["Cargadores de recambio", "car", 0, "", 1], ["Granadas de mano", "gr", 0, "", 1], ["Granadas de 40 mm", "gl", 0, "", 1], ["Tubos AT4", "at", 0, "", 1], ["Objetos m\xE9dicos", "med", 0, "", 1]];
       return h("table.cmp", { style: "margin-top:.6rem" }, `<tr><th></th><th>${ta}</th><th>${tb}</th><th></th></tr>` + R2.map(([t, k, d, u, s]) => {
         const q = A[k] - B[k], z = Math.abs(q) < 0.05;
         return `<tr><td>${t}</td><td>${num(A[k], d)} ${u}</td><td>${num(B[k], d)} ${u}</td><td class="${z ? "" : q * s > 0 ? "up" : "dn"}">${z ? "=" : (q > 0 ? "+" : "\u2212") + num(Math.abs(q), d)}</td></tr>`;
@@ -10920,7 +11000,7 @@ void main(void)\r
     // ---------------------------------------------------------------- arsenal
     arsenal() {
       const all = Object.keys(ITEMS), W = all.filter((k) => ITEMS[k].kind === "weapon");
-      this.cats = [["pri", "Armas propias", OWN], ["sec", "Secundarias", ["w_g19"]], ["cap", "Armas de la milicia", W.filter((k) => !OWN.includes(k) && k !== "w_g19")], ["fij", "Armas montadas", ["m2", "dshk", "pkm_t"].map((k) => "@" + k)], ["mag", "Cargadores y cintas", all.filter((k) => ITEMS[k].kind === "mag" && !["gl40", "pg7v"].includes(k))], ["mun", "Munici\xF3n", all.filter((k) => ITEMS[k].kind === "ammo")], ["exp", "Explosivos", ["frag", "gl40", "pg7v"]], ["med", "Material m\xE9dico", MED], ["pro", "Protecci\xF3n", ["helmet", "armor"]], ["pac", "Mochilas", PACKS]];
+      this.cats = [["pri", "Armas propias", OWN], ["sec", "Secundarias", ["w_g19"]], ["lan", "Lanzacohetes", ["w_at4"]], ["cap", "Armas de la milicia", W.filter((k) => !OWN.includes(k) && k !== "w_g19" && k !== "w_at4")], ["fij", "Armas montadas", ["m2", "dshk", "pkm_t"].map((k) => "@" + k)], ["mag", "Cargadores y cintas", all.filter((k) => ITEMS[k].kind === "mag" && !["gl40", "pg7v", "at4t"].includes(k))], ["mun", "Munici\xF3n", all.filter((k) => ITEMS[k].kind === "ammo")], ["exp", "Explosivos", ["frag", "gl40", "pg7v"]], ["med", "Material m\xE9dico", MED], ["pro", "Protecci\xF3n", ["helmet", "armor"]], ["pac", "Mochilas", PACKS]];
       this.cat = "pri";
       this.item = "w_m4";
     }
@@ -10987,7 +11067,7 @@ void main(void)\r
           this.pick = this.pick === id ? null : id;
           this.card();
         } }, this.pick === id ? "Fijada para comparar" : "Fijar para comparar")));
-        const cal = w.tube ? "12g" : CAL[w.magType], A = Object.values(AMMO).filter((a) => a.cal === cal), roles = ROLE_ORDER.filter((r) => ROLES[r].gear.primary === id).map((r) => ROLES[r].name);
+        const cal = w.tube ? "12g" : CAL[w.magType], A = Object.values(AMMO).filter((a) => a.cal === cal), roles = ROLE_ORDER.filter((r) => ROLES[r].gear.primary === id || ROLES[r].gear.launcher === id).map((r) => ROLES[r].name);
         add(D2, kv([["Calibre", w.cal], !fix && ["Peso", `${num(d.kg, 1)} kg`], ["Modos de tiro", w.modes.map((m) => ({ SEMI: "semiautom\xE1tico", AUTO: "autom\xE1tico" })[m]).join(", ")], ["\xD3ptica", w.scope ? "Visor telesc\xF3pico" : /^m4/.test(w.id) ? "Visor sin aumentos" : fix ? "Miras del montaje" : "Miras de serie"], w.id === "m4gl" && ["Accesorio", "Lanzagranadas M203 de 40 mm"], w.barrel && ["Ca\xF1\xF3n", "Se cambia en caliente (mantener R)"], !fix && !w.tube && MAGITEM[MAGTYPE[w.id]] && ["Cargador", ITEMS[MAGITEM[MAGTYPE[w.id]]].name], w.tube && ["Carga", "Cartucho a cartucho"], roles.length && ["La llevan", roles.join(", ")], fix && ["D\xF3nde", { m2: "Humvee artillado y blindado", dshk: "Technical y posiciones fijas", pkm_t: "Tr\xEDpodes de la milicia" }[w.id]]], "l"));
         if (A.length) add(D2, h("div.sh", "Munici\xF3n compatible"), A.map((a) => h("div", { style: "padding:.3rem 0;border-bottom:1px solid var(--ln)" }, h("b", a.name), h("p.mu", a.d))));
         return;
@@ -10998,7 +11078,7 @@ void main(void)\r
   };
 
   // js/ui/settings.js
-  var KEYS = [["Moverse", [["W A S D", "Mover"], ["May\xFAs", "Correr"], ["Alt", "Caminar despacio y en silencio"], ["Ctrl", "Agacharse (tambi\xE9n C)"], ["Q E", "Inclinarse a un lado, manteniendo"], ["F", "Abrir o cerrar; mantener, patada"]]], ["Combatir", [["Clic izq.", "Disparar"], ["Clic der.", "Apuntar: con visor, se ve m\xE1s lejos"], ["R", "Recargar o desencasquillar; mantener con una ametralladora, cambiar el ca\xF1\xF3n"], ["V", "Modo de tiro, y el M203 si lo llevas"], ["J", "Tipo de munici\xF3n de la pr\xF3xima recarga"], ["1 2 3", "Arma principal, pistola, M203"], ["G", "Granada: mantener para apuntar, soltar para lanzar"], ["Apoyo", "Quieto ante un alf\xE9izar, sacos o un muro bajo, el arma se apoya sola"]]], ["Equipo", [["Z X Y", "Seguir, mantener la posici\xF3n, ir al cursor"], ["N B U", "Suprimir, reagrupar, limpiar"], ["T", "Fuego libre o alto el fuego"], ["\xBA", "Todas las \xF3rdenes sobre lo que apuntas: conducir, defender, patrullar\u2026 (tecla encima de Tab)"], ["Mapa", "Clic en un sitio o un veh\xEDculo: \xF3rdenes para ese punto"], ["Clic central", "Marcar enemigo o posici\xF3n"], ["K", "Pasar munici\xF3n (municionero)"]]], ["Objetos y salud", [["Tab", "Inventario; registra cuerpos y suelo (tambi\xE9n I)"], ["H", "Atenci\xF3n m\xE9dica, propia o de un compa\xF1ero al lado"], ["4 5 6 7", "Atajos, se asignan en el inventario"], ["L", "Linterna"]]], ["Veh\xEDculos", [["E", "Subir por esa puerta; dentro, bajar"], ["May\xFAs E", "Subir a la ametralladora"], ["W S A D", "Acelerar, marcha atr\xE1s y direcci\xF3n"], ["Espacio", "Freno"], ["R", "Arrancar o parar el motor"], ["L", "Luces"], ["1 a 6", "Cambiar de plaza"], ["F", "Puerta"]]], ["Operaci\xF3n", [["M", "Mapa t\xE1ctico: rutas, marcadores y mediciones"], ["O", "Mantener: cargas, documentos, rehenes, detener y extraer"], ["P", "Pedir apoyo a una unidad propia"], ["Rueda", "Acercar o alejar la vista"], ["Esc", "Pausa"]]], ["En el m\xF3vil", [["Izquierda", "Mueve; al fondo corre, con poco recorrido camina despacio"], ["Derecha", "Apunta, y dispara al llegar al borde"], ["Tocar", "Apunta a ese punto; dos veces, marca"], ["Botones", "Recarga, agacharse, granada y arma; arriba, \xF3rdenes, mapa, inventario y m\xE9dico"]]]];
+  var KEYS = [["Moverse", [["W A S D", "Mover"], ["May\xFAs", "Correr"], ["Alt", "Caminar despacio y en silencio"], ["Ctrl", "Agacharse (tambi\xE9n C)"], ["Q E", "Inclinarse a un lado, manteniendo"], ["F", "Abrir o cerrar; mantener, patada"]]], ["Combatir", [["Clic izq.", "Disparar"], ["Clic der.", "Apuntar: con visor, se ve m\xE1s lejos"], ["R", "Recargar o desencasquillar; mantener con una ametralladora, cambiar el ca\xF1\xF3n"], ["V", "Modo de tiro, y el M203 si lo llevas"], ["J", "Tipo de munici\xF3n de la pr\xF3xima recarga; con el AT4, cambiar de tubo"], ["1 2 3", "Arma principal, pistola, M203 o AT4"], ["G", "Granada: mantener para apuntar, soltar para lanzar"], ["Apoyo", "Quieto ante un alf\xE9izar, sacos o un muro bajo, el arma se apoya sola"]]], ["Equipo", [["Z X Y", "Seguir, mantener la posici\xF3n, ir al cursor"], ["N B U", "Suprimir, reagrupar, limpiar"], ["T", "Fuego libre o alto el fuego"], ["\xBA", "Todas las \xF3rdenes sobre lo que apuntas: conducir, defender, patrullar\u2026 (tecla encima de Tab)"], ["Mapa", "Clic en un sitio o un veh\xEDculo: \xF3rdenes para ese punto"], ["Clic central", "Marcar enemigo o posici\xF3n"], ["K", "Pasar munici\xF3n (municionero)"]]], ["Objetos y salud", [["Tab", "Inventario; registra cuerpos y suelo (tambi\xE9n I)"], ["H", "Atenci\xF3n m\xE9dica, propia o de un compa\xF1ero al lado"], ["4 5 6 7", "Atajos, se asignan en el inventario"], ["L", "Linterna"]]], ["Veh\xEDculos", [["E", "Subir por esa puerta; dentro, bajar"], ["May\xFAs E", "Subir a la ametralladora"], ["W S A D", "Acelerar, marcha atr\xE1s y direcci\xF3n"], ["Espacio", "Freno"], ["R", "Arrancar o parar el motor"], ["L", "Luces"], ["1 a 6", "Cambiar de plaza"], ["F", "Puerta"]]], ["Operaci\xF3n", [["M", "Mapa t\xE1ctico: rutas, marcadores y mediciones"], ["O", "Mantener: cargas, documentos, rehenes, detener y extraer"], ["P", "Pedir apoyo a una unidad propia"], ["Rueda", "Acercar o alejar la vista"], ["Esc", "Pausa"]]], ["En el m\xF3vil", [["Izquierda", "Mueve; al fondo corre, con poco recorrido camina despacio"], ["Derecha", "Apunta, y dispara al llegar al borde"], ["Tocar", "Apunta a ese punto; dos veces, marca"], ["Botones", "Recarga, agacharse, granada y arma; arriba, \xF3rdenes, mapa, inventario y m\xE9dico"]]]];
   var vis = /* @__PURE__ */ new Set();
   var Settings = class {
     // o: { opts, volumes(), quality(), fps(), voice(lang, el), main: es la del menú (lleva la casilla de pantalla completa) }
@@ -13598,7 +13678,7 @@ void main(void)\r
     return r << 16 | g << 8 | b;
   };
   function makeKit(type, seed, role) {
-    if (type === "operator") return Object.assign({ role }, { uni: C2("#857a5c"), vest: C2("#6f6448"), pouch: C2("#5e5440"), pack: C2("#685e44"), helm: C2("#77694e"), head: "helmet", headset: 1, glove: C2("#35302a"), pants: C2("#7a7054"), boot: C2("#4a3c2c"), skin: C2("#a37c5c"), camo: 1 }, role === "medic" ? { pack: C2("#5d634a"), medpack: 1 } : role === "mg" ? { pack: C2("#5a5240"), ammopack: 1 } : role === "gren" ? { bando: 1 } : {});
+    if (type === "operator") return Object.assign({ role }, { uni: C2("#857a5c"), vest: C2("#6f6448"), pouch: C2("#5e5440"), pack: C2("#685e44"), helm: C2("#77694e"), head: "helmet", headset: 1, glove: C2("#35302a"), pants: C2("#7a7054"), boot: C2("#4a3c2c"), skin: C2("#a37c5c"), camo: 1 }, role === "medic" ? { pack: C2("#5d634a"), medpack: 1 } : role === "mg" ? { pack: C2("#5a5240"), ammopack: 1 } : role === "gren" ? { bando: 1 } : role === "at" ? { pack: C2("#565039"), tubes: 3 } : {});
     const r = new RNG(seed * 977 + 13);
     const shirts = ["#5a5a3e", "#2b2b2b", "#857655", "#4e5640", "#2c3a56", "#6a4a34", "#3e4a3a"];
     const vests = ["#4a4a32", "#262626", "#7a6a4c", "#3a3e2c"];
@@ -14210,6 +14290,7 @@ void main(void)\r
         list.push(S2.primary.gun);
       }
       if (S2.sidearm) list.push(S2.sidearm.gun);
+      if (S2.launcher) list.push(S2.launcher.gun);
       if (S2.primary && S2.primary.def.gun === "m4gl") {
         S2.primary.gl = S2.primary.gl || makeGun("m203", 1);
         S2.primary.gun.gl = S2.primary.gl;
@@ -14221,6 +14302,60 @@ void main(void)\r
       this.health.helmet = S2.helmet ? 1 : 0;
       if (!S2.armor) this.health.plate = 0;
       else if (!this.health.plate && !this._plateGone) this.health.plate = 100;
+    }
+    // tubos AT4: índice del arma, cuántos quedan, y cambiar el que va listo por otro de los que lleva
+    get tube() {
+      return this.guns.findIndex((q) => q.id === "at4");
+    }
+    get tubes() {
+      const i = this.tube;
+      return i < 0 ? 0 : this.guns[i].chamber + this.guns[i].mags.length;
+    }
+    swapTube(type) {
+      const G5 = this.guns[this.tube];
+      if (!G5 || !this.inv || G5.reload >= 0 || G5.ammo === type && G5.chamber) return !!G5 && G5.ammo === type && !!G5.chamber;
+      const it = this.inv.all().find((q) => q.def.magType === "at4" && q.ammo === type);
+      if (!it) return false;
+      const p = it.parent, x = it.x, y = it.y, r = it.rot;
+      p.remove(it);
+      if (G5.chamber) {
+        const o = mkItem("at4t", { ammo: G5.ammo });
+        p.place(o, x, y, r) || this.inv.add(o);
+      }
+      G5.ammo = type;
+      G5.chamber = 1;
+      G5.mag = 0;
+      G5.cd = 1.1;
+      this.g.audio?.foley("switch", this.x, this.y, 0.9);
+      this.syncMags();
+      return true;
+    }
+    // el tubo gastado se tira; si queda otro, se prepara; si no, vuelve al fusil
+    tubeSpent() {
+      const g = this.g;
+      g.later(0.7, () => {
+        const i = this.tube;
+        if (i < 0 || !this.alive || this.guns[i].chamber) return;
+        this.syncMags();
+        if (this.guns[i].mags.length) {
+          if (this.gi === i) this.startReload();
+          return;
+        }
+        const gi = this.gi === i;
+        if (this.inv && this.inv.slots.launcher) {
+          this.inv.slots.launcher = null;
+          const P2 = this.guns[0];
+          if (gi) this.act = null;
+          this.gunsFromInv();
+          this.syncMags();
+          if (gi) {
+            this.gi = Math.max(0, this.guns.indexOf(P2));
+            this.gun.cd = 0.6;
+            g.audio?.foley("switch", this.x, this.y, 0.8);
+          }
+        } else if (gi) this.switchGun(0);
+        if (this.isPlayer) g.hud?.toast("No quedan tubos AT4");
+      });
     }
     syncMags() {
       if (!this.inv) return;
@@ -14274,7 +14409,7 @@ void main(void)\r
         if (gun._stage === 0 && t > 0.12) {
           gun._stage = 1;
           A?.foley(fam + "_out", this.x, this.y, 1);
-          if ((gun.empty || this.isPlayer === false) && !gun.w.mounted) this.g.fx.magDrop(this.x + Math.cos(this.aim) * 0.3, this.y + Math.sin(this.aim) * 0.3, this.aim);
+          if (gun.id !== "at4" && (gun.empty || this.isPlayer === false) && !gun.w.mounted) this.g.fx.magDrop(this.x + Math.cos(this.aim) * 0.3, this.y + Math.sin(this.aim) * 0.3, this.aim);
         }
         if (gun._stage === 1 && t > 0.6) {
           gun._stage = 2;
@@ -14417,9 +14552,10 @@ void main(void)\r
       if (!w.launcher) aimZ += S.gauss() * (0.05 + Math.min(aimDist, 150) * 42e-4) * (this.mount ? 0.45 : this.ads ? 0.8 : 1);
       if (w.rocket) {
         const a0 = this.aim + S.gauss() * spread * 0.6;
-        g.explosives.rocket(this, a0, aimDist, this.muzzleZ + 0.1, aimZ);
+        g.explosives.rocket(this, a0, aimDist, this.muzzleZ + 0.1, aimZ, gun.ammo);
         gun.recoil = 1;
         this.lastShot = g.time;
+        if (gun.id === "at4") this.tubeSpent();
         return true;
       }
       if (w.launcher) {
@@ -14507,9 +14643,339 @@ void main(void)\r
     }
   };
 
+  // js/sim/explosives.js
+  var G4 = 9.81;
+  var FRAG_W = { id: "frag", name: "Metralla", v0: 1250, E0: 300, k: 0.053, dmg: 32, frag: 1, steel: true, loud: 0 };
+  var ROCK = {
+    pg7v: { v: 115, g: 0.3, arm: 5, jet: 260, big: 1.3, R: 5.2, n: 150, motor: 1 },
+    at4heat: { v: 285, g: 1, arm: 12, jet: 420, big: 1.05, R: 4.4, n: 90, back: 1, at4: 1 },
+    at4hedp: { v: 285, g: 1, arm: 12, jet: 150, big: 1.35, R: 5.6, n: 190, back: 1, delay: 1, at4: 1 },
+    at4cs: { v: 215, g: 1, arm: 12, jet: 8, big: 1.2, R: 4.8, n: 80, hole: 0.8, at4: 1 }
+  };
+  var rock = (am2) => ROCK[am2] || ROCK.pg7v;
+  var power = (kind, am2) => kind === "gl" ? 1.25 : kind === "rpg" ? rock(am2).big : 1;
+  var FRAG40 = Object.assign({}, FRAG_W, { E0: 420, dmg: 46, k: 0.047 });
+  var Explosives = class {
+    constructor(g) {
+      this.g = g;
+      this.list = [];
+    }
+    // ------------------------------------------------ lanzamientos
+    throwGrenade(owner, tx, ty) {
+      const a = owner, d = clamp(dist(a.x, a.y, tx, ty), 2, 32), ang = Math.atan2(ty - a.y, tx - a.x);
+      const z0 = a.crouch ? 1.15 : 1.65, T3 = 0.42 + d / 17, vh = d / T3, vz = (0.5 * G4 * T3 * T3 - z0) / T3;
+      this.add({ kind: "frag", x: a.x + Math.cos(ang) * 0.35, y: a.y + Math.sin(ang) * 0.35, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz, fuse: 3.9 + srnd(0, 0.5), owner });
+      this.g.noise(a.x, a.y, 10, "step", a);
+    }
+    launch(owner, ang, distT, z0) {
+      const v = 76, d = clamp(distT, 5, 350), dz = 0.15 - z0, v2 = v * v, disc = v2 * v2 - G4 * (G4 * d * d + 2 * dz * v2);
+      const el2 = disc > 0 ? Math.atan((v2 - Math.sqrt(disc)) / (G4 * d)) : Math.PI / 4;
+      const vh = v * Math.cos(el2), vz = v * Math.sin(el2);
+      const o = this.add({ kind: "gl", x: owner.x + Math.cos(ang) * 0.7, y: owner.y + Math.sin(ang) * 0.7, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz, owner, flown: 0 });
+      this.launchFx(o, true);
+    }
+    // fogonazo, sonido y ruido del disparo de un proyectil (también para los que llegan por red)
+    launchFx(o, auth) {
+      const g = this.g, owner = o.owner, ang = Math.atan2(o.vy, o.vx), ox = o.x - Math.cos(ang) * (o.kind === "rpg" ? 0.8 : 0.7), oy = o.y - Math.sin(ang) * (o.kind === "rpg" ? 0.8 : 0.7);
+      if (o.kind === "gl") {
+        g.audio?.play("gl_launch", ox, oy, { gain: owner && owner.isPlayer ? 1.1 : 1.6, wet: 0.4 });
+        g.fx.launch("gl", ox, oy, ang);
+        if (auth) g.noise(ox, oy, 45, "shot", owner);
+      } else if (o.kind === "rpg" && rock(o.am).at4) {
+        const R2 = rock(o.am);
+        g.audio?.play("expl_close", ox, oy, { gain: owner && owner.isPlayer ? 1.1 : 1.7, wet: 0.7, rate: R2.back ? 1.7 : 2.1 });
+        g.audio?.play("gl_launch", ox, oy, { gain: 2.2, wet: 0.5, rate: 0.7 });
+        g.audio?.play("gund_dshk", ox, oy, { gain: 2.2, wet: 0.3, rate: 1.25 });
+        g.fx.launch(R2.back ? "at4" : "at4cs", ox, oy, ang);
+        g.later(0.8, () => g.fx.casing(ox, oy, ang, "at4", (x, y, fin) => fin && g.audio?.foley("weapondrop", x, y, 1)));
+        if (auth) {
+          g.noise(ox, oy, 230, "shot", owner);
+          if (R2.back) this.backblast(owner, ox, oy, ang);
+        }
+      } else if (o.kind === "rpg") {
+        g.audio?.play("gl_launch", ox, oy, { gain: 2.6, wet: 0.6, rate: 0.55 });
+        g.audio?.play("expl_far", ox, oy, { gain: 0.9, wet: 0.5, rate: 1.4 });
+        g.fx.launch("rpg", ox, oy, ang);
+        if (auth) {
+          g.noise(ox, oy, 160, "shot", owner);
+          if (owner && owner.team === 1 && g.squad.some((m) => m.callout)) {
+            const sq = g.squad.filter((m) => m.a.alive && dist(m.a.x, m.a.y, ox, oy) < 140 && g.world.los(m.a.x, m.a.y, 1.5, ox, oy, 1.4));
+            if (sq[0]) sq[0].callout("\xA1RPG!", "rpg_in");
+          }
+        }
+      }
+    }
+    // zona de rebufo: quién está en el cono de detrás (hasta r metros), y a cuánto queda una pared
+    behind(a, ang, r = 8) {
+      const W = this.g.world, L = [];
+      for (const o of this.g.actors) {
+        if (o === a || !o.alive || o.veh && o.veh === a.veh) continue;
+        const d = dist(o.x, o.y, a.x, a.y);
+        if (d > r || Math.abs((Math.atan2(o.y - a.y, o.x - a.x) - ang - Math.PI + 15.708) % 6.2832 - 3.1416) > 0.6) continue;
+        if (d < 1 || W.los(a.x, a.y, 1.2, o.x, o.y, 1.1)) L.push([o, d]);
+      }
+      return L;
+    }
+    wallBehind(a, ang, r = 4) {
+      const W = this.g.world, c = Math.cos(ang), s = Math.sin(ang);
+      for (let d = 0.5; d < r; d += 0.12) {
+        const i = W.idx(a.x - c * d, a.y - s * d);
+        if (i < 0 || W.solidAt(i, 1.2)) return d;
+      }
+      return 99;
+    }
+    // fuego por detrás del tubo: quema y derriba a quien esté ahí, y si hay una pared cerca, vuelve contra el que dispara
+    backblast(a, ox, oy, ang) {
+      if (!a) return;
+      const g = this.g;
+      for (const [o, d] of this.behind(a, ang, 9)) {
+        const k2 = clamp(1 - d / 9, 0, 1) * 0.9;
+        o.supp = 1;
+        if (k2 > 0.08) o.blast(k2, a.x, a.y, a);
+      }
+      const w = this.wallBehind(a, ang), room = g.world.indoor(a.x, a.y) ? 0.14 : 0, k = room + clamp(1 - w / 4, 0, 1) * 0.42;
+      if (k > 0.05) {
+        a.supp = 1;
+        a.blast(k, a.x - Math.cos(ang) * Math.min(w, 2), a.y - Math.sin(ang) * Math.min(w, 2), a);
+        if (a.isPlayer) g.hud?.toast("El rebufo ha rebotado contra ti: deja 4 m libres detr\xE1s");
+      }
+    }
+    // cohete casi recto. am: qué lleva (ROCK)
+    rocket(owner, ang, distT, z0, aimZ = 1, am2 = "pg7v") {
+      const K4 = rock(am2), v = K4.v, d = clamp(distT, 6, 600), t = d / v, gEff = G4 * K4.g, vz = (aimZ - z0 + 0.5 * gEff * t * t) / t;
+      const o = this.add({ kind: "rpg", x: owner.x + Math.cos(ang) * 0.8, y: owner.y + Math.sin(ang) * 0.8, z: z0, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vz, owner, flown: 0, am: am2 });
+      this.launchFx(o, true);
+    }
+    add(o, extra, fromNet) {
+      o.t = 0;
+      o.warned = /* @__PURE__ */ new Set();
+      this.list.push(o);
+      const N = this.g.net;
+      if (N && !fromNet) {
+        if (N.isHost) N.announceProjectile(o, extra);
+        else N.localProjectile(o);
+      }
+      return o;
+    }
+    remove(o) {
+      const i = this.list.indexOf(o);
+      if (i >= 0) this.list.splice(i, 1);
+      o.gone = true;
+    }
+    // ------------------------------------------------ física
+    update(dt) {
+      const W = this.g.world;
+      for (const o of this.list.slice()) {
+        o.t += dt;
+        if (o.kind === "gl" || o.kind === "rpg") {
+          this.stepGL(o, dt);
+          continue;
+        }
+        const sub = 3, h3 = dt / sub;
+        for (let s = 0; s < sub; s++) {
+          o.vz -= G4 * h3;
+          const nx = o.x + o.vx * h3, ny = o.y + o.vy * h3, nz = o.z + o.vz * h3;
+          const solid = (x, y, z) => {
+            const i = W.idx(x, y);
+            return i < 0 || !!W.solidAt(i, Math.max(0.05, z));
+          };
+          let hit2 = false;
+          if (solid(nx, o.y, nz)) {
+            o.vx = -o.vx * 0.35;
+            o.vy *= 0.7;
+            hit2 = true;
+          } else o.x = nx;
+          if (solid(o.x, ny, nz)) {
+            o.vy = -o.vy * 0.35;
+            o.vx *= 0.7;
+            hit2 = true;
+          } else o.y = ny;
+          const gz = 0.04;
+          if (nz <= gz) {
+            if (o.vz < -1.2) {
+              hit2 = true;
+            }
+            o.z = gz;
+            o.vz = Math.abs(o.vz) > 1.2 ? -o.vz * 0.28 : 0;
+            const f = Math.exp(-h3 * (o.vz === 0 ? 4.5 : 18));
+            o.vx *= f;
+            o.vy *= f;
+          } else o.z = nz;
+          if (hit2 && Math.hypot(o.vx, o.vy, o.vz) > 1.4 && o.t - (o.lastB || 0) > 0.08) {
+            o.lastB = o.t;
+            this.g.audio?.play("gren_bounce", o.x, o.y, { gain: 0.7, wet: 0.3, z: o.z });
+            this.g.noise(o.x, o.y, 9, "impact", null);
+          }
+        }
+        o.fuse -= dt;
+        if (o.fuse <= 0) {
+          if (o.vis) {
+            if (o.fuse < -3) this.remove(o);
+            continue;
+          }
+          this.remove(o);
+          this.explode(o.x, o.y, Math.max(0.1, o.z), o.owner, "frag", o.nid);
+        }
+      }
+      this.warn();
+    }
+    stepGL(o, dt) {
+      const W = this.g.world, x0 = o.x, y0 = o.y, z0 = o.z;
+      const K4 = o.kind === "rpg" ? rock(o.am) : null;
+      o.vz -= G4 * (K4 ? K4.g : 1) * dt;
+      if (K4) {
+        if (K4.motor || o.flown < 40) this.g.fx.rocketSmoke(o);
+        if (o.flown > 900) {
+          this.remove(o);
+          this.explode(o.x, o.y, o.z, o.owner, "rpg", void 0, o.am);
+          return;
+        }
+      }
+      const x1 = x0 + o.vx * dt, y1 = y0 + o.vy * dt, z1 = z0 + o.vz * dt;
+      o.flown += Math.hypot(x1 - x0, y1 - y0);
+      let hit2 = null;
+      W.trace(x0, y0, x1, y1, (i, t0, t1) => {
+        if (i < 0) {
+          hit2 = { t: t0, out: true };
+          return true;
+        }
+        const z = z0 + (z1 - z0) * t0;
+        if (z <= 0.02) {
+          hit2 = { t: t0 };
+          return true;
+        }
+        if (W.solidAt(i, z)) {
+          hit2 = { t: Math.max(0, t0 - 0.02) };
+          return true;
+        }
+        return false;
+      });
+      {
+        const V2 = this.g.vehicles, q = V2.list.length ? V2.segHit(x0, y0, z0, x1, y1, z1, o.owner, o.flown) : null;
+        if (q && (!hit2 || q.t < hit2.t)) hit2 = { t: Math.max(0, q.t - 0.01), veh: q };
+      }
+      if (!hit2) for (const a of this.g.actors) {
+        if (!a.alive || a === o.owner || a.veh) continue;
+        const d = dist(a.x, a.y, x1, y1), z = z1;
+        if (d < 0.4 && z < a.height) {
+          hit2 = { t: 1, actor: a };
+          break;
+        }
+      }
+      if (!hit2 && z1 <= 0.02) hit2 = { t: clamp(z0 / Math.max(1e-4, z0 - z1), 0, 1) };
+      if (!hit2) {
+        o.x = x1;
+        o.y = y1;
+        o.z = z1;
+        this.g.fx.smokeTrail(o.x, o.y);
+        return;
+      }
+      const hx2 = x0 + (x1 - x0) * hit2.t, hy = y0 + (y1 - y0) * hit2.t, hz = Math.max(0.05, z0 + (z1 - z0) * hit2.t);
+      this.remove(o);
+      if (hit2.out || o.vis) return;
+      if (o.flown < (K4 ? K4.arm : 14)) {
+        this.g.audio?.impact("metal", hx2, hy, hz, false);
+        if (hit2.actor) hit2.actor.takeHit("thorax", 25, 600, o.vx / 76, o.vy / 76, o.owner);
+        if (this.g.net?.isHost) this.g.net.T.broadcast({ t: "dud", nid: o.nid, x: +hx2.toFixed(2), y: +hy.toFixed(2) });
+        return;
+      }
+      if (hit2.veh) this.g.vehicles.jet(hit2.veh, o.vx, o.vy, o.vz, K4 ? K4.jet : 65, o.owner);
+      const vv = Math.hypot(o.vx, o.vy) || 1, ux = o.vx / vv, uy = o.vy / vv;
+      if (K4 && (K4.delay || K4.hole) && !hit2.veh && !hit2.actor && hz > 0.1) {
+        let e = 0.05;
+        const W1 = this.g.world, max = K4.hole ? 0.9 : 0.65;
+        for (; e < max; e += 0.06) {
+          const i = W1.idx(hx2 + ux * e, hy + uy * e);
+          if (i < 0) break;
+          if (e > 0.1 && !W1.solidAt(i, hz)) break;
+        }
+        if (K4.hole) this.g.breach(hx2 + ux * Math.min(e, 0.6) / 2, hy + uy * Math.min(e, 0.6) / 2, K4.hole);
+        if (e < max) {
+          const i = W1.idx(hx2 + ux * (e + 0.7), hy + uy * (e + 0.7)), q = i >= 0 && !W1.solidAt(i, hz) ? e + 0.7 : e + 0.1;
+          this.explode(hx2 + ux * q, hy + uy * q, Math.max(0.5, hz), o.owner, o.kind, o.nid, o.am);
+          return;
+        }
+      }
+      this.explode(hx2 - o.vx / vv * 0.15, hy - o.vy / vv * 0.15, hz, o.owner, o.kind, o.nid, o.am);
+    }
+    // aviso de granada: la IA corre y el jugador ve el indicador
+    warn() {
+      const g = this.g;
+      for (const o of this.list) {
+        if (o.kind !== "frag" || o.t < 0.5) continue;
+        for (const ai of g.ai) {
+          const a = ai.a;
+          if (!a.alive || a.downed || a.mount || o.warned.has(a)) continue;
+          const d = dist(a.x, a.y, o.x, o.y);
+          if (d < 7 && g.world.los(a.x, a.y, a.eyeZ, o.x, o.y, 0.2)) {
+            o.warned.add(a);
+            ai.grenadeAlert?.(o);
+          }
+        }
+      }
+    }
+    // ------------------------------------------------ explosión
+    // explosión que llega del anfitrión: se quita el proyectil visual y se reproducen los efectos
+    remoteBoom(m, o) {
+      if (o) this.remove(o);
+      this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am);
+    }
+    explode(x, y, z, owner, kind, nid, am2) {
+      const g = this.g, W = g.world, big = power(kind, am2), RR = kind === "rpg" ? rock(am2).R : kind === "gl" ? 5.8 : 4.2;
+      if (g.net?.isHost) g.net.T.broadcast({ t: "boom", nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, am: am2, o: owner ? owner.id : 0 });
+      this.blastFx(x, y, z, owner, kind, false, am2);
+      g.noise(x, y, 320, "shot", owner);
+      for (const a of g.actors) {
+        if (!a.alive) continue;
+        const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6);
+        if (d > 6) continue;
+        if (!W.los(x, y, Math.max(0.3, z + 0.2), a.x, a.y, a.torsoZ)) {
+          if (d < 2.2) a.supp = 1;
+          continue;
+        }
+        const k = clamp(1 - d / RR, 0, 1) ** 2 * big;
+        a.supp = 1;
+        if (k > 0) a.blast(k, x, y, owner);
+        if (a.isPlayer) {
+          g.fx.shake(0.4 * (1 - d / 6));
+          g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / 6));
+        }
+      }
+      this.g.vehicles.blast(x, y, z, big, owner);
+      for (let yy = -5; yy <= 5; yy += 0.5) for (let xx = -5; xx <= 5; xx += 0.5) {
+        if (xx * xx + yy * yy > 25) continue;
+        const ci = W.idx(x + xx, y + yy);
+        if (ci >= 0 && W.flag[ci] & F_WIN && W.flag[ci] & F_GLASS && W.los(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci);
+      }
+      for (const d of g.doors.list) if (!d.open && d.kind === "door" && dist(d.cx, d.cy, x, y) < 3) g.doors.toggle(d, null, true);
+    }
+    // sonido, metralla, luz, fuego, humo, cascotes y quemado; en un invitado (vis), sacudida y destello del jugador local
+    blastFx(x, y, z, owner, kind, vis2, am2) {
+      const g = this.g, W = g.world, big = power(kind, am2);
+      g.audio?.explosion(x, y, z, big);
+      const n = kind === "gl" ? 240 : kind === "rpg" ? rock(am2).n : 160;
+      for (let k = 0; k < n; k++) {
+        const ang = srnd(0, Math.PI * 2), slope = srnd(-0.18, 0.5) + (z > 0.6 ? srnd(-0.4, 0) : 0);
+        g.ballistics.fire(owner, kind === "gl" ? FRAG40 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k);
+      }
+      const P2 = g.player?.a;
+      if (P2) {
+        const dp = dist(P2.x, P2.y, x, y);
+        g.fx.shake(clamp(0.5 - dp / 60, 0, 0.5));
+        if (vis2 && P2.alive && dp < 6 && W.los(x, y, Math.max(0.3, z + 0.2), P2.x, P2.y, P2.torsoZ)) {
+          P2.supp = 1;
+          g.fx.shake(0.4 * (1 - dp / 6));
+          g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - dp / 6));
+        }
+      }
+      g.fx.blast(x, y, z, kind);
+    }
+  };
+
   // js/sim/ai.js
   var CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
   var FAIR_MAX = 72;
+  var FAIR_TERR = 94;
   function clearRoute(g, x, y, fx, fy) {
     const W = g.world, i0 = W.idx(x, y);
     if (i0 < 0) return null;
@@ -15610,6 +16076,49 @@ void main(void)\r
       } else this.stuckT = 0;
       return Math.atan2(vy, vx);
     }
+    // cohete: quieto, saca el lanzador, apunta un momento y dispara
+    rocketShot(dt) {
+      const a = this.a, g = this.g, S2 = this.rpgShot;
+      a.move(dt, 0, 0, 10, 14);
+      a.crouch = false;
+      if (!a.alive || a.downed || g.time - S2.t0 > 14) {
+        this.rpgShot = null;
+        if (a.gi !== 0) a.switchGun(0);
+        return;
+      }
+      if (a.gi !== S2.gi) {
+        if (a.gun.reload < 0) a.switchGun(S2.gi);
+        return;
+      }
+      if (S2.v) {
+        const t = dist(a.x, a.y, S2.v.x, S2.v.y) / a.w.v0;
+        S2.x = S2.v.x + S2.v.vx * t;
+        S2.y = S2.v.y + S2.v.vy * t;
+      } else if (this.visible && this.tgt) {
+        S2.x = this.tgt.x;
+        S2.y = this.tgt.y;
+      }
+      const ang = Math.atan2(S2.y - a.y, S2.x - a.x);
+      this.aimTurn(dt, ang, true);
+      if (a.gun.mag + a.gun.chamber === 0) {
+        if (a.gun.reload < 0 && !a.startReload()) {
+          a.switchGun(0);
+          this.rpgShot = null;
+        }
+        return;
+      }
+      if (Math.abs(angDiff(ang, a.aim)) < 0.03 && g.time - S2.t0 > 1.6 && a.canFire()) {
+        if (a.fire(a.w.ads * 1.5 + this.aimErr * 0.4, 1, dist(a.x, a.y, S2.x, S2.y))) {
+          this.rpgShot = null;
+          if (a.gun.id !== "at4") this.g.later(1.2, () => {
+            if (a.alive && a.gun.w.rocket) {
+              if (!a.startReload()) a.switchGun(0);
+              this.g.later(6, () => a.alive && a.gun.w.rocket && a.gun.reload < 0 && a.switchGun(0));
+            }
+          });
+        }
+      }
+    }
     // puesto de marcha: de paseo, columna abierta a los dos lados del camino; si van a buscar a alguien, cuña. Donde no cabe, se cierra
     rank(L) {
       const W = this.g.world, k = this.sp.pl, r = k + 1 >> 1, sd = k % 2 ? 1 : -1, h3 = L.mh ?? L.a.aim, c = Math.cos(h3), s = Math.sin(h3), [bk, lt] = this.hurry ? [3.1 * r, 3.8 * r * sd] : [3.2 * k, 2.2 * sd], o = W.nearestNav(L.a.x, L.a.y, 2);
@@ -15628,42 +16137,7 @@ void main(void)\r
       const drag = st === "assist" && this.assist && this.assist.phase === "drag";
       const sp = drag ? 1 : st === "reposition" || st === "withdraw" ? 3.6 : st === "reinforce" ? 3 : st === "flee" ? 4.2 : st === "assist" ? 3.4 : st === "wounded" ? 0.35 : st === "alert" && this.push ? 3 : st === "patrol" || st === "idle" ? (this.hurry ? this.sp.pl ? 2.9 : 2.5 : 1.2) * (this.rankD > 5 ? 1.5 : this.rankD > 2.2 ? 1.2 : 1) : st === "combat" ? 1.6 : 1.8;
       if (this.rpgShot) {
-        const S2 = this.rpgShot;
-        a.move(dt, 0, 0, 10, 14);
-        a.crouch = false;
-        if (!a.alive || a.downed || g.time - S2.t0 > 14) {
-          this.rpgShot = null;
-          if (a.gi !== 0) a.switchGun(0);
-          return;
-        }
-        if (a.gi !== S2.gi) {
-          if (a.gun.reload < 0) a.switchGun(S2.gi);
-          return;
-        }
-        if (this.visible && this.tgt) {
-          S2.x = this.tgt.x;
-          S2.y = this.tgt.y;
-        }
-        const ang = Math.atan2(S2.y - a.y, S2.x - a.x);
-        this.aimTurn(dt, ang, true);
-        if (a.gun.mag + a.gun.chamber === 0) {
-          if (a.gun.reload < 0 && !a.startReload()) {
-            a.switchGun(0);
-            this.rpgShot = null;
-          }
-          return;
-        }
-        if (Math.abs(angDiff(ang, a.aim)) < 0.03 && g.time - S2.t0 > 1.6 && a.canFire()) {
-          if (a.fire(a.w.ads * 1.5 + this.aimErr * 0.4, 1, dist(a.x, a.y, S2.x, S2.y))) {
-            this.rpgShot = null;
-            this.g.later(1.2, () => {
-              if (a.alive && a.gun.w.rocket) {
-                if (!a.startReload()) a.switchGun(0);
-                this.g.later(6, () => a.alive && a.gun.w.rocket && a.gun.reload < 0 && a.switchGun(0));
-              }
-            });
-          }
-        }
+        this.rocketShot(dt);
         return;
       }
       let face = this.followPath(dt, sp);
@@ -15756,7 +16230,7 @@ void main(void)\r
       const TG = this.tgt, human = TG && (TG.isPlayer || TG.human);
       let unseen = false;
       if (human) {
-        if (d > FAIR_MAX) return;
+        if (d > (g.terr ? FAIR_TERR : FAIR_MAX)) return;
         const v = TG.field, m = 1.5;
         unseen = v ? a.x < v[0] - m || a.x > v[2] + m || a.y < v[1] - m || a.y > v[3] + m : Math.abs(a.x - TG.x) > 32 || Math.abs(a.y - TG.y) > 19;
         unseen = unseen && d > 22;
@@ -16326,6 +16800,7 @@ void main(void)\r
       }
       if (a.veh && this.order.type === "suppress" && t > this.order.t) this.order = this.order.prev || { type: "follow" };
       if (g.vehicles.list.length && this.ride(t)) return;
+      if (a.tubes > 0 && !a.veh && this.atThink(t)) return;
       if (!(this.role === "medic" && this.medTarget && !this.visible && a.supp < 0.4) && this.tactics(t)) {
         if (this.roe === "free" && this.know && this.lob(t)) return;
         if (this.roe === "hold" && this.status === "En contacto") this.status = "Alto el fuego";
@@ -16490,6 +16965,119 @@ void main(void)\r
       for (const o of g.actors) if (o.alive && !isEnemy(a, o) && (dist(o.x, o.y, k.x, k.y) < safe || dist(o.x + (o.vx || 0) * 2, o.y + (o.vy || 0) * 2, k.x, k.y) < safe)) return 0;
       for (const m of g.squad) if (m.path && m.path.length && dist(m.path[m.path.length - 1][0], m.path[m.path.length - 1][1], k.x, k.y) < safe) return 0;
       return n;
+    }
+    // antitanque: vehículos con enemigos dentro (o el que le hayan señalado) y, con munición para ello, armas fijas y grupos atrincherados.
+    // No dispara con nadie propio en el rebufo ni cerca del blanco. Devuelve true si se encarga
+    atThink(t) {
+      const a = this.a, g = this.g, W = g.world, X = g.explosives;
+      if (this.rpgShot) {
+        this.status = "AT4";
+        this.state = "combat";
+        this.path = null;
+        return true;
+      }
+      let V2 = this.atV ? g.vehicles.get(this.atV) : null;
+      if (this.atV && (!V2 || V2.dead || V2.fire > 0.5 || t > this.atT)) {
+        if (V2 && (V2.dead || V2.fire > 0.5)) this.callout("Veh\xEDculo destruido.", "target_down");
+        this.atV = 0;
+        V2 = null;
+      }
+      const G5 = a.guns[a.tube];
+      if (!G5 || G5.reload >= 0 || this.roe === "hold" && !V2 || a.supp > 0.7 || t - (this.atL ?? -99) < (V2 ? 5 : 9) || t < (this.atN || 0)) return false;
+      this.atN = t + 0.4;
+      const sees = (v) => {
+        const d = dist(a.x, a.y, v.x, v.y);
+        if (d < 15 || d > 260) return false;
+        const h3 = v.def.H * 0.6;
+        for (const [l, s] of [[0, 0], [v.def.L * 0.4, 0], [-v.def.L * 0.4, 0]]) {
+          const [x, y] = v.toWorld(l, s), k2 = (d - 2.6) / d;
+          if (W.los(a.x, a.y, 1.5, a.x + (x - a.x) * k2, a.y + (y - a.y) * k2, h3)) return true;
+        }
+        return false;
+      }, foes = (v) => v.seats.some((o) => o && o.alive && isEnemy(a, o));
+      let tg = null, want = null;
+      if (V2) {
+        if (!sees(V2)) {
+          if (!this.path || t > (this.atG || 0)) {
+            this.atG = t + 3;
+            let b = null;
+            for (let i = 0; i < 26; i++) {
+              const an = srnd(0, 6.283), r = srnd(4, 38), n = W.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 1.5);
+              if (n < 0) continue;
+              const [x, y] = W.navXY(n), d = dist(x, y, V2.x, V2.y);
+              if (d < 18 || d > 230) continue;
+              const k2 = (d - V2.rad - 0.4) / d;
+              if (!W.los(x, y, 1.5, x + (V2.x - x) * k2, y + (V2.y - y) * k2, V2.def.H * 0.7)) continue;
+              const s = r + (d < 30 ? 15 : 0);
+              if (!b || s < b.s) b = { x, y, s };
+            }
+            if (b) this.goto(b.x, b.y);
+            else if (dist(a.x, a.y, V2.x, V2.y) > 60) this.goto(V2.x, V2.y);
+          }
+          this.state = "reposition";
+          this.status = "Buscando tiro";
+          return !!this.path;
+        }
+        tg = V2;
+      } else {
+        let bs = 0;
+        for (const v of g.vehicles.list) {
+          if (v.asleep || v.dead || v.over || v.fire > 0.4 || !foes(v)) continue;
+          const d = dist(a.x, a.y, v.x, v.y), known = v.seats.some((o) => o && g.squad.some((m) => m.dets && (m.dets.get(o) || 0) > 0.5)) || d < 110 && (v.speed > 1 || t - (v.gunShot ?? -9) < 6);
+          if (!known || !sees(v)) continue;
+          const s = 200 - d + (v.guns.some((M) => M.user) ? 120 : 0) + (v.def.body.armor ? 40 : 0);
+          if (s > bs) {
+            bs = s;
+            tg = v;
+          }
+        }
+      }
+      let k = null;
+      if (!tg) {
+        k = this.know;
+        if (!k || !k.who || t - this.engageT > 6 || dist(a.x, a.y, k.x, k.y) < 24 || dist(a.x, a.y, k.x, k.y) > 190 || !(this.nadeSpot(k, t, 12) >= 3 || k.who.mount && !k.who.veh && t - k.t < 5)) return false;
+      }
+      const L = new Set(a.inv.ammoTypes(G5.w));
+      if (G5.chamber) L.add(G5.ammo);
+      const T3 = tg || k, ang = Math.atan2(T3.y - a.y, T3.x - a.x), back = X.wallBehind(a, ang) < 4 || W.indoor(a.x, a.y), O2 = tg ? tg.def.body.armor ? ["at4heat", "at4hedp"] : back ? ["at4cs", "at4heat", "at4hedp"] : ["at4heat", "at4hedp", "at4cs"] : ["at4hedp", "at4cs"];
+      want = O2.find((q) => L.has(q) && !(back && ROCK[q].back));
+      if (!want) {
+        if (O2.some((q) => L.has(q))) this.atMove(t, ang, T3);
+        return !!this.path && this.status === "Buscando sitio";
+      }
+      if (g.actors.some((o) => o.alive && o !== a && !isEnemy(a, o) && dist(o.x, o.y, T3.x, T3.y) < 8) || this.allyInLine(T3.x, T3.y)) return false;
+      if (ROCK[want].back && X.behind(a, ang, 7).some(([o]) => !isEnemy(a, o))) {
+        if (t - (this.atC ?? -9) > 5) {
+          this.atC = t;
+          this.callout("\xA1Despejad detr\xE1s, rebufo!");
+        }
+        this.atMove(t, ang, T3);
+        return this.status === "Buscando sitio" && !!this.path;
+      }
+      if ((G5.ammo !== want || !G5.chamber) && !a.swapTube(want)) return false;
+      this.atL = t;
+      this.path = null;
+      this.rpgShot = { x: T3.x, y: T3.y, gi: a.tube, t0: t, v: tg || null };
+      this.callout(want === "at4cs" ? "\xA1AT4 fuera!" : "\xA1AT4, cuidado con el rebufo!", "gl_out");
+      this.state = "combat";
+      this.status = "AT4";
+      return true;
+    }
+    // apartarse unos metros a un lado para tener detrás despejado
+    atMove(t, ang, T3) {
+      const W = this.g.world, a = this.a;
+      if (this.path && this.status === "Buscando sitio") return;
+      for (let i = 0; i < 16; i++) {
+        const s = i % 2 ? 1 : -1, r = 2.5 + i * 0.5, an = ang + s * (1.2 + srnd(0, 0.8)), n = W.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 1);
+        if (n < 0) continue;
+        const [x, y] = W.navXY(n);
+        if (W.indoor(x, y) || this.g.explosives.wallBehind({ x, y }, Math.atan2(T3.y - y, T3.x - x)) < 4.5 || this.g.explosives.behind({ x, y }, Math.atan2(T3.y - y, T3.x - x), 7).some(([o]) => o !== a)) continue;
+        if (this.goto(x, y)) {
+          this.state = "reposition";
+          this.status = "Buscando sitio";
+          return;
+        }
+      }
     }
     // granadas: devuelve true si acaba de lanzar una de mano. Entre todo el equipo, una cada 25 s como mucho
     lob(t) {
@@ -16754,6 +17342,10 @@ void main(void)\r
         a.move(dt, 0, 0, 10, 14);
         a.crouch = true;
         a.ads = false;
+        return;
+      }
+      if (this.rpgShot) {
+        this.rocketShot(dt);
         return;
       }
       {
@@ -17840,10 +18432,11 @@ void main(void)\r
       const L = (g.front.felled || []).filter((p) => p.type === T3 && p.x > i.r[0] && p.x < i.r[2] && p.y > i.r[1] && p.y < i.r[3]).map((p) => p.id);
       if (L.length) tg[i.id] = [...new Set((tg[i.id] || []).concat(L))];
     }
-    return { d: [...g.doors.log], g: [...g.brokenGlass], p: [...g.brokenIds], h: [...hp].map(([k, v]) => [k, Math.round(v)]), tg };
+    return { d: [...g.doors.log], g: [...g.brokenGlass], p: [...g.brokenIds], h: [...hp].map(([k, v]) => [k, Math.round(v)]), b: g.breaches.slice(), tg };
   }
   function worldLoad(g, d) {
     if (!d) return;
+    for (const b of d.b || []) g.breaches.push(b);
     for (const [k, v] of d.d) g.doors.log.set(k, v);
     for (const k of d.p) if (!g.brokenIds.has(k)) {
       g.brokenIds.add(k);
@@ -18843,7 +19436,7 @@ uniform vec4 uOrg[24]; uniform float uRows; uniform float uAng;
 void main(){
   int row=int(floor(vUv.y*uRows)); float ai=floor(vUv.x*uAng); float a=(ai+.5)/uAng*6.2831853;
   vec4 o=uOrg[row]; if(o.w<=0.){ O=vec4(1.,0.,0.,1.); return; }
-  vec2 d=vec2(cos(a),sin(a)); float R=o.w, dist=R, stp=0.045; int n=int(R/stp);
+  vec2 d=vec2(cos(a),sin(a)); float R=o.w, dist=R, stp=max(0.045,R/1480.); int n=int(R/stp);
   for(int i=3;i<1500;i++){ if(i>n) break; float t=float(i)*stp; vec2 q=o.xy+d*t;
     if(inW(q) && opaq(col(cellOf(q)),o.z)){ dist=t; break; } }
   float v=clamp(dist/R,0.,1.); float hi=floor(v*255.)/255.; O=vec4(hi,fract(v*255.),0.,1.);
@@ -19140,7 +19733,7 @@ void main(){
           vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SO=litAt(wq, hg ? kk.lo : kk.top, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
     vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); vec3 cs=shade(a,vec3(0.,0.,1.),Pp,SO.x,max(SO.y,0.12),cl,0.); colL=mix(colL,cs,low.a); }
   // ---- niebla de visi\xF3n (lo que el operador no puede ver queda oscuro y desaturado)
-  float vis = polar(0,uEye.xy,uEye.w,wp,0.28);
+  float vis = polar(0,uEye.xy,uEye.w,wp,0.28)*(1.-smoothstep(uEye.w*0.93,uEye.w,distance(wp,uEye.xy)));
   float lum=dot(colL,vec3(0.3,0.59,0.11));
   colL=mix(mix(vec3(lum),colL,0.3)*uFogDark*vec3(0.9,0.96,1.1),colL,vis);
   vec3 outc=colL;
@@ -21995,8 +22588,8 @@ void main(){
   var STEEL = ["#c4c3a4", "#7d7c5e", "#3c3b2a"];
   var COPPER2 = ["#f0b48a", "#a9683f", "#55301a"];
   var GREEN = ["#a9b48e", "#66704c", "#2f3522"];
-  var CAL2 = { "9": [0.019, 0.01, BRASS2, "r"], "556": [0.045, 96e-4, BRASS2, "b"], "545": [0.04, 0.01, GREEN, "b"], "39": [0.039, 0.0113, STEEL, "b"], "51": [0.051, 0.012, BRASS2, "b"], "54": [0.054, 0.0125, COPPER2, "b"], "12": [0.066, 0.021, ["#ff7a5a", "#c22a1c", "#5c0f0a"], "c"], "50": [0.099, 0.0205, BRASS2, "b"], "108": [0.108, 0.0217, STEEL, "b"], "40": [0.046, 0.041, ["#f2f2ea", "#b4b5ad", "#5f605a"], "g"], link: [0.02, 0.013, ["#77797c", "#3d3f42", "#1b1c1e"], "l"] };
-  var GUN = { m4: ["556", 1.85, 3], m4gl: ["556", 1.85, 3], m249: ["556", 1.6, 2.2, 1], g19: ["9", 1.9, 2.2], akm: ["39", 1, 4.6], rpk: ["39", 1, 4.4], ak74: ["545", 1, 4.4], pkm: ["54", -1.55, 2.6], pkm_t: ["54", -1.55, 2.6], svd: ["54", 1, 4.2], mk14: ["51", 1.2, 3.6], m1014: ["12", 1.6, 2.6], dshk: ["108", 0.1, 0.8], m2: ["50", 2.6, 0.7, 1], m203: ["40", 2.7, 0.5] };
+  var CAL2 = { "9": [0.019, 0.01, BRASS2, "r"], "556": [0.045, 96e-4, BRASS2, "b"], "545": [0.04, 0.01, GREEN, "b"], "39": [0.039, 0.0113, STEEL, "b"], "51": [0.051, 0.012, BRASS2, "b"], "54": [0.054, 0.0125, COPPER2, "b"], "12": [0.066, 0.021, ["#ff7a5a", "#c22a1c", "#5c0f0a"], "c"], "50": [0.099, 0.0205, BRASS2, "b"], "108": [0.108, 0.0217, STEEL, "b"], "40": [0.046, 0.041, ["#f2f2ea", "#b4b5ad", "#5f605a"], "g"], tubo: [0.55, 0.052, ["#7d8560", "#565d3e", "#2b2f1d"], "t"], link: [0.02, 0.013, ["#77797c", "#3d3f42", "#1b1c1e"], "l"] };
+  var GUN = { m4: ["556", 1.85, 3], m4gl: ["556", 1.85, 3], m249: ["556", 1.6, 2.2, 1], g19: ["9", 1.9, 2.2], akm: ["39", 1, 4.6], rpk: ["39", 1, 4.4], ak74: ["545", 1, 4.4], pkm: ["54", -1.55, 2.6], pkm_t: ["54", -1.55, 2.6], svd: ["54", 1, 4.2], mk14: ["51", 1.2, 3.6], m1014: ["12", 1.6, 2.6], dshk: ["108", 0.1, 0.8], m2: ["50", 2.6, 0.7, 1], m203: ["40", 2.7, 0.5], at4: ["tubo", 2.2, 0.8] };
   function draw(x, ox, oy, w, h3, C4, f) {
     x.save();
     x.translate(ox, oy);
@@ -22020,6 +22613,15 @@ void main(){
       x.ellipse(w * 0.35, h3 / 2, w * 0.35, h3 / 2, 0, 0, 6.283);
       x.rect(w * 0.45, h3 * 0.2, w * 0.5, h3 * 0.6);
     } else x.rect(0, 0, w, h3);
+    if (f === "t") {
+      x.fill();
+      x.fillStyle = "#1a1b18";
+      x.fillRect(0, 0, w * 0.06, h3);
+      x.fillRect(w * 0.93, 0, w * 0.07, h3);
+      x.fillRect(w * 0.52, 0, w * 0.13, h3);
+      x.restore();
+      return;
+    }
     x.fill();
     if (f === "l") {
       x.globalCompositeOperation = "destination-out";
@@ -22054,7 +22656,7 @@ void main(){
       const base = new PX10.BaseTexture(c, { mipmap: PX10.MIPMAP_MODES.ON, scaleMode: PX10.SCALE_MODES.LINEAR });
       let X = 4, row = 0;
       for (const k in CAL2) {
-        const [L, D2, C4, f] = CAL2[k], w = Math.round(28 + L * 560), h3 = Math.max(7, Math.round(w * D2 / L));
+        const [L, D2, C4, f] = CAL2[k], w = Math.min(238, Math.round(28 + L * 560)), h3 = Math.max(7, Math.round(w * D2 / L));
         if (X + w > 250) {
           X = 4;
           y += row + 8;
@@ -22655,6 +23257,23 @@ void main(){
         return;
       }
       const bx = ox - Math.cos(ang) * 1.2, by = oy - Math.sin(ang) * 1.2;
+      if (kind === "at4" || kind === "at4cs") {
+        const cs = kind === "at4cs", n = cs ? 22 : 40;
+        for (let k = 0; k < n; k++) {
+          const a = ang + Math.PI + rnd(-0.42, 0.42), sp = rnd(4, cs ? 9 : 22);
+          this.spawn(k % 4 ? "low" : "high", this.T.puff[k % 3], { x: bx, y: by, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 0.03, s0: 0.5, s1: rnd(1.8, cs ? 2.6 : 4), a0: cs ? 0.42 : 0.7, a1: 0, life: rnd(1.4, cs ? 2.2 : 4), tint: cs ? 15002350 : k % 5 ? 12102804 : 8025192, wind: 0.8, rise: 0.4 });
+        }
+        for (let k = 0; k < 6; k++) this.spawn("low", this.T.puff[k % 3], { x: ox + Math.cos(ang) * 0.9, y: oy + Math.sin(ang) * 0.9, z: 1.3, vx: Math.cos(ang) * rnd(1, 5) + rnd(-1, 1), vy: Math.sin(ang) * rnd(1, 5) + rnd(-1, 1), drag: 0.08, s0: 0.3, s1: rnd(1, 1.8), a0: 0.45, a1: 0, life: rnd(0.8, 1.6), tint: 13616818, wind: 0.8 });
+        if (!cs) {
+          const p = this.spawn("fx", this.T.flash[1], { x: bx - Math.cos(ang) * 1.3, y: by - Math.sin(ang) * 1.3, s0: 3.2, s1: 4, a0: 1, a1: 0, life: 0.09, rot: ang + Math.PI });
+          p.sy = 0.8;
+          this._apply(p);
+          this.light(bx, by, 1.2, 14, [1, 0.68, 0.36], 6, 0.14, 8);
+        }
+        this.light(ox, oy, 1.4, 9, [1, 0.8, 0.5], 3, 0.09, 6);
+        this.shake(0.35 * clamp(1 - Math.hypot(ox - this.g.player.a.x, oy - this.g.player.a.y) / 25, 0, 1));
+        return;
+      }
       for (let k = 0; k < 14; k++) {
         const a = ang + Math.PI + rnd(-0.5, 0.5), sp = rnd(3, 11);
         this.spawn("low", this.T.puff[k % 3], { x: bx, y: by, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 0.04, s0: 0.4, s1: rnd(1.6, 2.8), a0: 0.6, a1: 0, life: rnd(1.4, 2.6), tint: 12102804, wind: 0.6 });
@@ -22730,6 +23349,7 @@ void main(){
     rpk: { len: 104, grip: [22, 3.5], sup: [60, -0.5], mag: [40, 6], col: 2303014, furn: 7029798, curved: 1 },
     m1014: { len: 100, grip: [22, 3.5], sup: [58, -0.5], mag: [40, 3], col: 1842463, furn: 2237221 },
     rpg: { len: 120, grip: [40, 3.5], sup: [56, -0.5], mag: [44, 3], col: 3817002, furn: 7029798 },
+    at4: { len: 104, grip: [46, 3.5], sup: [60, -0.5], mag: [52, 3], col: 5857343, furn: 3816748 },
     g19: { len: 19, grip: [30, 1.5], sup: [31, -1.5], pistol: 1, col: 1776670 }
   };
   function drawGun(g, id, keep2) {
@@ -22742,6 +23362,19 @@ void main(){
       return;
     }
     const L = G5.len, fu = G5.furn, bc = G5.col;
+    if (id === "at4") {
+      g.beginFill(1710872).drawPolygon([-34, -4.6, -28, -3.9, -28, 3.9, -34, 4.6]).endFill();
+      g.beginFill(4870196).drawRoundedRect(-29, -3.8, 96, 7.6, 1).endFill();
+      g.beginFill(6976080).drawRect(-28, -2.4, 94, 1.8).endFill();
+      g.beginFill(3817514).drawRect(-28, 1.8, 94, 1.6).endFill();
+      g.beginFill(1776665).drawRoundedRect(65, -4.8, 7, 9.6, 1.4).endFill();
+      g.beginFill(14264634).drawRect(-10, -3.8, 3, 7.6).endFill();
+      g.beginFill(14264634).drawRect(56, -3.8, 3, 7.6).endFill();
+      g.beginFill(2895650).drawRoundedRect(34, -4.3, 15, 8.6, 1).endFill();
+      g.beginFill(1513498).drawRect(38, -5.6, 6, 1.8).endFill();
+      g.beginFill(1513498).drawRect(50, -5.2, 4, 1.6).endFill();
+      return;
+    }
     if (id === "rpg") {
       g.beginFill(3027492).drawRoundedRect(0, -2.4, 92, 4.8, 1.2).endFill();
       g.beginFill(3817260).drawRect(2, -1.2, 88, 1.4).endFill();
@@ -22909,6 +23542,17 @@ void main(){
       g.beginFill(k.pack).drawRoundedRect(-23, -12.5, 13, 25, 4).endFill();
       g.lineStyle(1.3, shade2(k.pack, 0.6)).moveTo(-20, -11).lineTo(-20, 11).moveTo(-14, -11).lineTo(-14, 11).lineStyle(0);
     }
+    if (k.tubesN ?? k.tubes) {
+      const N = Math.min(3, k.tubesN ?? k.tubes);
+      for (let i = 0; i < N; i++) {
+        const X = -13 - i * 6.4, y = 34 - i * 2;
+        g.beginFill(3883305).drawRoundedRect(X - 3.6, -y, 7.2, y * 2, 1.4).endFill();
+        g.beginFill(6712906).drawRect(X - 1.8, -y + 1, 2.1, y * 2 - 2).endFill();
+        g.beginFill(1645079).drawRoundedRect(X - 4.4, -y - 1, 8.8, 6, 1.4).endFill();
+        g.beginFill(1645079).drawRoundedRect(X - 4.4, y - 5, 8.8, 6, 1.4).endFill();
+        g.beginFill([14264634, 12865582, 7316424][i]).drawRect(X - 3.6, -y + 13, 7.2, 3).endFill();
+      }
+    }
     g.beginFill(shade2(k.uni, 0.78)).drawEllipse(0, 0, 14.5, 24).endFill();
     g.beginFill(k.uni).drawEllipse(0.5, 0, 13, 22.5).endFill();
     if (k.chestRig) {
@@ -22999,6 +23643,12 @@ void main(){
   var WOUND = { armL: [14, -25], armR: [14, 25], legL: [24, -12], legR: [24, 12], thorax: [7, -3], stomach: [2, 5], head: [8, 0] };
   var STOW = [13, 13, -1.05, 0.5];
   var Rig = class {
+    // tubos AT4 que lleva a la espalda ahora mismo
+    tubes(n) {
+      if ((this.k.tubesN ?? this.k.tubes ?? 0) === n) return;
+      this.k.tubesN = n;
+      drawTorso(this.torso, this.k, this.gunId);
+    }
     constructor(kit, gunId) {
       this.lowT = 0;
       this.emberT = 0;
@@ -25057,6 +25707,10 @@ void main(){
         } else if (a.mount) hold = a.mount.hands();
         else if (a.veh && a.seat === 0) hold = wheelHands(car2, Q || car2);
       }
+      {
+        const i = a.tube, own = i >= 0;
+        if (own || a.kit.tubes) this.rig.tubes(Math.max(0, (own ? a.tubes : a.remote ? 3 : 0) - (own && a.gi === i && a.guns[i].chamber ? 1 : 0)));
+      }
       this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
       const VQ = a.veh || a.trans && a.trans.v, up = VQ && (a.veh ? a.veh.def.seats[a.seat].open : a.trans.z > 0.7);
       this.rig.root.zIndex = VQ ? up ? 24 : 12 : a.alive ? 10 + y * 1e-3 : 0;
@@ -25205,6 +25859,24 @@ void main(){
           x.fillStyle = "#9a9a8c";
           x.fillRect(22, 10, 8, 4);
         }, 32, 32),
+        at4: tex((x) => {
+          x.fillStyle = "#2c2e26";
+          x.fillRect(4, 10, 22, 4);
+          x.fillStyle = "#5a5f42";
+          x.beginPath();
+          x.moveTo(24, 6);
+          x.lineTo(38, 6);
+          x.lineTo(47, 12);
+          x.lineTo(38, 18);
+          x.lineTo(24, 18);
+          x.fill();
+          x.fillStyle = "#c9a03c";
+          x.fillRect(28, 6, 3, 12);
+          x.fillStyle = "#1c1c1a";
+          x.fillRect(0, 5, 5, 2);
+          x.fillRect(0, 17, 5, 2);
+          x.fillRect(0, 11, 5, 2);
+        }, 48, 24),
         rpg: tex((x) => {
           x.fillStyle = "#4a5236";
           x.fillRect(0, 9, 26, 6);
@@ -25341,6 +26013,7 @@ void main(){
           this.proj.set(o, v);
         }
         const flat = o.kind === "gl" || o.kind === "rpg";
+        if (o.am && o.am !== "pg7v" && v.sp.texture !== this.T.at4) v.sp.texture = this.T.at4;
         v.sp.position.set(o.x, o.y);
         v.sp.rotation = flat ? Math.atan2(o.vy, o.vx) : o.t * 9;
         v.sp.scale.set((PROJ_K[o.kind] || PROJ_K.frag) * (1 + o.z * 0.08));
@@ -25478,6 +26151,7 @@ void main(){
       for (const d of p.doors) g.doors.attach(d);
       const C4 = W.C, X = p.key % C4, Y = p.key / C4 | 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const c of this.glass.get((Y + dy) * C4 + X + dx) || []) g.shatter(c);
+      for (const b of g.breaches) if (b[0] > X * CH_M - 2 && b[0] < (X + 1) * CH_M + 2 && b[1] > Y * CH_M - 2 && b[1] < (Y + 1) * CH_M + 2) g.openBreach(b);
       W.buildNavEdge(p.key);
       for (const e of p.emplacements) if (!g.emp(e.id)) {
         const M = new Emplacement(g, e);
@@ -26577,264 +27251,6 @@ void main(){
     }
   };
 
-  // js/sim/explosives.js
-  var G4 = 9.81;
-  var FRAG_W = { id: "frag", name: "Metralla", v0: 1250, E0: 300, k: 0.053, dmg: 32, frag: 1, steel: true, loud: 0 };
-  var Explosives = class {
-    constructor(g) {
-      this.g = g;
-      this.list = [];
-    }
-    // ------------------------------------------------ lanzamientos
-    throwGrenade(owner, tx, ty) {
-      const a = owner, d = clamp(dist(a.x, a.y, tx, ty), 2, 32), ang = Math.atan2(ty - a.y, tx - a.x);
-      const z0 = a.crouch ? 1.15 : 1.65, T3 = 0.42 + d / 17, vh = d / T3, vz = (0.5 * G4 * T3 * T3 - z0) / T3;
-      this.add({ kind: "frag", x: a.x + Math.cos(ang) * 0.35, y: a.y + Math.sin(ang) * 0.35, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz, fuse: 3.9 + srnd(0, 0.5), owner });
-      this.g.noise(a.x, a.y, 10, "step", a);
-    }
-    launch(owner, ang, distT, z0) {
-      const v = 76, d = clamp(distT, 5, 350), dz = 0.15 - z0, v2 = v * v, disc = v2 * v2 - G4 * (G4 * d * d + 2 * dz * v2);
-      const el2 = disc > 0 ? Math.atan((v2 - Math.sqrt(disc)) / (G4 * d)) : Math.PI / 4;
-      const vh = v * Math.cos(el2), vz = v * Math.sin(el2);
-      const o = this.add({ kind: "gl", x: owner.x + Math.cos(ang) * 0.7, y: owner.y + Math.sin(ang) * 0.7, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz, owner, flown: 0 });
-      this.launchFx(o, true);
-    }
-    // fogonazo, sonido y ruido del disparo de un proyectil (también para los que llegan por red)
-    launchFx(o, auth) {
-      const g = this.g, owner = o.owner, ang = Math.atan2(o.vy, o.vx), ox = o.x - Math.cos(ang) * (o.kind === "rpg" ? 0.8 : 0.7), oy = o.y - Math.sin(ang) * (o.kind === "rpg" ? 0.8 : 0.7);
-      if (o.kind === "gl") {
-        g.audio?.play("gl_launch", ox, oy, { gain: owner && owner.isPlayer ? 1.1 : 1.6, wet: 0.4 });
-        g.fx.launch("gl", ox, oy, ang);
-        if (auth) g.noise(ox, oy, 45, "shot", owner);
-      } else if (o.kind === "rpg") {
-        g.audio?.play("gl_launch", ox, oy, { gain: 2.6, wet: 0.6, rate: 0.55 });
-        g.audio?.play("expl_far", ox, oy, { gain: 0.9, wet: 0.5, rate: 1.4 });
-        g.fx.launch("rpg", ox, oy, ang);
-        if (auth) {
-          g.noise(ox, oy, 160, "shot", owner);
-          if (owner && owner.team === 1 && g.squad.some((m) => m.callout)) {
-            const sq = g.squad.filter((m) => m.a.alive && dist(m.a.x, m.a.y, ox, oy) < 140 && g.world.los(m.a.x, m.a.y, 1.5, ox, oy, 1.4));
-            if (sq[0]) sq[0].callout("\xA1RPG!", "rpg_in");
-          }
-        }
-      }
-    }
-    // RPG-7: cohete de 115 m/s casi recto (el motor compensa buena parte de la caída), chorro trasero
-    rocket(owner, ang, distT, z0, aimZ = 1) {
-      const v = 115, d = clamp(distT, 6, 600), t = d / v, gEff = G4 * 0.3, vz = (aimZ - z0 + 0.5 * gEff * t * t) / t;
-      const o = this.add({ kind: "rpg", x: owner.x + Math.cos(ang) * 0.8, y: owner.y + Math.sin(ang) * 0.8, z: z0, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vz, owner, flown: 0 });
-      this.launchFx(o, true);
-    }
-    add(o, extra, fromNet) {
-      o.t = 0;
-      o.warned = /* @__PURE__ */ new Set();
-      this.list.push(o);
-      const N = this.g.net;
-      if (N && !fromNet) {
-        if (N.isHost) N.announceProjectile(o, extra);
-        else N.localProjectile(o);
-      }
-      return o;
-    }
-    remove(o) {
-      const i = this.list.indexOf(o);
-      if (i >= 0) this.list.splice(i, 1);
-      o.gone = true;
-    }
-    // ------------------------------------------------ física
-    update(dt) {
-      const W = this.g.world;
-      for (const o of this.list.slice()) {
-        o.t += dt;
-        if (o.kind === "gl" || o.kind === "rpg") {
-          this.stepGL(o, dt);
-          continue;
-        }
-        const sub = 3, h3 = dt / sub;
-        for (let s = 0; s < sub; s++) {
-          o.vz -= G4 * h3;
-          const nx = o.x + o.vx * h3, ny = o.y + o.vy * h3, nz = o.z + o.vz * h3;
-          const solid = (x, y, z) => {
-            const i = W.idx(x, y);
-            return i < 0 || !!W.solidAt(i, Math.max(0.05, z));
-          };
-          let hit2 = false;
-          if (solid(nx, o.y, nz)) {
-            o.vx = -o.vx * 0.35;
-            o.vy *= 0.7;
-            hit2 = true;
-          } else o.x = nx;
-          if (solid(o.x, ny, nz)) {
-            o.vy = -o.vy * 0.35;
-            o.vx *= 0.7;
-            hit2 = true;
-          } else o.y = ny;
-          const gz = 0.04;
-          if (nz <= gz) {
-            if (o.vz < -1.2) {
-              hit2 = true;
-            }
-            o.z = gz;
-            o.vz = Math.abs(o.vz) > 1.2 ? -o.vz * 0.28 : 0;
-            const f = Math.exp(-h3 * (o.vz === 0 ? 4.5 : 18));
-            o.vx *= f;
-            o.vy *= f;
-          } else o.z = nz;
-          if (hit2 && Math.hypot(o.vx, o.vy, o.vz) > 1.4 && o.t - (o.lastB || 0) > 0.08) {
-            o.lastB = o.t;
-            this.g.audio?.play("gren_bounce", o.x, o.y, { gain: 0.7, wet: 0.3, z: o.z });
-            this.g.noise(o.x, o.y, 9, "impact", null);
-          }
-        }
-        o.fuse -= dt;
-        if (o.fuse <= 0) {
-          if (o.vis) {
-            if (o.fuse < -3) this.remove(o);
-            continue;
-          }
-          this.remove(o);
-          this.explode(o.x, o.y, Math.max(0.1, o.z), o.owner, "frag", o.nid);
-        }
-      }
-      this.warn();
-    }
-    stepGL(o, dt) {
-      const W = this.g.world, x0 = o.x, y0 = o.y, z0 = o.z;
-      o.vz -= G4 * (o.kind === "rpg" ? 0.3 : 1) * dt;
-      if (o.kind === "rpg") {
-        this.g.fx.rocketSmoke(o);
-        if (o.flown > 900) {
-          this.remove(o);
-          this.explode(o.x, o.y, o.z, o.owner, "rpg");
-          return;
-        }
-      }
-      const x1 = x0 + o.vx * dt, y1 = y0 + o.vy * dt, z1 = z0 + o.vz * dt;
-      o.flown += Math.hypot(x1 - x0, y1 - y0);
-      let hit2 = null;
-      W.trace(x0, y0, x1, y1, (i, t0, t1) => {
-        if (i < 0) {
-          hit2 = { t: t0, out: true };
-          return true;
-        }
-        const z = z0 + (z1 - z0) * t0;
-        if (z <= 0.02) {
-          hit2 = { t: t0 };
-          return true;
-        }
-        if (W.solidAt(i, z)) {
-          hit2 = { t: Math.max(0, t0 - 0.02) };
-          return true;
-        }
-        return false;
-      });
-      {
-        const V2 = this.g.vehicles, q = V2.list.length ? V2.segHit(x0, y0, z0, x1, y1, z1, o.owner, o.flown) : null;
-        if (q && (!hit2 || q.t < hit2.t)) hit2 = { t: Math.max(0, q.t - 0.01), veh: q };
-      }
-      if (!hit2) for (const a of this.g.actors) {
-        if (!a.alive || a === o.owner || a.veh) continue;
-        const d = dist(a.x, a.y, x1, y1), z = z1;
-        if (d < 0.4 && z < a.height) {
-          hit2 = { t: 1, actor: a };
-          break;
-        }
-      }
-      if (!hit2 && z1 <= 0.02) hit2 = { t: clamp(z0 / Math.max(1e-4, z0 - z1), 0, 1) };
-      if (!hit2) {
-        o.x = x1;
-        o.y = y1;
-        o.z = z1;
-        this.g.fx.smokeTrail(o.x, o.y);
-        return;
-      }
-      const hx2 = x0 + (x1 - x0) * hit2.t, hy = y0 + (y1 - y0) * hit2.t, hz = Math.max(0.05, z0 + (z1 - z0) * hit2.t);
-      this.remove(o);
-      if (hit2.out || o.vis) return;
-      if (o.flown < (o.kind === "rpg" ? 5 : 14)) {
-        this.g.audio?.impact("metal", hx2, hy, hz, false);
-        if (hit2.actor) hit2.actor.takeHit("thorax", 25, 600, o.vx / 76, o.vy / 76, o.owner);
-        if (this.g.net?.isHost) this.g.net.T.broadcast({ t: "dud", nid: o.nid, x: +hx2.toFixed(2), y: +hy.toFixed(2) });
-        return;
-      }
-      if (hit2.veh) this.g.vehicles.jet(hit2.veh, o.vx, o.vy, o.vz, o.kind === "rpg" ? 260 : 45, o.owner);
-      const vv = Math.hypot(o.vx, o.vy) || 1;
-      this.explode(hx2 - o.vx / vv * 0.15, hy - o.vy / vv * 0.15, hz, o.owner, o.kind, o.nid);
-    }
-    // aviso de granada: la IA corre y el jugador ve el indicador
-    warn() {
-      const g = this.g;
-      for (const o of this.list) {
-        if (o.kind !== "frag" || o.t < 0.5) continue;
-        for (const ai of g.ai) {
-          const a = ai.a;
-          if (!a.alive || a.downed || a.mount || o.warned.has(a)) continue;
-          const d = dist(a.x, a.y, o.x, o.y);
-          if (d < 7 && g.world.los(a.x, a.y, a.eyeZ, o.x, o.y, 0.2)) {
-            o.warned.add(a);
-            ai.grenadeAlert?.(o);
-          }
-        }
-      }
-    }
-    // ------------------------------------------------ explosión
-    // explosión que llega del anfitrión: se quita el proyectil visual y se reproducen los efectos
-    remoteBoom(m, o) {
-      if (o) this.remove(o);
-      this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true);
-    }
-    explode(x, y, z, owner, kind, nid) {
-      const g = this.g, W = g.world, big = kind === "gl" ? 0.85 : kind === "rpg" ? 1.3 : 1;
-      if (g.net?.isHost) g.net.T.broadcast({ t: "boom", nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, o: owner ? owner.id : 0 });
-      this.blastFx(x, y, z, owner, kind, false);
-      g.noise(x, y, 320, "shot", owner);
-      for (const a of g.actors) {
-        if (!a.alive) continue;
-        const d = Math.hypot(a.x - x, a.y - y, (a.torsoZ - z) * 0.6);
-        if (d > 6) continue;
-        if (!W.los(x, y, Math.max(0.3, z + 0.2), a.x, a.y, a.torsoZ)) {
-          if (d < 2.2) a.supp = 1;
-          continue;
-        }
-        const k = clamp(1 - d / (kind === "rpg" ? 5.2 : 4.2), 0, 1) ** 2 * big;
-        a.supp = 1;
-        if (k > 0) a.blast(k, x, y, owner);
-        if (a.isPlayer) {
-          g.fx.shake(0.4 * (1 - d / 6));
-          g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / 6));
-        }
-      }
-      this.g.vehicles.blast(x, y, z, big, owner);
-      for (let yy = -5; yy <= 5; yy += 0.5) for (let xx = -5; xx <= 5; xx += 0.5) {
-        if (xx * xx + yy * yy > 25) continue;
-        const ci = W.idx(x + xx, y + yy);
-        if (ci >= 0 && W.flag[ci] & F_WIN && W.flag[ci] & F_GLASS && W.los(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci);
-      }
-      for (const d of g.doors.list) if (!d.open && d.kind === "door" && dist(d.cx, d.cy, x, y) < 3) g.doors.toggle(d, null, true);
-    }
-    // sonido, metralla, luz, fuego, humo, cascotes y quemado; en un invitado (vis), sacudida y destello del jugador local
-    blastFx(x, y, z, owner, kind, vis2) {
-      const g = this.g, W = g.world, big = kind === "gl" ? 0.85 : kind === "rpg" ? 1.3 : 1;
-      g.audio?.explosion(x, y, z, big);
-      const n = kind === "gl" ? 120 : kind === "rpg" ? 150 : 160;
-      for (let k = 0; k < n; k++) {
-        const ang = srnd(0, Math.PI * 2), slope = srnd(-0.18, 0.5) + (z > 0.6 ? srnd(-0.4, 0) : 0);
-        g.ballistics.fire(owner, FRAG_W, x, y, Math.max(0.15, z), ang, slope, k);
-      }
-      const P2 = g.player?.a;
-      if (P2) {
-        const dp = dist(P2.x, P2.y, x, y);
-        g.fx.shake(clamp(0.5 - dp / 60, 0, 0.5));
-        if (vis2 && P2.alive && dp < 6 && W.los(x, y, Math.max(0.3, z + 0.2), P2.x, P2.y, P2.torsoZ)) {
-          P2.supp = 1;
-          g.fx.shake(0.4 * (1 - dp / 6));
-          g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - dp / 6));
-        }
-      }
-      g.fx.blast(x, y, z, kind);
-    }
-  };
-
   // js/sim/doors.js
   var CELL3 = 4;
   var Doors = class {
@@ -27743,9 +28159,9 @@ void main(){
     // ¿aparecería delante de alguien? Entonces entra desde más atrás de su camino, donde no se le vea; si no hay dónde, espera a que no miren
     unseen(u) {
       if (this.first) return true;
-      const W = this.g.world, H5 = this.g.humans.filter((h3) => h3.alive && !h3.gone), ve = (x, y) => H5.some((h3) => {
+      const g = this.g, W = g.world, H5 = g.humans.filter((h3) => h3.alive && !h3.gone), ve = (x, y) => H5.some((h3) => {
         const d = dist(h3.x, h3.y, x, y);
-        return d < 100 && (d < 25 || W.los(h3.x, h3.y, 1.7, x, y, 1.6));
+        return d < sight(g, h3) + 3 && (d < 25 || W.los(h3.x, h3.y, 1.7, x, y, 1.6));
       });
       if (!ve(u.x, u.y)) return true;
       if (u.st === "move") for (let d = 12; d <= 140; d += 8) {
@@ -27759,7 +28175,7 @@ void main(){
         }
       }
       u.hid = u.hid ?? this.w.t;
-      if (this.w.t - u.hid > 45 && this.closest(u.x, u.y) > 60) {
+      if (this.w.t - u.hid > 45 && this.closest(u.x, u.y) > 100) {
         u.hid = void 0;
         return true;
       }
@@ -27785,7 +28201,7 @@ void main(){
         if (!u || a.asleep || !a.alive) continue;
         const by = eyes.find((e) => {
           const d = dist(e.x, e.y, a.x, a.y);
-          return d < (e.human ? 72 : 60) && (e.ai ? e.ai.tgt === a && e.ai.visible : g.world.los(e.x, e.y, 1.6, a.x, a.y, a.height - 0.15));
+          return d < (e.human ? sight(g, e) : 60) && (e.ai ? e.ai.tgt === a && e.ai.visible : g.world.los(e.x, e.y, 1.6, a.x, a.y, a.height - 0.15));
         });
         if (!by) continue;
         const s = seen.get(u.id) || { n: 0, x: 0, y: 0, by };
@@ -28671,6 +29087,9 @@ void main(){
     g.brokenIds = /* @__PURE__ */ new Set();
     g.refs = /* @__PURE__ */ new Map();
     g.propHp = /* @__PURE__ */ new Map();
+    g.breaches = [];
+    g.breach = (x, y, r, fromNet, quiet) => breach(g, x, y, r, fromNet, quiet);
+    g.openBreach = (b) => openBreach(g, b);
     g.breakGlassCell = (ci, fromNet, quiet) => breakGlass(g, ci, fromNet, quiet);
     g.breakProp = (k, quiet) => breakProp(g, k, quiet);
     g.clearProp = (p) => clearProp(g, p);
@@ -28984,6 +29403,44 @@ void main(){
     W.changed(bx0, by0, bx1, by1);
     return [bx0, by0, bx1, by1];
   }
+  function openBreach(g, [x, y, r]) {
+    const W = g.world;
+    if (!W.loadedAt || !W.loadedAt(x, y)) {
+      if (W.loadedAt) return 0;
+    }
+    let n = 0;
+    W.rect(x - r - 0.4, y - r - 0.4, x + r + 0.4, y + r + 0.4, (i) => {
+      const cx = (W.cellX(i) + 0.5) / 8, cy = (W.cellY(i) + 0.5) / 8, d = Math.hypot(cx - x, cy - y), e = r + ((W.cellX(i) * 7 + W.cellY(i) * 13) % 5 - 2) * 0.045;
+      if (d > e) {
+        if (!W.block[i] && d < r + 0.4) W.debris[i] = 1;
+        return;
+      }
+      if (W.flag[i] & F_PROP || !(W.top[i] > 0.05 || W.hi[i] > W.lo[i])) {
+        if (!W.block[i]) W.debris[i] = 1;
+        return;
+      }
+      W.top[i] = W.lo[i] = W.hi[i] = 0;
+      W.smat[i] = 0;
+      W.block[i] = 0;
+      W.flag[i] &= ~(F_WIN | F_GLASS);
+      W.gmat[i] = 10;
+      W.debris[i] = 1;
+      n++;
+    });
+    if (n) W.changed(x - r - 0.5, y - r - 0.5, x + r + 0.5, y + r + 0.5);
+    return n;
+  }
+  function breach(g, x, y, r, fromNet, quiet) {
+    if (g.net && !g.net.isHost && !fromNet) return;
+    const b = [+x.toFixed(2), +y.toFixed(2), r];
+    if (g.breaches.some((q) => q[0] === b[0] && q[1] === b[1])) return;
+    g.breaches.push(b);
+    if (g.net && !fromNet) g.net.send({ t: "hueco", b });
+    openBreach(g, b);
+    if (quiet) return;
+    for (let k = 0; k < 5; k++) g.fx.impact(x + (k - 2) * 0.2, y + (k * 7 % 5 - 2) * 0.2, 0.8, "concrete", 11576460, 0, 0, false);
+    g.audio.foley("kick", x, y, 1.6);
+  }
   function breakGlass(g, ci, fromNet, quiet) {
     const W = g.world;
     let gid = ci;
@@ -29088,7 +29545,7 @@ void main(){
     if (a.team === 1 && killer === me) g.player.kills++;
     if (a.human) g.hud?.toast(`${g.net.nameOf(a)} ha ca\xEDdo`);
   }
-  var ORDER_ACK = { defend: "Defendemos esa posici\xF3n.", mount: "Subimos.", dismount: "Abajo. Cubrimos alrededor.", drive: "En marcha.", convoy: "Vamos detr\xE1s de ti.", route: "Seguimos la ruta.", patrol: "Empezamos la patrulla.", clear: "Entramos a limpiarlo.", follow: "\xA1Recibido, te seguimos!", hold: "Mantenemos posici\xF3n.", move: "Moviendo a la posici\xF3n.", suppress: "\xA1Fuego de supresi\xF3n!", regroup: "\xA1Reagrupando contigo!" };
+  var ORDER_ACK = { defend: "Defendemos esa posici\xF3n.", mount: "Subimos.", dismount: "Abajo. Cubrimos alrededor.", drive: "En marcha.", convoy: "Vamos detr\xE1s de ti.", route: "Seguimos la ruta.", patrol: "Empezamos la patrulla.", clear: "Entramos a limpiarlo.", at: "Voy a por \xE9l con el AT4.", follow: "\xA1Recibido, te seguimos!", hold: "Mantenemos posici\xF3n.", move: "Moviendo a la posici\xF3n.", suppress: "\xA1Fuego de supresi\xF3n!", regroup: "\xA1Reagrupando contigo!" };
   var ACK_VOICE = { clear: "move", mount: "move", drive: "move", route: "move", patrol: "move", dismount: "hold", defend: "hold", convoy: "follow" };
   function carOK(g, v, drive) {
     return !!v && !v.dead && !v.over && !v.away && v.fire <= 0.2 && !v.def.test && !v.seats.some((a) => a && a.alive && !a.human && !g.squad.some((m) => m.a === a)) && !(drive && v.driver && v.driver.alive && v.driver.human);
@@ -29110,6 +29567,17 @@ void main(){
     return b;
   }
   function issueOrder(g, type, wx, wy, by, o = {}) {
+    if (type === "at") {
+      const v = g.vehicles.get(o.v), L = g.squad.filter((m2) => m2.a.alive && !m2.a.downed && (!o.who || o.who.includes(m2.a.id))), m = L.filter((q2) => q2.a.tubes > 0).sort((p, q2) => v ? dist(p.a.x, p.a.y, v.x, v.y) - dist(q2.a.x, q2.a.y, v.x, v.y) : 0)[0], q = m || L[0];
+      if (q) {
+        if (m && v && !v.dead) {
+          m.atV = v.id;
+          m.atT = g.time + 75;
+        }
+        g.later(0.75, () => q.a.alive && q.callout(m ? v && !v.dead ? ORDER_ACK.at : "Ya est\xE1 destruido." : "Nadie lleva un AT4.", m ? "ack_move" : void 0));
+      }
+      return;
+    }
     const sq = g.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id)));
     if (!sq.length || !(type === "roe" || ORDER_ACK[type])) return;
     const lead = sq.find((m) => !m.a.downed) || sq[0];
@@ -29133,6 +29601,7 @@ void main(){
     if (type === "roe") say(sq[0].roe === "free" ? "Fuego libre." : "Alto el fuego, solo si nos disparan.", sq[0].roe === "free" ? "roe_free" : "roe_hold");
     else say(ORDER_ACK[type] || "", "ack_" + (ACK_VOICE[type] || type));
   }
+  var sight = (g, a) => !g.terr ? 62 : a.mount ? a.veh ? 118 : 110 : a.veh ? 106 : a.ads && a.gun && a.gun.w.scope ? 110 : 96;
   function updateMark(g) {
     const M = g.mark;
     if (!M || g.net && !g.net.isHost) return;
@@ -29180,7 +29649,7 @@ void main(){
       for (const h3 of g.hostiles) {
         const a = h3.a;
         if (a.asleep) continue;
-        a._vis = V2.alive && dist(a.x, a.y, V2.x, V2.y) < 62 && (W.los(V2.lx, V2.ly, V2.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V2.lx, V2.ly, V2.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ)));
+        a._vis = V2.alive && dist(a.x, a.y, V2.x, V2.y) < sight(g, V2) && (W.los(V2.lx, V2.ly, V2.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V2.lx, V2.ly, V2.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ)));
         if (a._vis && !a.alive) a._seenDead = true;
       }
     }
@@ -29190,7 +29659,7 @@ void main(){
         continue;
       }
       const d = dist(v.x, v.y, V2.x, V2.y);
-      v._vis = d < 90 && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => {
+      v._vis = d < Math.max(90, sight(g, V2) + 14) && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => {
         const [x, y] = v.toWorld(a, b);
         return W.los(V2.lx, V2.ly, V2.eyeZ, x, y, v.def.H + 0.05);
       }));
@@ -31453,8 +31922,11 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   };
 
   // js/ui/orders.js
+  var tubos = (a) => a.remote ? a.role === "at" ? 1 : 0 : a.tubes;
   function ordersAt(g, x, y, car2, sq) {
     const P2 = g.player.a, V2 = g.vehicles, up = sq.filter((m) => m.a.veh), v = car2 && carOK(g, car2) ? car2 : carFor(g, sq, P2.x, P2.y), drv = v && !(v.driver && v.driver.alive && v.driver.human), W = g.world, here = [], team = [], ops = g.warView && g.warView.o, T3 = g.tac && g.tac.rt, nm2 = v && v.def.name.replace(/ · .*/, "");
+    const caza = car2 && !car2.dead && !carOK(g, car2) && car2.seats.some((o) => o && o.alive && o.team === 1);
+    if (car2 && !car2.dead && sq.some((m) => tubos(m.a) > 0) && (caza || !car2.seats.some((o) => o && o.alive))) here.push({ t: "at", n: caza ? "Destruid ese veh\xEDculo" : "Destruid este veh\xEDculo con AT4", s: "AT4", i: "destruir", v: car2.id });
     if (car2 && carOK(g, car2) && sq.some((m) => m.a.veh !== car2)) here.push({ t: "mount", n: "Subid a este veh\xEDculo", i: "mp", v: car2.id });
     if (g.terr && v && drv) here.push({ t: "drive", n: "Conducid hasta aqu\xED", s: nm2, i: "convoy", v: v.id });
     here.push({ t: "move", n: up.length && drv && g.terr ? "Moveos hasta aqu\xED" : "Id a pie hasta aqu\xED", i: "ruta", out: up.length > 0 });
@@ -32002,6 +32474,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       };
       slotBox("primary", "Arma principal", 5, 2);
       slotBox("sidearm", "Pistola", 3, 1);
+      if (inv.slots.launcher || inv.all().some((i) => i.def.slot === "launcher")) slotBox("launcher", "A la espalda (tecla 3)", 5, 1);
       const r = document.createElement("div");
       r.className = "slotRow";
       eq.appendChild(r);
@@ -32820,7 +33293,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       const prog2 = gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === "clear" || a.act.type === "barrel") ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
       if (gun.w.launcher && a.alive && !g.mapOpen) {
         const [tx, ty] = R2.toScreen(inp2.wx, inp2.wy), dd = Math.hypot(tx - px, ty - py), dm = Math.hypot(inp2.wx - a.x, inp2.wy - a.y);
-        const armed = dm >= (gun.w.rocket ? 5 : 14), col2 = armed ? "214,163,65" : "200,87,75";
+        const K4 = gun.w.rocket ? rock(gun.ammo) : null, armed = dm >= (K4 ? K4.arm : 14), col2 = armed ? "214,163,65" : "200,87,75";
         x.strokeStyle = `rgba(${col2},0.7)`;
         x.setLineDash([4, 6]);
         x.lineWidth = 1.4;
@@ -32830,11 +33303,30 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         else x.quadraticCurveTo((px + tx) / 2, (py + ty) / 2 - Math.min(dd * 0.25, 60) - dm * 0.08, tx, ty);
         x.stroke();
         x.setLineDash([]);
-        const rr2 = (gun.w.rocket ? 5 : 4) * R2.view0.ppm;
+        const rr2 = (K4 ? K4.R * 0.95 : 5.4) * R2.view0.ppm;
         x.strokeStyle = `rgba(${col2},0.55)`;
         x.beginPath();
         x.arc(tx, ty, rr2, 0, TAU);
         x.stroke();
+        if (K4 && K4.back) {
+          const X = g.explosives, bad = X.behind(a, a.aim, 8).some(([o]) => o.team === a.team) || X.wallBehind(a, a.aim) < 4, an = Math.atan2(ty - py, tx - px) + Math.PI, r8 = 8 * R2.view0.ppm;
+          x.fillStyle = bad ? "rgba(220,90,64,.28)" : "rgba(214,163,65,.1)";
+          x.strokeStyle = bad ? "rgba(220,90,64,.9)" : "rgba(214,163,65,.45)";
+          x.lineWidth = 1.4;
+          x.beginPath();
+          x.moveTo(px, py);
+          x.arc(px, py, r8, an - 0.5, an + 0.5);
+          x.closePath();
+          x.fill();
+          x.stroke();
+          if (bad) {
+            x.font = '600 12px "Saira Condensed", sans-serif';
+            x.fillStyle = "rgba(240,150,125,1)";
+            x.textAlign = "center";
+            x.fillText("Rebufo: despeja detr\xE1s", px + Math.cos(an) * r8 * 0.6, py + Math.sin(an) * r8 * 0.6);
+            x.textAlign = "left";
+          }
+        }
         x.font = '500 11px "Saira Semi Condensed", sans-serif';
         x.fillStyle = `rgba(${col2},0.95)`;
         x.textAlign = "center";
@@ -34098,7 +34590,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
             $7("#tOrd").hidden = true;
           }
           if (a === "zoomIn") this.g.zoomT = Math.min(1.75, (this.g.zoomT || 1) * 1.18);
-          if (a === "zoomOut") this.g.zoomT = Math.max(0.42, (this.g.zoomT || 1) / 1.18);
+          if (a === "zoomOut") this.g.zoomT = Math.max(this.g.terr ? 0.34 : 0.42, (this.g.zoomT || 1) / 1.18);
           if (b.dataset.toggle === "crouch") setTimeout(() => b.classList.toggle("lit", !!this.g.player?.crouchT), 60);
         };
         const up = (e) => {
@@ -34935,7 +35427,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   function digest(g, N) {
     return {
       d: doors(g),
-      g: sum2(g.brokenGlass, (c) => c),
+      g: sum2(g.brokenGlass, (c) => c) + sum2(g.breaches, (b) => h32("b" + b.join())) >>> 0,
       p: sum2(g.brokenProps, (k) => k),
       a: sum2(N.byId.values(), (a) => a.gone ? a.id + 7e5 : a.alive ? a.id : a.id + 3e5),
       v: sum2(g.vehicles.list, (v) => h32(v.id + ":" + v.rev)),
@@ -34949,6 +35441,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       doors: g.stream ? [...g.doors.log] : g.doors.list.map((d) => [d.idx, state(d)]),
       actors: g.stream ? [...N.byId.values()].filter((a) => (a.team === 1 || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)) : [],
       glass: [...g.brokenGlass],
+      huecos: g.breaches,
       props: g.brokenProps.slice(),
       gone: gone2(N),
       vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
@@ -34960,6 +35453,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     for (const d of m.actors) N.spawn(d);
     for (const [i, s] of m.doors) g.doors.restore(i, s);
     for (const c of m.glass) if (!g.brokenGlass.has(c)) g.breakGlassCell(c, true, true);
+    for (const b of m.huecos || []) g.breach(b[0], b[1], b[2], true, true);
     for (const k of m.props) g.breakProp(k, true);
     for (const id of m.gone) {
       const a = N.byId.get(id);
@@ -36282,6 +36776,9 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
           else A.foley("kick", d.cx, d.cy, 1);
           return;
         }
+        case "hueco":
+          if (!H5 && Array.isArray(m.b)) g.breach(+m.b[0], +m.b[1], Math.min(1.5, +m.b[2]), true);
+          return;
         case "glass":
           if (!H5) g.breakGlassCell(m.ci, true);
           return;
@@ -36520,17 +37017,17 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       o.vis = true;
       o.cid = ++this.cseq;
       this.xmap.set("c" + o.cid, o);
-      this.toHost({ t: "xreq", cid: o.cid, k: o.kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: o.fuse, o: o.owner.id });
+      this.toHost({ t: "xreq", cid: o.cid, k: o.kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: o.fuse, am: o.am, o: o.owner.id });
     }
     hostProjectile(m, from) {
       const g = this.g, owner = this.byId.get(m.o);
       if (!owner || owner.owner !== from) return;
-      const o = g.explosives.add({ kind: m.k, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, fuse: m.fuse, owner, flown: 0 }, { cid: m.cid, by: from });
+      const o = g.explosives.add({ kind: m.k, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, fuse: m.fuse, owner, flown: 0, am: m.am }, { cid: m.cid, by: from });
       g.explosives.launchFx(o, true);
     }
     announceProjectile(o, extra) {
       o.nid = ++this.xseq;
-      this.T.broadcast(Object.assign({ t: "xadd", nid: o.nid, k: o.kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: o.fuse, o: o.owner ? o.owner.id : 0 }, extra || {}));
+      this.T.broadcast(Object.assign({ t: "xadd", nid: o.nid, k: o.kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: o.fuse, am: o.am, o: o.owner ? o.owner.id : 0 }, extra || {}));
     }
     clientProjectile(m) {
       const g = this.g;
@@ -36541,7 +37038,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         this.xmap.set(m.nid, o2);
         return;
       }
-      const o = g.explosives.add({ kind: m.k, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, fuse: m.fuse, owner: this.byId.get(m.o) || null, flown: 0, vis: true, nid: m.nid }, null, true);
+      const o = g.explosives.add({ kind: m.k, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, fuse: m.fuse, owner: this.byId.get(m.o) || null, flown: 0, vis: true, nid: m.nid, am: m.am }, null, true);
       this.xmap.set(m.nid, o);
       g.explosives.launchFx(o, false);
     }
@@ -36752,7 +37249,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   });
   addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("wheel", (e) => {
-    if (game.running && !inp.locked && !game.mapOpen && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), 0.42, 1.75);
+    if (game.running && !inp.locked && !game.mapOpen && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), game.terr ? 0.34 : 0.42, 1.75);
   }, { passive: true });
   var opts = { diff: store.get("diff", "veterano"), time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), role: store.get("role", "rifle"), squad: store.get("squad", null) };
   opts.ammo = store.get("ammo", {});
@@ -37432,7 +37929,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     giveOrder(type, x, y);
   }
   var ORDER_KEYS = { KeyZ: "follow", KeyX: "hold", KeyY: "move", KeyN: "suppress", KeyB: "regroup", KeyT: "roe", KeyU: "clear" };
-  var ORDER_VOICE = { clear: "move", mount: "move", drive: "move", route: "move", patrol: "move", dismount: "hold", defend: "hold", convoy: "follow" };
+  var ORDER_VOICE = { clear: "move", at: "suppress", mount: "move", drive: "move", route: "move", patrol: "move", dismount: "hold", defend: "hold", convoy: "follow" };
   function giveOrder(type, wx, wy, o = {}) {
     const sq = game.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))), P2 = game.player.a, H5 = game.hud;
     if (!sq.length || !P2.alive) return false;
@@ -37502,10 +37999,10 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     const scoped = pa.ads && pa.gun.w.scope, cam = R2.cam, vv = R2.view0 || { vw: 30, vh: 17 }, big = Math.max(vv.vw, vv.vh);
     let ox, oy;
     if (pa.ads || pa.mount) {
-      const reach = pa.mount ? Math.max(18, big * 0.7) : scoped ? Math.max(30, big * 1.1) : Math.max(13, big * 0.8);
+      const wide = game.terr ? 1.3 : 1, reach = pa.mount ? pa.veh ? Math.max(36, big * 1.15) : Math.max(18, big * 0.7) * wide : scoped ? Math.max(30, big * 1.1) * wide : Math.max(13, big * 0.8) * wide, top = game.terr ? Math.max(18, sight(game, pa) - big * 0.45) : 1e9;
       const nx = clamp((inp.sx - innerWidth / 2) / (innerWidth / 2), -1, 1), ny = clamp((inp.sy - innerHeight / 2) / (innerHeight / 2), -1, 1), cv = (n) => Math.sign(n) * Math.pow(Math.abs(n), 1.35);
-      ox = cv(nx) * reach * (vv.vw / big);
-      oy = cv(ny) * reach * (vv.vh / big) * 1.7;
+      ox = cv(nx) * Math.min(reach, top) * (vv.vw / big);
+      oy = cv(ny) * Math.min(reach, top) * (vv.vh / big) * 1.7;
     } else {
       ox = (inp.wx - pa.x) * 0.26;
       oy = (inp.wy - pa.y) * 0.26;
@@ -37515,7 +38012,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
         oy *= 9 / ol;
       }
     }
-    const veh = pa.veh, vz = veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + 0.16) : 1;
+    const veh = pa.veh, vz = (veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + (pa.mount ? 0.5 : 0.16)) : 1) * (game.terr ? 0.84 : 1);
     if (veh && !pa.mount && !pa.ads) {
       const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22);
       ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34);
@@ -37589,7 +38086,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt2 * 1.6);
       R2.compShader.uniforms.uExpo = game.env.expo * game.adE;
     }
-    R2.frame({ time: game.time, lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? pa.mount ? pa.mount.z + 0.35 : pa.eyeZ : 0.5, r: 66 }, post: post2 });
+    R2.frame({ time: game.time, lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? pa.mount ? pa.mount.z + 0.35 : pa.eyeZ : 0.5, r: game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt2 * 3)) }, post: post2 });
     R2.adaptive(dtMs);
     game.audio.update(rt2, { listener: { x: pa.x, y: pa.y }, indoor: W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H5.blood) / 1500, 0, 1) + (H5.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
     if (!game.paused) {

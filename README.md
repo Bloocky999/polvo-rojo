@@ -31,7 +31,7 @@ En la pestaña «Multijugador», uno crea la partida y comparte el código de 5 
 
 ## Controles (teclado y ratón)
 
-WASD mover · Shift correr · Ctrl/C agacharse · ratón apuntar y disparar · clic derecho mira · R recargar · 1/2 armas · 3/V M203 · G granada · Tab inventario · H médico · Q/E asomarse · F puertas y armas fijas · 4–7 atajos · clic central marcar · Z X Y N B U T órdenes · º todas las órdenes sobre lo que se apunta (conducir, defender, patrullar…), también con un clic en el mapa · E vehículos · O acciones de la operación · P pedir apoyo · L linterna · M mapa · Esc pausa.
+WASD mover · Shift correr · Ctrl/C agacharse · ratón apuntar y disparar · clic derecho mira · R recargar · 1/2 armas · 3 AT4 o M203 · V M203 · G granada · Tab inventario · H médico · Q/E asomarse · F puertas y armas fijas · 4–7 atajos · clic central marcar · Z X Y N B U T órdenes · º todas las órdenes sobre lo que se apunta (conducir, defender, patrullar…), también con un clic en el mapa · E vehículos · O acciones de la operación · P pedir apoyo · L linterna · M mapa · Esc pausa.
 
 ## Técnica
 
