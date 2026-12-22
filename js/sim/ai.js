@@ -523,7 +523,7 @@ export class AI {
   // ¿hay un aliado en la línea de tiro antes del objetivo?
   allyInLine(tx, ty) {
     const a = this.a, dx = Math.cos(a.aim), dy = Math.sin(a.aim), dT = dist(a.x, a.y, tx, ty);
-    for (const o of nearSeg(this.g, a.x, a.y, a.x + dx * (dT + 1), a.y + dy * (dT + 1), 0.6 + (dT + 1) * 0.02)) { if (o === a || !o.alive || isEnemy(a, o)) continue; const rx = o.x - a.x, ry = o.y - a.y, along = rx * dx + ry * dy; if (along < 0.3 || along > dT + 1) continue; if (Math.abs(rx * dy - ry * dx) < 0.55 + along * 0.02) return true; }
+    for (const o of nearSeg(this.g, a.x, a.y, a.x + dx * (dT + 1), a.y + dy * (dT + 1), 0.6 + (dT + 1) * 0.02)) { if (o === a || !o.alive || isEnemy(a, o) || (a.veh && o.veh === a.veh)) continue; const rx = o.x - a.x, ry = o.y - a.y, along = rx * dx + ry * dy; if (along < 0.3 || along > dT + 1) continue; if (Math.abs(rx * dy - ry * dx) < 0.55 + along * 0.02) return true; }
     return false;
   }
   fireLogic(dt, tx, ty, vis) {

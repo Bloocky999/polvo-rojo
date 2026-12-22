@@ -30,7 +30,8 @@ que le quede sigue: piezas, ocupantes y el panel del otro lado. Los impactos rep
 ## Ocupantes
 
 Subir, bajar y cambiar de plaza son movimientos que se ven, por el acceso que toca (`access`: punto exterior, umbral y plazas
-a las que da). Un acceso no vale si la puerta está atascada o no hay sitio para abrirla o para ponerse de pie fuera.
+a las que da). Dentro de la cabina el arma propia va recogida contra el pecho y no se puede usar; en una caja abierta (`fire` en la
+plaza) sí. Los disparos hechos desde un vehículo no alcanzan a los del mismo bando que van en él. Un acceso no vale si la puerta está atascada o no hay sitio para abrirla o para ponerse de pie fuera.
 
 ## Añadir uno nuevo
 

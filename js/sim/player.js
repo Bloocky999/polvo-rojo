@@ -95,7 +95,7 @@ export class PlayerCtl {
     if (!inp.mouseL) this.trigLatch = false;
     // con la escopeta, apretar el gatillo corta la carga de cartuchos si queda alguno dentro
     if (inp.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) { gun.reload = -1; gun.tubeLoad = false; }
-    if (a.veh) { const r = a.veh.def.seats[a.seat].fire; if (!r) a.ads = false; } if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
+    if (a.veh) { const r = a.veh.def.seats[a.seat].fire; if (!r) { a.ads = false; if (inp.mouseL && !inp.locked && !a.mount && g.time - (this.cabT ?? -9) > 5) { this.cabT = g.time; g.hud?.toast('Dentro del vehículo el arma va recogida'); } } } if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
       this.trigLatch = true;
       let sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : this.aimSolution(inp.wx, inp.wy);
       // a quemarropa (menos de 5 m) el disparo va al torso del enemigo que tienes delante, aunque el cursor no esté encima

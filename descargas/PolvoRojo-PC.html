@@ -10715,6 +10715,7 @@ void main(){
     return shadowTex;
   }
   var WOUND = { armL: [14, -25], armR: [14, 25], legL: [24, -12], legR: [24, 12], thorax: [7, -3], stomach: [2, 5], head: [8, 0] };
+  var STOW = [13, 13, -1.05, 0.5];
   var Rig = class {
     constructor(kit, gunId) {
       this.lowT = 0;
@@ -10759,7 +10760,7 @@ void main(){
       }
     }
     // a: { x, y, aim, vx, vy, crouch, ads, sprint, reload (0..1 o -1), empty, recoil, dead, dt,
-    //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), blind (fuego a ciegas), hurt (zona herida) }
+    //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), stow (recogida contra el pecho, a bordo), look (giro de la cabeza), blind (fuego a ciegas), hurt (zona herida) }
     update(a) {
       const dt = a.dt, k = this.k, G5 = GUNS[this.gunId], act = a.act;
       this.root.position.set(a.x, a.y);
@@ -10769,7 +10770,9 @@ void main(){
       this.sprint = lerp(this.sprint, a.sprint ? 1 : 0, Math.min(1, dt * 8));
       this.crouch = lerp(this.crouch, a.crouch ? 1 : 0, Math.min(1, dt * 10));
       const wantLow = (a.low || act && (act.type === "smoke" || act.type === "chat" || act.type === "radio" || act.type === "drag")) && !a.ads ? 1 : 0;
-      this.lowT = lerp(this.lowT, wantLow, Math.min(1, dt * 6));
+      this.lowT = lerp(this.lowT, a.stow ? 0 : wantLow, Math.min(1, dt * 6));
+      this.stow = lerp(this.stow || 0, a.stow ? 1 : 0, Math.min(1, dt * 9));
+      this.look = lerp(this.look || 0, a.look || 0, Math.min(1, dt * 9));
       const moveAng = sp > 0.15 ? Math.atan2(a.vy, a.vx) : a.aim;
       let la = moveAng;
       if (Math.abs(angDiff(moveAng, a.aim)) > 2) la = moveAng + Math.PI;
@@ -10851,6 +10854,13 @@ void main(){
         gx += 9;
         gy -= 2;
         gr += (Math.random() - 0.5) * 0.2;
+      }
+      if (this.stow > 0.01) {
+        const w = this.stow;
+        gx = lerp(gx, STOW[0], w);
+        gy = lerp(gy, STOW[1], w);
+        gr = lerp(gr, STOW[2], w);
+        this.gun.scale.x *= lerp(1, STOW[3], w);
       }
       gx -= rec * 4.5;
       gr += (Math.random() - 0.5) * rec * 0.06;
@@ -10981,7 +10991,14 @@ void main(){
         gy += 3;
         fx.beginFill(8002068, 0.6).drawCircle(W[0], W[1], 4).endFill();
       }
-      this.gun.visible = !a.mountHands;
+      this.gun.visible = !a.mountHands || a.stow;
+      const mode = a.mountHands ? 1 : 0;
+      if (mode !== this.mode) {
+        this.h0 = this.mode === void 0 || !this.hands ? null : this.hands;
+        this.mode = mode;
+        this.handT = 0;
+      }
+      this.handT = Math.min(1, this.handT + dt * 4.5);
       if (a.mountHands) {
         const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), L = (p) => {
           const dx = (p[0] - a.x) * 100 - this.upper.x, dy = (p[1] - a.y) * 100;
@@ -10989,7 +11006,10 @@ void main(){
         };
         const [h1, h2] = a.mountHands;
         this.head.position.set(2, 0);
-        this.drawArms([4, 18], L(h2), 1, [4, -18], L(h1), -1);
+        this.head.rotation = this.look;
+        this.gun.position.set(gx, gy);
+        this.gun.rotation = gr;
+        this.reach(L(h2), L(h1));
         return;
       }
       if (this.upperTwist) this.upper.rotation += this.upperTwist;
@@ -11007,7 +11027,17 @@ void main(){
         if (freeR) hr = freeR;
       }
       this.head.position.set(head[0] + hlx, head[1] + hly);
-      this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim);
+      this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim) + this.look;
+      this.reach(hr, hl);
+    }
+    // lleva las manos a su sitio; al coger o soltar un volante o una ametralladora van hasta allí en vez de saltar
+    reach(hr, hl) {
+      const t = this.handT, e = t * t * (3 - 2 * t);
+      if (this.h0 && t < 1) {
+        hr = lerp2(this.h0[0], hr, e);
+        hl = lerp2(this.h0[1], hl, e);
+      }
+      this.hands = [hr, hl];
       this.drawArms([4, 18], hr, 1, [4, -18], hl, -1);
     }
     drawArms(sR, hR, sideR, sL, hL, sideL) {
@@ -12299,6 +12329,9 @@ void main(){
       const g = this.g, a = this.a, R2 = this.rig, F2 = a.fall;
       if (a.veh || this.fallen) return;
       this.fallen = true;
+      if (R2.root.alpha > 0.5) a._seenDead = true;
+      R2.root.position.set(a.x, a.y);
+      R2.setGun(gunLook(a));
       R2.onRagEvent = (ev, rag) => {
         const [bx, by] = R2.bodyCenter();
         if (ev === "chest") {
@@ -12334,6 +12367,26 @@ void main(){
         }
       }, 5e3);
     }
+    // a bordo: hacia dónde mira el cuerpo y si lleva el arma recogida. En su asiento el tronco sigue al vehículo y solo gira la
+    // cabeza; en la caja, al aire libre, se vuelve y encara el arma mientras apunta o dispara
+    aboard(dt) {
+      const a = this.a, v = a.veh || a.trans && a.trans.v;
+      if (!v || !a.alive) {
+        this.st = "";
+        this.face = a.aim;
+        return { on: false, stow: false, look: 0, face: a.aim };
+      }
+      const T3 = a.trans, s = v.def.seats[T3 ? T3.d < 0 ? T3.seat0 : T3.s : a.seat], t = this.g.time;
+      if (a.ads || a.gun.recoil > 0.3) this.upT = t;
+      const up = !T3 && !a.mount && !!s.fire && t - (this.upT ?? -9) < 1.2, base = v.h + s.dir, to = a.mount || up || T3 && T3.d !== 0 ? a.aim : base, st = `${v.id} ${T3 ? "t" + T3.d : a.seat} ${up}`;
+      if (st !== this.st) {
+        this.st = st;
+        this.turn = angDiff(this.face ?? a.aim, to);
+      }
+      this.turn *= Math.exp(-dt * 8);
+      this.face = to + this.turn;
+      return { on: true, stow: !up, face: this.face, look: to === a.aim ? 0 : clamp(angDiff(a.aim, this.face), -1.1, 1.1) };
+    }
     // fuera de la pantalla (con 4 m de margen) no se dibuja ni se anima; un cuerpo cayendo sí se sigue calculando
     render(dt, alpha, V2) {
       const a = this.a, off = V2 && (a.x < V2.x0 - 4 || a.x > V2.x0 + V2.vw + 4 || a.y < V2.y0 - 4 || a.y > V2.y0 + V2.vh + 4);
@@ -12345,8 +12398,8 @@ void main(){
       const look = gunLook(a);
       if (look !== this.rig.gunId) this.rig.setGun(look);
       const x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha);
-      const gun = a.gun;
-      this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: !a.alive ? null : a.mount ? a.mount.hands() : a.veh && a.seat === 0 ? wheelHands(a.veh) : null, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: a.aim, vx: a.vx, vy: a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
+      const gun = a.gun, B = this.aboard(dt);
+      this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: !a.alive || a.trans ? null : a.mount ? a.mount.hands() : a.veh && a.seat === 0 ? wheelHands(a.veh) : null, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
       const VQ = a.veh || a.trans && a.trans.v, up = VQ && (a.veh ? a.veh.def.seats[a.seat].open : a.trans.z > 0.7);
       this.rig.root.zIndex = VQ ? up ? 24 : 12 : a.alive ? 10 + y * 1e-3 : 0;
       this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over);
@@ -13993,6 +14046,7 @@ void main(){
     // dispara una bala; spread en radianes; aimZ = altura objetivo; aimDist = distancia al punto apuntado
     fire(spread, aimZ, aimDist) {
       const gun = this.gun, w = gun.w, g = this.g;
+      if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
       if (gun.jam || gun.hot) {
         if (gun.cd <= 0) {
           g.audio?.foley("dryfire", this.x, this.y, 0.7);
@@ -15322,7 +15376,7 @@ void main(){
     allyInLine(tx, ty) {
       const a = this.a, dx = Math.cos(a.aim), dy = Math.sin(a.aim), dT = dist(a.x, a.y, tx, ty);
       for (const o of nearSeg(this.g, a.x, a.y, a.x + dx * (dT + 1), a.y + dy * (dT + 1), 0.6 + (dT + 1) * 0.02)) {
-        if (o === a || !o.alive || isEnemy(a, o)) continue;
+        if (o === a || !o.alive || isEnemy(a, o) || a.veh && o.veh === a.veh) continue;
         const rx = o.x - a.x, ry = o.y - a.y, along = rx * dx + ry * dy;
         if (along < 0.3 || along > dT + 1) continue;
         if (Math.abs(rx * dy - ry * dx) < 0.55 + along * 0.02) return true;
@@ -16239,7 +16293,7 @@ void main(){
     doors: [{ name: "puerta izquierda", hinge: [0.9, -0.9], len: 1.05, dir: Math.PI, swing: 1, max: 1.15, z: 1.65 }, { name: "puerta derecha", hinge: [0.9, 0.9], len: 1.05, dir: Math.PI, swing: -1, max: 1.15, z: 1.65 }, { name: "port\xF3n trasero", drop: 1, hinge: [-2.48, -0.75], len: 1.5, dir: Math.PI / 2, swing: 1, max: 1, z: 1 }],
     seats: [
       { role: "driver", name: "Conductor", x: 0.12, y: -0.4, z: 0.45, top: 1.45, dir: 0, zone: "cab", to: [1] },
-      { role: "codriver", name: "Copiloto", x: 0.12, y: 0.4, z: 0.45, top: 1.45, dir: 0, zone: "cab", to: [0], fire: [-0.5, 2.2] },
+      { role: "codriver", name: "Copiloto", x: 0.12, y: 0.4, z: 0.45, top: 1.45, dir: 0, zone: "cab", to: [0] },
       { role: "gunner", name: "Tirador", x: -1.95, y: 0, z: 0.62, top: 2.35, dir: 0, zone: "bed", to: [3, 4], gun: 0, open: 1 },
       { role: "passenger", name: "Caja, izquierda", x: -1.05, y: -0.58, z: 0.62, top: 1.75, dir: -Math.PI / 2, zone: "bed", to: [2, 4], fire: [-1.5, 1.5], open: 1 },
       { role: "passenger", name: "Caja, derecha", x: -1.05, y: 0.58, z: 0.62, top: 1.75, dir: Math.PI / 2, zone: "bed", to: [2, 3], fire: [-1.5, 1.5], open: 1 }
@@ -16293,11 +16347,11 @@ void main(){
     out.push(P("mamparo trasero", [-1.3, -1], [-1.3, 1], 0.55, 1.78, M.plate, M.tw), P("trasera", [-2.28, -1], [-2.28, 1], 0.6, 1.25, M.body, M.tb), H("port\xF3n de carga", -2.28, -1.3, -1, 1, 1.4, M.body, M.tb, { slope: 20 }));
     return out;
   }
-  var humSeats = (win) => [
+  var humSeats = () => [
     { role: "driver", name: "Conductor", x: 0.2, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [1, 2, 4] },
-    { role: "commander", name: "Jefe de veh\xEDculo", x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [0, 3, 4], fire: win && [0.4, 2.3] },
-    { role: "passenger", name: "Trasero izquierdo", x: -0.82, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [0, 3, 4], fire: win && [-2.6, -0.6] },
-    { role: "passenger", name: "Trasero derecho", x: -0.82, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [1, 2, 4], fire: win && [0.6, 2.6] },
+    { role: "commander", name: "Jefe de veh\xEDculo", x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [0, 3, 4] },
+    { role: "passenger", name: "Trasero izquierdo", x: -0.82, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [0, 3, 4] },
+    { role: "passenger", name: "Trasero derecho", x: -0.82, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [1, 2, 4] },
     { role: "gunner", name: "Artillero", x: -0.42, y: 0, z: 1, top: 2.42, dir: 0, zone: "turret", to: [0, 1, 2, 3], gun: 0, open: 1 }
   ];
   var humAccess = [0, 1, 2, 3].map((i) => {
@@ -16318,7 +16372,7 @@ void main(){
     doors: [Object.assign({}, humDoors[0], { soft: 1, z: 1.25 }), Object.assign({}, humDoors[1], { soft: 1, z: 1.25 }), { name: "port\xF3n trasero", drop: 1, hinge: [-2.28, -0.95], len: 1.9, dir: Math.PI / 2, swing: 1, max: 1, z: 1.1 }],
     seats: [
       { role: "driver", name: "Conductor", x: 0.2, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [1] },
-      { role: "commander", name: "Jefe de veh\xEDculo", x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [0], fire: [-0.4, 2.5] },
+      { role: "commander", name: "Jefe de veh\xEDculo", x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: "cab", to: [0] },
       ...[[-0.75, -1], [-1.6, -1], [-0.75, 1], [-1.6, 1]].map(([x, s], k) => ({ role: "passenger", name: `Banco ${s < 0 ? "izquierdo" : "derecho"}, ${k % 2 ? "atr\xE1s" : "delante"}`, x, y: s * 0.62, z: 0.85, top: 1.95, dir: s * Math.PI / 2, zone: "bed", to: [2, 3, 4, 5].filter((q) => q !== k + 2), fire: [-1.45, 1.45], open: 1 }))
     ],
     access: [Object.assign({}, humAccess[0], { seats: [0, 1] }), Object.assign({}, humAccess[1], { seats: [1, 0] }), { door: 2, out: [-2.8, 0], via: [-2.2, 0], seats: [3, 5, 2, 4] }, { climb: 1, out: [-1.6, -1.5], via: [-1.6, -0.9], seats: [3, 2, 5, 4] }, { climb: 1, out: [-1.6, 1.5], via: [-1.6, 0.9], seats: [5, 4, 3, 2] }],
@@ -16349,7 +16403,7 @@ void main(){
     body: { col: "#a08d68", hard: 1, z: 1.18, roof: 1.83 },
     opq: humOpq(1.2),
     doors: humDoors,
-    seats: humSeats(true),
+    seats: humSeats(),
     access: humAccess,
     guns: humGun(),
     panels: humPanels({ body: ALU, tb: 2.5, plate: PLATE, tw: 3, td: 3, tr: 2.5, tf: 3, glass: BGLASS, tg: 9 }),
@@ -16366,7 +16420,7 @@ void main(){
     body: { col: "#9a8a66", hard: 1, armor: 1, z: 1.18, roof: 1.88 },
     opq: humOpq(1.24),
     doors: humDoors.map((d) => Object.assign({}, d, { heavy: 1 })),
-    seats: humSeats(false),
+    seats: humSeats(),
     access: humAccess,
     guns: humGun({ shield: 1 }),
     panels: humPanels({ body: ALU, tb: 3, plate: RHA, tw: 9, td: 12, tr: 6, tf: 9, glass: BGLASS, tg: 58 }).concat([P("escudo", [0.62, -0.42], [0.62, 0.42], 1.88, 2.42, RHA, 9.5, { turret: 0 }), P("escudo izquierdo", [0.62, -0.42], [0, -0.55], 1.88, 2.3, RHA, 9.5, { turret: 0 }), P("escudo derecho", [0.62, 0.42], [0, 0.55], 1.88, 2.3, RHA, 9.5, { turret: 0 })]),
@@ -17318,7 +17372,7 @@ void main(){
       if (m.d >= 0) v.res[m.s] = a.id;
       if (m.d <= 0 && a.seat === 0 && a.veh === v) v.pilot = null;
       v.rest = 0;
-      a.trans = { v, k: m.k, s: m.s, d: m.d, t: 0, from: m.d > 0 ? v.toLocal(a.x, a.y) : [D2.seats[a.seat].x, D2.seats[a.seat].y], z0: m.d > 0 ? 0 : D2.seats[a.seat].z, dur: m.d === 0 ? 1 : (A.climb ? 1.35 : 1.05) + (heavy ? 0.3 : 0), out: m.p ? v.toLocal(...m.p) : A && A.out, seat0: a.seat };
+      a.trans = { v, k: m.k, s: m.s, d: m.d, t: 0, from: v.toLocal(a.x, a.y), z0: m.d > 0 ? 0 : D2.seats[a.seat].z, dur: m.d === 0 ? 1 : (A.climb ? 1.35 : 1.05) + (heavy ? 0.3 : 0), out: m.p ? v.toLocal(...m.p) : A && A.out, seat0: a.seat };
       if (m.d !== 0 && A.door !== void 0) {
         const d = v.doors[A.door];
         if (!d.open) {
@@ -17351,12 +17405,12 @@ void main(){
         const q = clamp(T3.t, 0, 1);
         let x, y, z;
         if (T3.d === 0) {
-          const s = D2.seats[T3.s], e = q * q * (3 - 2 * q);
+          const s = this.seatAt(v, T3.s), e = q * q * (3 - 2 * q);
           x = T3.from[0] + (s.x - T3.from[0]) * e;
           y = T3.from[1] + (s.y - T3.from[1]) * e;
           z = T3.z0 + (s.z - T3.z0) * e;
         } else {
-          const s = D2.seats[T3.d > 0 ? T3.s : T3.seat0], pts = T3.d > 0 ? [T3.from, A.out, A.via, [s.x, s.y]] : [T3.from, A.via, T3.out], zs = T3.d > 0 ? [0, 0, s.z * 0.7, s.z] : [T3.z0, s.z * 0.7, 0], n = pts.length - 1, u = q * n, i = Math.min(n - 1, u | 0), f = u - i;
+          const s = this.seatAt(v, T3.d > 0 ? T3.s : T3.seat0), pts = T3.d > 0 ? [T3.from, A.out, A.via, [s.x, s.y]] : [T3.from, A.via, T3.out], zs = T3.d > 0 ? [0, 0, s.z * 0.7, s.z] : [T3.z0, s.z * 0.7, 0], n = pts.length - 1, u = q * n, i = Math.min(n - 1, u | 0), f = u - i;
           x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f;
           y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
           z = zs[i] + (zs[i + 1] - zs[i]) * f;
@@ -17457,15 +17511,15 @@ void main(){
       a.zs = null;
       v.dirty = true;
     }
+    // sitio de una plaza en ejes del vehículo; la del artillero gira con su arma
+    seatAt(v, i) {
+      const s = v.def.seats[i], M = s.gun !== void 0 ? v.guns[s.gun] : null;
+      if (!M) return s;
+      const r = M.aim - v.h;
+      return { x: M.o.x - Math.cos(r) * M.seatD, y: M.o.y - Math.sin(r) * M.seatD, z: s.z };
+    }
     place(v, a) {
-      const s = v.def.seats[a.seat], M = s.gun !== void 0 ? v.guns[s.gun] : null;
-      let x = s.x, y = s.y;
-      if (M) {
-        const r = M.aim - v.h;
-        x = M.o.x - Math.cos(r) * M.seatD * 1;
-        y = M.o.y - Math.sin(r) * M.seatD * 1;
-      }
-      const [X, Y] = v.toWorld(x, y);
+      const { x, y } = this.seatAt(v, a.seat), [X, Y] = v.toWorld(x, y);
       a.px = a.x;
       a.py = a.y;
       a.x = X;
@@ -19056,6 +19110,8 @@ void main(){
 
   // js/sim/ballistics.js
   var LEAN_PARTS = [[0.7, 0.24, 0.5, 0.88], [1, 0.15, 0.84, 1]];
+  var rideOf = (a) => a && (a.veh || a.trans && a.trans.v) || null;
+  var aboard = (b, a) => b.ride !== null && a !== b.owner && a.team === b.owner.team && rideOf(a) === b.ride;
   var Ballistics = class {
     // vis: en un invitado las balas son solo visuales (no hieren ni rompen nada; eso lo decide el anfitrión)
     constructor(game2) {
@@ -19065,7 +19121,7 @@ void main(){
     }
     fire(owner, w, x, y, z, ang, slope, n) {
       const c = Math.cos(ang), s = Math.sin(ang), norm2 = Math.hypot(1, slope);
-      this.list.push({ owner, w, x, y, z, px: x, py: y, dx: c / norm2, dy: s / norm2, dz: slope / norm2, v: w.v0, E: w.E0, dist: 0, tracer: w.tracer ? n % w.tracer === 0 : false, cracked: /* @__PURE__ */ new Set(), inSolid: 0, life: 0 });
+      this.list.push({ owner, w, x, y, z, px: x, py: y, dx: c / norm2, dy: s / norm2, dz: slope / norm2, v: w.v0, E: w.E0, dist: 0, tracer: w.tracer ? n % w.tracer === 0 : false, cracked: /* @__PURE__ */ new Set(), inSolid: 0, life: 0, ride: rideOf(owner) });
     }
     update(dt) {
       const L = this.list;
@@ -19092,7 +19148,7 @@ void main(){
         let hitA = null, hitT = 2, hitZ = 0;
         const around = this.vis ? [] : nearSeg(g, ax, ay, bx, by, 1.1);
         if (!this.vis) for (const a of around) {
-          if (!a.alive || a === b.owner && b.dist < 2 && !b.w.frag || b.hitIds && b.hitIds.has(a.id)) continue;
+          if (!a.alive || a === b.owner && b.dist < 2 && !b.w.frag || b.hitIds && b.hitIds.has(a.id) || aboard(b, a)) continue;
           const rr2 = a.downed ? 0.55 : a.r, top = Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) > 0.1 ? a.height * 0.55 : a.height;
           const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr2 * rr2;
           const disc = B * B - 4 * A * Cc;
@@ -19116,7 +19172,7 @@ void main(){
           hitZ = z;
         }
         if (!this.vis) for (const a of around) {
-          if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || a === b.owner && b.dist < 2 && !b.w.frag || b.hitIds && b.hitIds.has(a.id)) continue;
+          if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || a === b.owner && b.dist < 2 && !b.w.frag || b.hitIds && b.hitIds.has(a.id) || aboard(b, a)) continue;
           for (const [k, rr2, z0, z1] of LEAN_PARTS) {
             const cx = a.x + a.leanX * k, cy = a.y + a.leanY * k;
             const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr2 * rr2;
@@ -19340,7 +19396,7 @@ void main(){
       const g = this.g, ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey;
       if (L2 < 1e-6) return;
       for (const a of nearSeg(g, ax, ay, bx, by, 7)) {
-        if (!a.alive || a === b.owner || b.cracked.has(a.id)) continue;
+        if (!a.alive || a === b.owner || b.cracked.has(a.id) || aboard(b, a)) continue;
         const t = clamp(((a.x - ax) * ex + (a.y - ay) * ey) / L2, 0, 1), cx = ax + ex * t, cy = ay + ey * t, d = Math.hypot(a.x - cx, a.y - cy);
         if (t <= 0 || t >= 1) continue;
         if (d < 7) {
@@ -20054,7 +20110,13 @@ void main(){
       }
       if (a.veh) {
         const r = a.veh.def.seats[a.seat].fire;
-        if (!r) a.ads = false;
+        if (!r) {
+          a.ads = false;
+          if (inp2.mouseL && !inp2.locked && !a.mount && g.time - (this.cabT ?? -9) > 5) {
+            this.cabT = g.time;
+            g.hud?.toast("Dentro del veh\xEDculo el arma va recogida");
+          }
+        }
       }
       if (inp2.mouseL && !inp2.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
         this.trigLatch = true;

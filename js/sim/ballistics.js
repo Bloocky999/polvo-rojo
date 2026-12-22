@@ -8,12 +8,15 @@ import { nearSeg } from './spatial.js';
 
 // cuerpo inclinado: [fracción del desplazamiento, radio, altura desde, altura hasta (fracción de la estatura)]
 const LEAN_PARTS = [[0.7, 0.24, 0.5, 0.88], [1, 0.15, 0.84, 1]];
+// quien dispara desde un vehículo no alcanza a los suyos que van en él: el arma de la torreta pasa por encima de sus cabezas
+const rideOf = (a) => (a && (a.veh || (a.trans && a.trans.v))) || null;
+const aboard = (b, a) => b.ride !== null && a !== b.owner && a.team === b.owner.team && rideOf(a) === b.ride;
 export class Ballistics {
   // vis: en un invitado las balas son solo visuales (no hieren ni rompen nada; eso lo decide el anfitrión)
   constructor(game) { this.g = game; this.list = []; this.vis = false; }
   fire(owner, w, x, y, z, ang, slope, n) {
     const c = Math.cos(ang), s = Math.sin(ang), norm = Math.hypot(1, slope);
-    this.list.push({ owner, w, x, y, z, px: x, py: y, dx: c / norm, dy: s / norm, dz: slope / norm, v: w.v0, E: w.E0, dist: 0, tracer: w.tracer ? n % w.tracer === 0 : false, cracked: new Set(), inSolid: 0, life: 0 });
+    this.list.push({ owner, w, x, y, z, px: x, py: y, dx: c / norm, dy: s / norm, dz: slope / norm, v: w.v0, E: w.E0, dist: 0, tracer: w.tracer ? n % w.tracer === 0 : false, cracked: new Set(), inSolid: 0, life: 0, ride: rideOf(owner) });
   }
   update(dt) {
     const L = this.list;
@@ -28,7 +31,7 @@ export class Ballistics {
       // 1) personajes: impacto más cercano a lo largo del tramo
       let hitA = null, hitT = 2, hitZ = 0; const around = this.vis ? [] : nearSeg(g, ax, ay, bx, by, 1.1); // solo quien esté junto al tramo
       if (!this.vis) for (const a of around) {
-        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id))) continue;
+        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue;
         // un herido tumbado ocupa casi lo que mide una persona, no solo el ancho del tronco
         // inclinado, aquí solo quedan piernas y caderas: el tronco y la cabeza se comprueban aparte, donde están de verdad
         const rr = a.downed ? 0.55 : a.r, top = Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) > 0.1 ? a.height * 0.55 : a.height;
@@ -45,7 +48,7 @@ export class Ballistics {
       }
       // inclinado: tronco (a medio camino) y cabeza (en el extremo), fuera de la vertical de los pies
       if (!this.vis) for (const a of around) {
-        if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id))) continue;
+        if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue;
         for (const [k, rr, z0, z1] of LEAN_PARTS) { const cx = a.x + a.leanX * k, cy = a.y + a.leanY * k;
           const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
           const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
@@ -158,7 +161,7 @@ export class Ballistics {
   crack(b, ax, ay, az, bx, by, bz) {
     const g = this.g, ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-6) return;
     for (const a of nearSeg(g, ax, ay, bx, by, 7)) {
-      if (!a.alive || a === b.owner || b.cracked.has(a.id)) continue;
+      if (!a.alive || a === b.owner || b.cracked.has(a.id) || aboard(b, a)) continue;
       const t = clamp(((a.x - ax) * ex + (a.y - ay) * ey) / L2, 0, 1), cx = ax + ex * t, cy = ay + ey * t, d = Math.hypot(a.x - cx, a.y - cy);
       if (t <= 0 || t >= 1) continue;
       if (d < 7) {

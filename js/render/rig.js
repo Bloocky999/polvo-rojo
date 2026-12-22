@@ -148,6 +148,7 @@ function getShadowTex() {
 // posición de cada zona herida en coordenadas del tronco (cm; x adelante, y a la derecha)
 const WOUND = { armL: [14, -25], armR: [14, 25], legL: [24, -12], legR: [24, 12], thorax: [7, -3], stomach: [2, 5], head: [8, 0] };
 
+const STOW = [13, 13, -1.05, 0.5]; // arma recogida: x, y, giro y escorzo
 export class Rig {
   constructor(kit, gunId) {
     this.lowT = 0; this.emberT = 0;
@@ -165,7 +166,7 @@ export class Rig {
   }
   setGun(id) { if (id !== this.gunId) { this.gunId = id; drawGun(this.gunG, id); } }
   // a: { x, y, aim, vx, vy, crouch, ads, sprint, reload (0..1 o -1), empty, recoil, dead, dt,
-  //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), blind (fuego a ciegas), hurt (zona herida) }
+  //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), stow (recogida contra el pecho, a bordo), look (giro de la cabeza), blind (fuego a ciegas), hurt (zona herida) }
   update(a) {
     const dt = a.dt, k = this.k, G = GUNS[this.gunId], act = a.act;
     this.root.position.set(a.x, a.y);
@@ -173,7 +174,7 @@ export class Rig {
     const sp = Math.hypot(a.vx, a.vy);
     this.ads = lerp(this.ads, a.ads ? 1 : 0, Math.min(1, dt * 10)); this.sprint = lerp(this.sprint, a.sprint ? 1 : 0, Math.min(1, dt * 8)); this.crouch = lerp(this.crouch, a.crouch ? 1 : 0, Math.min(1, dt * 10));
     const wantLow = (a.low || (act && (act.type === 'smoke' || act.type === 'chat' || act.type === 'radio' || act.type === 'drag'))) && !a.ads ? 1 : 0;
-    this.lowT = lerp(this.lowT, wantLow, Math.min(1, dt * 6));
+    this.lowT = lerp(this.lowT, a.stow ? 0 : wantLow, Math.min(1, dt * 6)); this.stow = lerp(this.stow || 0, a.stow ? 1 : 0, Math.min(1, dt * 9)); this.look = lerp(this.look || 0, a.look || 0, Math.min(1, dt * 9));
     const moveAng = sp > 0.15 ? Math.atan2(a.vy, a.vx) : a.aim;
     let la = moveAng; if (Math.abs(angDiff(moveAng, a.aim)) > 2.0) la = moveAng + Math.PI; // retroceder sin girar las piernas
     // inclinado y quieto, los pies no giran con la mirada: aguantan hasta que la cintura no da más y entonces dan un paso
@@ -216,6 +217,8 @@ export class Rig {
     // en bajo (patrulla, charla): cañón hacia abajo y cruzado
     const lw = this.lowT; gr += lw * 0.62; gx -= lw * 3; gy += lw * 4;
     if (a.blind) { gx += 9; gy -= 2; gr += (Math.random() - 0.5) * 0.2; }
+    // a bordo: vertical contra el pecho, con el cañón cruzado hacia abajo (en planta queda muy corta)
+    if (this.stow > 0.01) { const w = this.stow; gx = lerp(gx, STOW[0], w); gy = lerp(gy, STOW[1], w); gr = lerp(gr, STOW[2], w); this.gun.scale.x *= lerp(1, STOW[3], w); }
     gx -= rec * 4.5; gr += (Math.random() - 0.5) * rec * 0.06;
     let sup = [G.sup[0], G.sup[1]], grip = [G.grip[0], G.grip[1]]; this.magHand.visible = false;
     // con el M203 en uso, la mano de apoyo pasa al gatillo del lanzagranadas (bajo el guardamanos)
@@ -271,10 +274,11 @@ export class Rig {
       const W = WOUND[a.hurt] || WOUND.stomach; freeL = [W[0] + 1, W[1] - 2]; gr += 0.35; gy += 3;
       fx.beginFill(0x7a1a14, 0.6).drawCircle(W[0], W[1], 4).endFill();
     }
-    this.gun.visible = !a.mountHands;
+    this.gun.visible = !a.mountHands || a.stow;
+    const mode = a.mountHands ? 1 : 0; if (mode !== this.mode) { this.h0 = this.mode === undefined || !this.hands ? null : this.hands; this.mode = mode; this.handT = 0; } this.handT = Math.min(1, this.handT + dt * 4.5);
     if (a.mountHands) { // manos en las empuñaduras del arma montada (mundo → local del tronco, en cm)
       const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), L = (p) => { const dx = (p[0] - a.x) * 100 - this.upper.x, dy = (p[1] - a.y) * 100; return [dx * c0 - dy * s0, dx * s0 + dy * c0]; };
-      const [h1, h2] = a.mountHands; this.head.position.set(2, 0); this.drawArms([4, 18], L(h2), 1, [4, -18], L(h1), -1); return;
+      const [h1, h2] = a.mountHands; this.head.position.set(2, 0); this.head.rotation = this.look; this.gun.position.set(gx, gy); this.gun.rotation = gr; this.reach(L(h2), L(h1)); return;
     }
     if (this.upperTwist) this.upper.rotation += this.upperTwist;
     gx += glx; gy += gly; this.gun.position.set(gx, gy); this.gun.rotation = gr;
@@ -282,9 +286,11 @@ export class Rig {
     let hr = T(grip), hl = T(sup);
     if (act && (act.type === 'bandage' || act.type === 'aid')) { hr = freeR; hl = freeL; }
     else { if (freeL) hl = freeL; if (freeR) hr = freeR; }
-    this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim); // corriendo, la cabeza fija en el ratón
-    this.drawArms([4, 18], hr, 1, [4, -18], hl, -1);
+    this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim) + this.look; // corriendo, la cabeza fija en el ratón
+    this.reach(hr, hl);
   }
+  // lleva las manos a su sitio; al coger o soltar un volante o una ametralladora van hasta allí en vez de saltar
+  reach(hr, hl) { const t = this.handT, e = t * t * (3 - 2 * t); if (this.h0 && t < 1) { hr = lerp2(this.h0[0], hr, e); hl = lerp2(this.h0[1], hl, e); } this.hands = [hr, hl]; this.drawArms([4, 18], hr, 1, [4, -18], hl, -1); }
   drawArms(sR, hR, sideR, sL, hL, sideL) {
     const g = this.arms, k = this.k; g.clear();
     for (const [s, h, side] of [[sL, hL, sideL], [sR, hR, sideR]]) {

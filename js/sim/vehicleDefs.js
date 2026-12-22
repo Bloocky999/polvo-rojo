@@ -20,7 +20,7 @@ const technical = {
   doors: [{ name: 'puerta izquierda', hinge: [0.9, -0.9], len: 1.05, dir: Math.PI, swing: 1, max: 1.15, z: 1.65 }, { name: 'puerta derecha', hinge: [0.9, 0.9], len: 1.05, dir: Math.PI, swing: -1, max: 1.15, z: 1.65 }, { name: 'portón trasero', drop: 1, hinge: [-2.48, -0.75], len: 1.5, dir: Math.PI / 2, swing: 1, max: 1, z: 1.0 }],
   seats: [
     { role: 'driver', name: 'Conductor', x: 0.12, y: -0.4, z: 0.45, top: 1.45, dir: 0, zone: 'cab', to: [1] },
-    { role: 'codriver', name: 'Copiloto', x: 0.12, y: 0.4, z: 0.45, top: 1.45, dir: 0, zone: 'cab', to: [0], fire: [-0.5, 2.2] },
+    { role: 'codriver', name: 'Copiloto', x: 0.12, y: 0.4, z: 0.45, top: 1.45, dir: 0, zone: 'cab', to: [0] },
     { role: 'gunner', name: 'Tirador', x: -1.95, y: 0, z: 0.62, top: 2.35, dir: 0, zone: 'bed', to: [3, 4], gun: 0, open: 1 },
     { role: 'passenger', name: 'Caja, izquierda', x: -1.05, y: -0.58, z: 0.62, top: 1.75, dir: -Math.PI / 2, zone: 'bed', to: [2, 4], fire: [-1.5, 1.5], open: 1 },
     { role: 'passenger', name: 'Caja, derecha', x: -1.05, y: 0.58, z: 0.62, top: 1.75, dir: Math.PI / 2, zone: 'bed', to: [2, 3], fire: [-1.5, 1.5], open: 1 },
@@ -50,11 +50,12 @@ function humPanels(M) {
   for (const s of [-1, 1]) out.push(P('pilar central', [-0.14, s * 1.05], [-0.28, s * 1.05], 0.55, 1.75, M.plate, M.td), P('lateral trasero', [-1.2, s * 1.05], [-2.28, s * 1.05], 0.6, 1.3, M.body, M.tb), P('pilar trasero', [-1.2, s * 1.05], [-1.35, s * 1.05], 1.3, 1.75, M.plate, M.td));
   out.push(P('mamparo trasero', [-1.3, -1.0], [-1.3, 1.0], 0.55, 1.78, M.plate, M.tw), P('trasera', [-2.28, -1.0], [-2.28, 1.0], 0.6, 1.25, M.body, M.tb), H('portón de carga', -2.28, -1.3, -1.0, 1.0, 1.4, M.body, M.tb, { slope: 20 })); return out;
 }
-const humSeats = (win) => [
+// fire: sector desde el que se puede usar el arma propia. Solo al aire libre: en la cabina va recogida contra el pecho
+const humSeats = () => [
   { role: 'driver', name: 'Conductor', x: 0.2, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1, 2, 4] },
-  { role: 'commander', name: 'Jefe de vehículo', x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0, 3, 4], fire: win && [0.4, 2.3] },
-  { role: 'passenger', name: 'Trasero izquierdo', x: -0.82, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0, 3, 4], fire: win && [-2.6, -0.6] },
-  { role: 'passenger', name: 'Trasero derecho', x: -0.82, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1, 2, 4], fire: win && [0.6, 2.6] },
+  { role: 'commander', name: 'Jefe de vehículo', x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0, 3, 4] },
+  { role: 'passenger', name: 'Trasero izquierdo', x: -0.82, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0, 3, 4] },
+  { role: 'passenger', name: 'Trasero derecho', x: -0.82, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1, 2, 4] },
   { role: 'gunner', name: 'Artillero', x: -0.42, y: 0, z: 1.0, top: 2.42, dir: 0, zone: 'turret', to: [0, 1, 2, 3], gun: 0, open: 1 },
 ];
 const humAccess = [0, 1, 2, 3].map((i) => { const s = i % 2 ? 1 : -1, x = i < 2 ? 0.28 : -0.78; return { door: i, out: [x, s * 1.52], via: [x, s * 0.98], seats: [[0, 4, 1], [1, 4, 0], [2, 4, 3], [3, 4, 2]][i] }; });
@@ -67,7 +68,7 @@ const humvee_cargo = Object.assign({}, HUM, humBase, {
   id: 'humvee_cargo', name: 'Humvee M998 · transporte', mass: 2550, cg: [0.05, 0, 0.78], drive: humDrive({}),
   body: { col: '#a08d68', cargo: 1, z: 1.18, roof: 1.83 }, opq: [[0.85, 2.28, -1.05, 1.05, 1.18], [-2.28, 0.85, -1.05, 1.05, 1.0]],
   doors: [Object.assign({}, humDoors[0], { soft: 1, z: 1.25 }), Object.assign({}, humDoors[1], { soft: 1, z: 1.25 }), { name: 'portón trasero', drop: 1, hinge: [-2.28, -0.95], len: 1.9, dir: Math.PI / 2, swing: 1, max: 1, z: 1.1 }],
-  seats: [{ role: 'driver', name: 'Conductor', x: 0.2, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1] }, { role: 'commander', name: 'Jefe de vehículo', x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0], fire: [-0.4, 2.5] },
+  seats: [{ role: 'driver', name: 'Conductor', x: 0.2, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1] }, { role: 'commander', name: 'Jefe de vehículo', x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0] },
     ...[[-0.75, -1], [-1.6, -1], [-0.75, 1], [-1.6, 1]].map(([x, s], k) => ({ role: 'passenger', name: `Banco ${s < 0 ? 'izquierdo' : 'derecho'}, ${k % 2 ? 'atrás' : 'delante'}`, x, y: s * 0.62, z: 0.85, top: 1.95, dir: s * Math.PI / 2, zone: 'bed', to: [2, 3, 4, 5].filter((q) => q !== k + 2), fire: [-1.45, 1.45], open: 1 }))],
   access: [Object.assign({}, humAccess[0], { seats: [0, 1] }), Object.assign({}, humAccess[1], { seats: [1, 0] }), { door: 2, out: [-2.8, 0], via: [-2.2, 0], seats: [3, 5, 2, 4] }, { climb: 1, out: [-1.6, -1.5], via: [-1.6, -0.9], seats: [3, 2, 5, 4] }, { climb: 1, out: [-1.6, 1.5], via: [-1.6, 0.9], seats: [5, 4, 3, 2] }],
   guns: [],
@@ -78,12 +79,12 @@ const humvee_cargo = Object.assign({}, HUM, humBase, {
 });
 // M1025 artillado: puertas y mamparos que paran metralla y pistola, no fusil. Artillero al descubierto
 const humvee_gun = Object.assign({}, HUM, humBase, {
-  id: 'humvee_gun', name: 'Humvee M1025 · artillado', mass: 3150, cg: [0.05, 0, 0.86], drive: humDrive({}), body: { col: '#a08d68', hard: 1, z: 1.18, roof: 1.83 }, opq: humOpq(1.2), doors: humDoors, seats: humSeats(true), access: humAccess, guns: humGun(),
+  id: 'humvee_gun', name: 'Humvee M1025 · artillado', mass: 3150, cg: [0.05, 0, 0.86], drive: humDrive({}), body: { col: '#a08d68', hard: 1, z: 1.18, roof: 1.83 }, opq: humOpq(1.2), doors: humDoors, seats: humSeats(), access: humAccess, guns: humGun(),
   panels: humPanels({ body: ALU, tb: 2.5, plate: PLATE, tw: 3, td: 3, tr: 2.5, tf: 3, glass: BGLASS, tg: 9 }), comps: humComps(),
 });
 // M1114 blindado: acero balístico y cristal grueso. Para fusil; pesa casi el doble, acelera peor y se inclina más
 const humvee_armor = Object.assign({}, HUM, humBase, {
-  id: 'humvee_armor', name: 'Humvee M1114 · blindado', W: 2.26, H: 1.95, mass: 5350, cg: [0, 0, 1.0], drive: humDrive({ power: 106000, force: 14500, vmax: 26, steer: 0.5, steerRate: 1.0, cda: 2.2 }), body: { col: '#9a8a66', hard: 1, armor: 1, z: 1.18, roof: 1.88 }, opq: humOpq(1.24), doors: humDoors.map((d) => Object.assign({}, d, { heavy: 1 })), seats: humSeats(false), access: humAccess, guns: humGun({ shield: 1 }),
+  id: 'humvee_armor', name: 'Humvee M1114 · blindado', W: 2.26, H: 1.95, mass: 5350, cg: [0, 0, 1.0], drive: humDrive({ power: 106000, force: 14500, vmax: 26, steer: 0.5, steerRate: 1.0, cda: 2.2 }), body: { col: '#9a8a66', hard: 1, armor: 1, z: 1.18, roof: 1.88 }, opq: humOpq(1.24), doors: humDoors.map((d) => Object.assign({}, d, { heavy: 1 })), seats: humSeats(), access: humAccess, guns: humGun({ shield: 1 }),
   panels: humPanels({ body: ALU, tb: 3, plate: RHA, tw: 9, td: 12, tr: 6, tf: 9, glass: BGLASS, tg: 58 }).concat([P('escudo', [0.62, -0.42], [0.62, 0.42], 1.88, 2.42, RHA, 9.5, { turret: 0 }), P('escudo izquierdo', [0.62, -0.42], [0.0, -0.55], 1.88, 2.3, RHA, 9.5, { turret: 0 }), P('escudo derecho', [0.62, 0.42], [0.0, 0.55], 1.88, 2.3, RHA, 9.5, { turret: 0 })]), comps: humComps(1.1), sound: { size: 1.25, exhaust: 1.15, rattle: 0.45 },
 });
 export const VEHICLES = { technical, humvee_cargo, humvee_gun, humvee_armor };

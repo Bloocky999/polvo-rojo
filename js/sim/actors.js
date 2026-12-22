@@ -326,7 +326,7 @@ export class Actor {
   }
   // dispara una bala; spread en radianes; aimZ = altura objetivo; aimDist = distancia al punto apuntado
   fire(spread, aimZ, aimDist) {
-    const gun = this.gun, w = gun.w, g = this.g;
+    const gun = this.gun, w = gun.w, g = this.g; if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
     if (gun.jam || gun.hot) { if (gun.cd <= 0) { g.audio?.foley('dryfire', this.x, this.y, 0.7); gun.cd = 0.35; } if (!this.isPlayer) { if (gun.jam) this.startClear(); else if (w.barrel && gun.heat > 0.85) this.startBarrel(); } return false; }
     if (gun.chamber === 0) { g.audio?.foley('dryfire', this.x, this.y, 0.8); gun.cd = 0.25; return false; }
     gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; }
