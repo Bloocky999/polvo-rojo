@@ -6,7 +6,7 @@ const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 2
 
 export function makeKit(type, seed, role) {
   if (type === 'operator') return Object.assign({ role }, { uni: C('#857a5c'), vest: C('#6f6448'), pouch: C('#5e5440'), pack: C('#685e44'), helm: C('#77694e'), head: 'helmet', headset: 1, glove: C('#35302a'), pants: C('#7a7054'), boot: C('#4a3c2c'), skin: C('#a37c5c'), camo: 1 }, role === 'medic' ? { pack: C('#5d634a'), medpack: 1 } : role === 'mg' ? { pack: C('#5a5240'), ammopack: 1 } : role === 'gren' ? { bando: 1 } : role === 'at' ? { pack: C('#565039'), tubes: 3 } : {});
-  const r = new RNG(seed * 977 + 13);
+  const r = new RNG(seed * 977 + 13); if (type === 'civil') return civil(r);
   const shirts = ['#5a5a3e', '#2b2b2b', '#857655', '#4e5640', '#2c3a56', '#6a4a34', '#3e4a3a'];
   const vests = ['#4a4a32', '#262626', '#7a6a4c', '#3a3e2c'];
   const pants = ['#3a4a5e', '#7a6e52', '#262626', '#4e5640', '#5a4c3a'];
@@ -19,4 +19,12 @@ export function makeKit(type, seed, role) {
   if (role === 'leader') { k.radio = 1; k.chestRig = 1; k.head = r.pick(['shemagh2', 'cap', 'shemagh']); }
   if (role === 'dm') { k.head = r.pick(['shemagh', 'beanie', 'bare']); }
   return k;
+}
+// gente del pueblo: túnica larga o camisa y pantalón ellos; abaya o vestido con pañuelo ellas. Colores apagados por el sol, y alguno mayor
+function civil(r) {
+  const woman = r.chance(0.46) ? 1 : 0, old = r.chance(0.22) ? 1 : 0, skin = C(r.pick(['#8a6448', '#6e4e38', '#a37c5c', '#7a5a40', '#b08a68'])), boot = C(r.pick(['#5a4632', '#3a2c20', '#6a5a48', '#2a221c'])), k = { civ: 1, woman, old, skin, glove: skin, boot, pack: 0, headset: 0, hair: C(old ? r.pick(['#8c8880', '#b8b4aa', '#6e6a62']) : r.pick(['#1a1512', '#2a2018', '#15120e'])) };
+  if (woman) { const u = r.pick(['#2a2a30', '#3a2f3c', '#41504e', '#6a4638', '#4c5a3e', '#7a5c3a', '#2f3e54', '#5c3440']); Object.assign(k, { thobe: 1, uni: C(u), pants: shade(C(u), 0.9), head: 'hijab', scarf: C(r.pick(['#1f1f24', '#8a3f3a', '#c9b68e', '#4a6470', '#6e7a4c', '#b98a4a', '#d8d0c0', '#5a4668'])) }); }
+  else if (r.chance(0.5)) { const u = r.pick(['#d9d3c4', '#c9bfa8', '#a89c84', '#8d93a0', '#b7a486', '#e2ddd0']); Object.assign(k, { thobe: 1, uni: C(u), pants: shade(C(u), 0.92), head: r.pick(['kufi', 'shemagh', 'bare', 'kufi']), scarf: C(r.pick(['#d8d4cc', '#c8bfae'])), scarfAcc: C(r.pick(['#8a2420', '#2a2a2a'])) }); }
+  else Object.assign(k, { uni: C(r.pick(['#6f7f8c', '#8c6a4a', '#a8a090', '#5b6b52', '#7c4a42', '#c2b79c', '#48586c', '#94803e'])), pants: C(r.pick(['#4a4438', '#3a4252', '#6a604c', '#2f2c28', '#7a6e58'])), head: r.pick(['bare', 'bare', 'cap', 'kufi']), scarfAcc: C(r.pick(['#4a5a6a', '#6a4a34', '#3a3a34'])) });
+  k.vest = k.uni; k.pouch = k.uni; return k;
 }

@@ -85,6 +85,8 @@ anfitrión carga la de todos. Todo lo que viaja usa números que valen en el map
 | Mensaje | Sentido | Contenido |
 |---|---|---|
 | `spawn` | anf → todos | un miliciano: `id`, puesto, posición, armas, papel, `z` (dormido). Los invitados no los calculan |
+| `spawn` con `civ: 1` | anf → todos | un civil. Su postura (manos arriba, encogido, sentado, barriendo, con carga) viaja como la acción de cualquier otro |
+| `civpin` | anf → inv | grupo armado o mina que un vecino ha señalado, para el mapa |
 | `zz` | anf → todos | un miliciano sale del detalle (`z: 1`) o vuelve (`z: 0`, con su posición) |
 | `state` | anf → uno | además de lo de siempre, `actors` (todos los milicianos despertados alguna vez) y solo las puertas tocadas |
 
@@ -119,7 +121,7 @@ La guerra (`js/war`) solo existe en el anfitrión. Los invitados reciben lo que 
 | `lobby.plan` | anf → sala | situación conocida, operación elegida, entrada, salida, reunión y vehículos (solo para verlo) |
 | `start` | anf → todos | además de lo de siempre, `start` (punto de entrada) y, en campaña, `camp` y la ficha de cada jugador en `roster[].char`. Va en trozos si hace falta |
 | `war` | anf → todos | cada segundo: contactos con su fiabilidad, zonas, unidades propias, objetivos, acciones posibles y lo que se puede oír |
-| `opact` | inv → anf | acción con las manos terminada (carga, documentos, rehén, detener, salir). El anfitrión comprueba que está al lado y vivo |
+| `opact` | inv → anf | acción con las manos terminada (carga, documentos, rehén, detener, salir, hablar con un civil o vendarlo). El anfitrión comprueba que está al lado y vivo |
 | `hueco` | anf → inv | carga antiestructura: hueco en un muro, `b` = [x, y, radio]. Va también en `state` (`huecos`) y cuenta en el resumen |
 | `mort` | anf → inv | morteros (sitio, orientación del tubo y de la placa, granadas, quién los sirve), quién lleva uno a cuestas y lo que le queda al de la base |
 | `mreq` | inv → anf | servir (`in`), dejar (`out`), disparar (`fire`), recoger (`pack`) o montar (`set`) un mortero |

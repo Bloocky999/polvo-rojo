@@ -104,8 +104,12 @@ function drawHead(g, k) {
     g.beginFill(k.skin).drawCircle(0, 0, 11).endFill(); g.beginFill(k.scarfAcc || 0x2a2a2a).drawCircle(-1, 0, 10.5).endFill(); g.beginFill(shade(k.scarfAcc || 0x2a2a2a, 0.7)).drawRoundedRect(7, -6.5, 8, 13, 4).endFill();
   } else if (t === 'beanie') {
     g.beginFill(0x2a2a2a).drawCircle(0, 0, 11.4).endFill(); g.lineStyle(0.8, 0x111, 0.6); for (let a = 0; a < 6.28; a += 0.5) g.moveTo(0, 0).lineTo(Math.cos(a) * 11, Math.sin(a) * 11); g.lineStyle(0);
+  } else if (t === 'hijab') { // pañuelo que cubre la cabeza y cae sobre los hombros
+    const s = k.scarf; g.beginFill(shade(s, 0.78)).drawEllipse(-6, 0, 12.5, 15.5).endFill(); g.beginFill(k.skin).drawEllipse(6, 0, 6.4, 6.6).endFill(); g.beginFill(s).drawEllipse(-2, 0, 11.6, 12).endFill(); g.lineStyle(1.1, shade(s, 0.72), 0.8).moveTo(6, -8).quadraticCurveTo(-6, -7, -15, -10).moveTo(7, 6).quadraticCurveTo(-5, 4, -16, 5).lineStyle(0); g.beginFill(0xffffff, 0.09).drawEllipse(-3, -4, 6, 4).endFill();
+  } else if (t === 'kufi') {
+    g.beginFill(k.skin).drawCircle(0.8, 0, 10.8).endFill(); g.beginFill(k.hair ?? 0x15120e).drawEllipse(-1.6, 0, 9.6, 10.8).endFill(); g.beginFill(0xcfc8b6).drawCircle(-0.8, 0, 8.6).endFill(); g.lineStyle(0.9, 0xa49a84, 0.9).drawCircle(-0.8, 0, 6).lineStyle(0);
   } else if (t === 'bare') {
-    g.beginFill(k.skin).drawCircle(0, 0, 11).endFill(); g.beginFill(0x15120e).drawEllipse(-2.5, 0, 9, 10.5).endFill();
+    g.beginFill(k.skin).drawCircle(0, 0, 11).endFill(); g.beginFill(k.hair ?? 0x15120e).drawEllipse(-2.5, 0, 9, 10.5).endFill();
   } else {
     const sc = k.scarf, ac = k.scarfAcc; g.beginFill(shade(sc, 0.8)).drawPolygon([-6, -4, -19, -2, -20, 3, -6, 5]).endFill();
     g.beginFill(sc).drawCircle(0, 0, 12.6).endFill();
@@ -141,6 +145,9 @@ function drawTorso(g, k, gunId) {
     g.beginFill(shade(k.vest, 0.72)).drawRoundedRect(3, -15, 11, 30, 3).endFill(); g.beginFill(k.vest).drawRoundedRect(3.6, -14.2, 9.6, 28.4, 2.6).endFill();
     for (const y of [-13, -6.4, 0.2, 6.8]) { g.beginFill(shade(k.pouch, 0.7)).drawRoundedRect(6.4, y, 7.4, 6.0, 1.3).endFill(); g.beginFill(shade(k.pouch, 1.05)).drawRect(7.2, y + 0.6, 5.8, 1.6).endFill(); }
     if (k.radio) { g.beginFill(0x1e1e1e).drawRoundedRect(-6, -21, 7, 6, 1.5).endFill(); g.lineStyle(1, 0x111).moveTo(-3, -21).lineTo(-9, -33).lineStyle(0); g.beginFill(0x2a2a2a).drawCircle(-9, -33, 1).endFill(); }
+  } else if (k.civ) { // sin equipo: pliegues, cuello y hombros de la ropa
+    if (k.thobe) { g.beginFill(shade(k.uni, 0.88)).drawEllipse(-5, 0, 11, 17).endFill(); g.lineStyle(1.1, shade(k.uni, 0.74), 0.8).moveTo(-12, -9).lineTo(4, -12).moveTo(-12, 9).lineTo(4, 12).moveTo(-13, 0).lineTo(-3, 0).lineStyle(0); if (!k.woman) g.beginFill(shade(k.uni, 1.12)).drawEllipse(5, 0, 5, 6.5).endFill(); }
+    else { g.beginFill(shade(k.uni, 1.1)).drawEllipse(-3, 0, 9, 18).endFill(); g.lineStyle(1.3, shade(k.uni, 0.68), 0.9).moveTo(4, -7).lineTo(10, 0).lineTo(4, 7).moveTo(9.5, 0).lineTo(13, 0).lineStyle(0); g.lineStyle(1, shade(k.uni, 0.76), 0.7).moveTo(-3, -20).lineTo(-6, -11).moveTo(-3, 20).lineTo(-6, 11).lineStyle(0); }
   } else if (k.thobe) {
     g.lineStyle(1.2, shade(k.uni, 0.8)).moveTo(8, -3).lineTo(13, 0).lineTo(8, 3).lineStyle(0);
   } else {
@@ -215,7 +222,7 @@ export class Rig {
     this.root.position.set(a.x, a.y);
     if (a.dead) return this.updateDead(a);
     const sp = Math.hypot(a.vx, a.vy);
-    this.ads = lerp(this.ads, a.ads ? 1 : 0, Math.min(1, dt * 10)); this.sprint = lerp(this.sprint, a.sprint ? 1 : 0, Math.min(1, dt * 8)); this.crouch = lerp(this.crouch, a.crouch ? 1 : 0, Math.min(1, dt * 10));
+    this.ads = lerp(this.ads, a.ads ? 1 : 0, Math.min(1, dt * 10)); this.sprint = lerp(this.sprint, a.sprint ? 1 : 0, Math.min(1, dt * 8)); this.crouch = lerp(this.crouch, a.crouch || (act && act.type === 'sit') ? 1 : 0, Math.min(1, dt * 10));
     const wantLow = (a.low || (act && (act.type === 'smoke' || act.type === 'chat' || act.type === 'radio' || act.type === 'drag'))) && !a.ads ? 1 : 0;
     this.lowT = lerp(this.lowT, a.stow ? 0 : wantLow, Math.min(1, dt * 6)); this.stow = lerp(this.stow || 0, a.stow ? 1 : 0, Math.min(1, dt * 9)); this.look = lerp(this.look || 0, a.look || 0, Math.min(1, dt * 9));
     const moveAng = sp > 0.15 ? Math.atan2(a.vy, a.vx) : a.aim;
@@ -318,7 +325,7 @@ export class Rig {
       const W = WOUND[a.hurt] || WOUND.stomach; freeL = [W[0] + 1, W[1] - 2]; gr += 0.35; gy += 3;
       fx.beginFill(0x7a1a14, 0.6).drawCircle(W[0], W[1], 4).endFill();
     }
-    this.gun.visible = !a.mountHands || a.stow;
+    this.gun.visible = (!a.mountHands || a.stow) && !k.civ; if (k.civ) this.civil(a, act, sp, fx, (l, r) => { freeL = freeL && !(act && /^(hands|cower|sit|sweep|carry)$/.test(act.type)) ? freeL : l; freeR = r; });
     if (this.nv) { const A = act && act.type === 'nvg' ? act : null; if (A && this.nvA !== A) this.nvTo = A.on ?? !a.nvg; this.nvA = A; const k = A ? (this.nvTo ? 0 : 1) + (this.nvTo ? 1 : -1) * ease(clamp((A.t - 0.3) / 0.38, 0, 1)) : a.nvg ? 1 : 0; if (Math.abs(k - this.nvK) > 0.004) { this.nvK = k; drawNvg(this.nv, k); } }
     if (a.work) { // sirviendo el mortero (o recogiéndolo): coge la granada de la caja, la presenta en la boca, la suelta y se aparta
       const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), dx = (a.work[0] - a.x) * 100 - this.upper.x, dy = (a.work[1] - a.y) * 100 - this.upper.y, M = [dx * c0 - dy * s0, dx * s0 + dy * c0], far = Math.hypot(M[0], M[1]), top = far > 46 ? [M[0] * 46 / far, M[1] * 46 / far] : M, box = a.crate ? ((dx, dy) => { const x = (dx * 100 - this.upper.x) * c0 - (dy * 100 - this.upper.y) * s0, y = (dx * 100 - this.upper.x) * s0 + (dy * 100 - this.upper.y) * c0, d = Math.hypot(x, y - 18), m = Math.min(1, 42 / (d || 1)); return [x * m, 18 + (y - 18) * m]; })(a.crate[0] - a.x, a.crate[1] - a.y) : [24, 36], A = act && act.type === 'mortar' ? act : null, t = A ? A.t : 0; sling();
@@ -346,6 +353,12 @@ export class Rig {
     this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim) + this.look; // corriendo, la cabeza fija en el ratón
     this.reach(hr, hl);
   }
+  // manos de quien no lleva arma: sueltas y con vaivén al andar, en alto, sobre la cabeza, en las rodillas, con la escoba o con la compra
+  civil(a, act, sp, fx, set) {
+    const T = act ? act.type : '', w = Math.sin(this.ph) * clamp(sp / 1.4, 0, 1.3), k = this.k, c = (act && act.cyc || 0) * 6.283; if (T === 'hands') { const j = Math.sin((this.jt = (this.jt || 0) + 0.12)) * 0.5; set([13 + j, -17], [13 - j, 17]); fx.beginFill(k.skin).drawCircle(17 + j, -17, 2.6).drawCircle(17 - j, 17, 2.6).endFill(); return; } if (T === 'cower' || (a.crouch && !T)) { set([3, -11.5], [3, 11.5]); return; } if (T === 'sit') { set([17, -8], [17, 8]); return; }
+    if (T === 'sweep') { const s = Math.sin(c) * 9; set([15, -7 + s * 0.35], [24, 5 + s * 0.6]); fx.lineStyle(2, 0x8a6a3e).moveTo(8, -13 + s * 0.1).lineTo(44, 14 + s).lineStyle(0); fx.beginFill(0xb99a58).drawPolygon([41, 10 + s, 49, 12 + s, 47, 22 + s, 37, 18 + s]).endFill(); return; }
+    if (T === 'carry' || k.bag) { set([5 + w * 8, -21], [6, 22]); fx.beginFill(0x4a3a24).drawRoundedRect(-1, 23, 16, 10, 3).endFill().beginFill(0x9a7c48).drawRoundedRect(0, 24, 14, 8, 2.4).endFill(); return; } set([4 + w * 9, -21.5], [4 - w * 9, 21.5]);
+  }
   // caído en un asiento o arrastrado hacia fuera: sin fuerza, la cabeza vencida, los brazos colgando y la herida empapando la ropa.
   // Muerto, además, sin color; malherido, respira y se aprieta la herida
   limp(a, dt) {
@@ -370,8 +383,8 @@ export class Rig {
       let dx = h[0] - s[0], dy = h[1] - s[1], d = Math.max(1, Math.hypot(dx, dy)); const ux = dx / d, uy = dy / d; if (d > ARM) { const q = Math.min(SHO, d - ARM); s = [s[0] + ux * q, s[1] + uy * q]; if (d - q > ARM) h = [s[0] + ux * ARM, s[1] + uy * ARM]; d = ARM; dx = ux * d; dy = uy * d; }
       const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - (d / 2) * (d / 2))), out = Math.min(9, slack * 0.32) * side;
       const e = [s[0] + dx * 0.48 - uy * out, s[1] + dy * 0.48 + ux * out];
-      g.lineStyle(10, shade(k.uni, 0.8)).moveTo(s[0], s[1]).lineTo(e[0], e[1]);
-      g.lineStyle(8.5, k.uni).moveTo(s[0], s[1]).lineTo(e[0], e[1]).lineTo(h[0], h[1]);
+      g.lineStyle({ width: 10, color: shade(k.uni, 0.8), join: 'round' }).moveTo(s[0], s[1]).lineTo(e[0], e[1]); // juntas redondas: con el codo muy cerrado, en pico el brazo parecía salirse del cuerpo
+      g.lineStyle({ width: 8.5, color: k.uni, join: 'round' }).moveTo(s[0], s[1]).lineTo(e[0], e[1]).lineTo(h[0], h[1]);
       g.lineStyle(0).beginFill(k.glove).drawCircle(h[0], h[1], 4.3).endFill();
       g.beginFill(shade(k.uni, 1.1), 0.5).drawCircle(e[0], e[1], 3).endFill();
     }

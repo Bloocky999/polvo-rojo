@@ -74,6 +74,26 @@ Cada granada sale con los anillos de pólvora justos para llegar (de cero a seis
 - **Mandar a una unidad.** El menú de órdenes (º, o el mapa) tiene una segunda fila con las unidades propias cercanas: «Seguidnos», «Id a este punto y mantenedlo», «Asaltad este punto» y, si ya os siguen, «Volved a lo vuestro». En el mapa se elige pulsando la unidad, esté donde esté. Como mucho siguen dos a la vez. Una guarnición no se mueve, y la unidad que forma parte de la operación tampoco cambia de tarea.
 - **Cómo siguen.** A pie van detrás a unos metros. Motorizadas avanzan a saltos: con el jugador a pie esperan y le alcanzan; con el jugador en vehículo van en columna. Mientras siguen (`u.fol`) nadie más las reclama. Si se hunden, se retiran como siempre. `fol` no se guarda.
 
+## Milicia
+
+`js/sim/cell.js` decide por la célula; `js/sim/ai.js` por cada hombre. `js/world/milicia.js` junta a los hombres sueltos en células de hasta cinco (todos en 36 m) y les da RPK desde tres y PKM desde cuatro.
+
+- **Fuego de supresión.** PKM y RPK baten el último sitio donde se vio al enemigo aunque ya no lo vean, hasta 16 s, mientras otros se mueven. Los fusileros solo lo hacen si la célula lo pide.
+- **Guerrilla.** Con el enemigo fijado, dos flanquean. Si pierden un tercio y el enemigo es al menos la mitad que ellos, uno cubre y el resto se retira a un punto de reunión. Allí esperan: emboscan si les siguen y, si no, vuelven a hostigar desde otro ángulo. Quien oye combate cerca puede montar una emboscada en el camino en lugar de acudir de frente. El tirador cambia de sitio tras dos disparos.
+
+## Limpiar un edificio
+
+`js/sim/rooms.js` saca las habitaciones y los pasos de las celdas del mundo (sirve para cualquier edificio). `js/sim/clear.js` lleva un solo plan para todo el equipo: elegir puerta, apilarse a los lados, abrir (patada si está cerrada con llave), mirar el ángulo desde fuera, entrar por parejas a las esquinas, repartirse sectores, revisar los ángulos muertos y pasar a la siguiente. Los que no caben cubren el pasillo o la entrada. Al acabar cubren los accesos y dan el parte. A los civiles les mandan tirarse o levantar las manos, y no les disparan.
+
+## Civiles
+
+`js/sim/civil.js`. Todos adultos. Como mucho 22 a la vez, en casas a menos de 92 m de algún jugador; se quitan a 138 m. Solo los simula el anfitrión.
+
+- **Vida.** Cada casa tiene su gente y su plan: tareas dentro, recados, barrer, sentarse a la puerta, corrillos. De noche se quedan en casa.
+- **Miedo.** Un tiro cerca los manda a la casa más próxima que no obligue a cruzar el fuego; si las balas les pasan al lado, al suelo. No salen hasta que lleva un rato en calma. Si se les apunta, levantan las manos.
+- **Trato.** Con O se habla con ellos o se les venda. Según la opinión del pueblo (`war.mood`, por lugar, se guarda en la campaña) señalan minas y grupos armados, callan o avisan a la milicia. Matar a uno baja esa opinión en todo el pueblo y en campaña la milicia gana hombres.
+- Los vehículos con conductor propio frenan ante ellos y el fuego de apoyo pide confirmación si hay vecinos cerca.
+
 ## Sonido
 
 `Front.sounds()` da lo que se podría oír cerca de algún jugador: columnas en marcha (hasta 520 m), combates (950 m), sirenas (430 m) y

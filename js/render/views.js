@@ -17,7 +17,7 @@ export class ActorView {
   constructor(game, a) {
     this.g = game; this.a = a; const R = game.renderer; this.rig = new Rig(a.kit, gunLook(a));
     R.lowActors.addChild(this.rig.root); R.lowShadow.addChild(this.rig.shadow); this.rig.shadow.scale.set(0.0085, 0.0068);
-    if (a.team === 1) this.rig.root.alpha = 0; // los hostiles aparecen solo cuando se les ve
+    if (a.team) this.rig.root.alpha = 0; // los hostiles aparecen solo cuando se les ve
   }
   // muerte: el cuerpo cae (ragdoll), el arma sale despedida y se forma el charco
   fall() {
@@ -30,7 +30,7 @@ export class ActorView {
       else if (ev === 'settle' && !this._pool) { this._pool = true; g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); }
     };
     R.die(Object.assign({ world: g.world, x: a.x, y: a.y }, F));
-    // el arma sale despedida de las manos
+    if (a.unarmed) return; // el arma sale despedida de las manos
     const dg = droppedGun(gunLook(a)), ha = a.aim, fallAng = F.ang; dg.position.set(a.x + Math.cos(ha) * 0.35, a.y + Math.sin(ha) * 0.35); dg.rotation = ha + rnd(-0.6, 0.6); g.renderer.lowProps.addChild(dg);
     const v = [Math.cos(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6), Math.sin(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)], vr = rnd(-7, 7);
     g.fx.dyn.push({ t: 0, update(dt) { this.t += dt; const k = Math.max(0, 1 - this.t * 2.2); dg.x += v[0] * dt * k; dg.y += v[1] * dt * k; dg.rotation += vr * dt * k; return this.t > 0.6; } });
@@ -153,7 +153,7 @@ export class Views {
     game.events.on('doorGone', (d) => { const i = this.doors.findIndex((v) => v.d === d); if (i >= 0) { this.doors[i].sp.destroy(); this.doors.splice(i, 1); } });
     // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
-    game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team === 1 && a.alive) a.rig.root.alpha = 0; });
+    game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team && a.alive) a.rig.root.alpha = 0; });
     this.fires = new FiresView(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
     game.events.on('flinch', (a, ang) => a.rig && a.rig.hit(ang));
     game.events.on('fall', (a) => a.view && a.view.fall());

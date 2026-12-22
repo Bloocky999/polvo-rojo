@@ -60,7 +60,7 @@ export class Doors {
     if (d.busy) return; const g = this.g, N = g.net, client = !!N && !N.isHost, me = !!(by && by.isPlayer);
     // cerrada con llave: la milicia la abre (tiene las llaves); el resto solo puede tirarla abajo a patadas
     if (!d.open && d.locked) {
-      if (by && by.team === 1 && !kick) d.locked = false;
+      if (by && by.team && !kick) d.locked = false;
       else if (!kick) {
         if (by && by.startAct && !by.busy) by.startAct('door', 0.3); g.audio?.foley('dryfire', d.cx, d.cy, 0.9); g.noise(d.cx, d.cy, 6, 'door', by); if (me) g.hud?.toast('Cerrada con llave · mantén F para darle una patada');
         if (client) N.toHost({ t: 'kick', i: d.idx, by: by.id, k: 0 }); return;

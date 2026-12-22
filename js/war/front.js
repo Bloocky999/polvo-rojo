@@ -63,7 +63,7 @@ export class Front {
     for (const m of wait) { const q = free.find((f) => first === true || (this.closest(f.s.x, f.s.y) > 45 && !g.humans.some((h) => h.alive && dist(h.x, h.y, f.s.x, f.s.y) < 90 && g.world.los(h.x, h.y, 1.6, f.s.x, f.s.y, 1.5)))); if (!q) break; free.splice(free.indexOf(q), 1); q.m = m.id; m.w = u.side ? q.s.wpn : m.w; if (q.s.role && !m.r) m.r = q.s.role; if (q.s.extra) m.r = 'rpg'; this.spawn(m, u, q.s); if (first !== true && ++n > 1) break; }
   }
   // personas en pie dentro de una instalación, de cada bando
-  presence(i) { const n = [0, 0], r = i.r; for (const a of this.g.actors) if (a.alive && !a.downed && !a.gone && !a.captive && a.x > r[0] - 4 && a.x < r[2] + 4 && a.y > r[1] - 4 && a.y < r[3] + 4) n[a.team]++; const G = this.w.unit(i.gar); if (G && this.w.live.has(G.id)) n[G.side] += G.men.filter((m) => m.st === 0 && (!this.men.has(m.id) || this.men.get(m.id).a.asleep)).length; return n; }
+  presence(i) { const n = [0, 0], r = i.r; for (const a of this.g.actors) if (a.alive && !a.downed && !a.gone && !a.captive && a.team < 2 && a.x > r[0] - 4 && a.x < r[2] + 4 && a.y > r[1] - 4 && a.y < r[3] + 4) n[a.team]++; const G = this.w.unit(i.gar); if (G && this.w.live.has(G.id)) n[G.side] += G.men.filter((m) => m.st === 0 && (!this.men.has(m.id) || this.men.get(m.id).a.asleep)).length; return n; }
   // cambia de manos: los que quedaban se retiran; el que la toma pone guarnición si tiene con quién
   flipped(i, old) { const G = this.w.unit(i.gar); if (G) this.staff(i, false); this.g.events.emit('control', i, old); }
   // ================================================================ paso

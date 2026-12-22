@@ -87,7 +87,7 @@ export class Stream {
     const g = this.g, a = ai.a, W = this.W, n = a.veh ? -1 : W.nearestNav(a.x, a.y, 24); if (n >= 0) { const [x, y] = W.navXY(n); if (Math.hypot(x - a.x, y - a.y) > 0.3 || !W.nav[W.navCell(a.x, a.y)]) { a.x = x; a.y = y; } } a.px = a.x; a.py = a.y; a.asleep = false;
     this.sleeping.splice(this.sleeping.indexOf(ai), 1); g.actors.push(a); if (a.alive) g.ai.push(ai); if (ai.wasOn !== undefined) { const M = g.emp(ai.wasOn); if (M && a.alive && M.free()) M.mount(a); ai.wasOn = undefined; }
     // lo que pasaba hace un buen rato ya no pasa
-    if (a.alive && g.time - ai.slept > 40 && !ai.friendly) { a.supp = 0; ai.squad.engaged = false; if (ai.state !== 'wounded') ai.set(ai.route ? 'patrol' : 'idle'); ai.know = null; }
+    if (a.alive && g.time - ai.slept > 40 && !ai.friendly && !ai.civ) { a.supp = 0; ai.squad.engaged = false; if (ai.state !== 'wounded') ai.set(ai.route ? 'patrol' : 'idle'); ai.know = null; }
     if (a.announced) g.events.emit('wake', a); else { a.announced = true; g.events.emit('spawn', a); }
   }
   wake() { if (!this.auth) return; for (const ai of this.sleeping.slice()) { const a = ai.a; if (ai.cmd) continue; if (a.alive && !a.veh) this.travel(ai); if (this.W.loadedAt(a.x, a.y)) this.rouse(ai); } }
