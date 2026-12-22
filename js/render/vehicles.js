@@ -2,46 +2,49 @@
 // cuando vas dentro, torreta, daños visibles, polvo, humo, rodadas y luces. Solo lee la simulación.
 import { artOf, wheelTex, sideTex, doorTex, drawM2, drawShield, PAINT } from './vehicleArt.js';
 import { TPPM } from './paint.js';
+import { Skin, paintMarks } from './vehicleMarks.js';
 import { SM, GM } from '../world/materials.js';
-import { lerp, clamp, rnd } from '../core/util.js';
+import { lerp, clamp, rnd, angDiff } from '../core/util.js';
 const PX = window.PIXI, K = 1 / TPPM, TEX = new Map();
 const cached = (k, f) => { let t = TEX.get(k); if (!t || t.destroyed) TEX.set(k, (t = f())); return t; };
 const sprite = (cv, ax = 0.5, ay = 0.5) => { const s = new PX.Sprite(cv instanceof PX.Texture ? cv : PX.Texture.from(cv)); s.anchor.set(ax, ay); s.scale.set(K); return s; };
+// dónde y cómo se dibuja un vehículo en este fotograma, entre dos pasos de la simulación. Lo usan él y quienes van dentro: si cada
+// uno se interpolara por su cuenta, los ocupantes temblarían respecto a la carrocería
+export function poseOf(g, v, alpha) {
+  let dh = v.h - v.ph; if (Math.abs(dh) > Math.PI) dh -= Math.sign(dh) * Math.PI * 2; const x = lerp(v.px, v.x, alpha), y = lerp(v.py, v.y, alpha), h = v.ph + dh * alpha, c = Math.cos(h), s = Math.sin(h), lean = v.over ? 0 : v.roll + (v.lean || 0), jig = v.engine ? Math.sin(g.time * (30 + v.rpm * 0.02) + v.id) * 0.0025 * (1 + (1 - v.hp.engine) * 3) : 0, k = lean * v.def.H * 0.4 + jig;
+  return { x, y, h, lean, ox: -s * k, oy: c * k, dh: h - v.h, aim: (M) => { const b = M.aim1 ?? M.aim, a = M.aim0 ?? b; return a + angDiff(b, a) * alpha; }, at: (a, b) => [x + c * a - s * b, y + s * a + c * b] };
+}
 export class VehicleView {
   constructor(game, v, drawDShK) {
-    const R = game.renderer, D = v.def, col = PAINT[D.id] ? PAINT[D.id][v.color % PAINT[D.id].length] : D.body.col, A = cached('a' + D.id + col, () => { const a = artOf(D, col); return { base: PX.Texture.from(a.base), roof: PX.Texture.from(a.roof), rx: a.rx }; }); this.g = game; this.v = v; this.col = col; this.D = D;
+    const R = game.renderer, D = v.def, col = PAINT[D.id] ? PAINT[D.id][v.color % PAINT[D.id].length] : D.body.col, A = cached('a' + D.id + col, () => { const a = artOf(D, col); return { base: PX.Texture.from(a.base), roof: PX.Texture.from(a.roof), rx: a.rx, cb: a.base, cr: a.roof }; }); this.g = game; this.v = v; this.col = col; this.D = D;
     this.low = new PX.Container(); this.low.zIndex = 4; this.top = new PX.Container(); this.top.zIndex = 20; R.lowActors.addChild(this.low, this.top); this.parts = [];
     this.sh = new PX.Graphics(); R.lowShadow.addChild(this.sh);
     this.wheels = D.comps.filter((c) => c.wheel && !c.track).map((c) => { const s = sprite(cached('w' + c.r + c.w, () => PX.Texture.from(wheelTex(c.r, c.w, D.id !== 'technical')))); s.position.set(c.x, c.y); this.low.addChild(s); return { s, c, front: c.x > 0 }; });
-    this.base = sprite(A.base); this.low.addChild(this.base); this.dmg = new PX.Graphics(); this.low.addChild(this.dmg);
+    this.base = sprite(A.base); this.low.addChild(this.base);
     this.doors = D.doors.map((d, i) => { if (d.drop) { const g = new PX.Graphics(); g.beginFill(0x4a4434).drawRect(-0.55, 0, 0.55, d.len).endFill(); g.lineStyle({ width: 0.03, color: 0x1c1a15, alpha: 0.6 }).drawRect(-0.55, 0, 0.55, d.len); g.position.set(d.hinge[0], d.hinge[1]); this.low.addChildAt(g, 0); return { g, d }; } const s = sprite(cached('d' + D.id + col + d.len + (d.soft ? 's' : ''), () => PX.Texture.from(doorTex(D, d, col))), 0.04 / (d.len + 0.08), 0.5); s.position.set(d.hinge[0], d.hinge[1]); this.top.addChild(s); return { s, d }; });
-    this.roof = sprite(A.roof); this.roof.x = A.rx; this.top.addChild(this.roof); this.dmgT = new PX.Graphics(); this.top.addChild(this.dmgT);
+    this.roof = sprite(A.roof); this.roof.x = A.rx; this.top.addChild(this.roof); this.skin = { base: new Skin(this.base, A.cb), roof: new Skin(this.roof, A.cr, A.rx), doors: this.doors.map((q) => (q.s ? new Skin(q.s, q.s.texture.baseTexture.resource.source) : null)) };
     this.guns = v.guns.map((M) => { const c = new PX.Container(), gun = new PX.Graphics(); (M.kind === 'dshk' ? drawDShK : drawM2)(gun); c.addChild(gun); c.scale.set(0.01); c.zIndex = 26; R.lowActors.addChild(c); let sh = null; if (M.o.shield) { sh = new PX.Graphics(); drawShield(sh); sh.scale.set(0.01); sh.zIndex = 27; R.lowActors.addChild(sh); } return { M, c, sh }; });
     this.brk = new PX.Graphics(); for (const s of [-1, 1]) this.brk.beginFill(0xff2a18, 1).drawRoundedRect(-D.L / 2 - 0.01, s * D.W * 0.4 - 0.08, 0.05, 0.16, 0.02).endFill(); this.low.addChild(this.brk); this.key = ''; this.trail = 0; this.puff = 0; this.dust = 0; this.alpha = 1; this.seen = false;
   }
-  destroy() { for (const q of [this.low, this.top, this.sh, ...this.guns.flatMap((G) => [G.c, G.sh].filter(Boolean))]) q.destroy({ children: true }); this.side && this.side.destroy(); }
-  // abolladuras, agujeros, cristales astillados y chapa quemada
+  destroy() { for (const q of [this.low, this.top, this.sh, ...this.guns.flatMap((G) => [G.c, G.sh].filter(Boolean))]) q.destroy({ children: true }); for (const s of [this.skin.base, this.skin.roof, ...this.skin.doors]) s && s.destroy(); this.side && this.side.destroy(); }
+  // los daños van pintados en la propia chapa (vehicleMarks.js); aquí, además, el tono del metal quemado y las ruedas reventadas
   repaint() {
-    const v = this.v, D = this.D, g = this.dmg, t = this.dmgT; g.clear(); t.clear(); const roofX = [this.roof.x - this.roof.width / 2, this.roof.x + this.roof.width / 2], on = (x, y) => (x > roofX[0] && x < roofX[1] - 0.15 && Math.abs(y) < D.W / 2 - 0.25 ? t : g);
-    for (const [x, y, r] of v.dents) { const px = clamp(x, -D.L / 2 + r * 0.25, D.L / 2 - r * 0.25), py = clamp(y, -D.W / 2 + r * 0.2, D.W / 2 - r * 0.2); g.beginFill(0x0c0a08, 0.3).drawEllipse(px, py, r * 0.62, r * 0.5).endFill(); g.beginFill(0x0c0a08, 0.28).drawEllipse(px, py, r * 0.36, r * 0.3).endFill(); g.lineStyle({ width: 0.018, color: 0xd8d0bc, alpha: 0.35 }); for (let k = 0; k < 4; k++) { const a = k * 1.7 + x * 3; g.moveTo(px + Math.cos(a) * r * 0.15, py + Math.sin(a) * r * 0.15).lineTo(px + Math.cos(a + 0.3) * r * 0.62, py + Math.sin(a + 0.3) * r * 0.5); } g.lineStyle(0); }
-    for (const [x, y] of v.holes || []) { const q = on(x, y), X = clamp(x, -D.L / 2 + 0.05, D.L / 2 - 0.05), Y = clamp(y, -D.W / 2 + 0.05, D.W / 2 - 0.05); q.beginFill(0xb8b0a0, 0.75).drawCircle(X, Y, 0.032).endFill(); q.beginFill(0x070605, 1).drawCircle(X, Y, 0.018).endFill(); }
-    D.panels.forEach((p, i) => { if ((p.m !== SM.GLASS && p.m !== SM.BGLASS) || !(v.wear[i] > (p.m === SM.GLASS ? 0.5 : 0.12)) || p.door !== undefined || p.turret !== undefined) return; const w = v.wear[i], cx = (p.a[0] + p.b[0]) / 2 - 0.07 * Math.sign(p.a[0]), n = p.m === SM.GLASS ? 26 : Math.round(w * 40), q = Math.abs(p.a[0] - p.b[0]) < 0.1; if (p.m === SM.GLASS && q) t.beginFill(0x0b0d0e, 0.55).drawRect(cx - 0.08, Math.min(p.a[1], p.b[1]) + 0.06, 0.16, Math.abs(p.a[1] - p.b[1]) - 0.12).endFill(); t.lineStyle({ width: 0.012, color: 0xe6f0f0, alpha: 0.75 }); for (let k = 0; k < n; k++) { const y = lerp(p.a[1], p.b[1], ((k * 37) % 100) / 100), x = cx + (((k * 53) % 100) / 100 - 0.5) * 0.14; t.moveTo(x, y).lineTo(x + Math.sin(k * 5) * 0.06, y + Math.cos(k * 3) * 0.1); } t.lineStyle(0); });
+    const v = this.v; paintMarks(this.skin, v);
     const tint = v.dead ? 0x3b3733 : v.fire > 0.4 ? 0x8a8078 : 0xffffff; this.base.tint = this.roof.tint = tint; for (const d of this.doors) if (d.s) d.s.tint = tint; this.wheels.forEach((w) => { const f = v.hp[w.c.id] <= 0; w.s.scale.set(K * (f ? 1.06 : 1), K * (f ? 1.22 : 1)); w.s.tint = v.dead ? 0x2a2724 : 0xffffff; });
   }
   render(dt, alpha) {
-    const g = this.g, v = this.v, D = this.D, R = g.renderer, V0 = R.view0; if (v.asleep) { this.show(false); return; } let dh = v.h - v.ph; if (Math.abs(dh) > Math.PI) dh -= Math.sign(dh) * Math.PI * 2; const x = lerp(v.px, v.x, alpha), y = lerp(v.py, v.y, alpha), h = v.ph + dh * alpha, m = v.rad + 4;
+    const g = this.g, v = this.v, D = this.D, R = g.renderer, V0 = R.view0; if (v.asleep) { this.show(false); return; } const Q = poseOf(g, v, alpha), { x, y, h, lean, ox, oy } = Q, m = v.rad + 4;
     const off = V0 && (x < V0.x0 - m || x > V0.x0 + V0.vw + m || y < V0.y0 - m || y > V0.y0 + V0.vh + m), me = g.viewer || g.player.a, own = v.seats.includes(me) || (me.trans && me.trans.v === v);
     // los del enemigo, solo si se ven; los parados que ya se han visto siguen ahí
     if (own || !v.seats.some((a) => a && a.alive && a.team !== me.team) || v._vis) { if (v._vis || own) this.seen = true; this.alpha += (1 - this.alpha) * Math.min(1, dt * 9); } else if (!(this.seen && v.rest > 0.3)) { this.alpha += (0 - this.alpha) * Math.min(1, dt * 7); if (v.moving) this.seen = false; }
     this.show(!off && this.alpha > 0.02); if (off) { this.effects(dt, x, y, h, true); return; }
-    const k = v.doors.map((d) => (d.jam ? 1 : 0)).join('') + v.dents.length + '|' + (v.holes ? v.holes.length : 0) + '|' + v.wear.map((q) => Math.round(q * 6)).join('') + v.dead + (v.fire > 0.4) + Object.values(v.hp).map((q) => (q <= 0 ? 1 : 0)).join(''); if (k !== this.key) { this.key = k; this.repaint(); }
-    const c = Math.cos(h), s = Math.sin(h), lean = v.over ? 0 : v.roll + (v.lean || 0) * 1, jig = v.engine ? Math.sin(g.time * (30 + v.rpm * 0.02) + v.id) * 0.0025 * (1 + (1 - v.hp.engine) * 3) : 0, ox = -s * (lean * D.H * 0.4 + jig), oy = c * (lean * D.H * 0.4 + jig);
-    for (const q of [this.low, this.top]) { q.position.set(x, y); q.rotation = h; q.alpha = this.alpha; } this.top.position.set(x + ox, y + oy); this.base.position.set(0, lean * 0.12); this.dmg.position.copyFrom(this.base.position); this.base.scale.y = K * (1 - Math.abs(lean) * 0.25);
-    const over = !!v.over; if (over && !this.side) { this.side = sprite(sideTex(D, this.col)); this.low.addChild(this.side); } if (this.side) { this.side.visible = over; this.side.scale.y = K * -v.over; this.side.tint = v.dead ? 0x3b3733 : 0xffffff; } this.base.visible = this.dmg.visible = !over; this.top.visible = this.top.visible && !over; for (const w of this.wheels) { w.s.visible = !over; if (w.front) w.s.rotation = v.st; }
-    const inside = own && !over; const want = inside ? 0.16 : 1; this.roof.alpha += (want - this.roof.alpha) * Math.min(1, dt * 8); this.dmgT.alpha = this.roof.alpha;
+    const k = v.doors.map((d) => (d.jam ? 1 : 0)).join('') + v.dents.length + '|' + (v.hn || (v.holes ? v.holes.length : 0)) + '|' + v.wear.map((q) => Math.round(q * 6)).join('') + v.dead + (v.fire > 0.4) + Object.values(v.hp).map((q) => (q <= 0 ? 1 : 0)).join(''); this.repT = (this.repT || 0) - dt; if (k !== this.key && this.repT <= 0) { this.key = k; this.repT = 0.07; this.repaint(); }
+    for (const q of [this.low, this.top]) { q.position.set(x, y); q.rotation = h; q.alpha = this.alpha; } this.top.position.set(x + ox, y + oy); this.base.position.set(0, lean * 0.12); this.base.scale.y = K * (1 - Math.abs(lean) * 0.25);
+    const over = !!v.over; if (over && !this.side) { this.side = sprite(sideTex(D, this.col)); this.low.addChild(this.side); } if (this.side) { this.side.visible = over; this.side.scale.y = K * -v.over; this.side.tint = v.dead ? 0x3b3733 : 0xffffff; } this.base.visible = !over; this.top.visible = this.top.visible && !over; for (const w of this.wheels) { w.s.visible = !over; if (w.front) w.s.rotation = v.st; }
+    const inside = own && !over; const want = inside ? 0.16 : 1; this.roof.alpha += (want - this.roof.alpha) * Math.min(1, dt * 8);
     this.doors.forEach((q, i) => { const d = v.doors[i], a = d.ang; if (q.g) { q.g.scale.x = 0.05 + a * 0.95; q.g.visible = a > 0.03; } else { q.s.rotation = q.d.dir + q.d.swing * a * q.d.max; q.s.visible = !over; } });
     const sd = g.sunShadow || [0.5, -0.2], H = over ? D.W * 0.7 : D.H; this.shadow(x, y, h, sd[0] * H, sd[1] * H); this.sh.alpha = (g.night ? 0.22 : 0.36) * this.alpha; this.brk.alpha = v.driver && (v.ctl.brake > 0.2 || v.ctl.hand || v.accF < -2.2) && v.hp.battery > 0 && !v.dead ? 0.95 : 0.12;
-    for (const G of this.guns) { const M = G.M, rec = M.recoil, a = M.aim; G.c.position.set(M.x + (x - v.x) + ox - Math.cos(a) * rec * 0.03, M.y + (y - v.y) + oy - Math.sin(a) * rec * 0.03); G.c.rotation = a + (rec ? (Math.random() - 0.5) * rec * 0.012 : 0); G.c.alpha = this.alpha; G.c.visible = this.low.visible && !over; if (G.sh) { const [X, Y] = v.toWorld(M.o.x, M.o.y); G.sh.position.set(X + (x - v.x) + ox, Y + (y - v.y) + oy); G.sh.rotation = a; G.sh.alpha = this.alpha; G.sh.visible = G.c.visible; } }
+    for (const G of this.guns) { const M = G.M, rec = M.recoil, a = Q.aim(M); const [gx, gy] = Q.at(M.o.x, M.o.y); G.c.position.set(gx + ox - Math.cos(a) * rec * 0.03, gy + oy - Math.sin(a) * rec * 0.03); G.c.rotation = a + (rec ? (Math.random() - 0.5) * rec * 0.012 : 0); G.c.alpha = this.alpha; G.c.visible = this.low.visible && !over; if (G.sh) { G.sh.position.set(gx + ox, gy + oy); G.sh.rotation = a; G.sh.alpha = this.alpha; G.sh.visible = G.c.visible; } }
     this.effects(dt, x, y, h, false);
   }
   // sombra: la planta barrida en la dirección del sol, más corta en el morro y la caja, que son más bajos

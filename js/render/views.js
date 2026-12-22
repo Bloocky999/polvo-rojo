@@ -5,10 +5,10 @@ import { lerp, rnd, clamp, angDiff } from '../core/util.js';
 import { GM } from '../world/materials.js';
 import { Rig, droppedGun } from './rig.js';
 import { paintDoor, TPPM } from './paint.js';
-import { VehicleView } from './vehicles.js';
+import { VehicleView, poseOf } from './vehicles.js';
 const PX = window.PIXI;
 // manos en el volante: giran con la dirección
-const wheelHands = (v) => { const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38; return [-1, 1].map((k) => v.toWorld(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17)); };
+const wheelHands = (v, Q) => { const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38; return [-1, 1].map((k) => (Q.at || ((p, q) => v.toWorld(p, q)))(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17)); };
 const gunLook = (a) => { const q = a.guns[a.gi]; return q.w.draw || q.id; }; // el arma que lleva encima (no la fija que esté usando)
 
 export class ActorView {
@@ -38,21 +38,26 @@ export class ActorView {
   }
   // a bordo: hacia dónde mira el cuerpo y si lleva el arma recogida. En su asiento el tronco sigue al vehículo y solo gira la
   // cabeza; en la caja, al aire libre, se vuelve y encara el arma mientras apunta o dispara
-  aboard(dt) {
+  aboard(dt, Q) {
     const a = this.a, v = a.veh || (a.trans && a.trans.v); if (!v || !a.alive) { this.st = ''; this.face = a.aim; return { on: false, stow: false, look: 0, face: a.aim }; }
     const T = a.trans, s = v.def.seats[T ? (T.d < 0 ? T.seat0 : T.s) : a.seat], t = this.g.time; if (a.ads || a.gun.recoil > 0.3) this.upT = t;
-    const up = !T && !a.mount && !!s.fire && t - (this.upT ?? -9) < 1.2, base = v.h + s.dir, to = a.mount || up || (T && T.d !== 0) ? a.aim : base, st = `${v.id} ${T ? 't' + T.d : a.seat} ${up}`;
+    const up = !T && !a.mount && !!s.fire && t - (this.upT ?? -9) < 1.2, base = (Q ? Q.h : v.h) + s.dir, to = a.mount && Q ? Q.aim(a.mount) : a.mount || up || (T && T.d !== 0) ? a.aim : base, st = `${v.id} ${T ? 't' + T.d : a.seat} ${up}`;
     if (st !== this.st) { this.st = st; this.turn = angDiff(this.face ?? a.aim, to); } this.turn *= Math.exp(-dt * 8); this.face = to + this.turn;
-    return { on: true, stow: !up, face: this.face, look: to === a.aim ? 0 : clamp(angDiff(a.aim, this.face), -1.1, 1.1) };
+    return { on: true, stow: !up, face: this.face, look: a.mount || to === a.aim ? 0 : clamp(angDiff(a.aim, this.face), -1.1, 1.1) };
   }
   // fuera de la pantalla (con 4 m de margen) no se dibuja ni se anima; un cuerpo cayendo sí se sigue calculando
   render(dt, alpha, V) {
     const a = this.a, off = V && (a.x < V.x0 - 4 || a.x > V.x0 + V.vw + 4 || a.y < V.y0 - 4 || a.y > V.y0 + V.vh + 4); this.rig.root.renderable = this.rig.shadow.renderable = !off;
     if (off) { this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; }
     const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look);
-    const x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha);
-    const gun = a.gun, B = this.aboard(dt);
-    this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: !a.alive || a.trans ? null : a.mount ? a.mount.hands() : a.veh && a.seat === 0 ? wheelHands(a.veh) : null, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
+    let x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha); const gun = a.gun, car = a.veh || (a.trans && a.trans.v), Q = car && !car.asleep ? poseOf(this.g, car, alpha) : null, B = this.aboard(dt, Q);
+    // a bordo se dibuja sujeto al vehículo, con la misma posición y el mismo giro que la carrocería en este fotograma
+    if (Q) { const T = a.trans, S = car.def.seats[T ? 0 : a.seat];
+      if (T) { if (T.pos) [x, y] = Q.at(lerp(T.pos0[0], T.pos[0], alpha), lerp(T.pos0[1], T.pos[1], alpha)); }
+      else if (S.gun !== undefined) { const G = car.guns[S.gun], t = Q.aim(G); [x, y] = Q.at(G.o.x, G.o.y); x += Q.ox - Math.cos(t) * G.seatD; y += Q.oy - Math.sin(t) * G.seatD; } else { [x, y] = Q.at(S.x, S.y); if (S.open) { x += Q.ox; y += Q.oy; } } }
+    a._dx = x; a._dy = y; // dónde queda dibujado: los rótulos de la interfaz van con él
+    let hold = null; if (a.alive && !a.trans) { if (a.mount && Q) { const M = a.mount, t = Q.aim(M) - M.aim, c = Math.cos(t), s = Math.sin(t), [gx, gy] = Q.at(M.o.x, M.o.y); hold = M.hands().map(([X, Y]) => [gx + Q.ox + c * (X - M.x) - s * (Y - M.y), gy + Q.oy + s * (X - M.x) + c * (Y - M.y)]); } else if (a.mount) hold = a.mount.hands(); else if (a.veh && a.seat === 0) hold = wheelHands(car, Q || car); }
+    this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? 24 : 12) : a.alive ? 10 + y * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over);
     const sd = this.g.sunShadow || [0.5, -0.2]; const sh = this.rig.shadow; const h = a.alive ? a.height : 0.25;
     const bc = a.alive ? null : this.rig.bodyCenter(); sh.position.set((bc ? bc[0] : x) + sd[0] * h * 0.45, (bc ? bc[1] : y) + sd[1] * h * 0.45); if (bc) sh.scale.set(0.012, 0.009); sh.alpha = (a.alive ? 0.5 : 0.25) * a.sunlit + 0.12; sh.visible = !a.veh && this.rig.root.visible && this.rig.root.alpha > 0.05;

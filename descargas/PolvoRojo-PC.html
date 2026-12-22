@@ -19635,8 +19635,296 @@ void main(){
     g.beginFill(1381650).drawRect(61, -4.5, 7, 9).endFill();
   }
 
-  // js/render/vehicles.js
+  // js/render/vehicleMarks.js
   var PX6 = window.PIXI;
+  var TAU4 = Math.PI * 2;
+  var PANE = { technical: { parabrisas: [0.66, 1, 0.72], luneta: [-0.6, -0.48, 0.66] }, truck: { parabrisas: [2.02, 2.2, 0.97] } };
+  var HUM = { parabrisas: [0.7, 0.84, 0.9] };
+  var paneOf = (D2, p) => (PANE[D2.id] || HUM)[p.name];
+  var copy = (src) => {
+    const c = document.createElement("canvas");
+    c.width = src.width;
+    c.height = src.height;
+    return c;
+  };
+  var Skin = class {
+    constructor(sprite2, src, ox = 0) {
+      this.sp = sprite2;
+      this.src = src;
+      this.ox = ox;
+      this.c = null;
+    }
+    begin() {
+      if (!this.c) {
+        this.c = copy(this.src);
+        this.x = this.c.getContext("2d");
+        this.tex = new PX6.Texture(new PX6.BaseTexture(this.c));
+        this.sp.texture = this.tex;
+      }
+      const x = this.x;
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalCompositeOperation = "copy";
+      x.drawImage(this.src, 0, 0);
+      x.globalCompositeOperation = "source-atop";
+      x.setTransform(TPPM, 0, 0, TPPM, this.c.width / 2, this.c.height / 2);
+      x.translate(-this.ox, 0);
+      x.lineCap = "round";
+      x.lineJoin = "round";
+      return x;
+    }
+    end() {
+      this.tex.baseTexture.update();
+    }
+    destroy() {
+      if (this.tex) this.tex.destroy(true);
+      this.c = null;
+    }
+  };
+  var blob = (x, r, n, R2, j = 0.35) => {
+    x.beginPath();
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU4, q = r * (1 - j / 2 + R2.next() * j);
+      x.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+    }
+    x.closePath();
+  };
+  function hole(x, X, Y, R2, ang, flat, k = 1) {
+    x.save();
+    x.translate(X, Y);
+    x.rotate(ang);
+    x.scale(1, flat);
+    const r = (0.026 + R2.next() * 0.012) * k, g = x.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 2.6);
+    g.addColorStop(0, "rgba(12,9,6,.42)");
+    g.addColorStop(1, "rgba(12,9,6,0)");
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(0, 0, r * 2.6, 0, TAU4);
+    x.fill();
+    x.rotate(R2.next() * TAU4);
+    x.fillStyle = "rgba(92,60,38,.75)";
+    blob(x, r * 1.42, 9, R2, 0.5);
+    x.fill();
+    x.fillStyle = "#a7a59c";
+    blob(x, r * 1.2, 9, R2, 0.5);
+    x.fill();
+    x.rotate(-ang);
+    x.strokeStyle = "rgba(240,238,228,.7)";
+    x.lineWidth = r * 0.22;
+    x.beginPath();
+    x.arc(0, 0, r * 0.86, 0.2, 2.1);
+    x.stroke();
+    x.fillStyle = "#0b0a09";
+    blob(x, r * 0.62, 7, R2, 0.3);
+    x.fill();
+    x.restore();
+  }
+  function graze(x, X, Y, R2, ang, flat) {
+    const l = 0.09 + R2.next() * 0.08, w = 0.014 * (flat < 1 ? 0.8 : 1);
+    x.save();
+    x.translate(X, Y);
+    x.rotate(ang);
+    for (const [c, s, o] of [["rgba(20,15,10,.45)", 1.9, 6e-3], ["#8f8d84", 1, 0], ["rgba(235,232,220,.75)", 0.35, -w * 0.3]]) {
+      x.fillStyle = c;
+      x.beginPath();
+      x.moveTo(-l, o);
+      x.quadraticCurveTo(-l * 0.1, o - w * s, l * 0.6, o);
+      x.quadraticCurveTo(-l * 0.1, o + w * s, -l, o);
+      x.fill();
+    }
+    x.restore();
+  }
+  function star(x, X, Y, R2, flat) {
+    x.save();
+    x.translate(X, Y);
+    x.scale(flat, 1);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 0.09);
+    g.addColorStop(0, "rgba(235,243,244,.85)");
+    g.addColorStop(0.35, "rgba(210,224,226,.4)");
+    g.addColorStop(1, "rgba(210,224,226,0)");
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(0, 0, 0.09, 0, TAU4);
+    x.fill();
+    x.strokeStyle = "rgba(236,244,245,.7)";
+    x.lineWidth = 7e-3;
+    const n = 7 + R2.int(0, 4);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU4 + R2.next() * 0.5, l = 0.05 + R2.next() * 0.1;
+      x.beginPath();
+      x.moveTo(0, 0);
+      x.lineTo(Math.cos(a) * l * 0.5, Math.sin(a) * l * 0.5);
+      x.lineTo(Math.cos(a + 0.15) * l, Math.sin(a + 0.15) * l);
+      x.stroke();
+    }
+    x.restore();
+  }
+  function smashed(x, [x0, x1, hw], R2) {
+    x.fillStyle = "rgba(8,10,11,.86)";
+    x.fillRect(x0, -hw, x1 - x0, hw * 2);
+    const w = x1 - x0;
+    for (let y = -hw; y < hw; y += 0.05 + R2.next() * 0.07) for (const s of [0, 1]) {
+      if (R2.next() < 0.45) continue;
+      const b = 0.03 + R2.next() * 0.05, h = w * (0.06 + R2.next() ** 2 * 0.36), X = s ? x1 : x0, d = s ? -1 : 1;
+      x.fillStyle = `rgba(${R2.next() < 0.5 ? "150,176,182" : "196,214,216"},${0.35 + R2.next() * 0.35})`;
+      x.beginPath();
+      x.moveTo(X, y);
+      x.lineTo(X, y + b);
+      x.lineTo(X + d * h, y + b * R2.next());
+      x.fill();
+    }
+  }
+  function dent(x, D2, dx, dy, r, R2) {
+    const ex = D2.L / 2 - Math.abs(dx), ey = D2.W / 2 - Math.abs(dy), lado = ey < ex, a = lado ? dy < 0 ? Math.PI / 2 : -Math.PI / 2 : dx < 0 ? 0 : Math.PI, q = r * 0.85;
+    x.save();
+    x.translate(lado ? dx : Math.sign(dx) * (D2.L / 2 - 0.03), lado ? Math.sign(dy || 1) * (D2.W / 2 - 0.05) : dy);
+    x.rotate(a);
+    const g = x.createRadialGradient(0, 0, 0.02, 0, 0, q);
+    g.addColorStop(0, "rgba(10,8,6,.5)");
+    g.addColorStop(0.5, "rgba(10,8,6,.2)");
+    g.addColorStop(1, "rgba(10,8,6,0)");
+    x.save();
+    x.scale(0.7, 1.1);
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(0, 0, q, 0, TAU4);
+    x.fill();
+    x.restore();
+    const n = 5 + Math.round(r * 4), ring = (f, j) => Array.from({ length: n + 1 }, (_, k) => {
+      const t = -1.57 + 3.14 * k / n + (k % n ? (R2.next() - 0.5) * 0.35 : 0), l = q * f * (1 - j + R2.next() * j * 2);
+      return [Math.cos(t) * l * 0.72, Math.sin(t) * l];
+    }), A = ring(0.4, 0.3), B = ring(0.82, 0.22), O2 = [0.01, 0];
+    const cara = (P2, k) => {
+      const e = R2.next() * 2 - 1;
+      x.fillStyle = e > 0 ? `rgba(255,250,236,${e * k * 0.75})` : `rgba(9,7,5,${-e * k})`;
+      x.beginPath();
+      x.moveTo(...P2[0]);
+      x.lineTo(...P2[1]);
+      x.lineTo(...P2[2]);
+      x.fill();
+    };
+    for (let k = 0; k < n; k++) {
+      cara([O2, A[k], A[k + 1]], 0.42);
+      cara([A[k], B[k], A[k + 1]], 0.2);
+      cara([B[k], B[k + 1], A[k + 1]], 0.15);
+    }
+    x.lineWidth = 8e-3;
+    for (let k = 1; k < n; k++) if (R2.next() < 0.55) {
+      x.strokeStyle = "rgba(8,6,4,.34)";
+      x.beginPath();
+      x.moveTo(A[k][0] * 0.4, A[k][1] * 0.4);
+      x.lineTo(...A[k]);
+      x.stroke();
+      x.strokeStyle = "rgba(255,250,236,.22)";
+      x.beginPath();
+      x.moveTo(A[k][0] * 0.4 + 9e-3, A[k][1] * 0.4 + 9e-3);
+      x.lineTo(A[k][0] + 9e-3, A[k][1] + 9e-3);
+      x.stroke();
+    }
+    for (let k = 0; k < 10 + r * 20; k++) {
+      const y = (R2.next() - 0.5) * q * 1.7, d = R2.next() ** 2 * 0.1, l = 0.03 + R2.next() * 0.1;
+      x.lineWidth = 6e-3 + R2.next() * 0.01;
+      x.strokeStyle = R2.next() < 0.65 ? `rgba(172,169,158,${0.35 + R2.next() * 0.45})` : "rgba(84,54,34,.55)";
+      x.beginPath();
+      x.moveTo(d, y - l / 2);
+      x.lineTo(d + (R2.next() - 0.5) * 0.02, y + l / 2);
+      x.stroke();
+    }
+    x.restore();
+  }
+  var soot = (x, D2, R2, k) => {
+    for (let i = 0; i < 9; i++) {
+      const X = i < 4 ? D2.L * (0.18 + R2.next() * 0.28) : (R2.next() - 0.5) * D2.L, Y = (R2.next() - 0.5) * D2.W, r = 0.35 + R2.next() * 0.7, g = x.createRadialGradient(X, Y, 0, X, Y, r);
+      g.addColorStop(0, `rgba(14,12,10,${0.62 * k})`);
+      g.addColorStop(1, "rgba(14,12,10,0)");
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(X, Y, r, 0, TAU4);
+      x.fill();
+    }
+  };
+  function paintMarks(S2, v) {
+    const D2 = v.def, H5 = v.holes || [], burn = v.dead ? 1 : v.fire > 0.4 ? 0.55 : 0, R0 = (a, b) => new RNG(((a * 977 | 0) * 73856093 ^ (b * 977 | 0) * 19349663) >>> 0), any = { base: burn || v.dents.length > 0, roof: burn > 0, doors: {} }, todo = [];
+    D2.panels.forEach((p, i) => {
+      if (p.m === SM.GLASS && v.wear[i] > 0.5) {
+        if (p.door !== void 0) (any.doors[p.door] = any.doors[p.door] || []).push({ rota: 1 });
+        else if (paneOf(D2, p)) {
+          any.roof = true;
+          todo.push(["luna", paneOf(D2, p), i]);
+        }
+      }
+    });
+    for (const h of H5) {
+      const [lx, ly, pi, rico] = h, p = D2.panels[pi];
+      let q = null, R2 = R0(lx, ly);
+      if (p && p.turret !== void 0) continue;
+      if (p && p.door !== void 0 && !D2.doors[p.door].drop) {
+        const E = D2.doors[p.door];
+        (any.doors[p.door] = any.doors[p.door] || []).push({ s: Math.hypot(lx - E.hinge[0], ly - E.hinge[1]), R: R2, rico, g: p.m === SM.BGLASS });
+        continue;
+      }
+      if (p && p.m === SM.GLASS) continue;
+      if (p && p.m === SM.BGLASS) {
+        const w = paneOf(D2, p);
+        if (w) {
+          any.roof = true;
+          todo.push(["estrella", (w[0] + w[1]) / 2, clamp(ly, -w[2] + 0.05, w[2] - 0.05), R2]);
+        }
+        continue;
+      }
+      if (p && p.flat) {
+        if (p.z < 0.9) continue;
+        q = [p.name === "techo" ? "roof" : "base", lx, ly, 0, 1];
+      } else {
+        const side = p ? Math.abs(p.a[1] - p.b[1]) < 0.05 : D2.W / 2 - Math.abs(ly) < D2.L / 2 - Math.abs(lx);
+        if (side) {
+          if (Math.abs(ly) < D2.W / 2 - 0.3) continue;
+          q = ["base", lx, Math.sign(ly) * (D2.W / 2 - 0.05 - R2.next() * 0.035), 0, 0.55];
+        } else {
+          if (Math.abs(lx) < D2.L / 2 - 0.3) continue;
+          q = ["base", Math.sign(lx) * (D2.L / 2 - 0.055 - R2.next() * 0.03), ly, Math.PI / 2, 0.55];
+        }
+      }
+      any[q[0]] = true;
+      todo.push(["bala", q, R2, rico]);
+    }
+    const X = {};
+    for (const k of ["base", "roof"]) if (any[k] || S2[k].c) X[k] = S2[k].begin();
+    if (burn) {
+      soot(X.base, D2, R0(1, D2.L), burn);
+      soot(X.roof, D2, R0(2, D2.L), burn);
+    }
+    if (X.base) for (const [a, b, r] of v.dents) dent(X.base, D2, a, b, r, R0(a, b));
+    for (const t of todo) if (t[0] === "luna") smashed(X.roof, t[1], R0(t[2], 3));
+    for (const t of todo) {
+      if (t[0] === "estrella") star(X.roof, t[1], t[2], t[3], 0.6);
+      if (t[0] === "bala") {
+        const [k, x, y, a, f] = t[1];
+        if (t[3]) graze(X[k], x, y, t[2], f < 1 ? a : t[2].next() * TAU4, f);
+        else hole(X[k], x, y, t[2], a, f);
+      }
+    }
+    for (const k in X) S2[k].end();
+    S2.doors.forEach((s, i) => {
+      const L = any.doors[i];
+      if (!s || !L && !s.c) return;
+      const x = s.begin(), w = D2.doors[i].len, t = D2.body.armor ? 0.15 : 0.09;
+      for (const q of L || []) {
+        if (q.rota) {
+          x.fillStyle = "rgba(7,9,10,.85)";
+          x.fillRect(-w * 0.3, -t * 0.22, w * 0.66, t * 0.44);
+          continue;
+        }
+        const X2 = clamp(q.s, 0.05, w - 0.04) - w / 2;
+        if (q.g) star(x, X2, 0, q.R, 1);
+        else if (q.rico) graze(x, X2, t * 0.12, q.R, 0, 0.6);
+        else hole(x, X2, (q.R.next() - 0.5) * t * 0.3, q.R, 0, 0.7, 0.8);
+      }
+      s.end();
+    });
+  }
+
+  // js/render/vehicles.js
+  var PX7 = window.PIXI;
   var K = 1 / TPPM;
   var TEX = /* @__PURE__ */ new Map();
   var cached = (k, f) => {
@@ -19645,49 +19933,56 @@ void main(){
     return t;
   };
   var sprite = (cv, ax = 0.5, ay = 0.5) => {
-    const s = new PX6.Sprite(cv instanceof PX6.Texture ? cv : PX6.Texture.from(cv));
+    const s = new PX7.Sprite(cv instanceof PX7.Texture ? cv : PX7.Texture.from(cv));
     s.anchor.set(ax, ay);
     s.scale.set(K);
     return s;
   };
+  function poseOf(g, v, alpha) {
+    let dh = v.h - v.ph;
+    if (Math.abs(dh) > Math.PI) dh -= Math.sign(dh) * Math.PI * 2;
+    const x = lerp(v.px, v.x, alpha), y = lerp(v.py, v.y, alpha), h = v.ph + dh * alpha, c = Math.cos(h), s = Math.sin(h), lean = v.over ? 0 : v.roll + (v.lean || 0), jig = v.engine ? Math.sin(g.time * (30 + v.rpm * 0.02) + v.id) * 25e-4 * (1 + (1 - v.hp.engine) * 3) : 0, k = lean * v.def.H * 0.4 + jig;
+    return { x, y, h, lean, ox: -s * k, oy: c * k, dh: h - v.h, aim: (M) => {
+      const b = M.aim1 ?? M.aim, a = M.aim0 ?? b;
+      return a + angDiff(b, a) * alpha;
+    }, at: (a, b) => [x + c * a - s * b, y + s * a + c * b] };
+  }
   var VehicleView = class {
     constructor(game2, v, drawDShK2) {
       const R2 = game2.renderer, D2 = v.def, col = PAINT[D2.id] ? PAINT[D2.id][v.color % PAINT[D2.id].length] : D2.body.col, A = cached("a" + D2.id + col, () => {
         const a = artOf(D2, col);
-        return { base: PX6.Texture.from(a.base), roof: PX6.Texture.from(a.roof), rx: a.rx };
+        return { base: PX7.Texture.from(a.base), roof: PX7.Texture.from(a.roof), rx: a.rx, cb: a.base, cr: a.roof };
       });
       this.g = game2;
       this.v = v;
       this.col = col;
       this.D = D2;
-      this.low = new PX6.Container();
+      this.low = new PX7.Container();
       this.low.zIndex = 4;
-      this.top = new PX6.Container();
+      this.top = new PX7.Container();
       this.top.zIndex = 20;
       R2.lowActors.addChild(this.low, this.top);
       this.parts = [];
-      this.sh = new PX6.Graphics();
+      this.sh = new PX7.Graphics();
       R2.lowShadow.addChild(this.sh);
       this.wheels = D2.comps.filter((c) => c.wheel && !c.track).map((c) => {
-        const s = sprite(cached("w" + c.r + c.w, () => PX6.Texture.from(wheelTex(c.r, c.w, D2.id !== "technical"))));
+        const s = sprite(cached("w" + c.r + c.w, () => PX7.Texture.from(wheelTex(c.r, c.w, D2.id !== "technical"))));
         s.position.set(c.x, c.y);
         this.low.addChild(s);
         return { s, c, front: c.x > 0 };
       });
       this.base = sprite(A.base);
       this.low.addChild(this.base);
-      this.dmg = new PX6.Graphics();
-      this.low.addChild(this.dmg);
       this.doors = D2.doors.map((d, i) => {
         if (d.drop) {
-          const g = new PX6.Graphics();
+          const g = new PX7.Graphics();
           g.beginFill(4867124).drawRect(-0.55, 0, 0.55, d.len).endFill();
           g.lineStyle({ width: 0.03, color: 1841685, alpha: 0.6 }).drawRect(-0.55, 0, 0.55, d.len);
           g.position.set(d.hinge[0], d.hinge[1]);
           this.low.addChildAt(g, 0);
           return { g, d };
         }
-        const s = sprite(cached("d" + D2.id + col + d.len + (d.soft ? "s" : ""), () => PX6.Texture.from(doorTex(D2, d, col))), 0.04 / (d.len + 0.08), 0.5);
+        const s = sprite(cached("d" + D2.id + col + d.len + (d.soft ? "s" : ""), () => PX7.Texture.from(doorTex(D2, d, col))), 0.04 / (d.len + 0.08), 0.5);
         s.position.set(d.hinge[0], d.hinge[1]);
         this.top.addChild(s);
         return { s, d };
@@ -19695,10 +19990,9 @@ void main(){
       this.roof = sprite(A.roof);
       this.roof.x = A.rx;
       this.top.addChild(this.roof);
-      this.dmgT = new PX6.Graphics();
-      this.top.addChild(this.dmgT);
+      this.skin = { base: new Skin(this.base, A.cb), roof: new Skin(this.roof, A.cr, A.rx), doors: this.doors.map((q) => q.s ? new Skin(q.s, q.s.texture.baseTexture.resource.source) : null) };
       this.guns = v.guns.map((M) => {
-        const c = new PX6.Container(), gun = new PX6.Graphics();
+        const c = new PX7.Container(), gun = new PX7.Graphics();
         (M.kind === "dshk" ? drawDShK2 : drawM2)(gun);
         c.addChild(gun);
         c.scale.set(0.01);
@@ -19706,7 +20000,7 @@ void main(){
         R2.lowActors.addChild(c);
         let sh = null;
         if (M.o.shield) {
-          sh = new PX6.Graphics();
+          sh = new PX7.Graphics();
           drawShield(sh);
           sh.scale.set(0.01);
           sh.zIndex = 27;
@@ -19714,7 +20008,7 @@ void main(){
         }
         return { M, c, sh };
       });
-      this.brk = new PX6.Graphics();
+      this.brk = new PX7.Graphics();
       for (const s of [-1, 1]) this.brk.beginFill(16722456, 1).drawRoundedRect(-D2.L / 2 - 0.01, s * D2.W * 0.4 - 0.08, 0.05, 0.16, 0.02).endFill();
       this.low.addChild(this.brk);
       this.key = "";
@@ -19726,41 +20020,13 @@ void main(){
     }
     destroy() {
       for (const q of [this.low, this.top, this.sh, ...this.guns.flatMap((G5) => [G5.c, G5.sh].filter(Boolean))]) q.destroy({ children: true });
+      for (const s of [this.skin.base, this.skin.roof, ...this.skin.doors]) s && s.destroy();
       this.side && this.side.destroy();
     }
-    // abolladuras, agujeros, cristales astillados y chapa quemada
+    // los daños van pintados en la propia chapa (vehicleMarks.js); aquí, además, el tono del metal quemado y las ruedas reventadas
     repaint() {
-      const v = this.v, D2 = this.D, g = this.dmg, t = this.dmgT;
-      g.clear();
-      t.clear();
-      const roofX = [this.roof.x - this.roof.width / 2, this.roof.x + this.roof.width / 2], on = (x, y) => x > roofX[0] && x < roofX[1] - 0.15 && Math.abs(y) < D2.W / 2 - 0.25 ? t : g;
-      for (const [x, y, r] of v.dents) {
-        const px = clamp(x, -D2.L / 2 + r * 0.25, D2.L / 2 - r * 0.25), py = clamp(y, -D2.W / 2 + r * 0.2, D2.W / 2 - r * 0.2);
-        g.beginFill(789e3, 0.3).drawEllipse(px, py, r * 0.62, r * 0.5).endFill();
-        g.beginFill(789e3, 0.28).drawEllipse(px, py, r * 0.36, r * 0.3).endFill();
-        g.lineStyle({ width: 0.018, color: 14209212, alpha: 0.35 });
-        for (let k = 0; k < 4; k++) {
-          const a = k * 1.7 + x * 3;
-          g.moveTo(px + Math.cos(a) * r * 0.15, py + Math.sin(a) * r * 0.15).lineTo(px + Math.cos(a + 0.3) * r * 0.62, py + Math.sin(a + 0.3) * r * 0.5);
-        }
-        g.lineStyle(0);
-      }
-      for (const [x, y] of v.holes || []) {
-        const q = on(x, y), X = clamp(x, -D2.L / 2 + 0.05, D2.L / 2 - 0.05), Y = clamp(y, -D2.W / 2 + 0.05, D2.W / 2 - 0.05);
-        q.beginFill(12103840, 0.75).drawCircle(X, Y, 0.032).endFill();
-        q.beginFill(460293, 1).drawCircle(X, Y, 0.018).endFill();
-      }
-      D2.panels.forEach((p, i) => {
-        if (p.m !== SM.GLASS && p.m !== SM.BGLASS || !(v.wear[i] > (p.m === SM.GLASS ? 0.5 : 0.12)) || p.door !== void 0 || p.turret !== void 0) return;
-        const w = v.wear[i], cx = (p.a[0] + p.b[0]) / 2 - 0.07 * Math.sign(p.a[0]), n = p.m === SM.GLASS ? 26 : Math.round(w * 40), q = Math.abs(p.a[0] - p.b[0]) < 0.1;
-        if (p.m === SM.GLASS && q) t.beginFill(724238, 0.55).drawRect(cx - 0.08, Math.min(p.a[1], p.b[1]) + 0.06, 0.16, Math.abs(p.a[1] - p.b[1]) - 0.12).endFill();
-        t.lineStyle({ width: 0.012, color: 15134960, alpha: 0.75 });
-        for (let k = 0; k < n; k++) {
-          const y = lerp(p.a[1], p.b[1], k * 37 % 100 / 100), x = cx + (k * 53 % 100 / 100 - 0.5) * 0.14;
-          t.moveTo(x, y).lineTo(x + Math.sin(k * 5) * 0.06, y + Math.cos(k * 3) * 0.1);
-        }
-        t.lineStyle(0);
-      });
+      const v = this.v;
+      paintMarks(this.skin, v);
       const tint = v.dead ? 3880755 : v.fire > 0.4 ? 9076856 : 16777215;
       this.base.tint = this.roof.tint = tint;
       for (const d of this.doors) if (d.s) d.s.tint = tint;
@@ -19776,9 +20042,7 @@ void main(){
         this.show(false);
         return;
       }
-      let dh = v.h - v.ph;
-      if (Math.abs(dh) > Math.PI) dh -= Math.sign(dh) * Math.PI * 2;
-      const x = lerp(v.px, v.x, alpha), y = lerp(v.py, v.y, alpha), h = v.ph + dh * alpha, m = v.rad + 4;
+      const Q = poseOf(g, v, alpha), { x, y, h, lean, ox, oy } = Q, m = v.rad + 4;
       const off = V0 && (x < V0.x0 - m || x > V0.x0 + V0.vw + m || y < V0.y0 - m || y > V0.y0 + V0.vh + m), me = g.viewer || g.player.a, own = v.seats.includes(me) || me.trans && me.trans.v === v;
       if (own || !v.seats.some((a) => a && a.alive && a.team !== me.team) || v._vis) {
         if (v._vis || own) this.seen = true;
@@ -19792,12 +20056,13 @@ void main(){
         this.effects(dt, x, y, h, true);
         return;
       }
-      const k = v.doors.map((d) => d.jam ? 1 : 0).join("") + v.dents.length + "|" + (v.holes ? v.holes.length : 0) + "|" + v.wear.map((q) => Math.round(q * 6)).join("") + v.dead + (v.fire > 0.4) + Object.values(v.hp).map((q) => q <= 0 ? 1 : 0).join("");
-      if (k !== this.key) {
+      const k = v.doors.map((d) => d.jam ? 1 : 0).join("") + v.dents.length + "|" + (v.hn || (v.holes ? v.holes.length : 0)) + "|" + v.wear.map((q) => Math.round(q * 6)).join("") + v.dead + (v.fire > 0.4) + Object.values(v.hp).map((q) => q <= 0 ? 1 : 0).join("");
+      this.repT = (this.repT || 0) - dt;
+      if (k !== this.key && this.repT <= 0) {
         this.key = k;
+        this.repT = 0.07;
         this.repaint();
       }
-      const c = Math.cos(h), s = Math.sin(h), lean = v.over ? 0 : v.roll + (v.lean || 0) * 1, jig = v.engine ? Math.sin(g.time * (30 + v.rpm * 0.02) + v.id) * 25e-4 * (1 + (1 - v.hp.engine) * 3) : 0, ox = -s * (lean * D2.H * 0.4 + jig), oy = c * (lean * D2.H * 0.4 + jig);
       for (const q of [this.low, this.top]) {
         q.position.set(x, y);
         q.rotation = h;
@@ -19805,7 +20070,6 @@ void main(){
       }
       this.top.position.set(x + ox, y + oy);
       this.base.position.set(0, lean * 0.12);
-      this.dmg.position.copyFrom(this.base.position);
       this.base.scale.y = K * (1 - Math.abs(lean) * 0.25);
       const over2 = !!v.over;
       if (over2 && !this.side) {
@@ -19817,7 +20081,7 @@ void main(){
         this.side.scale.y = K * -v.over;
         this.side.tint = v.dead ? 3880755 : 16777215;
       }
-      this.base.visible = this.dmg.visible = !over2;
+      this.base.visible = !over2;
       this.top.visible = this.top.visible && !over2;
       for (const w of this.wheels) {
         w.s.visible = !over2;
@@ -19826,7 +20090,6 @@ void main(){
       const inside3 = own && !over2;
       const want = inside3 ? 0.16 : 1;
       this.roof.alpha += (want - this.roof.alpha) * Math.min(1, dt * 8);
-      this.dmgT.alpha = this.roof.alpha;
       this.doors.forEach((q, i) => {
         const d = v.doors[i], a = d.ang;
         if (q.g) {
@@ -19842,14 +20105,14 @@ void main(){
       this.sh.alpha = (g.night ? 0.22 : 0.36) * this.alpha;
       this.brk.alpha = v.driver && (v.ctl.brake > 0.2 || v.ctl.hand || v.accF < -2.2) && v.hp.battery > 0 && !v.dead ? 0.95 : 0.12;
       for (const G5 of this.guns) {
-        const M = G5.M, rec = M.recoil, a = M.aim;
-        G5.c.position.set(M.x + (x - v.x) + ox - Math.cos(a) * rec * 0.03, M.y + (y - v.y) + oy - Math.sin(a) * rec * 0.03);
+        const M = G5.M, rec = M.recoil, a = Q.aim(M);
+        const [gx, gy] = Q.at(M.o.x, M.o.y);
+        G5.c.position.set(gx + ox - Math.cos(a) * rec * 0.03, gy + oy - Math.sin(a) * rec * 0.03);
         G5.c.rotation = a + (rec ? (Math.random() - 0.5) * rec * 0.012 : 0);
         G5.c.alpha = this.alpha;
         G5.c.visible = this.low.visible && !over2;
         if (G5.sh) {
-          const [X, Y] = v.toWorld(M.o.x, M.o.y);
-          G5.sh.position.set(X + (x - v.x) + ox, Y + (y - v.y) + oy);
+          G5.sh.position.set(gx + ox, gy + oy);
           G5.sh.rotation = a;
           G5.sh.alpha = this.alpha;
           G5.sh.visible = G5.c.visible;
@@ -19952,10 +20215,10 @@ void main(){
   };
 
   // js/render/views.js
-  var PX7 = window.PIXI;
-  var wheelHands = (v) => {
+  var PX8 = window.PIXI;
+  var wheelHands = (v, Q) => {
     const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38;
-    return [-1, 1].map((k) => v.toWorld(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17));
+    return [-1, 1].map((k) => (Q.at || ((p, q) => v.toWorld(p, q)))(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17));
   };
   var gunLook = (a) => {
     const q = a.guns[a.gi];
@@ -20017,7 +20280,7 @@ void main(){
     }
     // a bordo: hacia dónde mira el cuerpo y si lleva el arma recogida. En su asiento el tronco sigue al vehículo y solo gira la
     // cabeza; en la caja, al aire libre, se vuelve y encara el arma mientras apunta o dispara
-    aboard(dt) {
+    aboard(dt, Q) {
       const a = this.a, v = a.veh || a.trans && a.trans.v;
       if (!v || !a.alive) {
         this.st = "";
@@ -20026,14 +20289,14 @@ void main(){
       }
       const T3 = a.trans, s = v.def.seats[T3 ? T3.d < 0 ? T3.seat0 : T3.s : a.seat], t = this.g.time;
       if (a.ads || a.gun.recoil > 0.3) this.upT = t;
-      const up = !T3 && !a.mount && !!s.fire && t - (this.upT ?? -9) < 1.2, base2 = v.h + s.dir, to = a.mount || up || T3 && T3.d !== 0 ? a.aim : base2, st = `${v.id} ${T3 ? "t" + T3.d : a.seat} ${up}`;
+      const up = !T3 && !a.mount && !!s.fire && t - (this.upT ?? -9) < 1.2, base2 = (Q ? Q.h : v.h) + s.dir, to = a.mount && Q ? Q.aim(a.mount) : a.mount || up || T3 && T3.d !== 0 ? a.aim : base2, st = `${v.id} ${T3 ? "t" + T3.d : a.seat} ${up}`;
       if (st !== this.st) {
         this.st = st;
         this.turn = angDiff(this.face ?? a.aim, to);
       }
       this.turn *= Math.exp(-dt * 8);
       this.face = to + this.turn;
-      return { on: true, stow: !up, face: this.face, look: to === a.aim ? 0 : clamp(angDiff(a.aim, this.face), -1.1, 1.1) };
+      return { on: true, stow: !up, face: this.face, look: a.mount || to === a.aim ? 0 : clamp(angDiff(a.aim, this.face), -1.1, 1.1) };
     }
     // fuera de la pantalla (con 4 m de margen) no se dibuja ni se anima; un cuerpo cayendo sí se sigue calculando
     render(dt, alpha, V2) {
@@ -20045,9 +20308,36 @@ void main(){
       }
       const look = gunLook(a);
       if (look !== this.rig.gunId) this.rig.setGun(look);
-      const x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha);
-      const gun = a.gun, B = this.aboard(dt);
-      this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: !a.alive || a.trans ? null : a.mount ? a.mount.hands() : a.veh && a.seat === 0 ? wheelHands(a.veh) : null, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
+      let x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha);
+      const gun = a.gun, car2 = a.veh || a.trans && a.trans.v, Q = car2 && !car2.asleep ? poseOf(this.g, car2, alpha) : null, B = this.aboard(dt, Q);
+      if (Q) {
+        const T3 = a.trans, S2 = car2.def.seats[T3 ? 0 : a.seat];
+        if (T3) {
+          if (T3.pos) [x, y] = Q.at(lerp(T3.pos0[0], T3.pos[0], alpha), lerp(T3.pos0[1], T3.pos[1], alpha));
+        } else if (S2.gun !== void 0) {
+          const G5 = car2.guns[S2.gun], t = Q.aim(G5);
+          [x, y] = Q.at(G5.o.x, G5.o.y);
+          x += Q.ox - Math.cos(t) * G5.seatD;
+          y += Q.oy - Math.sin(t) * G5.seatD;
+        } else {
+          [x, y] = Q.at(S2.x, S2.y);
+          if (S2.open) {
+            x += Q.ox;
+            y += Q.oy;
+          }
+        }
+      }
+      a._dx = x;
+      a._dy = y;
+      let hold = null;
+      if (a.alive && !a.trans) {
+        if (a.mount && Q) {
+          const M = a.mount, t = Q.aim(M) - M.aim, c = Math.cos(t), s = Math.sin(t), [gx, gy] = Q.at(M.o.x, M.o.y);
+          hold = M.hands().map(([X, Y]) => [gx + Q.ox + c * (X - M.x) - s * (Y - M.y), gy + Q.oy + s * (X - M.x) + c * (Y - M.y)]);
+        } else if (a.mount) hold = a.mount.hands();
+        else if (a.veh && a.seat === 0) hold = wheelHands(car2, Q || car2);
+      }
+      this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
       const VQ = a.veh || a.trans && a.trans.v, up = VQ && (a.veh ? a.veh.def.seats[a.seat].open : a.trans.z > 0.7);
       this.rig.root.zIndex = VQ ? up ? 24 : 12 : a.alive ? 10 + y * 1e-3 : 0;
       this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over);
@@ -20067,7 +20357,7 @@ void main(){
     c.width = w;
     c.height = h;
     draw(c.getContext("2d"));
-    return PX7.Texture.from(c);
+    return PX8.Texture.from(c);
   };
   var PROJ_K = { gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
   function drawPKMt(g) {
@@ -20125,14 +20415,14 @@ void main(){
     constructor(game2, M) {
       const R2 = game2.renderer;
       this.M = M;
-      this.base = new PX7.Graphics();
+      this.base = new PX8.Graphics();
       drawTripod(this.base, M.kind);
       this.base.scale.set(0.01);
       this.base.position.set(M.x, M.y);
       this.base.rotation = M.dir;
       R2.lowProps.addChild(this.base);
-      this.body = new PX7.Container();
-      this.gfx = new PX7.Graphics();
+      this.body = new PX8.Container();
+      this.gfx = new PX8.Graphics();
       (M.kind === "dshk" ? drawDShK : drawPKMt)(this.gfx);
       this.body.addChild(this.gfx);
       this.body.scale.set(0.01);
@@ -20149,8 +20439,8 @@ void main(){
   var DoorView = class {
     constructor(game2, d) {
       this.d = d;
-      const tex2 = PX7.Texture.from(paintDoor(d.kind, d.mat, d.w));
-      const sp = new PX7.Sprite(tex2);
+      const tex2 = PX8.Texture.from(paintDoor(d.kind, d.mat, d.w));
+      const sp = new PX8.Sprite(tex2);
       sp.scale.set(1 / TPPM);
       if (d.kind === "shutter") {
         sp.anchor.set(0, 0.5);
@@ -20303,7 +20593,7 @@ void main(){
         k.fillStyle = "#2a2a28";
         k.fillRect(20, 26, 16, 5);
       }, 48, 48);
-      const s = new PX7.Sprite(this.T.pile);
+      const s = new PX8.Sprite(this.T.pile);
       s.anchor.set(0.5);
       s.scale.set(0.9 / 48);
       s.position.set(b.x, b.y);
@@ -20321,7 +20611,7 @@ void main(){
       for (const o of g.explosives.list) {
         let v = this.proj.get(o);
         if (!v) {
-          v = { sp: new PX7.Sprite(this.T[o.kind] || this.T.frag), sh: new PX7.Sprite(soft) };
+          v = { sp: new PX8.Sprite(this.T[o.kind] || this.T.frag), sh: new PX8.Sprite(soft) };
           v.sp.anchor.set(0.5);
           v.sh.anchor.set(0.5);
           v.sh.tint = 0;
@@ -20478,7 +20768,7 @@ void main(){
     sound: { size: 0.8, exhaust: 0.9, rattle: 0.7 },
     lights: [[2.45, -0.62], [2.45, 0.62]]
   };
-  var HUM = { L: 4.6, W: 2.16, H: 1.85, wb: 3.3, track: 1.82, clear: 0.4 };
+  var HUM2 = { L: 4.6, W: 2.16, H: 1.85, wb: 3.3, track: 1.82, clear: 0.4 };
   var humDrive = (o) => Object.assign({ kind: "wheels", driven: 1, power: 84e3, force: 9600, gears: [6, 12, 19.5, 31], vmax: 29, vrev: 6, idle: 650, red: 3600, cyl: 8, diesel: 1, brake: 1, cda: 1.9, steer: 0.55, steerRate: 1.25, flat: 0.82 }, o);
   var humComps = (hp = 1) => [C2("radiator", 0.85, 1.1, -0.45, 0.45, 0.75, 1.2, 1300, 9e3), C2("engine", 1, 1.95, -0.36, 0.36, 0.55, 1.1, 14e3 * hp, 3e4), C2("battery", -0.1, 0.2, 0.75, 1, 0.5, 0.75, 900, 9e3), C2("steering", 1.45, 1.95, -0.85, -0.5, 0.45, 0.8, 2200, 14e3), C2("trans", -0.4, 0.95, -0.22, 0.22, 0.42, 0.72, 8e3, 26e3), C2("tank", -2, -1.35, 0.2, 0.85, 0.45, 0.78, 1300, 3e3), ...wheels(1.65, -1.65, 0.9, 0.47, 0.32, 2600)];
   var humDoors = [["delantera izquierda", 0.78, -1], ["delantera derecha", 0.78, 1], ["trasera izquierda", -0.28, -1], ["trasera derecha", -0.28, 1]].map(([n, x, s]) => ({ name: "puerta " + n, hinge: [x, s * 1.06], len: 0.92, dir: Math.PI, swing: -s, max: 1.2, z: 1.75 }));
@@ -20515,7 +20805,7 @@ void main(){
   var humOpq = (z) => [[0.85, 2.28, -1.05, 1.05, 1.18], [-1.3, 0.85, -1.05, 1.05, z], [-2.28, -1.3, -1.05, 1.05, 1.35]];
   var humGun = (o) => [Object.assign({ w: "m2", kind: "m2", x: -0.42, y: 0, z: 2.08, dir: 0, arc: [-3.2, 3.2], elev: [-0.2, 0.75], traverse: 1.6, seatD: 0.3, off: 0.32 }, o)];
   var humBase = { lights: [[2.28, -0.75], [2.28, 0.75]], sound: { size: 1.15, exhaust: 1.1, rattle: 0.35 }, fuel: 95 };
-  var humvee_cargo = Object.assign({}, HUM, humBase, {
+  var humvee_cargo = Object.assign({}, HUM2, humBase, {
     id: "humvee_cargo",
     name: "Humvee M998 \xB7 transporte",
     mass: 2550,
@@ -20548,7 +20838,7 @@ void main(){
     ],
     comps: humComps()
   });
-  var humvee_gun = Object.assign({}, HUM, humBase, {
+  var humvee_gun = Object.assign({}, HUM2, humBase, {
     id: "humvee_gun",
     name: "Humvee M1025 \xB7 artillado",
     mass: 3150,
@@ -20563,7 +20853,7 @@ void main(){
     panels: humPanels({ body: ALU, tb: 2.5, plate: PLATE, tw: 3, td: 3, tr: 2.5, tf: 3, glass: BGLASS, tg: 9 }),
     comps: humComps()
   });
-  var humvee_armor = Object.assign({}, HUM, humBase, {
+  var humvee_armor = Object.assign({}, HUM2, humBase, {
     id: "humvee_armor",
     name: "Humvee M1114 \xB7 blindado",
     W: 2.26,
@@ -21085,6 +21375,10 @@ void main(){
         this.seat(v, dt);
         this.burn(v, dt);
         this.sound(v, dt);
+      }
+      for (const v of this.list) for (const M of v.guns) {
+        M.aim0 = M.aim1 ?? M.aim;
+        M.aim1 = M.aim;
       }
     }
     // mandos: del jugador (control()), de una IA (pilot) o freno puesto
@@ -21625,6 +21919,7 @@ void main(){
           y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
           z = zs[i] + (zs[i + 1] - zs[i]) * f;
         }
+        T3.pos0 = T3.pos || [x, y];
         T3.pos = [x, y];
         T3.z = z;
         const [X, Y] = v.toWorld(x, y), dx = X - a.x, dy = Y - a.y;
@@ -21906,6 +22201,13 @@ void main(){
       b.thru = (b.thru || 0) + 1;
       return 1;
     }
+    // señal en la chapa: dónde, en qué panel y si fue un rebote. hn cuenta todas, aunque solo se guarden las últimas
+    pock(h, rico) {
+      const v = h.v, [lx, ly] = v.toLocal(h.x, h.y);
+      (v.holes || (v.holes = [])).push(rico ? [lx, ly, h.i, 1] : [lx, ly, h.i]);
+      v.hn = (v.hn || 0) + 1;
+      if (v.holes.length > 80) v.holes.shift();
+    }
     mark(b, h, P2, rico) {
       const g = this.g, fr = b.w.frag;
       if (!fr || S.next() < 0.3) {
@@ -21915,13 +22217,9 @@ void main(){
       if (!fr && !g.ballistics.vis) {
         g.noise(h.x, h.y, 9, "impact", b.owner, b);
         g.events.emit("vehicleHit", h.v, h, b);
-        const [lx, ly] = h.v.toLocal(h.x, h.y);
-        (h.v.holes || (h.v.holes = [])).push([lx, ly]);
-        if (h.v.holes.length > 60) h.v.holes.shift();
+        this.pock(h, rico);
       } else if (!fr) {
-        const [lx, ly] = h.v.toLocal(h.x, h.y);
-        (h.v.holes || (h.v.holes = [])).push([lx, ly]);
-        if (h.v.holes.length > 60) h.v.holes.shift();
+        this.pock(h, rico);
       }
     }
     // proyectil lento (cohete, 40 mm) contra un vehículo
@@ -22830,7 +23128,7 @@ void main(){
 
   // js/audio/speech.js
   var VSR = 22050;
-  var TAU4 = Math.PI * 2;
+  var TAU5 = Math.PI * 2;
   function rng(seed) {
     let s = seed >>> 0 || 1;
     const f = () => {
@@ -23121,8 +23419,8 @@ void main(){
     }
     set(f, bw, sr) {
       const T3 = 1 / sr;
-      this.c = -Math.exp(-TAU4 * bw * T3);
-      this.b = 2 * Math.exp(-Math.PI * bw * T3) * Math.cos(TAU4 * f * T3);
+      this.c = -Math.exp(-TAU5 * bw * T3);
+      this.b = 2 * Math.exp(-Math.PI * bw * T3) * Math.cos(TAU5 * f * T3);
       this.a = 1 - this.b - this.c;
     }
     p(x) {
@@ -23134,7 +23432,7 @@ void main(){
   };
   var BQ = class {
     constructor(type, f, q, sr) {
-      const w = TAU4 * f / sr, al = Math.sin(w) / (2 * q), cw = Math.cos(w);
+      const w = TAU5 * f / sr, al = Math.sin(w) / (2 * q), cw = Math.cos(w);
       let b0, b1, b2;
       if (type === "bp") {
         b0 = al;
@@ -23287,7 +23585,7 @@ void main(){
       src = lp;
       const noise = rnd2() * 2 - 1;
       let voice2 = whisper ? 0 : av * src, asp = (whisper ? av * 0.9 + ah : ah) * noise * 0.55 + (whisper ? 0 : av * noise * spk.breath * 0.12);
-      if (tr > 0) voice2 *= 1 - tr * 0.7 * (0.5 + 0.5 * Math.cos(TAU4 * 27 * i / sr));
+      if (tr > 0) voice2 *= 1 - tr * 0.7 * (0.5 + 0.5 * Math.cos(TAU5 * 27 * i / sr));
       let y = voice2 + asp;
       for (let f = 0; f < 4; f++) y = R2[f].p(y);
       y = y * 0.85 + R2[4].p(y) * 0.25;
@@ -23302,7 +23600,7 @@ void main(){
           if (a + j < 0) continue;
           const tt = j / sr, e = Math.min(1, tt / att) * Math.min(1, (dur - tt) / rel);
           let v = f2.p(f.p(rnd2() * 2 - 1)) * gain2 * e;
-          if (rasp) v *= 0.55 + 0.45 * Math.sin(TAU4 * 70 * tt + Math.sin(TAU4 * 13 * tt) * 3);
+          if (rasp) v *= 0.55 + 0.45 * Math.sin(TAU5 * 70 * tt + Math.sin(TAU5 * 13 * tt) * 3);
           out[a + j] += v;
         }
       };
@@ -23343,7 +23641,7 @@ void main(){
     for (let i = 0; i < n; i++) o[i] += hs.p(rnd2() * 2 - 1) * (i < pre || i > n - post2 ? 0.1 : 0.022);
     for (let i = 0; i < 160; i++) o[i] += (rnd2() - 0.5) * (1 - i / 160) * 0.9;
     const bs = n - post2 + (0.02 * sr | 0);
-    for (let i = 0; i < 0.07 * sr | 0; i++) o[bs + i] += Math.sin(TAU4 * 1250 * i / sr) * 0.18 * Math.min(1, i / 60) * Math.min(1, (0.07 * sr - i) / 60);
+    for (let i = 0; i < 0.07 * sr | 0; i++) o[bs + i] += Math.sin(TAU5 * 1250 * i / sr) * 0.18 * Math.min(1, i / 60) * Math.min(1, (0.07 * sr - i) / 60);
     for (let i = 0; i < 200; i++) o[n - post2 + (0.1 * sr | 0) + i] += (rnd2() - 0.5) * (1 - i / 200) * 0.6;
     return o;
   }
@@ -25090,7 +25388,7 @@ void main(){
       rec.c = Object.assign({}, v.hp);
       rec.wear = v.wear.slice();
       rec.dents = v.dents.slice(-8);
-      rec.holes = (v.holes || []).slice(-20);
+      rec.holes = (v.holes || []).slice(-40).map((q) => q.map((k) => +k.toFixed(2)));
       rec.dead = !!(v.dead || v.over);
       const W = v.def.comps.filter((c) => c.wheel).map((c) => Math.max(0, v.hp[c.id]));
       rec.hp = rec.dead ? 0 : Math.min(1, Math.max(0, v.hp.engine) * 0.5 + Math.max(0, v.hp.trans) * 0.2 + W.reduce((a, b) => a + b, 0) / W.length * 0.3);
@@ -25696,8 +25994,8 @@ void main(){
           break;
         }
       }
-      const fire = L.some((q) => q.a.supp > 0.35 || g.time - q.lastSeen < 2) || this.cars.some((v) => (v.holes ? v.holes.length : 0) > (v._h0 ?? 0));
-      for (const v of this.cars) v._h0 = v.holes ? v.holes.length : 0;
+      const fire = L.some((q) => q.a.supp > 0.35 || g.time - q.lastSeen < 2) || this.cars.some((v) => (v.hn || 0) > (v._h0 ?? 0));
+      for (const v of this.cars) v._h0 = v.hn || 0;
       if (hot) this.hot = hot;
       if (hot || fire) this.calm = 0;
       else this.calm += 0.25;
@@ -30718,7 +31016,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       const x = this.ox, g = this.g, pc = g.player, a = pc.a, R2 = g.renderer;
       x.clearRect(0, 0, innerWidth, innerHeight);
       if (!a.alive || g.paused) return;
-      const [px, py] = R2.toScreen(a.x, a.y), mx = inp2.sx, my = inp2.sy, d = Math.hypot(inp2.wx - a.x, inp2.wy - a.y);
+      const [px, py] = R2.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp2.sx, my = inp2.sy, d = Math.hypot(inp2.wx - a.x, inp2.wy - a.y);
       const rad = clamp(Math.tan(pc.spread) * d * R2.view0.ppm, 5, 140);
       x.lineWidth = 1.5;
       x.strokeStyle = "rgba(0,0,0,0.55)";
@@ -30820,7 +31118,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       for (const m of g.mates || g.squad || []) {
         const b = m.a;
         if (!b.alive) continue;
-        const [sx, sy] = R2.toScreen(b.x, b.y);
+        const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R2.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y);
         const hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), need = b.downed || heavy, bleed = hh.bleeds.length > 0, pulse = 0.55 + 0.45 * Math.sin(g.time * 6);
         const off = sx < 30 || sy < 40 || sx > innerWidth - 30 || sy > innerHeight - 30;
         if (off) {
@@ -31065,7 +31363,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
       for (const m of this.g.troops || []) {
         const b = m.a;
         if (!b.alive || b.asleep || b.captive || b.gone || b.veh) continue;
-        const [sx, sy] = R2.toScreen(b.x, b.y);
+        const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R2.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y);
         if (sx < 0 || sy < 0 || sx > innerWidth || sy > innerHeight) continue;
         x.strokeStyle = "rgba(157,187,140,.75)";
         x.lineWidth = 1.5;
@@ -34523,7 +34821,7 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
   };
 
   // js/main.js
-  var PX8 = window.PIXI;
+  var PX9 = window.PIXI;
   var $8 = (id) => document.getElementById(id);
   var n3 = (v) => {
     const l = Math.hypot(...v);
@@ -35359,12 +35657,13 @@ out[c][k]=s.l*2.4*(0.22+gu)+s.bd*0.03*gu*gu+hi*0.028*gu*gu}}return true}}registe
     }
     const veh = pa.veh, vz = veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + 0.16) : 1;
     if (veh && !pa.mount && !pa.ads) {
-      ox = ox * 0.7 + clamp(veh.vx * 0.62, -12, 12);
-      oy = oy * 0.7 + clamp(veh.vy * 0.62, -9, 9);
+      const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22);
+      ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34);
+      oy = clamp(oy * 0.7 + clamp(veh.vy * 0.62, -ly, ly), -vv.vh * 0.32, vv.vh * 0.32);
     }
     const k = Math.min(1, rt2 * (veh ? 7 + veh.speed * 0.12 : 6));
-    cam.x += (pa.x + ox - cam.x) * k;
-    cam.y += (pa.y + oy - cam.y) * k;
+    cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k;
+    cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k;
     cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) * vz - cam.zoom) * Math.min(1, rt2 * 5);
     {
       const v = R2.view0 || { vw: 30, vh: 17 };

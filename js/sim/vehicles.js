@@ -46,6 +46,7 @@ export class Vehicles {
       if (v.moving) v.rest = 0; else v.rest += dt; if (v.rest > 1.2 && !v.stamp && this.auth) this.stamp(v); else if (v.rest === 0 && v.stamp) this.unstamp(v);
     }
     this.pairs(dt); for (const v of this.list) if (!v.asleep) { this.people(v, dt); this.seat(v, dt); this.burn(v, dt); this.sound(v, dt); }
+    for (const v of this.list) for (const M of v.guns) { M.aim0 = M.aim1 ?? M.aim; M.aim1 = M.aim; } // las dos últimas punterías, para dibujar entre medias
   }
   // mandos: del jugador (control()), de una IA (pilot) o freno puesto
   input(v, dt) {
@@ -165,7 +166,7 @@ export class Vehicles {
       if (T.d > 0 && v.speed > 2.5) { this.cut(a); continue; } if (dr && dr.ang < 0.55 && T.t > 0.25) { if (dr.jam && !dr.open) this.cut(a); continue; } T.t += dt / T.dur; const q = clamp(T.t, 0, 1); let x, y, z;
       if (T.d === 0) { const s = this.seatAt(v, T.s), e = q * q * (3 - 2 * q); x = T.from[0] + (s.x - T.from[0]) * e; y = T.from[1] + (s.y - T.from[1]) * e; z = T.z0 + (s.z - T.z0) * e; }
       else { const s = this.seatAt(v, T.d > 0 ? T.s : T.seat0), pts = T.d > 0 ? [T.from, A.out, A.via, [s.x, s.y]] : [T.from, A.via, T.out], zs = T.d > 0 ? [0, 0, s.z * 0.7, s.z] : [T.z0, s.z * 0.7, 0], n = pts.length - 1, u = q * n, i = Math.min(n - 1, u | 0), f = u - i; x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f; y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f; z = zs[i] + (zs[i + 1] - zs[i]) * f; }
-      T.pos = [x, y]; T.z = z; const [X, Y] = v.toWorld(x, y), dx = X - a.x, dy = Y - a.y; a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.zs = [z, z + 1.35]; a.vx = v.vx + 0.01; a.vy = v.vy; a.speed = Math.hypot(dx, dy) / dt; if (Math.hypot(dx, dy) > 0.004 && !a.isPlayer) a.aim = Math.atan2(dy, dx);
+      T.pos0 = T.pos || [x, y]; T.pos = [x, y]; T.z = z; const [X, Y] = v.toWorld(x, y), dx = X - a.x, dy = Y - a.y; a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.zs = [z, z + 1.35]; a.vx = v.vx + 0.01; a.vy = v.vy; a.speed = Math.hypot(dx, dy) / dt; if (Math.hypot(dx, dy) > 0.004 && !a.isPlayer) a.aim = Math.atan2(dy, dx);
       if (T.t >= 1) this.finish(a); }
   }
   finish(a) {
@@ -215,7 +216,9 @@ export class Vehicles {
     if (P.hard > 0.3 && b.E < need * 1.6 && cosI < 0.42 && S.next() < P.hard * (1 - cosI)) { this.mark(b, h, P, true); const d = 2 * (b.dx * n[0] + b.dy * n[1] + b.dz * n[2]); b.dx -= d * n[0]; b.dy -= d * n[1]; b.dz -= d * n[2]; b.dx += rnd(-0.08, 0.08); b.dy += rnd(-0.08, 0.08); const l = Math.hypot(b.dx, b.dy, b.dz); b.dx /= l; b.dy /= l; b.dz /= l; b.E *= 0.45; b.v *= 0.7; b.ricos = (b.ricos || 0) + 1; return b.ricos > 2 ? 0 : 2; }
     this.mark(b, h, P, false); if (!vis && t > 0.002) v.wear[h.i] = clamp(wear + b.E / (P.res * t * calF(b.w) * 60 + 1), 0, 1); b.E -= need; b.lastPanel = p.name; if (b.E <= 25) return 0; b.thru = (b.thru || 0) + 1; return 1;
   }
-  mark(b, h, P, rico) { const g = this.g, fr = b.w.frag; if (!fr || S.next() < 0.3) { g.fx.impact(h.x, h.y, h.z, P.fx, P.chip, h.n[0], h.n[1], rico); if (!fr || S.next() < 0.12) g.audio?.impact(P.snd, h.x, h.y, h.z, rico); } if (!fr && !g.ballistics.vis) { g.noise(h.x, h.y, 9, 'impact', b.owner, b); g.events.emit('vehicleHit', h.v, h, b); const [lx, ly] = h.v.toLocal(h.x, h.y); (h.v.holes || (h.v.holes = [])).push([lx, ly]); if (h.v.holes.length > 60) h.v.holes.shift(); } else if (!fr) { const [lx, ly] = h.v.toLocal(h.x, h.y); (h.v.holes || (h.v.holes = [])).push([lx, ly]); if (h.v.holes.length > 60) h.v.holes.shift(); } }
+  // señal en la chapa: dónde, en qué panel y si fue un rebote. hn cuenta todas, aunque solo se guarden las últimas
+  pock(h, rico) { const v = h.v, [lx, ly] = v.toLocal(h.x, h.y); (v.holes || (v.holes = [])).push(rico ? [lx, ly, h.i, 1] : [lx, ly, h.i]); v.hn = (v.hn || 0) + 1; if (v.holes.length > 80) v.holes.shift(); }
+  mark(b, h, P, rico) { const g = this.g, fr = b.w.frag; if (!fr || S.next() < 0.3) { g.fx.impact(h.x, h.y, h.z, P.fx, P.chip, h.n[0], h.n[1], rico); if (!fr || S.next() < 0.12) g.audio?.impact(P.snd, h.x, h.y, h.z, rico); } if (!fr && !g.ballistics.vis) { g.noise(h.x, h.y, 9, 'impact', b.owner, b); g.events.emit('vehicleHit', h.v, h, b); this.pock(h, rico); } else if (!fr) { this.pock(h, rico); } }
   // proyectil lento (cohete, 40 mm) contra un vehículo
   segHit(x0, y0, z0, x1, y1, z1, owner, flown) { let best = null; for (const v of this.list) { if (v.asleep || dist(v.x, v.y, x0, y0) > v.rad + 8 || (owner && owner.veh === v && flown < 4)) continue; const q = this.cast(v, x0, y0, z0, x1, y1, z1, 0, null); if (q && (!best || q.t < best.t)) best = q; } return best; }
   // carga hueca: un chorro que atraviesa acero hasta agotarse y daña lo que encuentra en línea

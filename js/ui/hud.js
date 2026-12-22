@@ -136,7 +136,7 @@ export class HUD {
   drawOverlay(inp) {
     const x = this.ox, g = this.g, pc = g.player, a = pc.a, R = g.renderer; x.clearRect(0, 0, innerWidth, innerHeight);
     if (!a.alive || g.paused) return;
-    const [px, py] = R.toScreen(a.x, a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
+    const [px, py] = R.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
     const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140);
     x.lineWidth = 1.5; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.arc(mx, my, rad + 1, 0, TAU); x.stroke();
     x.strokeStyle = a.ads ? 'rgba(235,240,232,0.95)' : 'rgba(225,230,222,0.75)'; x.lineWidth = 1; x.beginPath(); x.arc(mx, my, rad, 0, TAU); x.stroke();
@@ -160,7 +160,7 @@ export class HUD {
     if (prog >= 0) { x.strokeStyle = gun.reload >= 0 ? '#c9b27b' : '#c8574b'; x.lineWidth = 2; x.beginPath(); x.arc(mx, my, rad + 14, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(prog, 0, 1)); x.stroke(); }
     // línea tenue de puntería del arma hacia el cursor (orientación real con balanceo)
     x.strokeStyle = 'rgba(230,235,225,0.07)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px + Math.cos(a.aim) * 30, py + Math.sin(a.aim) * 30); x.lineTo(px + Math.cos(a.aim) * Math.hypot(mx - px, my - py), py + Math.sin(a.aim) * Math.hypot(mx - px, my - py)); x.stroke();
-    for (const m of g.mates || g.squad || []) { const b = m.a; if (!b.alive) continue; const [sx, sy] = R.toScreen(b.x, b.y);
+    for (const m of g.mates || g.squad || []) { const b = m.a; if (!b.alive) continue; const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y);
       const hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), need = b.downed || heavy, bleed = hh.bleeds.length > 0, pulse = 0.55 + 0.45 * Math.sin(g.time * 6);
       const off = sx < 30 || sy < 40 || sx > innerWidth - 30 || sy > innerHeight - 30;
       if (off) {
@@ -223,7 +223,7 @@ export class HUD {
   }
   // objetivos en el terreno: esquinas sobre el sitio o flecha en el borde, con nombre corto y distancia
   opsMarks(x, a, R) {
-    const V = this.g.warView, o = V && V.o; for (const m of this.g.troops || []) { const b = m.a; if (!b.alive || b.asleep || b.captive || b.gone || b.veh) continue; const [sx, sy] = R.toScreen(b.x, b.y); if (sx < 0 || sy < 0 || sx > innerWidth || sy > innerHeight) continue; x.strokeStyle = 'rgba(157,187,140,.75)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx - 4, sy - 22); x.lineTo(sx, sy - 18); x.lineTo(sx + 4, sy - 22); x.stroke(); }
+    const V = this.g.warView, o = V && V.o; for (const m of this.g.troops || []) { const b = m.a; if (!b.alive || b.asleep || b.captive || b.gone || b.veh) continue; const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y); if (sx < 0 || sy < 0 || sx > innerWidth || sy > innerHeight) continue; x.strokeStyle = 'rgba(157,187,140,.75)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx - 4, sy - 22); x.lineTo(sx, sy - 18); x.lineTo(sx + 4, sy - 22); x.stroke(); }
     if (!o) return; const W = innerWidth, H = innerHeight, all = o.m.length && o.m.every((q) => q.s), N = { demo: 'Demoler', scan: 'Observar', grab: 'Documentos', free: 'Rehén', take: 'Tomar', hold: 'Defender', convoy: 'Convoy', supply: 'Suministros', hvt: 'Objetivo', join: 'Unidad aislada', bring: 'Unidad aislada' };
     const put = (X, Y, t, col, small, man) => { const [sx, sy] = R.toScreen(X, Y), d = Math.hypot(X - a.x, Y - a.y), off = sx < 60 || sy < 60 || sx > W - 60 || sy > H - 60, D = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'; x.save(); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.strokeStyle = x.fillStyle = col; x.textAlign = 'center'; x.font = `600 ${small ? 12 : 13}px "Barlow Condensed", sans-serif`;
       if (off) { const cx = W / 2, cy = H / 2, an = Math.atan2(sy - cy, sx - cx), k = Math.min((W / 2 - 300) / Math.abs(Math.cos(an) || 1e-6), (H / 2 - 105) / Math.abs(Math.sin(an) || 1e-6)), ex = cx + Math.cos(an) * k, ey = cy + Math.sin(an) * k; x.globalAlpha = small ? 0.8 : 0.95; x.save(); x.translate(ex, ey); x.rotate(an); x.beginPath(); x.moveTo(9, 0); x.lineTo(0, -6); x.moveTo(9, 0); x.lineTo(0, 6); x.lineWidth = 2; x.stroke(); x.restore(); x.fillText(`${t}, ${D}`, ex, ey + (Math.sin(an) > 0.5 ? -14 : 24)); }

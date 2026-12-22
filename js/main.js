@@ -23,7 +23,7 @@ import { Menu } from './ui/menu.js';
 import { TouchControls, touchCapable } from './ui/touch.js';
 import { Lobby } from './net/lobby.js';
 import { NetGame } from './net/net.js';
-import { clamp, store } from './core/util.js';
+import { clamp, lerp, store } from './core/util.js';
 const PX = window.PIXI, $ = (id) => document.getElementById(id);
 const n3 = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const ENV = {
@@ -343,8 +343,8 @@ function frame(now) {
     ox = cv(nx) * reach * (vv.vw / big); oy = cv(ny) * reach * (vv.vh / big) * 1.7;
   } else { ox = (inp.wx - pa.x) * 0.26; oy = (inp.wy - pa.y) * 0.26; const ol = Math.hypot(ox, oy); if (ol > 9) { ox *= 9 / ol; oy *= 9 / ol; } }
   // en un vehículo la cámara va por delante según la velocidad y se aleja un poco
-  const veh = pa.veh, vz = veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + 0.16) : 1; if (veh && !pa.mount && !pa.ads) { ox = ox * 0.7 + clamp(veh.vx * 0.62, -12, 12); oy = oy * 0.7 + clamp(veh.vy * 0.62, -9, 9); }
-  const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); cam.x += (pa.x + ox - cam.x) * k; cam.y += (pa.y + oy - cam.y) * k; cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) * vz - cam.zoom) * Math.min(1, rt * 5);
+  const veh = pa.veh, vz = veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + 0.16) : 1; if (veh && !pa.mount && !pa.ads) { const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22); ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34); oy = clamp(oy * 0.7 + clamp(veh.vy * 0.62, -ly, ly), -vv.vh * 0.32, vv.vh * 0.32); } // sin que el vehículo se salga de la pantalla, por cerca que esté la vista
+  const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k; cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k; cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) * vz - cam.zoom) * Math.min(1, rt * 5);
   { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   cam.shake *= Math.exp(-rt * 9); const kk = cam.kick || 0; cam.kx = -Math.cos(pa.aim) * kk * 0.2; cam.ky = -Math.sin(pa.aim) * kk * 0.2; cam.kick = kk * Math.exp(-rt * 18);
   // techos: se ocultan en el edificio donde está el operador
