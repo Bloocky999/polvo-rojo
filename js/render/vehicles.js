@@ -1,7 +1,7 @@
 // Dibujo de los vehículos: capas de carrocería, ruedas que giran y se orientan, puertas con bisagra, techo que se aclara
 // cuando vas dentro, torreta, daños visibles, polvo, humo, rodadas y luces. Solo lee la simulación.
 import { BeltParts, beltId, reloadPose2 } from './reload.js';
-import { artOf, wheelTex, doorTex, drawM2, drawShield, PAINT } from './vehicleArt.js';
+import { artOf, wheelTex, doorTex, drawM2, drawShield, PAINT, LUGS, poke } from './vehicleArt.js';
 import { sideTex, wheelSide, drawSpill } from './vehicleSide.js';
 import { TPPM } from './paint.js';
 import { Skin, paintMarks } from './vehicleMarks.js';
@@ -16,13 +16,14 @@ export function poseOf(g, v, alpha) {
   let dh = v.h - v.ph; if (Math.abs(dh) > Math.PI) dh -= Math.sign(dh) * Math.PI * 2; const x = lerp(v.px, v.x, alpha), y = lerp(v.py, v.y, alpha), h = v.ph + dh * alpha, c = Math.cos(h), s = Math.sin(h), lean = v.over ? 0 : v.roll + (v.lean || 0), jig = v.engine ? Math.sin(g.time * (30 + v.rpm * 0.02) + v.id) * 0.0025 * (1 + (1 - v.hp.engine) * 3) : 0, k = lean * v.def.H * 0.4 + jig;
   return { x, y, h, lean, ox: -s * k, oy: c * k, dh: h - v.h, aim: (M) => { const b = M.aim1 ?? M.aim, a = M.aim0 ?? b; return a + angDiff(b, a) * alpha; }, at: (a, b) => [x + c * a - s * b, y + s * a + c * b] };
 }
+const WF = 12; // posiciones del taqueado por paso de taco
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 export class VehicleView {
   constructor(game, v, drawDShK) {
     const R = game.renderer, D = v.def, col = PAINT[D.id] ? PAINT[D.id][v.color % PAINT[D.id].length] : D.body.col, A = cached('a' + D.id + col, () => { const a = artOf(D, col); return { base: PX.Texture.from(a.base), roof: PX.Texture.from(a.roof), rx: a.rx, cb: a.base, cr: a.roof }; }); this.g = game; this.v = v; this.col = col; this.D = D;
     this.low = new PX.Container(); this.low.zIndex = 4; this.top = new PX.Container(); this.top.zIndex = 20; R.lowActors.addChild(this.low, this.top); this.parts = [];
     this.sh = new PX.Graphics(); R.lowShadow.addChild(this.sh);
-    this.wheels = D.comps.filter((c) => c.wheel && !c.track).map((c) => { const s = sprite(cached('w' + c.r + c.w, () => PX.Texture.from(wheelTex(c.r, c.w, D.id !== 'technical')))); s.position.set(c.x, c.y); this.low.addChild(s); return { s, c, front: c.x > 0 }; });
+    const mil = D.id !== 'technical', out = poke(D)[1]; this.wheels = D.comps.filter((c) => c.wheel && !c.track).map((c) => { const T = cached('wf' + c.r + c.w + mil, () => Array.from({ length: WF }, (_, i) => PX.Texture.from(wheelTex(c.r, c.w, mil, i / WF)))), t = sprite(T[0]), b = sprite(cached('wb' + c.r + c.w + mil, () => PX.Texture.from(wheelTex(c.r, c.w, mil, -1)))), s = new PX.Container(); b.alpha = 0; s.addChild(t, b); s.position.set(c.x, c.y + (c.y > 0 ? out : -out)); this.low.addChild(s); return { s, t, b, T, c, front: c.x > 0, ph: Math.random() * 9, pitch: 6.2832 * c.r / LUGS(mil), f: 0 }; });
     this.base = sprite(A.base); this.low.addChild(this.base);
     this.doors = D.doors.map((d, i) => { if (d.drop) { const g = new PX.Graphics(); g.beginFill(0x4a4434).drawRect(-0.55, 0, 0.55, d.len).endFill(); g.lineStyle({ width: 0.03, color: 0x1c1a15, alpha: 0.6 }).drawRect(-0.55, 0, 0.55, d.len); g.position.set(d.hinge[0], d.hinge[1]); this.low.addChildAt(g, 0); return { g, d }; } const s = sprite(cached('d' + D.id + col + d.len + (d.soft ? 's' : ''), () => PX.Texture.from(doorTex(D, d, col))), 0.04 / (d.len + 0.08), 0.5); s.position.set(d.hinge[0], d.hinge[1]); this.top.addChild(s); return { s, d }; });
     this.roof = sprite(A.roof); this.roof.x = A.rx; this.top.addChild(this.roof); this.skin = { base: new Skin(this.base, A.cb), roof: new Skin(this.roof, A.cr, A.rx), doors: this.doors.map((q) => (q.s ? new Skin(q.s, q.s.texture.baseTexture.resource.source) : null)) };
@@ -33,7 +34,7 @@ export class VehicleView {
   // los daños van pintados en la propia chapa (vehicleMarks.js); aquí, además, el tono del metal quemado y las ruedas reventadas
   repaint() {
     const v = this.v; paintMarks(this.skin, v);
-    const tint = v.dead ? 0x3b3733 : v.fire > 0.4 ? 0x8a8078 : 0xffffff; this.base.tint = this.roof.tint = tint; for (const d of this.doors) if (d.s) d.s.tint = tint; this.wheels.forEach((w) => { const f = v.hp[w.c.id] <= 0; w.s.scale.set(K * (f ? 1.06 : 1), K * (f ? 1.22 : 1)); w.s.tint = v.dead ? 0x2a2724 : 0xffffff; });
+    const tint = v.dead ? 0x3b3733 : v.fire > 0.4 ? 0x8a8078 : 0xffffff; this.base.tint = this.roof.tint = tint; for (const d of this.doors) if (d.s) d.s.tint = tint; this.wheels.forEach((w) => { const f = v.hp[w.c.id] <= 0; w.s.scale.set(f ? 1.06 : 1, f ? 1.22 : 1); w.t.tint = w.b.tint = v.dead ? 0x2a2724 : 0xffffff; });
   }
   render(dt, alpha) {
     const g = this.g, v = this.v, D = this.D, R = g.renderer, V0 = R.view0; if (v.asleep) { this.show(false); return; } const Q = poseOf(g, v, alpha), { x, y, h, lean, ox, oy } = Q, m = v.rad + 4;
@@ -49,7 +50,11 @@ export class VehicleView {
       const t0 = this.tipT; this.tipT = Math.min(1, t0 + dt / 0.6); const u = this.tipT, q = 1 - (1 - u) ** 2; tip = over && u < 1 ? q : 0; if (t0 < 0.62 && u >= 0.62 && !off) for (let k = 0; k < 14; k++) { const [X, Y] = v.toWorld(rnd(-D.L / 2, D.L / 2), -v.over * D.H * rnd(0.3, 0.7)); g.fx.dustStep(X, Y, 0xc0a47c); }
       this.side.visible = over; const bn = u >= 0.62 ? Math.abs(Math.sin((u - 0.62) * 16.5)) * (1 - u) * 0.22 : 0; this.side.scale.y = -v.over * (u < 1 ? Math.max(0.05, Math.sin(q * 1.5708)) : 1) * (1 - bn); this.side.position.y = u < 1 ? v.over * D.W * 0.5 * Math.cos(q * 1.5708) : 0; this.sideS.tint = v.dead ? 0x3b3733 : v.fire > 0.4 ? 0x8a8078 : 0xffffff; this.wv *= Math.exp(-dt * 0.55); this.wa += this.wv * dt; this.spin.forEach((s, i) => { s.rotation = this.wa * (i ? 0.7 : 1) + i; s.tint = v.dead ? 0x2a2724 : 0xffffff; });
       this.spill.visible = over && u > 0.5; this.spill.position.set(x, y); this.spill.rotation = h; this.spill.alpha = this.alpha * clamp((u - 0.5) * 3, 0, 1) * 0.95; }
-    this.base.visible = !over || (tip > 0 && tip < 0.75); if (tip) { const c = Math.max(0.03, Math.cos(tip * 1.5708)); this.base.scale.y = K * c; this.base.position.y = -v.over * D.W * 0.5 * (1 - c); } this.top.visible = this.top.visible && !over; for (const w of this.wheels) { w.s.visible = !over; if (w.front) w.s.rotation = v.st; }
+    this.base.visible = !over || (tip > 0 && tip < 0.75); if (tip) { const c = Math.max(0.03, Math.cos(tip * 1.5708)); this.base.scale.y = K * c; this.base.position.y = -v.over * D.W * 0.5 * (1 - c); } this.top.visible = this.top.visible && !over; for (const w of this.wheels) { w.s.visible = !over; if (w.front) w.s.rotation = v.st;
+      // velocidad de rodadura de esta rueda: la del suelo bajo ella; bloqueada al frenar en seco (o la trasera con el freno de mano), y de más si patina
+      const c = w.c, lock = !w.front && v.ctl.hand && v.speed > 0.5 ? 1 : v.ctl.brake > 0.8 && v.skid > 0.5 ? 1 : 0, tgt = lock ? 0 : v.vf - (v.w || 0) * c.y + (v.engine && Math.abs(v.thr) > 0.1 ? Math.sign(v.thr) * (v.slip || 0) * 7 : 0); w.v = (w.v || 0) + (tgt - (w.v || 0)) * Math.min(1, dt * 14); const a = Math.abs(w.v);
+      // por encima de unos 3 m/s los tacos pasan más deprisa que los fotogramas y parecerían ir hacia atrás: se frena el paso aparente y se emborrona
+      w.ph += Math.sign(w.v) * 3.1 * Math.tanh(a / 3.1) * dt / w.pitch; const i = Math.floor((w.ph - Math.floor(w.ph)) * WF) % WF; if (i !== w.f) { w.f = i; w.t.texture = w.T[i]; } w.b.alpha = clamp((a - 2.5) / 9, 0, 0.62); }
     const inside = own && !over, hurt = !over && !inside && v.speed < 1 && dist2(me, v) < (v.rad + 2.6) ** 2 && v.seats.some((o) => o && (!o.alive || o.downed || o.pull)); const want = inside ? 0.16 : hurt ? 0.25 : 1; // con un caído dentro y tú al lado, el techo se aclara para que se le vea
     this.roof.alpha += (want - this.roof.alpha) * Math.min(1, dt * 8);
     this.doors.forEach((q, i) => { const d = v.doors[i], a = d.ang; if (q.g) { q.g.scale.x = 0.05 + a * 0.95; q.g.visible = a > 0.03; } else { q.s.rotation = q.d.dir + q.d.swing * a * q.d.max; q.s.visible = !over; } });

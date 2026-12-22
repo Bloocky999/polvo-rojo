@@ -24893,29 +24893,78 @@ void main(){
     x.stroke();
     line2(x, [[X + 0.14, Y], [X, Y]], 0.04, "#1c1b18");
   };
-  function wheelTex(r, w, mil) {
-    const { c, x } = mk(r * 2, w, 0.02);
-    box2(x, 0, 0, r * 2, w, 0.09, "#1a1917", { edge: 0.05, ao: 0.5 });
-    x.strokeStyle = "rgba(70,66,58,0.55)";
-    x.lineWidth = mil ? 0.03 : 0.018;
-    const n = mil ? 11 : 15;
-    for (let k = 0; k < n; k++) {
-      const X = -r * 0.86 + (k + 0.5) * r * 1.72 / n;
-      x.beginPath();
-      if (mil) {
-        x.moveTo(X, -w * 0.46);
-        x.lineTo(X + 0.03, -w * 0.08);
-        x.moveTo(X + 0.05, w * 0.46);
-        x.lineTo(X + 0.08, w * 0.08);
-      } else {
-        x.moveTo(X, -w * 0.4);
-        x.lineTo(X, w * 0.4);
+  var LUGS = (mil) => mil ? 20 : 26;
+  function wheelTex(r, w, mil, p = 0) {
+    const { c, x } = mk(r * 2, w, 0.02), n = LUGS(mil), st = TAU3 / n;
+    box2(x, 0, 0, r * 2, w, 0.08, "#100f0d", { edge: 0.03, ao: 0.4 });
+    x.save();
+    rr(x, 0, 0, r * 2, w, 0.08);
+    x.clip();
+    if (p < 0) {
+      for (let k = 0; k < 9; k++) {
+        const y2 = -w * 0.46 + k * w * 0.115;
+        x.fillStyle = k % 2 ? "rgba(108,101,86,.6)" : "rgba(66,61,52,.6)";
+        x.fillRect(-r, y2, r * 2, w * 0.09);
       }
+    } else for (let k = -n / 4 - 1; k <= n / 4 + 1; k++) {
+      const t0 = (k + p) * st, t1 = t0 + st * 0.56, X = (t) => Math.sin(Math.max(-1.5708, Math.min(1.5708, t))) * r, lit = 0.35 + 0.65 * Math.cos(Math.max(-1.5, Math.min(1.5, t0)));
+      if (t1 < -1.57 || t0 > 1.57) continue;
+      const L = (y0, y1, d0, d1) => {
+        x.beginPath();
+        x.moveTo(X(t0 + d0), y0);
+        x.lineTo(X(t1 + d0), y0);
+        x.lineTo(X(t1 + d1), y1);
+        x.lineTo(X(t0 + d1), y1);
+        x.closePath();
+        x.fill();
+      };
+      x.fillStyle = `rgba(${Math.round(112 * lit)},${Math.round(104 * lit)},${Math.round(88 * lit)},1)`;
+      if (mil) {
+        L(-w * 0.5, -w * 0.05, 0, st * 0.45);
+        L(w * 0.5, w * 0.05, st * 0.5, st * 0.95);
+      } else {
+        L(-w * 0.47, -w * 0.2, 0, st * 0.12);
+        L(-w * 0.14, w * 0.14, st * 0.4, st * 0.4);
+        L(w * 0.2, w * 0.47, st * 0.12, 0);
+      }
+    }
+    x.fillStyle = lg(x, -r, 0, r, 0, [[0, "rgba(0,0,0,.75)"], [0.22, "rgba(0,0,0,.18)"], [0.5, "rgba(255,240,210,.10)"], [0.78, "rgba(0,0,0,.18)"], [1, "rgba(0,0,0,.75)"]]);
+    x.fillRect(-r, -w / 2, r * 2, w);
+    x.fillStyle = "rgba(160,138,100,.13)";
+    x.fillRect(-r, -w / 2, r * 2, w);
+    x.restore();
+    return c;
+  }
+  var POKE = { technical: [0.1, 0.09], truck: [0.15, 0.12] };
+  var poke = (D2) => POKE[D2.id] || [0.17, 0.05];
+  function arches(x, D2) {
+    const [cut] = poke(D2);
+    x.save();
+    x.globalCompositeOperation = "destination-out";
+    for (const q of D2.comps) if (q.wheel && !(D2.id === "truck" && q.x < 0)) for (const e of [q.y > 0 ? 1 : -1]) {
+      const y0 = D2.W / 2 - cut, h3 = 0.6;
+      x.beginPath();
+      x.moveTo(q.x - q.r * 1.22, e * (D2.W / 2 + 0.05));
+      x.lineTo(q.x - q.r * 1.02, e * y0);
+      x.lineTo(q.x + q.r * 1.02, e * y0);
+      x.lineTo(q.x + q.r * 1.22, e * (D2.W / 2 + 0.05));
+      x.lineTo(q.x + q.r * 1.22, e * (D2.W / 2 + h3));
+      x.lineTo(q.x - q.r * 1.22, e * (D2.W / 2 + h3));
+      x.closePath();
+      x.fill();
+    }
+    x.restore();
+    x.strokeStyle = "rgba(0,0,0,.6)";
+    x.lineWidth = 0.03;
+    for (const q of D2.comps) if (q.wheel && !(D2.id === "truck" && q.x < 0)) {
+      const e = q.y > 0 ? 1 : -1, y0 = D2.W / 2 - cut;
+      x.beginPath();
+      x.moveTo(q.x - q.r * 1.1, e * (D2.W / 2 - cut * 0.55));
+      x.lineTo(q.x - q.r * 1.02, e * y0);
+      x.lineTo(q.x + q.r * 1.02, e * y0);
+      x.lineTo(q.x + q.r * 1.1, e * (D2.W / 2 - cut * 0.55));
       x.stroke();
     }
-    x.fillStyle = "rgba(160,138,100,0.20)";
-    x.fillRect(-r, -w / 2, r * 2, w);
-    return c;
   }
   var finish2 = (x, L, W, rng2, dust, a = 0.3) => {
     blotch(x, L, W, rng2, 14, dust, a, 0.7);
@@ -25301,7 +25350,11 @@ void main(){
     x.fill();
     return c;
   }
-  var artOf = (D2, col2) => D2.id === "technical" ? pickup(D2, col2) : D2.id === "truck" ? lorry(D2, col2) : humvee(D2, col2);
+  var artOf = (D2, col2) => {
+    const A = D2.id === "technical" ? pickup(D2, col2) : D2.id === "truck" ? lorry(D2, col2) : humvee(D2, col2);
+    arches(A.base.getContext("2d"), D2);
+    return A;
+  };
   var PAINT = { truck: ["#5f6446", "#6e6748", "#566052"], technical: ["#b8b2a2", "#8c8468", "#a9a08c", "#6f7a72"] };
   function drawM2(g) {
     g.clear();
@@ -25941,6 +25994,7 @@ void main(){
       return a + angDiff(b, a) * alpha;
     }, at: (a, b) => [x + c * a - s * b, y2 + s * a + c * b] };
   }
+  var WF = 12;
   var dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
   var VehicleView = class {
     constructor(game2, v, drawDShK2) {
@@ -25960,11 +26014,14 @@ void main(){
       this.parts = [];
       this.sh = new PX9.Graphics();
       R2.lowShadow.addChild(this.sh);
+      const mil = D2.id !== "technical", out = poke(D2)[1];
       this.wheels = D2.comps.filter((c) => c.wheel && !c.track).map((c) => {
-        const s = sprite(cached("w" + c.r + c.w, () => PX9.Texture.from(wheelTex(c.r, c.w, D2.id !== "technical"))));
-        s.position.set(c.x, c.y);
+        const T3 = cached("wf" + c.r + c.w + mil, () => Array.from({ length: WF }, (_, i) => PX9.Texture.from(wheelTex(c.r, c.w, mil, i / WF)))), t = sprite(T3[0]), b = sprite(cached("wb" + c.r + c.w + mil, () => PX9.Texture.from(wheelTex(c.r, c.w, mil, -1)))), s = new PX9.Container();
+        b.alpha = 0;
+        s.addChild(t, b);
+        s.position.set(c.x, c.y + (c.y > 0 ? out : -out));
         this.low.addChild(s);
-        return { s, c, front: c.x > 0 };
+        return { s, t, b, T: T3, c, front: c.x > 0, ph: Math.random() * 9, pitch: 6.2832 * c.r / LUGS(mil), f: 0 };
       });
       this.base = sprite(A.base);
       this.low.addChild(this.base);
@@ -26029,8 +26086,8 @@ void main(){
       for (const d of this.doors) if (d.s) d.s.tint = tint;
       this.wheels.forEach((w) => {
         const f = v.hp[w.c.id] <= 0;
-        w.s.scale.set(K3 * (f ? 1.06 : 1), K3 * (f ? 1.22 : 1));
-        w.s.tint = v.dead ? 2762532 : 16777215;
+        w.s.scale.set(f ? 1.06 : 1, f ? 1.22 : 1);
+        w.t.tint = w.b.tint = v.dead ? 2762532 : 16777215;
       });
     }
     render(dt, alpha) {
@@ -26130,6 +26187,16 @@ void main(){
       for (const w of this.wheels) {
         w.s.visible = !over2;
         if (w.front) w.s.rotation = v.st;
+        const c = w.c, lock = !w.front && v.ctl.hand && v.speed > 0.5 ? 1 : v.ctl.brake > 0.8 && v.skid > 0.5 ? 1 : 0, tgt = lock ? 0 : v.vf - (v.w || 0) * c.y + (v.engine && Math.abs(v.thr) > 0.1 ? Math.sign(v.thr) * (v.slip || 0) * 7 : 0);
+        w.v = (w.v || 0) + (tgt - (w.v || 0)) * Math.min(1, dt * 14);
+        const a = Math.abs(w.v);
+        w.ph += Math.sign(w.v) * 3.1 * Math.tanh(a / 3.1) * dt / w.pitch;
+        const i = Math.floor((w.ph - Math.floor(w.ph)) * WF) % WF;
+        if (i !== w.f) {
+          w.f = i;
+          w.t.texture = w.T[i];
+        }
+        w.b.alpha = clamp((a - 2.5) / 9, 0, 0.62);
       }
       const inside3 = own && !over2, hurt = !over2 && !inside3 && v.speed < 1 && dist2(me, v) < (v.rad + 2.6) ** 2 && v.seats.some((o) => o && (!o.alive || o.downed || o.pull));
       const want = inside3 ? 0.16 : hurt ? 0.25 : 1;

@@ -8,9 +8,19 @@ const poly = (x, L, c) => { x.fillStyle = c; x.beginPath(); L.forEach((p, i) => 
 const bolt = (x, X, Y, c = 'rgba(0,0,0,0.35)') => { x.fillStyle = c; x.beginPath(); x.arc(X, Y, 0.014, 0, TAU); x.fill(); };
 const seat = (x, X, Y, c, w = 0.46, d = 0.44) => { box(x, X + 0.04, Y, w, d, 0.07, c, { edge: 0.05 }); box(x, X - w / 2, Y, 0.13, d * 0.96, 0.05, tone(c.length === 7 ? c : '#5a5240', 0.78), { edge: 0.03 }); line(x, [[X - 0.12, Y - d * 0.3], [X + 0.16, Y - d * 0.3]], 0.012, 'rgba(0,0,0,0.3)'); line(x, [[X - 0.12, Y + d * 0.3], [X + 0.16, Y + d * 0.3]], 0.012, 'rgba(0,0,0,0.3)'); };
 const wheelV = (x, X, Y) => { x.strokeStyle = '#141412'; x.lineWidth = 0.035; x.beginPath(); x.ellipse(X, Y, 0.09, 0.19, 0, 0, TAU); x.stroke(); line(x, [[X + 0.14, Y], [X, Y]], 0.04, '#1c1b18'); };
-export function wheelTex(r, w, mil) { // rueda vista desde arriba
-  const { c, x } = mk(r * 2, w, 0.02); box(x, 0, 0, r * 2, w, 0.09, '#1a1917', { edge: 0.05, ao: 0.5 }); x.strokeStyle = 'rgba(70,66,58,0.55)'; x.lineWidth = mil ? 0.03 : 0.018; const n = mil ? 11 : 15; for (let k = 0; k < n; k++) { const X = -r * 0.86 + (k + 0.5) * r * 1.72 / n; x.beginPath(); if (mil) { x.moveTo(X, -w * 0.46); x.lineTo(X + 0.03, -w * 0.08); x.moveTo(X + 0.05, w * 0.46); x.lineTo(X + 0.08, w * 0.08); } else { x.moveTo(X, -w * 0.4); x.lineTo(X, w * 0.4); } x.stroke(); } x.fillStyle = 'rgba(160,138,100,0.20)'; x.fillRect(-r, -w / 2, r * 2, w); return c;
+// rueda vista desde arriba, girada una fracción p del paso de taco: los tacos se proyectan sobre el cilindro (se juntan hacia los
+// bordes), que es lo que hace que parezca rodar. p < 0: borrosa por la velocidad
+export const LUGS = (mil) => (mil ? 20 : 26);
+export function wheelTex(r, w, mil, p = 0) {
+  const { c, x } = mk(r * 2, w, 0.02), n = LUGS(mil), st = TAU / n; box(x, 0, 0, r * 2, w, 0.08, '#100f0d', { edge: 0.03, ao: 0.4 }); x.save(); rr(x, 0, 0, r * 2, w, 0.08); x.clip();
+  if (p < 0) { for (let k = 0; k < 9; k++) { const y = -w * 0.46 + k * w * 0.115; x.fillStyle = k % 2 ? 'rgba(108,101,86,.6)' : 'rgba(66,61,52,.6)'; x.fillRect(-r, y, r * 2, w * 0.09); } }
+  else for (let k = -n / 4 - 1; k <= n / 4 + 1; k++) { const t0 = (k + p) * st, t1 = t0 + st * 0.56, X = (t) => Math.sin(Math.max(-1.5708, Math.min(1.5708, t))) * r, lit = 0.35 + 0.65 * Math.cos(Math.max(-1.5, Math.min(1.5, t0))); if (t1 < -1.57 || t0 > 1.57) continue; const L = (y0, y1, d0, d1) => { x.beginPath(); x.moveTo(X(t0 + d0), y0); x.lineTo(X(t1 + d0), y0); x.lineTo(X(t1 + d1), y1); x.lineTo(X(t0 + d1), y1); x.closePath(); x.fill(); };
+    x.fillStyle = `rgba(${Math.round(112 * lit)},${Math.round(104 * lit)},${Math.round(88 * lit)},1)`; if (mil) { L(-w * 0.5, -w * 0.05, 0, st * 0.45); L(w * 0.5, w * 0.05, st * 0.5, st * 0.95); } else { L(-w * 0.47, -w * 0.2, 0, st * 0.12); L(-w * 0.14, w * 0.14, st * 0.4, st * 0.4); L(w * 0.2, w * 0.47, st * 0.12, 0); } }
+  x.fillStyle = lg(x, -r, 0, r, 0, [[0, 'rgba(0,0,0,.75)'], [0.22, 'rgba(0,0,0,.18)'], [0.5, 'rgba(255,240,210,.10)'], [0.78, 'rgba(0,0,0,.18)'], [1, 'rgba(0,0,0,.75)']]); x.fillRect(-r, -w / 2, r * 2, w); x.fillStyle = 'rgba(160,138,100,.13)'; x.fillRect(-r, -w / 2, r * 2, w); x.restore(); return c;
 }
+// pasos de rueda abiertos por el costado: recorta la aleta para que asome el neumático
+export const POKE = { technical: [0.1, 0.09], truck: [0.15, 0.12] }, poke = (D) => POKE[D.id] || [0.17, 0.05];
+function arches(x, D) { const [cut] = poke(D); x.save(); x.globalCompositeOperation = 'destination-out'; for (const q of D.comps) if (q.wheel && !(D.id === 'truck' && q.x < 0)) for (const e of [q.y > 0 ? 1 : -1]) { const y0 = D.W / 2 - cut, h = 0.6; x.beginPath(); x.moveTo(q.x - q.r * 1.22, e * (D.W / 2 + 0.05)); x.lineTo(q.x - q.r * 1.02, e * y0); x.lineTo(q.x + q.r * 1.02, e * y0); x.lineTo(q.x + q.r * 1.22, e * (D.W / 2 + 0.05)); x.lineTo(q.x + q.r * 1.22, e * (D.W / 2 + h)); x.lineTo(q.x - q.r * 1.22, e * (D.W / 2 + h)); x.closePath(); x.fill(); } x.restore(); x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 0.03; for (const q of D.comps) if (q.wheel && !(D.id === 'truck' && q.x < 0)) { const e = q.y > 0 ? 1 : -1, y0 = D.W / 2 - cut; x.beginPath(); x.moveTo(q.x - q.r * 1.1, e * (D.W / 2 - cut * 0.55)); x.lineTo(q.x - q.r * 1.02, e * y0); x.lineTo(q.x + q.r * 1.02, e * y0); x.lineTo(q.x + q.r * 1.1, e * (D.W / 2 - cut * 0.55)); x.stroke(); } }
 const finish = (x, L, W, rng, dust, a = 0.3) => { blotch(x, L, W, rng, 14, dust, a, 0.7); grit(x, L, W, rng, 700, 0.22, '90,74,50', 0.018); };
 // ================================================================ technical
 function pickup(D, col) {
@@ -74,7 +84,7 @@ function lorry(D, col) {
   return { base: B.c, roof: T.c, rx: 1.5 };
 }
 export function doorTex(D, d, col) { const A = D.body.armor, w = d.len, t = d.soft ? 0.05 : A ? 0.15 : 0.09, { c, x } = mk(w, t, 0.04); box(x, 0, 0, w, t, 0.02, d.soft ? '#8b7a55' : col, { edge: 0.02 }); if (!d.soft) { x.fillStyle = 'rgba(20,30,34,0.85)'; rr(x, 0.04, 0, w * 0.62, t * 0.4, 0.01); x.fill(); } if (A) for (let k = -w / 2 + 0.08; k < w / 2; k += 0.14) bolt(x, k, t * 0.32); x.fillStyle = '#1d1c18'; rr(x, w / 2 - 0.12, -t * 0.36, 0.1, 0.03, 0.01); x.fill(); return c; }
-export const artOf = (D, col) => (D.id === 'technical' ? pickup(D, col) : D.id === 'truck' ? lorry(D, col) : humvee(D, col));
+export const artOf = (D, col) => { const A = D.id === 'technical' ? pickup(D, col) : D.id === 'truck' ? lorry(D, col) : humvee(D, col); arches(A.base.getContext('2d'), D); return A; };
 export const PAINT = { truck: ['#5f6446', '#6e6748', '#566052'], technical: ['#b8b2a2', '#8c8468', '#a9a08c', '#6f7a72'] };
 // ---------------- armas (unidades: centímetros, cañón hacia +x)
 export function drawM2(g) {
