@@ -26,7 +26,7 @@ export class Menu {
     document.querySelectorAll('#scrStart [data-go]').forEach((b) => (b.onclick = () => this.go(b.dataset.go)));
     this.ctx = seg([['solo', 'Suelta'], ['camp', 'Campaña']], 'solo', (v) => { if (v === 'camp' && !this.hasCamp()) { this.ctx.set('solo'); this.go('camp'); return; } this.setCamp(v === 'camp'); this.view(this.cur); }); $('ctxSeg').replaceWith(this.ctx);
     add($('netBtn'), icon('mp'), 'En red'); $('netBtn').onclick = () => { if (!this.roomOpen) this.setNet(this.mode !== 'coop'); };
-    this.kitSeg = seg([['kit', 'Mi equipo'], ['ars', 'Arsenal']], 'kit', (v) => { this.sub = v; this.view('kit'); }); add($('kitTop'), this.kitSeg);
+    this.kitSeg = seg([['kit', 'Mi equipo'], ['ars', 'Arsenal']], 'kit', (v) => { this.sub = v; this.view('kit'); }); add($('kitTop'), (this.back = h('button.btn.sm', { type: 'button', hidden: true, onclick: () => this.view(this.from) })), this.kitSeg);
     addEventListener('keydown', (e) => { if ($('scrStart').hidden || this.locked || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape' && this.cur !== 'home') { e.preventDefault(); this.view('home'); return; } if (e.target.closest?.('#mNav') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const L = [...N.children].filter((b) => !b.disabled), k = L.indexOf(document.activeElement); L[(k + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length].focus(); } });
     addEventListener('resize', () => { clearTimeout(this._rz); this._rz = setTimeout(() => { if (this.cur === 'home') this.backdrop(); if (this.cur === 'kit') this.equip.render(); }, 150); }); window.__menuGo = (v, m) => this.view(v, m);
   }
@@ -37,7 +37,7 @@ export class Menu {
   // «dep» y «mp» son la misma pantalla que «ops»; «ars», la otra mitad de «kit»
   view(v, mode) {
     if (v === 'play') v = this.cur !== 'home' && this.locked ? this.cur : 'ops'; if (v === 'mp') { v = 'ops'; mode = 'coop'; } if (v === 'dep') v = 'ops'; if (v === 'ars') { v = 'kit'; this.sub = 'ars'; }
-    if (this.locked && !['ops', 'camp', 'kit'].includes(v)) return; if (mode) this.setNet(mode === 'coop'); this.cur = v; $('scrStart').dataset.v = v;
+    if (this.locked && !['ops', 'camp', 'kit'].includes(v)) return; if (mode) this.setNet(mode === 'coop'); if (v === 'kit' && this.cur !== 'kit') { this.from = ['ops', 'camp'].includes(this.cur) ? this.cur : ''; this.back.hidden = !this.from; this.back.textContent = this.from === 'camp' ? 'Volver a la campaña' : 'Volver a la operación'; if (this.from) this.sub = 'kit'; } this.cur = v; $('scrStart').dataset.v = v;
     document.querySelectorAll('#stageM>.view').forEach((e) => (e.hidden = e.dataset.v !== v)); document.querySelectorAll('#mNav button').forEach((b) => b.classList.toggle('on', b.dataset.go === v));
     const slot = document.querySelector(`#stageM [data-slot="${v}"]`); if (slot && this.map) { add(slot, this.map.el); this.map.pad = () => this.pads(v); this.onSlot && this.onSlot(v); this.map.paint(); }
     if (v === 'kit') { const a = this.sub === 'ars'; this.kitSeg.set(this.sub); $('kitM').hidden = a; $('kitA').hidden = !a; if (a) this.equip.paintArs(); else this.equip.render(); } if (v === 'log') paintRecord(); if (v === 'home') this.home(); this.summary();
@@ -58,7 +58,7 @@ export class Menu {
   summary() {
     const R = ROLES[this.o.role], cl = this.lobbyState === 'client', camp = this.camp && !cl, o = this.plan && this.plan(), O = this.o; $('mCtx').textContent = (camp ? (this.campName && this.campName()) || 'Campaña' : o || (O.map === 'bravo' ? 'Sector Bravo' : sectorName(O.seed)));
     $('mSum').textContent = camp && this.campText ? this.campText() : cl ? 'El anfitrión elige el plan.' : `${R.name}, con ${y(O.squad.map((k, i) => TEAM[i]))}`;
-    $('vWorld').textContent = O.map === 'bravo' ? `Bravo, ${DN[O.diff]}` : `${O.map === 'terr' ? 'Territorio' : 'Barrio'} ${O.seed}, ${DN[O.diff]}`; $('vTeam').textContent = y(O.squad.map((k) => ROLES[k].name.toLowerCase())).replace(/^./, (c) => c.toUpperCase()); $('vRole').textContent = this.myRole ? this.myRole() : R.name; if (this.cur === 'ops') this.reqs();
+    $('vWorld').textContent = O.map === 'bravo' ? `Bravo, ${DN[O.diff]}` : `${O.map === 'terr' ? 'Territorio' : 'Barrio'} ${O.seed}, ${DN[O.diff]}`; $('vTeam').textContent = y(O.squad.map((k) => ROLES[k].name.toLowerCase())).replace(/^./, (c) => c.toUpperCase()); $('vRole').textContent = this.myRole ? this.myRole() : R.name; if (this.cur === 'ops') { this.reqs(); this.equip && this.equip.brief($('vGun'), $('vKit')); }
   }
   // solo se avisa de lo que falta o conviene mirar; si todo está bien, no se dice nada
   reqs() { const L = (this.checks ? this.checks() : []).filter((q) => q[2]), U = $('depReq'); U.innerHTML = ''; for (const [t, v, c] of L) add(U, h('li.' + c, `${t}: ${v[0].toLowerCase()}${v.slice(1)}`)); }

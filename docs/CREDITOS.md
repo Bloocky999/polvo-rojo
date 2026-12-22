@@ -1,0 +1,27 @@
+# Créditos de las siluetas
+
+Las armas y los cargadores de `js/ui/gunArt.js` son calcos vectoriales de fotografías de Wikimedia Commons: silueta exacta, tonos reducidos a
+planos y líneas de despiece. Se han quitado correas y fondos, se han plegado los bípodes y se ha enderezado el cañón.
+
+| Dibujo | Fotografía | Autor | Licencia |
+|---|---|---|---|
+| M4A1 | M4A1-flattop.png | PEO Soldier, MathKnight | Dominio público |
+| M4A1 + M203 | M4 Carbine with M203 Grenade Launcher (7414626424).jpg | US Air Force | Dominio público |
+| AKM | AKM automatkarbin - 7,62x39mm.jpg | Armémuseum | Dominio público |
+| AK-74 y su cargador | Ak74l noBG.png | Serguéi Sandálov (sAg-) | CC BY-SA 4.0 |
+| RPK y su cargador | 7.62mm light machine gun RPK.png | Alizald khomeini | CC BY-SA 3.0 |
+| PKM | PKM DD-ST-85-01257 (2).png | Departamento de Defensa de EE. UU. | Dominio público |
+| M249 | M249 FN MINIMI DA-SC-85-11586 c1.jpg | Departamento de Defensa de EE. UU. | Dominio público |
+| Mk 14 EBR | MK14, Mod 0 Enhanced Battle Rifle (7414624728) cropped.jpg | US Air Force | Dominio público |
+| SVD y su cargador | Dragunovedit2.png | Cas4j, anetode | CC BY-SA 3.0 |
+| M1014 | L128A1 Combat Shotgun (Benelli M4) R004D172.jpg | Steve Dock | Open Government Licence 3.0 |
+| RPG-7 y PG-7V | RPG-7V detached noBG (cropped).jpg | Michal Maňas | CC BY-SA 2.5 |
+| AT4 | M136 AT4 Light Anti-tank Weapon (7414625190).jpg | US Air Force | Dominio público |
+| Glock 19 | Glock19 LeftSide.PNG | Usuario de Wikimedia Commons | CC BY-SA 2.5 |
+| Cargador Glock | Glock 17 9mmPara 001.jpg | Spectrums | Dominio público |
+| M2HB | PEO Browning M2 HB Machine Gun.jpg | PEO Soldier | Dominio público |
+| DShK | 12,7-мм станковый пулемёт ДШК образца 1938 года (3-1).jpg | George Shuklin | CC BY-SA 1.0 |
+| Cargadores STANAG y M14 | M1-M14-M16-magazines.JPG | M62 | CC BY-SA 3.0 |
+| Cargador AKM | Surplus Kalashnikov Magazines bright noBG.jpg | Votesmall | CC BY-SA 4.0 |
+
+Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licencia. Las cajas de cinta y la granada de 40 mm son dibujo propio.

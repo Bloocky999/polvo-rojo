@@ -8,9 +8,9 @@ const $ = (id) => document.getElementById(id);
 export const CELL = 46;
 
 // ---------------------------------------------------------------- iconos (dibujados en ui/icons.js)
-import { drawItem, drawGunIcon } from './icons.js';
+import { drawItem, drawGunIcon, MMC } from './icons.js';
 export { drawGunIcon };
-export function drawIcon(x, it, W, H) { drawItem(x, it, W, H); }
+export function drawIcon(x, it, W, H, px) { drawItem(x, it, W, H, px); }
 
 // ---------------------------------------------------------------- interfaz
 export class InventoryUI {
@@ -37,7 +37,7 @@ export class InventoryUI {
     const slotBox = (key, label, w, h) => { const b = document.createElement('div'); b.className = 'slot'; b.dataset.slot = key; b.style.width = w * CELL + 'px'; b.style.height = h * CELL + 'px'; b.setAttribute('aria-label', label); if (!inv.slots[key]) b.innerHTML = `<span class="slotL">${label}</span>`;
       const it = inv.slots[key]; if (it) b.appendChild(this.itemEl(it, w * CELL, h * CELL, true)); eq.appendChild(b); };
     const row = (...els) => { const r = document.createElement('div'); r.className = 'slotRow'; eq.appendChild(r); return r; };
-    slotBox('primary', 'Arma principal', 5, 2); slotBox('sidearm', 'Pistola', 3, 1); if (inv.slots.launcher || inv.all().some((i) => i.def.slot === 'launcher')) slotBox('launcher', 'A la espalda (tecla 3)', 5, 1);
+    slotBox('primary', 'Arma principal', 7.2, 2.4); slotBox('sidearm', 'Pistola', 2.4, 1); if (inv.slots.launcher || inv.all().some((i) => i.def.slot === 'launcher')) slotBox('launcher', 'A la espalda (tecla 3)', 7.4, 1.3);
     const r = document.createElement('div'); r.className = 'slotRow'; eq.appendChild(r);
     for (const [key, label, w, h] of [['helmet', 'Casco', 2, 2], ['armor', 'Portaplacas', 2, 2], ['pack', 'Mochila', 2, 2]]) { slotBox(key, label, w, h); r.appendChild(eq.lastChild); }
     const H = a.health; if (H.plate < 100 || !H.helmet) { const st = document.createElement('div'); st.className = 'eqStat'; st.innerHTML = `${H.plate < 100 ? `<span class="${H.plate < 40 ? 'bad' : 'warn'}">Placas al ${Math.max(0, Math.round(H.plate))} %</span>` : ''}${H.helmet ? '' : '<span class="bad">Sin casco</span>'}`; eq.appendChild(st); }
@@ -62,7 +62,7 @@ export class InventoryUI {
   itemEl(it, W, H, inSlot) {
     const e = document.createElement('div'); e.className = 'item k_' + it.def.kind + (inSlot ? ' inslot' : ''); e.style.width = W + 'px'; e.style.height = H + 'px'; e._it = it;
     const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px'; const x = c.getContext('2d'); x.scale(2, 2);
-    if (inSlot) { const r = it.rot; it.rot = false; drawIcon(x, it, W, H); it.rot = r; } else drawIcon(x, it, W, H);
+    if (inSlot) { const r = it.rot; it.rot = false; drawIcon(x, it, W, H, CELL / MMC); it.rot = r; } else drawIcon(x, it, W, H);
     e.appendChild(c); if (!inSlot) { const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.def.short || it.def.name; e.appendChild(nm); }
     let badge = ''; if (it.def.kind === 'mag') badge = it.def.cap > 1 ? `${it.ammo && it.ammo !== AMMO_DEF[CAL[it.def.magType]] ? AMMO[it.ammo].short + ' ' : ''}${it.count}/${it.def.cap}` : ''; else if (it.def.kind === 'ammo') badge = `${it.count}`; else if (it.def.kind === 'med' && it.def.uses > 1) badge = `${it.uses}/${it.def.uses}`; else if (it.def.kind === 'weapon') badge = `${it.gun.mag + it.gun.chamber}`;
     if (badge) { const b = document.createElement('span'); b.className = 'bd'; b.textContent = badge; e.appendChild(b); }

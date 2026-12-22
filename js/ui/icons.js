@@ -1,4 +1,5 @@
 import { drawGunVector } from './guns.js';
+import { AMMO_DEF, CAL } from '../sim/weapons.js';
 // Iconos de inventario dibujados por código: armas de perfil con sus proporciones reales (milímetros),
 // cargadores, material médico y equipo. Cada pieza se rellena con su material (polímero, acero pavonado,
 // aluminio anodizado, madera, tela) con luz desde arriba, grano, bordes y brillos, y se encaja en la celda.
@@ -79,61 +80,12 @@ function round(x, cx, y, w, h, ammo) {
   if (ammo === 'n7n22' || ammo === 'b32' || ammo === 'bp') part(x, { r: [cx - w / 2, y + h * 0.33, w, h * 0.05, 0], c: '#b02a2a', edge: 0, grain: 0, bevel: 0 });
 }
 
-const STANAG = (x, X, Y, k = 1) => { // cargador STANAG de 30 colocado en el pozo
-  part(x, { p: [[X, Y], [X + 56, Y], [X + 60, Y + 90 * k], [X + 66, Y + 172 * k], [X + 10, Y + 180 * k], [X + 4, Y + 92 * k]], c: '#34373a', metal: 0.1, hl: 0.12 });
-  line(x, [[X + 6, Y + 30], [X + 9, Y + 168 * k]], 'rgba(255,255,255,0.07)', 3); part(x, { r: [X + 7, Y + 170 * k, 62, 14, 3], c: '#26282a' });
-};
 // ---------------------------------------------------------------- armas: dibujo vectorial (ui/guns.js)
 const TUBEBAND = { at4heat: ['#d9a93a', 'HEAT'], at4hedp: ['#c4502e', 'HEDP'], at4cs: ['#6fa3c8', 'CS AST'] }; let TUBE = 'at4heat';
-export function drawGunIcon(x, id, W, H, pad = 0.05) { drawGunVector(x, id, W, H, pad, id === 'at4' ? ['#a9ad8c', '#7f8468', '#5e6250', TUBEBAND[TUBE][0]] : undefined); }
+export function drawGunIcon(x, id, W, H, pad = 0.03, px) { drawGunVector(x, id, W, H, pad, { px, band: id === 'at4' && TUBEBAND[TUBE][0] }); }
+// milímetros por casilla. El equipo puesto y los cargadores comparten escala; las armas largas guardadas en una rejilla, la suya
+export const MMC = 140, MMG = 252; const VMAG = new Set(['mag_stanag', 'mag_m14', 'mag_glock', 'mag_akm', 'mag_ak74', 'mag_rpk45', 'mag_svd', 'box_m249', 'box_pkm', 'gl40', 'pg7v']);
 
-// ---------------------------------------------------------------- cargadores y munición
-function cartridgeTop(x, cx, y, w, c = BRASS, tip = COPPER) { part(x, { r: [cx - w / 2, y, w, w * 1.4, w * 0.3], c, metal: 0.45, edge: 'rgba(60,40,10,0.7)' }); part(x, { p: [[cx - w * 0.38, y + 1], [cx, y - w * 0.9], [cx + w * 0.38, y + 1]], c: tip, metal: 0.4, edge: 'rgba(60,20,10,0.6)' }); }
-const MAGOLD = {
-  mag_stanag: [[-4, -14, 76, 196], (x) => { cartridgeTop(x, 30, -2, 14); STANAG(x, 2, 6, 1); part(x, { r: [14, 120, 36, 6, 2], c: '#202224', grain: 0 }); }],
-  mag_m14: [[-4, -14, 80, 190], (x) => { cartridgeTop(x, 36, -2, 16); part(x, { p: [[4, 6], [70, 6], [72, 176], [6, 180]], c: '#27292b', metal: 0.12 }); for (let k = 0; k < 4; k++) line(x, [[12, 40 + k * 32], [64, 40 + k * 32]], 'rgba(255,255,255,0.07)', 4); part(x, { r: [2, 170, 74, 14, 3], c: '#1b1c1e' }); }],
-  mag_glock: [[-4, -12, 54, 136], (x) => { cartridgeTop(x, 25, -2, 11, BRASS, '#b0a080'); part(x, { p: [[6, 4], [44, 4], [46, 120], [4, 120]], c: '#1f2022', hl: 0.12 }); for (let k = 0; k < 4; k++) { part(x, { e: [18, 28 + k * 22, 3.5, 3.5], c: '#0a0a0a', grain: 0 }); } part(x, { r: [0, 116, 50, 14, 4], c: '#18191a' }); }],
-  mag_akm: [[-6, -16, 120, 220], (x) => { cartridgeTop(x, 24, -4, 14, '#8a7a50', COPPER); part(x, { p: [[4, 6], [54, 6], [64, 60], [90, 150], [104, 196], [62, 210], [46, 160], [20, 70]], c: '#2c2c2b', metal: 0.16 }); for (let k = 0; k < 7; k++) { const t = k / 7; line(x, [[12 + t * 40, 20 + t * 170], [52 + t * 44, 18 + t * 166]], 'rgba(255,255,255,0.08)', 3); } }],
-  mag_ak74: [[-6, -16, 120, 220], (x) => { cartridgeTop(x, 24, -4, 12, '#8a7a50', '#9a7a50'); part(x, { p: [[4, 6], [54, 6], [64, 60], [90, 150], [104, 196], [62, 210], [46, 160], [20, 70]], c: '#6a3426', hl: 0.22 }); part(x, { p: [[8, 10], [50, 10], [52, 30], [10, 30]], c: '#5a2a1e', grain: 0 }); }],
-  mag_svd: [[-4, -14, 74, 120], (x) => { cartridgeTop(x, 34, -2, 14, '#8a7a50', COPPER); part(x, { p: [[4, 6], [66, 6], [68, 104], [6, 108]], c: '#262625', metal: 0.12 }); for (let k = 0; k < 4; k++) line(x, [[12, 24 + k * 20], [60, 24 + k * 20]], 'rgba(255,255,255,0.08)', 3); }],
-  box_m249: [[-6, -34, 166, 130], (x) => {
-    for (let k = 0; k < 7; k++) { part(x, { r: [24 + k * 16, -20, 10, 30, 3], c: BRASS, metal: 0.4, edge: 'rgba(60,40,10,0.6)' }); dot(x, 29 + k * 16, -22, 4.5, COPPER); part(x, { r: [22 + k * 16, 2, 14, 6, 1], c: '#2a2a2a', grain: 0 }); }
-    part(x, { p: [[4, 8], [150, 8], [158, 18], [158, 116], [148, 124], [10, 124], [0, 114], [0, 18]], c: OD, hl: 0.22, sh: 0.5 });
-    part(x, { r: [18, 30, 122, 64, 8], c: '#454a30' }); line(x, [[20, 46], [138, 46]], 'rgba(0,0,0,0.25)', 3); line(x, [[20, 78], [138, 78]], 'rgba(0,0,0,0.25)', 3);
-    part(x, { r: [64, 104, 30, 14, 3], c: '#2e3220' }); }],
-  box_pkm: [[-6, -24, 156, 134], (x) => { part(x, { p: [[0, 6], [150, 6], [150, 130], [0, 130]], c: '#4c5236', hl: 0.2, sh: 0.5, metal: 0.08 }); part(x, { r: [8, 20, 134, 8, 2], c: '#3c4128' }); part(x, { r: [8, 108, 134, 8, 2], c: '#3c4128' });
-    part(x, { p: [[50, 6], [56, -18], [94, -18], [100, 6]], c: 'transparent', edge: '#2e3220', lw: 6, grain: 0, hl: 0, sh: 0 }); x.fillStyle = 'rgba(230,220,180,0.55)'; x.font = '16px monospace'; x.fillText('7,62', 52, 72); }],
-  gl40: [[-4, -6, 64, 140], (x) => { // M433: ojiva verde oliva con banda amarilla, vaina de aluminio
-    part(x, { p: [[6, 58], [6, 30], ['q', 6, 0, 30, 0], ['q', 54, 0, 54, 30], [54, 58]], c: OD, hl: 0.25 }); part(x, { r: [6, 40, 48, 8, 0], c: '#c9b13a', grain: 0, edge: 0 });
-    part(x, { r: [10, 2, 40, 8, 4], c: '#3e4230' }); part(x, { r: [4, 58, 52, 66, 3], c: '#9a9c98', metal: 0.4 }); part(x, { r: [0, 118, 60, 12, 2], c: '#8a8c88', metal: 0.3 }); x.fillStyle = 'rgba(0,0,0,0.45)'; x.font = '10px monospace'; x.fillText('40MM', 10, 92); }],
-};
-// cargador USGI de aluminio: tramo recto arriba, curva abajo, nervios laterales y base saliente
-function usgi(x, am) {
-  round(x, 30, -14, 13, 30, am);
-  part(x, { p: [[4, 10], [58, 10], [60, 96], [68, 176], [12, 184], [6, 98]], c: '#4a4d4e', metal: 0.18, hl: 0.2 });
-  part(x, { p: [[12, 22], [22, 22], [24, 168], [16, 170]], c: '#3c3f40', edge: 0, grain: 0 }); part(x, { p: [[40, 22], [50, 22], [56, 162], [46, 164]], c: '#3c3f40', edge: 0, grain: 0 });
-  part(x, { p: [[8, 176], [70, 168], [74, 182], [10, 192]], c: '#2c2e2f', metal: 0.15 });
-  part(x, { r: [2, 6, 58, 10, 2], c: '#3e4142', metal: 0.3 });
-}
-const MAG = {
-  mag_stanag: [[-6, -20, 80, 198], (x, d, it) => usgi(x, it.ammo)],
-  mag_m14: [[-6, -20, 84, 196], (x, d, it) => { round(x, 38, -14, 15, 32, it.ammo); part(x, { p: [[6, 10], [72, 10], [74, 172], [8, 176]], c: '#2a2c2e', metal: 0.16 }); for (let k = 0; k < 3; k++) part(x, { r: [14, 36 + k * 44, 52, 14, 4], c: '#232527', edge: 0, grain: 0 }); part(x, { r: [12, 18, 12, 6, 1], c: '#151617', grain: 0 }); part(x, { r: [2, 166, 80, 16, 3], c: '#1d1e20', metal: 0.2 }); }],
-  mag_glock: [[-6, -16, 56, 138], (x, d, it) => { round(x, 26, -12, 11, 22, it.ammo); part(x, { p: [[6, 6], [44, 6], [46, 118], [4, 118]], c: '#1f2022', hl: 0.14 }); for (let k = 0; k < 5; k++) { part(x, { e: [14, 26 + k * 18, 3, 3], c: '#0a0a0a', grain: 0, bevel: 0 }); x.fillStyle = 'rgba(255,255,255,0.35)'; x.font = '7px monospace'; x.fillText(String(15 - k * 3), 20, 29 + k * 18); } part(x, { r: [0, 112, 50, 16, 4], c: '#17181a' }); }],
-  mag_akm: [[-8, -22, 118, 226], (x, d, it) => { round(x, 22, -16, 14, 30, it.ammo); part(x, { p: [[4, 8], [52, 8], [62, 58], [88, 140], [104, 196], [60, 212], [44, 156], [20, 70]], c: '#2b2b2a', metal: 0.18 });
-    for (let k = 0; k < 7; k++) { const t = k / 7; line(x, [[14 + t * 34, 22 + t * 172], [48 + t * 40, 20 + t * 168]], 'rgba(255,255,255,0.08)', 3); }
-    part(x, { p: [[8, 10], [48, 10], [50, 22], [10, 22]], c: '#333332', metal: 0.3 }); part(x, { r: [44, 2, 12, 10, 2], c: '#222' }); }],
-  mag_ak74: [[-8, -22, 112, 226], (x, d, it) => { round(x, 22, -16, 12, 28, it.ammo); part(x, { p: [[4, 8], [50, 8], [58, 60], [82, 144], [96, 196], [56, 210], [42, 156], [18, 70]], c: '#7a3a28', hl: 0.26 });
-    part(x, { p: [[44, 12], [52, 12], [76, 146], [90, 196], [82, 198], [68, 148]], c: '#6a3020', edge: 0, grain: 0 }); part(x, { p: [[6, 8], [48, 8], [50, 26], [8, 26]], c: '#3a3a38', metal: 0.3 }); }],
-  mag_rpk45: [[-8, -22, 150, 322], (x, d, it) => { round(x, 22, -16, 14, 30, it.ammo); part(x, { p: [[4, 8], [52, 8], [64, 64], [100, 170], [132, 268], [146, 300], [100, 316], [84, 270], [54, 176], [20, 74]], c: '#2b2b2a', metal: 0.18 });
-    for (let k = 0; k < 10; k++) { const t = k / 10; line(x, [[14 + t * 72, 22 + t * 268], [50 + t * 82, 20 + t * 262]], 'rgba(255,255,255,0.08)', 3); } part(x, { p: [[8, 10], [48, 10], [50, 22], [10, 22]], c: '#333332', metal: 0.3 }); }],
-  mag_svd: [[-6, -20, 80, 124], (x, d, it) => { round(x, 36, -14, 15, 30, it.ammo); part(x, { p: [[4, 8], [70, 8], [72, 104], [6, 108]], c: '#262625', metal: 0.16 }); for (let k = 0; k < 4; k++) part(x, { r: [12, 22 + k * 20, 52, 9, 3], c: '#1f1f1e', edge: 0, grain: 0 }); }],
-  box_m249: MAGOLD.box_m249, box_pkm: MAGOLD.box_pkm, gl40: MAGOLD.gl40,
-  pg7v: [[-10, -10, 130, 740], (x) => { // cohete PG-7V de pie: ojiva arriba, motor y aletas plegadas abajo
-    part(x, { p: [[60, 0], [72, 6], [110, 110], [112, 250], [72, 290], [48, 290], [8, 250], [10, 110], [48, 6]], c: '#4f5a3a', hl: 0.3, sh: 0.45 }); part(x, { r: [8, 170, 104, 18, 0], c: '#3e4630', edge: 0 });
-    part(x, { r: [38, 288, 44, 300, 4], c: '#5a5e48', metal: 0.2 }); for (let k = 0; k < 5; k++) line(x, [[40, 320 + k * 50], [80, 320 + k * 50]], 'rgba(0,0,0,0.25)', 2);
-    part(x, { p: [[26, 590], [94, 590], [104, 720], [16, 720]], c: '#3a3e2c', metal: 0.1 }); for (let k = 0; k < 4; k++) line(x, [[30 + k * 20, 600], [28 + k * 22, 716]], 'rgba(0,0,0,0.35)', 3);
-    part(x, { r: [52, -6, 16, 14, 3], c: '#8a8a80', metal: 0.4 }); }],
-};
 // caja de cartuchos sueltos: cartón con banda del color de la punta y tres cartuchos delante
 function ammoBox(x, d) {
   const am = d.ammo, steel = !!CASE[am], sg = d.cal === '12g';
@@ -188,13 +140,15 @@ const ITEMF = {
     if (d.id === 'pack_mg' || d.id === 'pack_ammo') { part(x, { r: [60, 22, 52, 30, 4], c: '#4a4434' }); x.fillStyle = 'rgba(230,220,180,0.6)'; x.font = '11px monospace'; x.fillText('5,56', 70, 42); } }],
 };
 // dibuja el icono de un objeto en W×H (rotado si va girado en la rejilla)
-export function drawItem(x, it, W, H) {
+export function drawItem(x, it, W, H, px) {
   const d = it.def; x.clearRect(0, 0, W, H); x.save();
   if (it.rot) { x.translate(W, 0); x.rotate(Math.PI / 2); [W, H] = [H, W]; }
-  if (d.gun === 'at4' || d.id === 'at4t') { TUBE = (it.gun && it.gun.ammo) || it.ammo || 'at4heat'; if (it.gun && !it.gun.chamber) x.globalAlpha = 0.45; drawGunIcon(x, 'at4', W, H); TUBE = 'at4heat'; x.restore(); return; }
-  if (d.kind === 'weapon') { drawGunIcon(x, d.gun, W, H); x.restore(); return; }
+  const U = Math.min(W / d.w, H / d.h), pg = px || U / MMG;
+  if (d.gun === 'at4' || d.id === 'at4t') { TUBE = (it.gun && it.gun.ammo) || it.ammo || 'at4heat'; if (it.gun && !it.gun.chamber) x.globalAlpha = 0.45; drawGunIcon(x, 'at4', W, H, 0.03, pg); TUBE = 'at4heat'; x.restore(); return; }
+  if (d.kind === 'weapon') { drawGunIcon(x, d.gun, W, H, 0.03, pg); x.restore(); return; }
+  if (VMAG.has(d.id)) { const a = it.ammo || AMMO_DEF[CAL[d.magType]]; drawGunVector(x, d.id, W, H, 0.03, { px: px || U / MMC, round: d.cap > 1 && it.count !== 0 && [caseOf(a), COPPER, tipOf(a)] }); x.restore(); return; }
   if (d.kind === 'ammo') { fit(x, [-4, -14, 124, 114], W, H, 0.07); LIFT = 0.12; softShadow(x, (k) => ammoBox(k, d)); x.restore(); return; }
-  const spec = MAG[d.id] || ITEMF[d.id] || (d.kind === 'pack' ? ITEMF.pack : null) || ITEMF[d.med];
-  if (spec) { const [box, fn] = spec; fit(x, box, W, H, 0.07); LIFT = d.kind === 'mag' ? 0.3 : 0.1; softShadow(x, (k) => fn(k, d, it)); LIFT = 0.1; }
+  const spec = ITEMF[d.id] || (d.kind === 'pack' ? ITEMF.pack : null) || ITEMF[d.med];
+  if (spec) { const [box, fn] = spec; fit(x, box, W, H, 0.07); softShadow(x, (k) => fn(k, d, it)); LIFT = 0.1; }
   x.restore();
 }

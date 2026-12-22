@@ -5,7 +5,7 @@ import { RNG, clamp } from '../core/util.js';
 import { War, INST } from './war.js';
 import * as Th from './theatre.js';
 import { repaired } from './return.js';
-import { packInv, unpackInv, topUp, buildLoadout, ROLES, squadRoles } from '../sim/items.js';
+import { packInv, unpackInv, topUp, kitCost, buildLoadout, ROLES, squadRoles } from '../sim/items.js';
 export const CVER = 1;
 const H = 3600, NAMES = POOL;
 const MAXP = { head: 35, thorax: 85, stomach: 70, armL: 60, armR: 60, legL: 65, legR: 65 }, clone = (o) => JSON.parse(JSON.stringify(o));
@@ -41,8 +41,10 @@ export class Campaign {
   get me() { return this.team.find((m) => m.me) || null; }
   get ready() { return this.team.filter((m) => m.st === 'ok'); }
   // lo gastado se repone de los almacenes de la base; si no hay, se sale con lo que quede
-  restock(m, ammo) { const S = this.base.side === 0 ? this.base.res : { ammo: 0, med: 0 }, inv = unpackInv(m.inv), c = topUp(inv, m.role, ammo, S); S.ammo = Math.max(0, S.ammo - c.ammo); S.med = Math.max(0, S.med - c.med); m.inv = packInv(inv); return c; }
-  setRole(m, role) { if (!ROLES[role] || m.role === role) return; m.role = role; const inv = buildLoadout(role); m.inv = packInv(inv); this.base.res.ammo = Math.max(0, this.base.res.ammo - 2); }
+  restock(m, ammo) { const S = this.base.side === 0 ? this.base.res : { ammo: 0, med: 0 }, inv = unpackInv(m.inv), c = topUp(inv, m.role, ammo, S, m.kit); S.ammo = Math.max(0, S.ammo - c.ammo); S.med = Math.max(0, S.med - c.med); m.inv = packInv(inv); return c; }
+  setRole(m, role) { if (!ROLES[role] || m.role === role) return; m.role = role; m.kit = null; const inv = buildLoadout(role); m.inv = packInv(inv); this.base.res.ammo = Math.max(0, this.base.res.ammo - 2); }
+  // equipo a gusto del jugador (null: el de su rol). Lo que se añade sale de la base; si no alcanza, no se cambia y se dice qué falta
+  setKit(m, inv) { const S = this.base.side === 0 ? this.base.res : { ammo: 0, med: 0 }, N = inv || buildLoadout(m.role), c = kitCost(unpackInv(m.inv), N); if (c.ammo > 0 && c.ammo > S.ammo) return 'En la base no queda munición para eso.'; if (c.med > 0 && c.med > S.med) return 'En la base no queda material médico para eso.'; S.ammo = Math.max(0, S.ammo - c.ammo); S.med = Math.max(0, S.med - c.med); m.inv = packInv(N); m.kit = inv ? m.inv : null; return ''; }
   // sustituto: un hombre de la reserva de la base, que tarda en llegar
   recruit() { const S = this.base.res; if (this.base.side !== 0 || S.men < 1 || this.team.filter((m) => m.st !== 'baja').length >= 7) return null; S.men--; const used = new Set(this.team.map((m) => m.name)), L = NAMES.filter((n) => !used.has(n)), R = new RNG((this.seed ^ Math.imul(this.mid, 2654435761)) >>> 0), have = this.team.filter((m) => m.st !== 'baja').map((m) => m.role), r = ['rifle', 'medic', 'mg', 'gren', 'dmr', 'assault'].filter((q) => !have.includes(q)); const m = this.soldier(L.length ? R.pick(L) : 'Recluta ' + this.mid, r.length ? R.pick(r) : 'rifle'); m.st = 'camino'; m.rest = 6; this.team.push(m); return m; }
   // ---------------------------------------------------------------- salir y volver

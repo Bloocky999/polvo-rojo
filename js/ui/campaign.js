@@ -57,6 +57,7 @@ export class CampaignUI {
     // historial
     const O = h('div.cpOps', c.res.slice(-12).reverse().map((r) => el('details', 'st_' + r.st, `<summary><b>${esc(r.name)}</b><span>${ST[r.st]}, ${c.when(r.t).toLowerCase()}</span></summary><ul>${[...r.main, ...r.sec].map(([t, z]) => `<li>${z === 1 ? 'Cumplido' : z === 2 ? 'Fallido' : 'Sin cumplir'}: ${esc(t)}</li>`).join('')}</ul><h4>Consecuencias</h4><ul>${r.fx.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`))), LG = h('div.cpLog'), FB = seg([['todo', 'Todo'], ['combates', 'Combates'], ['territorio', 'Territorio'], ['suministros', 'Suministros']], this.filter, (v) => { this.filter = v; this.log(LG); }); this.log(LG); pg('his', c.res.length ? O : null, FB, LG);
   }
+  kit(m, inv) { const no = this.c.setKit(m, inv); if (!no) { this.soon(); this.change(); } return no; }
   role(m, r) { this.c.setRole(m, r); this.soon(); this.render(); this.change(); }
   // qué se sabe de lo que se ha pulsado en el mapa
   show(q) { const E = this.selEl; if (!E || !E.isConnected) return; this.selBox.hidden = !q; E.innerHTML = ''; if (!q) return; const d = q.d, t = tip(q), n = d.n || d.nm || (q.t === 'zone' ? 'Zona sin reconocer' : UNAME[d.ty] || 'Contacto'); add(E, h('h3.opT', n), h('p.mu', t.startsWith(n) ? t.slice(n.length).replace(/^[\s,.:]+/, '').replace(/^./, (x) => x.toUpperCase()) : t), d.l ? pill(LABEL[d.l] || '', ['visual', 'confirmado'].includes(d.l) ? 'ok' : 'wa') : null); }
