@@ -2,6 +2,7 @@
 // torso que sigue al arma, brazos resueltos por cinemática inversa hacia las empuñaduras,
 // animaciones de apuntado, carrera, recarga (cambio de cargador), retroceso, impacto y caída.
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
+import { reloadPose, BeltParts, FAMILY, BELT, kf } from './reload.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
 const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return (r << 16) | (g << 8) | b; };
@@ -22,7 +23,15 @@ export const GUNS = {
   at4: { len: 104, grip: [46, 3.5], sup: [60, -0.5], mag: [52, 3], col: 0x59603f, furn: 0x3a3d2c },
   g19: { len: 19, grip: [30, 1.5], sup: [31, -1.5], pistol: 1, col: 0x1b1c1e },
 };
-function drawGun(g, id, keep) {
+// cargador (o caja, o cohete) aparte, para poder quitarlo; devuelve dónde tiene el centro
+function drawMag(g, id) {
+  const [x] = GUNS[id].mag || [0]; g.clear(); if (id === 'm4' || id === 'm4gl') g.beginFill(0x0e0f11).drawRect(-3.4, -2.2, 6.8, 5).endFill().beginFill(0x2a2d30).drawRect(-2.8, -1.7, 5.6, 4).endFill().beginFill(0x3d4044).drawRect(-2.8, 1.2, 5.6, 1.1).endFill();
+  else if (id === 'mk14') g.beginFill(0x0e0f11).drawRect(-3.4, -2.2, 6.8, 5.6).endFill().beginFill(0x26292c).drawRect(-2.8, -1.7, 5.6, 4.6).endFill(); else if (id === 'svd') g.beginFill(0x141414).drawRect(-3.6, -2.4, 7.2, 5.6).endFill().beginFill(0x2b2b2a).drawRect(-3, -1.8, 6, 4.4).endFill();
+  else if (id === 'g19') g.beginFill(0x121316).drawRect(-2, -1.4, 4.4, 3.4).endFill().beginFill(0x34373b).drawRect(-1.6, -1, 3.6, 2.2).endFill(); else if (id === 'rpg') g.beginFill(0x4a5236).drawRect(-16, -1.6, 10, 3.2).endFill().beginFill(0x3d4330).moveTo(-7, -4.2).lineTo(6, -3).lineTo(12, 0).lineTo(6, 3).lineTo(-7, 4.2).closePath().endFill();
+  else if (FAMILY[id] === 'ak') { const p = id === 'ak74' ? 0x5a2e22 : 0x2a2a29; g.beginFill(0x101010).drawPolygon([-3.8, -2.4, 4.2, -2.4, 6.4, 3.8, -1.4, 3.2]).endFill().beginFill(p).drawPolygon([-3, -1.8, 3.6, -1.8, 5.5, 3, -0.8, 2.5]).endFill(); }
+  return id === 'g19' ? [28, 6] : id === 'rpg' ? [108, 0] : [x + 3, (GUNS[id].mag || [0, 4])[1] + 2];
+}
+function drawGun(g, id, keep, bare) {
   const G = GUNS[id]; if (!keep) g.clear();
   if (G.pistol) { g.beginFill(0x111214).drawRoundedRect(22, -1.7, 19, 3.4, 1).endFill(); g.beginFill(0x2b2d30).drawRect(23, -1.0, 16, 2.0).endFill(); g.beginFill(0x8a8a86, 0.5).drawRect(39.5, -0.5, 1.2, 1).endFill(); return; }
   const L = G.len, fu = G.furn, bc = G.col;
@@ -34,25 +43,25 @@ function drawGun(g, id, keep) {
     g.beginFill(0x2e3224).drawRoundedRect(0, -2.4, 92, 4.8, 1.2).endFill(); g.beginFill(0x3a3f2c).drawRect(2, -1.2, 88, 1.4).endFill();
     g.beginFill(G.furn).drawRoundedRect(30, -3.2, 26, 6.4, 1.4).endFill(); g.beginFill(0x1a1a1a).drawRect(40, 2.4, 4, 4).endFill(); g.beginFill(0x1a1a1a).drawRect(24, 2.4, 4, 3.5).endFill();
     g.beginFill(0x202020).drawRoundedRect(46, -5.8, 10, 3, 0.8).endFill(); g.beginFill(0x0c0c0c).drawRect(0, -2.8, 3, 5.6).endFill();
-    g.beginFill(0x4a5236).drawRect(92, -1.6, 10, 3.2).endFill(); g.beginFill(0x3d4330).moveTo(101, -4.2).lineTo(114, -3).lineTo(120, 0).lineTo(114, 3).lineTo(101, 4.2).closePath().endFill(); return; }
+    if (!bare) { g.beginFill(0x4a5236).drawRect(92, -1.6, 10, 3.2).endFill(); g.beginFill(0x3d4330).moveTo(101, -4.2).lineTo(114, -3).lineTo(120, 0).lineTo(114, 3).lineTo(101, 4.2).closePath().endFill(); } return; }
   if (id === 'm1014') { // escopeta: culata, cajón, tubo cargador bajo el cañón, alza de anillo
     g.beginFill(G.furn).drawRoundedRect(0, -3, 20, 6, 1.6).endFill(); g.beginFill(0x0e0f10).drawRect(17, -1.5, 6, 3).endFill();
     g.beginFill(G.col).drawRoundedRect(21, -2.8, 28, 5.6, 1.2).endFill(); g.beginFill(0x0a0a0a).drawRect(30, -2.8, 9, 1.2).endFill();
     g.beginFill(0x232527).drawRoundedRect(48, -2.6, 18, 5.2, 1.2).endFill(); g.beginFill(0x151617).drawRect(48, 0.4, 46, 2).endFill();
     g.beginFill(0x111).drawRect(50, -1.4, 50, 1.9).endFill(); g.beginFill(0x2a2a2a).drawRect(97, -1.6, 3, 2.4).endFill(); g.beginFill(0x1a1a1a).drawRect(38, -3.8, 4, 1.3).endFill(); return; }
-  if (id === 'm4gl') { drawGun(g, 'm4', true);
+  if (id === 'm4gl') { drawGun(g, 'm4', true, bare); if (bare) return;
     // lanzagranadas M203 bajo el cañón: tubo de 40 mm y su gatillo
     g.beginFill(0x24262a).drawRoundedRect(40, 1.4, 30, 5.2, 1.2).endFill(); g.beginFill(0x111).drawRect(69, 2.2, 1.6, 3.6).endFill(); g.beginFill(0x3a3c40).drawRect(42, 1.6, 3, 4.8).endFill(); return; }
   if (id === 'm249') {
     g.beginFill(fu).drawRoundedRect(0, -3.2, 22, 6.4, 1.8).endFill(); g.beginFill(bc).drawRoundedRect(22, -3.4, 30, 6.8, 1).endFill(); g.beginFill(0x2e3134).drawRect(30, -4, 14, 1.2).endFill();
     g.beginFill(0x2b2e31).drawRoundedRect(50, -3, 22, 6, 1.4).endFill(); g.beginFill(0x111).drawRect(72, -1.1, 28, 2.2).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(99, -1.6, 6, 3.2, 0.8).endFill();
     g.lineStyle(1.4, 0x222).moveTo(74, -1).lineTo(92, -3).moveTo(74, 1).lineTo(92, 3).lineStyle(0); g.lineStyle(1.6, 0x1a1a1a).moveTo(40, -5).quadraticCurveTo(46, -9, 52, -5).lineStyle(0);
-    g.beginFill(0x4a5038).drawRoundedRect(31, 3.6, 13, 10, 1.6).endFill(); g.beginFill(0x5a6046).drawRect(32.5, 5, 10, 1.8).endFill(); g.lineStyle(1.1, 0xb59440, 0.9); for (let k = 0; k < 4; k++) g.moveTo(34 + k * 2, 3.6).lineTo(34.5 + k * 2, 1); g.lineStyle(0); return; }
+    if (bare) return; g.beginFill(0x4a5038).drawRoundedRect(31, 3.6, 13, 10, 1.6).endFill(); g.beginFill(0x5a6046).drawRect(32.5, 5, 10, 1.8).endFill(); g.lineStyle(1.1, 0xb59440, 0.9); for (let k = 0; k < 4; k++) g.moveTo(34 + k * 2, 3.6).lineTo(34.5 + k * 2, 1); g.lineStyle(0); return; }
   if (id === 'mk14') {
     g.beginFill(fu).drawRoundedRect(0, -3.3, 24, 6.6, 1.8).endFill(); g.beginFill(0x000000, 0.35).drawRect(5, -2, 14, 4).endFill(); g.beginFill(bc).drawRoundedRect(24, -2.8, 30, 5.6, 1).endFill();
     g.beginFill(0x3a3b36).drawRoundedRect(52, -3, 22, 6, 1.4).endFill(); for (let x = 54; x < 72; x += 3) g.beginFill(0x252621).drawRect(x, -3, 1.1, 6).endFill();
     g.beginFill(0x111).drawRect(74, -1, 14, 2).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(87, -1.6, 6, 3.2, 0.8).endFill();
-    g.beginFill(0x1a1b1c).drawRoundedRect(28, -3.8, 22, 7.6, 3).endFill(); g.beginFill(0x3a5a6a, 0.85).drawCircle(49.5, 0, 2.2).endFill(); g.beginFill(0x15161a).drawRect(G.mag[0], 2.4, 6, 4).endFill(); return; }
+    g.beginFill(0x1a1b1c).drawRoundedRect(28, -3.8, 22, 7.6, 3).endFill(); g.beginFill(0x3a5a6a, 0.85).drawCircle(49.5, 0, 2.2).endFill(); if (!bare) g.beginFill(0x15161a).drawRect(G.mag[0], 2.4, 6, 4).endFill(); return; }
   if (id === 'm4') {
     g.beginFill(fu).drawRoundedRect(0, -3, 17, 6, 1.6).endFill(); g.beginFill(0x0e0f10).drawRect(14, -1.5, 6, 3).endFill();
     g.beginFill(bc).drawRoundedRect(18, -2.6, 25, 5.2, 1).endFill(); g.beginFill(0x2e3134).drawRoundedRect(42, -2.9, 25, 5.8, 1.4).endFill();
@@ -60,25 +69,25 @@ function drawGun(g, id, keep) {
     g.beginFill(0x111).drawRect(66, -1, 14, 2).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(79, -1.6, 6, 3.2, 0.8).endFill();
     g.beginFill(0x2a2d30).drawRoundedRect(G.optic[0], -3.1, G.optic[1] - G.optic[0], 6.2, 1.5).endFill(); g.beginFill(0x3b5a6a, 0.9).drawRoundedRect(G.optic[1] - 2.5, -2, 1.6, 4, 0.6).endFill();
     g.beginFill(0x202224).drawRoundedRect(57, -5.2, 7, 2.6, 1).endFill(); g.beginFill(0xd8e0e8, 0.8).drawRect(63.4, -4.8, 0.8, 1.8).endFill();
-    g.beginFill(0x15161a).drawRect(G.mag[0], 2.4, 6, 3).endFill();
+    if (!bare) g.beginFill(0x15161a).drawRect(G.mag[0], 2.4, 6, 3).endFill();
   } else if (id === 'pkm') {
     g.lineStyle(2.2, 0x2a2826).moveTo(0, -3).lineTo(20, -2).moveTo(0, 3).lineTo(20, 2).lineStyle(0);
     g.beginFill(bc).drawRoundedRect(20, -3.6, 42, 7.2, 1.2).endFill(); g.beginFill(0x3a3a38).drawRect(36, -4.2, 10, 1.2).endFill();
     g.beginFill(0x161616).drawRect(62, -1.3, 52, 2.6).endFill(); for (let x = 64; x < 80; x += 2.2) g.beginFill(0x2c2c2c).drawRect(x, -1.6, 1, 3.2).endFill();
     g.beginFill(0x0a0a0a).drawRoundedRect(112, -1.9, 7, 3.8, 0.8).endFill(); g.lineStyle(1.4, 0x262626).moveTo(84, -1).lineTo(108, -3).moveTo(84, 1).lineTo(108, 3).lineStyle(0);
-    g.beginFill(0x3e4630).drawRoundedRect(31, 4.2, 14, 10, 1.5).endFill(); g.lineStyle(1.2, 0xb08d3c, 0.9).moveTo(38, 4).lineTo(38, 1).lineStyle(0);
+    if (bare) return; g.beginFill(0x3e4630).drawRoundedRect(31, 4.2, 14, 10, 1.5).endFill(); g.lineStyle(1.2, 0xb08d3c, 0.9).moveTo(38, 4).lineTo(38, 1).lineStyle(0);
   } else if (id === 'svd') {
     // culata esqueleto, cajón largo, guardamanos de madera, cañón largo con apagallamas, visor PSO lateral, cargador corto recto
     g.beginFill(fu).drawPolygon([0, -3.2, 24, -2.2, 24, 2.2, 0, 3.4]).endFill(); g.beginFill(0x000000, 0.45).drawRoundedRect(4, -1.6, 12, 3.2, 1.2).endFill();
     g.beginFill(bc).drawRoundedRect(24, -2.5, 30, 5, 0.8).endFill(); g.beginFill(fu).drawRoundedRect(54, -2.7, 24, 5.4, 1.6).endFill();
     g.beginFill(0x121212).drawRect(78, -0.9, 38, 1.8).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(114, -1.4, 8, 2.8, 0.6).endFill();
     g.beginFill(0x1a1b1c).drawRoundedRect(30, -6.6, 22, 3.6, 1.4).endFill(); g.beginFill(0x3a5a6a, 0.8).drawRect(50.6, -6.0, 1.2, 2.4).endFill(); g.beginFill(0x1a1b1c).drawRect(36, -3.4, 4, 1.2).endFill();
-    g.beginFill(0x1b1b1b).drawRect(G.mag[0], 2.4, 7, 4.4).endFill();
+    if (!bare) g.beginFill(0x1b1b1b).drawRect(G.mag[0], 2.4, 7, 4.4).endFill();
   } else {
     g.beginFill(fu).drawPolygon([0, -3.2, 22, -2.2, 22, 2.2, 0, 3.4]).endFill(); g.beginFill(0x0e0f10, 0.5).drawRect(2, -2.6, 2, 5.4).endFill();
     g.beginFill(bc).drawRoundedRect(22, -2.6, 27, 5.2, 0.8).endFill(); g.beginFill(fu).drawRoundedRect(48, -2.8, 18, 5.6, 1.6).endFill();
     g.beginFill(0x121212).drawRect(66, -1, L - 70, 2).endFill(); g.beginFill(0x18191a).drawRect(L - 8, -1.6, 4, 3.2).endFill(); g.beginFill(0x0a0a0a).drawRect(L - 4, -1.3, 4.5, 2.6).endFill();
-    g.beginFill(0x1b1b1b).drawPolygon([G.mag[0], 2.4, G.mag[0] + 7, 2.4, G.mag[0] + 9, 7.8, G.mag[0] + 2, 7.2]).endFill();
+    if (!bare) g.beginFill(0x1b1b1b).drawPolygon([G.mag[0], 2.4, G.mag[0] + 7, 2.4, G.mag[0] + 9, 7.8, G.mag[0] + 2, 7.2]).endFill();
     g.beginFill(0x3a3a3a, 0.7).drawRect(30, -3.0, 6, 1).endFill();
   }
 }
@@ -165,15 +174,22 @@ export class Rig {
     this.root = new PX.Container(); this.root.scale.set(0.01);
     this.shadow = new PX.Sprite(getShadowTex()); this.shadow.anchor.set(0.5); this.shadow.scale.set(0.95, 0.75);
     this.legs = new PX.Graphics(); this.waist = new PX.Graphics(); this.upper = new PX.Container(); this.torso = new PX.Graphics(); this.arms = new PX.Graphics();
-    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.gun.addChild(this.gunG); this.head = new PX.Graphics();
-    this.magHand = new PX.Graphics(); this.magHand.beginFill(0x161616).drawRoundedRect(-3, -1.6, 7, 3.2, 1).endFill(); this.magHand.visible = false;
+    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.gunG, this.glG, this.boltG); this.head = new PX.Graphics();
     this.fxG = new PX.Graphics();
-    this.upper.addChild(this.torso, this.gun, this.arms, this.magHand, this.head, this.fxG);
+    this.upper.addChild(this.torso, this.gun, this.arms, this.head, this.fxG);
     this.root.addChild(this.legs, this.waist, this.upper);
-    drawTorso(this.torso, kit, gunId); drawHead(this.head, kit); drawGun(this.gunG, gunId);
+    drawTorso(this.torso, kit, gunId); drawHead(this.head, kit); this.buildGun(gunId);
     this.legAng = 0; this.ph = 0; this.flinch = 0; this.deadT = -1; this.ads = 0; this.sprint = 0; this.crouch = 0;
   }
-  setGun(id) { if (id !== this.gunId) { this.gunId = id; drawGun(this.gunG, id); } }
+  setGun(id) { if (id !== this.gunId) { this.gunId = id; this.buildGun(id); } }
+  // el arma y, aparte, lo que se mueve al recargar: cargador, caja y tapa, cerrojo y tubo del M203
+  buildGun(id) {
+    const own = FAMILY[id] || BELT[id]; drawGun(this.gunG, id, false, !!own); if (this.belt) { this.belt.root.destroy({ children: true }); this.belt = null; } this.magG.visible = false; this.boltG.clear(); this.glG.clear(); this.glG.position.set(0, 0);
+    if (FAMILY[id] === 'belt') { this.belt = new BeltParts(id); this.gun.addChildAt(this.belt.root, 2); } else if (own && id !== 'm1014') this.magAt = drawMag(this.magG, id);
+    if (id === 'm4gl') { this.gunG.beginFill(0x24262a).drawRoundedRect(40, 1.4, 7, 5.2, 1.2).endFill(); this.glG.beginFill(0x2b2e32).drawRoundedRect(46, 1.4, 24, 5.2, 1.2).endFill().beginFill(0x111).drawRect(69, 2.2, 1.6, 3.6).endFill().beginFill(0x3a3c40).drawRect(49, 1.6, 2, 4.8).endFill(); }
+    const F = FAMILY[id]; if (F === 'ak') this.boltG.beginFill(0x0e0e0e).drawRoundedRect(GUNS[id].mag[0] + 3.6, 2, 2, 3, 0.6).endFill(); else if (F === 'pist') this.boltG.beginFill(0x3a3d41).drawRoundedRect(22.4, -1.5, 18, 3, 0.8).endFill().beginFill(0x17181a).drawRect(30, -1.1, 4, 1.6).endFill(); else if (F === 'ar' || F === 'shell') this.boltG.beginFill(0x55585b).drawRect(id === 'm1014' ? 36 : 33, -2.2, 3.4, 1.4).endFill(); this.gunPose(null);
+  }
+  gunPose(o, hide) { if (this.belt) this.belt.pose(o); else if (this.magAt && this.gunId !== 'm1014') { const m = o ? o.mag : { on: this.gunId !== 'g19', x: 0, y: 0, r: 0 }; this.magG.visible = !!FAMILY[this.gunId] && m.on && !hide; this.magG.position.set(this.magAt[0] + m.x, this.magAt[1] + m.y); this.magG.rotation = m.r; } this.boltG.position.x = o ? -(o.bolt || o.slide || 0) : 0; this.glG.position.x = o && o.tube ? o.tube : 0; }
   // a: { x, y, aim, vx, vy, crouch, ads, sprint, reload (0..1 o -1), empty, recoil, dead, dt,
   //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), stow (recogida contra el pecho, a bordo), look (giro de la cabeza), blind (fuego a ciegas), hurt (zona herida) }
   update(a) {
@@ -229,21 +245,19 @@ export class Rig {
     // a bordo: vertical contra el pecho, con el cañón cruzado hacia abajo (en planta queda muy corta)
     if (this.stow > 0.01) { const w = this.stow; gx = lerp(gx, STOW[0], w); gy = lerp(gy, STOW[1], w); gr = lerp(gr, STOW[2], w); this.gun.scale.x *= lerp(1, STOW[3], w); }
     gx -= rec * 4.5; gr += (Math.random() - 0.5) * rec * 0.06;
-    let sup = [G.sup[0], G.sup[1]], grip = [G.grip[0], G.grip[1]]; this.magHand.visible = false;
+    let sup = [G.sup[0], G.sup[1]], grip = [G.grip[0], G.grip[1]], pose = null;
     // con el M203 en uso, la mano de apoyo pasa al gatillo del lanzagranadas (bajo el guardamanos)
     if (a.gl) sup = [50, 4.5];
     const head = [2 + this.ads * 1.5, this.ads * 2.2]; let headRot = this.ads * 0.12;
     let freeL = null, freeR = null; // manos libres (local del tronco) que sustituyen a las del arma
-    if (a.reload >= 0) {
-      const t = a.reload; gr += Math.sin(Math.min(1, t * 3) * Math.PI / 2) * 0.35 * (t < 0.9 ? 1 : (1 - t) * 10); gy += 2;
-      const mw = [G.mag[0] + 3, G.mag[1] + 2], pouch = [6 - gx, -10 - gy];
-      if (t < 0.18) sup = lerp2(G.sup, mw, t / 0.18);
-      else if (t < 0.45) { const u = (t - 0.18) / 0.27; sup = lerp2(mw, pouch, Math.sin(u * Math.PI / 2)); }
-      else if (t < 0.7) { const u = (t - 0.45) / 0.25; sup = lerp2(pouch, mw, u); this.magHand.visible = true; }
-      else if (t < 0.82 || !a.empty) { const u = clamp((t - 0.7) / 0.12, 0, 1); sup = lerp2(mw, G.sup, a.empty ? 0 : u); }
-      else { const u = (t - 0.82) / 0.18; const ch = G.pistol ? [26, 0] : [this.gunId === 'm4' ? 16 : 40, -4]; sup = lerp2(mw, ch, Math.sin(Math.min(1, u * 2) * Math.PI / 2)); if (u > 0.5) sup = lerp2(ch, G.sup, (u - 0.5) * 2); }
-      if (this.magHand.visible) { this.magHand.position.set(gx + sup[0], gy + sup[1] + 2); this.magHand.rotation = gr; }
+    if (a.reload >= 0 && !a.mountHands) {
+      const t = Math.min(1, a.reload), pouch = [7 - gx, -13 - gy];
+      if (a.gl) { // M203: el tubo corre hacia delante, sale la vaina, entra la granada y se cierra
+        const tb = [58, 5], fw = [68, 5]; pose = { mag: { on: true, x: 0, y: 0, r: 0 }, bolt: 0, tube: kf(t, [[0, 0], [0.08, 0], [0.18, 11], [0.74, 11], [0.84, 0]]) }; sup = kf(t, [[0, [50, 4.5]], [0.08, tb], [0.18, fw], [0.38, pouch], [0.45, pouch], [0.58, [50, 9]], [0.66, [49, 4.5]], [0.74, fw], [0.84, tb], [1, [50, 4.5]]]); gr += kf(t, [[0, 0], [0.12, 0.3], [0.7, 0.3], [1, 0]]); gx -= kf(t, [[0, 0], [0.12, 3], [0.8, 3], [1, 0]]); if (t > 0.42 && t < 0.66) pose.shell = [sup[0] + 1, sup[1]];
+      } else { pose = reloadPose(this.gunId, t, a.empty, G, pouch); sup = pose.l; grip = pose.r; gr += pose.rot; gx += pose.dx; gy += pose.dy; }
+      head[1] += 1.5 * Math.sin(Math.min(1, t * 4) * Math.PI / 2) * (t < 0.85 ? 1 : (1 - t) / 0.15); headRot += 0.18 * (t < 0.1 ? t * 10 : t < 0.75 ? 1 : Math.max(0, 1 - (t - 0.75) * 8)); // mira el arma mientras tiene las manos ocupadas
     }
+    this.gunPose(pose, this.gunId === 'rpg' && a.reload < 0 && a.spent);
     // ---- acciones con las manos
     const sling = () => { gx = 3; gy = 9; gr = 0.32; this.gun.scale.set(0.42, 1); }; // fusil colgado (escorzo: cuelga vertical)
     if (act) {
@@ -287,12 +301,12 @@ export class Rig {
     const mode = a.mountHands ? 1 : 0; if (mode !== this.mode) { this.h0 = this.mode === undefined || !this.hands ? null : this.hands; this.mode = mode; this.handT = 0; } this.handT = Math.min(1, this.handT + dt * 4.5);
     if (a.mountHands) { // manos en las empuñaduras del arma montada (mundo → local del tronco, en cm)
       const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), L = (p) => { const dx = (p[0] - a.x) * 100 - this.upper.x, dy = (p[1] - a.y) * 100; return [dx * c0 - dy * s0, dx * s0 + dy * c0]; };
-      const [h1, h2] = a.mountHands; this.head.position.set(2, 0); this.head.rotation = this.look; this.gun.position.set(gx, gy); this.gun.rotation = gr; this.reach(L(h2), L(h1)); return;
+      const [h1, h2] = a.mountHands; const lean = this.mLean = lerp(this.mLean || 0, a.mountLean || 0, Math.min(1, dt * 7)); if (lean > 0.01) { this.upper.position.x += Math.cos(ur) * 14 * lean; this.upper.position.y += Math.sin(ur) * 14 * lean; } this.head.position.set(2 + lean * 3, 0); this.head.rotation = this.look; this.gun.position.set(gx, gy); this.gun.rotation = gr; this.reach(L(h2), L(h1)); return;
     }
     if (this.upperTwist) this.upper.rotation += this.upperTwist;
     gx += glx; gy += gly; this.gun.position.set(gx, gy); this.gun.rotation = gr;
     const sx = this.gun.scale.x, cs = Math.cos(gr), sn = Math.sin(gr), T = (p) => [gx + p[0] * sx * cs - p[1] * sn, gy + p[0] * sx * sn + p[1] * cs];
-    let hr = T(grip), hl = T(sup);
+    let hr = T(grip), hl = T(sup); if (pose && pose.shell) { const p = T(pose.shell), gl = a.gl; fx.beginFill(gl ? 0xb9b48a : 0xb5321f).drawRoundedRect(p[0] - 3, p[1] - (gl ? 2 : 1.1), gl ? 7 : 5.5, gl ? 4 : 2.2, 0.7).endFill().beginFill(0xc9a04a).drawRect(p[0] - 3, p[1] - (gl ? 2 : 1.1), 1.8, gl ? 4 : 2.2).endFill(); }
     if (act && (act.type === 'bandage' || act.type === 'aid')) { hr = freeR; hl = freeL; }
     else { if (freeL) hl = freeL; if (freeR) hr = freeR; }
     this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim) + this.look; // corriendo, la cabeza fija en el ratón

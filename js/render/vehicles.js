@@ -1,5 +1,6 @@
 // Dibujo de los vehículos: capas de carrocería, ruedas que giran y se orientan, puertas con bisagra, techo que se aclara
 // cuando vas dentro, torreta, daños visibles, polvo, humo, rodadas y luces. Solo lee la simulación.
+import { BeltParts, beltId, reloadPose2 } from './reload.js';
 import { artOf, wheelTex, sideTex, doorTex, drawM2, drawShield, PAINT } from './vehicleArt.js';
 import { TPPM } from './paint.js';
 import { Skin, paintMarks } from './vehicleMarks.js';
@@ -23,7 +24,7 @@ export class VehicleView {
     this.base = sprite(A.base); this.low.addChild(this.base);
     this.doors = D.doors.map((d, i) => { if (d.drop) { const g = new PX.Graphics(); g.beginFill(0x4a4434).drawRect(-0.55, 0, 0.55, d.len).endFill(); g.lineStyle({ width: 0.03, color: 0x1c1a15, alpha: 0.6 }).drawRect(-0.55, 0, 0.55, d.len); g.position.set(d.hinge[0], d.hinge[1]); this.low.addChildAt(g, 0); return { g, d }; } const s = sprite(cached('d' + D.id + col + d.len + (d.soft ? 's' : ''), () => PX.Texture.from(doorTex(D, d, col))), 0.04 / (d.len + 0.08), 0.5); s.position.set(d.hinge[0], d.hinge[1]); this.top.addChild(s); return { s, d }; });
     this.roof = sprite(A.roof); this.roof.x = A.rx; this.top.addChild(this.roof); this.skin = { base: new Skin(this.base, A.cb), roof: new Skin(this.roof, A.cr, A.rx), doors: this.doors.map((q) => (q.s ? new Skin(q.s, q.s.texture.baseTexture.resource.source) : null)) };
-    this.guns = v.guns.map((M) => { const c = new PX.Container(), gun = new PX.Graphics(); (M.kind === 'dshk' ? drawDShK : drawM2)(gun); c.addChild(gun); c.scale.set(0.01); c.zIndex = 26; R.lowActors.addChild(c); let sh = null; if (M.o.shield) { sh = new PX.Graphics(); drawShield(sh); sh.scale.set(0.01); sh.zIndex = 27; R.lowActors.addChild(sh); } return { M, c, sh }; });
+    this.guns = v.guns.map((M) => { const c = new PX.Container(), gun = new PX.Graphics(); (M.kind === 'dshk' ? drawDShK : drawM2)(gun); const bp = new BeltParts(beltId(M)); c.addChild(gun, bp.root); c.scale.set(0.01); c.zIndex = 26; R.lowActors.addChild(c); let sh = null; if (M.o.shield) { sh = new PX.Graphics(); drawShield(sh); sh.scale.set(0.01); sh.zIndex = 27; R.lowActors.addChild(sh); } return { M, c, sh, bp }; });
     this.brk = new PX.Graphics(); for (const s of [-1, 1]) this.brk.beginFill(0xff2a18, 1).drawRoundedRect(-D.L / 2 - 0.01, s * D.W * 0.4 - 0.08, 0.05, 0.16, 0.02).endFill(); this.low.addChild(this.brk); this.key = ''; this.trail = 0; this.puff = 0; this.dust = 0; this.alpha = 1; this.seen = false;
   }
   destroy() { for (const q of [this.low, this.top, this.sh, ...this.guns.flatMap((G) => [G.c, G.sh].filter(Boolean))]) q.destroy({ children: true }); for (const s of [this.skin.base, this.skin.roof, ...this.skin.doors]) s && s.destroy(); this.side && this.side.destroy(); }
@@ -44,7 +45,7 @@ export class VehicleView {
     const inside = own && !over; const want = inside ? 0.16 : 1; this.roof.alpha += (want - this.roof.alpha) * Math.min(1, dt * 8);
     this.doors.forEach((q, i) => { const d = v.doors[i], a = d.ang; if (q.g) { q.g.scale.x = 0.05 + a * 0.95; q.g.visible = a > 0.03; } else { q.s.rotation = q.d.dir + q.d.swing * a * q.d.max; q.s.visible = !over; } });
     const sd = g.sunShadow || [0.5, -0.2], H = over ? D.W * 0.7 : D.H; this.shadow(x, y, h, sd[0] * H, sd[1] * H); this.sh.alpha = (g.night ? 0.22 : 0.36) * this.alpha; this.brk.alpha = v.driver && (v.ctl.brake > 0.2 || v.ctl.hand || v.accF < -2.2) && v.hp.battery > 0 && !v.dead ? 0.95 : 0.12;
-    for (const G of this.guns) { const M = G.M, rec = M.recoil, a = Q.aim(M); const [gx, gy] = Q.at(M.o.x, M.o.y); G.c.position.set(gx + ox - Math.cos(a) * rec * 0.03, gy + oy - Math.sin(a) * rec * 0.03); G.c.rotation = a + (rec ? (Math.random() - 0.5) * rec * 0.012 : 0); G.c.alpha = this.alpha; G.c.visible = this.low.visible && !over; if (G.sh) { G.sh.position.set(gx + ox, gy + oy); G.sh.rotation = a; G.sh.alpha = this.alpha; G.sh.visible = G.c.visible; } }
+    for (const G of this.guns) { const M = G.M, rt = M.gun.reload; if (rt >= 0 || G.busy) { G.bp.pose(rt >= 0 ? reloadPose2(beltId(M), Math.min(1, rt)) : null); G.busy = rt >= 0; } const rec = M.recoil, a = Q.aim(M); const [gx, gy] = Q.at(M.o.x, M.o.y); G.c.position.set(gx + ox - Math.cos(a) * rec * 0.03, gy + oy - Math.sin(a) * rec * 0.03); G.c.rotation = a + (rec ? (Math.random() - 0.5) * rec * 0.012 : 0); G.c.alpha = this.alpha; G.c.visible = this.low.visible && !over; if (G.sh) { G.sh.position.set(gx + ox, gy + oy); G.sh.rotation = a; G.sh.alpha = this.alpha; G.sh.visible = G.c.visible; } }
     this.effects(dt, x, y, h, false);
   }
   // sombra: la planta barrida en la dirección del sol, más corta en el morro y la caja, que son más bajos

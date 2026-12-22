@@ -3,7 +3,6 @@
 import { Transport, PROTO, cleanCode, errText, probeNetwork, probeBrokers } from './transport.js';
 import { ownServer } from './relay.js';
 import { ROLES } from '../sim/items.js';
-import { gunCv } from '../ui/equip.js';
 import { store } from '../core/util.js';
 import { sendBig, joinPart } from './state.js';
 const $ = (id) => document.getElementById(id);
@@ -114,8 +113,9 @@ export class Lobby {
     const on = this.active; if (ownServer()) { const n = document.getElementById('mpOwnNote'); if (n) n.hidden = false; } $('mpIdle').hidden = on; $('mpRoom').hidden = !on;
     if (on) { $('mpCodeShow').textContent = this.T?.code || ''; $('mpCopy').hidden = this.state !== 'host'; $('mpReady').hidden = this.state !== 'client'; $('mpReady').textContent = this.rdy ? 'Ya no estoy listo' : 'Estoy listo'; $('mpReady').classList.toggle('on', !!this.rdy); }
     // cuatro puestos: quién está, con qué rol, si está preparado y cómo le llega la conexión
-    const L = on ? this.players : [{ idx: 0, name: this.name, role: this.opts.role, gun: this.myGun(), solo: 1 }], N = $('mpList'); N.innerHTML = ''; $('mpN').textContent = on ? `${L.length} de ${MAX}, ${L.filter((p) => p.rdy).length} listos` : 'sin sala';
-    for (let k = 0; k < MAX; k++) { const p = L[k], e = document.createElement('div'); e.className = 'mpRow' + (p ? (on && p.idx === this.me ? ' me' : '') : ' empty'); if (!p) { e.innerHTML = `<i>Puesto ${k + 1}</i><b>Libre</b><span>${on ? 'Lo ocupa un compañero de IA si nadie entra' : 'Crea una partida o únete con un código'}</span>`; N.append(e); continue; } const ms = p.ms || (p.L && p.L.rtt ? Math.round(p.L.rtt) : 0), rl = p.rl || (p.L && p.L.relay); e.innerHTML = `<i>Puesto ${k + 1}</i><b>${esc(p.name)}</b><span>${esc(ROLES[p.role]?.name || p.role)}</span>`; e.append(gunCv(p.gun || ROLES[p.role]?.gear.primary.slice(2) || 'm4', 240, 80)); e.insertAdjacentHTML('beforeend', p.solo ? '<span class="pill">Sin conexión</span>' : `<span class="pill ${p.rdy ? 'ok' : 'wa'}">${p.idx === 0 ? 'Anfitrión' : p.rdy ? 'Listo' : 'Preparándose'}</span><small>${p.idx === 0 ? 'Simula la partida' : ms ? `${ms} ms, ${rl ? 'por servidor' : 'conexión directa'}` : 'Conectado'}</small>`); N.append(e); }
+    const L = on ? this.players : [{ idx: 0, name: this.name, role: this.opts.role, gun: this.myGun(), solo: 1 }], N = $('mpList'); N.innerHTML = ''; $('mpN').textContent = on ? `${L.length} de ${MAX}` : ''; if (!on) { this.onChange(this); return; }
+    for (let k = 0; k < MAX; k++) { const p = L[k], e = document.createElement('div'); e.className = 'mpRow' + (p ? (p.idx === this.me ? ' me' : '') + (p.idx === 0 || p.rdy ? ' ok' : '') : ' empty'); if (!p) { e.innerHTML = '<b>Libre</b><small>compañero de IA</small>'; N.append(e); continue; }
+      const ms = p.ms || (p.L && p.L.rtt ? Math.round(p.L.rtt) : 0), rl = p.rl || (p.L && p.L.relay); e.innerHTML = `<b>${esc(p.name)}</b><span>${esc(ROLES[p.role]?.name || p.role)}</span><small${p.idx !== 0 && ms ? ` data-tip="${ms} ms${rl ? ', por retransmisión' : ', conexión directa'}"` : ''}>${p.idx === 0 ? 'Anfitrión' : p.rdy ? 'Listo' : 'Preparándose'}</small>`; N.append(e); }
     this.onChange(this);
   }
 }

@@ -9,6 +9,7 @@ import { VehicleView, poseOf } from './vehicles.js';
 const PX = window.PIXI;
 // manos en el volante: giran con la dirección
 const wheelHands = (v, Q) => { const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38; return [-1, 1].map((k) => (Q.at || ((p, q) => v.toWorld(p, q)))(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17)); };
+import { BeltParts, beltId, reloadPose2, mountedHands } from './reload.js';
 const gunLook = (a) => { const q = a.guns[a.gi]; return q.w.draw || q.id; }; // el arma que lleva encima (no la fija que esté usando)
 
 export class ActorView {
@@ -57,8 +58,10 @@ export class ActorView {
       else if (S.gun !== undefined) { const G = car.guns[S.gun], t = Q.aim(G); [x, y] = Q.at(G.o.x, G.o.y); x += Q.ox - Math.cos(t) * G.seatD; y += Q.oy - Math.sin(t) * G.seatD; } else { [x, y] = Q.at(S.x, S.y); if (S.open) { x += Q.ox; y += Q.oy; } } }
     a._dx = x; a._dy = y; // dónde queda dibujado: los rótulos de la interfaz van con él
     let hold = null; if (a.alive && !a.trans) { if (a.mount && Q) { const M = a.mount, t = Q.aim(M) - M.aim, c = Math.cos(t), s = Math.sin(t), [gx, gy] = Q.at(M.o.x, M.o.y); hold = M.hands().map(([X, Y]) => [gx + Q.ox + c * (X - M.x) - s * (Y - M.y), gy + Q.oy + s * (X - M.x) + c * (Y - M.y)]); } else if (a.mount) hold = a.mount.hands(); else if (a.veh && a.seat === 0) hold = wheelHands(car, Q || car); }
+    // recargando un arma montada, las manos dejan las empuñaduras y trabajan sobre ella
+    if (hold && a.mount && a.mount.gun.reload >= 0) { const M = a.mount; let X = M.x, Y = M.y, t = M.aim; if (Q) { const [gx, gy] = Q.at(M.o.x, M.o.y); X = gx + Q.ox; Y = gy + Q.oy; t = Q.aim(M); } hold = mountedHands(M, X, Y, t).reverse(); }
     { const i = a.tube, own = i >= 0; if (own || a.kit.tubes) this.rig.tubes(Math.max(0, (own ? a.tubes : a.remote ? 3 : 0) - (own && a.gi === i && a.guns[i].chamber ? 1 : 0))); }
-    this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
+    this.rig.update({ act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, mountLean: hold && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, spent: gun.id === 'rpg7' && !gun.chamber, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? 24 : 12) : a.alive ? 10 + y * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over);
     const sd = this.g.sunShadow || [0.5, -0.2]; const sh = this.rig.shadow; const h = a.alive ? a.height : 0.25;
     const bc = a.alive ? null : this.rig.bodyCenter(); sh.position.set((bc ? bc[0] : x) + sd[0] * h * 0.45, (bc ? bc[1] : y) + sd[1] * h * 0.45); if (bc) sh.scale.set(0.012, 0.009); sh.alpha = (a.alive ? 0.5 : 0.25) * a.sunlit + 0.12; sh.visible = !a.veh && this.rig.root.visible && this.rig.root.alpha > 0.05;
@@ -78,8 +81,6 @@ function drawPKMt(g) {
   g.beginFill(0x171717).drawRect(34, -1.3, 54, 2.6).endFill(); for (let x = 36; x < 54; x += 2.3) g.beginFill(0x2c2c2c).drawRect(x, -1.7, 1, 3.4).endFill();
   g.beginFill(0x0b0b0b).drawRoundedRect(86, -1.9, 7.5, 3.8, 0.8).endFill();
   g.lineStyle(1.6, 0x2a2a2a).moveTo(18, -4).quadraticCurveTo(24, -9, 30, -4).lineStyle(0);
-  g.beginFill(0x3d452f).drawRoundedRect(2, 4.4, 16, 12, 1.5).endFill(); g.beginFill(0x4a5438).drawRect(3.5, 6, 13, 2).endFill();
-  g.lineStyle(1.3, 0xb08d3c, 0.95); for (let k = 0; k < 6; k++) { g.moveTo(5 + k * 2, 4.4).lineTo(6 + k * 2, 1); } g.lineStyle(0);
   // asas de pala del afuste
   g.lineStyle(2.4, 0x1e1e1e).moveTo(-30, -5).lineTo(-36, -9).moveTo(-30, 5).lineTo(-36, 9).lineStyle(0);
 }
@@ -90,8 +91,6 @@ function drawDShK(g) {
   g.beginFill(0x181a19).drawRect(24, -2.2, 92, 4.4).endFill(); for (let x = 26; x < 62; x += 3.2) g.beginFill(0x2a2d2b).drawRect(x, -3.2, 1.6, 6.4).endFill();
   g.beginFill(0x0c0c0c).drawRoundedRect(112, -3.6, 11, 7.2, 1.2).endFill(); g.beginFill(0x2a2a2a).drawRect(114, -4.2, 2, 8.4).endFill();
   g.lineStyle(1.2, 0x3a3a38).drawCircle(70, 0, 6).lineStyle(0);
-  g.beginFill(0x3d452f).drawRoundedRect(-6, 5.8, 20, 13, 2).endFill(); g.beginFill(0x4c5638).drawRect(-4, 7.5, 16, 2).endFill();
-  g.lineStyle(1.6, 0xb59440, 0.95); for (let k = 0; k < 6; k++) g.moveTo(-3 + k * 3, 5.8).lineTo(-2 + k * 3, 2); g.lineStyle(0);
   g.lineStyle(3, 0x1a1a1a).moveTo(-24, -5).lineTo(-32, -10).moveTo(-24, 5).lineTo(-32, 10).lineStyle(0);
   g.beginFill(0x111).drawCircle(-32, -10, 2.4).drawCircle(-32, 10, 2.4).endFill();
   // escudo blindado transversal
@@ -110,11 +109,11 @@ class EmplacementView {
     const R = game.renderer; this.M = M;
     this.base = new PX.Graphics(); drawTripod(this.base, M.kind); this.base.scale.set(0.01); this.base.position.set(M.x, M.y); this.base.rotation = M.dir;
     R.lowProps.addChild(this.base);
-    this.body = new PX.Container(); this.gfx = new PX.Graphics(); (M.kind === 'dshk' ? drawDShK : drawPKMt)(this.gfx); this.body.addChild(this.gfx);
+    this.body = new PX.Container(); this.gfx = new PX.Graphics(); (M.kind === 'dshk' ? drawDShK : drawPKMt)(this.gfx); this.parts = new BeltParts(beltId(M)); this.body.addChild(this.gfx, this.parts.root);
     this.body.scale.set(0.01); this.body.position.set(M.x, M.y); this.body.zIndex = 30; R.lowActors.addChild(this.body);
   }
   render() {
-    const M = this.M, k = M.recoil;
+    const M = this.M, k = M.recoil, t = M.gun.reload; if (t >= 0 || this.busy) { this.parts.pose(t >= 0 ? reloadPose2(beltId(M), Math.min(1, t)) : null); this.busy = t >= 0; }
     this.body.rotation = M.aim + (Math.random() - 0.5) * k * 0.015;
     this.body.position.set(M.x - Math.cos(M.aim) * k * 0.02, M.y - Math.sin(M.aim) * k * 0.02);
   }

@@ -9,6 +9,8 @@ Una hoja de estilos (`css/polvo.css`), un módulo de piezas (`js/ui/kit.js`) y u
 - Las medidas van en rem. La raíz crece con la altura de la ventana y con la escala que elija el jugador (`--ui`).
 - Los lienzos piden los colores con `col('ac')`, así que la paleta alternativa y el contraste alto también les llegan.
 
+- Lo que no cambia una decisión no se enseña: las explicaciones van en `data-tip`, los avisos salen solo si hay algo que mirar y los paneles miden lo que ocupa su contenido. Sobre un mapa, flotan (`.fl`, con `data-pad`) y el mapa se centra en lo que queda libre.
+
 ## Piezas (`kit.js`)
 
 `h()` crea elementos y `add()` les pone hijos; `icon`, `btn`, `seg` (opciones excluyentes), `tabs`, `pnl`, `bar`, `pill`, `kv` (ficha), `canvas`, `modal` (devuelve una promesa), ayudas con `data-tip`, y las preferencias `ui` con `setUi` y `onUi`.
@@ -17,9 +19,10 @@ Una hoja de estilos (`css/polvo.css`), un módulo de piezas (`js/ui/kit.js`) y u
 
 | Módulo | Qué lleva |
 | --- | --- |
-| `menu.js` | Armazón: secciones, contexto (campaña o partida suelta, solo o en red), portada, barra de despliegue |
+| `menu.js` | Armazón. Tres sitios: Jugar (`ops`: mapa entero con la operación, el plan y la sala de red), Campaña y Equipo; historial y ajustes en la esquina. `dep` y `mp` son alias de `ops`; `ars`, de `kit` |
 | `tacmap.js` | Mapa táctico: terreno, símbolos, capas, zoom, rutas, marcadores y mediciones. Es el mismo en el menú y en la partida |
-| `planner.js` | Operaciones, informe, entrada y salida, vehículos y apoyo |
+| `planner.js` | Operaciones y su ficha: filas que enseñan lo elegido y se abren para cambiarlo. El mapa vuela a la zona |
+| `guns.js` | Armas en dibujo vectorial plano, a escala, por trazados SVG |
 | `equip.js` | Equipamiento y arsenal, sobre las rejillas de `sim/items.js` |
 | `campaign.js` | Campaña: situación, fuerzas, logística e historial |
 | `record.js` | Hoja de servicio, en `localStorage` |

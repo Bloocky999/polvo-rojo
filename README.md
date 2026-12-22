@@ -27,7 +27,7 @@ Juego táctico de infantería urbana en vista cenital y en tiempo real, para jug
 
 ## Multijugador
 
-En la pestaña «Multijugador», uno crea la partida y comparte el código de 5 letras, y los demás se unen con él. El anfitrión simula la milicia y el daño; cada jugador mueve su propio operador sin retraso. La conexión va directa entre navegadores (WebRTC con PeerJS), así que hace falta internet. Pueden jugar juntos el navegador (también en el móvil) y la versión de PC.
+En «Jugar», con el botón «En red», uno crea la sala y comparte el código de 5 letras, y los demás se unen con él. El anfitrión simula la milicia y el daño; cada jugador mueve su propio operador sin retraso. La conexión va directa entre navegadores (WebRTC con PeerJS), así que hace falta internet. Pueden jugar juntos el navegador (también en el móvil) y la versión de PC.
 
 ## Controles (teclado y ratón)
 

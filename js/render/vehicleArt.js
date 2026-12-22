@@ -83,6 +83,6 @@ export function drawM2(g) {
   g.clear(); g.lineStyle(2.4, 0x1c1b18).moveTo(-26, -5).lineTo(-33, -9).moveTo(-26, 5).lineTo(-33, 9).lineStyle(0); g.beginFill(0x101010).drawCircle(-33, -9, 2.2).drawCircle(-33, 9, 2.2).endFill();
   g.beginFill(0x232522).drawRoundedRect(-27, -5.6, 52, 11.2, 1.5).endFill(); g.beginFill(0x343733).drawRect(-22, -6.2, 30, 1.6).endFill(); g.beginFill(0x1a1b19).drawRect(-14, -3.4, 26, 6.8).endFill();
   g.beginFill(0x272927).drawRoundedRect(25, -3.3, 26, 6.6, 1.4).endFill(); for (let x = 28; x < 50; x += 4.4) g.beginFill(0x0d0d0d).drawCircle(x, 0, 1.3).endFill(); g.beginFill(0x181918).drawRect(51, -2.1, 66, 4.2).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(115, -2.7, 8, 5.4, 1).endFill();
-  g.beginFill(0x474e33).drawRoundedRect(-10, 6.4, 26, 15, 1.5).endFill(); g.beginFill(0x59613f).drawRect(-8, 8, 22, 2).endFill(); g.lineStyle(1.6, 0xb59440, 0.95); for (let k = 0; k < 6; k++) g.moveTo(-6 + k * 3.2, 6.4).lineTo(-4 + k * 3, 2.4); g.lineStyle(0); g.beginFill(0x2b2a24).drawRect(-3, -9.5, 13, 4).endFill();
+  g.beginFill(0x2b2a24).drawRect(-3, -9.5, 13, 4).endFill();
 }
 export function drawShield(g) { g.clear(); const A = 0x7d7253, B = 0x958963; g.beginFill(A); g.drawPolygon([62, -42, 67, -42, 67, 42, 62, 42]); g.drawPolygon([62, -42, 0, -55, 0, -60, 65, -47]); g.drawPolygon([62, 42, 0, 55, 0, 60, 65, 47]); g.endFill(); g.beginFill(B).drawRect(64.5, -41, 1.6, 82).endFill(); g.beginFill(0x24302c).drawRect(62.5, -34, 4, 17).drawRect(62.5, 17, 4, 17).endFill(); g.beginFill(0x151512).drawRect(61, -4.5, 7, 9).endFill(); }

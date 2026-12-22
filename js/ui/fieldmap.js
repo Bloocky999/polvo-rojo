@@ -5,7 +5,7 @@ import { carOK } from '../sim/game.js';
 import { TacMap, terrBase, cityBase, MARKS, metros, largo } from './tacmap.js';
 export class FieldMap {
   constructor(g) {
-    this.g = g; g.tac = g.tac || { mk: [], rt: [] }; this.seen = new Map(); this.guns = new Set(); this.cars = new Set(); this.map = new TacMap({ data: () => this.data(), notes: () => g.tac, pick: (q, x, y) => this.order(q, x, y), changed: () => { this.share(); this.info(true); } }); $('mapSlot').replaceChildren(this.map.el); this.cv = this.map.cv; this.cv.id = 'map'; this.leg = 0; this.open = false;
+    this.g = g; g.tac = g.tac || { mk: [], rt: [] }; this.seen = new Map(); this.guns = new Set(); this.cars = new Set(); this.map = new TacMap({ data: () => this.data(), notes: () => g.tac, pick: (q, x, y) => this.order(q, x, y), changed: () => { this.share(); this.info(true); } }); $('mapSlot').replaceChildren(this.map.el); this.map.pad = () => [0, 0, innerWidth > 860 ? $('mapInfo').offsetWidth + 14 : 0, 54]; this.cv = this.map.cv; this.cv.id = 'map'; this.leg = 0; this.open = false;
   }
   // lo que hayan visto los nuestros, apuntado aunque el mapa esté cerrado
   watch() {
@@ -18,7 +18,7 @@ export class FieldMap {
     return { me, mates, cars, goals, pin, contacts: [...this.seen.values()].map((c) => ({ x: c.x, y: c.y, a: g.time - c.t })), guns: [...this.guns].map((M) => ({ x: M.x, y: M.y, a: M.dir + M.arc[0], b: M.dir + M.arc[1], n: M.kind === 'dshk' ? 'DShK' : 'PKM en trípode' })) };
   }
   // clic en el mapa: órdenes para ese sitio
-  order(q, x, y) { const g = this.g, M = this.map, c = M.cv.getBoundingClientRect(), k = M.cv.width / c.width, v = q && q.t === 'car' ? g.vehicles.get(q.d.id) : null; if (v) { x = v.x; y = v.y; } else if (q && q.t === 'mark') { x = q.d.x; y = q.d.y; } g.orderMenu.show(c.left + (M.ox + x * M.s) / k, c.top + (M.oy + y * M.s) / k, x, y, v, M); M.paint(); }
+  order(q, x, y) { this.used = 1; const g = this.g, M = this.map, c = M.cv.getBoundingClientRect(), k = M.cv.width / c.width, v = q && q.t === 'car' ? g.vehicles.get(q.d.id) : null; if (v) { x = v.x; y = v.y; } else if (q && q.t === 'mark') { x = q.d.x; y = q.d.y; } g.orderMenu.show(c.left + (M.ox + x * M.s) / k, c.top + (M.oy + y * M.s) / k, x, y, v, M); M.paint(); }
   // a dónde va cada uno según su orden: la ruta de verdad si se conoce (en quien lleva la partida), o la línea recta
   goals() { const g = this.g, out = [], used = new Set(); for (const m of g.squad) { const a = m.a, O = m.order, v = a.veh; if (!a.alive || !O || (v && used.has(v))) continue; if (v && v.pilot && v.pilot.L) { used.add(v); out.push([[v.x, v.y], ...v.pilot.L.slice(v.pilot.i)]); } else if (O.type === 'route' && O.pts) out.push([[a.x, a.y], ...O.pts.slice(O.i)]); else if ((O.type === 'move' || O.type === 'drive') && O.x !== undefined && Math.hypot(O.x - a.x, O.y - a.y) > 4) { if (v) used.add(v); out.push([[a.x, a.y], [O.x, O.y]]); } } return out; }
   show(v) {
@@ -27,11 +27,11 @@ export class FieldMap {
   }
   info(force) {
     const g = this.g, V = g.warView, o = V && V.o, N = g.tac, key = JSON.stringify([o && o.mn, V && V.rd, o && o.c, N.mk.length, N.rt.length, g.squad.map((m) => (m.a.alive ? m.status : 0)), o && [...o.m, ...o.s].map((q) => q.s)]); if (!force && key === this.key) return; this.key = key; const I = $('mapInfo'); I.innerHTML = '';
-    add(I, h('h3', o ? o.n : g.D.name), h('p', o ? 'Operación en curso' : 'Limpieza del sector')); if (o) { add(I, h('div.sh', 'Objetivos'), h('ul', [...o.m, ...o.s].map((q) => h('li', { className: q.s === 1 ? 'ok' : q.s === 2 ? 'bad' : '' }, q.t))), h('div.sh', 'Situación'), h('p', o.c ? `Quedan ${o.c} cargas de demolición.` : 'Sin cargas de demolición.'), h('p', V.rd < 1 ? 'La milicia se ha quedado sin radio: sus avisos tardan.' : 'La milicia tiene radio: avisa en segundos.')); if (o.msg.length) add(I, h('div.sh', 'Últimos avisos'), o.msg.slice(-5).reverse().map((m) => h('p', m.t))); }
-    else add(I, h('div.sh', 'Situación'), h('p', this.seen.size ? `${this.seen.size} hostiles vistos y todavía en pie.` : 'Ningún hostil localizado.'));
-    const T = g.squad.filter((m) => m.a.alive); if (T.length) add(I, h('div.sh', 'Equipo'), h('ul', T.map((m) => h('li', m.name, h('span', { style: 'color:var(--t3)' }, m.status || '')))), h('p', 'Haz clic en un sitio o en un vehículo del mapa para dar una orden.'));
-    add(I, h('div.sh', 'Plan')); if (N.rt.length > 1) add(I, h('p', `Ruta de ${metros(largo(N.rt))}.`)); if (N.mk.length) add(I, h('ul', N.mk.map((m, i) => h('li', `${i + 1}. ${(MARKS.find((q) => q[0] === m.k) || MARKS[0])[1]}`, h('span', { style: 'color:var(--t3)' }, metros(Math.hypot(m.x - g.player.a.x, m.y - g.player.a.y))), h('button', { type: 'button', ariaLabel: 'Quitar marcador', onclick: () => { N.mk.splice(i, 1); this.map.note(); } }, icon('del')))))); if (N.rt.length < 2 && !N.mk.length) add(I, h('p', 'Traza una ruta o coloca marcadores con las herramientas de la izquierda.' + (g.net ? ' Los ve todo el equipo.' : '')));
-    add(I, h('p', { style: 'margin-top:auto;padding-top:var(--s4);color:var(--t3)' }, 'La partida sigue mientras miras el mapa. Puedes seguir andando; M o Esc lo cierra.'));
+    add(I, h('h3', o ? o.n : g.D.name)); if (o) { add(I, h('ul.obs', [...o.m.map((q) => [q, '']), ...o.s.map((q) => [q, '.sec'])].map(([q, c]) => h('li' + c + (q.s === 1 ? '.ok' : q.s === 2 ? '.bad' : ''), q.t)))); if (o.c) add(I, h('p', `${o.c} cargas de demolición`)); if (V.rd < 1) add(I, h('p', 'La milicia está sin radio')); if (o.msg.length) add(I, h('div.sh', 'Avisos'), o.msg.slice(-3).reverse().map((m) => h('p', m.t))); }
+    else add(I, h('p', this.seen.size ? `${this.seen.size} hostiles a la vista` : 'Ningún hostil localizado'));
+    const T = g.squad.filter((m) => m.a.alive); if (T.length) add(I, h('ul.sqs', T.map((m) => h('li', h('b', m.name), h('span', m.status || ''))))); if (N.rt.length > 1) add(I, h('p', `Tu ruta: ${metros(largo(N.rt))}`));
+    if (N.mk.length) add(I, h('ul', N.mk.map((m, i) => h('li', (MARKS.find((q) => q[0] === m.k) || MARKS[0])[1], h('span', metros(Math.hypot(m.x - g.player.a.x, m.y - g.player.a.y))), h('button', { type: 'button', ariaLabel: 'Quitar marcador', onclick: () => { N.mk.splice(i, 1); this.map.note(); } }, icon('del'))))));
+    if (!this.used) add(I, h('p.lo', 'Pulsa en el mapa para dar una orden.'));
   }
   share() { const n = this.g.net; if (n) n.shareTac && n.shareTac(this.g.tac); }
   // plan que llega de otro jugador
