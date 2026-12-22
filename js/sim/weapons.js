@@ -19,10 +19,11 @@ export const WEAPONS = {
   // armas montadas en emplazamiento (trípode): sin balanceo del tirador, retroceso absorbido por el montaje
   pkm_t: { name: 'PKM · trípode', cal: '7.62×54R', rpm: 680, modes: ['AUTO'], mag: 200, mags: 3, v0: 825, E0: 3500, k: 0.0010, dmg: 58, hip: 0.0075, ads: 0.0045, kick: 0.006, bloom: 0.0018, tac: 7.5, empty: 8.0, loud: 230, sup: true, steel: true, adsT: 0.3, move: 0, tracer: 4, snd: 'pkm', mounted: 1, traverse: 2.6 },
   dshk: { name: 'DShKM 12,7', cal: '12.7×108 mm', rpm: 580, modes: ['AUTO'], mag: 50, mags: 4, v0: 850, E0: 18000, k: 0.0006, dmg: 160, hip: 0.0085, ads: 0.005, kick: 0.012, bloom: 0.0026, tac: 9.0, empty: 9.5, loud: 270, sup: true, steel: true, adsT: 0.35, move: 0, tracer: 3, snd: 'dshk', mounted: 1, traverse: 1.5 },
+  m2: { name: 'M2HB .50', cal: '12.7×99 mm', rpm: 550, modes: ['AUTO'], mag: 100, mags: 5, v0: 890, E0: 17000, k: 0.0006, dmg: 155, hip: 0.0085, ads: 0.0048, kick: 0.011, bloom: 0.0024, tac: 8.0, empty: 8.8, loud: 270, sup: true, steel: false, adsT: 0.35, move: 0, tracer: 5, snd: 'dshk', mounted: 1, traverse: 1.7 },
 };
 // calor por disparo (fracción del límite del cañón): con fuego continuo un fusil se satura hacia los 130-160
 // disparos, una ametralladora de cinta hacia los 250-350; el ánima se enfría más deprisa cuanto más caliente está
-const HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, dshk: 1 / 220 };
+const HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, dshk: 1 / 220, m2: 1 / 240 };
 export function coolGun(gun, dt) { if (gun.heat > 0) gun.heat = Math.max(0, gun.heat - dt * (0.006 + 0.03 * gun.heat)); if (gun.hot && gun.heat < 0.8) gun.hot = false; }
 const MT = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7',  m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' };
 for (const k in WEAPONS) { WEAPONS[k].id = k; WEAPONS[k].magType = MT[k] || null; WEAPONS[k].heat = HEAT[k] ?? 1 / 150; WEAPONS[k].barrel = k === 'm249' || k === 'pkm' || k === 'pkm_t'; }

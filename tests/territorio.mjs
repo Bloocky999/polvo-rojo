@@ -40,7 +40,7 @@ export default function () {
   }
   // ------------------------------------------------ 4, 5 y 6 · el mismo pueblo entero y por trozos tiene que comportarse igual
   {
-    const T = new Territory(4242), s = T.sites.find((q) => q.kind === 'town'), { W, D } = siteWorld(T, s), [ox, oy] = s.r, g1 = newGame({}), g2 = partida({ map: 'terr', seed: 4242, inicio: { x: (s.r[0] + s.r[2]) / 2, y: s.r[1] + s.ay, dir: 0 }, rIn: 160 }), V = g2.world;
+    const T = new Territory(4242), s = T.sites.find((q) => q.kind === 'town'), { W, D } = siteWorld(T, s), [ox, oy] = s.r, g1 = newGame({}), g2 = partida({ map: 'terr', seed: 4242, inicio: { x: (s.r[0] + s.r[2]) / 2, y: s.r[1] + s.ay, dir: 0 }, rIn: 160 }), V = g2.world; for (const v of g2.vehicles.list.slice()) g2.vehicles.drop(v); // aquí se compara el terreno
     g1.world = W; W.airVersion = 1; W.headless = true; W.markDirty = () => {}; g1.doors = new Doors(g1, D.doors); W.leafBlock = (...a) => !!g1.doors.leafHit(...a, null); W.computeBlock(); W.buildNav();
     const r = new RNG(3), pt = () => [r.range(2, W.wm - 2), r.range(2, W.hm - 2)], junto = () => { const v = r.int(1, 2) * 64, q = r.range(-12, 12); return r.next() < 0.6 ? [v + q, r.range(2, W.hm - 2)] : [r.range(2, W.wm - 2), 64 + q]; };
     { let d = 0, si = 0; for (let k = 0; k < 6000; k++) { const [a, b] = junto(), [c, e] = [a + r.range(-45, 45), b + r.range(-45, 45)]; if (c < 1 || e < 1 || c > W.wm - 1 || e > W.hm - 1) continue; const z = r.range(0.4, 1.6), p = W.los(a, b, z, c, e, 1.4), q = V.los(a + ox, b + oy, z, c + ox, e + oy, 1.4); if (p !== q) d++; if (p) si++; } R.si(!d && si > 300, 'visión: 6000 líneas que cruzan fronteras, igual que en el mapa de una pieza', `${si} despejadas, ${d} distintas`); }

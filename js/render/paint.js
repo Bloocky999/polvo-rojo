@@ -291,6 +291,7 @@ export function paintDoor(kind, mat, w) {
   return c;
 }
 
+export { box, rr, lg, rg, mk, blotch, clipBox, grit, glassPane };
 // ---------- registro ----------
 const VEH = { car_sedan: {}, car_suv: { roofBack: -0.38, cab: 0.17, rack: 1 }, car_pickup: { bed: 1, roofBack: -0.06, cab: 0.2, cargo: 1 }, car_van: { roofBack: -0.47, cab: 0.4 }, car_wreck: { wreck: 1 }, technical: { bed: 1, roofBack: -0.06, cab: 0.2, mg: 1 } };
 export function paintProp(inst) {

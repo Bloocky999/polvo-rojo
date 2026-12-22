@@ -21,8 +21,8 @@ export class Ballistics {
   }
   step(b, dt) {
     const g = this.g, W = g.world; b.px = b.x; b.py = b.y; b.life += dt;
-    let rem = b.v * dt; let guard = 0;
-    while (rem > 1e-4 && guard++ < 6) {
+    const VH = g.vehicles && g.vehicles.list.length ? g.vehicles : null; let rem = b.v * dt; let guard = 0; const most = VH ? 18 : 6;
+    while (rem > 1e-4 && guard++ < most) {
       const ax = b.x, ay = b.y, az = b.z, len = rem;
       const bx = ax + b.dx * len, by = ay + b.dy * len, bz = az + b.dz * len;
       // 1) personajes: impacto más cercano a lo largo del tramo
@@ -40,7 +40,7 @@ export class Ballistics {
         // bala que baja con mucha inclinación (de cerca, o sobre alguien agachado o caído): por el lateral pasa por
         // encima, pero entra por arriba del cuerpo antes de salir por el otro lado
         if (z > top && bz < az) { const tc = (top - 0.01 - az) / (bz - az), t2 = (-B + Math.sqrt(disc)) / (2 * A); if (tc >= t && tc <= Math.min(1, t2) && tc < hitT) { t = tc; z = top - 0.01; } }
-        if (z < 0 || z > top) continue;
+        if (z < 0 || z > top || (a.zs && z < a.zs[0])) continue;
         hitA = a; hitT = t; hitZ = z;
       }
       // inclinado: tronco (a medio camino) y cabeza (en el extremo), fuera de la vertical de los pies
@@ -57,8 +57,10 @@ export class Ballistics {
       }
       // hoja de puerta abierta delante: es un panel fino de madera o chapa
       let dHit = g.doors ? g.doors.leafHit(ax, ay, az, bx, by, bz, b.doorIds) : null; if (dHit && hitA && dHit.t >= hitT) dHit = null;
+      // panel o pieza de un vehículo
+      let vHit = VH ? VH.rayHit(ax, ay, az, bx, by, bz, b, len) : null; if (vHit && ((hitA && vHit.t >= hitT) || (dHit && vHit.t >= dHit.t))) vHit = null; else if (vHit) dHit = null;
       // 2) celdas atravesadas
-      let stopT = Math.min(hitA ? hitT : 1, dHit ? dHit.t : 1), ended = false, rico = null, enterPt = null;
+      let stopT = Math.min(hitA ? hitT : 1, dHit ? dHit.t : 1, vHit ? vHit.t : 1), ended = false, rico = null, enterPt = null;
       let lastI = W.idx(ax, ay);
       W.trace(ax, ay, bx, by, (ci, t0, t1) => {
         if (t0 > stopT) return true;
@@ -92,6 +94,7 @@ export class Ballistics {
       if (rico) { this.ricochet(b, rico); continue; }
       if (dHit && !ended && tEnd >= dHit.t - 1e-6) { (b.doorIds || (b.doorIds = new Set())).add(dHit.id); this.hitSurface(b, dHit.x, dHit.y, dHit.z, dHit.m, dHit.nx, dHit.ny);
         b.E -= SMP[dHit.m].res * 0.12 * (b.w.pen || 1); if (b.E <= 0) return false; continue; }
+      if (vHit && !ended && tEnd >= vHit.t - 1e-6) { if (!VH.bullet(b, vHit)) return false; b.x += b.dx * 0.002; b.y += b.dy * 0.002; b.z += b.dz * 0.002; continue; }
       if (hitA && !ended && tEnd >= hitT - 1e-6) { if (!this.hitActor(b, hitA, hitZ)) return false; continue; }
       if (ended) return false;
     }
@@ -125,7 +128,7 @@ export class Ballistics {
   }
   hitActor(b, a, z) {
     (b.hitIds || (b.hitIds = new Set())).add(a.id); // una bala alcanza a cada cuerpo una sola vez
-    const h = a.height, rel = z / h;
+    const h = a.height, rel = a.zs ? clamp((z - a.zs[0]) / (h - a.zs[0]), 0, 1) * 0.62 + 0.38 : z / h; // sentado, por encima del asiento asoman tronco y cabeza
     // zona por altura y desplazamiento lateral respecto al eje del cuerpo
     const lk = rel > 0.86 ? 1 : rel > 0.5 ? 0.7 : 0, lat = ((b.x - a.x - (a.leanX || 0) * lk) * Math.sin(a.aim) - (b.y - a.y - (a.leanY || 0) * lk) * Math.cos(a.aim));
     let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');

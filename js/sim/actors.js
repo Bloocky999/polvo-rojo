@@ -124,9 +124,10 @@ export class Actor {
     return true;
   }
   get w() { return this.gun.w; }
-  get eyeZ() { return this.downed ? 0.35 : this.crouch ? 1.02 : 1.58; }
-  get muzzleZ() { return this.downed ? 0.3 : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42; }
-  get height() { return !this.alive || this.downed ? 0.35 : this.crouch ? 1.18 : 1.8; }
+  // en un vehículo (zs: altura del asiento y de la coronilla) las alturas salen de la plaza
+  get eyeZ() { return this.zs ? this.zs[1] - 0.13 : this.downed ? 0.35 : this.crouch ? 1.02 : 1.58; }
+  get muzzleZ() { return this.zs ? this.zs[1] - 0.27 : this.downed ? 0.3 : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42; }
+  get height() { return this.zs ? this.zs[1] : !this.alive || this.downed ? 0.35 : this.crouch ? 1.18 : 1.8; }
   // altura a la que apunta un tirador situado en (sx,sy,sz): el pecho si se ve; si no, la parte que asoma
   // (la cabeza tras un parapeto bajo). Se cachea un momento por tirador
   aimZFrom(s) {
@@ -140,7 +141,7 @@ export class Actor {
   get lx() { return this.x + (this.leanX || 0); }
   get ly() { return this.y + (this.leanY || 0); }
   updateLean(dt) {
-    const tgt = this.alive && !this.mount && !this.downed && !this.sprint ? this.leanT || 0 : 0;
+    const tgt = this.alive && !this.mount && !this.veh && !this.trans && !this.downed && !this.sprint ? this.leanT || 0 : 0;
     // muelle amortiguado: arranca y frena con suavidad, como un cuerpo con peso
     let L = this.lean || 0, V = this.leanV || 0; const n = Math.max(1, Math.ceil(dt / 0.017)), h = dt / n; for (let i = 0; i < n; i++) { V += ((tgt - L) * 170 - V * 25) * h; L += V * h; } this.lean = L; this.leanV = V;
     if (Math.abs(L) < 0.01 && !tgt) { this.lean = this.leanV = this.leanX = this.leanY = 0; return; }
@@ -149,10 +150,10 @@ export class Actor {
     let lim = want; for (let s = 0.05; s <= want + 0.14; s += 0.05) { const i = W.idx(this.x + sg * s, this.y); if (i < 0 || W.solidAt(i, z)) { lim = Math.max(0, s - 0.16); break; } }
     this.leanX = sg * Math.min(want, lim); this.leanY = 0;
   }
-  get torsoZ() { return this.downed ? 0.25 : this.crouch ? 0.78 : 1.28; }
+  get torsoZ() { return this.zs ? this.zs[0] * 0.45 + this.zs[1] * 0.55 : this.downed ? 0.25 : this.crouch ? 0.78 : 1.28; }
   // ---------------- movimiento con inercia y colisión con la rejilla
   move(dt, tvx, tvy, acc = 14, dec = 18) {
-    if (this.mount) { this.speed = 0; this.vx = this.vy = 0; return; }
+    if (this.veh || this.trans) return; if (this.mount) { this.speed = 0; this.vx = this.vy = 0; return; }
     this.px = this.x; this.py = this.y;
     const ax = tvx - this.vx, ay = tvy - this.vy, al = Math.hypot(ax, ay), maxA = ((tvx || tvy) ? acc : dec) * dt;
     if (al > maxA) { this.vx += (ax / al) * maxA; this.vy += (ay / al) * maxA; } else { this.vx = tvx; this.vy = tvy; }
@@ -162,7 +163,8 @@ export class Actor {
     // pisadas
     if (this.speed > 0.3) { this.stepD += this.speed * dt; const stride = this.crouch ? 0.55 : this.sprint ? 0.95 : this.speed < 1.3 ? 0.6 : 0.72; if (this.stepD > stride) { this.stepD = 0; this.onStep(); } }
   }
-  collide() {
+  collide(noVeh) {
+    if (!noVeh && this.g.vehicles.list.length) this.g.vehicles.blockActor(this);
     const W = this.g.world, r = this.r, inv = 8;
     for (let it = 0; it < 2; it++) {
       const x0 = Math.floor((this.x - r) * inv), x1 = Math.floor((this.x + r) * inv), y0 = Math.floor((this.y - r) * inv), y1 = Math.floor((this.y + r) * inv);
@@ -174,7 +176,7 @@ export class Actor {
       }
     }
     // separación entre personajes
-    for (const o of near(this.g, this.x, this.y, 0.5)) { if (o === this || !o.alive) continue; const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy); if (d < 0.5 && d > 1e-4) { const p = (0.5 - d) * 0.5; this.x += (dx / d) * p; this.y += (dy / d) * p; } }
+    for (const o of near(this.g, this.x, this.y, 0.5)) { if (o === this || !o.alive || o.veh || o.trans) continue; const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy); if (d < 0.5 && d > 1e-4) { const p = (0.5 - d) * 0.5; this.x += (dx / d) * p; this.y += (dy / d) * p; } }
   }
   onStep() {
     const g = this.g, W = g.world, i = W.idx(this.x, this.y); if (i < 0) return;
@@ -226,7 +228,7 @@ export class Actor {
   }
   // granada de mano: sacar la anilla, echar el brazo atrás y soltar a mitad del gesto
   throwGrenade(tx, ty) {
-    if (!this.alive || this.busy || this.downed || this.mount) return false;
+    if (!this.alive || this.busy || this.downed || this.mount || this.trans || (this.veh && !this.g.vehicles.canFire(this))) return false;
     let it = null; if (this.inv) { it = this.inv.find((i) => i.def.kind === 'grenade'); if (!it) return false; } else if (!(this.grenades > 0)) return false;
     if (this.gun.reload >= 0) this.gun.reload = -1;
     this.g.audio?.play('gren_pin', this.x, this.y, { gain: 0.7, wet: 0.2 });
@@ -305,7 +307,7 @@ export class Actor {
       }
     }
   }
-  canFire() { const gun = this.gun; return this.alive && !this.downed && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
+  canFire() { const gun = this.gun; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.downed && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
   // encasquillamiento: tirar del cerrojo, sacar el cartucho atascado y volver a alimentar
   startClear() {
     const gun = this.gun; if (!gun.jam || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel')) || this.busy) return false;

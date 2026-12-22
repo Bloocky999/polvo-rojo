@@ -12,6 +12,8 @@ export const SM = {
   NONE: 0, PLASTER: 1, ADOBE: 2, BLOCK: 3, CONCRETE: 4, BRICK: 5, SHEET: 6, ROOF: 7, DOOR_WOOD: 8, DOOR_METAL: 9,
   SANDBAG: 10, HESCO: 11, FENCE: 12, FOLIAGE: 13, TRUNK: 14, AWNING: 15, WOOD: 16, VEHICLE: 17, ENGINE: 18,
   STEEL: 19, FABRIC: 20, PLASTIC: 21, STONE: 22, APPLIANCE: 23, TIRE: 24, CARDBOARD: 25, GLASS: 26,
+  // solo en paneles de vehículos (no hay celdas de estos): su resistencia es la del metal macizo, no la de un volumen hueco
+  RHA: 27, PLATE: 28, ALU: 29, BGLASS: 30,
 };
 // res: energía (J) que absorbe cada metro atravesado. hard: propensión al rebote (0-1).
 // snd: familia de sonido de impacto. fx: estilo de partículas. opq: bloquea la vista.
@@ -45,6 +47,10 @@ SMP[SM.APPLIANCE] = T(2600, 0.7, 'metal', 'metal', 1, 0.2, 1, 0xd0d0cc);
 SMP[SM.TIRE] = T(3500, 0.05, 'rubber', 'rubber', 1, 0.2, 1, 0x222222);
 SMP[SM.CARDBOARD] = T(250, 0, 'cardboard', 'paper', 1, 0.7, 1, 0xa88a5a);
 SMP[SM.GLASS] = T(60, 0, 'glass', 'glass', 0, 0.5, 1, 0xcfe4ea);
+SMP[SM.RHA] = T(230000, 0.95, 'metal', 'metal', 1, 0.05, 1, 0x6a6f66);
+SMP[SM.PLATE] = T(120000, 0.8, 'vehicle', 'metal', 1, 0.2, 1, 0x80827a);
+SMP[SM.ALU] = T(60000, 0.65, 'vehicle', 'metal', 1, 0.2, 1, 0x8a8c80);
+SMP[SM.BGLASS] = T(70000, 0.35, 'glass', 'glass', 0, 0.3, 1, 0xbfd4d8);
 // Materiales que el shader de suelo dibuja como "coronación" de estructura
 export const isStructTop = (m) => m >= 1 && m <= 6;
 // Paletas de enlucido para muros (también usadas en el shader con el mismo índice)

@@ -102,7 +102,7 @@ function mapPreview() {
   mapT = setTimeout(() => {
     try {
       if (opts.map === 'terr') { const T = new Territory(opts.seed, TERR_SIZE), cv = $('mMapCv'), s = Math.min(cv.width, cv.height) / T.size; drawTerritory(cv, T, s, (cv.width - T.size * s) / 2, 0); $('mMapName').textContent = T.name; const nT = T.sites.filter((q) => q.kind === 'town').length, nV = T.sites.length - nT; $('mMapZones').textContent = `${nT} poblaciones, ${nV} aldeas, ${T.posts.length} puesto${T.posts.length > 1 ? 's' : ''} de control. Prueba técnica de mundo extenso: ${T.size / 1000 | 0} × ${T.size / 1000 | 0} km.`;
-        $('mBriefMap').textContent = `Un kilómetro cuadrado de campo abierto, carreteras y poblaciones ocupadas por la milicia. Entras por la carretera del este. El terreno se carga a medida que avanzas.`; $('mMapBusy').hidden = true; menu.summary?.(); return; }
+        $('mBriefMap').textContent = `Un kilómetro cuadrado de campo abierto, carreteras y poblaciones ocupadas por la milicia. Entras por la carretera del este, donde esperan tres Humvee: uno de transporte, uno artillado y uno blindado. El terreno se carga a medida que avanzas.`; $('mMapBusy').hidden = true; menu.summary?.(); return; }
       const W = new World(MAP_W, MAP_H), D = proc ? buildProcedural(W, opts.seed) : buildDistrict(W); if (!D.name) D.name = 'Sector Bravo';
       drawPlan($('mMapCv'), W, D);
       const zones = proc ? [...new Set(D.zones)].map((z) => z.toLowerCase()) : ['viviendas', 'mercado', 'tiendas', 'zona industrial', 'gasolinera', 'puesto de control', 'obra', 'complejo', 'palmeral', 'wadi', 'depósito'];
@@ -326,7 +326,9 @@ function frame(now) {
     const nx = clamp((inp.sx - innerWidth / 2) / (innerWidth / 2), -1, 1), ny = clamp((inp.sy - innerHeight / 2) / (innerHeight / 2), -1, 1), cv = (n) => Math.sign(n) * Math.pow(Math.abs(n), 1.35);
     ox = cv(nx) * reach * (vv.vw / big); oy = cv(ny) * reach * (vv.vh / big) * 1.7;
   } else { ox = (inp.wx - pa.x) * 0.26; oy = (inp.wy - pa.y) * 0.26; const ol = Math.hypot(ox, oy); if (ol > 9) { ox *= 9 / ol; oy *= 9 / ol; } }
-  const k = Math.min(1, rt * 6); cam.x += (pa.x + ox - cam.x) * k; cam.y += (pa.y + oy - cam.y) * k; cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) - cam.zoom) * Math.min(1, rt * 5);
+  // en un vehículo la cámara va por delante según la velocidad y se aleja un poco
+  const veh = pa.veh, vz = veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + 0.16) : 1; if (veh && !pa.mount && !pa.ads) { ox = ox * 0.7 + clamp(veh.vx * 0.62, -12, 12); oy = oy * 0.7 + clamp(veh.vy * 0.62, -9, 9); }
+  const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); cam.x += (pa.x + ox - cam.x) * k; cam.y += (pa.y + oy - cam.y) * k; cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) * vz - cam.zoom) * Math.min(1, rt * 5);
   { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   cam.shake *= Math.exp(-rt * 9); const kk = cam.kick || 0; cam.kx = -Math.cos(pa.aim) * kk * 0.2; cam.ky = -Math.sin(pa.aim) * kk * 0.2; cam.kick = kk * Math.exp(-rt * 18);
   // techos: se ocultan en el edificio donde está el operador
@@ -341,7 +343,7 @@ function frame(now) {
   const tr = R.tracers; tr.clear();
   for (const b of game.ballistics.list) { const L = b.tracer ? 3.2 : 1.1; tr.lineStyle(b.tracer ? 0.05 : 0.018, b.tracer ? 0xff7a3a : 0xffe2b0, b.tracer ? 0.95 : 0.35); tr.moveTo(b.x - b.dx * L, b.y - b.dy * L); tr.lineTo(b.x, b.y); if (b.tracer) game.fx.light(b.x, b.y, 1.2, 3, [1, 0.45, 0.2], 1.2, 0.02, 1); }
   // luces del fotograma
-  const lights = game.lights.concat(game.fx.lights);
+  const lights = game.lights.concat(game.fx.lights); game.views.lamps(lights);
   const torch = (a, int) => lights.push({ x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 22, color: [1, 0.97, 0.9], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.985, 0.9], prio: 4 });
   for (const h of game.humans) if (h.flashlight && h.alive && !h.gone) torch(h, game.night ? 2.4 : 1.3);
   for (const h of game.hostiles) if (h.a._torchOn && !h.a.asleep && h.a.rig && h.a.rig.root.alpha > 0.05) torch(h.a, 1.7);
@@ -350,6 +352,8 @@ function frame(now) {
   const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), clamp((4200 - H.blood) / 1400, 0, 1), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6, 0, 1), 0, 0], grain: game.night ? 0.045 : 0.026 };
   if (!me.alive) post.fx = pa === me ? [0.4, 0, 1, 0] : [0, 0, 0.25, 0];
   if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0];
+  // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra
+  if (game.terr && !game.night) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); R.compShader.uniforms.uExpo = game.env.expo * game.adE; }
   R.frame({ time: game.time, lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: 66 }, post });
   R.adaptive(dtMs);
   game.audio.update(rt, { listener: { x: pa.x, y: pa.y }, indoor: W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });

@@ -8,6 +8,7 @@ import { Actor } from './actors.js';
 import { AI, Squad } from './ai.js';
 import { Emplacement } from './emplacements.js';
 import { CH_M } from '../world/chunks.js';
+import { sat } from './vehicles.js';
 import { genChunk } from '../world/territory.js';
 import { thin, arm } from '../world/milicia.js';
 import { S, RNG, srnd } from '../core/util.js';
@@ -61,8 +62,14 @@ export class Stream {
   // ---------- milicia
   // a partir de aquí cada trozo nuevo trae a los suyos (la primera vez que se carga)
   begin() { this.open = true; this.W.coarse(); // el plano grueso de rutas, durante la carga y no en la primera búsqueda
-    for (const k of [...this.W.slots.keys()].sort((a, b) => a - b)) this.populate(k); if (this.auth) this.patrols(); }
-  populate(k) { if (!this.auth || this.done.has(k)) return; this.done.add(k); const D = this.data.get(k); for (const s of D.spawns) this.g.spawnHostile(s); D.spawns = null; }
+    for (const k of [...this.W.slots.keys()].sort((a, b) => a - b)) this.populate(k); if (this.auth) { this.patrols(); this.motorPool(); } }
+  populate(k) { if (!this.auth || this.done.has(k)) return; this.done.add(k); const D = this.data.get(k); for (const s of D.spawns) this.g.spawnHostile(s); D.spawns = null; const P = this.T.posts.find((p) => p.key === k); if (P) this.crew(P); }
+  // camioneta armada del puesto de control: un tirador arriba, y parada
+  crew(P) { const g = this.g, c = Math.cos(P.dir), s = Math.sin(P.dir), v = this.park1('technical', [[14, 5.6], [-14, 5.6], [14, -5.6], [18, 6.5], [-18, -6.5]].map(([u, w]) => [P.x + u * c - w * s, P.y + u * s + w * c]), P.dir); if (!v) return; const ai = g.spawnHostile(arm([{ sq: 'Control ' + (P.id + 1), x: v.x, y: v.y, dir: v.h, wpn: 'akm', st: 'idle', role: 'gunner' }])[0]); g.vehicles.sit(v, 2, ai.a); }
+  // deja un vehículo en el primer sitio donde quepa y, si se pide, con tantos metros libres por delante para salir
+  park1(type, L, h, salida = 0) { const V = this.g.vehicles; for (const [x, y, k] of L) { const a = k ?? h, v = V.add({ type, x, y, h: a }), c = Math.cos(a), s = Math.sin(a); let ok = this.W.loadedAt(x, y) && !V.list.some((u) => u !== v && Math.hypot(u.x - x, u.y - y) < 4.4); for (let e = 0; ok && e <= salida; e += 0.5) if (V.probe(v, x + c * e, y + s * e, a).n || V.list.some((u) => u !== v && sat(Object.assign(Object.create(Object.getPrototypeOf(v)), v, { x: x + c * e, y: y + s * e }), u))) ok = false; if (ok) return v; V.drop(v); } return null; }
+  // vehículos propios junto a la salida, en batería y de cara a la carretera: ninguno le corta el paso a otro
+  motorPool() { const S0 = this.g.D.start, T = this.T, P = []; for (let u = 9; u < 70; u += 1) for (const k of [1, -1]) { const x0 = S0.x + Math.cos(S0.dir) * u, y0 = S0.y + Math.sin(S0.dir) * u, seg = T.road(x0, y0).seg; if (!seg) continue; const t = ((x0 - seg.ax) * (seg.bx - seg.ax) + (y0 - seg.ay) * (seg.by - seg.ay)) / seg.L ** 2, nx = -(seg.by - seg.ay) / seg.L * k, ny = (seg.bx - seg.ax) / seg.L * k, cx = seg.ax + (seg.bx - seg.ax) * t, cy = seg.ay + (seg.by - seg.ay) * t; P.push([cx + nx * 7.4, cy + ny * 7.4, Math.atan2(-ny, -nx)]); } for (const type of ['humvee_gun', 'humvee_cargo', 'humvee_armor']) this.park1(type, P, 0, 8); }
   // patrullas que recorren los caminos entre poblaciones. Nacen dormidas y entran en detalle cuando alguien se acerca
   patrols() {
     const g = this.g, T = this.T, n = Math.round(({ recluta: 2, veterano: 3, elite: 5 }[g.diff] ?? 3) * Math.max(1, (T.size / 1000) ** 2 * 0.8)), R = new RNG((T.seed ^ 0x77aa) >>> 0), P = T.sites; if (P.length < 2) return;
@@ -72,15 +79,15 @@ export class Stream {
   }
   left() { let n = 0; for (const s of this.T.sites) for (let y = s.c[1]; y < s.c[3]; y++) for (let x = s.c[0]; x < s.c[2]; x++) if (!this.done.has(y * this.W.C + x)) n++; for (const p of this.T.posts) if (!this.done.has(p.key)) n++; return n; }
   // ---------- dormir y despertar
-  sleep(ai) { const g = this.g, a = ai.a, i = g.actors.indexOf(a); if (i < 0) return; g.actors.splice(i, 1); const j = g.ai.indexOf(ai); if (j >= 0) g.ai.splice(j, 1); if (a.mount) { ai.wasOn = a.mount.id; a.mount.dismount(); } a.asleep = true; a._vis = false; a.vx = a.vy = 0; ai.path = null; ai.tgt = null; ai.visible = false; ai.slept = g.time; this.sleeping.push(ai); g.events.emit('sleep', a); }
+  sleep(ai) { const g = this.g, a = ai.a, i = g.actors.indexOf(a); if (i < 0) return; g.actors.splice(i, 1); const j = g.ai.indexOf(ai); if (j >= 0) g.ai.splice(j, 1); if (a.mount && !a.veh) { ai.wasOn = a.mount.id; a.mount.dismount(); } a.asleep = true; a._vis = false; a.vx = a.vy = 0; ai.path = null; ai.tgt = null; ai.visible = false; ai.slept = g.time; this.sleeping.push(ai); g.events.emit('sleep', a); }
   rouse(ai) {
-    const g = this.g, a = ai.a, W = this.W, n = W.nearestNav(a.x, a.y, 24); if (n >= 0) { const [x, y] = W.navXY(n); if (Math.hypot(x - a.x, y - a.y) > 0.3 || !W.nav[W.navCell(a.x, a.y)]) { a.x = x; a.y = y; } } a.px = a.x; a.py = a.y; a.asleep = false;
+    const g = this.g, a = ai.a, W = this.W, n = a.veh ? -1 : W.nearestNav(a.x, a.y, 24); if (n >= 0) { const [x, y] = W.navXY(n); if (Math.hypot(x - a.x, y - a.y) > 0.3 || !W.nav[W.navCell(a.x, a.y)]) { a.x = x; a.y = y; } } a.px = a.x; a.py = a.y; a.asleep = false;
     this.sleeping.splice(this.sleeping.indexOf(ai), 1); g.actors.push(a); if (a.alive) g.ai.push(ai); if (ai.wasOn !== undefined) { const M = g.emp(ai.wasOn); if (M && a.alive && M.free()) M.mount(a); ai.wasOn = undefined; }
     // lo que pasaba hace un buen rato ya no pasa
     if (a.alive && g.time - ai.slept > 40 && !ai.friendly) { a.supp = 0; ai.squad.engaged = false; if (ai.state !== 'wounded') ai.set(ai.route ? 'patrol' : 'idle'); ai.know = null; }
     if (a.announced) g.events.emit('wake', a); else { a.announced = true; g.events.emit('spawn', a); }
   }
-  wake() { if (!this.auth) return; for (const ai of this.sleeping.slice()) { const a = ai.a; if (a.alive) this.travel(ai); if (this.W.loadedAt(a.x, a.y)) this.rouse(ai); } }
+  wake() { if (!this.auth) return; for (const ai of this.sleeping.slice()) { const a = ai.a; if (a.alive && !a.veh) this.travel(ai); if (this.W.loadedAt(a.x, a.y)) this.rouse(ai); } }
   // avance de un dormido: sin celdas, a paso constante por la red de caminos (0,2 s cada vez)
   travel(ai) {
     const a = ai.a, g = this.g; let v = 0, L = null; if (ai.friendly) { if (ai.order.type === 'hold') return; const P = ai.L || g.player.a; if (!ai.far || ai.fi >= ai.far.length || Math.hypot(P.x - ai.farX, P.y - ai.farY) > 25) { ai.far = this.T.route(a.x, a.y, P.x, P.y); ai.fi = 0; ai.farX = P.x; ai.farY = P.y; } L = ai.far; v = 3; }
@@ -89,7 +96,7 @@ export class Stream {
   }
   // quien camina hacia terreno sin cargar, lejos de todos, sale del detalle
   park() {
-    if (!this.auth) return; const g = this.g, W = this.W; for (const ai of g.ai.slice()) { const a = ai.a; if (!W.loadedAt(a.x, a.y)) { this.sleep(ai); continue; } if (ai.friendly || !a.alive || ai.state !== 'patrol' || !ai.route || a._vis) continue; const L = ai.sp.pl > 0 ? ai.squad.members.find((m) => m.sp.pl === 0 && m.a.alive) : null, p = ai.route[ai.ri]; if ((L ? L.a.asleep : p && !W.loadedAt(p[0], p[1])) && g.humans.every((h) => !h.alive || Math.hypot(h.x - a.x, h.y - a.y) > 90)) this.sleep(ai); }
+    if (!this.auth) return; const g = this.g, W = this.W; for (const ai of g.ai.slice()) { const a = ai.a; if (!W.loadedAt(a.x, a.y)) { this.sleep(ai); continue; } if (a.veh || ai.friendly || !a.alive || ai.state !== 'patrol' || !ai.route || a._vis) continue; const L = ai.sp.pl > 0 ? ai.squad.members.find((m) => m.sp.pl === 0 && m.a.alive) : null, p = ai.route[ai.ri]; if ((L ? L.a.asleep : p && !W.loadedAt(p[0], p[1])) && g.humans.every((h) => !h.alive || Math.hypot(h.x - a.x, h.y - a.y) > 90)) this.sleep(ai); }
   }
 }
 export { thin, arm };

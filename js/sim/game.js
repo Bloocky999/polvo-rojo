@@ -22,6 +22,7 @@ import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute } from './a
 import { buildLoadout, ROLES, uidSpace } from './items.js';
 import { ActorIndex, near } from './spatial.js';
 import { Loot } from './loot.js';
+import { Vehicles } from './vehicles.js';
 export { clearRoute };
 export const MAP_W = 200, MAP_H = 128;
 const DIFF_N = { recluta: 1, veterano: 2, elite: 3 };
@@ -34,7 +35,7 @@ export function newGame(o = {}) {
   g.noise = (x, y, r, type, src, b) => { for (const a of near(g, x, y, r)) if (a.ai) a.ai.hear(x, y, r, type, src, b); };
   g.addActor = (a) => { g.actors.push(a); a.announced = true; g.events.emit('spawn', a); return a; };
   g.emp = (id) => g.emplacements.find((M) => M.id === id) || null; g.spawnHostile = (s, asleep) => spawnHostile(g, s, asleep);
-  g.loot = new Loot(g); g.brokenGlass = new Set(); g.brokenProps = []; g.brokenIds = new Set(); g.refs = new Map(); g.propHp = new Map();
+  g.vehicles = new Vehicles(g); g.loot = new Loot(g); g.brokenGlass = new Set(); g.brokenProps = []; g.brokenIds = new Set(); g.refs = new Map(); g.propHp = new Map();
   g.breakGlassCell = (ci, fromNet, quiet) => breakGlass(g, ci, fromNet, quiet);
   g.breakProp = (k, quiet) => breakProp(g, k, quiet); g.clearProp = (p) => clearProp(g, p); g.shatter = (gid) => shatter(g, gid, true);
   return g;
@@ -51,7 +52,7 @@ export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn }) {
   g.cellProp = new Int32Array(W.n).fill(-1); D.props.forEach((p, k) => { if (p.hp > 0) for (const i of p.cells) g.cellProp[i] = k; });
   g.propAt = (i) => g.cellProp[i]; g.prop = (k) => D.props[k];
   W.computeBlock(); W.computeDust(fbm); W.buildNav();
-  g.doors = new Doors(g, D.doors); W.leafBlock = (ax, ay, az, bx, by, bz) => !!g.doors.leafHit(ax, ay, az, bx, by, bz, null);
+  g.doors = new Doors(g, D.doors); W.leafBlock = (ax, ay, az, bx, by, bz) => !!g.doors.leafHit(ax, ay, az, bx, by, bz, null) || (g.vehicles.list.length > 0 && g.vehicles.blocks(ax, ay, az, bx, by, bz));
   W.computeBlock(); W.pack(); W.buildNav(); W.airVersion = 1;
   g.lights = D.lights.filter((l) => l.fire || (l.night ? g.night : false));
   g.ballistics = new Ballistics(g); g.explosives = new Explosives(g); g.index = new ActorIndex();
@@ -60,7 +61,7 @@ export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn }) {
 function buildTerritory(g, size, gen, cap, rIn) {
   const T = (g.terr = new Territory(g.seed, size)), W = (g.world = new ChunkWorld(size, cap)); W.headless = !g.drawn; g.D = { start: T.start, name: T.name, props: [], doors: [], spawns: [], emitters: [], marks: [], labels: T.sites.map((s) => [s.name.toUpperCase(), s.r[0], s.r[1] - 6]) };
   g.propAt = (i) => { const r = W.refAt(i); return r ? r.id : -1; }; g.prop = (id) => g.refs.get(id) || null;
-  g.doors = new Doors(g, []); W.leafBlock = (ax, ay, az, bx, by, bz) => !!g.doors.leafHit(ax, ay, az, bx, by, bz, null); g.lights = [];
+  g.doors = new Doors(g, []); W.leafBlock = (ax, ay, az, bx, by, bz) => !!g.doors.leafHit(ax, ay, az, bx, by, bz, null) || (g.vehicles.list.length > 0 && g.vehicles.blocks(ax, ay, az, bx, by, bz)); g.lights = [];
   g.stream = new Stream(g, T, W, gen || new SyncGen(T, g.diff), { rIn }); if (!g.drawn) g.stream.kept = null; g.ballistics = new Ballistics(g); g.explosives = new Explosives(g); g.index = new ActorIndex(); return W;
 }
 
@@ -216,6 +217,7 @@ function perceive(g, dt) {
   // hostiles a la vista desde los ojos de quien mira (tu operador, o el compañero al que observas si has caído)
   const V = g.viewer && !g.viewer.gone ? g.viewer : g.player.a, W = g.world; g.visT = (g.visT || 0) - dt;
   if (g.visT <= 0) { g.visT = 0.05; for (const h of g.hostiles) { const a = h.a; if (a.asleep) continue; a._vis = V.alive && dist(a.x, a.y, V.x, V.y) < 62 && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
+  if (g.vehicles.list.length && g.visT === 0.05) for (const v of g.vehicles.list) { if (v.asleep) { v._vis = false; continue; } const d = dist(v.x, v.y, V.x, V.y); v._vis = d < 90 && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => { const [x, y] = v.toWorld(a, b); return W.los(V.lx, V.ly, V.eyeZ, x, y, v.def.H + 0.05); })); }
   g.lightT = (g.lightT || 0) - dt; if (g.lightT <= 0) { g.lightT = 0.22; const me = g.player.a; light(g, me, 1.2); for (const a of g.actors) if (a !== me && S.next() < 0.3) light(g, a, 1.0); }
   const client = g.net && !g.net.isHost; if (!client) for (const h of g.hostiles) h.a._torchOn = h.a.alive && h.a.torch && h.state !== 'idle' && h.state !== 'patrol'; else for (const h of g.hostiles) if (!h.a.alive) h.a._torchOn = false;
 }
@@ -225,7 +227,7 @@ function perceive(g, dt) {
 export function stepWorld(g, dt, inp) {
   g.time += dt; resetPathBudget(); g.index?.rebuild(g.actors);
   if (g.stream) g.stream.update(dt);
-  g.player.update(dt, inp);
+  g.player.update(dt, inp); g.vehicles.update(dt);
   if (g.net) { g.net.update(dt); g.index?.rebuild(g.actors); }
   g.onInput?.(); updateMark(g);
   for (const ai of g.ai) ai.update(dt);

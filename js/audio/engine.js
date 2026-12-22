@@ -9,6 +9,7 @@ import { buildBank, MANIFEST } from './bank.js';
 import { synth, radioize, speaker, LINES, VSR, speechDur } from './speech.js';
 import { clamp, rnd, R, dist } from '../core/util.js';
 import { GM } from '../world/materials.js';
+import { VehicleAudio } from './vehicle.js';
 
 const WIND = `class W extends AudioWorkletProcessor{static get parameterDescriptors(){return[{name:'amount',defaultValue:0.5,minValue:0,maxValue:1}]}
 constructor(){super();this.s=[{l:0,lo:0,bd:0,hp:0},{l:0,lo:0,bd:0,hp:0}];this.g=0.3;this.tg=0.3;this.t=0;this.nt=0}
@@ -41,7 +42,7 @@ export class AudioEngine {
     this.windG = C.createGain(); this.windG.gain.value = 0.25; this.windLP = C.createBiquadFilter(); this.windLP.type = 'lowpass'; this.windLP.frequency.value = 7000; this.windLP.connect(this.windG); this.windG.connect(this.ambBus);
     try { await C.audioWorklet.addModule(URL.createObjectURL(new Blob([WIND], { type: 'application/javascript' }))); this.wind = new AudioWorkletNode(C, 'uc-wind', { numberOfInputs: 0, outputChannelCount: [2] }); this.wind.connect(this.windLP); }
     catch (e) { const s = C.createBufferSource(); s.buffer = this.buf.get('loop_flap')[0]; s.loop = true; s.playbackRate.value = 0.3; s.connect(this.windLP); s.start(); }
-    this.ready = true; this.initSpeech();
+    this.vehicle = new VehicleAudio(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
   }
   async loadManifest() {
     for (const k in MANIFEST) { try { const list = []; for (const url of MANIFEST[k]) { const ab = await (await fetch(url)).arrayBuffer(); list.push(await this.ctx.decodeAudioData(ab)); } if (list.length) this.buf.set(k, list); } catch (e) { /* se mantiene la versión sintetizada */ } }
@@ -54,6 +55,8 @@ export class AudioEngine {
     const W = this.g.world, d = Math.hypot(x - L.x, y - L.y);
     let tr = 1; if (d > 0.5) tr = W.transmission(x, y, L.x, L.y, clamp(z, 0.5, 2)).tr;
     let px = x, py = y, de = d, lp = 20000, gd = tr;
+    // dentro de un vehículo cerrado, lo de fuera llega apagado por la chapa y el cristal
+    const cab = this.vehicle && this.vehicle.cab; let shut = cab ? cab.closed : 0; if (shut && d < 1.6) shut = 0;
     if (tr < 0.7) {
       lp = 350 + 19000 * Math.pow(tr, 0.45);
       const sp = W.soundPath(x, y);
@@ -62,7 +65,8 @@ export class AudioEngine {
     lp = Math.min(lp, 20000 / (1 + de / 55));
     const att = Math.min(1.5, 2.6 / (de + 1.2));
     const pd = Math.hypot(px - L.x, py - L.y), pan = clamp((px - L.x) / Math.max(2.5, pd), -1, 1) * 0.85;
-    return { g: att * gd, lp, pan, d: de, delay: de / 343, tr: gd };
+    if (shut) lp = Math.min(lp, 20000 * Math.pow(0.075, shut));
+    return { g: att * gd * (1 - 0.62 * shut), lp, pan, d: de, delay: de / 343, tr: gd };
   }
   envAt(x, y) {
     const k = ((x / 2) | 0) * 1000 + ((y / 2) | 0), c = this.env.get(k); if (c && c.v === this.g.world.airVersion) return c.w;
@@ -180,7 +184,7 @@ export class AudioEngine {
     s.start(C.currentTime + rnd(0, 1)); this.emit.push({ key, x, y, gain, g, f, pn, sd, s, ck });
   }
   update(dt, st) {
-    if (!this.ready) return; const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
+    if (!this.ready) return; if (this.lis) this.vehicle.update(dt); const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
     this.lis = { x: L.x, y: L.y };
     // campo acústico (en un hilo aparte): solo si el oyente se ha movido o ha cambiado el aire a su alcance
     this._sfT = (this._sfT || 0) - dt; if (this._sfT <= 0) { const F = this.field || (this.field = new FieldRunner(W)); if (F.stale(L.x, L.y)) { F.run(L.x, L.y); this._sfT = 0.25; } }

@@ -87,9 +87,12 @@ export class HUD {
       const d = pc.door; let pr = [], alert = false;
       if (d && a.alive && d.locked && !d.open) pr = [['mantén F', 'Patada'], ['', 'Cerrada con llave']];
       else if (d && a.alive) pr = d.kind === 'shutter' ? [['F', d.open ? 'Bajar persiana' : 'Subir persiana']] : d.open ? [['F', 'Cerrar']] : d.kind === 'door' ? [['F', 'Abrir'], ['mantén F', 'Patada']] : [['F', 'Abrir']];
-      if (a.mount) pr = [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['F', 'Dejar el arma']];
+      const Q = a.veh, S0 = Q && Q.def.seats[a.seat]; if (Q) { const fire = S0.fire ? [['Clic', 'Disparar']] : []; pr = a.seat === 0 ? [['WASD', 'Conducir'], ['Espacio', 'Freno'], ['E', 'Bajar'], ['1–' + Q.seats.length, 'Plaza'], ['R', Q.engine ? 'Parar motor' : 'Arrancar'], ['L', 'Luces']] : a.mount ? [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['E', 'Bajar'], ['1–' + Q.seats.length, 'Plaza']] : fire.concat([['E', 'Bajar'], ['1–' + Q.seats.length, 'Plaza'], ['F', 'Puerta']]); }
+      else if (a.trans) pr = [['', a.trans.d < 0 ? 'Bajando' : a.trans.d ? 'Subiendo' : 'Cambiando de plaza']];
+      else if (pc.car && a.alive && !a.mount) { const C = pc.car, gs = C.v.def.seats.findIndex((q) => q.gun !== undefined); pr = [C.seat < 0 ? ['', 'Sin plazas libres por este lado'] : ['E', 'Subir · ' + C.v.def.seats[C.seat].name.toLowerCase()]]; if (C.seat >= 0 && gs >= 0 && C.seat !== gs && C.A.seats.includes(gs) && g.vehicles.empty(C.v, gs)) pr.push(['Mayús+E', 'A la ametralladora']); if (C.A.door !== undefined) pr.push(['F', C.v.doors[C.A.door].open ? 'Cerrar puerta' : 'Abrir puerta']); }
+      else if (a.mount) pr = [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['F', 'Dejar el arma']];
       else if (pc.emp && a.alive) pr = [['F', 'Usar ' + (pc.emp.kind === 'dshk' ? 'DShK 12,7' : 'PKM en trípode')]];
-      if (!pr.length && a.alive && !a.mount) {
+      if (!pr.length && a.alive && !a.mount && !a.veh) {
         // un compañero herido al lado tiene prioridad sobre registrar cuerpos
         const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null, sup = a.role === 'ammo' && !a.busy ? pc.supplyTarget() : null;
         if (sup && sup.low) pr = [['K', `Dar munición a ${this.mateName(sup.o)} · va corto`]];
@@ -104,7 +107,19 @@ export class HUD {
       this.ordT = (this.ordT ?? 25) - 0.08; $('orders').classList.toggle('fade', this.ordT <= 0 && !g.mapOpen);
       if (g.showFps) { $('fps').hidden = false; $('fps').textContent = (1000 / g.renderer.frameMs).toFixed(0) + ' FPS · ' + Math.round(g.renderer.iw) + '×' + Math.round(g.renderer.ih); } else $('fps').hidden = true;
     }
-    this.drawCompass(a.aim); this.drawOverlay(inp);
+    this.drawVehicle(a); this.drawCompass(a.aim); this.drawOverlay(inp);
+  }
+  // cuadro del vehículo: velocidad, marcha, régimen y combustible, y su planta con el estado de cada pieza y las plazas
+  drawVehicle(a) {
+    const v = a.veh, box = $('carBox'), on = !!v && a.alive; if (box.hidden === on) { box.hidden = !on; } document.body.classList.toggle('driving', on && a.seat === 0); if (!on) return; box.classList.toggle('gun', a.seat !== 0); this.carT = (this.carT || 0) - 1; if (this.carT > 0) return; this.carT = 4;
+    const c = $('car'), x = c.getContext('2d'), D = v.def, P = D.drive, col = (h) => (h <= 0 ? '#c4452e' : h < 0.45 ? '#d2864a' : h < 0.8 ? '#d2a654' : 'rgba(236,223,200,.62)'); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, 260, 150); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 4; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+    x.fillStyle = '#ecdfc8'; x.font = "600 46px 'Barlow Condensed',sans-serif"; x.fillText(String(Math.round(v.speed * 3.6)), 104, 122); x.font = "500 12px 'Barlow',sans-serif"; x.fillStyle = 'rgba(236,223,200,.7)'; x.textAlign = 'left'; x.fillText('km/h', 109, 122); x.font = "600 15px 'Barlow Condensed',sans-serif"; x.fillStyle = '#ecdfc8'; x.fillText(v.vf < -0.4 ? 'R' : v.engine ? String(v.gear) : '–', 109, 104);
+    const bar = (y, k, hot, t) => { x.shadowBlur = 0; x.fillStyle = 'rgba(236,223,200,.16)'; x.fillRect(14, y, 122, 4); x.fillStyle = hot ? '#e0644a' : '#ecdfc8'; x.fillRect(14, y, 122 * clamp(k, 0, 1), 4); x.font = "500 10px 'Barlow',sans-serif"; x.fillStyle = 'rgba(236,223,200,.6)'; x.shadowBlur = 4; x.fillText(t, 14, y - 3); }; bar(134, v.engine ? v.rpm / P.red : 0, v.rpm > P.red * 0.94, 'Régimen'); x.textAlign = 'left'; bar(72, v.fuel / D.fuel, v.fuel / D.fuel < 0.15 || v.leak > 0, v.leak > 0 && v.fuel > 0 ? 'Combustible · pierde' : 'Combustible');
+    x.font = "600 13px 'Barlow Condensed',sans-serif"; x.fillStyle = '#ecdfc8'; x.fillText(D.name, 14, 20); const st = v.dead ? 'Destruido' : v.over ? 'Volcado' : v.fire > 0 ? '¡Fuego! Salid' : v.startT > 0 ? 'Arrancando' : !v.engine ? 'Motor parado' : v.dig > 0.45 ? 'Atascado' : v.temp > 0.95 ? 'Motor recalentado' : v.hp.engine < 0.45 ? 'Motor averiado' : ''; x.fillStyle = v.fire > 0 || v.dead ? '#e0644a' : '#e2b866'; x.font = "500 12px 'Barlow',sans-serif"; x.fillText(st, 14, 37);
+    // planta: morro arriba
+    x.save(); x.translate(202, 76); x.scale(25, 25); x.rotate(-Math.PI / 2); x.shadowBlur = 0; x.lineWidth = 0.05; x.strokeStyle = 'rgba(236,223,200,.55)'; x.fillStyle = 'rgba(18,14,11,.45)'; x.beginPath(); x.roundRect(-D.L / 2, -D.W / 2, D.L, D.W, 0.3); x.fill(); x.stroke(); for (const q of D.comps) { const b = q.box, h = v.hp[q.id]; x.fillStyle = col(h); if (q.id === 'battery' && h > 0.8) continue; x.globalAlpha = q.wheel ? 1 : h > 0.8 ? 0.4 : 0.95; x.fillRect(b[0], b[2], b[1] - b[0], b[3] - b[2]); } x.globalAlpha = 1;
+    D.doors.forEach((d, i) => { const q = v.doors[i]; if (!q.open && !q.jam) return; const an = d.dir + (d.drop ? 0 : d.swing * q.ang * d.max); x.strokeStyle = q.jam ? '#c4452e' : '#ecdfc8'; x.lineWidth = 0.09; x.beginPath(); x.moveTo(...d.hinge); x.lineTo(d.hinge[0] + Math.cos(an) * d.len, d.hinge[1] + Math.sin(an) * d.len); x.stroke(); });
+    D.seats.forEach((s, i) => { const o = v.seats[i], me = o === a; x.beginPath(); x.arc(s.x, s.y, 0.27, 0, TAU); x.fillStyle = me ? '#e2b866' : o ? (o.alive ? '#8fa27f' : '#5a2a22') : 'rgba(20,16,13,.75)'; x.fill(); x.lineWidth = 0.04; x.strokeStyle = 'rgba(236,223,200,.8)'; x.stroke(); x.save(); x.translate(s.x, s.y); x.rotate(Math.PI / 2); x.scale(1 / 25, 1 / 25); x.fillStyle = me || (o && o.alive) ? '#17120e' : '#ecdfc8'; x.font = "600 10px 'Barlow Condensed',sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 0, 0.5); x.restore(); }); x.restore();
   }
   drawCompass(aim) {
     const c = this.cmp, W = 460, H = 40, b = ((aim * 180 / Math.PI + 90) % 360 + 360) % 360; c.clearRect(0, 0, W, H);

@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v3
+# Protocolo de red · uc-v4
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -90,6 +90,25 @@ anfitrión carga la de todos. Todo lo que viaja usa números que valen en el map
 
 Al terminar de cargar, cada invitado recibe un `state`. Un aviso sobre algo que no tiene cargado queda apuntado y se
 aplica al entrar en la zona. Un miliciano fuera del terreno cargado de un invitado no se dibuja ni suena allí.
+
+## Vehículos
+
+Mueve cada vehículo la máquina de quien lo conduce; si no conduce nadie o conduce una IA, el anfitrión. Lo demás (piezas, puertas,
+plazas, fuego, munición) lo decide siempre el anfitrión.
+
+Movimiento, binario: `[tipo u8 = 3][hora f32][n u8][n × 23 B]` · id u16 · x, y i32 mm · rumbo i16 · vx, vy, giro i16 · dirección, gas i8 ·
+régimen u8 · derrape y patinazo u4+u4 · balanceo i8. El anfitrión rechaza saltos imposibles o posiciones dentro de un muro y
+devuelve el vehículo a su sitio.
+
+| Mensaje | Sentido | Contenido |
+|---|---|---|
+| `veh` | anf → todos | estado entero de un vehículo cuando cambia (como mucho 10 por segundo). `fix`: además, su posición manda |
+| `vb` | anf → todos | alguien empieza a subir (`d: 1`), bajar (`-1`) o cambiar de plaza (`0`) |
+| `vreq` | inv → anf | pide `in`, `out`, `seat`, `door`, `eng` o `luz`; se comprueba dueño, alcance y sitio libre |
+| `vhit`, `vtip`, `vram`, `vprop` | inv → anf | lo que le ha pasado al que conduce: golpe, vuelco, embestida a otro, objeto roto |
+| `blunt` | anf → inv | golpe o quemadura sin herida abierta (atropello, choque, fuego) |
+
+`dig` y `state` incluyen los vehículos.
 
 No hay (todavía) reconexión ni protección contra trampas: el anfitrión se fía del inventario y la salud que declara cada
 jugador sobre sí mismo.

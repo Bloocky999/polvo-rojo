@@ -1,0 +1,92 @@
+// Vehículos, como datos. Ejes propios: x hacia delante, y hacia la derecha, z hacia arriba; el origen es el centro de la
+// planta. Medidas en metros, masas en kg, grosores en mm. Nada de aquí se mueve ni se dibuja: sim/vehicle.js lo usa para
+// conducir, chocar y encajar balas, y render/vehicles.js para pintar.
+import { SM } from '../world/materials.js';
+const { RHA, PLATE, ALU, BGLASS, GLASS, FABRIC } = SM;
+export const GLASS_MM = 1; // el cristal normal no resiste: lo que cuenta es que se rompe
+// panel vertical de a hasta b. o: { slope: grados de inclinación, door: puerta a la que pertenece, turret: gira con la torreta, zone }
+const P = (name, a, b, z0, z1, m, t, o) => Object.assign({ name, a, b, z0, z1, m, t }, o);
+const H = (name, x0, x1, y0, y1, z, m, t, o) => Object.assign({ name, flat: 1, x0, x1, y0, y1, z, m, t }, o); // panel horizontal (techo, piso)
+const C = (id, x0, x1, y0, y1, z0, z1, hp, res, o) => Object.assign({ id, box: [x0, x1, y0, y1, z0, z1], hp, res }, o); // hp: julios que aguanta; res: J por metro que frena
+const wheels = (xf, xr, y, r, w, hp) => [['wFL', xf, -y], ['wFR', xf, y], ['wRL', xr, -y], ['wRR', xr, y]].map(([id, x, s]) => C(id, x - r, x + r, s - w / 2, s + w / 2, 0, r * 2, hp, 6000, { wheel: 1, x, y: s, r, w }));
+
+// ================================================================ technical
+// Camioneta civil con una ametralladora pesada en la caja. Chapa de 1 mm: no protege de nada, pero corre
+const technical = {
+  id: 'technical', name: 'Technical', L: 5.0, W: 1.8, H: 1.75, mass: 2150, cg: [0.1, 0, 0.72], wb: 3.0, track: 1.5, clear: 0.24,
+  drive: { kind: 'wheels', driven: 0.52, power: 78000, force: 8800, gears: [5.2, 10.5, 17, 24.5, 38], vmax: 36, vrev: 7, idle: 850, red: 5200, cyl: 4, diesel: 1, brake: 1, cda: 0.95, steer: 0.6, steerRate: 1.7, flat: 0.5 },
+  body: { col: '#b8b2a2', hood: [0.98, 2.42], cab: [-0.55, 0.95], bed: [-2.42, -0.62], z: 1.05, roof: 1.75 },
+  opq: [[0.98, 2.45, -0.88, 0.88, 1.05], [-0.6, 0.98, -0.88, 0.88, 1.02], [-2.45, -0.6, -0.88, 0.88, 1.02]],
+  doors: [{ name: 'puerta izquierda', hinge: [0.9, -0.9], len: 1.05, dir: Math.PI, swing: 1, max: 1.15, z: 1.65 }, { name: 'puerta derecha', hinge: [0.9, 0.9], len: 1.05, dir: Math.PI, swing: -1, max: 1.15, z: 1.65 }, { name: 'portón trasero', drop: 1, hinge: [-2.48, -0.75], len: 1.5, dir: Math.PI / 2, swing: 1, max: 1, z: 1.0 }],
+  seats: [
+    { role: 'driver', name: 'Conductor', x: 0.12, y: -0.4, z: 0.45, top: 1.45, dir: 0, zone: 'cab', to: [1] },
+    { role: 'codriver', name: 'Copiloto', x: 0.12, y: 0.4, z: 0.45, top: 1.45, dir: 0, zone: 'cab', to: [0], fire: [-0.5, 2.2] },
+    { role: 'gunner', name: 'Tirador', x: -1.95, y: 0, z: 0.62, top: 2.35, dir: 0, zone: 'bed', to: [3, 4], gun: 0, open: 1 },
+    { role: 'passenger', name: 'Caja, izquierda', x: -1.05, y: -0.58, z: 0.62, top: 1.75, dir: -Math.PI / 2, zone: 'bed', to: [2, 4], fire: [-1.5, 1.5], open: 1 },
+    { role: 'passenger', name: 'Caja, derecha', x: -1.05, y: 0.58, z: 0.62, top: 1.75, dir: Math.PI / 2, zone: 'bed', to: [2, 3], fire: [-1.5, 1.5], open: 1 },
+  ],
+  access: [{ door: 0, out: [0.3, -1.35], via: [0.3, -0.85], seats: [0, 1] }, { door: 1, out: [0.3, 1.35], via: [0.3, 0.85], seats: [1, 0] }, { door: 2, out: [-2.95, 0], via: [-2.35, 0], seats: [2, 3, 4] }, { climb: 1, out: [-1.5, -1.32], via: [-1.5, -0.7], seats: [3, 2, 4] }, { climb: 1, out: [-1.5, 1.32], via: [-1.5, 0.7], seats: [4, 2, 3] }],
+  guns: [{ w: 'dshk', kind: 'dshk', x: -1.3, y: 0, z: 1.55, dir: 0, arc: [-3.2, 3.2], elev: [-0.12, 0.7], traverse: 1.5, seatD: 0.62 }],
+  panels: [
+    P('paragolpes', [2.46, -0.85], [2.46, 0.85], 0.35, 1.0, PLATE, 1.2), P('aleta izquierda', [0.95, -0.88], [2.46, -0.88], 0.35, 1.02, PLATE, 0.9), P('aleta derecha', [0.95, 0.88], [2.46, 0.88], 0.35, 1.02, PLATE, 0.9), H('capó', 0.95, 2.46, -0.88, 0.88, 1.03, PLATE, 0.9),
+    P('parabrisas', [0.95, -0.75], [0.95, 0.75], 1.03, 1.65, GLASS, GLASS_MM, { slope: 55 }), P('puerta izquierda', [0.9, -0.9], [-0.15, -0.9], 0.4, 1.03, PLATE, 1.6, { door: 0 }), P('ventanilla izquierda', [0.9, -0.9], [-0.15, -0.9], 1.03, 1.6, GLASS, GLASS_MM, { door: 0 }), P('puerta derecha', [0.9, 0.9], [-0.15, 0.9], 0.4, 1.03, PLATE, 1.6, { door: 1 }), P('ventanilla derecha', [0.9, 0.9], [-0.15, 0.9], 1.03, 1.6, GLASS, GLASS_MM, { door: 1 }),
+    P('lateral izquierdo', [-0.15, -0.88], [-0.58, -0.88], 0.4, 1.7, PLATE, 1.0), P('lateral derecho', [-0.15, 0.88], [-0.58, 0.88], 0.4, 1.7, PLATE, 1.0), P('trasera de la cabina', [-0.58, -0.85], [-0.58, 0.85], 0.4, 1.1, PLATE, 1.0), P('luneta', [-0.58, -0.7], [-0.58, 0.7], 1.1, 1.6, GLASS, GLASS_MM), H('techo', -0.58, 0.8, -0.8, 0.8, 1.72, PLATE, 0.8),
+    P('caja, izquierda', [-0.62, -0.88], [-2.46, -0.88], 0.5, 1.02, PLATE, 1.6), P('caja, derecha', [-0.62, 0.88], [-2.46, 0.88], 0.5, 1.02, PLATE, 1.6), P('portón', [-2.48, -0.75], [-2.48, 0.75], 0.5, 1.02, PLATE, 1.6, { door: 2 }),
+  ],
+  comps: [C('radiator', 2.18, 2.34, -0.4, 0.4, 0.45, 0.95, 900, 9000), C('engine', 1.2, 2.1, -0.32, 0.32, 0.4, 0.95, 9000, 26000), C('battery', 1.95, 2.2, 0.45, 0.72, 0.6, 0.9, 700, 9000), C('steering', 1.25, 1.75, -0.72, -0.4, 0.35, 0.7, 1500, 12000), C('trans', 0.1, 1.1, -0.18, 0.18, 0.28, 0.5, 5000, 24000), C('tank', -1.55, -0.75, 0.25, 0.75, 0.3, 0.52, 900, 3000), ...wheels(1.55, -1.45, 0.76, 0.38, 0.26, 1100)],
+  fuel: 70, sound: { size: 0.8, exhaust: 0.9, rattle: 0.7 }, lights: [[2.45, -0.62], [2.45, 0.62]],
+};
+
+// ================================================================ Humvee
+const HUM = { L: 4.6, W: 2.16, H: 1.85, wb: 3.3, track: 1.82, clear: 0.4 };
+const humDrive = (o) => Object.assign({ kind: 'wheels', driven: 1, power: 84000, force: 9600, gears: [6, 12, 19.5, 31], vmax: 29, vrev: 6, idle: 650, red: 3600, cyl: 8, diesel: 1, brake: 1, cda: 1.9, steer: 0.55, steerRate: 1.25, flat: 0.82 }, o); // flat: ruedas con inserto, siguen rodando pinchadas
+const humComps = (hp = 1) => [C('radiator', 0.85, 1.1, -0.45, 0.45, 0.75, 1.2, 1300, 9000), C('engine', 1.0, 1.95, -0.36, 0.36, 0.55, 1.1, 14000 * hp, 30000), C('battery', -0.1, 0.2, 0.75, 1.0, 0.5, 0.75, 900, 9000), C('steering', 1.45, 1.95, -0.85, -0.5, 0.45, 0.8, 2200, 14000), C('trans', -0.4, 0.95, -0.22, 0.22, 0.42, 0.72, 8000, 26000), C('tank', -2.0, -1.35, 0.2, 0.85, 0.45, 0.78, 1300, 3000), ...wheels(1.65, -1.65, 0.9, 0.47, 0.32, 2600)];
+const humDoors = [['delantera izquierda', 0.78, -1], ['delantera derecha', 0.78, 1], ['trasera izquierda', -0.28, -1], ['trasera derecha', -0.28, 1]].map(([n, x, s]) => ({ name: 'puerta ' + n, hinge: [x, s * 1.06], len: 0.92, dir: Math.PI, swing: -s, max: 1.2, z: 1.75 }));
+// carrocería cerrada de cuatro puertas: solo cambian los materiales y los grosores
+function humPanels(M) {
+  const out = [P('morro', [2.28, -0.95], [2.28, 0.95], 0.55, 1.05, M.body, M.tb), P('aleta izquierda', [0.85, -1.05], [2.28, -1.05], 0.55, 1.15, M.body, M.tb), P('aleta derecha', [0.85, 1.05], [2.28, 1.05], 0.55, 1.15, M.body, M.tb), H('capó', 0.85, 2.28, -1.05, 1.05, 1.18, M.body, M.tb),
+    P('mamparo', [0.85, -1.0], [0.85, 1.0], 0.6, 1.2, M.plate, M.tw), P('parabrisas', [0.8, -0.95], [0.8, 0.95], 1.2, 1.72, M.glass, M.tg, { slope: 30 }), H('techo', -1.25, 0.72, -1.0, 1.0, 1.83, M.plate, M.tr, { hole: [-0.42, 0, 0.45] }), H('piso', -2.2, 0.85, -1.0, 1.0, 0.45, M.plate, M.tf)];
+  humDoors.forEach((d, i) => { const [x, y] = d.hinge; out.push(P(d.name, [x, y], [x - d.len, y], 0.55, 1.22, M.plate, M.td, { door: i }), P('ventanilla ' + d.name.slice(7), [x, y], [x - d.len, y], 1.22, 1.7, M.glass, M.tg, { door: i })); });
+  for (const s of [-1, 1]) out.push(P('pilar central', [-0.14, s * 1.05], [-0.28, s * 1.05], 0.55, 1.75, M.plate, M.td), P('lateral trasero', [-1.2, s * 1.05], [-2.28, s * 1.05], 0.6, 1.3, M.body, M.tb), P('pilar trasero', [-1.2, s * 1.05], [-1.35, s * 1.05], 1.3, 1.75, M.plate, M.td));
+  out.push(P('mamparo trasero', [-1.3, -1.0], [-1.3, 1.0], 0.55, 1.78, M.plate, M.tw), P('trasera', [-2.28, -1.0], [-2.28, 1.0], 0.6, 1.25, M.body, M.tb), H('portón de carga', -2.28, -1.3, -1.0, 1.0, 1.4, M.body, M.tb, { slope: 20 })); return out;
+}
+const humSeats = (win) => [
+  { role: 'driver', name: 'Conductor', x: 0.2, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1, 2, 4] },
+  { role: 'commander', name: 'Jefe de vehículo', x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0, 3, 4], fire: win && [0.4, 2.3] },
+  { role: 'passenger', name: 'Trasero izquierdo', x: -0.82, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0, 3, 4], fire: win && [-2.6, -0.6] },
+  { role: 'passenger', name: 'Trasero derecho', x: -0.82, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1, 2, 4], fire: win && [0.6, 2.6] },
+  { role: 'gunner', name: 'Artillero', x: -0.42, y: 0, z: 1.0, top: 2.42, dir: 0, zone: 'turret', to: [0, 1, 2, 3], gun: 0, open: 1 },
+];
+const humAccess = [0, 1, 2, 3].map((i) => { const s = i % 2 ? 1 : -1, x = i < 2 ? 0.28 : -0.78; return { door: i, out: [x, s * 1.52], via: [x, s * 0.98], seats: [[0, 4, 1], [1, 4, 0], [2, 4, 3], [3, 4, 2]][i] }; });
+const humOpq = (z) => [[0.85, 2.28, -1.05, 1.05, 1.18], [-1.3, 0.85, -1.05, 1.05, z], [-2.28, -1.3, -1.05, 1.05, 1.35]];
+const humGun = (o) => [Object.assign({ w: 'm2', kind: 'm2', x: -0.42, y: 0, z: 2.08, dir: 0, arc: [-3.2, 3.2], elev: [-0.2, 0.75], traverse: 1.6, seatD: 0.3, off: 0.32 }, o)];
+const humBase = { lights: [[2.28, -0.75], [2.28, 0.75]], sound: { size: 1.15, exhaust: 1.1, rattle: 0.35 }, fuel: 95 };
+
+// M998 de carga: sin puertas ni techo sobre la caja. El más ligero y rápido, y no protege a nadie
+const humvee_cargo = Object.assign({}, HUM, humBase, {
+  id: 'humvee_cargo', name: 'Humvee M998 · transporte', mass: 2550, cg: [0.05, 0, 0.78], drive: humDrive({}),
+  body: { col: '#a08d68', cargo: 1, z: 1.18, roof: 1.83 }, opq: [[0.85, 2.28, -1.05, 1.05, 1.18], [-2.28, 0.85, -1.05, 1.05, 1.0]],
+  doors: [Object.assign({}, humDoors[0], { soft: 1, z: 1.25 }), Object.assign({}, humDoors[1], { soft: 1, z: 1.25 }), { name: 'portón trasero', drop: 1, hinge: [-2.28, -0.95], len: 1.9, dir: Math.PI / 2, swing: 1, max: 1, z: 1.1 }],
+  seats: [{ role: 'driver', name: 'Conductor', x: 0.2, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1] }, { role: 'commander', name: 'Jefe de vehículo', x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0], fire: [-0.4, 2.5] },
+    ...[[-0.75, -1], [-1.6, -1], [-0.75, 1], [-1.6, 1]].map(([x, s], k) => ({ role: 'passenger', name: `Banco ${s < 0 ? 'izquierdo' : 'derecho'}, ${k % 2 ? 'atrás' : 'delante'}`, x, y: s * 0.62, z: 0.85, top: 1.95, dir: s * Math.PI / 2, zone: 'bed', to: [2, 3, 4, 5].filter((q) => q !== k + 2), fire: [-1.45, 1.45], open: 1 }))],
+  access: [Object.assign({}, humAccess[0], { seats: [0, 1] }), Object.assign({}, humAccess[1], { seats: [1, 0] }), { door: 2, out: [-2.8, 0], via: [-2.2, 0], seats: [3, 5, 2, 4] }, { climb: 1, out: [-1.6, -1.5], via: [-1.6, -0.9], seats: [3, 2, 5, 4] }, { climb: 1, out: [-1.6, 1.5], via: [-1.6, 0.9], seats: [5, 4, 3, 2] }],
+  guns: [],
+  panels: [P('morro', [2.28, -0.95], [2.28, 0.95], 0.55, 1.05, ALU, 2.5), P('aleta izquierda', [0.85, -1.05], [2.28, -1.05], 0.55, 1.15, ALU, 2.5), P('aleta derecha', [0.85, 1.05], [2.28, 1.05], 0.55, 1.15, ALU, 2.5), H('capó', 0.85, 2.28, -1.05, 1.05, 1.18, ALU, 2), P('mamparo', [0.85, -1.0], [0.85, 1.0], 0.6, 1.2, ALU, 3), P('parabrisas', [0.8, -0.95], [0.8, 0.95], 1.2, 1.72, GLASS, 1, { slope: 30 }),
+    P('puerta de lona izquierda', [0.78, -1.06], [-0.14, -1.06], 0.55, 1.2, FABRIC, 3, { door: 0 }), P('puerta de lona derecha', [0.78, 1.06], [-0.14, 1.06], 0.55, 1.2, FABRIC, 3, { door: 1 }), H('lona de la cabina', -0.3, 0.75, -1.0, 1.0, 1.8, FABRIC, 1.5), H('piso', -2.2, 0.85, -1.0, 1.0, 0.45, ALU, 3),
+    P('caja, izquierda', [-0.3, -1.05], [-2.28, -1.05], 0.6, 1.0, ALU, 3), P('caja, derecha', [-0.3, 1.05], [-2.28, 1.05], 0.6, 1.0, ALU, 3), P('portón', [-2.28, -0.95], [-2.28, 0.95], 0.6, 1.0, ALU, 3, { door: 2 })],
+  comps: humComps(),
+});
+// M1025 artillado: puertas y mamparos que paran metralla y pistola, no fusil. Artillero al descubierto
+const humvee_gun = Object.assign({}, HUM, humBase, {
+  id: 'humvee_gun', name: 'Humvee M1025 · artillado', mass: 3150, cg: [0.05, 0, 0.86], drive: humDrive({}), body: { col: '#a08d68', hard: 1, z: 1.18, roof: 1.83 }, opq: humOpq(1.2), doors: humDoors, seats: humSeats(true), access: humAccess, guns: humGun(),
+  panels: humPanels({ body: ALU, tb: 2.5, plate: PLATE, tw: 3, td: 3, tr: 2.5, tf: 3, glass: BGLASS, tg: 9 }), comps: humComps(),
+});
+// M1114 blindado: acero balístico y cristal grueso. Para fusil; pesa casi el doble, acelera peor y se inclina más
+const humvee_armor = Object.assign({}, HUM, humBase, {
+  id: 'humvee_armor', name: 'Humvee M1114 · blindado', W: 2.26, H: 1.95, mass: 5350, cg: [0, 0, 1.0], drive: humDrive({ power: 106000, force: 14500, vmax: 26, steer: 0.5, steerRate: 1.0, cda: 2.2 }), body: { col: '#9a8a66', hard: 1, armor: 1, z: 1.18, roof: 1.88 }, opq: humOpq(1.24), doors: humDoors.map((d) => Object.assign({}, d, { heavy: 1 })), seats: humSeats(false), access: humAccess, guns: humGun({ shield: 1 }),
+  panels: humPanels({ body: ALU, tb: 3, plate: RHA, tw: 9, td: 12, tr: 6, tf: 9, glass: BGLASS, tg: 58 }).concat([P('escudo', [0.62, -0.42], [0.62, 0.42], 1.88, 2.42, RHA, 9.5, { turret: 0 }), P('escudo izquierdo', [0.62, -0.42], [0.0, -0.55], 1.88, 2.3, RHA, 9.5, { turret: 0 }), P('escudo derecho', [0.62, 0.42], [0.0, 0.55], 1.88, 2.3, RHA, 9.5, { turret: 0 })]), comps: humComps(1.1), sound: { size: 1.25, exhaust: 1.15, rattle: 0.45 },
+});
+export const VEHICLES = { technical, humvee_cargo, humvee_gun, humvee_armor };
+// bastidor de orugas sin carrocería: valida la dirección diferencial de la que saldrá el Bradley. No aparece en ninguna partida
+export const TRACK_RIG = { id: 'track_rig', name: 'Bastidor de orugas', test: 1, L: 6.4, W: 3.2, H: 1.2, mass: 22000, cg: [0, 0, 0.9], wb: 3.9, track: 2.6, clear: 0.45, drive: { kind: 'tracks', driven: 1, power: 370000, force: 150000, gears: [4, 8, 13, 19], vmax: 17, vrev: 5, idle: 700, red: 2600, cyl: 8, diesel: 1, brake: 1.1, cda: 4.5, yaw: 0.95, flat: 0 }, body: { col: '#7a7456' }, opq: [[-3.2, 3.2, -1.6, 1.6, 1.1]], doors: [], seats: [{ role: 'driver', name: 'Conductor', x: 1.6, y: -0.7, z: 0.5, top: 1.4, dir: 0, zone: 'hull', to: [], open: 1 }], access: [{ climb: 1, out: [1.6, -2.0], via: [1.6, -1.2], seats: [0] }], guns: [], panels: [], comps: [C('engine', 0.6, 2.4, 0, 1.0, 0.5, 1.1, 24000, 30000), C('radiator', 0.4, 0.6, 0, 1, 0.5, 1, 2000, 9000), C('battery', 0, 0.3, 0.8, 1.1, 0.5, 0.8, 900, 9000), C('steering', 2.4, 2.8, -0.4, 0.4, 0.5, 0.9, 6000, 20000), C('trans', 2.4, 3.0, -0.8, 0.8, 0.5, 1.0, 14000, 26000), C('tank', -2.6, -1.6, -0.6, 0.6, 0.5, 0.9, 1500, 3000), ...[['tL', -1], ['tR', 1]].map(([id, s]) => C(id, -3.1, 3.1, s * 1.35 - 0.25, s * 1.35 + 0.25, 0, 0.9, 16000, 30000, { wheel: 1, track: 1, x: 0, y: s * 1.35, r: 0.35, w: 0.5 }))], fuel: 300, sound: { size: 1.8, exhaust: 1.4, rattle: 0.2, tracks: 1 }, lights: [] };
+export const defOf = (id) => VEHICLES[id] || (id === 'track_rig' ? TRACK_RIG : null);

@@ -5,6 +5,7 @@ import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
 import { AMMO } from './weapons.js';
 import { near } from './spatial.js';
 import { SM } from '../world/materials.js';
+import { VKEYS } from './vehicles.js';
 
 const DIRS = ['al este', 'al sureste', 'al sur', 'al suroeste', 'al oeste', 'al noroeste', 'al norte', 'al noreste'];
 export class PlayerCtl {
@@ -22,11 +23,13 @@ export class PlayerCtl {
     a.health.update(dt, a.sprint && a.speed > 2 ? 1.25 : a.speed < 0.3 || a.crouch ? 0.85 : 1);
     if (a.alive && a.health.dead) a.die(this.lastHitAng ?? a.aim, null);
     if (!a.alive) { if (a.mount) a.mount.dismount(); a.move(dt, 0, 0); return; }
+    // ---- en un vehículo: conducir, disparar el arma montada o, de pasajero, asomar el fusil
+    if (a.trans || a.veh) { const V = g.vehicles; if (V.control(this, dt, inp)) { this.door = null; this.emp = null; this.car = null; return; } }
     // ---- arma fija montada
     if (a.mount) {
       const M = a.mount, w2 = M.w, gun2 = M.gun;
       const moving = inp.held('KeyW') || inp.held('KeyA') || inp.held('KeyS') || inp.held('KeyD') || Math.hypot(inp.ax || 0, inp.ay || 0) > 0.5;
-      if (inp.pressed('KeyF') || moving) { M.dismount(); a.crouch = false; g.audio?.foley('switch', a.x, a.y, 0.6); this.eHold = -1; this.dismountT = g.time; a.updateGun(dt); return; }
+      if (!a.veh && (inp.pressed('KeyF') || moving)) { M.dismount(); a.crouch = false; g.audio?.foley('switch', a.x, a.y, 0.6); this.eHold = -1; this.dismountT = g.time; a.updateGun(dt); return; }
       else {
         a.ads = inp.mouseR; a.sprint = false; a.move(dt, 0, 0);
         const want = Math.atan2(inp.wy - M.y, inp.wx - M.x); M.traverse(want, dt);
@@ -46,13 +49,13 @@ export class PlayerCtl {
     }
     // postura
     if (inp.pressed('KeyC')) this.crouchT = !this.crouchT;
-    a.crouch = inp.held('ControlLeft') || inp.held('ControlRight') || this.crouchT;
+    a.crouch = !a.veh && (inp.held('ControlLeft') || inp.held('ControlRight') || this.crouchT);
     let mx = (inp.held('KeyD') ? 1 : 0) - (inp.held('KeyA') ? 1 : 0), my = (inp.held('KeyS') ? 1 : 0) - (inp.held('KeyW') ? 1 : 0), mag = 1;
     // joystick táctil: dirección analógica; poco recorrido = caminar despacio
     if (inp.ax || inp.ay) { mx = inp.ax; my = inp.ay; mag = Math.hypot(mx, my) < 0.55 ? 0.5 : 1; }
     const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
     const bandaging = !!a.act && (a.act.type === 'bandage' || a.act.type === 'aid'); this.bandT = bandaging ? a.act.t : -1;
-    if (inp.locked) { mx = my = 0; }
+    if (inp.locked || a.veh) { mx = my = 0; }
     // si un compañero te está curando, te quedas quieto hasta que termine
     // (en red, el gesto de quien te cura llega con la persona a la que atiende: ver net/net.js)
     this.treated = g.actors.some((o) => o !== a && o.alive && !o.gone && o.act && o.act.type === 'aid' && o.act.target === a);
@@ -65,7 +68,7 @@ export class PlayerCtl {
     a.sprint = wantSprint && !a.crouch;
     // velocidad
     // inclinarse: Q siempre a la izquierda de la pantalla, E siempre a la derecha, se apunte a donde se apunte
-    a.leanT = inp.locked ? 0 : (inp.held('KeyE') ? 1 : 0) - (inp.held('KeyQ') ? 1 : 0);
+    a.leanT = inp.locked || a.veh ? 0 : (inp.held('KeyE') ? 1 : 0) - (inp.held('KeyQ') ? 1 : 0);
     if (a.leanT) a.sprint = false;
     // apoyo: quieto (o casi) con algo a la altura justa bajo la boca del arma (alféizar, sacos, muro bajo, capó…)
     this.restT -= dt; if (this.restT <= 0) { this.restT = 0.1; const r = inp.locked || bandaging ? null : this.findRest(); if (r && !this.rest) g.audio?.foley('gear', a.x, a.y, 0.3); this.rest = r; }
@@ -92,7 +95,7 @@ export class PlayerCtl {
     if (!inp.mouseL) this.trigLatch = false;
     // con la escopeta, apretar el gatillo corta la carga de cartuchos si queda alguno dentro
     if (inp.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) { gun.reload = -1; gun.tubeLoad = false; }
-    if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
+    if (a.veh) { const r = a.veh.def.seats[a.seat].fire; if (!r) a.ads = false; } if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
       this.trigLatch = true;
       let sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : this.aimSolution(inp.wx, inp.wy);
       // a quemarropa (menos de 5 m) el disparo va al torso del enemigo que tienes delante, aunque el cursor no esté encima
@@ -109,9 +112,9 @@ export class PlayerCtl {
     if (inp.pressed('KeyR') && !bandaging) { if (gun.jam) { if (a.startClear()) g.hud?.toast('Desencasquillando'); } else if (w.barrel && gun.heat > 0.3) this.rHold = 0; else doReload(); }
     if (this.rHold >= 0) { this.rHold += dt; if (!inp.held('KeyR')) { this.rHold = -1; doReload(); } else if (this.rHold > 0.45) { this.rHold = -1; if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } }
     this.warnGun(gun, inp);
-    if (inp.pressed('Digit1')) a.switchGun(0); if (inp.pressed('Digit2')) { const k = a.guns.findIndex((q) => q.id === 'g19'); if (k >= 0) a.switchGun(k); }
+    if (inp.pressed('Digit1') && !a.veh) a.switchGun(0); if (inp.pressed('Digit2') && !a.veh) { const k = a.guns.findIndex((q) => q.id === 'g19'); if (k >= 0) a.switchGun(k); }
     // lanzagranadas bajo el cañón: 3 lo alterna; V recorre los modos del fusil y después el M203
-    if (inp.pressed('Digit3')) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
+    if (inp.pressed('Digit3') && !a.veh) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
     // J: tipo de munición para la próxima recarga (en la escopeta, para los próximos cartuchos que metas)
     if (inp.pressed('KeyJ') && a.inv && !a.mount && !a.gun.w.launcher) { const G = a.gun, L = a.inv.ammoTypes(G.w); const cur = G.prefAmmo || G.ammo;
       if (L.length < 2) g.hud?.toast(L.length ? 'Solo llevas ' + (AMMO[L[0]]?.name || L[0]) : 'No llevas munición de recambio para esta arma');
@@ -126,15 +129,19 @@ export class PlayerCtl {
       else if (P && P.w.modes.length > 1) { P.mode = (P.mode + 1) % P.w.modes.length; g.audio?.foley('selector', a.x, a.y, 0.8); } }
     if (inp.pressed('KeyL')) { a.flashlight = !a.flashlight; g.audio?.foley('flashlight', a.x, a.y, 0.7); }
     // atajos rápidos 4-7
-    for (let k = 0; k < 4; k++) if (inp.pressed('Digit' + (4 + k)) && !inp.locked) this.useQuick(k, inp);
+    for (let k = 0; k < 4; k++) if (inp.pressed('Digit' + (4 + k)) && !inp.locked && !a.veh) this.useQuick(k, inp);
     // granada de mano: mantener G muestra la trayectoria, soltar la lanza
     if (inp.pressed('KeyG') && !inp.locked) { if (a.grenadeCount > 0) this.gHold = true; else g.hud?.toast('Sin granadas'); }
     if (this.gHold) { const d = Math.min(32, Math.hypot(inp.wx - a.x, inp.wy - a.y)), ang = Math.atan2(inp.wy - a.y, inp.wx - a.x); this.gAim = { x: a.x + Math.cos(ang) * d, y: a.y + Math.sin(ang) * d };
       if (inp.mouseR && inp.mouseL) { this.gHold = false; this.gAim = null; }
       else if (!inp.held('KeyG')) { this.gHold = false; if (a.throwGrenade(this.gAim.x, this.gAim.y)) { a.aim = ang; } this.gAim = null; } }
     // puertas: pulsar = abrir/cerrar, mantener = patada
+    if (a.veh) { this.door = this.emp = this.car = null; a.updateGun(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); return; }
+    // vehículo al lado: E sube por ese acceso (Mayús+E: a la plaza del arma si la hay); F abre o cierra esa puerta
+    const car = (this.car = g.vehicles.list.length && !bandaging ? g.vehicles.nearest(a) : null); if (car && inp.pressed(VKEYS.subir) && !inp.locked) { a.leanT = 0; if (car.seat < 0) g.hud?.toast('No hay plazas libres por este lado'); else { const gs = car.v.def.seats.findIndex((q) => q.gun !== undefined), want = VKEYS.arma.some((k) => inp.held(k)) && gs >= 0 && car.A.seats.includes(gs) && g.vehicles.empty(car.v, gs) ? gs : car.seat; g.vehicles.board(a, car.v, car.k, want); } a.updateGun(dt); return; }
     const door = g.doors.nearest(a.x, a.y, 1.5);
     this.door = door;
+    if (car && inp.pressed(VKEYS.puerta) && car.A.door !== undefined && !door) { g.vehicles.askDoor(a, car.v, car.A.door); a.updateGun(dt); return; }
     // arma fija cercana libre: E para montarla (tiene prioridad sobre puertas más lejanas)
     let emp = null; for (const M of g.emplacements || []) { if (M.off || !M.free()) continue; const [sx, sy] = M.seatRest; const d = Math.min(Math.hypot(a.x - sx, a.y - sy), Math.hypot(a.x - M.x, a.y - M.y) - 0.3); if (d < 1.1 && (!emp || d < emp.d)) emp = { M, d }; }
     this.emp = emp ? emp.M : null;
@@ -149,6 +156,7 @@ export class PlayerCtl {
     for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0);
     this.decayThreats(dt);
   }
+  quiet(dt) { for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); }
   // quién te está disparando: cada bala que te roza o te alcanza marca al tirador (aunque esté bajo techo) unos segundos
   threat(o, hit, d = 0) {
     const g = this.g, a = this.a; if (!o || o.team === a.team || o === a) return;

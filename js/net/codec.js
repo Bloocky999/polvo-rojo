@@ -1,4 +1,4 @@
-// Formato binario de las instantáneas (protocolo uc-v3; descrito en docs/PROTOCOLO.md). Sin dependencias del juego.
+// Formato binario de las instantáneas (protocolo uc-v4; descrito en docs/PROTOCOLO.md). Sin dependencias del juego.
 //   paquete: [tipo u8 = 2][hora f32][n u16][n × 29 B][m u8][m × (arma fija u16, ángulo i16)]
 //   personaje: id u16 · x, y i32 en milímetros · aim i16 (1e-4 rad) · vx, vy i16 (cm/s) · indicadores u16 · gesto u8 ·
 //   avance del gesto u8 · zona u8 · inclinación i8 · recarga u8 · arma u8 · arma fija u16 (su número + 1; 0, ninguna) · inclinación pedida i8 · a quién atiende u16
@@ -30,6 +30,17 @@ export function encode(time, ents, emps) {
     out.push(b);
   } while (e < ents.length || m < emps.length);
   return out;
+}
+// movimiento de vehículos: [tipo u8 = 3][hora f32][n u8][n × 23 B] · id u16 · x, y i32 mm · rumbo i16 1e-4 · vx, vy i16 cm/s ·
+// giro i16 1e-3 rad/s · dirección i8 % · gas i8 % · régimen u8 (×40) · derrape y patinazo u4+u4 · balanceo i8 (0,01 rad)
+export const VKIND = 3, VENT = 23;
+export function encodeVeh(time, list) {
+  const out = [], per = Math.floor((PKT - 6) / VENT); for (let e = 0; e < list.length; e += per) { const L = list.slice(e, e + per), v = new DataView(new ArrayBuffer(6 + L.length * VENT)); v.setUint8(0, VKIND); v.setFloat32(1, time); v.setUint8(5, L.length); let o = 6;
+    for (const s of L) { v.setUint16(o, s.id); v.setInt32(o + 2, Math.round(s.x * 1000)); v.setInt32(o + 6, Math.round(s.y * 1000)); v.setInt16(o + 10, i16(wrapA(s.h) * 10000)); v.setInt16(o + 12, i16(s.vx * 100)); v.setInt16(o + 14, i16(s.vy * 100)); v.setInt16(o + 16, i16(s.w * 1000)); v.setInt8(o + 18, Math.round(unit(s.st) * 100)); v.setInt8(o + 19, Math.round(unit(s.thr) * 100)); v.setUint8(o + 20, Math.min(255, Math.round(s.rpm / 40))); v.setUint8(o + 21, (Math.round(Math.min(1, s.skid) * 15) << 4) | Math.round(Math.min(1, s.slip) * 15)); v.setInt8(o + 22, Math.round(unit(s.roll / 1.27) * 127)); o += VENT; } out.push(v.buffer); } return out;
+}
+export function decodeVeh(b) {
+  const v = new DataView(b); if (b.byteLength < 6 || v.getUint8(0) !== VKIND) return null; const n = v.getUint8(5), L = []; if (6 + n * VENT > b.byteLength) return null; let o = 6;
+  for (let k = 0; k < n; k++) { const q = v.getUint8(o + 21); L.push({ id: v.getUint16(o), x: v.getInt32(o + 2) / 1000, y: v.getInt32(o + 6) / 1000, h: v.getInt16(o + 10) / 10000, vx: v.getInt16(o + 12) / 100, vy: v.getInt16(o + 14) / 100, w: v.getInt16(o + 16) / 1000, st: v.getInt8(o + 18) / 100, thr: v.getInt8(o + 19) / 100, rpm: v.getUint8(o + 20) * 40, skid: (q >> 4) / 15, slip: (q & 15) / 15, roll: v.getInt8(o + 22) / 100 }); o += VENT; } return { t: v.getFloat32(1), list: L };
 }
 export function decode(b) {
   const v = new DataView(b); if (b.byteLength < HEAD + 1 || v.getUint8(0) !== KIND) return null; const t = v.getFloat32(1), n = v.getUint16(5), ents = []; let o = HEAD;

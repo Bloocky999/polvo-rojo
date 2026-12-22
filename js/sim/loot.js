@@ -28,6 +28,8 @@ export class Loot {
     let best = null, bd = 1.7; for (const a of this.g.actors) { if (a === me || a.alive || a.human) continue; const d = Math.hypot(a.x - me.x, a.y - me.y); if (d < bd && this.body(a)) { bd = d; best = a; } }
     return best ? this.body(best) : this.pileAt(me.x, me.y);
   }
+  // el cuerpo de alguien que va en un vehículo se mueve con él
+  move(a) { const b = this.boxes.get('a' + a.id); if (b) { b.x = a.x; b.y = a.y; } }
   pileAt(x, y, r = 1.4) { for (const b of this.boxes.values()) if (b.kind === 'pile' && b.grid.items.length && Math.hypot(b.x - x, b.y - y) < r) return b; return null; }
   // ---------- soltar al suelo
   drop(x, y, it) {

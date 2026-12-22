@@ -1,0 +1,294 @@
+// Todos los vehículos de la partida: choques con el mundo, entre sí y con las personas, balas y cargas huecas contra sus
+// paneles y piezas, plazas y accesos, puestos de tiro, fuego, y lo que la IA necesita saber de ellos.
+// Autoridad en red: mueve el vehículo la máquina de quien lo conduce (el anfitrión, si nadie o una IA). Todo lo demás
+// (daños, puertas, plazas, fuego, si alguien puede subir) lo decide el anfitrión. Ver docs/PROTOCOLO.md
+import { Vehicle, SNAME } from './vehicle.js';
+import { defOf } from './vehicleDefs.js';
+import { Emplacement } from './emplacements.js';
+import { makeGun } from './weapons.js';
+import { SMP, SM } from '../world/materials.js';
+import { near } from './spatial.js';
+import { clamp, angDiff, dist, S, srnd as rnd } from '../core/util.js';
+const CALF = [['5.45', 0.95], ['5.56', 1], ['9×19', 1.6], ['7.62×39', 1.3], ['7.62×5', 1.35], ['12.7', 3.5], ['12/70', 3]]; // un calibre mayor reparte la energía en más acero
+const calF = (w) => { if (w._cf) return w._cf; let f = 1; for (const [k, v] of CALF) if (w.cal && w.cal.startsWith(k)) f = v; try { w._cf = f; } catch (e) { /* tabla congelada */ } return f; };
+// teclas de a bordo, en un solo sitio para poder reasignarlas
+export const VKEYS = { adelante: 'KeyW', atras: 'KeyS', izquierda: 'KeyA', derecha: 'KeyD', freno: 'Space', subir: 'KeyE', puerta: 'KeyF', motor: 'KeyR', luces: 'KeyL', plaza: 'Digit', arma: ['ShiftLeft', 'ShiftRight'] };
+const REACH = 1.5, sgn = Math.sign, G = 9.81;
+
+// Ametralladora de un vehículo: un arma fija cuya base se mueve
+export class VehicleGun extends Emplacement {
+  constructor(g, v, k) { const o = v.def.guns[k]; super(g, { id: 50000 + v.id * 4 + k, kind: o.kind, x: 0, y: 0, dir: 0, arc: o.arc }); this.v = v; this.k = k; this.o = o; this.gun = makeGun(o.w); this.w = this.gun.w; this.z = o.z; this.seatD = o.seatD; this.rel = 0; this.len = o.w === 'pkm_t' ? 0.95 : 1.3; this.sync(true); }
+  get rate() { const v = this.v; return this.o.traverse; }
+  sync(first) { const v = this.v, [x, y] = v.toWorld(this.o.x, this.o.y); this.x = x; this.y = y; const dir = v.h + this.o.dir; if (first) this.aim = dir; else this.aim += angDiff(dir, this.dir); this.dir = dir; const e = this.o.off || 0; if (e) { this.x += Math.cos(this.aim) * e; this.y += Math.sin(this.aim) * e; } }
+  free() { return false; } // no se usa andando: hay que subir y ocupar la plaza
+  traverse(want, dt) { const full = this.arc[1] - this.arc[0] > 6.28, t = full ? want : this.clampAng(want), d = angDiff(t, this.aim), m = this.rate * dt; this.aim += clamp(d, -m, m); return this.aim; }
+  covers(x, y) { return this.arc[1] - this.arc[0] > 6.28 || super.covers(x, y); }
+  take(a) { this.user = a; a.mount = this; a.vx = a.vy = 0; a.sprint = a.crouch = false; this.g.audio?.foley('pkm_bolt', this.x, this.y, 0.7); }
+  hands() { const a = this.aim, c = Math.cos(a), s = Math.sin(a), b = 0.34, p = 0.1, X = this.x, Y = this.y; return [[X - c * b - s * p, Y - s * b + c * p], [X - c * b + s * p, Y - s * b - c * p]]; }
+  update(dt) { this.recoil = Math.max(0, this.recoil - dt * 12); if (this.user) this.user.aim = this.aim; }
+}
+
+export class Vehicles {
+  constructor(g) { this.g = g; this.list = []; this.byId = new Map(); this.next = 1; this.bumpT = new Map(); }
+  get auth() { return !this.g.net || this.g.net.isHost; }
+  add(o) { const v = new Vehicle(this.g, Object.assign({}, o, { id: o.id || this.next })); this.next = Math.max(this.next, v.id + 1); v.guns = v.def.guns.map((q, k) => { const M = new VehicleGun(this.g, v, k); this.g.emplacements.push(M); return M; }); this.list.push(v); this.byId.set(v.id, v); this.g.events.emit('vehicle', v); return v; }
+  drop(v) { this.list.splice(this.list.indexOf(v), 1); this.byId.delete(v.id); for (const M of v.guns) this.g.emplacements.splice(this.g.emplacements.indexOf(M), 1); this.g.events.emit('vehicleGone', v); }
+  get(id) { return this.byId.get(id); }
+  // ¿la simula esta máquina?
+  mine(v) { const d = v.seats[0]; return this.g.net ? (d && d.human && d.alive ? d === this.g.player.a : this.g.net.isHost) : true; }
+  // ================================================================ paso
+  update(dt) {
+    const g = this.g, W = g.world; if (!this.list.length) return;
+    for (const v of this.list) {
+      v.px = v.x; v.py = v.y; v.ph = v.h; const z = !W.loadedAt(v.x, v.y); if (z !== v.asleep) { v.asleep = z; if (z) this.unstamp(v); for (const M of v.guns) M.off = z; g.events.emit('vehicleSleep', v); } if (z && !v.seats.some((a) => a && a.alive && !a.asleep)) continue;
+      const was = v.local; v.local = this.mine(v); if (was !== v.local) v.nb = []; this.trans(v, dt); v.tick(dt);
+      if (v.local) { this.input(v, dt); if (v.moving || v.thr || v.ctl.thr || Math.abs(v.ctl.steer) > 0.01 || v.roll) { v.drive(dt); this.advance(v, dt); } else { v.drive(dt); v.vx = v.vy = v.w = 0; } } else { g.net?.moveVehicle?.(v, dt); v.lean = clamp(v.w * v.vf / G / (v.def.track / 2 / v.def.cg[2]) * 0.09 * v.def.cg[2], -0.16, 0.16); }
+      if (v.moving) v.rest = 0; else v.rest += dt; if (v.rest > 1.2 && !v.stamp && this.auth) this.stamp(v); else if (v.rest === 0 && v.stamp) this.unstamp(v);
+    }
+    this.pairs(dt); for (const v of this.list) if (!v.asleep) { this.people(v, dt); this.seat(v, dt); this.burn(v, dt); this.sound(v, dt); }
+  }
+  // mandos: del jugador (control()), de una IA (pilot) o freno puesto
+  input(v, dt) {
+    const d = v.driver, C = v.ctl; if (!d || d.downed || d.trans) { C.thr = C.steer = 0; C.brake = v.speed < 4 && !d ? 0.6 : 0.12; C.hand = v.speed < 0.6 ? 1 : 0; v.pilot = null; return; }
+    if (d.isPlayer) return; if (v.pilot) this.steerTo(v, dt); else { C.thr = C.steer = 0; C.brake = 0.5; C.hand = 0; }
+  }
+  // ================================================================ choques con el mundo
+  // celdas sólidas a la altura del vehículo que pisa su contorno en esa postura
+  probe(v, x, y, h, smash) {
+    const W = this.g.world, c = Math.cos(h), s = Math.sin(h), D = v.def, out = { n: 0, x: 0, y: 0, nx: 0, ny: 0, m: 0 }; let last = -9;
+    for (const q of v.outline) { const X = x + c * q[0] - s * q[1], Y = y + s * q[0] + c * q[1], cx = Math.floor(X * 8), cy = Math.floor(Y * 8), i = W.at(cx, cy); if (i === last) continue; last = i;
+      if (i < 0) { out.n++; out.x += X; out.y += Y; out.nx += c * q[2] - s * q[3]; out.ny += s * q[2] + c * q[3]; out.edge = 1; continue; } if (!this.solid(W, i, D)) continue;
+      if (smash) { const k = this.g.propAt(i), p = k >= 0 && this.g.prop(k); if (p && p.hp > 0) { (out.break || (out.break = new Set())).add(k); continue; } }
+      out.n++; out.x += X; out.y += Y; out.m = W.smat[i] || out.m; let nx = 0, ny = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const j = W.at(cx + a, cy + b); if (j >= 0 && !this.solid(W, j, D)) { nx += a; ny += b; } }
+      const l = Math.hypot(nx, ny); if (l > 0.5) { out.nx += nx / l; out.ny += ny / l; } else { out.nx += c * q[2] - s * q[3]; out.ny += s * q[2] + c * q[3]; } }
+    return out;
+  }
+  // ¿le estorba esa celda? Lo más bajo que sus bajos pasa por debajo; un dintel o una losa por debajo de su techo, no
+  solid(W, i, D) { if (W.block[i]) return W.top[i] > D.clear; if (!(W.hi[i] > W.lo[i]) || W.top[i] <= W.hi[i] + 0.02 || W.hi[i] >= D.H - 0.05) return false; const m = SMP[W.smat[i]]; return !!m && !!m.block; }
+  advance(v, dt) {
+    const n = clamp(Math.ceil((v.speed + Math.abs(v.w) * v.rad) * dt / 0.09), 1, 8), h = dt / n, m = v.def.mass; v.hitWall = false;
+    for (let k = 0; k < n; k++) {
+      const nx = v.x + v.vx * h, ny = v.y + v.vy * h, nh = v.h + v.w * h, q = this.probe(v, nx, ny, nh, v.speed > 2.4 || v.wasIn);
+      if (q.break) for (const id of q.break) this.smash(v, id);
+      if (q.n) { const cur = this.probe(v, v.x, v.y, v.h); v.wasIn = cur.n > 0; if (q.n >= Math.max(1, cur.n)) {
+        const l = Math.hypot(q.nx, q.ny) || 1, ax = q.nx / l, ay = q.ny / l, px = q.x / q.n, py = q.y / q.n; const dv = this.bounce(v, px, py, ax, ay, 0.1, 0.35); v.hitWall = true; if (dv > 1.2) this.crash(v, px, py, ax, ay, dv, q.edge ? 0 : q.m);
+        // despegarse un poco de la pared, para poder seguir rozándola
+        for (const e of [0.012, 0.03]) { const t = this.probe(v, v.x + ax * e, v.y + ay * e, v.h); if (t.n <= cur.n) { v.x += ax * e; v.y += ay * e; break; } } continue; } } else v.wasIn = false;
+      v.x = nx; v.y = ny; v.h = nh;
+    }
+    const W = this.g.world; v.x = clamp(v.x, 1, W.wm - 1); v.y = clamp(v.y, 1, W.hm - 1);
+  }
+  // choque con algo que no se mueve: devuelve el cambio de velocidad en el punto
+  bounce(v, px, py, nx, ny, e, f) {
+    const rx = px - v.x, ry = py - v.y, m = v.def.mass, [ux, uy] = v.velAt(px, py), vn = ux * nx + uy * ny; if (vn >= 0) return 0; const rn = rx * ny - ry * nx, j = -(1 + e) * vn / (1 / m + rn * rn / v.I); this.push(v, j * nx, j * ny, px, py);
+    const tx = -ny, ty = nx, vt = ux * tx + uy * ty, rt = rx * ty - ry * tx, jt = clamp(-vt / (1 / m + rt * rt / v.I), -f * j, f * j); this.push(v, jt * tx, jt * ty, px, py); return j / m;
+  }
+  push(v, jx, jy, px, py) { const m = v.def.mass; v.vx += jx / m; v.vy += jy / m; v.w += ((px - v.x) * jy - (py - v.y) * jx) / v.I; v.rest = 0; }
+  smash(v, id) { const g = this.g, p = g.prop(id); if (!p || g.brokenIds.has(id)) return; g.breakProp(id); v.vx *= 0.97; v.vy *= 0.97; if (this.auth) { g.net?.send({ t: 'prop', k: id }); g.noise(p.x, p.y, 25, 'impact', v.driver); } else g.net.toHost({ t: 'vprop', v: v.id, k: id }); }
+  // lo que un golpe de dv m/s le hace al vehículo y a quien va dentro. Lo decide el anfitrión
+  crash(v, px, py, nx, ny, dv, mat) {
+    const g = this.g; g.audio?.vehicle?.crash(v, px, py, dv, mat); if (dv > 2) g.fx.impact(px, py, 0.7, 'metal', 0x8a8a84, nx, ny, false); if (v.seats.includes(g.player?.a)) g.fx.shake(clamp(dv * 0.05, 0, 0.6));
+    { const ly = v.toLocal(px, py)[1]; if (dv > 4 && Math.abs(ly) > v.def.W / 2 - 0.3 && mat !== SM.VEHICLE) v.rollV += sgn(ly) * (dv - 4) * 0.75 * v.def.cg[2]; } // tropezar de costado
+    if (!this.auth) { if (dv > 2) g.net.toHost({ t: 'vhit', v: v.id, x: +px.toFixed(2), y: +py.toFixed(2), nx: +nx.toFixed(2), ny: +ny.toFixed(2), dv: +dv.toFixed(2) }); return; }
+    this.damageHit(v, px, py, dv); g.noise(px, py, clamp(12 + dv * 6, 12, 80), 'impact', v.driver);
+  }
+  damageHit(v, px, py, dv) {
+    const [lx, ly] = v.toLocal(px, py), D = v.def, soft = 1 / Math.sqrt(D.mass / 2150); if (dv > 2.2) { v.dents.push([+clamp(lx, -D.L / 2, D.L / 2).toFixed(2), +clamp(ly, -D.W / 2, D.W / 2).toFixed(2), +clamp(dv * 0.09, 0.15, 0.8).toFixed(2)]); if (v.dents.length > 14) v.dents.shift(); v.dirty = true; }
+    if (dv > 3.5) for (const c of D.comps) { const b = c.box, d = Math.hypot(Math.max(b[0] - lx, 0, lx - b[1]), Math.max(b[2] - ly, 0, ly - b[3])); if (d < 0.75) v.harm(c.id, (dv - 3.5) * 0.045 * (1 - d) * soft * (c.id === 'radiator' ? 2.2 : c.wheel ? 0.8 : 1), 'golpe'); }
+    if (dv > 5) { D.panels.forEach((p, i) => { if ((p.m === SM.GLASS) && !v.wear[i] && dv > 6.5) { v.wear[i] = 1; v.dirty = true; } }); D.doors.forEach((d, i) => { const [hx, hy] = d.hinge; if (Math.hypot(hx - lx, hy - ly) < 1.1 && S.next() < (dv - 5) * 0.09) { v.doors[i].jam = true; v.dirty = true; } });
+      for (const a of v.seats) if (a && a.alive) this.jolt(a, v, dv, lx, ly); if (dv > 9 && S.next() < 0.5) v.stopEngine(); }
+  }
+  jolt(a, v, dv, lx, ly) { const s = v.def.seats[a.seat], open = s && s.open, k = (dv - 5) * (open ? 3.2 : 2) * (0.8 + S.next() * 0.4); if (k <= 0) return; a.supp = 1; this.hurt(a, S.next() < 0.5 ? 'thorax' : 'stomach', k * 1.4, v); this.hurt(a, S.next() < 0.5 ? 'legL' : 'legR', k * 1.2, v); if (dv > 11) this.hurt(a, 'head', (dv - 11) * 2.4, v); }
+  // daño sin herida abierta: golpes y quemaduras
+  hurt(a, part, dmg, v, by, cause = 'golpe') { if (!a.alive || dmg <= 0) return; const g = this.g; if (a.remote && a.human) { g.net.link(a.owner)?.send({ t: 'blunt', part, dmg: +dmg.toFixed(1), c: cause, s: by ? by.id : 0 }); return; } const H = a.health; H.p[part] -= dmg; H.pain = Math.min(1, H.pain + dmg * 0.012); if (/leg|arm/.test(part) && dmg > 22 && S.next() < dmg / 70) H.frac.add(part); a.lastHit = { part, E: 600, dx: Math.cos(v ? v.h : 0), dy: Math.sin(v ? v.h : 0), pen: false }; if (H.p.head <= 0 || H.p.thorax <= 0) { H.dead = true; H.cause = cause === 'fuego' ? 'quemaduras' : 'atropello o choque'; } a.onHit && a.onHit({ pen: false, prot: '', part, dmg }, by || null); if (H.dead) a.die(v ? v.h : 0, by || null); }
+  onTip(v) { const g = this.g; g.audio?.vehicle?.crash(v, v.x, v.y, 7, SM.STONE); if (!this.auth) { g.net.toHost({ t: 'vtip', v: v.id, k: v.over }); return; } this.tipped(v); }
+  tipped(v) { v.dirty = true; v.dents.push([0, v.over * v.def.W / 2, 0.8]); for (const a of v.seats) if (a && a.alive) { this.hurt(a, 'thorax', rnd(8, 22), v); this.hurt(a, 'armL', rnd(8, 25), v); } v.harm('radiator', 0.3); v.def.panels.forEach((p, i) => { if (p.m === SM.GLASS && S.next() < 0.7) v.wear[i] = 1; }); }
+  onBroken(v, id) { const g = this.g, [x, y] = v.toWorld((v.def.comps.find((c) => c.id === id) || { box: [0, 0, 0, 0] }).box[0], 0); g.audio?.vehicle?.shot(v, id[0] === 'w' ? 'tire' : 'break'); g.events.emit('vehicleBroken', v, id); if (id === 'engine' || id === 'battery') g.fx.dustStep(x, y, 0x3a3a38); }
+  // ================================================================ entre vehículos
+  pairs() {
+    const L = this.list; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.asleep || b.asleep || (!a.moving && !b.moving)) continue; if (dist(a.x, a.y, b.x, b.y) > a.rad + b.rad) continue; const c = sat(a, b); if (!c) continue;
+      const am = a.local, bm = b.local; if (!am && !bm) continue; const ma = a.def.mass, mb = b.def.mass, fa = am ? (bm ? mb / (ma + mb) : 1) : 0, fb = bm ? (am ? ma / (ma + mb) : 1) : 0;
+      const ta = this.probe(a, a.x + c.nx * c.d * fa, a.y + c.ny * c.d * fa, a.h), tb = this.probe(b, b.x - c.nx * c.d * fb, b.y - c.ny * c.d * fb, b.h); if (!ta.n) { a.x += c.nx * c.d * fa; a.y += c.ny * c.d * fa; } if (!tb.n) { b.x -= c.nx * c.d * fb; b.y -= c.ny * c.d * fb; }
+      const [ax, ay] = a.velAt(c.x, c.y), [bx, by] = b.velAt(c.x, c.y), vn = (ax - bx) * c.nx + (ay - by) * c.ny; if (vn >= 0) continue; const ra = (c.x - a.x) * c.ny - (c.y - a.y) * c.nx, rb = (c.x - b.x) * c.ny - (c.y - b.y) * c.nx, J = -1.15 * vn / (1 / ma + 1 / mb + ra * ra / a.I + rb * rb / b.I), tx = -c.ny, ty = c.nx, vt = (ax - bx) * tx + (ay - by) * ty, Jt = clamp(-vt * ma * mb / (ma + mb) * 0.5, -0.3 * J, 0.3 * J), jx = J * c.nx + Jt * tx, jy = J * c.ny + Jt * ty;
+      if (am) this.push(a, jx, jy, c.x, c.y); if (bm) this.push(b, -jx, -jy, c.x, c.y); else if (!this.auth) this.g.net.toHost({ t: 'vram', v: b.id, by: a.id, jx: Math.round(-jx), jy: Math.round(-jy), x: +c.x.toFixed(2), y: +c.y.toFixed(2) });
+      const da = J / ma, db = J / mb; if (Math.max(da, db) > 0.8) { if (am) this.crash(a, c.x, c.y, c.nx, c.ny, da, SM.VEHICLE); else if (this.auth && bm) this.damageHit(a, c.x, c.y, da); if (bm) this.crash(b, c.x, c.y, -c.nx, -c.ny, db, SM.VEHICLE); } }
+  }
+  // ================================================================ con las personas
+  // saca a alguien del volumen del vehículo por el lado más cercano. Devuelve [nx, ny, x, y] si lo tocaba
+  eject(v, a) {
+    const D = v.def, [lx, ly] = v.toLocal(a.x, a.y), hl = D.L / 2 + a.r, hw = D.W / 2 + a.r; if (Math.abs(lx) >= hl || Math.abs(ly) >= hw) return null; const ex = hl - Math.abs(lx), ey = hw - Math.abs(ly), c = Math.cos(v.h), s = Math.sin(v.h); let nx = 0, ny = 0, d; if (ex < ey) { nx = sgn(lx) || 1; d = ex; } else { ny = sgn(ly) || 1; d = ey; }
+    const X = c * nx - s * ny, Y = s * nx + c * ny; a.x += X * d; a.y += Y * d; return [X, Y];
+  }
+  blockActor(a) { // desde Actor.collide: a pie no se atraviesa un vehículo ni una puerta suya abierta
+    for (const v of this.list) { if (v.asleep || Math.abs(a.x - v.x) > v.rad + 1.5 || Math.abs(a.y - v.y) > v.rad + 1.5) continue; this.eject(v, a);
+      for (let i = 0; i < v.doors.length; i++) { const l = this.leaf(v, i); if (!l) continue; const ex = l[2] - l[0], ey = l[3] - l[1], t = clamp(((a.x - l[0]) * ex + (a.y - l[1]) * ey) / (ex * ex + ey * ey), 0, 1), qx = l[0] + ex * t, qy = l[1] + ey * t, dx = a.x - qx, dy = a.y - qy, d = Math.hypot(dx, dy), r = a.r + 0.04; if (d < r && d > 1e-4) { a.x += dx / d * (r - d); a.y += dy / d * (r - d); } } }
+  }
+  people(v, dt) {
+    const g = this.g; for (const a of near(g, v.x, v.y, v.rad + 0.8)) { if (!a.alive || a.veh || a.trans) continue; const x0 = a.x, y0 = a.y; if (a.remote && !this.auth) continue; const n = this.eject(v, a); if (!n) continue; if (a.remote) { a.x = x0; a.y = y0; } else a.collide(true);
+      const [ux, uy] = v.velAt(a.x, a.y), rel = (ux - (a.vx || 0)) * n[0] + (uy - (a.vy || 0)) * n[1]; if (rel < 1.6) continue; const T = this.bumpT.get(a.id) ?? -9; if (!a.remote) { a.vx += n[0] * rel * 0.9; a.vy += n[1] * rel * 0.9; } if (g.time - T < 0.6) continue; this.bumpT.set(a.id, g.time);
+      const k = 1 - 80 / (v.def.mass + 80) * 0.6; if (v.local) { v.vx *= k; v.vy *= k; } g.audio?.vehicle?.shot(v, 'body', 0, rel); if (!this.auth || rel < 2.4) continue; const D = (rel - 2) ** 2 * 1.5, by = v.driver; a.supp = 1; if (rel > 4) g.fx.blood(a.x, a.y, n[0], n[1], 1);
+      this.hurt(a, S.next() < 0.5 ? 'legL' : 'legR', D * 1.3, v, by); this.hurt(a, 'stomach', D * 0.6, v, by); this.hurt(a, 'thorax', D * 0.75, v, by); if (rel > 8) this.hurt(a, 'head', (rel - 8) ** 2 * 1.2, v, by); if (a.ai && a.alive && by && by.team !== a.team) a.ai.hear(v.x, v.y, 30, 'shot', by); }
+  }
+  // ================================================================ puertas
+  // hoja abierta (o entreabierta), en el mundo: [x0, y0, x1, y1]; null si está cerrada o es un portón que cae
+  leaf(v, i) { const d = v.doors[i], D = v.def.doors[i]; if (D.drop || d.ang < 0.12) return null; const a = D.dir + D.swing * d.ang * D.max, [x0, y0] = D.hinge, p = v.toWorld(x0, y0), q = v.toWorld(x0 + Math.cos(a) * D.len, y0 + Math.sin(a) * D.len); return [p[0], p[1], q[0], q[1]]; }
+  toggleDoor(v, i, by, open = !v.doors[i].open) { const d = v.doors[i], g = this.g; if (d.jam || d.open === open) return false; if (open && this.doorBlocked(v, i)) { if (by && by.isPlayer) g.hud?.toast('No hay sitio para abrir la puerta'); return false; } d.open = open; d.auto = 0; v.dirty = true; g.audio?.vehicle?.shot(v, open ? 'open' : 'pull', i); g.noise(v.x, v.y, 9, 'door', by); return true; }
+  doorBlocked(v, i) { const D = v.def.doors[i], W = this.g.world; if (D.drop) return false; const a = D.dir + D.swing * D.max * 0.7; for (const k of [0.6, 0.95]) { const [x, y] = v.toWorld(D.hinge[0] + Math.cos(a) * D.len * k, D.hinge[1] + Math.sin(a) * D.len * k), j = W.idx(x, y); if (j < 0 || (W.block[j] && W.top[j] > 0.8)) return true; } return false; }
+  // ================================================================ subir, bajar y cambiar de plaza
+  // acceso libre más cercano a pie. seat: plaza preferida
+  accessNear(a, v, seat) { const D = v.def; let best = null; D.access.forEach((A, k) => { const [x, y] = v.toWorld(...A.out), d = dist(a.x, a.y, x, y), j = A.door !== undefined && v.doors[A.door].jam && !v.doors[A.door].open; if (d > REACH || j) return; const s = seat !== undefined ? (A.seats.includes(seat) && this.empty(v, seat) ? seat : -1) : A.seats.find((q) => this.empty(v, q)) ?? -1; if (!best || d < best.d) best = { v, k, d, seat: s, A }; }); return best; }
+  nearest(a) { let best = null; for (const v of this.list) { if (v.asleep || Math.abs(v.x - a.x) > v.rad + 2 || Math.abs(v.y - a.y) > v.rad + 2) continue; const q = this.accessNear(a, v); if (q && (!best || q.d < best.d)) best = q; } return best; }
+  empty(v, s) { const a = v.seats[s]; return !v.res[s] && (!a || !a.alive); }
+  can(a, v, k, s) { return a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !v.dead && v.def.access[k] && v.def.access[k].seats.includes(s) && this.empty(v, s) && v.speed < 1.5 && !(v.over) && dist(a.x, a.y, ...v.toWorld(...v.def.access[k].out)) < REACH + 0.6; }
+  // punto exterior de un acceso, si se puede poner alguien de pie ahí
+  spot(v, k) { const W = this.g.world, A = v.def.access[k]; for (const e of [0, 0.35, -0.35, 0.7, -0.7]) { const o = A.out, side = Math.abs(o[1]) > Math.abs(o[0]) * 0.5, [x, y] = v.toWorld(o[0] + (side ? e : 0), o[1] + (side ? 0 : e)); let ok = W.loadedAt(x, y); for (const [dx, dy] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]]) { const i = W.idx(x + dx, y + dy); if (i < 0 || W.block[i]) ok = false; } if (ok && !this.list.some((u) => u !== v && !u.asleep && inside(u, x, y, 0.25))) return [x, y]; } return null; }
+  // peticiones: en un invitado van al anfitrión; devuelven false si no puede ser
+  board(a, v, k, s) { if (!this.can(a, v, k, s)) return false; if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'in', v: v.id, k, s, by: a.id }); return true; } return this.begin(a, { v: v.id, k, s, d: 1 }); }
+  leave(a, k) {
+    const v = a.veh; if (!v || a.trans) return false; const g = this.g, me = a.isPlayer; if (v.speed > 6) { if (me) g.hud?.toast('Demasiado rápido para saltar'); return false; }
+    const D = v.def, L = D.access.map((A, i) => i).filter((i) => D.access[i].seats.includes(a.seat) || (D.seats[a.seat].to || []).some((q) => D.access[i].seats[0] === q)).sort((p, q) => D.access[p].seats.indexOf(a.seat) - D.access[q].seats.indexOf(a.seat) || 0); const pref = L.filter((i) => D.access[i].seats[0] === a.seat).concat(L.filter((i) => D.access[i].seats[0] !== a.seat)); if (k !== undefined) pref.unshift(k);
+    for (const i of pref) { const A = D.access[i], dr = A.door !== undefined && v.doors[A.door]; if (dr && dr.jam && !dr.open) continue; if (dr && !dr.open && this.doorBlocked(v, A.door)) continue; const p = this.spot(v, i); if (!p) continue; if (!this.auth) { g.net.toHost({ t: 'vreq', a: 'out', v: v.id, k: i, by: a.id }); return true; } return this.begin(a, { v: v.id, k: i, s: a.seat, d: -1, p }); }
+    if (me) g.hud?.toast('Salida bloqueada: ninguna puerta tiene sitio'); return false;
+  }
+  shift(a, s) { const v = a.veh; if (!v || a.trans || s === a.seat || !v.def.seats[s] || !this.empty(v, s) || a.downed) return false; if (!v.def.seats[a.seat].to.includes(s)) { if (a.isPlayer) this.g.hud?.toast('No se llega a esa plaza desde aquí: hay que bajar'); return false; } if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'seat', v: v.id, s, by: a.id }); return true; } return this.begin(a, { v: v.id, k: 0, s, d: 0 }); }
+  // empieza el movimiento (en todas las máquinas a la vez que en el anfitrión)
+  begin(a, m) {
+    const v = this.get(m.v), g = this.g, D = v.def, S1 = D.seats[m.s]; if (m.d >= 0) { const c = v.seats[m.s]; if (c && !c.alive) this.dump(v, m.s); }
+    if (this.auth) g.net?.send(Object.assign({ t: 'vb', a: a.id }, m)); if (a.mount) a.mount.dismount(); a.act = null; if (a.gun.reload >= 0) a.gun.reload = -1; a.glMode = false; a.ads = a.sprint = false; const A = D.access[m.k], heavy = A && A.door !== undefined && D.doors[A.door].heavy;
+    if (m.d >= 0) v.res[m.s] = a.id; if (m.d <= 0 && a.seat === 0 && a.veh === v) v.pilot = null; v.rest = 0; a.trans = { v, k: m.k, s: m.s, d: m.d, t: 0, from: m.d > 0 ? v.toLocal(a.x, a.y) : [D.seats[a.seat].x, D.seats[a.seat].y], z0: m.d > 0 ? 0 : D.seats[a.seat].z, dur: m.d === 0 ? 1.0 : (A.climb ? 1.35 : 1.05) + (heavy ? 0.3 : 0), out: m.p ? v.toLocal(...m.p) : A && A.out, seat0: a.seat };
+    if (m.d !== 0 && A.door !== undefined) { const d = v.doors[A.door]; if (!d.open) { d.open = true; d.auto = a.trans.dur + 0.55; g.audio?.vehicle?.shot(v, 'open', A.door); } else if (d.auto) d.auto = a.trans.dur + 0.55; } else if (m.d !== 0) g.audio?.foley('gear', a.x, a.y, 0.8); v.dirty = true; return true;
+  }
+  trans(v, dt) { // avance de quienes están subiendo, bajando o cambiándose
+    for (const a of this.g.actors) { const T = a.trans; if (!T || T.v !== v) continue; const D = v.def, A = D.access[T.k], dr = T.d !== 0 && A.door !== undefined ? v.doors[A.door] : null; if (!a.alive) { this.cut(a); continue; }
+      if (T.d > 0 && v.speed > 2.5) { this.cut(a); continue; } if (dr && dr.ang < 0.55 && T.t > 0.25) { if (dr.jam && !dr.open) this.cut(a); continue; } T.t += dt / T.dur; const q = clamp(T.t, 0, 1); let x, y, z;
+      if (T.d === 0) { const s = D.seats[T.s], e = q * q * (3 - 2 * q); x = T.from[0] + (s.x - T.from[0]) * e; y = T.from[1] + (s.y - T.from[1]) * e; z = T.z0 + (s.z - T.z0) * e; }
+      else { const s = D.seats[T.d > 0 ? T.s : T.seat0], pts = T.d > 0 ? [T.from, A.out, A.via, [s.x, s.y]] : [T.from, A.via, T.out], zs = T.d > 0 ? [0, 0, s.z * 0.7, s.z] : [T.z0, s.z * 0.7, 0], n = pts.length - 1, u = q * n, i = Math.min(n - 1, u | 0), f = u - i; x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f; y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f; z = zs[i] + (zs[i + 1] - zs[i]) * f; }
+      T.pos = [x, y]; T.z = z; const [X, Y] = v.toWorld(x, y), dx = X - a.x, dy = Y - a.y; a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.zs = [z, z + 1.35]; a.vx = v.vx + 0.01; a.vy = v.vy; a.speed = Math.hypot(dx, dy) / dt; if (Math.hypot(dx, dy) > 0.004 && !a.isPlayer) a.aim = Math.atan2(dy, dx);
+      if (T.t >= 1) this.finish(a); }
+  }
+  finish(a) {
+    const T = a.trans, v = T.v; a.trans = null; if (T.d <= 0 && a.veh) { v.seats[T.seat0] = null; } if (T.d >= 0) { v.res[T.s] = 0; this.sit(v, T.s, a); }
+    else { a.veh = null; a.seat = -1; a.zs = null; a.vx = v.vx; a.vy = v.vy; a.collide(true); if (this.auth && v.speed > 2) { const k = (v.speed - 1.6) * 6; this.hurt(a, 'legL', k, v); this.hurt(a, 'legR', k * 0.8, v); } }
+    v.dirty = true;
+  }
+  sit(v, s, a) { v.seats[s] = a; a.veh = v; a.seat = s; const q = v.def.seats[s]; a.zs = [q.z, q.top]; a.crouch = false; a.sprint = false; if (q.gun !== undefined) v.guns[q.gun].take(a); this.place(v, a); v.dirty = true; if (s === 0 && a.isPlayer) this.g.hud?.vehicleIn?.(v); }
+  cut(a) { const T = a.trans, v = T.v; a.trans = null; if (T.d >= 0) v.res[T.s] = 0; if (a.veh) { a.zs = [v.def.seats[a.seat].z, v.def.seats[a.seat].top]; if (v.def.seats[a.seat].gun !== undefined && a.alive) v.guns[v.def.seats[a.seat].gun].take(a); } else { a.zs = null; if (a.alive) a.collide(true); } v.dirty = true; }
+  // un cuerpo que ocupa una plaza se saca por el acceso más cercano
+  dump(v, s) { const a = v.seats[s]; if (!a) return; v.seats[s] = null; a.veh = null; a.seat = -1; a.zs = null; const L = v.def.access.map((A, i) => i).sort((p, q) => +!v.def.access[p].seats.includes(s) - +!v.def.access[q].seats.includes(s)); for (const k of L) { const p = this.spot(v, k); if (p) { a.x = a.px = p[0]; a.y = a.py = p[1]; break; } } this.g.loot.move?.(a); this.g.events.emit('fall', a); }
+  remove(a) { if (a.trans) this.cut(a); const v = a.veh; if (!v) return; if (a.mount) a.mount.dismount(); v.seats[a.seat] = null; a.veh = null; a.seat = -1; a.zs = null; v.dirty = true; }
+  place(v, a) { const s = v.def.seats[a.seat], M = s.gun !== undefined ? v.guns[s.gun] : null; let x = s.x, y = s.y; if (M) { const r = M.aim - v.h; x = M.o.x - Math.cos(r) * M.seatD * 1; y = M.o.y - Math.sin(r) * M.seatD * 1; } const [X, Y] = v.toWorld(x, y); a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.vx = v.vx; a.vy = v.vy; a.speed = 0; }
+  seat(v, dt) {
+    for (const M of v.guns) { M.sync(); M.update(dt); if (M.user && (!M.user.alive || M.user.mount !== M)) M.user = null; }
+    v.seats.forEach((a, i) => { if (!a) return; if (a.gone) { v.seats[i] = null; return; } if (!a.trans) this.place(v, a); if (a.alive && !a.isPlayer && a.seat === 0) a.aim = v.h + v.st * 0.6; else if (!a.alive) this.g.loot.move?.(a); });
+  }
+  // ¿puede disparar desde su plaza hacia donde apunta?
+  canFire(a) { const s = a.veh.def.seats[a.seat]; if (a.trans) return false; if (a.mount) return true; if (!s || !s.fire) return false; const r = angDiff(a.aim, a.veh.h); return r >= s.fire[0] && r <= s.fire[1] || (r + 6.283 >= s.fire[0] && r + 6.283 <= s.fire[1]) || (r - 6.283 >= s.fire[0] && r - 6.283 <= s.fire[1]); }
+  // ================================================================ balas
+  // primer panel o pieza que corta el tramo; b.vs recuerda lo que ya ha atravesado
+  rayHit(ax, ay, az, bx, by, bz, b, len) {
+    let best = null; for (const v of this.list) { if (v.asleep) continue; const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey, t = L2 > 0 ? clamp(((v.x - ax) * ex + (v.y - ay) * ey) / L2, 0, 1) : 0; if (Math.hypot(ax + ex * t - v.x, ay + ey * t - v.y) > v.rad + 1.2) continue;
+      const own = b.owner && (b.owner.veh === v || (b.owner.trans && b.owner.trans.v === v)), t0 = own ? (3.4 - b.dist) / Math.max(len, 1e-6) : 0; if (t0 >= 1) continue; const q = this.cast(v, ax, ay, az, bx, by, bz, t0, b.vs); if (q && (!best || q.t < best.t)) best = q; }
+    return best;
+  }
+  cast(v, ax, ay, az, bx, by, bz, t0, skip) {
+    const c = Math.cos(v.h), s = Math.sin(v.h), L = (x, y) => { const dx = x - v.x, dy = y - v.y; return [c * dx + s * dy, -s * dx + c * dy]; }, [x0, y0] = L(ax, ay), [x1, y1] = L(bx, by), dx = x1 - x0, dy = y1 - y0, dz = bz - az, D = v.def; let best = null;
+    const add = (t, o) => { if (t < t0 || t > 1 || (best && t >= best.t)) return; best = Object.assign({ t, v, x: ax + (bx - ax) * t, y: ay + (by - ay) * t, z: az + dz * t }, o); };
+    for (let i = 0; i < D.panels.length; i++) { const p = D.panels[i]; if (skip && skip.has(v.id * 256 + i)) continue;
+      if (p.flat) { if (Math.abs(dz) < 1e-9) continue; const t = (p.z - az) / dz; if (t < t0 || t > 1) continue; const x = x0 + dx * t, y = y0 + dy * t; if (x < p.x0 || x > p.x1 || y < p.y0 || y > p.y1 || (p.hole && Math.hypot(x - p.hole[0], y - p.hole[1]) < p.hole[2])) continue; add(t, { i, p, n: [0, 0, dz > 0 ? -1 : 1] }); continue; }
+      let [px, py] = p.a, [qx, qy] = p.b, z1 = p.z1; if (p.door !== undefined && v.doors[p.door].ang > 0.05) { const E = D.doors[p.door], k = v.doors[p.door].ang; if (E.drop) { if (k > 0.5) continue; } else { const r = E.swing * k * E.max, C = Math.cos(r), N = Math.sin(r), [hx, hy] = E.hinge, R = (x, y) => [hx + C * (x - hx) - N * (y - hy), hy + N * (x - hx) + C * (y - hy)]; [px, py] = R(px, py); [qx, qy] = R(qx, qy); } }
+      if (p.turret !== undefined) { const M = v.guns[p.turret], r = M.aim - v.h, C = Math.cos(r), N = Math.sin(r), R = (x, y) => [M.o.x + C * x - N * y, M.o.y + N * x + C * y]; [px, py] = R(px, py); [qx, qy] = R(qx, qy); }
+      const sx = qx - px, sy = qy - py, den = dx * sy - dy * sx; if (Math.abs(den) < 1e-9) continue; const ux = px - x0, uy = py - y0, t = (ux * sy - uy * sx) / den, u = (ux * dy - uy * dx) / den; if (t < t0 || t > 1 || u < 0 || u > 1) continue; const z = az + dz * t; if (z < p.z0 || z > z1) continue; const l = Math.hypot(sx, sy); let nx = -sy / l, ny = sx / l; if (nx * dx + ny * dy > 0) { nx = -nx; ny = -ny; } const sl = (p.slope || 0) * Math.PI / 180; add(t, { i, p, n: [(c * nx - s * ny) * Math.cos(sl), (s * nx + c * ny) * Math.cos(sl), Math.sin(sl)] }); }
+    for (let i = 0; i < D.comps.length; i++) { const q = D.comps[i]; if (skip && skip.has(v.id * 256 + 128 + i)) continue; const B = q.box; let lo = 0, hi = 1, ok = true; for (const [o, d, a, b] of [[x0, dx, B[0], B[1]], [y0, dy, B[2], B[3]], [az, dz, B[4], B[5]]]) { if (Math.abs(d) < 1e-9) { if (o < a || o > b) ok = false; continue; } let p = (a - o) / d, r = (b - o) / d; if (p > r) [p, r] = [r, p]; lo = Math.max(lo, p); hi = Math.min(hi, r); } if (!ok || lo > hi || hi < t0) continue; add(Math.max(lo, t0), { i, c: q, through: (hi - lo) * Math.hypot(bx - ax, by - ay, dz) }); }
+    return best;
+  }
+  // resuelve el impacto de una bala. 0: se detiene, 1: sigue, 2: rebota (ya reorientada)
+  bullet(b, h) {
+    const v = h.v, g = this.g, vis = g.ballistics.vis; (b.vs || (b.vs = new Set())).add(v.id * 256 + (h.c ? 128 : 0) + h.i); v.rest = Math.min(v.rest, 1);
+    if (h.c) { const dep = Math.min(b.E, h.c.res * h.through * (b.w.pen || 1)); if (!vis) { v.harm(h.c.id, dep / h.c.hp, 'bala'); if (h.c.id === 'tank' && v.fuel > 1 && (b.tracer || b.w.ammo === 'b32') && S.next() < 0.3) this.ignite(v, 0.25); else if (h.c.id === 'engine' && v.hp.engine < 0.35 && S.next() < 0.08) this.ignite(v, 0.15); } b.E -= dep; if (!b.w.frag && h.c.id[0] !== 'w') g.audio?.impact('metal', h.x, h.y, h.z, false); return b.E > 25 ? 1 : 0; }
+    const p = h.p, P = SMP[p.m], n = h.n, cosI = Math.abs(b.dx * n[0] + b.dy * n[1] + b.dz * n[2]), t = (b.p1 = b.p1 || p.name, p.t / 1000), glass = p.m === SM.GLASS;
+    if (glass) { if (v.wear[h.i] >= 1) return 1; if (!vis) { v.wear[h.i] = 1; v.dirty = true; } g.audio?.vehicle?.shot(v, 'glass', 0, 1, h.x, h.y); g.fx.impact(h.x, h.y, h.z, 'glass', P.chip, n[0], n[1], false); b.E -= 40; return b.E > 25 ? 1 : 0; }
+    const wear = v.wear[h.i] || 0, need = P.res * t / Math.max(0.24, cosI) * calF(b.w) * (b.w.pen || 1) * (1 - 0.6 * wear);
+    if (P.hard > 0.3 && b.E < need * 1.6 && cosI < 0.42 && S.next() < P.hard * (1 - cosI)) { this.mark(b, h, P, true); const d = 2 * (b.dx * n[0] + b.dy * n[1] + b.dz * n[2]); b.dx -= d * n[0]; b.dy -= d * n[1]; b.dz -= d * n[2]; b.dx += rnd(-0.08, 0.08); b.dy += rnd(-0.08, 0.08); const l = Math.hypot(b.dx, b.dy, b.dz); b.dx /= l; b.dy /= l; b.dz /= l; b.E *= 0.45; b.v *= 0.7; b.ricos = (b.ricos || 0) + 1; return b.ricos > 2 ? 0 : 2; }
+    this.mark(b, h, P, false); if (!vis && t > 0.002) v.wear[h.i] = clamp(wear + b.E / (P.res * t * calF(b.w) * 60 + 1), 0, 1); b.E -= need; b.lastPanel = p.name; if (b.E <= 25) return 0; b.thru = (b.thru || 0) + 1; return 1;
+  }
+  mark(b, h, P, rico) { const g = this.g, fr = b.w.frag; if (!fr || S.next() < 0.3) { g.fx.impact(h.x, h.y, h.z, P.fx, P.chip, h.n[0], h.n[1], rico); if (!fr || S.next() < 0.12) g.audio?.impact(P.snd, h.x, h.y, h.z, rico); } if (!fr && !g.ballistics.vis) { g.noise(h.x, h.y, 9, 'impact', b.owner, b); g.events.emit('vehicleHit', h.v, h, b); const [lx, ly] = h.v.toLocal(h.x, h.y); (h.v.holes || (h.v.holes = [])).push([lx, ly]); if (h.v.holes.length > 60) h.v.holes.shift(); } else if (!fr) { const [lx, ly] = h.v.toLocal(h.x, h.y); (h.v.holes || (h.v.holes = [])).push([lx, ly]); if (h.v.holes.length > 60) h.v.holes.shift(); } }
+  // proyectil lento (cohete, 40 mm) contra un vehículo
+  segHit(x0, y0, z0, x1, y1, z1, owner, flown) { let best = null; for (const v of this.list) { if (v.asleep || dist(v.x, v.y, x0, y0) > v.rad + 8 || (owner && owner.veh === v && flown < 4)) continue; const q = this.cast(v, x0, y0, z0, x1, y1, z1, 0, null); if (q && (!best || q.t < best.t)) best = q; } return best; }
+  // carga hueca: un chorro que atraviesa acero hasta agotarse y daña lo que encuentra en línea
+  jet(h, dx, dy, dz, mm, owner) {
+    const v = h.v, l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; let left = mm, x = h.x, y = h.y, z = h.z, skip = new Set(), pen = false, d0 = 0; const X = x + dx * 7, Y = y + dy * 7, Z = z + dz * 7; for (let k = 0; k < 24 && left > 0; k++) { const q = this.cast(v, x - dx * 0.01, y - dy * 0.01, z - dz * 0.01, X, Y, Z, 0, skip); if (!q) break; skip.add(v.id * 256 + (q.c ? 128 : 0) + q.i); if (q.c) { v.harm(q.c.id, clamp(left / 90, 0.3, 1.4) * (q.c.hp > 8000 ? 0.7 : 1), 'carga hueca'); left -= 25; if (q.c.id === 'tank' && v.fuel > 1) this.ignite(v, 0.6); } else { const P = SMP[q.p.m], c = Math.abs(dx * q.n[0] + dy * q.n[1] + dz * q.n[2]); left -= q.p.t * P.res / 230000 / Math.max(0.24, c); v.wear[q.i] = 1; if (left > 0) pen = true; } d0 = q.t; }
+    if (pen) for (const a of v.seats) if (a && a.alive) { const e = clamp((a.x - h.x) * dx + (a.y - h.y) * dy, 0, 7), d = Math.hypot(h.x + dx * e - a.x, h.y + dy * e - a.y); if (d < 0.42) this.hurt(a, 'thorax', 60 + left * 0.5, v, owner, 'carga hueca'); else if (!v.def.seats[a.seat].open) { this.hurt(a, 'thorax', clamp(left * 0.12, 4, 30) / (0.6 + d), v, owner); this.hurt(a, 'head', 5, v, owner); a.supp = 1; } }
+    if (pen && S.next() < 0.18) this.ignite(v, 0.2); v.dirty = true; return pen;
+  }
+  blast(x, y, z, big, owner) { // onda cerca de vehículos: ruedas, cristales, y un empujón
+    for (const v of this.list) { if (v.asleep) continue; const [lx, ly] = v.toLocal(x, y), D = v.def, d = Math.hypot(Math.max(Math.abs(lx) - D.L / 2, 0), Math.max(Math.abs(ly) - D.W / 2, 0)); if (d > 4.5) continue; const k = clamp(1 - d / 4.5, 0, 1) * big; for (const c of D.comps) if (c.wheel) { const e = Math.hypot(c.x - lx, c.y - ly); if (e < 1.7) v.harm(c.id, (1.7 - e) * 0.75 * big * 1500 / (c.hp + 400), 'explosión'); } if (k > 0.3) D.panels.forEach((p, i) => { if (p.m === SM.GLASS) v.wear[i] = 1; }); if (d < 0.4) { v.harm('radiator', 0.35 * big); v.harm('steering', 0.15 * big); } if (v.local) { const r = Math.hypot(v.x - x, v.y - y) || 1, j = 2600 * k; this.push(v, (v.x - x) / r * j, (v.y - y) / r * j, x, y); } v.dirty = true; }
+  }
+  // ================================================================ fuego
+  ignite(v, k) { if (v.dead || !this.auth) return; if (!v.fire) { this.g.audio?.vehicle?.shot(v, 'ignite'); v.dirty = true; } v.fire = Math.max(v.fire, k); }
+  burn(v, dt) {
+    const g = this.g; if (v.leak > 0 && v.fuel > 0) { v.fuel = Math.max(0, v.fuel - v.leak * dt * 0.9); if (this.auth && !v.fire && v.engine && v.hp.engine < 0.6 && S.next() < dt * 0.004) this.ignite(v, 0.2); } if (!v.fire) return;
+    if (this.auth) { const feed = v.fuel > 0.5 ? 0.02 + v.leak * 0.05 : -0.05; v.fire = clamp(v.fire + feed * dt, 0, 1); v.fuel = Math.max(0, v.fuel - v.fire * dt * 0.35); if (v.fire <= 0) { v.fire = 0; v.dirty = true; return; }
+      for (const id of ['engine', 'battery', 'steering', 'wFL', 'wFR', 'wRL', 'wRR']) if (id in v.hp) v.harm(id, v.fire * dt * (id[0] === 'w' ? 0.018 : 0.032), 'fuego'); v.fireT = (v.fireT || 0) - dt; if (v.fireT <= 0) { v.fireT = 0.6; if (v.fire > 0.3) for (const a of v.seats) if (a && a.alive) { this.hurt(a, 'thorax', 3.2 * v.fire, v, null, 'fuego'); this.hurt(a, S.next() < 0.5 ? 'legL' : 'armR', 4 * v.fire, v, null, 'fuego'); } }
+      if (v.fire > 0.85 && !v.dead) { v.cook = (v.cook || 0) + dt; if (v.cook > 9 && v.fuel > 8) { v.cook = -99; v.fuel *= 0.2; for (const a of v.seats) if (a && a.alive) this.hurt(a, 'thorax', 90, v, null, 'fuego'); g.explosives.explode(v.x, v.y, 0.7, null, 'gl'); } }
+      if (!v.dead && v.hp.engine <= 0 && v.hp.battery <= 0) { v.dead = true; v.stopEngine(); v.dirty = true; } }
+  }
+  // ================================================================ ruido, navegación y cobertura para la IA
+  sound(v, dt) { if (!this.auth || !v.engine) return; v.noiseT = (v.noiseT || 0) - dt; if (v.noiseT > 0) return; v.noiseT = 0.7; const K = v.def.drive, q = (v.rpm - K.idle) / (K.red - K.idle), src = v.driver || v.seats.find((a) => a && a.alive); if (src) this.g.noise(v.x, v.y, (26 + 60 * clamp(q, 0, 1)) * (v.def.sound.size || 1), 'engine', src); }
+  // parado de verdad: la rejilla de rutas (solo esa) lo rodea; al moverse se restaura
+  stamp(v) { const W = this.g.world, L = [], r = v.rad + 0.6, x0 = Math.floor((v.x - r) * 4), x1 = Math.ceil((v.x + r) * 4), y0 = Math.floor((v.y - r) * 4), y1 = Math.ceil((v.y + r) * 4); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const n = W.nat(x, y); if (n < 0 || !W.nav[n] || !inside(v, (x + 0.5) / 4, (y + 0.5) / 4, 0.28)) continue; W.nav[n] = 0; L.push(x, y); } v.stamp = L; v.stampR = [x0, y0, x1, y1]; (W._cq || (W._cq = [])).push([x0, y0, x1, y1]); }
+  unstamp(v) { const L = v.stamp; if (!L) return; v.stamp = null; const W = this.g.world; for (let k = 0; k < L.length; k += 2) { const n = W.nat(L[k], L[k + 1]); if (n >= 0 && W.walk[n]) W.nav[n] = 1; } (W._cq || (W._cq = [])).push(v.stampR); }
+  blocks(ax, ay, az, bx, by, bz) { // ¿tapa la vista? La chapa hasta la altura de las ventanillas
+    for (const v of this.list) { if (v.asleep) continue; const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey, t = L2 > 0 ? clamp(((v.x - ax) * ex + (v.y - ay) * ey) / L2, 0, 1) : 0; if (Math.hypot(ax + ex * t - v.x, ay + ey * t - v.y) > v.rad) continue; const [x0, y0] = v.toLocal(ax, ay), [x1, y1] = v.toLocal(bx, by), dx = x1 - x0, dy = y1 - y0;
+      for (const o of v.def.opq) { let lo = 0, hi = 1, ok = true; for (const [p, d, a, b] of [[x0, dx, o[0], o[1]], [y0, dy, o[2], o[3]]]) { if (Math.abs(d) < 1e-9) { if (p < a || p > b) ok = false; continue; } let m = (a - p) / d, n = (b - p) / d; if (m > n) [m, n] = [n, m]; lo = Math.max(lo, m); hi = Math.min(hi, n); } if (!ok || lo >= hi) continue; if (Math.min(az + (bz - az) * lo, az + (bz - az) * hi) < o[4]) return true; } }
+    return false;
+  }
+  // puntos a cubierto de alguien detrás de un vehículo parado: mejor tras el motor o las ruedas
+  covers(x, y, tx, ty, r) { const out = []; for (const v of this.list) { if (v.asleep || v.speed > 0.3 || v.fire > 0.2 || dist(v.x, v.y, x, y) > r + v.rad) continue; const D = v.def; for (const lx of [D.L * 0.36, 0, -D.L * 0.36]) for (const s of [-1, 1]) out.push([...v.toWorld(lx, s * (D.W / 2 + 0.5)), lx > 0]); for (const s of [-1, 1]) out.push([...v.toWorld(s * (D.L / 2 + 0.5), 0), s > 0]); } return out.filter((p) => dist(p[0], p[1], x, y) <= r && dist(p[0], p[1], tx, ty) > 5); }
+  // ================================================================ mandos del jugador
+  // devuelve true si ya ha hecho todo lo del paso (conductor y artillero); los pasajeros siguen con su fusil
+  control(pc, dt, inp) {
+    const a = pc.a, v = a.veh, g = this.g, K = inp.locked ? { held: () => false, pressed: () => false } : inp; if (a.trans) { a.updateGun(dt); return true; }
+    if (K.pressed(VKEYS.subir)) { this.leave(a); a.updateGun(dt); return true; } for (let i = 0; i < v.seats.length && i < 9; i++) if (K.pressed(VKEYS.plaza + (i + 1))) { if (i !== a.seat && !this.shift(a, i) && !this.empty(v, i)) g.hud?.toast('Esa plaza está ocupada'); break; }
+    if (K.pressed(VKEYS.puerta)) { const A = v.def.access.find((q) => q.seats[0] === a.seat && q.door !== undefined); if (A) this.askDoor(a, v, A.door); }
+    if (a.seat === 0) {
+      const C = v.ctl, st = (K.held(VKEYS.derecha) ? 1 : 0) - (K.held(VKEYS.izquierda) ? 1 : 0) + (inp.ax || 0), th = (K.held(VKEYS.adelante) ? 1 : 0) - (K.held(VKEYS.atras) ? 1 : 0) - (inp.ay || 0); if (K.pressed(VKEYS.motor)) this.askEngine(a, v, !v.engine && !(v.startT > 0)); if (K.pressed(VKEYS.luces)) this.askLights(a, v);
+      if (th && !v.engine && v.startT <= 0 && g.time - (v.tryT ?? -9) > 1.6) { v.tryT = g.time; if (v.dead || v.over) { g.hud?.toast(v.over ? 'El vehículo está volcado' : 'El vehículo está destruido'); } else if (v.hp.engine <= 0.12) g.hud?.toast('El motor no responde'); else if (v.fuel <= 0) g.hud?.toast('Sin combustible'); else if (v.hp.battery <= 0.05) g.hud?.toast('Sin batería: no arranca'); else this.askEngine(a, v, true); }
+      C.thr = a.downed ? 0 : clamp(th, -1, 1); C.steer = a.downed ? 0 : clamp(st, -1, 1); C.brake = 0; C.hand = K.held(VKEYS.freno) ? 1 : 0; const r = clamp(angDiff(Math.atan2(inp.wy - a.y, inp.wx - a.x), v.h), -1.3, 1.3); a.aim = v.h + r; a.ads = false; if (v.dig > 0.6 && Math.abs(th) && g.time - (this.digT ?? -9) > 6) { this.digT = g.time; g.hud?.toast('Atascado en la arena: prueba marcha atrás con poco gas'); }
+      a.updateGun(dt); a.supp = Math.max(0, a.supp - dt * 0.33); pc.quiet(dt); return true;
+    }
+    return false;
+  }
+  askDoor(a, v, i) { if (this.auth) this.toggleDoor(v, i, a); else this.g.net.toHost({ t: 'vreq', a: 'door', v: v.id, k: i, by: a.id }); }
+  askEngine(a, v, on) { if (this.auth) on ? v.startEngine() : v.stopEngine(); else { this.g.net.toHost({ t: 'vreq', a: 'eng', v: v.id, k: on ? 1 : 0, by: a.id }); if (on) { v.startEngine(); } else v.stopEngine(); } }
+  askLights(a, v) { if (v.hp.battery <= 0) return; this.g.audio?.foley('flashlight', a.x, a.y, 0.6); if (this.auth) { v.lit = v.lit ? 0 : 1; v.dirty = true; } else this.g.net.toHost({ t: 'vreq', a: 'luz', v: v.id, by: a.id }); }
+  // ================================================================ conducir solo, por la red de caminos (compañeros IA)
+  driveTo(v, x, y) { const g = this.g, R = g.terr ? g.terr.route(v.x, v.y, x, y, 'wheels') : null; if (!R) return false; v.pilot = { L: R, i: 0, back: 0, stuck: 0, x, y }; if (!v.engine) v.startEngine(); return true; }
+  steerTo(v, dt) {
+    const P = v.pilot, C = v.ctl, vf = v.vf; C.hand = 0; C.brake = 0; if (!v.engine) { C.thr = C.steer = 0; if (v.startT <= 0) v.startEngine(); return; } const look = clamp(5 + Math.abs(vf) * 0.75, 6, 16); while (P.i < P.L.length - 1 && dist(P.L[P.i][0], P.L[P.i][1], v.x, v.y) < look) P.i++;
+    // punto a perseguir, sobre el tramo, a la distancia de anticipación
+    const q = P.L[P.i], p = P.L[Math.max(0, P.i - 1)], end = P.i === P.L.length - 1, d = dist(q[0], q[1], v.x, v.y); let tx = q[0], ty = q[1]; if (!end && d > look) { const sx = q[0] - p[0], sy = q[1] - p[1], l2 = sx * sx + sy * sy; if (l2 > 1) { const t = clamp(((v.x - p[0]) * sx + (v.y - p[1]) * sy) / l2 + look / Math.sqrt(l2), 0, 1); tx = p[0] + sx * t; ty = p[1] + sy * t; } }
+    if (end && d < 5) { C.thr = 0; C.brake = 1; C.steer = 0; if (v.speed < 0.4) { v.pilot = null; } return; } if (P.back > 0) { P.back -= dt; C.thr = -0.7; C.steer = -P.side; return; }
+    const an = angDiff(Math.atan2(ty - v.y, tx - v.x), v.h), nx = P.L[Math.min(P.L.length - 1, P.i + 1)], turn = Math.abs(angDiff(Math.atan2(nx[1] - q[1], nx[0] - q[0]), Math.atan2(q[1] - v.y, q[0] - v.x))); C.steer = clamp(an * 2.2 - v.st * 0.4, -1, 1); let want = clamp(15 - Math.abs(an) * 16 - turn * 9, 3.2, 15); if (end) want = Math.min(want, 2 + d * 0.45);
+    // algo delante: frenar, y si no se quita, buscar hueco marcha atrás
+    const c = Math.cos(v.h), s = Math.sin(v.h), W = this.g.world, hw = v.def.W / 2 + 0.15; let free = 1; for (let e = 1; e <= 6; e++) { const D = v.def.L / 2 + e * (0.6 + Math.abs(vf) * 0.22), bend = v.st * 0.12 * e; let hit = false; for (const o of [-hw, 0, hw]) { const x = v.x + Math.cos(v.h + bend) * D - s * o, y = v.y + Math.sin(v.h + bend) * D + c * o, i = W.idx(x, y); if (i < 0 || this.solid(W, i, v.def)) hit = true; for (const a of near(this.g, x, y, 0.9)) if (a.alive && a.veh !== v && a.team === v.seats[0].team && dist(a.x, a.y, x, y) < 0.9) hit = true; for (const u of this.list) if (u !== v && inside(u, x, y, 0.2)) hit = true; } if (hit) { free = (e - 1) / 6; break; } }
+    want *= 0.15 + 0.85 * free; if (vf < want - 0.3) C.thr = clamp((want - vf) * 0.35, 0.12, 1); else C.thr = 0; if (vf > want + 1) C.brake = clamp((vf - want) * 0.25, 0, 1); if (v.speed < 0.35 && C.thr > 0) { P.stuck += dt; if (P.stuck > 1.6) { P.stuck = 0; P.back = 1.7; P.side = sgn(an) || 1; } } else P.stuck = Math.max(0, P.stuck - dt * 0.5);
+  }
+  // ================================================================ estado para la red y las puestas al día
+  state(v) { const r = (q) => +q.toFixed(2); return { id: v.id, ty: v.type, c: v.color, x: r(v.x), y: r(v.y), h: +v.h.toFixed(3), hp: v.def.comps.map((c) => r(v.hp[c.id])), w: v.wear.map((q) => Math.round(q * 20)).join(), d: v.doors.map((d) => (d.open ? 1 : 0) + (d.jam ? 2 : 0)), s: v.seats.map((a) => (a ? a.id : 0)), e: v.engine ? 1 : v.startT > 0 ? 2 : 0, f: r(v.fuel), lk: r(v.leak), fi: r(v.fire), l: v.lit, o: v.over, x2: v.dead ? 1 : 0, dn: v.dents, g: v.guns.map((M) => [M.gun.mag + M.gun.chamber, M.gun.mags.length]), r: v.rev }; }
+  apply(m) {
+    let v = this.get(m.id); const g = this.g; if (!v) { v = this.add({ id: m.id, type: m.ty, x: m.x, y: m.y, h: m.h, color: m.c }); v.nb = []; } else if (!this.mine(v) && (!v.nb || !v.nb.length || m.fix)) { v.x = m.x; v.y = m.y; v.h = m.h; } if (m.fix) { v.x = m.x; v.y = m.y; v.h = m.h; v.vx = v.vy = v.w = 0; }
+    v.def.comps.forEach((c, i) => { const q = v.hp[c.id]; v.hp[c.id] = m.hp[i]; if (q > 0 && m.hp[i] === 0) this.onBroken(v, c.id); }); v.wear = m.w ? m.w.split(',').map((q) => q / 20) : []; m.d.forEach((q, i) => { const d = v.doors[i], o = !!(q & 1); d.jam = !!(q & 2); if (d.open !== o) { d.open = o; d.auto = 0; g.audio?.vehicle?.shot(v, o ? 'open' : 'pull', i); } });
+    if (m.e === 1) { v.engine = 1; v.startT = 0; } else if (m.e === 2) { if (!v.engine && v.startT <= 0) v.startT = 1.2; } else { v.engine = 0; v.startT = 0; } if (Math.abs(v.fuel - m.f) > 1) v.fuel = m.f; v.leak = m.lk; if (m.fi > 0 && !v.fire) g.audio?.vehicle?.shot(v, 'ignite'); v.fire = m.fi; v.lit = m.l; v.over = m.o; if (m.o) v.roll = m.o * 1.35; else if (Math.abs(v.roll) > 0.8) v.roll = 0; v.dead = !!m.x2; v.dents = m.dn; v.rev = m.r;
+    m.g.forEach(([n, k], i) => { const G1 = v.guns[i].gun; if (v.guns[i].user && !v.guns[i].user.remote) return; G1.chamber = n > 0 ? 1 : 0; G1.mag = Math.max(0, n - 1); G1.mags = Array(k).fill(G1.w.mag); });
+    m.s.forEach((id, i) => { const a = v.seats[i]; if (a && a.id !== id && !a.trans) { const o = g.net.byId.get(id); v.seats[i] = null; if (a.veh === v && a.seat === i) { if (a.mount) a.mount.dismount(); a.veh = null; a.seat = -1; a.zs = null; } if (!o) return; } if (id && (!v.seats[i] || v.seats[i].id !== id)) { const o = g.net.byId.get(id); if (o && !o.trans && !o.gone) { if (o.veh && o.veh.seats[o.seat] === o) o.veh.seats[o.seat] = null; if (o.mount) o.mount.dismount(); this.sit(v, i, o); } } }); v.dirty = false;
+  }
+}
+const inside = (v, x, y, m = 0) => { const [lx, ly] = v.toLocal(x, y); return Math.abs(lx) < v.def.L / 2 + m && Math.abs(ly) < v.def.W / 2 + m; };
+export { inside };
+// solape de dos rectángulos girados: normal (de b hacia a), profundidad y punto de contacto
+export function sat(a, b) {
+  const A = corners(a), B = corners(b); let d = 1e9, nx = 0, ny = 0; for (const h of [a.h, a.h + Math.PI / 2, b.h, b.h + Math.PI / 2]) { const c = Math.cos(h), s = Math.sin(h); let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const p of A) { const q = p[0] * c + p[1] * s; a0 = Math.min(a0, q); a1 = Math.max(a1, q); } for (const p of B) { const q = p[0] * c + p[1] * s; b0 = Math.min(b0, q); b1 = Math.max(b1, q); } const o = Math.min(a1 - b0, b1 - a0); if (o <= 0) return null; if (o < d) { d = o; const k = a0 + a1 > b0 + b1 ? 1 : -1; nx = c * k; ny = s * k; } }
+  let x = 0, y = 0, n = 0; for (const p of A) if (inside(b, p[0], p[1], 0.03)) { x += p[0]; y += p[1]; n++; } for (const p of B) if (inside(a, p[0], p[1], 0.03)) { x += p[0]; y += p[1]; n++; } if (!n) { x = (a.x + b.x) / 2; y = (a.y + b.y) / 2; n = 1; } return { nx, ny, d, x: x / n, y: y / n };
+}
+const corners = (v) => { const l = v.def.L / 2, w = v.def.W / 2; return [v.toWorld(l, w), v.toWorld(l, -w), v.toWorld(-l, w), v.toWorld(-l, -w)]; };
+export { SNAME, defOf };

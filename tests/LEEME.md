@@ -22,6 +22,9 @@ Sale con código 1 si algo falla. Un solo archivo: `node tests/run.mjs ia`.
 | enlace | cooperativo completo sin navegador: tres jugadores en zonas separadas, con retardo y pérdidas |
 | webterr, coopterr | lo mismo con dibujo y con red de verdad |
 | medir (suelto) | memoria y tiempos con ventanas de 3 × 3 y 5 × 5 |
+| vehiculos | conducción, suelos, choques, piezas, blindaje, plazas, trozos, anomalías, IA, rendimiento |
+| enlaceveh, coopveh | vehículos en red, simulada y de verdad |
+| sonidoveh, webveh | síntesis del motor medida; mandos, dibujo y sonido en el navegador |
 | web | arranque, texturas de la GPU, recorte de sprites, hilo del sonido |
 | coop, coop3 | red real entre navegadores |
 

@@ -61,6 +61,7 @@ body.playing{cursor:none}
 .tag.warn{background:rgba(194,164,119,.85);color:#1b1310;text-shadow:none}
 .kit{font:500 11px/1.3 'IBM Plex Mono',monospace;color:rgba(236,223,200,.55)}
 #weapon{right:26px;bottom:22px;text-align:right;min-width:210px}
+#carBox{right:22px;bottom:20px}#carBox canvas{width:260px;height:150px;display:block}#carBox.gun{bottom:150px}body.driving #weapon{opacity:0}
 #weapon .wTop{display:flex;justify-content:flex-end;align-items:baseline;gap:10px}
 #weapon .nm{font:600 17px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em}
 #weapon .wMode{font:600 11px/1 'IBM Plex Mono',monospace;padding:3px 6px;border:1px solid rgba(236,223,200,.4);border-radius:2px;color:rgba(236,223,200,.85);text-shadow:none}
@@ -458,6 +459,7 @@ body.touch .medFig{height:min(70vh,520px)}
   <div class="heat" id="wHeatRow"><b id="wState"></b><i><u id="wHeat"></u></i></div>
   <div class="stance" id="wStance">De pie</div>
 </div>
+<div id="carBox" class="hud" hidden><canvas id="car" width="520" height="300"></canvas></div>
 <div id="prompt" class="hud" hidden></div>
 <div id="quick" class="hud" hidden></div>
 <div id="toast" class="hud"></div>
@@ -571,6 +573,8 @@ body.touch .medFig{height:min(70vh,520px)}
           <b>4 · 5 · 6 · 7</b><span>Atajos rápidos (se asignan en el inventario)</span>
           <b>Clic central</b><span>Marcar enemigo o posición para el equipo</span>
           <b>L · M · Esc</b><span>Linterna · mapa · pausa · rueda: zoom</span>
+          <b>E</b><span>Junto a la puerta de un vehículo: subir por ese lado. Mayús+E: a la ametralladora. Dentro: bajar</span>
+          <b>Al volante</b><span>W/S acelerar y marcha atrás · A/D dirección · Espacio freno · R arrancar o parar · L luces · 1–6 cambiar de plaza · F puerta</span>
           <b>Z X Y N B T</b><span>Órdenes: seguir · mantener · moverse al cursor · suprimir (la marca o el cursor) · reagrupar · fuego libre/alto</span>
         </div>
       </section>
@@ -600,7 +604,7 @@ body.touch .medFig{height:min(70vh,520px)}
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
-<script>window.__speechWorkerURL = "build/voces.d8c43082e9.js"; window.__genWorkerURL = "build/trozos.bea81e5007.js";</script>
-<script src="build/polvo-rojo.e87caf9061.js"></script>
+<script>window.__speechWorkerURL = "build/voces.d8c43082e9.js"; window.__genWorkerURL = "build/trozos.a700b9b584.js";</script>
+<script src="build/polvo-rojo.969b5eef3a.js"></script>
 </body>
 </html>

@@ -85,7 +85,8 @@ export class Explosives {
     // impacto contra muros/objetos a su altura, contra personajes o contra el suelo
     let hit = null;
     W.trace(x0, y0, x1, y1, (i, t0, t1) => { if (i < 0) { hit = { t: t0, out: true }; return true; } const z = z0 + (z1 - z0) * t0; if (z <= 0.02) { hit = { t: t0 }; return true; } if (W.solidAt(i, z)) { hit = { t: Math.max(0, t0 - 0.02) }; return true; } return false; });
-    if (!hit) for (const a of this.g.actors) { if (!a.alive || a === o.owner) continue; const d = dist(a.x, a.y, x1, y1), z = z1; if (d < 0.4 && z < a.height) { hit = { t: 1, actor: a }; break; } }
+    { const V = this.g.vehicles, q = V.list.length ? V.segHit(x0, y0, z0, x1, y1, z1, o.owner, o.flown) : null; if (q && (!hit || q.t < hit.t)) hit = { t: Math.max(0, q.t - 0.01), veh: q }; }
+    if (!hit) for (const a of this.g.actors) { if (!a.alive || a === o.owner || a.veh) continue; const d = dist(a.x, a.y, x1, y1), z = z1; if (d < 0.4 && z < a.height) { hit = { t: 1, actor: a }; break; } }
     if (!hit && z1 <= 0.02) hit = { t: clamp(z0 / Math.max(1e-4, z0 - z1), 0, 1) };
     if (!hit) { o.x = x1; o.y = y1; o.z = z1; this.g.fx.smokeTrail(o.x, o.y); return; }
     const hx = x0 + (x1 - x0) * hit.t, hy = y0 + (y1 - y0) * hit.t, hz = Math.max(0.05, z0 + (z1 - z0) * hit.t);
@@ -94,6 +95,7 @@ export class Explosives {
       this.g.audio?.impact('metal', hx, hy, hz, false); if (hit.actor) hit.actor.takeHit('thorax', 25, 600, o.vx / 76, o.vy / 76, o.owner);
       if (this.g.net?.isHost) this.g.net.T.broadcast({ t: 'dud', nid: o.nid, x: +hx.toFixed(2), y: +hy.toFixed(2) }); return;
     }
+    if (hit.veh) this.g.vehicles.jet(hit.veh, o.vx, o.vy, o.vz, o.kind === 'rpg' ? 260 : 45, o.owner);
     const vv = Math.hypot(o.vx, o.vy) || 1; this.explode(hx - (o.vx / vv) * 0.15, hy - (o.vy / vv) * 0.15, hz, o.owner, o.kind, o.nid);
   }
   // aviso de granada: la IA corre y el jugador ve el indicador
@@ -121,6 +123,7 @@ export class Explosives {
       if (k > 0) a.blast(k, x, y, owner);
       if (a.isPlayer) { g.fx.shake(0.4 * (1 - d / 6)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / 6)); }
     }
+    this.g.vehicles.blast(x, y, z, big, owner);
     // cristales y puertas
     for (let yy = -5; yy <= 5; yy += 0.5) for (let xx = -5; xx <= 5; xx += 0.5) { if (xx * xx + yy * yy > 25) continue; const ci = W.idx(x + xx, y + yy); if (ci >= 0 && (W.flag[ci] & F_WIN) && (W.flag[ci] & F_GLASS) && W.los(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci); }
     for (const d of g.doors.list) if (!d.open && d.kind === 'door' && dist(d.cx, d.cy, x, y) < 3) g.doors.toggle(d, null, true);

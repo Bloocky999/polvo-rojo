@@ -3,7 +3,7 @@
 // cualquier orden: el resultado de un trozo depende solo de la semilla y de su sitio, así que las fronteras casan solas.
 import { World, F_PROP } from './grid.js';
 import { GM, SM } from './materials.js';
-import { CAT, placeProp } from './props.js';
+import { CAT, placeProp, removeProp } from './props.js';
 import { buildProcedural, sectorName } from './procgen.js';
 import { RNG, fbm, vnoise, clamp, hash2 } from '../core/util.js';
 import { CH_M, CH_C, CELLS } from './chunks.js';
@@ -82,10 +82,16 @@ let TOWN = null, W64 = null; // la última población generada (de ella salen va
 const wipe = (W) => { for (const k in W) if (ArrayBuffer.isView(W[k])) W[k].fill(0); W.bld = [null]; W.airMods.length = 0; W.bakeDirty.length = 0; W.dirty = null; };
 function town(T, s) {
   if (TOWN && TOWN.s === s && TOWN.seed === T.seed) return TOWN; const w = s.r[2] - s.r[0], h = s.r[3] - s.r[1]; let W = TOWN && TOWN.W.wm === w && TOWN.W.hm === h ? TOWN.W : null; if (W) wipe(W); else W = new World(w, h);
-  const D = buildProcedural(W, s.seed, { town: true, ay: s.ay, budget: s.budget }); W.computeBlock(); rim(T, s, W); W.computeDust(fbm); rim(T, s, W, true); W.buildNav(); return (TOWN = { s, seed: T.seed, W, D });
+  const D = buildProcedural(W, s.seed, { town: true, ay: s.ay, budget: s.budget }); W.computeBlock(); lane(W, D, s.ay); rim(T, s, W); W.computeDust(fbm); rim(T, s, W, true); W.buildNav(); return (TOWN = { s, seed: T.seed, W, D });
 }
 // la población entera en un World de una pieza, sin compartir con la caché (para comparar en las pruebas)
 export function siteWorld(T, s) { TOWN = null; const r = town(T, s); TOWN = null; return r; }
+// la avenida es parte de la red de carreteras: el carril central (3,6 m) queda siempre libre. Los coches y barreras que lo
+// pisan se apartan al arcén, o se quitan si allí no caben
+function lane(W, D, ay) {
+  const pisa = (p) => p.cells && p.cells.some((i) => { const y = ((i / W.gw) | 0) / 8 + 0.06; return Math.abs(y - ay) < 1.8 && W.top[i] > 0.24; }), L = D.props.filter((p) => Math.abs(p.y - ay) < 6 && pisa(p));
+  for (const p of L) { let e = 0; for (const i of p.cells) e = Math.max(e, Math.abs(((i / W.gw) | 0) / 8 + 0.06 - p.y)); removeProp(W, p); W.computeBlock(p.x - 4, p.y - 4, p.x + 4, p.y + 4); const sd = Math.sign(p.y - ay) || 1, y = ay + sd * (1.95 + e); let ok = e < 1.7; for (let dy = -e; ok && dy <= e; dy += 0.12) for (let dx = -2.8; dx <= 2.8; dx += 0.12) { const i = W.idx(p.x + dx, y + dy); if (i < 0 || W.block[i]) { ok = false; break; } } if (ok) { p.y = y; placeProp(W, p); W.computeBlock(p.x - 4, p.y - 4, p.x + 4, p.y + 4); } else D.props.splice(D.props.indexOf(p), 1); }
+}
 // el borde de una población se deshace en tierra con el mismo ruido que usa el campo, para que no se vea la línea
 function rim(T, s, W, dust) {
   const sd = T.seed & 1023, w = W.gw, h = W.gh, m = 7 * 8, ay = s.ay * 8; for (let cy = 0; cy < h; cy++) { const ey = Math.min(cy, h - 1 - cy); for (let cx = 0; cx < w; cx++) { if (ey >= m && cx === m) cx = w - m; const e = Math.min(ey, cx, w - 1 - cx) / 8, i = cy * w + cx; if (Math.abs(cy - ay) < 5.5 * 8 || W.hi[i] > W.lo[i] || W.bid[i]) continue; const x = s.r[0] + (cx >> 2) / 2, y = s.r[1] + (cy >> 2) / 2, b = fbm(x * 0.09, y * 0.09, 3, sd + 3);
@@ -121,7 +127,7 @@ function loose(T, X, Y) {
   if (X < 0 || Y < 0 || X >= T.C || Y >= T.C || T.siteOfChunk(X, Y)) return []; const key = Y * T.C + X, ck = T.seed + ':' + T.size + ':' + key; if (LOOSE.has(ck)) return LOOSE.get(ck);
   const R = new RNG(mix(T.seed, 9000 + key)), ox = X * CH_M, oy = Y * CH_M, L = [], add = (type, x, y, rot, o = {}, m = 0.6) => { const c = CAT[type], s = o.scale || 1, r = Math.hypot(c.w, c.d) / 2 * s; if (x < ox + 1 || y < oy + 1 || x > ox + CH_M - 1 || y > oy + CH_M - 1) return false; if (L.some((q) => Math.hypot(q.x - x, q.y - y) < q._r + r + 0.5)) return false; if (T.road(x, y).d < r + m || T.sites.some((q) => cross([x - r, y - r, x + r, y + r], q.r, 1)) || T.fields.some((f) => cross([x - r, y - r, x + r, y + r], f.r, 0.6) && type !== 'olive' && type !== 'haybale')) return false; L.push(Object.assign({ type, x, y, rot, v: R.int(0, 7), _r: r, gid: key * 1024 + L.length }, o)); return true; };
   const P = T.posts.find((p) => p.key === key); if (P) { const c = Math.cos(P.dir), s = Math.sin(P.dir), at = (type, u, v, r = 0, o = {}) => L.push(Object.assign({ type, x: P.x + u * c - v * s, y: P.y + u * s + v * c, rot: P.dir + r, v: R.int(0, 7), _r: 2, gid: key * 1024 + L.length }, o));
-    for (const [u, v, r] of [[-9, 2.3, 1.2], [-4, -2.3, 1.2], [4, 2.3, 1.2], [9, -2.3, 1.2]]) at('jersey', u, v, r); for (const sd of [-1, 1]) for (let k = 0; k < 6; k++) at('hesco', -6 + k * 1.08, sd * 7.4, 0); for (const u of [-6, -0.6]) for (let k = 0; k < 4; k++) at('hesco', u, 8.5 + k * 1.08, 0); at('barrel', 3, -7, 0); at('barrel', 3.8, -7.3, 0); at('crate', -3.4, 9.4, 0.2); at('ammo', -4.6, 9.2, 1.4); at('car_pickup', 8, 9, 0.3, { color: R.int(0, 6) }); at('tires', -9, -7, 0); at('sandbags', 0.8, 7.2, 1.57); at('sandbags', 0.8, -7.2, 1.57); }
+    for (const [u, v, r] of [[-11, 3.05, 1.2], [-4, -3.05, 1.2], [4, 3.05, 1.2], [11, -3.05, 1.2]]) at('jersey', u, v, r); for (const sd of [-1, 1]) for (let k = 0; k < 6; k++) at('hesco', -6 + k * 1.08, sd * 7.4, 0); for (const u of [-6, -0.6]) for (let k = 0; k < 4; k++) at('hesco', u, 8.5 + k * 1.08, 0); at('barrel', 3, -7, 0); at('barrel', 3.8, -7.3, 0); at('crate', -3.4, 9.4, 0.2); at('ammo', -4.6, 9.2, 1.4); at('car_pickup', 8, 9, 0.3, { color: R.int(0, 6) }); at('tires', -9, -7, 0); at('sandbags', 0.8, 7.2, 1.57); at('sandbags', 0.8, -7.2, 1.57); }
   const wet = T.wadiD(ox + 32, oy + 32), grove = fbm(ox * 0.004, oy * 0.004, 2, 41), n = R.int(14, 24);
   for (let k = 0; k < n; k++) { const x = ox + R.range(1, 63), y = oy + R.range(1, 63), w = T.wadiD(x, y), t = w < 0 ? R.pick(['rocks', 'rocks', 'shrub', 'car_wreck']) : w < 14 ? R.pick(['palm', 'palm', 'shrub', 'rocks']) : grove > 0.55 ? R.pick(['olive', 'shrub', 'shrub', 'rocks', 'palm']) : R.pick(['shrub', 'shrub', 'rocks', 'rocks', 'rubble', 'olive']); add(t, x, y, R.range(0, 6.28), t === 'car_wreck' ? {} : { scale: R.range(0.7, 1.4) }); }
   for (const f of T.fields) if (cross(f.r, [ox, oy, ox + 64, oy + 64])) for (let k = 0; k < 4; k++) add(R.pick(['haybale', 'haybale', 'olive']), R.range(f.r[0] + 3, f.r[2] - 3), R.range(f.r[1] + 3, f.r[3] - 3), R.pick([0, 1.57]), {});
