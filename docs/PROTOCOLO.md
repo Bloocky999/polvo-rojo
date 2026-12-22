@@ -121,7 +121,7 @@ La guerra (`js/war`) solo existe en el anfitrión. Los invitados reciben lo que 
 | `war` | anf → todos | cada segundo: contactos con su fiabilidad, zonas, unidades propias, objetivos, acciones posibles y lo que se puede oír |
 | `opact` | inv → anf | acción con las manos terminada (carga, documentos, rehén, detener, salir). El anfitrión comprueba que está al lado y vivo |
 | `hueco` | anf → inv | carga antiestructura: hueco en un muro, `b` = [x, y, radio]. Va también en `state` (`huecos`) y cuenta en el resumen |
-| `mort` | anf → inv | morteros (sitio, granadas, quién los sirve), quién lleva uno a cuestas y lo que le queda al de la base |
+| `mort` | anf → inv | morteros (sitio, orientación del tubo y de la placa, granadas, quién los sirve), quién lleva uno a cuestas y lo que le queda al de la base |
 | `mreq` | inv → anf | servir (`in`), dejar (`out`), disparar (`fire`), recoger (`pack`) o montar (`set`) un mortero |
 | `aliado` | inv → anf | reclutar (`rec`), devolver a un reclutado (`fuera`) o mandar a una unidad (`u`, con `o`: seguir, ir, asaltar, libre) |
 | `join` / `licen` | anf → inv | un hombre entra en el equipo o vuelve a su unidad. Quien se une tarde los recibe en `rec` con el estado completo |

@@ -6170,6 +6170,15 @@ void main(void)\r
         x.fill();
         x.stroke();
         x.setLineDash([]);
+        for (const [r, c] of Q.M.R) {
+          const on2 = c === Q.M.c;
+          x.strokeStyle = on2 ? AC2 : "rgba(214,163,65,.42)";
+          x.lineWidth = (on2 ? 1.9 : 1) * u;
+          x.beginPath();
+          x.arc(px, py, r * s, 0, TAU2);
+          x.stroke();
+          if (r * s > 26 * u) for (const a of [-1.57, 1.57]) text(x, String(c), px + Math.cos(a) * r * s, py + Math.sin(a) * r * s, 11 * u, on2 ? AC2 : "rgba(214,163,65,.75)", "center");
+        }
         if (Q.M.t) {
           x.strokeStyle = AC2;
           x.lineWidth = 1.6 * u;
@@ -10473,6 +10482,109 @@ void main(void)\r
       }
       return true;
     }
+    // ---- bajo fuego de mortero. Ha caído una cerca y vendrán más: deja lo que hace, sale corriendo de la zona y se mete bajo techo o tras
+    // algo sólido, separado de los demás. Si ya está a cubierto se queda agachado; si le caen encima, cambia de sitio. air: aún está cayendo
+    shelled(x, y2, air) {
+      const a = this.a, t = this.g.time;
+      if (this.friendly || !a.alive || a.downed || a.captive || a.veh || a.trans || this.state === "wounded") return;
+      const d = dist(a.x, a.y, x, y2);
+      let B = this.brg;
+      if (!B) B = this.brg = { x, y: y2, n: 0, at: t + srnd(0.2, 0.9), go: 1, in: 0 };
+      if (!air) {
+        B.n++;
+        const k = 1 / Math.min(B.n, 4);
+        B.x += (x - B.x) * k;
+        B.y += (y2 - B.y) * k;
+        B.end = t + srnd(17, 27);
+        this.morale -= 0.05 * clamp(1 - d / 40, 0, 1);
+        a.supp = Math.min(1, a.supp + 0.5 * clamp(1 - d / 30, 0, 1));
+      } else B.end = Math.max(B.end || 0, t + 6);
+      if (B.in && d < (B.roof ? 5 : 15)) {
+        B.go = 1;
+        B.at = t + srnd(0.1, 0.5);
+      }
+    }
+    shelter(B) {
+      const a = this.a, W = this.g.world, L = [];
+      for (let k = 0; k < 46; k++) {
+        const an = srnd(0, 6.283), r = srnd(3, 36), n = W.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 3);
+        if (n < 0) continue;
+        const [x, y2] = W.navXY(n), d0 = dist(a.x, a.y, x, y2), dB = dist(B.x, B.y, x, y2), roof = W.indoor(x, y2);
+        if (!roof && dB < 15) continue;
+        let s = Math.min(dB, 42) * 0.13 + (roof ? 5 : 0) - d0 * 0.11;
+        for (const m of this.squad.members) if (m !== this && m.a.alive) {
+          const q = m.brg && m.brg.to || [m.a.x, m.a.y];
+          if (dist(q[0], q[1], x, y2) < 2.6) s -= 2.2;
+        }
+        if (this.know && this.know.seen && dist(this.know.x, this.know.y, x, y2) < 14) s -= 4;
+        L.push([s, x, y2, roof]);
+      }
+      L.sort((p, q) => q[0] - p[0]);
+      for (const q of L.slice(0, 8)) if (!W.los(B.x, B.y, 0.6, q[1], q[2], 0.6)) q[0] += 2.6;
+      L.sort((p, q) => q[0] - p[0]);
+      return L.slice(0, 3);
+    }
+    barrage(t) {
+      const B = this.brg, a = this.a;
+      if (!B) return false;
+      if (a.downed || a.veh || a.trans || this.state === "wounded") {
+        this.brg = null;
+        return false;
+      }
+      if (this.visible && this.tgt && B.in && dist(a.x, a.y, this.tgt.x, this.tgt.y) < 26) {
+        this.brg = null;
+        this.set("combat");
+        return false;
+      }
+      if (B.end && t > B.end) {
+        this.brg = null;
+        this.path = null;
+        if (this.know && t - this.know.t < 40) {
+          this.set("combat");
+          this.repoT = srnd(1, 4);
+        } else {
+          this.set("alert");
+          this.alertT = srnd(20, 35);
+          this.stateT = 1;
+          this.defend = null;
+          this.alertGoal = null;
+        }
+        return false;
+      }
+      if (t < B.at) return false;
+      if (B.go) {
+        B.go = B.in = 0;
+        if (this.state === "assist") this.endAssist();
+        if (a.mort) this.g.fires.leave(a);
+        if (a.mount) a.mount.dismount();
+        this.goMount = null;
+        this.mg = false;
+        if (a.act && a.act.type !== "reload") a.act = null;
+        this.rpgShot = null;
+        this.push = null;
+        this.set("flee");
+        if (B.n < 2) {
+          this.voiceT = 0;
+          this.say("grenade_in", 0.7);
+        }
+        for (const q of this.shelter(B)) if (this.goto(q[1], q[2])) {
+          B.to = [q[1], q[2]];
+          B.roof = q[3];
+          return true;
+        }
+        B.roof = this.g.world.indoor(a.x, a.y);
+        B.in = 1;
+        return true;
+      }
+      if (!this.path && this.state === "flee") {
+        B.in = 1;
+        this.coverLow = true;
+      } else if (this.state !== "flee") {
+        this.state = "flee";
+        this.stateT = 0;
+      }
+      return true;
+    }
     grenadeAlert(o) {
       const a = this.a;
       if (!a.alive || a.downed || a.mount || a.busy) return;
@@ -10610,6 +10722,7 @@ void main(void)\r
     think() {
       const a = this.a, g = this.g, t = g.time;
       if (a.trans) return;
+      if (this.brg && this.barrage(t)) return;
       if (this.tube && this.tubeThink(t)) return;
       if (this.cmd && this.cmd.think(this, t)) return;
       if (a.veh && (this.state === "flee" || this.state === "withdraw" || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) {
@@ -11184,7 +11297,7 @@ void main(void)\r
           tx = P3.x + P3.vx * lead;
           ty = P3.y + P3.vy * lead;
         }
-        face = (st === "reposition" || st === "withdraw") && !tgtVisible && face !== null ? face : Math.atan2(ty - a.y, tx - a.x);
+        face = (st === "reposition" || st === "withdraw" || this.brg) && !tgtVisible && face !== null ? face : Math.atan2(ty - a.y, tx - a.x);
         this.aimTurn(dt, face, true);
         if (st !== "withdraw" || tgtVisible) this.fireLogic(dt, tx, ty, tgtVisible);
         face = null;
@@ -11205,7 +11318,7 @@ void main(void)\r
       a.low = !!CALM[st] && !a.mount;
       a.blind = this.blindT > 0 && this.coverLow && !a.mount && st === "combat";
       if (a.mount) a.crouch = a.mount.kind !== "dshk";
-      else if (a.busy) a.crouch = true;
+      else if (a.busy || this.brg && this.brg.in) a.crouch = true;
       else if (st === "combat" && !this.path) {
         a.crouch = this.coverLow ? !(this.burst > 0 || this.peek > 0) || a.blind || a.supp > 0.6 : a.supp > 0.5 || this.sp.crouch === 1 || this.cRole === "dm";
       } else if (st === "wounded") a.crouch = true;
@@ -16430,30 +16543,36 @@ void main(void)\r
 
   // js/sim/fires.js
   var G5 = 9.81;
-  var CH = [70, 110, 150];
+  var CH = [32, 42, 55, 71, 92, 119, 155];
+  var SMAX = 0.92;
   var TAU4 = Math.PI * 2;
   var RMIN = 70;
   var RMAX = 2200;
   var SHELL = { he: { n: "Explosiva", v: "explosivas", k: 4, gap: 1.9 }, smk: { n: "Humo", v: "de humo", k: 3, gap: 2.2 }, ill: { n: "Iluminaci\xF3n", v: "de iluminaci\xF3n", k: 1, gap: 3 } };
   var KINDS = ["he", "smk", "ill"];
-  function solve(d) {
+  var RINGS = CH.map((v) => Math.min(RMAX, SMAX * v * v / G5));
+  function solve(d, sh) {
     if (!(d >= RMIN && d <= RMAX)) return null;
-    for (const v of CH) {
-      const s = G5 * d / (v * v);
-      if (s > 0.96) continue;
+    for (let c = sh === "ill" ? 3 : 0; c < CH.length; c++) {
+      const v = CH[c], s = G5 * d / (v * v);
+      if (s > SMAX) continue;
       const th = (Math.PI - Math.asin(s)) / 2;
-      return { v, th, T: 2 * v * Math.sin(th) / G5 };
+      return { c, v, th, T: 2 * v * Math.sin(th) / G5 };
     }
     return null;
   }
+  var ringsText = (c) => c ? `${c} ${c === 1 ? "anillo" : "anillos"}` : "sin anillos";
   var spread = (d) => 3 + d * 6e-3;
   var FLARE = { z: 150, T: 42, r: 135 };
+  var HEAR = 60;
+  var FEAR = 48;
   var Tube = class {
     constructor(o) {
       this.id = o.id;
       this.x = o.x;
       this.y = o.y;
       this.aim = o.aim || 0;
+      this.face = o.face ?? this.aim;
       this.el = 1.15;
       this.side = o.side || 0;
       this.stock = Object.assign({ he: 0, smk: 0, ill: 0 }, o.stock);
@@ -16467,10 +16586,14 @@ void main(void)\r
       this.kick = 0;
       this.shell = "he";
     }
+    // la placa se queda clavada donde se montó (face): el tubo gira sobre ella. mid: centro del tubo
+    get mid() {
+      return [this.x + (Math.cos(this.aim) - Math.cos(this.face)) * 0.3, this.y + (Math.sin(this.aim) - Math.sin(this.face)) * 0.3];
+    }
     // quien lo sirve va a la izquierda y algo atrás, de cara al tubo
     get seat() {
-      const c = Math.cos(this.aim), s = Math.sin(this.aim);
-      return [this.x - c * 0.34 + s * 0.52, this.y - s * 0.34 - c * 0.52];
+      const c = Math.cos(this.aim), s = Math.sin(this.aim), [x, y2] = this.mid;
+      return [x - c * 0.34 + s * 0.52, y2 - s * 0.34 - c * 0.52];
     }
     get left() {
       return this.stock.he + this.stock.smk + this.stock.ill;
@@ -16548,7 +16671,7 @@ void main(void)\r
       return b && b.M;
     }
     can(a, M) {
-      return M && !M.dead && (!M.user || !M.user.alive || M.user === a) && a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !a.carry && dist(a.x, a.y, M.x, M.y) < 1.9;
+      return M && !M.dead && (!M.user || !M.user.alive || M.user === a) && a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !a.carry && dist(a.x, a.y, M.x, M.y) < 2.1;
     }
     take(a, M) {
       if (!this.can(a, M)) return false;
@@ -16626,7 +16749,7 @@ void main(void)\r
       }
       M.x = x;
       M.y = y2;
-      M.aim = aim;
+      M.aim = M.face = aim;
       M.reg = null;
       a.carry = null;
       this.tubes.push(M);
@@ -16639,7 +16762,7 @@ void main(void)\r
     // la granada sale del que está sirviendo el tubo: primero se apunta (más cuanto más cambie) y luego se mete por la boca
     order(M, x, y2, sh) {
       if (!M || !M.user || M.tg || M.user.act && M.user.act.type === "mortar") return "Todav\xEDa no est\xE1 listo";
-      const d = dist(M.x, M.y, x, y2), S2 = solve(d);
+      const d = dist(M.x, M.y, x, y2), S2 = solve(d, sh);
       if (!S2) return d < RMIN ? `Demasiado cerca: hacen falta ${RMIN} m` : "Fuera de alcance";
       if (!(M.stock[sh] > 0)) return `No quedan granadas ${SHELL[sh].v}`;
       M.tg = { x, y: y2, sh, S: S2 };
@@ -16663,7 +16786,7 @@ void main(void)\r
       a.y += (sy - a.y) * Math.min(1, dt * 9);
       a.vx = a.vy = a.speed = 0;
       a.crouch = true;
-      a.aim += angDiff(Math.atan2(M.y - a.y, M.x - a.x), a.aim) * Math.min(1, dt * 10);
+      a.aim += angDiff(Math.atan2(M.mid[1] - a.y, M.mid[0] - a.x), a.aim) * Math.min(1, dt * 10);
       const T3 = M.tg;
       if (!T3) return;
       const az = Math.atan2(T3.y - M.y, T3.x - M.x), e = angDiff(az, M.aim);
@@ -16673,7 +16796,7 @@ void main(void)\r
       if (!T3.go) {
         if (Math.abs(angDiff(az, M.aim)) < 0.01 && Math.abs(T3.S.th - M.el) < 0.01 && M.lay <= 0 && !a.act) {
           T3.go = 1;
-          a.startAct("mortar", 2.1, { x: M.x, y: M.y, sh: T3.sh });
+          a.startAct("mortar", 2.1, { x: M.x, y: M.y, sh: T3.sh, ch: T3.S.c });
           g.audio?.foley("rl_m203_in", M.x, M.y, 0.8);
         }
         return;
@@ -16690,7 +16813,7 @@ void main(void)\r
     }
     // error de tiro: la primera va más desviada; repitiendo sobre el mismo sitio se corrige
     launch(M, by, x, y2, sh) {
-      const d = dist(M.x, M.y, x, y2), S2 = solve(d);
+      const d = dist(M.x, M.y, x, y2), S2 = solve(d, sh);
       if (!S2 || !(M.stock[sh] > 0)) return null;
       M.stock[sh]--;
       const R2 = this.R, ga = () => (R2.next() + R2.next() + R2.next() - 1.5) * 1.15, s = spread(d);
@@ -16707,7 +16830,7 @@ void main(void)\r
       return o;
     }
     shoot(o) {
-      const S2 = solve(Math.max(RMIN, dist(o.x0, o.y0, o.x, o.y))) || solve(RMIN);
+      const S2 = solve(Math.max(RMIN, dist(o.x0, o.y0, o.x, o.y)), o.sh) || solve(RMIN, o.sh);
       Object.assign(o, { n: this.nid++, T: S2.T, v: S2.v, th: S2.th });
       if (this.g.net) this.g.net.T.broadcast({ t: "shell", o });
       return this.fly(Object.assign({}, o));
@@ -16721,7 +16844,7 @@ void main(void)\r
       if (M) M.kick = 1;
       const d = g.player ? dist(o.x0, o.y0, g.player.a.x, g.player.a.y) : 0;
       if (o.far !== 1 || d < 900) g.audio?.play("mort_fire", o.x0, o.y0, { gain: 2.4 * (d > 60 ? 1 + d / 90 : 1), wet: 0.5 });
-      if (M) g.fx.launch("mort", o.x0, o.y0, Math.atan2(o.y - o.y0, o.x - o.x0));
+      if (M) g.fx.launch("mort", ...M.mid, Math.atan2(o.y - o.y0, o.x - o.x0));
       if (this.auth) g.noise(o.x0, o.y0, o.side ? 220 : 150, "shot", this.g.actors.find((a) => a.id === o.by) || null);
       return o;
     }
@@ -16745,8 +16868,28 @@ void main(void)\r
         return;
       }
       g.explosives.explode(x, y2, Math.max(0.08, z), by, "mort");
+      this.scare(x, y2);
       g.front && g.front.shelled(x, y2, o.side);
       this.hitTubes(x, y2);
+    }
+    // quien está cerca de donde ha caído una sabe que vienen más: sale de ahí y se pone a cubierto (sim/ai.js)
+    scare(x, y2) {
+      for (const a of near(this.g, x, y2, FEAR)) if (a.ai && a.alive && a.ai.shelled && dist(a.x, a.y, x, y2) < FEAR) a.ai.shelled(x, y2);
+    }
+    // la caída se oye solo si viene hacia uno: un soplido corto que a sesenta metros ya no llega
+    whistle(o) {
+      const g = this.g, P3 = g.player && g.player.a;
+      if (P3) {
+        const d = dist(P3.x, P3.y, o.x, o.y);
+        if (d < HEAR) g.audio?.play("mort_whistle", o.x, o.y, { gain: 2.4 * (1 - d / HEAR) ** 1.4, wet: 0.2, z: 5, noDelay: true });
+      }
+      if (this.auth && o.sh === "he") for (const a of near(g, o.x, o.y, 26)) {
+        const d = dist(a.x, a.y, o.x, o.y);
+        if (a.ai && a.alive && !a.mort && d < 26) {
+          if (a.ai.brg) a.ai.shelled(o.x, o.y, true);
+          else if (d < 14) a.ai.grenadeAlert?.({ x: o.x, y: o.y });
+        }
+      }
     }
     smoke(x, y2, z = 0) {
       const g = this.g;
@@ -16811,15 +16954,15 @@ void main(void)\r
     // ---------------------------------------------------------------- petición de fuego (del jugador, desde el mapa o sobre el terreno)
     // quién dispararía: el tubo del equipo si lo está sirviendo un compañero y llega; si no, el de la base
     who(x, y2, sh) {
-      const mate = this.tubes.find((M) => !M.dead && M.side === 0 && M.user && !M.user.human && M.stock[sh] > 0 && solve(dist(M.x, M.y, x, y2)));
+      const mate = this.tubes.find((M) => !M.dead && M.side === 0 && M.user && !M.user.human && M.stock[sh] > 0 && solve(dist(M.x, M.y, x, y2), sh));
       if (mate) return { M: mate, n: mate.stock[sh] };
       const B = this.base;
-      return B && B.stock[sh] > 0 && solve(dist(B.x, B.y, x, y2)) ? { B, n: B.stock[sh] } : null;
+      return B && B.stock[sh] > 0 && solve(dist(B.x, B.y, x, y2), sh) ? { B, n: B.stock[sh] } : null;
     }
     eta(x, y2, sh) {
       const w = this.who(x, y2, sh);
       if (!w) return null;
-      const o = w.M || w.B, S2 = solve(dist(o.x, o.y, x, y2));
+      const o = w.M || w.B, S2 = solve(dist(o.x, o.y, x, y2), sh);
       return { n: Math.min(SHELL[sh].k, w.n), left: w.n, t: Math.round(S2.T + (w.M ? 6 : 9)), base: !!w.B };
     }
     request(by, x, y2, sh) {
@@ -16844,7 +16987,7 @@ void main(void)\r
         }
         this.ask = null;
       }
-      const o = w.M || w.B, n = Math.min(K4.k, w.n), T3 = Math.round(solve(dist(o.x, o.y, x, y2)).T), an = Math.atan2(y2 - by.y, x - by.x) + Math.PI / 2, off = (k) => sh === "smk" ? [0, 1, -1][k % 3] * 9 : 0, L = [];
+      const o = w.M || w.B, n = Math.min(K4.k, w.n), T3 = Math.round(solve(dist(o.x, o.y, x, y2), sh).T), an = Math.atan2(y2 - by.y, x - by.x) + Math.PI / 2, off = (k) => sh === "smk" ? [0, 1, -1][k % 3] * 9 : 0, L = [];
       for (let k = 0; k < n; k++) L.push({ x: x + Math.cos(an) * off(k), y: y2 + Math.sin(an) * off(k), sh });
       if (w.M) {
         w.M.q = L;
@@ -16973,10 +17116,7 @@ void main(void)\r
         }
         if (!o.wh && left < 1.5 && o.sh !== "ill") {
           o.wh = 1;
-          g.audio?.play("mort_whistle", o.x, o.y, { gain: 2.2, wet: 0.3, noDelay: true });
-          if (this.auth && o.sh === "he") {
-            for (const a of near(g, o.x, o.y, 13)) if (a.ai && a.alive && !a.mort && dist(a.x, a.y, o.x, o.y) < 13) a.ai.grenadeAlert?.({ x: o.x, y: o.y });
-          }
+          this.whistle(o);
         }
         if (down && z < 16 && W.loadedAt(x, y2)) {
           let hit2 = null;
@@ -17072,7 +17212,7 @@ void main(void)\r
     }
     // ---------------------------------------------------------------- red
     state() {
-      return { t: "mort", L: this.tubes.map((M) => [M.id, +M.x.toFixed(2), +M.y.toFixed(2), +M.aim.toFixed(3), M.side, M.stock.he, M.stock.smk, M.stock.ill, M.user ? M.user.id : 0, M.dead ? 1 : 0]), c: this.g.humans.filter((a) => a.carry).map((a) => [a.id, a.carry.id, a.carry.stock.he, a.carry.stock.smk, a.carry.stock.ill]), b: this.base ? [Math.round(this.base.x), Math.round(this.base.y), this.base.stock] : null };
+      return { t: "mort", L: this.tubes.map((M) => [M.id, +M.x.toFixed(2), +M.y.toFixed(2), +M.aim.toFixed(3), M.side, M.stock.he, M.stock.smk, M.stock.ill, M.user ? M.user.id : 0, M.dead ? 1 : 0, +M.face.toFixed(3)]), c: this.g.humans.filter((a) => a.carry).map((a) => [a.id, a.carry.id, a.carry.stock.he, a.carry.stock.smk, a.carry.stock.ill]), b: this.base ? [Math.round(this.base.x), Math.round(this.base.y), this.base.stock] : null };
     }
     sync() {
       const N2 = this.g.net;
@@ -17086,6 +17226,7 @@ void main(void)\r
         if (!(M.user === me && u === me)) M.aim = q[3];
         M.x = q[1];
         M.y = q[2];
+        M.face = q[10] ?? q[3];
         M.side = q[4];
         M.stock = { he: q[5], smk: q[6], ill: q[7] };
         M.dead = !!q[9];
@@ -19801,7 +19942,15 @@ void main(void)\r
         }
         u.moral = Math.max(0, u.moral - 0.06);
         u.alert = 1;
-        if (!w.alive(u).length) w.kill(u);
+        if (!w.alive(u).length) {
+          w.kill(u);
+          continue;
+        }
+        if (!i && !u.fol && !u.broke && u.st !== "move") {
+          const a = Math.atan2(u.y - y2, u.x - x) + (S.next() - 0.5);
+          w.go(u, { k: "hold", x: u.x + Math.cos(a) * 80, y: u.y + Math.sin(a) * 80 });
+          u.hur = 1;
+        }
       }
       w.noise(x, y2, 600, side);
     }
@@ -29254,7 +29403,7 @@ void main(){
     if (k > 0.9) g.beginFill(8257434, 0.35).drawEllipse(x - 0.8, -3.7, 0.9, 2).drawEllipse(x - 0.8, 3.7, 0.9, 2).endFill();
   }
   var MORT = { he: [5068344, 14264634], smk: [9414293, 14270794], ill: [13948623, 2763304] };
-  function drawShell(g, x, y2, a, sh = "he", s = 1) {
+  function drawShell(g, x, y2, a, sh = "he", s = 1, ch = 0) {
     const [c, b] = MORT[sh] || MORT.he, q = Math.cos(a), n = Math.sin(a), P3 = (L) => L.flatMap(([u, v]) => [x + (u * q - v * n) * s, y2 + (u * n + v * q) * s]);
     g.beginFill(2369055).drawPolygon(P3([[-15, -2.7], [-10, -2.7], [-10, 2.7], [-15, 2.7]])).endFill();
     g.beginFill(3816500).drawPolygon(P3([[-11, -1.1], [-4, -1.4], [-4, 1.4], [-11, 1.1]])).endFill();
@@ -29262,6 +29411,7 @@ void main(){
     g.beginFill(16777215, 0.14).drawPolygon(P3([[-3, -2.2], [6, -2.5], [8, -1.6], [-3, -1.2]])).endFill();
     g.beginFill(b).drawPolygon(P3([[4.6, -3], [6, -3], [6, 3], [4.6, 3]])).endFill();
     g.beginFill(12170920).drawPolygon(P3([[10, -1.7], [14, -0.5], [14, 0.5], [10, 1.7]])).endFill();
+    for (let k = 0; k < ch; k++) g.beginFill(7037512).drawPolygon(P3([[-9.9 + k, -2.5], [-9 + k, -2.5], [-9 + k, 2.5], [-9.9 + k, 2.5]])).endFill().beginFill(15326644).drawPolygon(P3([[-9.8 + k, -2.2], [-9.2 + k, -2.2], [-9.2 + k, 2.2], [-9.8 + k, 2.2]])).endFill();
   }
   function drawTorso(g, k, gunId) {
     g.clear();
@@ -29739,7 +29889,10 @@ void main(){
         }
       }
       if (a.work) {
-        const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), dx = (a.work[0] - a.x) * 100 - this.upper.x, dy = (a.work[1] - a.y) * 100 - this.upper.y, M = [dx * c0 - dy * s0, dx * s0 + dy * c0], far = Math.hypot(M[0], M[1]), top = far > 46 ? [M[0] * 46 / far, M[1] * 46 / far] : M, box3 = [24, 36], A = act && act.type === "mortar" ? act : null, t = A ? A.t : 0;
+        const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), dx = (a.work[0] - a.x) * 100 - this.upper.x, dy = (a.work[1] - a.y) * 100 - this.upper.y, M = [dx * c0 - dy * s0, dx * s0 + dy * c0], far = Math.hypot(M[0], M[1]), top = far > 46 ? [M[0] * 46 / far, M[1] * 46 / far] : M, box3 = a.crate ? ((dx2, dy2) => {
+          const x = (dx2 * 100 - this.upper.x) * c0 - (dy2 * 100 - this.upper.y) * s0, y2 = (dx2 * 100 - this.upper.x) * s0 + (dy2 * 100 - this.upper.y) * c0, d = Math.hypot(x, y2 - 18), m = Math.min(1, 42 / (d || 1));
+          return [x * m, 18 + (y2 - 18) * m];
+        })(a.crate[0] - a.x, a.crate[1] - a.y) : [24, 36], A = act && act.type === "mortar" ? act : null, t = A ? A.t : 0;
         sling();
         if (!A) {
           freeL = [top[0] * 0.86, top[1] * 0.86 - 7];
@@ -29756,7 +29909,7 @@ void main(){
           freeL = out ? lerp2([top[0], top[1] - 5], [9, -11], out) : lerp2([20, -14], [top[0] - 1, top[1] - 6], to);
           if (t > 0.16 && t < 0.56) {
             const an = lerp(0.5, Math.PI, to);
-            drawShell(fx, freeR[0] + 2, freeR[1] - (1 - to) * 4, an, A.sh, 1 - 0.45 * to);
+            drawShell(fx, freeR[0] + 2, freeR[1] - (1 - to) * 4, an, A.sh, 1 - 0.45 * to, A.ch || 0);
           }
           head[0] += 3 - out * 7;
           headRot = 0.2 * (1 - out) - out * 0.35;
@@ -31961,7 +32114,8 @@ void main(){
   var BACK = -30;
   var muzzleAt = (M) => {
     const d = (BACK + TUBE2 * Math.cos(flat(M))) / 100;
-    return [M.x + Math.cos(M.aim) * d, M.y + Math.sin(M.aim) * d];
+    const [x, y2] = M.mid;
+    return [x + Math.cos(M.aim) * d, y2 + Math.sin(M.aim) * d];
   };
   var mixc2 = (a, b, t) => {
     const f = (s) => Math.round((a >> s & 255) + ((b >> s & 255) - (a >> s & 255)) * t);
@@ -31988,6 +32142,11 @@ void main(){
       this.shc = new PX10.Container();
       this.shc.scale.set(0.01);
       this.shc.addChild(this.sh);
+      this.bs = new PX10.Graphics();
+      this.bsc = new PX10.Container();
+      this.bsc.scale.set(0.01);
+      this.bsc.addChild(this.bs);
+      R2.lowShadow.addChild(this.bsc);
       this.top = new PX10.Container();
       this.top.scale.set(0.01);
       this.top.addChild(this.gun);
@@ -31998,7 +32157,22 @@ void main(){
       this.top.zIndex = 9.5;
       this.key = "";
     }
+    // la caja va detrás de donde se montó, o al lado si ahí no cabe, y no se mueve aunque el tubo gire
+    crate() {
+      const M = this.M, W = this.g.world, ok = (x, y2) => {
+        if (!W || !W.loadedAt(x, y2)) return true;
+        const i = W.idx(x, y2);
+        return i >= 0 && W.top[i] < 0.3 && !W.block[i];
+      };
+      for (const k of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 3.1]) {
+        const a = Math.PI + k, c = Math.cos(a + M.face), s = Math.sin(a + M.face);
+        this.ca = a;
+        if ([1.05, 1.35, 1.75].every((r) => ok(M.x + c * r - s * 0.25, M.y + s * r + c * 0.25) && ok(M.x + c * r + s * 0.25, M.y + s * r - c * 0.25))) break;
+      }
+      M.crate = [M.x + Math.cos(this.ca + M.face) * 1.32, M.y + Math.sin(this.ca + M.face) * 1.32];
+    }
     draw() {
+      this.crate();
       const M = this.M, b = this.base, x = this.box;
       b.clear();
       x.clear();
@@ -32019,8 +32193,8 @@ void main(){
         return;
       }
       const n = Math.min(9, M.left), L = [...Array(M.stock.he).fill("he"), ...Array(M.stock.smk).fill("smk"), ...Array(M.stock.ill).fill("ill")], st = Math.max(1, L.length / Math.max(1, n));
-      x.position.set(-86, 2);
-      x.rotation = 0.14;
+      x.position.set(Math.cos(this.ca) * 132, Math.sin(this.ca) * 132);
+      x.rotation = this.ca + Math.PI + 0.14;
       x.beginFill(2826516).drawPolygon([-46, -33, -25, -30, -28, 31, -49, 27]).endFill().beginFill(6704942).drawPolygon([-45, -31.5, -26.5, -28.6, -29.3, 29.4, -47.6, 25.8]).endFill();
       x.lineStyle(1, 5917228, 0.9).moveTo(-39.4, -30).lineTo(-42, 27).moveTo(-33, -29).lineTo(-35.6, 28.4).lineStyle(0);
       x.beginFill(3023891).drawRect(-41, -8, 9, 3).endFill();
@@ -32036,17 +32210,22 @@ void main(){
       }
     }
     render() {
-      const M = this.M, g = this.g, k = `${M.dead ? 1 : 0}${M.left}`;
+      const M = this.M, g = this.g, k = `${M.dead ? 1 : 0}${M.left} ${M.x} ${M.y} ${M.face}`;
       if (k !== this.key) {
         this.key = k;
         this.draw();
       }
       const fl = flat(M), kick = M.kick * 5;
-      for (const c2 of [this.root, this.top, this.shc]) {
-        c2.position.set(M.x, M.y);
+      const [mx0, my0] = M.mid;
+      for (const c2 of [this.top, this.shc]) {
+        c2.position.set(mx0, my0);
         c2.rotation = M.aim;
       }
-      const gk = `${fl.toFixed(3)}${kick.toFixed(1)}${M.dead}${M.aim.toFixed(2)}`;
+      for (const c2 of [this.root, this.bsc]) {
+        c2.position.set(M.x, M.y);
+        c2.rotation = M.face;
+      }
+      const gk = `${fl.toFixed(3)}${kick.toFixed(1)}${M.dead}${M.aim.toFixed(2)}${M.face} ${M.x}`;
       if (gk === this.gk) return;
       this.gk = gk;
       const q = this.gun, L = TUBE2 * Math.cos(fl), sd = g.sunShadow || [0.5, -0.2], c = Math.cos(-M.aim), s = Math.sin(-M.aim), dead = M.dead, X = (t) => BACK - kick + L * t, W = (t) => 7.2 + 3.9 * t, OD = dead ? 3815988 : 5923148;
@@ -32088,13 +32267,19 @@ void main(){
       if (!dead) {
         this.sh.lineStyle({ width: 4, color: 0, alpha: 0.26, cap: "round" });
         for (const e of [-1, 1]) this.sh.moveTo(fx, e * sp).lineTo(bx + 8 + cx, cy);
-        this.sh.lineStyle(0).beginFill(0, 0.22).drawPolygon([-104, -26, -64, -30, -60 + S2(18)[0], 30 + S2(18)[1], -104 + S2(18)[0], 34 + S2(18)[1]]).endFill();
+        this.sh.lineStyle(0);
+      }
+      this.bs.clear();
+      if (!dead) {
+        const cf = Math.cos(-M.face), sf = Math.sin(-M.face), ox = (sd[0] * cf - sd[1] * sf) * 18, oy = (sd[0] * sf + sd[1] * cf) * 18, B = this.box, cb = Math.cos(B.rotation), sb = Math.sin(B.rotation), P3 = (u, v, k2) => [B.x + u * cb - v * sb + ox * k2, B.y + u * sb + v * cb + oy * k2];
+        for (const k2 of [0.4, 0.7, 1]) this.bs.beginFill(0, 0.11).drawPolygon([...P3(-20, -29, k2), ...P3(20, -29, k2), ...P3(20, 29, k2), ...P3(-20, 29, k2)]).endFill();
       }
     }
     destroy() {
       this.root.destroy({ children: true });
       this.top.destroy({ children: true });
       this.shc.destroy({ children: true });
+      this.bsc.destroy({ children: true });
     }
   };
   var FiresView = class {
@@ -32486,7 +32671,7 @@ void main(){
         this.work = M ? muzzleAt(M) : A ? [A.x ?? a.x + Math.cos(a.aim) * 0.6, A.y ?? a.y + Math.sin(a.aim) * 0.6] : null;
         this.rig.load(!!a.carry);
       }
-      this.rig.update({ nvg: a.nvg, work: this.work, act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, mountLean: hold && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: a.fall && a.fall.part || a.lastHit && a.lastHit.part || "thorax", spent: gun.id === "rpg7" && !gun.chamber, stow: B.stow, look: B.look, x, y: y2, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
+      this.rig.update({ nvg: a.nvg, work: this.work, crate: a.mort && a.mort.crate, act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, mountLean: hold && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: a.fall && a.fall.part || a.lastHit && a.lastHit.part || "thorax", spent: gun.id === "rpg7" && !gun.chamber, stow: B.stow, look: B.look, x, y: y2, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: B.on ? 0 : a.vx, vy: B.on ? 0 : a.vy, crouch: a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
       const VQ = a.veh || a.trans && a.trans.v, up = VQ && (a.veh ? a.veh.def.seats[a.seat].open : a.trans.z > 0.7);
       this.rig.root.zIndex = VQ ? up ? 24 : 12 : a.alive ? 10 + y2 * 1e-3 : 0;
       this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over && !(a.pull && a.pull.t > 0.36));
@@ -35763,8 +35948,8 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         this.key = "";
         return;
       }
-      const p = g.mapOpen ? g.hud.field.map.cur : [inp2.wx, inp2.wy], d = p ? Math.hypot(p[0] - M.x, p[1] - M.y) : 0, S2 = p && solve(d), T3 = M.tg, act = a.act && a.act.type === "mortar";
-      const t = T3 || act ? T3 && !T3.go ? "Apuntando" : "Cargando" : !p ? "Se\xF1ala el blanco" : !S2 ? d < RMIN ? `Demasiado cerca, m\xEDnimo ${RMIN} m` : "Fuera de alcance" : !(M.stock[M.shell] > 0) ? "No quedan de estas" : `${Math.round(d)} m, tarda ${Math.round(S2.T)} s`, s = T3 || act ? "F lo deja" : g.mapOpen ? "Clic: disparar ah\xED. F: dejarlo" : "Clic: disparar. M: apuntar en el mapa. F: dejarlo", bad = !(T3 || act) && p && (!S2 || !(M.stock[M.shell] > 0)), key = [t, s, bad, M.shell, ...KINDS.map((k) => M.stock[k])].join();
+      const p = g.mapOpen ? g.hud.field.map.cur : [inp2.wx, inp2.wy], d = p ? Math.hypot(p[0] - M.x, p[1] - M.y) : 0, S2 = p && solve(d, M.shell), T3 = M.tg, act = a.act && a.act.type === "mortar";
+      const t = T3 || act ? T3 && !T3.go ? "Apuntando" : "Cargando" : !p ? "Se\xF1ala el blanco" : !S2 ? d < RMIN ? `Demasiado cerca, m\xEDnimo ${RMIN} m` : "Fuera de alcance" : !(M.stock[M.shell] > 0) ? "No quedan de estas" : `${Math.round(d)} m, ${ringsText(S2.c)}: tarda ${Math.round(S2.T)} s`, s = T3 || act ? "F lo deja" : g.mapOpen ? "Clic: disparar ah\xED. F: dejarlo" : "Clic: disparar. M: apuntar en el mapa. F: dejarlo", bad = !(T3 || act) && p && (!S2 || !(M.stock[M.shell] > 0)), key = [t, s, bad, M.shell, ...KINDS.map((k) => M.stock[k])].join();
       if (key === this.key) return;
       this.key = key;
       for (const k of KINDS) {
@@ -35808,6 +35993,19 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         x.lineTo(cx, cy + 9);
         x.stroke();
         ring(M.x, M.y, RMIN, "rgba(220,90,64,.28)", 1.2, [3, 7]);
+        const S2 = solve(d, M.shell), an = Math.atan2(inp2.wy - M.y, inp2.wx - M.x), w = Math.min(0.5, 26 / Math.max(d, 1));
+        if (S2 && !T3) for (let c = S2.c - 1; c <= S2.c; c++) {
+          const r = RINGS[c];
+          if (!(r > RMIN) || Math.abs(r - d) > 60) continue;
+          const [sx, sy] = R2.toScreen(M.x, M.y);
+          x.strokeStyle = "rgba(214,163,65,.5)";
+          x.lineWidth = 1.3;
+          x.beginPath();
+          x.arc(sx, sy, r * ppm, an - w, an + w);
+          x.stroke();
+          const [lx, ly] = R2.toScreen(M.x + Math.cos(an - w * 0.6) * r, M.y + Math.sin(an - w * 0.6) * r);
+          txt(ringsText(c), lx, ly - 5, "rgba(236,200,130,.85)");
+        }
       }
       for (const o of F2.shells) {
         if (o.side || !o.tx) continue;
@@ -35818,7 +36016,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     // en el mapa: alcance mínimo, blanco y granadas en vuelo
     map() {
       const g = this.g, M = g.player.a.mort, F2 = g.fires;
-      return { M: M ? { x: M.x, y: M.y, r: RMIN, t: M.tg } : null, tubes: F2 ? F2.tubes.filter((q) => !q.side && !q.dead).map((q) => ({ x: q.x, y: q.y, n: q.left })) : [], air: F2 ? F2.shells.filter((o) => !o.side && o.tx).map((o) => ({ x: o.tx, y: o.ty, s: Math.max(0, o.T - o.t) })) : [], clouds: F2 ? F2.clouds.map((c) => ({ x: c.x, y: c.y, r: c.r, d: c.d })) : [], mines: g.mines ? g.mines.known().map((m) => ({ x: m.x, y: m.y })) : [] };
+      return { M: M ? { x: M.x, y: M.y, r: RMIN, t: M.tg, R: RINGS.map((r, c) => [r, c]).filter((q) => q[0] > RMIN && (M.shell !== "ill" || q[1] > 2)), c: (solve(Math.hypot((g.hud.field.map.cur || [1e9, 0])[0] - M.x, (g.hud.field.map.cur || [0, 1e9])[1] - M.y), M.shell) || {}).c } : null, tubes: F2 ? F2.tubes.filter((q) => !q.side && !q.dead).map((q) => ({ x: q.x, y: q.y, n: q.left })) : [], air: F2 ? F2.shells.filter((o) => !o.side && o.tx).map((o) => ({ x: o.tx, y: o.ty, s: Math.max(0, o.T - o.t) })) : [], clouds: F2 ? F2.clouds.map((c) => ({ x: c.x, y: c.y, r: c.r, d: c.d })) : [], mines: g.mines ? g.mines.known().map((m) => ({ x: m.x, y: m.y })) : [] };
     }
   };
 

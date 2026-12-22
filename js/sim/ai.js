@@ -281,6 +281,29 @@ export class AI {
     const a = this.a, F = this.g.fires, M = this.tube; if (M.dead || a.downed || this.state === 'wounded' || this.state === 'flee' || this.state === 'withdraw') { if (a.mort) F.leave(a); this.tube = M.dead ? null : M; return false; } if (this.visible && this.tgt && dist(a.x, a.y, this.tgt.x, this.tgt.y) < 42) { if (a.mort) F.leave(a); this.tubeN = t + 12; return false; } if (a.mort) return true; if (t < (this.tubeN || 0) || a.busy) return false; if (a.act) a.act = null;
     const [sx, sy] = M.seat; if (dist(a.x, a.y, sx, sy) < 1.1) { this.path = null; if (!F.take(a, M)) this.tubeN = t + 5; return true; } if (!this.path) { if (!this.goto(sx, sy)) this.tubeN = t + 6; } return true;
   }
+  // ---- bajo fuego de mortero. Ha caído una cerca y vendrán más: deja lo que hace, sale corriendo de la zona y se mete bajo techo o tras
+  // algo sólido, separado de los demás. Si ya está a cubierto se queda agachado; si le caen encima, cambia de sitio. air: aún está cayendo
+  shelled(x, y, air) {
+    const a = this.a, t = this.g.time; if (this.friendly || !a.alive || a.downed || a.captive || a.veh || a.trans || this.state === 'wounded') return; const d = dist(a.x, a.y, x, y); let B = this.brg;
+    if (!B) B = this.brg = { x, y, n: 0, at: t + rnd(0.2, 0.9), go: 1, in: 0 }; if (!air) { B.n++; const k = 1 / Math.min(B.n, 4); B.x += (x - B.x) * k; B.y += (y - B.y) * k; B.end = t + rnd(17, 27); this.morale -= 0.05 * clamp(1 - d / 40, 0, 1); a.supp = Math.min(1, a.supp + 0.5 * clamp(1 - d / 30, 0, 1)); } else B.end = Math.max(B.end || 0, t + 6);
+    if (B.in && d < (B.roof ? 5 : 15)) { B.go = 1; B.at = t + rnd(0.1, 0.5); }
+  }
+  shelter(B) {
+    const a = this.a, W = this.g.world, L = []; for (let k = 0; k < 46; k++) {
+      const an = rnd(0, 6.283), r = rnd(3, 36), n = W.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 3); if (n < 0) continue; const [x, y] = W.navXY(n), d0 = dist(a.x, a.y, x, y), dB = dist(B.x, B.y, x, y), roof = W.indoor(x, y); if (!roof && dB < 15) continue;
+      let s = Math.min(dB, 42) * 0.13 + (roof ? 5 : 0) - d0 * 0.11; for (const m of this.squad.members) if (m !== this && m.a.alive) { const q = m.brg && m.brg.to || [m.a.x, m.a.y]; if (dist(q[0], q[1], x, y) < 2.6) s -= 2.2; } if (this.know && this.know.seen && dist(this.know.x, this.know.y, x, y) < 14) s -= 4; L.push([s, x, y, roof]); }
+    L.sort((p, q) => q[0] - p[0]); for (const q of L.slice(0, 8)) if (!W.los(B.x, B.y, 0.6, q[1], q[2], 0.6)) q[0] += 2.6; L.sort((p, q) => q[0] - p[0]); return L.slice(0, 3);
+  }
+  barrage(t) {
+    const B = this.brg, a = this.a; if (!B) return false; if (a.downed || a.veh || a.trans || this.state === 'wounded') { this.brg = null; return false; }
+    // con el enemigo encima, la prioridad es él
+    if (this.visible && this.tgt && B.in && dist(a.x, a.y, this.tgt.x, this.tgt.y) < 26) { this.brg = null; this.set('combat'); return false; }
+    if (B.end && t > B.end) { this.brg = null; this.path = null; if (this.know && t - this.know.t < 40) { this.set('combat'); this.repoT = rnd(1, 4); } else { this.set('alert'); this.alertT = rnd(20, 35); this.stateT = 1; this.defend = null; this.alertGoal = null; } return false; }
+    if (t < B.at) return false;
+    if (B.go) { B.go = B.in = 0; if (this.state === 'assist') this.endAssist(); if (a.mort) this.g.fires.leave(a); if (a.mount) a.mount.dismount(); this.goMount = null; this.mg = false; if (a.act && a.act.type !== 'reload') a.act = null; this.rpgShot = null; this.push = null; this.set('flee'); if (B.n < 2) { this.voiceT = 0; this.say('grenade_in', 0.7); }
+      for (const q of this.shelter(B)) if (this.goto(q[1], q[2])) { B.to = [q[1], q[2]]; B.roof = q[3]; return true; } B.roof = this.g.world.indoor(a.x, a.y); B.in = 1; return true; }
+    if (!this.path && this.state === 'flee') { B.in = 1; this.coverLow = true; } else if (this.state !== 'flee') { this.state = 'flee'; this.stateT = 0; } return true;
+  }
   grenadeAlert(o) {
     const a = this.a; if (!a.alive || a.downed || a.mount || a.busy) return;
     const c = this.findCover({ x: o.x, y: o.y }, 'flee', 9); if (!c) return;
@@ -333,7 +356,7 @@ export class AI {
     this.actT = rnd(5, 15);
   }
   think() {
-    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.tube && this.tubeThink(t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
+    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.brg && this.barrage(t)) return; if (this.tube && this.tubeThink(t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
     // cadáver de un compañero a la vista: lo anuncia y se pone en guardia
     if (!a.downed && this.state !== 'combat' && RG.next() < 0.15) for (const o of g.actors) { if (o.alive || o.team !== a.team || o._reported || dist(o.x, o.y, a.x, a.y) > 6) continue; if (!g.world.los(a.x, a.y, a.eyeZ, o.x, o.y, 0.4)) continue; o._reported = true; this.voiceT = 0; this.say('found_body', 1); if (CALM[this.state]) { this.set('alert'); this.alertGoal = { x: o.x, y: o.y, t }; } break; }
     if (this.morale < 0.2 && !this.fled && !this.mg && this.state !== 'wounded' && this.state !== 'withdraw' && this.know && this.role !== 'leader') { this.fled = true; if (a.mount) a.mount.dismount(); this.set('flee'); this.voiceT = 0; this.say('flee', 1); const c = this.findCover(this.know, 'flee'); if (c) this.goto(c.x, c.y); }
@@ -511,7 +534,7 @@ export class AI {
     if ((st === 'combat' || st === 'reposition' || st === 'flee' || st === 'wounded' || st === 'withdraw') && k && !a.busy) {
       let tx = k.x, ty = k.y;
       if (tgtVisible) { const d = dist(a.x, a.y, P.x, P.y), lead = (d / a.w.v0) * 0.6; tx = P.x + P.vx * lead; ty = P.y + P.vy * lead; }
-      face = (st === 'reposition' || st === 'withdraw') && !tgtVisible && face !== null ? face : Math.atan2(ty - a.y, tx - a.x);
+      face = (st === 'reposition' || st === 'withdraw' || this.brg) && !tgtVisible && face !== null ? face : Math.atan2(ty - a.y, tx - a.x);
       this.aimTurn(dt, face, true); if (st !== 'withdraw' || tgtVisible) this.fireLogic(dt, tx, ty, tgtVisible); face = null;
     } else if (st === 'suspicious' && this.stim) face = Math.atan2(this.stim.y - a.y, this.stim.x - a.x);
     else if (st === 'alert' && !this.path) { const gl = this.alertGoal || this.defend; if (gl) face = Math.atan2(gl.y - a.y, gl.x - a.x) + Math.sin(this.stateT * 0.7) * 0.5; }
@@ -526,7 +549,7 @@ export class AI {
     a.low = !!CALM[st] && !a.mount;
     a.blind = this.blindT > 0 && this.coverLow && !a.mount && st === 'combat';
     if (a.mount) a.crouch = a.mount.kind !== 'dshk';
-    else if (a.busy) a.crouch = true;
+    else if (a.busy || (this.brg && this.brg.in)) a.crouch = true;
     else if (st === 'combat' && !this.path) { a.crouch = this.coverLow ? !(this.burst > 0 || this.peek > 0) || a.blind || a.supp > 0.6 : a.supp > 0.5 || this.sp.crouch === 1 || this.cRole === 'dm'; }
     else if (st === 'wounded') a.crouch = true;
     else if (st === 'alert' && !this.path) a.crouch = this.coverLow || this.squad.ambush || !!this.push;
