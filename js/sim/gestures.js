@@ -17,7 +17,7 @@ export const GEST = {
   // civiles
   runcover: T(9, { loop: 1 }), point: T(1.8), mourn: T(9, { loop: 1, kneel: 1 }), phone: T(9, { loop: 1 }), tea: T(9, { loop: 1 }), wave: T(2.4), shoo: T(2.6), armup: T(3.4, { kneel: 1 }),
 };
-export const SIGNAL = { follow: 'sfollow', hold: 'shold', defend: 'shold', move: 'smove', clear: 'smove', suppress: 'smove', regroup: 'srally', mount: 'sfollow', dismount: 'sfollow' };
+export const SIGNAL = { follow: 'sfollow', hold: 'shold', defend: 'shold', move: 'smove', clear: 'smove', suppress: 'smove', regroup: 'srally', gun: 'smove', mount: 'sfollow', dismount: 'sfollow' };
 // ¿tiene las manos libres para un gesto?
 export const idleHands = (a) => a.alive && !a.downed && !a.act && !a.veh && !a.trans && !a.mount && !a.mort && !a.carry && !a.ads && !a.sprint && a.gun.reload < 0 && !(a.gun.recoil > 0.1) && !a.glMode;
 export function gesture(a, type, o = {}) { const G = GEST[type]; if (!G || !idleHands(a)) return false; a.act = Object.assign({ type, t: 0, dur: G.d, soft: 1, loop: !!G.loop }, o); return true; }

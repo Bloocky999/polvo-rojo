@@ -2,11 +2,12 @@
 // puede mandar ahí y ahora, a todo el equipo o a quien se elija. Las órdenes salen por game.giveOrder, igual que las de una tecla.
 import { h, add, icon } from './kit.js';
 import { clearRoute } from '../sim/ai.js';
-import { carOK, carFor } from '../sim/game.js';
+import { carOK, carFor, gunsFor } from '../sim/game.js';
+import { gunName } from '../sim/emplacements.js';
 import { SHELL, KINDS } from '../sim/fires.js';
 import { metros } from './tacmap.js';
 import { ask, manName, unitName, CALL } from '../war/allies.js';
-export const ORDER_NAME = { follow: 'Seguirte', regroup: 'Reagruparse', hold: 'Mantener', move: 'Ir hasta un punto', defend: 'Defender', suppress: 'Suprimir', clear: 'Limpiar', mount: 'A bordo', drive: 'Conducir', mortar: 'Servir el mortero', convoy: 'Seguirte en vehículo', route: 'Recorrer la ruta' };
+export const ORDER_NAME = { follow: 'Seguirte', regroup: 'Reagruparse', hold: 'Mantener', move: 'Ir hasta un punto', defend: 'Defender', suppress: 'Suprimir', clear: 'Limpiar', mount: 'A bordo', drive: 'Conducir', mortar: 'Servir el mortero', gun: 'En la ametralladora', convoy: 'Seguirte en vehículo', route: 'Recorrer la ruta' };
 // tubos que le quedan: en un invitado, lo que se sepa de él por su rol
 const tubos = (a) => (a.remote ? (a.role === 'at' ? 1 : 0) : a.tubes);
 // qué se puede mandar en (x, y). car: vehículo señalado · sq: quienes la reciben
@@ -20,6 +21,9 @@ export function ordersAt(g, x, y, car, sq) {
   if (ops) here.push({ t: 'support', n: 'Pedir refuerzos aquí', i: 'info' });
   team.push({ t: 'follow', n: 'Seguidme', i: 'route' }); if (g.terr && v && drv && P.veh !== v) team.push({ t: 'convoy', n: 'Seguidme con el vehículo', s: nm, i: 'convoy', v: v.id }); team.push({ t: 'hold', n: up.length ? 'Alto ahí' : 'Mantened la posición', i: 'stop' }); if (up.length) team.push({ t: 'dismount', n: 'Bajad del vehículo', i: 'dep' });
   { const M = g.fires && g.fires.tubes.filter((q) => !q.dead && !q.side && (!q.user || !q.user.alive)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (M && sq.some((m) => !m.a.downed)) team.push({ t: 'mortar', n: 'Que uno sirva el mortero', s: metros(Math.hypot(M.x - P.x, M.y - P.y)), i: 'mortero', v: M.id }); }
+  // ametralladoras libres: la que se señala, en este punto; si no, las dos más cercanas
+  { const one = sq.length === 1 ? (g.squad.find((m) => m === sq[0]) || {}).name : 'uno', L = gunsFor(g, x, y, car, sq), row = (q) => ({ t: 'gun', n: `Que ${one} use ${gunName(q.M)}`, s: metros(q.d), i: 'ars', v: q.M.id });
+    here.unshift(...L.here.map(row)); team.push(...L.near.map(row)); }
   if (T && T.length > 1) team.push({ t: 'route', n: 'Recorred la ruta trazada', i: 'route', v: up.length && drv ? v.id : undefined }, { t: 'patrol', n: 'Patrullad la ruta trazada', i: 'undo', v: up.length && drv ? v.id : undefined });
   if (ops && ops.e) team.push({ t: g.terr && up.length && drv ? 'drive' : 'move', n: 'Id a la extracción', i: 'camp', at: [ops.e.x, ops.e.y], v: up.length && drv ? v.id : undefined }); const roe = sq[0] && sq[0].roe; team.push({ t: 'roe', n: roe === 'free' ? 'Alto el fuego' : 'Fuego libre', i: 'ops' });
   return { here, team };

@@ -341,7 +341,7 @@ function squadOrders() {
   if (type === 'suppress' && game.mark) { x = game.mark.x; y = game.mark.y; } H.showOrders(); giveOrder(type, x, y);
 }
 const ORDER_KEYS = { KeyZ: 'follow', KeyX: 'hold', KeyY: 'move', Digit8: 'suppress', KeyB: 'regroup', KeyT: 'roe', KeyU: 'clear' };
-const ORDER_VOICE = { clear: 'move', mortar: 'move', at: 'suppress', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
+const ORDER_VOICE = { clear: 'move', mortar: 'move', gun: 'move', at: 'suppress', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
 // una orden al equipo, venga de una tecla, del menú o del mapa. o: { v: vehículo, who: a quiénes, map: desde el mapa }. Devuelve si ha salido
 function giveOrder(type, wx, wy, o = {}) {
   const sq = game.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))), P = game.player.a, H = game.hud; if (!sq.length || !P.alive) return false;
@@ -350,7 +350,7 @@ function giveOrder(type, wx, wy, o = {}) {
   game.orderCD = game.time + 1.5;
   // la orden del operador por radio (la ROE pasa a la contraria de la actual)
   game.audio?.speak('varan', type === 'roe' ? (sq[0].roe === 'free' ? 'order_roe_hold' : 'order_roe_free') : 'order_' + (ORDER_VOICE[type] || type), P.x, P.y, 0, { headset: true, gain: 0.8 });
-  P.gesture(SIGNAL[type] || 'smove'); if (!o.map && ['move', 'suppress', 'clear', 'defend', 'drive', 'mortar'].includes(type)) H.orderMark(wx, wy, type);
+  P.gesture(SIGNAL[type] || 'smove'); if (!o.map && ['move', 'suppress', 'clear', 'defend', 'drive', 'mortar', 'gun'].includes(type)) H.orderMark(wx, wy, type);
   if (game.net && !game.net.isHost) game.net.toHost({ t: 'order', type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P.id, v: o.v, who: o.who }); else issueOrder(game, type, wx, wy, P, o);
   return true;
 }

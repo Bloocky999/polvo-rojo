@@ -12,6 +12,8 @@ export const EMPK = {
   m2t: { w: 'm2', n: 'M2 en trípode', s: 'M2', z: 0.95, len: 1.25, seatD: 0.64, hb: 0.33, hs: 0.09, low: 1, go: 'rl_m2_go', port: 1 },
   m240: { w: 'm240_t', n: 'M240B en trípode', s: 'M240B', z: 0.8, len: 0.98, seatD: 0.66, hb: 0.33, hs: 0.07, low: 1, go: 'rl_m249_go', port: 1 },
 };
+// cómo se le llama al dar una orden: «la M2 en trípode», «la M2 del Humvee M1025», «la torre del BMP-1»
+export const gunName = (M) => { if (!M.v) return 'la ' + (EMPK[M.kind] || EMPK.pkm).n; const n = M.v.def.name.replace(/ · .*/, ''); return M.list ? `la torre del ${n}` : `la ${{ m2: 'M2', dshk: 'DShK', pkm: 'PKM' }[M.o.kind] || 'ametralladora'} del ${n}`; };
 export class Emplacement {
   // o: { x, y, dir, arc: [desde, hasta] relativos a dir (rad), kind: 'pkm' | 'dshk', id }
   constructor(game, o) {
@@ -39,7 +41,7 @@ export class Emplacement {
   update(dt) {
     const u = this.user;
     if (u && (!u.alive || u.mount !== this)) { this.user = null; }
-    if (this.user) { const [sx, sy] = this.seat; u.px = u.x; u.py = u.y; u.x += (sx - u.x) * Math.min(1, dt * 14); u.y += (sy - u.y) * Math.min(1, dt * 14); u.aim = this.aim; }
+    if (this.user) { const [sx, sy] = this.seat; u.px = u.x; u.py = u.y; u.x += (sx - u.x) * Math.min(1, dt * 14); u.y += (sy - u.y) * Math.min(1, dt * 14); u.aim = this.aim; if (!u.isPlayer && !u.remote) u.crouch = this.low; }
     this.recoil = Math.max(0, this.recoil - dt * 12); if (!this.user) coolGun(this.gun, dt);
   }
   // elevación para tirar hacia un punto donde no hay nadie. Quien maneja un arma alta ve por encima de los parapetos: si entre medias, o justo

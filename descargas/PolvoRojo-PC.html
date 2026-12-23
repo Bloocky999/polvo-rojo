@@ -10855,7 +10855,7 @@ void main(void)\r
     shoo: T3(2.6),
     armup: T3(3.4, { kneel: 1 })
   };
-  var SIGNAL = { follow: "sfollow", hold: "shold", defend: "shold", move: "smove", clear: "smove", suppress: "smove", regroup: "srally", mount: "sfollow", dismount: "sfollow" };
+  var SIGNAL = { follow: "sfollow", hold: "shold", defend: "shold", move: "smove", clear: "smove", suppress: "smove", regroup: "srally", gun: "smove", mount: "sfollow", dismount: "sfollow" };
   var idleHands = (a) => a.alive && !a.downed && !a.act && !a.veh && !a.trans && !a.mount && !a.mort && !a.carry && !a.ads && !a.sprint && a.gun.reload < 0 && !(a.gun.recoil > 0.1) && !a.glMode;
   function gesture(a, type, o = {}) {
     const G7 = GEST[type];
@@ -12034,6 +12034,11 @@ void main(void)\r
     m2t: { w: "m2", n: "M2 en tr\xEDpode", s: "M2", z: 0.95, len: 1.25, seatD: 0.64, hb: 0.33, hs: 0.09, low: 1, go: "rl_m2_go", port: 1 },
     m240: { w: "m240_t", n: "M240B en tr\xEDpode", s: "M240B", z: 0.8, len: 0.98, seatD: 0.66, hb: 0.33, hs: 0.07, low: 1, go: "rl_m249_go", port: 1 }
   };
+  var gunName = (M) => {
+    if (!M.v) return "la " + (EMPK[M.kind] || EMPK.pkm).n;
+    const n = M.v.def.name.replace(/ · .*/, "");
+    return M.list ? `la torre del ${n}` : `la ${{ m2: "M2", dshk: "DShK", pkm: "PKM" }[M.o.kind] || "ametralladora"} del ${n}`;
+  };
   var Emplacement = class {
     // o: { x, y, dir, arc: [desde, hasta] relativos a dir (rad), kind: 'pkm' | 'dshk', id }
     constructor(game2, o) {
@@ -12115,6 +12120,7 @@ void main(void)\r
         u.x += (sx - u.x) * Math.min(1, dt * 14);
         u.y += (sy - u.y) * Math.min(1, dt * 14);
         u.aim = this.aim;
+        if (!u.isPlayer && !u.remote) u.crouch = this.low;
       }
       this.recoil = Math.max(0, this.recoil - dt * 12);
       if (!this.user) coolGun(this.gun, dt);
@@ -15632,6 +15638,22 @@ void main(void)\r
         this.roe = this.roe === "free" ? "hold" : "free";
         return;
       }
+      {
+        const M = this.a.mount;
+        if (M && !M.v && type !== "gun" && type !== "suppress") {
+          if (type === "hold" && this.order.type === "gun") return;
+          M.dismount();
+        }
+      }
+      if (type === "gun") {
+        this.order = { type, id: o.id, x, y: y2 };
+        this.path = null;
+        this.pick = null;
+        this.repathT = 0;
+        this.gunN = 0;
+        if (this.a.mort) this.g.fires.leave(this.a);
+        return;
+      }
       if (type !== "mortar" && this.a.mort) this.g.fires.leave(this.a);
       if (type === "mortar") {
         this.order = { type, id: o.id, x, y: y2 };
@@ -16041,6 +16063,107 @@ void main(void)\r
       }
       return !!this.path;
     }
+    // a una ametralladora en trípode, o a la de un vehículo: va, se pone detrás y ahí sigue hasta que le manden otra cosa. En un trípode, si le
+    // llegan de cerca por donde el arma no gira, la suelta, se defiende con la suya y luego vuelve
+    gunThink(t) {
+      const a = this.a, g = this.g, V = g.vehicles, M = g.emp(this.order.id), v = M && M.v, quit = (msg) => {
+        if (a.mount && !a.mount.v) a.mount.dismount();
+        this.order = { type: "follow" };
+        this.path = null;
+        if (msg) this.callout(msg);
+        return false;
+      };
+      if (!M || M.off || v && (v.dead || v.over || v.away || v.fire > 0.2)) return quit("Esa arma ya no se puede usar.");
+      if (a.trans) {
+        this.path = null;
+        this.status = a.trans.d < 0 ? "Bajando" : "Subiendo";
+        return true;
+      }
+      const on = a.mount === M;
+      if (!on && M.user && M.user.alive) return quit("Ya hay alguien en esa arma.");
+      if (on) {
+        this.path = null;
+        const T4 = this.visible && this.tgt;
+        if (T4 && this.roe === "free") this.engageT = t;
+        this.state = T4 || this.know && t - this.engageT < 3 ? "combat" : "hold";
+        this.status = T4 ? "En contacto" : `En ${gunName(M)}`;
+        if (!v && T4 && !M.covers(T4.x, T4.y) && dist(a.x, a.y, T4.x, T4.y) < 22) {
+          M.dismount();
+          this.gunN = t + 9;
+          return false;
+        }
+        if (T4 && this.voiceT <= 0 && t - this.lastCall > 8) {
+          this.lastCall = t;
+          this.callout("\xA1Contacto!", "contact");
+        }
+        return true;
+      }
+      if (t < (this.gunN || 0) || !v && this.visible && this.tgt && dist(a.x, a.y, this.tgt.x, this.tgt.y) < 14) {
+        this.path = null;
+        this.status = "En contacto";
+        return false;
+      }
+      if (a.mount && !a.mount.v) a.mount.dismount();
+      this.state = "reposition";
+      this.status = `Hacia ${gunName(M)}`;
+      if (v) {
+        const s = v.def.seats.findIndex((q) => q.gun === M.k);
+        if (a.veh === v) {
+          this.path = null;
+          if (v.def.seats[a.seat].to.includes(s)) V.shift(a, s);
+          else if (v.speed < 1.2) V.leave(a);
+          return true;
+        }
+        if (a.veh) {
+          if (a.seat === 0) a.veh.pilot = null;
+          if (a.veh.speed < 1.2) V.leave(a);
+          return true;
+        }
+        if (v.speed > 3) {
+          this.path = null;
+          this.status = "Esperando el veh\xEDculo";
+          return true;
+        }
+        const p = V.approach(a, v, s);
+        if (!p) {
+          this.gunX = this.gunX || t;
+          if (t - this.gunX > 8) {
+            this.gunX = 0;
+            return quit("No puedo subir a ese veh\xEDculo.");
+          }
+          return true;
+        }
+        this.gunX = 0;
+        if (dist(a.x, a.y, ...v.toWorld(...v.def.access[p.k].out)) < 1.5) {
+          this.path = null;
+          V.board(a, v, p.k, s);
+        } else if (!this.path || this.repathT <= t) {
+          this.goto(p.x, p.y, 6e4);
+          this.repathT = t + 1;
+        }
+        return true;
+      }
+      if (a.veh) {
+        if (a.seat === 0) a.veh.pilot = null;
+        if (a.veh.speed < 1.2) V.leave(a);
+        this.path = null;
+        return true;
+      }
+      const [sx, sy] = M.seatRest;
+      if (dist(a.x, a.y, sx, sy) < 0.8) {
+        this.path = null;
+        a.act = a.act && a.act.soft ? null : a.act;
+        if (!a.busy && M.mount(a)) this.callout(`En posici\xF3n con ${gunName(M)}.`, "ack_hold");
+      } else if (!this.path || this.repathT <= t) {
+        this.goto(sx, sy, 6e4);
+        this.repathT = t + 2;
+        if (!this.path && dist(a.x, a.y, sx, sy) > 1.6 && (this.gunX = (this.gunX || 0) + 1) > 4) {
+          this.gunX = 0;
+          return quit("No veo c\xF3mo llegar a esa arma.");
+        }
+      }
+      return true;
+    }
     // al mortero: va, lo sirve y espera peticiones. Solo lo deja si le mandan otra cosa o si tiene al enemigo encima
     mortarThink(t) {
       const a = this.a, F3 = this.g.fires, M = F3.get(this.order.id);
@@ -16184,6 +16307,7 @@ void main(void)\r
         }
       }
       if (a.veh && this.order.type === "suppress" && t > this.order.t) this.order = this.order.prev || { type: "follow" };
+      if (this.order.type === "gun" && this.gunThink(t)) return;
       if (g.vehicles.list.length && this.ride(t)) return;
       if (this.order.type === "mortar" && this.mortarThink(t)) return;
       if (a.tubes > 0 && !a.veh && this.atThink(t)) return;
@@ -16207,7 +16331,7 @@ void main(void)\r
       }
       if (!this.visible && !a.veh && t - this.engageT > 1.5 && this.order.type !== "suppress" && this.pullThink(t)) return;
       if (this.role === "medic" && !this.visible && t - this.engageT > 1.5 && this.order.type !== "suppress" && this.medicThink(t)) return;
-      if (this.role !== "medic" && !this.visible && !a.veh && a.supp < 0.4 && t - this.engageT > 3 && !["suppress", "clear", "mortar", "route"].includes(this.order.type) && this.medicThink(t)) return;
+      if (this.role !== "medic" && !this.visible && !a.veh && a.supp < 0.4 && t - this.engageT > 3 && !["suppress", "clear", "mortar", "gun", "route"].includes(this.order.type) && this.medicThink(t)) return;
       if (this.a.role === "ammo" && !this.visible && t - this.engageT > 1.5 && this.order.type !== "suppress" && this.order.type !== "clear" && this.supplyThink(t)) return;
       if (!this.visible && !a.veh && t - this.engageT > 8 && (this.order.type === "follow" || this.order.type === "hold") && a.inv && this.trunkThink(t)) return;
       if (this.tkT) {
@@ -16875,6 +16999,7 @@ void main(void)\r
       } else {
         a.ads = false;
         if (face !== null && O2.type === "follow" && sp <= 2.8 && !P4.sprint) face = null;
+        if (a.mount && !a.mount.v) face = a.mount.dir + Math.sin(g.time * 0.35 + this.idx) * 0.45;
         if (face === null) {
           const base = O2.type === "hold" && O2.dir !== void 0 ? O2.dir : P4.aim, sect = [0.9, -0.9, Math.PI, 0.3, 2.2, -2.2][this.idx % 6];
           this.lookT -= dt;
@@ -44790,7 +44915,7 @@ void main(){
     if (a.team === 1 && killer === me) g.player.kills++;
     if (a.human) g.hud?.toast(`${g.net.nameOf(a)} ha ca\xEDdo`);
   }
-  var ORDER_ACK = { defend: "Defendemos esa posici\xF3n.", mount: "Subimos.", dismount: "Abajo. Cubrimos alrededor.", drive: "En marcha.", convoy: "Vamos detr\xE1s de ti.", route: "Seguimos la ruta.", patrol: "Empezamos la patrulla.", clear: "Entramos a limpiarlo.", at: "Voy a por \xE9l con el AT4.", follow: "\xA1Recibido, te seguimos!", hold: "Mantenemos posici\xF3n.", move: "Moviendo a la posici\xF3n.", suppress: "\xA1Fuego de supresi\xF3n!", mortar: "Voy al mortero.", regroup: "\xA1Reagrupando contigo!" };
+  var ORDER_ACK = { defend: "Defendemos esa posici\xF3n.", mount: "Subimos.", dismount: "Abajo. Cubrimos alrededor.", drive: "En marcha.", convoy: "Vamos detr\xE1s de ti.", route: "Seguimos la ruta.", patrol: "Empezamos la patrulla.", clear: "Entramos a limpiarlo.", at: "Voy a por \xE9l con el AT4.", follow: "\xA1Recibido, te seguimos!", hold: "Mantenemos posici\xF3n.", move: "Moviendo a la posici\xF3n.", suppress: "\xA1Fuego de supresi\xF3n!", mortar: "Voy al mortero.", gun: "Voy a la ametralladora.", regroup: "\xA1Reagrupando contigo!" };
   var ACK_VOICE = { clear: "move", mount: "move", drive: "move", route: "move", patrol: "move", dismount: "hold", defend: "hold", convoy: "follow" };
   function carOK(g, v, drive) {
     return !!v && !v.dead && !v.over && !v.away && v.fire <= 0.2 && !v.def.test && !v.seats.some((a) => a && a.alive && !a.human && !g.squad.some((m) => m.a === a)) && !(drive && v.driver && v.driver.alive && v.driver.human);
@@ -44811,6 +44936,11 @@ void main(){
     }
     return b;
   }
+  var gunFree = (g, M) => !M.off && !(M.user && M.user.alive) && (M.v ? !M.v.asleep && carOK(g, M.v) && !M.v.def.test : true);
+  function gunsFor(g, x, y2, car3, sq) {
+    const P4 = g.player.a, L = sq.some((m) => !m.a.downed) ? g.emplacements.filter((M) => gunFree(g, M)).map((M) => ({ M, d: dist(M.x, M.y, P4.x, P4.y), at: M.v ? M.v === car3 : dist(M.x, M.y, x, y2) < 2.4 })) : [];
+    return { here: L.filter((q) => q.at), near: L.filter((q) => !q.at && q.d < 90).sort((a, b) => a.d - b.d).slice(0, 2) };
+  }
   function issueOrder(g, type, wx, wy, by, o = {}) {
     if (type === "at") {
       const v = g.vehicles.get(o.v), L = g.squad.filter((m2) => m2.a.alive && !m2.a.downed && (!o.who || o.who.includes(m2.a.id))), m = L.filter((q2) => q2.a.tubes > 0).sort((p, q2) => v ? dist(p.a.x, p.a.y, v.x, v.y) - dist(q2.a.x, q2.a.y, v.x, v.y) : 0)[0], q = m || L[0];
@@ -44829,6 +44959,14 @@ void main(){
         m.command("mortar", M.x, M.y, by, { id: M.id });
         g.later(0.75, () => m.a.alive && m.callout(ORDER_ACK.mortar, "ack_move"));
       }
+      return;
+    }
+    if (type === "gun") {
+      const M = g.emp(o.v), can = M && gunFree(g, M), L = g.squad.filter((m2) => m2.a.alive && !m2.a.downed && (!o.who || o.who.includes(m2.a.id))), cost = (m2) => (M.v && m2.a.veh === M.v ? 0 : dist(m2.a.x, m2.a.y, M.x, M.y)) + (m2.a.mount || m2.a.mort ? 60 : 0) + (m2.role === "medic" ? 15 : 0), m = can && L.sort((p, q) => cost(p) - cost(q))[0];
+      if (m) {
+        m.command("gun", M.x, M.y, by, { id: M.id });
+        g.later(0.75, () => m.a.alive && m.callout(ORDER_ACK.gun, "ack_move"));
+      } else if (L[0]) g.later(0.75, () => L[0].a.alive && L[0].callout("Esa arma no est\xE1 libre."));
       return;
     }
     const sq = g.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id)));
@@ -49252,6 +49390,11 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     {
       const M = g.fires && g.fires.tubes.filter((q) => !q.dead && !q.side && (!q.user || !q.user.alive)).sort((a, b) => Math.hypot(a.x - x, a.y - y2) - Math.hypot(b.x - x, b.y - y2))[0];
       if (M && sq.some((m) => !m.a.downed)) team.push({ t: "mortar", n: "Que uno sirva el mortero", s: metros(Math.hypot(M.x - P4.x, M.y - P4.y)), i: "mortero", v: M.id });
+    }
+    {
+      const one2 = sq.length === 1 ? (g.squad.find((m) => m === sq[0]) || {}).name : "uno", L = gunsFor(g, x, y2, car3, sq), row2 = (q) => ({ t: "gun", n: `Que ${one2} use ${gunName(q.M)}`, s: metros(q.d), i: "ars", v: q.M.id });
+      here.unshift(...L.here.map(row2));
+      team.push(...L.near.map(row2));
     }
     if (T4 && T4.length > 1) team.push({ t: "route", n: "Recorred la ruta trazada", i: "route", v: up2.length && drv ? v.id : void 0 }, { t: "patrol", n: "Patrullad la ruta trazada", i: "undo", v: up2.length && drv ? v.id : void 0 });
     if (ops && ops.e) team.push({ t: g.terr && up2.length && drv ? "drive" : "move", n: "Id a la extracci\xF3n", i: "camp", at: [ops.e.x, ops.e.y], v: up2.length && drv ? v.id : void 0 });
@@ -54782,7 +54925,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         case "order":
           if (H5) {
             const by = actor(m.by);
-            if (by && by.alive) this.h.order(String(m.type), +m.x || 0, +m.y || 0, by, { v: m.v ? +m.v : void 0, who: Array.isArray(m.who) ? m.who.slice(0, 8).map(Number) : void 0 });
+            if (by && by.alive) this.h.order(String(m.type), +m.x || 0, +m.y || 0, by, { v: m.v ? +m.v : void 0, who: Array.isArray(m.who) ? m.who.slice(0, 10).map(Number) : void 0 });
           }
           return;
         case "team":
@@ -55901,7 +56044,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     giveOrder(type, x, y2);
   }
   var ORDER_KEYS = { KeyZ: "follow", KeyX: "hold", KeyY: "move", Digit8: "suppress", KeyB: "regroup", KeyT: "roe", KeyU: "clear" };
-  var ORDER_VOICE = { clear: "move", mortar: "move", at: "suppress", mount: "move", drive: "move", route: "move", patrol: "move", dismount: "hold", defend: "hold", convoy: "follow" };
+  var ORDER_VOICE = { clear: "move", mortar: "move", gun: "move", at: "suppress", mount: "move", drive: "move", route: "move", patrol: "move", dismount: "hold", defend: "hold", convoy: "follow" };
   function giveOrder(type, wx, wy, o = {}) {
     const sq = game.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))), P4 = game.player.a, H5 = game.hud;
     if (!sq.length || !P4.alive) return false;
@@ -55915,7 +56058,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     game.orderCD = game.time + 1.5;
     game.audio?.speak("varan", type === "roe" ? sq[0].roe === "free" ? "order_roe_hold" : "order_roe_free" : "order_" + (ORDER_VOICE[type] || type), P4.x, P4.y, 0, { headset: true, gain: 0.8 });
     P4.gesture(SIGNAL[type] || "smove");
-    if (!o.map && ["move", "suppress", "clear", "defend", "drive", "mortar"].includes(type)) H5.orderMark(wx, wy, type);
+    if (!o.map && ["move", "suppress", "clear", "defend", "drive", "mortar", "gun"].includes(type)) H5.orderMark(wx, wy, type);
     if (game.net && !game.net.isHost) game.net.toHost({ t: "order", type, x: +wx.toFixed(2), y: +wy.toFixed(2), by: P4.id, v: o.v, who: o.who });
     else issueOrder(game, type, wx, wy, P4, o);
     return true;

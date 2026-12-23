@@ -84,3 +84,11 @@ Datos en `sim/vehicleDefs.js` (`bmp1`), torre en `sim/turret.js`, dibujo en `ren
 
 Un haz por faro que llega a 90 m (`BEAM`): en el sombreador es una luz de potencia negativa, que apenas pierde con la distancia. De noche alumbran de
 verdad (`Vehicles.beam`): a quien pillan delante se le ve antes, y quien va con ellos puestos también se delata.
+
+## Mandar a uno solo a una ametralladora
+
+En el menú de órdenes (º, o clic en el mapa) sale «Que uno use…» con el arma fija o la de vehículo señalada y con las dos libres más cercanas, a menos de 90 m. Va el más cercano de los que reciben la orden, o el que se elija arriba; los demás siguen con lo suyo. Orden `gun`, con `v` = id del arma (`g.emp(id)`; las de vehículo son 50000 + id × 4 + k).
+
+- Se queda en el arma hasta recibir otra orden. «Mantened» no le saca de un trípode.
+- En un trípode, si un enemigo se le acerca a menos de 22 m por donde el arma no gira, la suelta, se defiende con la suya y vuelve a los 9 s.
+- Si el arma se pierde o la ocupa otro, lo dice y vuelve a seguir al jefe.

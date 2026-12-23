@@ -225,18 +225,27 @@ function onDeathClient(g, a, killer) {
 }
 
 // ---------------------------------------------------------------- órdenes al equipo IA (en el anfitrión)
-const ORDER_ACK = { defend: 'Defendemos esa posición.', mount: 'Subimos.', dismount: 'Abajo. Cubrimos alrededor.', drive: 'En marcha.', convoy: 'Vamos detrás de ti.', route: 'Seguimos la ruta.', patrol: 'Empezamos la patrulla.', clear: 'Entramos a limpiarlo.', at: 'Voy a por él con el AT4.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', mortar: 'Voy al mortero.', regroup: '¡Reagrupando contigo!' };
+const ORDER_ACK = { defend: 'Defendemos esa posición.', mount: 'Subimos.', dismount: 'Abajo. Cubrimos alrededor.', drive: 'En marcha.', convoy: 'Vamos detrás de ti.', route: 'Seguimos la ruta.', patrol: 'Empezamos la patrulla.', clear: 'Entramos a limpiarlo.', at: 'Voy a por él con el AT4.', follow: '¡Recibido, te seguimos!', hold: 'Mantenemos posición.', move: 'Moviendo a la posición.', suppress: '¡Fuego de supresión!', mortar: 'Voy al mortero.', gun: 'Voy a la ametralladora.', regroup: '¡Reagrupando contigo!' };
 const ACK_VOICE = { clear: 'move', mount: 'move', drive: 'move', route: 'move', patrol: 'move', dismount: 'hold', defend: 'hold', convoy: 'follow' };
 // ¿puede usarlo el equipo? Entero, sin gente de otros dentro y, si hace falta, sin un jugador al volante
 export function carOK(g, v, drive) { return !!v && !v.dead && !v.over && !v.away && v.fire <= 0.2 && !v.def.test && !v.seats.some((a) => a && a.alive && !a.human && !g.squad.some((m) => m.a === a)) && !(drive && v.driver && v.driver.alive && v.driver.human); }
 // vehículo para una orden que no dice cuál: donde ya va la mayoría; si no, el útil más cercano al punto o al grupo
 export function carFor(g, sq, x, y, drive) { const n = new Map(); for (const m of sq) if (m.a.veh) n.set(m.a.veh, (n.get(m.a.veh) || 0) + 1); const U = [...n].filter(([v]) => carOK(g, v, drive)).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id); if (U.length) return U[0][0]; let b = null, bd = 130; for (const v of g.vehicles.list) { if (v.asleep || !carOK(g, v, drive) || v.hp.engine <= 0.12 || !v.def.seats.some((s, i) => g.vehicles.empty(v, i))) continue; const d = dist(v.x, v.y, x, y); if (d < bd) { bd = d; b = v; } } return b; }
+// ¿se le puede mandar a alguien a esa arma? Sin nadie detrás, cargada en el mapa y, si es de un vehículo, en uno que podamos usar
+export const gunFree = (g, M) => !M.off && !(M.user && M.user.alive) && (M.v ? !M.v.asleep && carOK(g, M.v) && !M.v.def.test : true);
+// ametralladoras libres para la orden: la señalada (here) y las dos más cercanas a quien manda (near)
+export function gunsFor(g, x, y, car, sq) { const P = g.player.a, L = sq.some((m) => !m.a.downed) ? g.emplacements.filter((M) => gunFree(g, M)).map((M) => ({ M, d: dist(M.x, M.y, P.x, P.y), at: M.v ? M.v === car : dist(M.x, M.y, x, y) < 2.4 })) : []; return { here: L.filter((q) => q.at), near: L.filter((q) => !q.at && q.d < 90).sort((a, b) => a.d - b.d).slice(0, 2) }; }
 // o: { who: ids de quienes la reciben (todos si falta), v: id del vehículo }
 export function issueOrder(g, type, wx, wy, by, o = {}) {
   // destruir un vehículo: solo quien lleve tubos; los demás siguen con lo suyo
   if (type === 'at') { const v = g.vehicles.get(o.v), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), m = L.filter((q) => q.a.tubes > 0).sort((p, q) => (v ? dist(p.a.x, p.a.y, v.x, v.y) - dist(q.a.x, q.a.y, v.x, v.y) : 0))[0], q = m || L[0]; if (q) { if (m && v && !v.dead) { m.atV = v.id; m.atT = g.time + 75; } g.later(0.75, () => q.a.alive && q.callout(m ? (v && !v.dead ? ORDER_ACK.at : 'Ya está destruido.') : 'Nadie lleva un AT4.', m ? 'ack_move' : undefined)); } return; }
   // servir un mortero: uno solo, el más cercano de los que reciben la orden; los demás siguen con lo suyo
   if (type === 'mortar') { const M = g.fires.get(o.v), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), m = M && !M.dead && L.sort((p, q) => dist(p.a.x, p.a.y, M.x, M.y) - dist(q.a.x, q.a.y, M.x, M.y))[0]; if (m) { m.command('mortar', M.x, M.y, by, { id: M.id }); g.later(0.75, () => m.a.alive && m.callout(ORDER_ACK.mortar, 'ack_move')); } return; }
+  // ponerse a una ametralladora, en trípode o de un vehículo: también uno solo. Se prefiere a quien no esté ya sirviendo otra
+  if (type === 'gun') {
+    const M = g.emp(o.v), can = M && gunFree(g, M), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), cost = (m) => (M.v && m.a.veh === M.v ? 0 : dist(m.a.x, m.a.y, M.x, M.y)) + (m.a.mount || m.a.mort ? 60 : 0) + (m.role === 'medic' ? 15 : 0), m = can && L.sort((p, q) => cost(p) - cost(q))[0];
+    if (m) { m.command('gun', M.x, M.y, by, { id: M.id }); g.later(0.75, () => m.a.alive && m.callout(ORDER_ACK.gun, 'ack_move')); } else if (L[0]) g.later(0.75, () => L[0].a.alive && L[0].callout('Esa arma no está libre.')); return;
+  }
   const sq = g.squad.filter((m) => m.a.alive && (!o.who || o.who.includes(m.a.id))); if (!sq.length || !(type === 'roe' || ORDER_ACK[type])) return; const lead = sq.find((m) => !m.a.downed) || sq[0];
   const say = (txt, sit) => { g.later(0.75, () => lead.a.alive && lead.callout(txt, sit)); };
   if (type === 'mount' || type === 'drive' || type === 'convoy' || type === 'route' || type === 'patrol') {
