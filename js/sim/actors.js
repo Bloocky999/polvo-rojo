@@ -153,6 +153,7 @@ export class Actor {
     if (Math.abs(L) < 0.01 && !tgt) { this.leanK = this.leanS = 0; this.lean = this.leanV = this.leanX = this.leanY = 0; return; }
     const sg = Math.sign(L) * (this.leanS || 1), ux = -Math.sin(this.aim) * sg, uy = Math.cos(this.aim) * sg, W = this.g.world, want = Math.min(1, Math.abs(L)) * 0.42, z = this.crouch ? 0.95 : 1.4;
     let lim = want; for (let s = 0.05; s <= want + 0.14; s += 0.05) { const i = W.idx(this.x + ux * s, this.y + uy * s); if (i < 0 || W.solidAt(i, z)) { lim = Math.max(0, s - 0.16); break; } }
+    { const l = this.g.doors && this.g.doors.leafHit(this.x, this.y, z, this.x + ux * (want + 0.14), this.y + uy * (want + 0.14), z); if (l) lim = Math.min(lim, Math.max(0, l.t * (want + 0.14) - 0.16)); }
     const q = Math.min(want, lim); this.leanX = ux * q; this.leanY = uy * q;
   }
   get torsoZ() { return this.zs ? this.zs[0] * 0.45 + this.zs[1] * 0.55 : this.downed ? 0.25 : this.crouch ? 0.78 : 1.28; }
@@ -169,7 +170,7 @@ export class Actor {
     if (this.speed > 0.3) { this.stepD += this.speed * dt; const stride = this.crouch ? 0.55 : this.sprint ? 0.95 : this.speed < 1.3 ? 0.6 : 0.72; if (this.stepD > stride) { this.stepD = 0; this.onStep(); } }
   }
   collide(noVeh) {
-    if (!noVeh && this.g.vehicles.list.length) this.g.vehicles.blockActor(this);
+    if (!noVeh && this.g.vehicles.list.length) this.g.vehicles.blockActor(this); if (this.g.doors && this.g.doors.L.length) this.g.doors.blockActor(this);
     const W = this.g.world, r = this.r, inv = 8;
     for (let it = 0; it < 2; it++) {
       const x0 = Math.floor((this.x - r) * inv), x1 = Math.floor((this.x + r) * inv), y0 = Math.floor((this.y - r) * inv), y1 = Math.floor((this.y + r) * inv);

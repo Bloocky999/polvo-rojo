@@ -106,13 +106,15 @@ void main(){
 // ---------------------------------------------------------------- mapas de sombra polares
 export const POLAR_FS = HEAD + COMMON + `
 in vec2 vUv; out vec4 O;
-uniform vec4 uOrg[24]; uniform float uRows; uniform float uAng;
+uniform vec4 uOrg[24]; uniform float uRows; uniform float uAng; uniform vec4 uLeaf[32]; uniform float uLeafH[32]; uniform int uNLf; // hojas de puerta abiertas: bisagra y canto, y su altura
 void main(){
   int row=int(floor(vUv.y*uRows)); float ai=floor(vUv.x*uAng); float a=(ai+.5)/uAng*6.2831853;
   vec4 o=uOrg[row]; if(o.w<=0.){ O=vec4(1.,0.,0.,1.); return; }
   vec2 d=vec2(cos(a),sin(a)); float R=o.w, dist=R, stp=max(0.045,R/1480.); int n=int(R/stp);
   for(int i=3;i<1500;i++){ if(i>n) break; float t=float(i)*stp; vec2 q=o.xy+d*t;
     if(inW(q) && opaq(col(cellOf(q)),o.z)){ dist=t; break; } }
+  for(int i=0;i<32;i++){ if(i>=uNLf) break; if(o.z>=uLeafH[i]) continue; vec2 s=uLeaf[i].zw-uLeaf[i].xy, q=uLeaf[i].xy-o.xy; float den=d.x*s.y-d.y*s.x; if(abs(den)<1e-5) continue;
+    float t=(q.x*s.y-q.y*s.x)/den, k=(q.x*d.y-q.y*d.x)/den; if(t>0.02 && t<dist && k>=0. && k<=1.) dist=t; }
   float v=clamp(dist/R,0.,1.); float hi=floor(v*255.)/255.; O=vec4(hi,fract(v*255.),0.,1.);
 }`;
 

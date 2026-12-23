@@ -5,8 +5,12 @@
 import { F_CLOSED } from '../world/grid.js';
 import { SM } from '../world/materials.js';
 import { clamp } from '../core/util.js';
+import { near } from './spatial.js';
 
-const CELL = 4;
+const CELL = 4, SLIM = 0.02, NAV = 0.28; // media hoja de grosor; margen con el que las rutas rodean una hoja abierta
+const turn = (d, ang) => d.base + d.swing * ang * (d.kind === 'gate' ? 1.65 : 1.6);
+// distancia de un punto a la hoja con ese giro; deja en P el punto más cercano
+const P = [0, 0], gap = (d, ang, x, y) => { const r = turn(d, ang), c = Math.cos(r), s = Math.sin(r), t = clamp((x - d.hinge[0]) * c + (y - d.hinge[1]) * s, 0, d.w); P[0] = d.hinge[0] + c * t; P[1] = d.hinge[1] + s * t; return Math.hypot(x - P[0], y - P[1]); };
 export class Doors {
   constructor(game, list) {
     this.g = game; this.list = []; this.byId = new Map(); this.cells = new Map(); this.maxW = 0; this.moving = new Set(); this.L = [];
@@ -19,27 +23,52 @@ export class Doors {
       d.cx = (d.rect[0] + d.rect[2]) / 2; d.cy = (d.rect[1] + d.rect[3]) / 2;
       d.speed = d.kind === 'shutter' ? 0.8 : d.kind === 'gate' ? 1.4 : 2.6;
       if (d.startOpen) { d.open = true; d.ang = d.target = 1; this.applyWorld(d, true); }
-      d._phys = d.ang > 0.25; if (d._phys) this.setLeaf(d);
+      d._phys = d.ang > 0.25; if (d._phys) { this.setLeaf(d); this.stamp(d); }
       const k = d.gk = Math.floor(d.cx / CELL) * 4096 + Math.floor(d.cy / CELL); if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(d); this.maxW = Math.max(this.maxW, d.w);
   }
   // territorio por trozos: una puerta entra con el primer trozo que la toca y sale con el último, y vuelve como se dejó
   attach(d) {
-    const o = this.byId.get(d.id); if (o) { o.n++; if (o._phys) this.applyWorld(o, true); return; } d.idx = d.id; d.n = 1; const s = this.log.get(d.id); if (s) { d.startOpen = !!s[0]; d.swing = s[3]; } this.put(d); if (s) { d.locked0 = d.locked0; d.locked = !!s[1]; if (s[2] >= 0) d.lockHP = s[2]; d.open = !!s[0]; } this.g.events.emit('door', d);
+    const o = this.byId.get(d.id); if (o) { o.n++; if (o._phys) { this.applyWorld(o, true); this.unstamp(o); this.stamp(o); } return; } d.idx = d.id; d.n = 1; const s = this.log.get(d.id); if (s) { d.startOpen = !!s[0]; d.swing = s[3]; } this.put(d); if (s) { d.locked0 = d.locked0; d.locked = !!s[1]; if (s[2] >= 0) d.lockHP = s[2]; d.open = !!s[0]; } this.g.events.emit('door', d);
   }
-  detach(id) { const d = this.byId.get(id); if (!d || --d.n > 0) return; this.byId.delete(id); this.list.splice(this.list.indexOf(d), 1); this.moving.delete(d); const c = this.cells.get(d.gk); c.splice(c.indexOf(d), 1); if (!c.length) this.cells.delete(d.gk); if (d.leaf) { this.L.splice(this.L.indexOf(d.leaf), 1); d.leaf = null; } this.g.events.emit('doorGone', d); }
+  detach(id) { const d = this.byId.get(id); if (!d || --d.n > 0) return; this.unstamp(d); this.byId.delete(id); this.list.splice(this.list.indexOf(d), 1); this.moving.delete(d); const c = this.cells.get(d.gk); c.splice(c.indexOf(d), 1); if (!c.length) this.cells.delete(d.gk); if (d.leaf) { this.L.splice(this.L.indexOf(d.leaf), 1); d.leaf = null; } this.g.events.emit('doorGone', d); }
   touch(d) { this.log.set(d.idx, [d.open ? 1 : 0, d.locked ? 1 : 0, d.lockHP ?? -1, d.swing]); }
   // estado recibido de fuera (puesta al día), esté o no cargada
   restore(idx, [open, locked, hp, sw]) { const d = this.byId.get(idx); this.log.set(idx, [open, locked, hp, sw]); if (!d) return; if (d.open !== !!open) this.setState(d, !!open, sw, false, null, true); d.locked = !!locked; if (hp >= 0) d.lockHP = hp; else delete d.lockHP; this.touch(d); }
-  // hojas abiertas (o entreabiertas) como paneles: cubren de balas y de la vista
+  // hojas abiertas (o entreabiertas) como paneles: cubren de balas, tapan la vista y no se pueden atravesar
   leaves() { return this.L; }
   setLeaf(d) {
     if (d.kind === 'shutter') return; let l = d.leaf;
     if (!d._phys) { if (l) { this.L.splice(this.L.indexOf(l), 1); d.leaf = null; } return; }
     if (!l) { l = d.leaf = { d, h: d.kind === 'gate' ? 2.2 : 2.05 }; let k = this.L.length; while (k > 0 && this.L[k - 1].d.idx > d.idx) k--; this.L.splice(k, 0, l); }
-    const r = d.base + d.swing * d.ang * (d.kind === 'gate' ? 1.65 : 1.6);
+    const r = turn(d, d.ang);
     l.hx = d.hinge[0]; l.hy = d.hinge[1]; l.ex = l.hx + Math.cos(r) * d.w; l.ey = l.hy + Math.sin(r) * d.w;
     l.x0 = Math.min(l.hx, l.ex); l.x1 = Math.max(l.hx, l.ex); l.y0 = Math.min(l.hy, l.ey); l.y1 = Math.max(l.hy, l.ey);
   }
+  // ---------------------------------------------------------------- la hoja es sólida
+  // desde Actor.collide: a pie no se atraviesa una hoja abierta. Se apunta cuál ha estorbado, para que la IA la aparte
+  blockActor(a) {
+    const r = a.r + SLIM; for (const l of this.L) { if (a.x < l.x0 - r || a.x > l.x1 + r || a.y < l.y0 - r || a.y > l.y1 + r || l.d.by === a) continue; const n = gap(l.d, l.d.ang, a.x, a.y); if (n >= r || n < 1e-5) continue; a.x += (a.x - P[0]) / n * (r - n); a.y += (a.y - P[1]) / n * (r - n); a.leafD = l.d; a.leafT = this.g.time; }
+  }
+  // cuánto de la hoja, con ese giro, queda dentro de un vehículo
+  inCar(d, ang) { let n = 0; const r = turn(d, ang), c = Math.cos(r), s = Math.sin(r); for (const v of this.g.vehicles?.list || []) { if (v.asleep || Math.hypot(v.x - d.hinge[0], v.y - d.hinge[1]) > v.rad + d.w) continue; for (let t = 0.15; t <= d.w; t += 0.15) { const [x, y] = v.toLocal(d.hinge[0] + c * t, d.hinge[1] + s * t); if (Math.abs(x) < v.def.L / 2 && Math.abs(y) < v.def.W / 2) n++; } } return n; }
+  // ¿hay alguien, o un vehículo, en el hueco del marco?
+  inFrame(d) {
+    const [x0, y0, x1, y1] = d.rect; for (const o of near(this.g, d.cx, d.cy, d.w / 2 + 0.8)) if (o.alive && !o.veh && !o.trans && Math.hypot(o.x - clamp(o.x, x0, x1), o.y - clamp(o.y, y0, y1)) < o.r) return true;
+    for (const v of this.g.vehicles?.list || []) { if (v.asleep || Math.hypot(v.x - d.cx, v.y - d.cy) > v.rad + d.w) continue; for (let k = 0; k <= 8; k++) { const [x, y] = v.toLocal(x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8); if (Math.abs(x) < v.def.L / 2 && Math.abs(y) < v.def.W / 2) return true; } } return false;
+  }
+  // ¿puede girar de a0 a a1? Al cerrar, se queda apoyada en quien esté en medio y sigue cuando se aparta; nunca se cierra con alguien
+  // en el marco (antes, la pared que aparecía lo echaba a otro sitio). Al abrir, empuja a quien tenga detrás, y si no cabe, se para
+  free(d, a0, a1) {
+    const g = this.g, shut = a1 < a0; if (d.kind === 'shutter') return !shut || !this.inFrame(d); if (shut && a1 <= 0.25 && a0 > 0.25 && this.inFrame(d)) return false; if (this.inCar(d, a1) > this.inCar(d, a0)) return false;
+    let L = null; for (const o of near(g, d.hinge[0], d.hinge[1], d.w + 0.8)) { if (!o.alive || o.veh || o.trans || o === d.by) continue; const n = gap(d, a1, o.x, o.y); if (n >= o.r + SLIM - 0.005 || n >= gap(d, a0, o.x, o.y) - 1e-6) continue; if (shut) return false; if (!o.downed) (L || (L = [])).push(o); } if (!L) return true;
+    const ph = d._phys; d.ang = a1; d._phys = true; this.setLeaf(d); for (const o of L) if (!o.remote) o.collide(true); const ok = L.every((o) => gap(d, a1, o.x, o.y) > o.r * 0.6); d._phys = ph; d.ang = a0; if (!ok || !ph) this.setLeaf(d); return ok;
+  }
+  // las rutas prefieren rodear una hoja abierta (W.leafN); si no hay otro paso, van hacia ella y la apartan (AI.followPath)
+  stamp(d) {
+    if (d.kind === 'shutter' || d.nv) return; const W = this.g.world; if (!W.nav) return; const N = W.leafN || (W.leafN = new Uint8Array(W.nav.length)), l = d.leaf, L = []; if (!l) return;
+    for (let y = Math.floor((l.y0 - NAV) * 4); y <= (l.y1 + NAV) * 4; y++) for (let x = Math.floor((l.x0 - NAV) * 4); x <= (l.x1 + NAV) * 4; x++) { const n = W.nat(x, y); if (n >= 0 && gap(d, d.ang, (x + 0.5) / 4, (y + 0.5) / 4) < NAV) { N[n]++; L.push(n); } } d.nv = L;
+  }
+  unstamp(d) { if (!d.nv) return; const N = this.g.world.leafN; for (const n of d.nv) N[n]--; d.nv = null; }
   // primer panel que corta el tramo a-b (por debajo de su altura); null si ninguno
   leafHit(ax, ay, az, bx, by, bz, skip) {
     let best = null; const rx = bx - ax, ry = by - ay, mx0 = Math.min(ax, bx), mx1 = Math.max(ax, bx), my0 = Math.min(ay, by), my1 = Math.max(ay, by);
@@ -88,7 +117,7 @@ export class Doors {
   // estado aplicado (local o recibido por red): giro, sonido y ruido para la IA. quiet: puesta al día sin efectos
   setState(d, open, sw, kick, by, quiet) {
     if (open) { d.locked = false; delete d.lockHP; }
-    if (d.open === open) return; d.open = open; if (sw !== undefined) d.swing = sw; this.touch(d); d.target = open ? 1 : 0; d.kick = !!kick && open; if (sw !== undefined) d.swing = sw; this.moving.add(d);
+    if (d.open === open) return; d.open = open; if (sw !== undefined) d.swing = sw; this.touch(d); d.target = open ? 1 : 0; d.kick = !!kick && open; d.by = null; this.unstamp(d); this.moving.add(d);
     if (quiet) { d.kick = false; d.ang = d.target; return; }
     const A = this.g.audio, k = d.kind === 'shutter' ? 'shutter' : d.kind === 'gate' ? 'gate' : d.mat === SM.DOOR_METAL ? 'mdoor' : 'door';
     A?.foley(kick ? 'kick' : d.open ? k + '_open' : k + '_close', d.cx, d.cy, 1);
@@ -102,13 +131,13 @@ export class Doors {
   update(dt) { // solo las que se están moviendo
     if (!this.moving.size) return;
     for (const d of [...this.moving].sort((a, b) => a.idx - b.idx)) {
-      const sp = d.kick ? 9 : d.speed; const prev = d.ang;
-      d.ang += clamp(d.target - d.ang, -dt * sp, dt * sp);
+      const sp = d.kick ? 9 : d.speed, prev = d.ang, next = prev + clamp(d.target - prev, -dt * sp, dt * sp);
+      if (next !== prev && !this.free(d, prev, next)) { d.kick = false; continue; } d.ang = next;
       if (d.kick && d.ang >= 1) { d.kick = false; d.ang = 0.92; }
       const openPhys = d.ang > 0.25;
       if (openPhys !== d._phys) { d._phys = openPhys; this.applyWorld(d, openPhys); if (!openPhys && prev > d.ang) this.g.audio?.foley(d.kind === 'shutter' ? 'shutter_end' : 'latch', d.cx, d.cy, 0.9); }
       this.setLeaf(d);
-      if (d.ang === d.target && !d.kick) this.moving.delete(d);
+      if (d.ang === d.target && !d.kick) { this.moving.delete(d); d.by = null; if (d.open) this.stamp(d); }
     }
   }
 }

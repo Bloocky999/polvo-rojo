@@ -515,9 +515,11 @@ export class AI {
     if (d < 0.32) { this.pi++; if (this.pi >= this.path.length) { this.path = null; a.move(dt, 0, 0, 10, 14); return null; } }
     sp *= a.health.legFactor();
     const door = g.doors.nearest(a.x + (dx / (d || 1)) * 0.6, a.y + (dy / (d || 1)) * 0.6, 0.9);
-    if (door && !door.open && !door.busy && !(this.cq && this.order.op && this.order.op.own(door))) { g.doors.toggle(door, a, st === 'combat' || st === 'reposition' || (door.locked && a.team === 0)); this.waitT = door.locked ? 0.7 : 0.35; }
+    if (door && !door.open && !door.busy && !(door === this.shutD && g.time < this.shutT) && !(this.cq && this.order.op && this.order.op.own(door))) { g.doors.toggle(door, a, st === 'combat' || st === 'reposition' || (door.locked && a.team === 0)); this.waitT = door.locked ? 0.7 : 0.35; }
     if (this.waitT > 0 && (st === 'combat' || st === 'reposition' || st === 'investigate' || st === 'search' || st === 'reinforce' || st === 'assist' || this.friendly)) { this.waitT -= dt; sp = 0; }
     const vx = (dx / (d || 1)) * sp, vy = (dy / (d || 1)) * sp; a.sprint = sp > 3; a.move(dt, vx, vy, 10, 14);
+    // una hoja abierta le corta el paso y no hay por dónde rodearla: la aparta cerrándola
+    if (this.stuckT > 0.4 && a.leafD && g.time - a.leafT < 0.1 && a.leafD.open && !g.doors.moving.has(a.leafD)) { const D = a.leafD; g.doors.toggle(D, a); if (!D.open) D.by = a; this.stuckT = 0; this.shutD = D; this.shutT = g.time + 0.8; }
     if (a.speed < 0.15 && sp > 0) { this.stuckT += dt; if (this.stuckT > 1.2) { this.stuckT = 0; const last = this.path[this.path.length - 1]; this.goto(last[0], last[1]); if (!this.path) this.pi = 0; } } else this.stuckT = 0;
     return Math.atan2(vy, vx);
   }

@@ -55,6 +55,8 @@ export class Vehicles {
       if (smash) { const k = this.g.propAt(i), p = k >= 0 && this.g.prop(k); if (p && p.hp > 0) { (out.break || (out.break = new Set())).add(k); continue; } }
       out.n++; out.x += X; out.y += Y; out.m = W.smat[i] || out.m; let nx = 0, ny = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const j = W.at(cx + a, cy + b); if (j >= 0 && !this.solid(W, j, D)) { nx += a; ny += b; } }
       const l = Math.hypot(nx, ny); if (l > 0.5) { out.nx += nx / l; out.ny += ny / l; } else { out.nx += c * q[2] - s * q[3]; out.ny += s * q[2] + c * q[3]; } }
+    // hojas de puerta y de portón abiertas: también son sólidas
+    const DL = this.g.doors ? this.g.doors.L : []; for (const l of DL) { if (Math.hypot(l.hx - x, l.hy - y) > v.rad + l.d.w) continue; let nx = l.hy - l.ey, ny = l.ex - l.hx; const k = Math.hypot(nx, ny); nx /= k; ny /= k; if ((x - l.hx) * nx + (y - l.hy) * ny < 0) { nx = -nx; ny = -ny; } for (let t = 0.1; t <= 1; t += 0.15) { const X = l.hx + (l.ex - l.hx) * t, Y = l.hy + (l.ey - l.hy) * t, lx = (X - x) * c + (Y - y) * s, ly = (Y - y) * c - (X - x) * s; if (Math.abs(lx) < D.L / 2 && Math.abs(ly) < D.W / 2) { out.n++; out.x += X; out.y += Y; out.nx += nx; out.ny += ny; out.m = l.d.mat; } } }
     return out;
   }
   // ¿le estorba esa celda? Lo más bajo que sus bajos pasa por debajo; un dintel o una losa por debajo de su techo, no

@@ -43,7 +43,7 @@ export class Renderer {
     // territorio: qué trozo hay en cada una de las 4 × 4 casillas de la ventana, y las marcas que hay que reponer al volver
     this.cells = big ? new Array(16).fill(null) : null; this.marks = new Map(); this.stage = null;
     this.bakeShader = PX.Shader.from(BAKE_VS, cfg(BAKE_FS), Object.assign({ uSun: [0, 0, 1], uQ: 2 }, common));
-    this.polarShader = PX.Shader.from(VS, cfg(POLAR_FS), Object.assign({ uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024 }, common));
+    this.polarShader = PX.Shader.from(VS, cfg(POLAR_FS), Object.assign({ uLeaf: new Float32Array(32 * 4), uLeafH: new Float32Array(32), uNLf: 0, uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024 }, common));
     this.polarMesh = quad(1024, this.polarRows, this.polarShader);
     this.compShader = PX.Shader.from(VS, cfg(COMP_FS), Object.assign({
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar,
@@ -180,6 +180,7 @@ export class Renderer {
       org.set([L.x, L.y, L.z, L.r], (i + 1) * 4);
     });
     u.uNL = lights.length; u.uFl.fill(0); (st.flares || []).slice(0, 3).forEach((q, i) => u.uFl.set(q, i * 4)); u.uNV.set(st.nv || [0, 1, 0, 1]);
+    { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = g.doors ? g.doors.leaves().filter((l) => q(l) < 70) : []; if (L.length > 32) L = L.sort((a, b) => q(a) - q(b)).slice(0, 32); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; }
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
     u.uLow = this.rtLow; u.uHigh = this.rtHigh; u.uFx = this.rtFx;
