@@ -26,6 +26,7 @@ export class TouchControls {
       <button class="tb sm" data-key="Digit3" id="tbGL">M203</button>
       <button class="tb lean" data-hold="KeyQ">◀ Asomar</button>
       <button class="tb lean" data-hold="KeyE">Asomar ▶</button>
+      <button class="tb lean" data-hold="Space">Por encima</button>
       <div class="ttop">
         <button class="tb tt" data-act="orders">Equipo</button>
         <button class="tb tt" data-key="KeyM">Mapa</button>

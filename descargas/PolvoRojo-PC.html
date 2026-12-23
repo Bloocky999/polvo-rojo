@@ -214,7 +214,7 @@ body.mpClient .hostOnly{opacity:.5;pointer-events:none}body.camp:not(.mpClient) 
 #touchUI{position:fixed;inset:0;z-index:5;pointer-events:none}#touchUI .tz{position:absolute;pointer-events:auto;touch-action:none}#tzL{left:0;bottom:0;width:40%;height:68%}#tzR{right:150px;bottom:0;width:34%;height:62%}
 #touchUI .stick{position:absolute;display:none;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2px solid var(--ln3);background:rgba(10,11,11,.25)}#touchUI .stick i{position:absolute;left:31px;top:31px;width:54px;height:54px;border-radius:50%;background:rgba(233,231,221,.45)}#touchUI .stick.hot{border-color:var(--no)}#touchUI .stick.hot i{background:var(--no)}#touchUI .stick.run{border-color:var(--wa)}
 #touchUI .tb{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;width:58px;height:58px;border:1.5px solid var(--ln3);background:rgba(10,11,11,.45);color:var(--t1);font:600 11px var(--hd);padding:0;-webkit-tap-highlight-color:transparent}#touchUI .tb.on{background:rgba(205,185,140,.5)}#touchUI .tb.lit{border-color:var(--ac);color:var(--ac)}#touchUI .tb.big{width:84px;height:84px;font-size:14px;right:22px;bottom:26px;border-color:var(--no);background:rgba(120,40,26,.4)}
-#touchUI [data-act="ads"]{right:118px;bottom:16px}#touchUI [data-key="KeyR"]{right:30px;bottom:124px}#touchUI [data-toggle="crouch"]{right:30px;bottom:192px}#touchUI [data-hold="KeyG"]{right:98px;bottom:150px}#touchUI [data-act="weapon"]{right:30px;bottom:260px;width:46px;height:46px}#touchUI #tbGL{right:86px;bottom:226px;width:46px;height:46px}#touchUI .tb.lean{width:74px;height:38px;border-radius:19px;bottom:auto;top:46%}#touchUI [data-hold="KeyQ"]{left:18px}#touchUI [data-hold="KeyE"]{left:100px}
+#touchUI [data-act="ads"]{right:118px;bottom:16px}#touchUI [data-key="KeyR"]{right:30px;bottom:124px}#touchUI [data-toggle="crouch"]{right:30px;bottom:192px}#touchUI [data-hold="KeyG"]{right:98px;bottom:150px}#touchUI [data-act="weapon"]{right:30px;bottom:260px;width:46px;height:46px}#touchUI #tbGL{right:86px;bottom:226px;width:46px;height:46px}#touchUI .tb.lean{width:74px;height:38px;border-radius:19px;bottom:auto;top:46%}#touchUI [data-hold="KeyQ"]{left:18px}#touchUI [data-hold="KeyE"]{left:100px}#touchUI [data-hold="Space"]{left:182px;width:88px}
 #touchUI .ttop{position:absolute;right:10px;top:8px;display:flex;gap:6px}#touchUI .tb.tt{position:static;width:auto;min-width:40px;height:34px;border-radius:17px;padding:0 8px}#touchUI .tord{position:absolute;right:10px;top:100px;display:flex;flex-wrap:wrap;gap:6px;max-width:430px;justify-content:flex-end}#touchUI .tord .tb{position:static;width:auto;height:38px;border-radius:19px;padding:0 12px}
 #rotMsg{display:none}@media (orientation:portrait){body.touch #rotMsg{display:flex;position:fixed;inset:0;z-index:40;background:var(--c0);flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:auto}body.touch #rotMsg b{font:600 24px var(--hd)}body.touch #rotMsg span{color:var(--t2)}}
 body.touch #orders,body.touch #compass,body.touch .uiHint{display:none}body.touch #quick{right:10px;top:48px;bottom:auto;pointer-events:auto;z-index:6}body.touch #quick .qb{width:46px;height:46px}body.touch #prompt{pointer-events:auto;z-index:6;bottom:26px;background:rgba(17,19,18,.8);border:1px solid var(--ac);padding:8px 14px}body.touch #prompt:empty{display:none}
@@ -17791,6 +17791,8 @@ void main(void)\r
       this.indoor = false;
       this.low = false;
       this.blind = false;
+      this.overT = false;
+      this.overK = 0;
       this.dragged = null;
       this.stepD = 0;
       this.foot = 1;
@@ -17838,7 +17840,19 @@ void main(void)\r
       return this.zs ? this.zs[1] - 0.13 : this.lying ? 0.35 : this.crouch ? 1.02 : 1.58;
     }
     get muzzleZ() {
-      return this.zs ? this.zs[1] - 0.27 : this.lying ? 0.3 : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42;
+      return this.zs ? this.zs[1] - 0.27 : this.lying ? 0.3 : this.overK > 0.5 ? this.overZ : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42;
+    }
+    // arma en alto (disparo a ciegas): los brazos estirados por encima de la cabeza. Bajo un techo, hasta donde deje
+    get overZ() {
+      const z = this.crouch ? 1.62 : 2.35, W = this.g.world, i = W.idx(this.x, this.y);
+      return i >= 0 && W.hi[i] > W.lo[i] && W.lo[i] < 0.5 && W.top[i] > W.hi[i] ? Math.min(z, W.hi[i] - 0.12) : z;
+    }
+    updateOver(dt) {
+      const t = this.overT && this.alive && !this.mount && !this.veh && !this.trans && !this.lying ? 1 : 0;
+      if (this.overK !== t) {
+        if (t && this.overK === 0) this.g.audio?.foley("gear", this.x, this.y, 0.5);
+        this.overK = clamp(this.overK + clamp(t - this.overK, -dt * 4.5, dt * 3.4), 0, 1);
+      }
     }
     get height() {
       return this.zs ? this.zs[1] : !this.alive || this.lying ? 0.35 : this.crouch ? 1.18 : 1.8;
@@ -18272,6 +18286,7 @@ void main(void)\r
     updateGun(dt) {
       this.updateAct(dt);
       this.updateLean(dt);
+      this.updateOver(dt);
       for (const q of this.guns) {
         coolGun(q, dt);
         if (q.gl) coolGun(q.gl, dt);
@@ -18350,7 +18365,7 @@ void main(void)\r
     canFire() {
       const gun = this.gun;
       if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false;
-      return this.alive && !this.lying && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === "clear" || this.act.type === "barrel" || this.act.type === "glswap"));
+      return this.alive && !this.lying && (this.overK === 0 || this.overK > 0.85) && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === "clear" || this.act.type === "barrel" || this.act.type === "glswap"));
     }
     // encasquillamiento: tirar del cerrojo, sacar el cartucho atascado y volver a alimentar
     startClear() {
@@ -27106,18 +27121,30 @@ void main(void)\r
         mx = my = 0;
         a.sprint = false;
       }
-      a.ads = inp2.mouseR && !bandaging && gun.reload < 0.95;
+      const up = inp2.held("Space") && !inp2.locked && !a.veh && !a.mount && !bandaging && !a.busy && !a.carry && !a.downed && !this.treated && gun.reload < 0 && !(a.act && !a.act.soft);
+      if (!inp2.held("Space")) this.tired = false;
+      if (up && w.rocket && inp2.pressed("Space")) g.hud?.toast("El lanzacohetes no se puede disparar por encima de la cabeza");
+      a.overT = up && !w.rocket && !this.tired;
+      if (a.overT) {
+        this.stamina = Math.max(0, this.stamina - dt * (w.barrel ? 0.14 : gun.id === "g19" ? 0.05 : 0.085) * a.health.armFactor());
+        if (this.stamina <= 0.02) {
+          this.tired = true;
+          g.hud?.toast("Se te cansan los brazos");
+        }
+      }
+      a.ads = inp2.mouseR && !bandaging && gun.reload < 0.95 && !a.overT;
       const walk = inp2.held("AltLeft") || inp2.held("AltRight") || !!a.carry;
       a.walk = walk && !a.carry && ml > 0;
-      const wantSprint = (inp2.held("ShiftLeft") || inp2.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
+      const wantSprint = !a.overT && (inp2.held("ShiftLeft") || inp2.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
       if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
       a.sprint = wantSprint && !a.crouch;
-      a.leanT = inp2.locked || a.veh ? 0 : (inp2.held("KeyE") ? 1 : 0) - (inp2.held("KeyQ") ? 1 : 0);
+      a.leanT = inp2.locked || a.veh || a.overT ? 0 : (inp2.held("KeyE") ? 1 : 0) - (inp2.held("KeyQ") ? 1 : 0);
       if (a.leanT) a.sprint = false;
       this.restT -= dt;
       if (this.restT <= 0) {
         this.restT = 0.1;
-        const r = inp2.locked || bandaging ? null : this.findRest();
+        const r = inp2.locked || bandaging || a.overT ? null : this.findRest();
+        this.overHint = this.overAbove(inp2);
         if (r && !this.rest) g.audio?.foley("gear", a.x, a.y, 0.3);
         this.rest = r;
       }
@@ -27127,6 +27154,7 @@ void main(void)\r
       else if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45;
       if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55;
       if (a.ads) sp *= 0.58;
+      if (a.overT) sp *= 0.5;
       if (bandaging) sp *= 0.45;
       sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
       a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
@@ -27135,7 +27163,7 @@ void main(void)\r
         if (ml) endGesture(a, "drink", "check", "wipe", "stretch");
       } else if ((this.calmT = (this.calmT || 0) + dt) > 16) restless(this, a, g.time, ["check", "drink", "wipe", "stretch"], 20);
       if (a.sprint && a.speed > 2) this.stamina = Math.max(0, this.stamina - dt * 0.12 * (2 - this.weightFactor()));
-      else this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.14 : 0.075));
+      else if (!a.overT) this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.14 : 0.075));
       this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + a.health.painEff * 0.5, dt * 2);
       if (inp2.locked) {
         a.ads = false;
@@ -27150,7 +27178,7 @@ void main(void)\r
       a.aim = tgt + sway + this.recoil;
       a.supp = Math.max(0, a.supp - dt * 0.33);
       const moveSpread = clamp(a.speed / 3.5, 0, 1.4) * (a.ads ? 0.012 : 0.03);
-      this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 3e-3;
+      this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 3e-3 + (a.overK > 0.5 ? (w.barrel ? 0.075 : 0.05) * (a.crouch ? 1.15 : 1) * a.health.armFactor() : 0);
       const auto = w.modes[gun.mode] === "AUTO";
       if (!inp2.mouseL) this.trigLatch = false;
       if (inp2.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) {
@@ -27169,8 +27197,8 @@ void main(void)\r
       }
       if (inp2.mouseL && !inp2.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
         this.trigLatch = true;
-        let sol = w.launcher ? { z: 0.2, d: Math.hypot(inp2.wx - a.x, inp2.wy - a.y) } : this.aimSolution(inp2.wx, inp2.wy);
-        if (!w.launcher && !a.mount) {
+        let sol = w.launcher ? { z: 0.2, d: Math.hypot(inp2.wx - a.x, inp2.wy - a.y) } : a.overK > 0.5 ? this.overSolution(inp2.wx, inp2.wy) : this.aimSolution(inp2.wx, inp2.wy);
+        if (!w.launcher && !a.mount && a.overK < 0.5) {
           const cq = this.closeTarget();
           if (cq) {
             a.aim = cq.ang;
@@ -27179,7 +27207,7 @@ void main(void)\r
         }
         if (a.fire(this.spread, sol.z, sol.d)) {
           this.shots++;
-          this.recoilV += (S.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? bip ? 0.35 : 0.55 : 1);
+          this.recoilV += (S.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? bip ? 0.35 : 0.55 : 1) * (a.overK > 0.5 ? 1.7 : 1);
           g.fx.shake(w.kick * 4.5);
           g.fx.kick(w.kick * 6);
         } else this.trigLatch = true;
@@ -27502,6 +27530,38 @@ void main(void)\r
         best = { z: o.aimZFrom(a), d: along };
       }
       return best || { z: 1.1, d: Math.max(60, Math.hypot(wx - a.x, wy - a.y)) };
+    }
+    // con el arma en alto no se ve a dónde se tira: el cañón baja hacia el punto del cursor, sin tocar el borde de lo que se tiene delante
+    overSolution(wx, wy) {
+      const a = this.a, g = this.g, W = g.world, z0 = a.muzzleZ, d = clamp(Math.hypot(wx - a.x, wy - a.y), 2.5, 120), c = Math.cos(a.aim), s = Math.sin(a.aim);
+      let k = (1 - z0) / (d - 0.35);
+      for (let t = 0.4; t < Math.min(d, 4); t += 0.06) {
+        const i = W.idx(a.x + c * t, a.y + s * t);
+        if (i < 0) break;
+        const z = z0 + k * (t - 0.35), h3 = W.hi[i] > W.lo[i] ? W.lo[i] : W.top[i];
+        if (h3 > 0.3 && h3 < z0 - 0.04 && z < h3 + 0.1) k = Math.max(k, (h3 + 0.1 - z0) / Math.max(0.1, t - 0.35));
+      }
+      if (g.vehicles.list.length) for (let n = 0; n < 12 && g.vehicles.segHit(a.x + c * 0.35, a.y + s * 0.35, z0, a.x + c * 6, a.y + s * 6, z0 + k * 5.65 - 0.08, a, 9); n++) k += 0.03;
+      return { z: z0 + Math.min(k, 0.05) * (d - 0.35), d };
+    }
+    // ¿lo que tapa el arma se salva levantándola? 1: sí; -1: es demasiado alto. Solo cuando se intenta tirar
+    overAbove(inp2) {
+      const a = this.a, W = this.g.world, gun = a.gun;
+      if (inp2.locked || a.veh || a.mount || a.lying || a.busy || gun.w.rocket || !(inp2.mouseR || inp2.mouseL || a.overT)) return 0;
+      const c = Math.cos(a.aim), s = Math.sin(a.aim), lo = a.crouch ? 0.98 : 1.42, hi = a.overZ;
+      for (let t = 0.3; t < 1.3; t += 0.07) {
+        const i = W.idx(a.x + c * t, a.y + s * t);
+        if (i < 0) return 0;
+        const m = W.solidAt(i, lo);
+        if (m && m !== SM.GLASS) {
+          for (let q = t; q < t + 0.5; q += 0.07) {
+            const j = W.idx(a.x + c * q, a.y + s * q);
+            if (j >= 0 && W.solidAt(j, hi - 0.03)) return -1;
+          }
+          return 1;
+        }
+      }
+      return 0;
     }
     // busca un apoyo delante, en la dirección de tiro: la boca del arma queda libre y, justo debajo (hasta medio metro),
     // hay algo sólido. De pie sirve un alféizar o los sacos terreros; agachado, un muro bajo, una barrera o una caja
@@ -28347,7 +28407,7 @@ void main(void)\r
   };
 
   // js/ui/settings.js
-  var KEYS = [["Moverse", [["W A S D", "Mover"], ["May\xFAs", "Correr"], ["Alt", "Caminar despacio y en silencio"], ["Ctrl", "Agacharse (tambi\xE9n C)"], ["Q E", "Inclinarse de costado, manteniendo"], ["F", "Abrir o cerrar; mantener, patada"]]], ["Combatir", [["Clic izq.", "Disparar"], ["Clic der.", "Apuntar: con visor, se ve m\xE1s lejos"], ["R", "Recargar o desencasquillar; mantener con una ametralladora, cambiar el ca\xF1\xF3n"], ["V", "Modo de tiro, y el M203 si lo llevas"], ["J", "Tipo de munici\xF3n de la pr\xF3xima recarga; con el AT4, cambiar de tubo"], ["1 2 3", "Arma principal, pistola, M203 o AT4"], ["G", "Granada: mantener para apuntar, soltar para lanzar"], ["Apoyo", "Quieto ante un alf\xE9izar, sacos o un muro bajo, el arma se apoya sola"]]], ["Equipo", [["Z X Y", "Seguir, mantener la posici\xF3n, ir al cursor"], ["8 B U", "Suprimir, reagrupar, limpiar"], ["T", "Fuego libre o alto el fuego"], ["\xBA en un aliado", "Mandar a su unidad: que os siga, que vaya a un punto o que asalte"], ["\xBA", "Todas las \xF3rdenes sobre lo que apuntas: conducir, defender, patrullar\u2026 (tecla encima de Tab)"], ["Mapa", "Clic en un sitio o un veh\xEDculo: \xF3rdenes para ese punto"], ["Clic central", "Marcar enemigo o posici\xF3n"], ["K", "Pasar munici\xF3n (municionero)"]]], ["Objetos y salud", [["Tab", "Inventario; registra cuerpos, suelo y maleteros (tambi\xE9n I)"], ["Q E", "Con el inventario abierto: cuerpo anterior o siguiente"], ["F", "Con el inventario abierto: coger munici\xF3n para tus armas"], ["H", "Atenci\xF3n m\xE9dica, propia o de un compa\xF1ero al lado"], ["E", "Arrastrar a un compa\xF1ero ca\xEDdo; otra vez, soltarlo"], ["4 5 6 7", "Atajos, se asignan en el inventario"], ["L", "Linterna"], ["N", "Bajar o subir el visor nocturno"], ["O", "Mantener: hablar con un civil o vendarlo, y desactivar minas"], ["F", "Mantener junto a un soldado aliado: reclutarlo. Tambi\xE9n desde el men\xFA \xBA, a unos pasos"]]], ["Mortero", [["F", "Usarlo; mantener, recogerlo y volver a montarlo"], ["1 2 3", "Explosiva, humo, iluminaci\xF3n"], ["Clic", "Disparar al punto se\xF1alado, tambi\xE9n en el mapa"], ["Mapa", "Clic en un sitio y \xABMortero\xBB: pedir fuego a la base o al compa\xF1ero que lo sirva"]]], ["Veh\xEDculos", [["E", "Subir por esa puerta; dentro, bajar; si hay un ca\xEDdo dentro, sacarlo"], ["May\xFAs E", "Subir a la ametralladora"], ["W S A D", "Acelerar, marcha atr\xE1s y direcci\xF3n"], ["Espacio", "Freno"], ["R", "Arrancar o parar el motor"], ["L", "Luces"], ["1 a 9", "Cambiar de plaza"], ["F", "Puerta"], ["V", "Blindado: del ca\xF1\xF3n a la coaxial"], ["J", "Blindado: tipo de proyectil"], ["C", "Blindado: abrir o cerrar tu escotilla"], ["G", "Blindado, al volante: cortina de humo"]]], ["Dirigir la partida", [["0", "Mantener: abrir o cerrar Zeus, si eres el anfitri\xF3n o juegas solo"], ["0", "Si eres invitado: avisar a quien dirige, donde apuntas"]]], ["Operaci\xF3n", [["M", "Mapa t\xE1ctico: rutas, marcadores y mediciones"], ["O", "Mantener: cargas, documentos, rehenes, detener y extraer"], ["P", "Pedir apoyo a una unidad propia"], ["Rueda", "Acercar o alejar la vista"], ["Esc", "Pausa"]]], ["En el m\xF3vil", [["Izquierda", "Mueve; al fondo corre, con poco recorrido camina despacio"], ["Derecha", "Apunta, y dispara al llegar al borde"], ["Tocar", "Apunta a ese punto; dos veces, marca"], ["Botones", "Recarga, agacharse, granada y arma; arriba, \xF3rdenes, mapa, inventario y m\xE9dico"]]]];
+  var KEYS = [["Moverse", [["W A S D", "Mover"], ["May\xFAs", "Correr"], ["Alt", "Caminar despacio y en silencio"], ["Ctrl", "Agacharse (tambi\xE9n C)"], ["Q E", "Inclinarse de costado, manteniendo"], ["F", "Abrir o cerrar; mantener, patada"]]], ["Combatir", [["Clic izq.", "Disparar"], ["Clic der.", "Apuntar: con visor, se ve m\xE1s lejos"], ["R", "Recargar o desencasquillar; mantener con una ametralladora, cambiar el ca\xF1\xF3n"], ["V", "Modo de tiro, y el M203 si lo llevas"], ["J", "Tipo de munici\xF3n de la pr\xF3xima recarga; con el AT4, cambiar de tubo"], ["1 2 3", "Arma principal, pistola, M203 o AT4"], ["G", "Granada: mantener para apuntar, soltar para lanzar"], ["Espacio", "Mantener: levantar el arma sobre la cabeza y disparar a ciegas por encima de lo que te tapa. Cansa"], ["Apoyo", "Quieto ante un alf\xE9izar, sacos o un muro bajo, el arma se apoya sola"]]], ["Equipo", [["Z X Y", "Seguir, mantener la posici\xF3n, ir al cursor"], ["8 B U", "Suprimir, reagrupar, limpiar"], ["T", "Fuego libre o alto el fuego"], ["\xBA en un aliado", "Mandar a su unidad: que os siga, que vaya a un punto o que asalte"], ["\xBA", "Todas las \xF3rdenes sobre lo que apuntas: conducir, defender, patrullar\u2026 (tecla encima de Tab)"], ["Mapa", "Clic en un sitio o un veh\xEDculo: \xF3rdenes para ese punto"], ["Clic central", "Marcar enemigo o posici\xF3n"], ["K", "Pasar munici\xF3n (municionero)"]]], ["Objetos y salud", [["Tab", "Inventario; registra cuerpos, suelo y maleteros (tambi\xE9n I)"], ["Q E", "Con el inventario abierto: cuerpo anterior o siguiente"], ["F", "Con el inventario abierto: coger munici\xF3n para tus armas"], ["H", "Atenci\xF3n m\xE9dica, propia o de un compa\xF1ero al lado"], ["E", "Arrastrar a un compa\xF1ero ca\xEDdo; otra vez, soltarlo"], ["4 5 6 7", "Atajos, se asignan en el inventario"], ["L", "Linterna"], ["N", "Bajar o subir el visor nocturno"], ["O", "Mantener: hablar con un civil o vendarlo, y desactivar minas"], ["F", "Mantener junto a un soldado aliado: reclutarlo. Tambi\xE9n desde el men\xFA \xBA, a unos pasos"]]], ["Mortero", [["F", "Usarlo; mantener, recogerlo y volver a montarlo"], ["1 2 3", "Explosiva, humo, iluminaci\xF3n"], ["Clic", "Disparar al punto se\xF1alado, tambi\xE9n en el mapa"], ["Mapa", "Clic en un sitio y \xABMortero\xBB: pedir fuego a la base o al compa\xF1ero que lo sirva"]]], ["Veh\xEDculos", [["E", "Subir por esa puerta; dentro, bajar; si hay un ca\xEDdo dentro, sacarlo"], ["May\xFAs E", "Subir a la ametralladora"], ["W S A D", "Acelerar, marcha atr\xE1s y direcci\xF3n"], ["Espacio", "Freno"], ["R", "Arrancar o parar el motor"], ["L", "Luces"], ["1 a 9", "Cambiar de plaza"], ["F", "Puerta"], ["V", "Blindado: del ca\xF1\xF3n a la coaxial"], ["J", "Blindado: tipo de proyectil"], ["C", "Blindado: abrir o cerrar tu escotilla"], ["G", "Blindado, al volante: cortina de humo"]]], ["Dirigir la partida", [["0", "Mantener: abrir o cerrar Zeus, si eres el anfitri\xF3n o juegas solo"], ["0", "Si eres invitado: avisar a quien dirige, donde apuntas"]]], ["Operaci\xF3n", [["M", "Mapa t\xE1ctico: rutas, marcadores y mediciones"], ["O", "Mantener: cargas, documentos, rehenes, detener y extraer"], ["P", "Pedir apoyo a una unidad propia"], ["Rueda", "Acercar o alejar la vista"], ["Esc", "Pausa"]]], ["En el m\xF3vil", [["Izquierda", "Mueve; al fondo corre, con poco recorrido camina despacio"], ["Derecha", "Apunta, y dispara al llegar al borde"], ["Tocar", "Apunta a ese punto; dos veces, marca"], ["Botones", "Recarga, agacharse, granada y arma; arriba, \xF3rdenes, mapa, inventario y m\xE9dico"]]]];
   var vis = /* @__PURE__ */ new Set();
   var Settings = class {
     // o: { opts, volumes(), quality(), fps(), voice(lang, el), main: es la del menú (lleva la casilla de pantalla completa) }
@@ -35822,7 +35882,8 @@ void main(){
       this.gun.addChild(this.magG, this.glG, this.gunG, this.boltG);
       this.head = new PX5.Graphics();
       this.fxG = new PX5.Graphics();
-      this.upper.addChild(this.torso, this.gun, this.arms, this.head, this.fxG);
+      this.ovS = new PX5.Graphics();
+      this.layers(false);
       this.root.addChild(this.legs, this.waist, this.upper);
       drawTorso(this.torso, kit, gunId);
       drawHead(this.head, kit);
@@ -35840,6 +35901,11 @@ void main(){
       this.ads = 0;
       this.sprint = 0;
       this.crouch = 0;
+    }
+    // orden del tronco: con el arma en alto, la cabeza queda debajo de ella y de los brazos (ovS: la sombra que el arma les echa)
+    layers(up) {
+      this.ovZ = up;
+      this.upper.addChild(...up ? [this.torso, this.head, this.ovS, this.gun, this.arms, this.fxG] : [this.torso, this.ovS, this.gun, this.arms, this.head, this.fxG]);
     }
     setGun(id) {
       if (id !== this.gunId) {
@@ -36015,10 +36081,17 @@ void main(){
       gr += lw * 0.62;
       gx -= lw * 3;
       gy += lw * 4;
-      if (a.blind) {
-        gx += 9;
-        gy -= 2;
-        gr += (Math.random() - 0.5) * 0.2;
+      this.ov = lerp(this.ov || 0, Math.max(a.over || 0, a.blind ? 1 : 0), Math.min(1, dt * 12));
+      {
+        const w = this.ov, t = w > 0.45;
+        if (t !== !!this.ovZ && this.head.parent === this.upper) this.layers(t);
+        if (w > 0.01) {
+          gx = lerp(gx, G6.pistol ? 2 : -13, w);
+          gy = lerp(gy, 0.5, w);
+          gr = lerp(gr, Math.sin(this.bt * 0.9) * 0.03, w) + rec * w * (Math.random() - 0.5) * 0.16;
+          this.gun.scale.set(this.gun.scale.x * (1 + 0.2 * w), 1 + 0.2 * w);
+          this.upper.scale.x *= 1 - 0.06 * w;
+        }
       }
       if (this.stow > 0.01) {
         const w = this.stow;
@@ -36031,6 +36104,7 @@ void main(){
       gr += (Math.random() - 0.5) * rec * 0.06;
       let sup = [G6.sup[0], G6.sup[1]], grip = [G6.grip[0], G6.grip[1]], pose = null;
       if (a.gl) sup = [50, 4.5];
+      if (this.ov > 0.01 && !G6.pistol) sup = lerp22(sup, [Math.min(sup[0], 41), sup[1]], this.ov);
       const head = [2 + this.ads * 1.5, this.ads * 2.2];
       let headRot = this.ads * 0.12;
       if (this.sh > 0) {
@@ -36120,7 +36194,8 @@ void main(){
           this.upper.position.y += Math.sin(a.aim) * ge.f * this.gk;
         }
       }
-      head[0] -= this.hun * 3;
+      head[0] -= this.hun * 3 + this.ov * 5;
+      headRot += this.ov * 0.1;
       if (act && !D2) {
         const t = act.t;
         if (act.type === "bandage") {
@@ -36347,6 +36422,14 @@ void main(){
         }
         this.gun.position.set(gx, gy);
       }
+      {
+        const s = this.ovS;
+        s.clear();
+        if (this.ov > 0.05) {
+          const p = T4([-2, 0]), q = T4([G6.len * 0.96, 0]), o = [-3.5 * this.ov, 6 * this.ov];
+          s.lineStyle({ width: 6.5, color: 0, alpha: 0.34 * this.ov, cap: "round" }).moveTo(p[0] + o[0], p[1] + o[1]).lineTo(q[0] + o[0], q[1] + o[1]).lineStyle(0);
+        }
+      }
       let hr = T4(grip), hl = T4(sup);
       if (pose && pose.shell) {
         const p = T4(pose.shell), gl = a.gl;
@@ -36491,7 +36574,7 @@ void main(){
           dx = ux * d;
           dy = uy * d;
         }
-        const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - d / 2 * (d / 2))), out = Math.min(9, slack * 0.32) * side;
+        const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - d / 2 * (d / 2))), out = Math.min(9 + 8 * (this.ov || 0), slack * (0.32 + 0.4 * (this.ov || 0))) * side;
         const e = [s[0] + dx * 0.48 - uy * out, s[1] + dy * 0.48 + ux * out];
         g.lineStyle({ width: 10, color: shade2(k.uni, 0.8), join: "round" }).moveTo(s[0], s[1]).lineTo(e[0], e[1]);
         g.lineStyle({ width: 8.5, color: k.uni, join: "round" }).moveTo(s[0], s[1]).lineTo(e[0], e[1]).lineTo(h3[0], h3[1]);
@@ -36543,7 +36626,7 @@ void main(){
       if (!on) {
         this.dgun.visible = false;
         if (this.head.parent !== this.upper) {
-          this.upper.addChildAt(this.head, 3);
+          this.layers(false);
           this.head.scale.set(1);
           this.head.rotation = 0;
         }
@@ -39966,7 +40049,7 @@ void main(){
         this.bk = 0;
         this.bkA = null;
       }
-      this.rig.update({ supp: a.supp, down: a.alive && a.lying && !a.veh && !a.trans, dragged: !!(a.ai && a.ai.dragged) || !!this.g.drag.on(a), dragAt: DP ? [DP.o._dx ?? DP.o.x, DP.o._dy ?? DP.o.y] : null, board: B.bp || null, back: this.bk || 0, limp: B.on && !B.bp ? 0 : limpOf(a), nvg: a.nvg, work: this.work, crate: a.mort && a.mort.crate, act: a.act, low: a.low && !a.ads, blind: a.blind, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold2, mountLean: hold2 && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: a.fall && a.fall.part || a.lastHit && a.lastHit.part || "thorax", spent: gun.id === "rpg7" && !gun.chamber, stow: B.stow, look: B.look, x, y: y2, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: BV ? BV[0] : B.on ? 0 : a.vx, vy: BV ? BV[1] : B.on ? 0 : a.vy, crouch: B.bp ? B.bp.C > 0.5 : a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
+      this.rig.update({ supp: a.supp, down: a.alive && a.lying && !a.veh && !a.trans, dragged: !!(a.ai && a.ai.dragged) || !!this.g.drag.on(a), dragAt: DP ? [DP.o._dx ?? DP.o.x, DP.o._dy ?? DP.o.y] : null, board: B.bp || null, back: this.bk || 0, limp: B.on && !B.bp ? 0 : limpOf(a), nvg: a.nvg, work: this.work, crate: a.mort && a.mort.crate, act: a.act, low: a.low && !a.ads, blind: a.blind, over: a.overK > 0 && gun.reload < 0 ? a.overK : 0, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold2, mountLean: hold2 && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: a.fall && a.fall.part || a.lastHit && a.lastHit.part || "thorax", spent: gun.id === "rpg7" && !gun.chamber, stow: B.stow, look: B.look, x, y: y2, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: BV ? BV[0] : B.on ? 0 : a.vx, vy: BV ? BV[1] : B.on ? 0 : a.vy, crouch: B.bp ? B.bp.C > 0.5 : a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
       const VQ = a.veh || a.trans && a.trans.v, up = VQ && (a.veh ? a.veh.def.seats[a.seat].open || hatchOpen(a) : a.trans.z > 0.7);
       this.rig.root.zIndex = VQ ? up ? a.mount && a.mount.list ? 28 : 24 : 12 : a.alive ? 10 + y2 * 1e-3 : 0;
       this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over && !(a.pull && a.pull.t > 0.36));
@@ -45956,7 +46039,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           }
         }
         $3("wMode").textContent = a.glMode ? "40 mm" : gun.w.modes[gun.mode];
-        $3("wStance").textContent = [a.sprint ? "" : a.crouch ? "Agachado" : a.walk ? "Paso lento" : ui.hud === "fijo" ? "De pie" : "", pc.rest ? "arma apoyada" : ""].filter(Boolean).join(", ").replace(/^./, (q) => q.toUpperCase());
+        $3("wStance").textContent = [a.sprint ? "" : a.crouch ? "Agachado" : a.walk ? "Paso lento" : ui.hud === "fijo" ? "De pie" : "", pc.rest ? "arma apoyada" : "", a.overT ? "a ciegas" : ""].filter(Boolean).join(", ").replace(/^./, (q) => q.toUpperCase());
         {
           const act = this.fresh("gun", gun.id + left + gun.mode + gun.mags.length + a.glMode, 7) || a.ads || gun.reload >= 0 || gun.jam || h2(gun) || cnt <= Math.ceil(gun.w.mag * 0.2);
           $3("weapon").classList.toggle("dim", !act);
@@ -46051,6 +46134,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         else if (a.act && a.act.type === "mortar") pr = [["", a.carry ? "Montando el mortero" : "Recogiendo el mortero"]];
         else if (pc.tube && a.alive && !a.veh) pr = [["F", `Usar el mortero, ${pc.tube.left} granadas`], ["mant\xE9n F", "Recogerlo"]];
         else if (a.carry && a.alive && !pr.length) pr = [["mant\xE9n F", "Montar el mortero"]];
+        if (!pr.length && a.alive && pc.overHint) pr = pc.overHint > 0 ? a.overT ? [] : [["mant\xE9n Espacio", "Disparar por encima, a ciegas"]] : a.overT ? [["", "Demasiado alto para pasar el arma por encima"]] : [];
         if (pc.gHold) pr = [["suelta G", "Lanzar"], ["clic izq.+der.", "Cancelar"]];
         {
           const near3 = g.explosives && g.explosives.list.find((o) => o.kind === "frag" && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9);
@@ -46284,6 +46368,15 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         x.lineWidth = 2;
         x.beginPath();
         x.arc(gx, gy, 12, 0, TAU);
+        x.stroke();
+      }
+      if (a.overK > 0.5 && a.alive) {
+        x.strokeStyle = "rgba(201,178,123,0.9)";
+        x.lineWidth = 2;
+        x.beginPath();
+        x.moveTo(mx - 12, my - rad - 7);
+        x.lineTo(mx, my - rad - 13);
+        x.lineTo(mx + 12, my - rad - 7);
         x.stroke();
       }
       if (pc.rest && a.alive) {
@@ -47221,6 +47314,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       <button class="tb sm" data-key="Digit3" id="tbGL">M203</button>
       <button class="tb lean" data-hold="KeyQ">\u25C0 Asomar</button>
       <button class="tb lean" data-hold="KeyE">Asomar \u25B6</button>
+      <button class="tb lean" data-hold="Space">Por encima</button>
       <div class="ttop">
         <button class="tb tt" data-act="orders">Equipo</button>
         <button class="tb tt" data-key="KeyM">Mapa</button>
@@ -48758,7 +48852,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
   var WKEYS = Object.keys(WEAPONS).sort();
   var DELAY = 0.075;
   var now = () => performance.now() / 1e3;
-  var F2 = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192 };
+  var F2 = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192, over: 16384 };
   var NEAR = 130;
   var FAR_N = 8;
   var REACH7 = 4;
@@ -48768,7 +48862,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
   };
   var FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dryfire|lastround|bandage|flashlight)$/;
   function stateOf(a) {
-    const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F2.alive : 0) | (a.crouch ? F2.crouch : 0) | (a.ads ? F2.ads : 0) | (a.sprint ? F2.sprint : 0) | (a.downed ? F2.downed : 0) | (a.glMode ? F2.gl : 0) | (a.flashlight ? F2.light : 0) | (a._torchOn ? F2.torch : 0) | (a.low ? F2.low : 0) | (a.blind ? F2.blind : 0) | (a.gun.empty ? F2.empty : 0) | (a.act && a.act.supply ? F2.supply : 0) | (a.nvg ? F2.nvg : 0) | (a.alive && !a.downed && a.lying ? F2.fall : 0);
+    const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F2.alive : 0) | (a.crouch ? F2.crouch : 0) | (a.ads ? F2.ads : 0) | (a.sprint ? F2.sprint : 0) | (a.downed ? F2.downed : 0) | (a.glMode ? F2.gl : 0) | (a.flashlight ? F2.light : 0) | (a._torchOn ? F2.torch : 0) | (a.low ? F2.low : 0) | (a.blind ? F2.blind : 0) | (a.overT ? F2.over : 0) | (a.gun.empty ? F2.empty : 0) | (a.act && a.act.supply ? F2.supply : 0) | (a.nvg ? F2.nvg : 0) | (a.alive && !a.downed && a.lying ? F2.fall : 0);
     const A = a.act, ai = A ? Math.max(0, ACTS.indexOf(A.type)) : 0;
     return {
       id: a.id,
@@ -49237,6 +49331,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         this.applyDiscrete(a, s1);
         if (a.asleep) continue;
         a.updateLean(dt);
+        a.updateOver(dt);
         if (a.speed > 0.3 && !a.mount) {
           a.stepD += a.speed * dt;
           const stride = a.crouch ? 0.55 : a.sprint ? 0.95 : 0.72;
@@ -49258,6 +49353,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       a._torchOn = !!(f & F2.torch);
       a.low = !!(f & F2.low);
       a.blind = !!(f & F2.blind);
+      a.overT = !!(f & F2.over);
       a.leanT = s.lt;
       a.nvg = !!(f & F2.nvg);
       a.fallT = f & F2.fall ? this.g.time + 0.3 : 0;

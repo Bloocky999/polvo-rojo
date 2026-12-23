@@ -205,11 +205,13 @@ export class Rig {
     this.legs = new PX.Graphics(); this.waist = new PX.Graphics(); this.upper = new PX.Container(); this.torso = new PX.Graphics(); this.arms = new PX.Graphics();
     this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.boltG); this.head = new PX.Graphics();
     this.fxG = new PX.Graphics();
-    this.upper.addChild(this.torso, this.gun, this.arms, this.head, this.fxG);
+    this.ovS = new PX.Graphics(); this.layers(false);
     this.root.addChild(this.legs, this.waist, this.upper);
     drawTorso(this.torso, kit, gunId); drawHead(this.head, kit); this.buildGun(gunId); if (kit.head === 'helmet' && kit.headset) { this.nv = new PX.Graphics(); this.nvK = 0; drawNvg(this.nv, 0); this.head.addChild(this.nv); }
     this.legAng = 0; this.ph = 0; this.flinch = 0; this.deadT = -1; this.ads = 0; this.sprint = 0; this.crouch = 0;
   }
+  // orden del tronco: con el arma en alto, la cabeza queda debajo de ella y de los brazos (ovS: la sombra que el arma les echa)
+  layers(up) { this.ovZ = up; this.upper.addChild(...(up ? [this.torso, this.head, this.ovS, this.gun, this.arms, this.fxG] : [this.torso, this.ovS, this.gun, this.arms, this.head, this.fxG])); }
   setGun(id) { if (id !== this.gunId) { this.gunId = id; this.buildGun(id); } }
   // el arma y, aparte, lo que se mueve al recargar: cargador, caja y tapa, cerrojo y tubo del M203
   buildGun(id) {
@@ -277,13 +279,14 @@ export class Rig {
     // el lanzacohetes va al hombro derecho, con el tubo junto a la cabeza y la mitad por detrás; solo baja para correr, recargar o guardarlo
     { const B = SHOULDER[this.gunId], want = B && !a.stow && !(a.reload >= 0) && !(act && HANDS2.test(act.type)) && !(this.gk > 0.3 && this.gm !== 'one' && this.gm !== 'low') ? 1 - this.sprint : 0; this.sh = lerp(this.sh || 0, want, Math.min(1, dt * 7)); if (!B) this.sh = 0; if (this.sh > 0.001) { const w = this.sh; gx = lerp(gx, B[0], w); gy = lerp(gy, B[1], w); gr = lerp(gr, 0, w); } }
     const lw = this.lowT * (1 - this.sh); gr += lw * 0.62; gx -= lw * 3; gy += lw * 4;
-    if (a.blind) { gx += 9; gy -= 2; gr += (Math.random() - 0.5) * 0.2; }
+    // a ciegas: el arma en alto, por encima de la cabeza y más cerca de la cámara; la cabeza, encogida entre los brazos
+    this.ov = lerp(this.ov || 0, Math.max(a.over || 0, a.blind ? 1 : 0), Math.min(1, dt * 12)); { const w = this.ov, t = w > 0.45; if (t !== !!this.ovZ && this.head.parent === this.upper) this.layers(t); if (w > 0.01) { gx = lerp(gx, G.pistol ? 2 : -13, w); gy = lerp(gy, 0.5, w); gr = lerp(gr, Math.sin(this.bt * 0.9) * 0.03, w) + rec * w * (Math.random() - 0.5) * 0.16; this.gun.scale.set(this.gun.scale.x * (1 + 0.2 * w), 1 + 0.2 * w); this.upper.scale.x *= 1 - 0.06 * w; } }
     // a bordo: vertical contra el pecho, con el cañón cruzado hacia abajo (en planta queda muy corta)
     if (this.stow > 0.01) { const w = this.stow; gx = lerp(gx, STOW[0], w); gy = lerp(gy, STOW[1], w); gr = lerp(gr, STOW[2], w); this.gun.scale.x *= lerp(1, STOW[3], w); }
     gx -= rec * 4.5; gr += (Math.random() - 0.5) * rec * 0.06;
     let sup = [G.sup[0], G.sup[1]], grip = [G.grip[0], G.grip[1]], pose = null;
     // con el M203 en uso, la mano de apoyo pasa al gatillo del lanzagranadas (bajo el guardamanos)
-    if (a.gl) sup = [50, 4.5];
+    if (a.gl) sup = [50, 4.5]; if (this.ov > 0.01 && !G.pistol) sup = lerp2(sup, [Math.min(sup[0], 41), sup[1]], this.ov); // en alto, la mano de apoyo se acerca
     const head = [2 + this.ads * 1.5, this.ads * 2.2]; let headRot = this.ads * 0.12; if (this.sh > 0) { head[1] += this.sh * (this.ads * 0.6 - 1.4); headRot += this.sh * (0.06 + this.ads * 0.1); } // la mejilla contra el tubo
     let freeL = null, freeR = null; // manos libres (local del tronco) que sustituyen a las del arma
     if (a.reload >= 0 && !a.mountHands) {
@@ -300,7 +303,7 @@ export class Rig {
     const D = act && DRAW[act.type]; let ge = null; if ((D ? act : null) !== this.gA) { this.gA = D ? act : null; this.gS = 0; if (this.hands && !a.mountHands) { this.h0 = this.hands; this.handT = 0; } } if (D) { this.gS += dt; ge = D({ t: act.t, s: this.gS, fx, k, G }); this.gm = ge.g; } this.gk = lerp(this.gk || 0, ge ? 1 : 0, Math.min(1, dt * 10));
     if (this.gk > 0.01 && !this.stow) { const q = this.gk; if (this.gm === 'hang') { gx = lerp(gx, 3, q); gy = lerp(gy, 9, q); gr = lerp(gr, 0.32, q); this.gun.scale.x *= lerp(1, 0.42, q); } else if (this.gm === 'low') { gr += 0.62 * q; gx -= 3 * q; gy += 4 * q; } else if (this.gm === 'one') { gr += 0.24 * q; gy += 3 * q; } else if (this.gm === 'chest') { gx = lerp(gx, 10, q); gy = lerp(gy, 15, q); gr = lerp(gr, -1.36, q); this.gun.scale.x *= lerp(1, 0.42, q); } else if (this.gm === 'left') { gr += 0.5 * q; gy += 4 * q; } }
     if (ge) { freeL = ge.l || null; freeR = ge.r || null; if (ge.h) { head[0] += ge.h[0]; head[1] += ge.h[1]; headRot += ge.h[2]; } if (ge.w) this.upperTwist += ge.w; if (ge.up) this.upper.scale.set(this.upper.scale.x * ge.up, this.upper.scale.y * ge.up); if (ge.f) { this.upper.position.x += Math.cos(a.aim) * ge.f * this.gk; this.upper.position.y += Math.sin(a.aim) * ge.f * this.gk; } }
-    head[0] -= this.hun * 3;
+    head[0] -= this.hun * 3 + this.ov * 5; headRot += this.ov * 0.1;
     if (act && !D) {
       const t = act.t;
       if (act.type === 'bandage') {
@@ -364,6 +367,7 @@ export class Rig {
       if (pose) for (const [p, s] of [[sup, SH[1]], [grip, SH[0]]]) { const q = T(p), o = far(q, s); if (o > 0) { gx -= (q[0] - s[0]) / (o + REACH) * o; gy -= (q[1] - s[1]) / (o + REACH) * o; } }
       else if (far(T(sup), SH[1]) > 0) { let lo = Math.min(sup[0], 26), hi = sup[0]; for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; if (far(T([m, sup[1]]), SH[1]) > 0) hi = m; else lo = m; } sup = [lo, sup[1]]; }
       this.gun.position.set(gx, gy); }
+    { const s = this.ovS; s.clear(); if (this.ov > 0.05) { const p = T([-2, 0]), q = T([G.len * 0.96, 0]), o = [-3.5 * this.ov, 6 * this.ov]; s.lineStyle({ width: 6.5, color: 0, alpha: 0.34 * this.ov, cap: 'round' }).moveTo(p[0] + o[0], p[1] + o[1]).lineTo(q[0] + o[0], q[1] + o[1]).lineStyle(0); } }
     let hr = T(grip), hl = T(sup); if (pose && pose.shell) { const p = T(pose.shell), gl = a.gl; fx.beginFill(gl ? 0xb9b48a : 0xb5321f).drawRoundedRect(p[0] - 3, p[1] - (gl ? 2 : 1.1), gl ? 7 : 5.5, gl ? 4 : 2.2, 0.7).endFill().beginFill(0xc9a04a).drawRect(p[0] - 3, p[1] - (gl ? 2 : 1.1), 1.8, gl ? 4 : 2.2).endFill(); }
     if (act && (act.type === 'bandage' || act.type === 'aid')) { hr = freeR; hl = freeL; }
     else { if (freeL) hl = freeL; if (freeR) hr = freeR; }
@@ -402,7 +406,7 @@ export class Rig {
       // codo visto desde arriba: el brazo sobrante se pliega sobre todo hacia abajo (escorzo), así que
       // en planta el codo queda cerca de la línea hombro-mano y solo asoma un poco hacia fuera
       let dx = h[0] - s[0], dy = h[1] - s[1], d = Math.max(1, Math.hypot(dx, dy)); const ux = dx / d, uy = dy / d; if (d > ARM) { const q = Math.min(SHO, d - ARM); s = [s[0] + ux * q, s[1] + uy * q]; if (d - q > ARM) h = [s[0] + ux * ARM, s[1] + uy * ARM]; d = ARM; dx = ux * d; dy = uy * d; }
-      const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - (d / 2) * (d / 2))), out = Math.min(9, slack * 0.32) * side;
+      const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - (d / 2) * (d / 2))), out = Math.min(9 + 8 * (this.ov || 0), slack * (0.32 + 0.4 * (this.ov || 0))) * side;
       const e = [s[0] + dx * 0.48 - uy * out, s[1] + dy * 0.48 + ux * out];
       g.lineStyle({ width: 10, color: shade(k.uni, 0.8), join: 'round' }).moveTo(s[0], s[1]).lineTo(e[0], e[1]); // juntas redondas: con el codo muy cerrado, en pico el brazo parecía salirse del cuerpo
       g.lineStyle({ width: 8.5, color: k.uni, join: 'round' }).moveTo(s[0], s[1]).lineTo(e[0], e[1]).lineTo(h[0], h[1]);
@@ -417,7 +421,7 @@ export class Rig {
     this.dnT = clamp(this.dnT + (a.down ? dt / 0.55 : -dt / 0.95), 0, 1); this.dt0 += dt; const on = this.dnT > 0, moving = sp > 0.08, drag = !!a.dragged || sp > 0.75;
     if (moving && this.dnT > 0.9) { const w = Math.atan2(a.vy, a.vx), d = angDiff(w, this.dF); this.dF += clamp(d, -dt * 1.5, dt * 1.5); if (!drag) this.dP += sp * dt * 9; } this.dC = clamp(this.dC + (moving && !drag && a.down ? dt : -dt) * 1.5, 0, 1); if (!moving && this.dC > 0 && this.dt1 > 0) { this.dt1 -= dt; this.dC = Math.min(1, this.dC + dt * 1.5); } else if (moving) this.dt1 = 1.6; // tarda un momento en darse la vuelta
     for (const q of [this.legs, this.waist, this.upper]) q.visible = !on; this.dg.visible = this.dgun.visible = this.dfx.visible = on;
-    if (!on) { this.dgun.visible = false; if (this.head.parent !== this.upper) { this.upper.addChildAt(this.head, 3); this.head.scale.set(1); this.head.rotation = 0; } this.legAng = a.aim; this.hands = null; this.crouch = 1; return; }
+    if (!on) { this.dgun.visible = false; if (this.head.parent !== this.upper) { this.layers(false); this.head.scale.set(1); this.head.rotation = 0; } this.legAng = a.aim; this.hands = null; this.crouch = 1; return; }
     const e = ease(this.dnT), cr = ease(this.dC), act = a.act && (a.act.type === 'bandage' || a.act.type === 'treat'), L = lying(this.dt0, cr, this.dP, { hurt: a.hurt, treat: act, drag, bad: a.limp ? -a.limp : 0, sd: this.dsd }), cF = Math.cos(this.dF), sF = Math.sin(this.dF), cA = Math.cos(this.dA), sA = Math.sin(this.dA);
     this.body.fa = this.dF; this.body.P = PT.map((n) => { const p = L[n], q = STAND[n], x = p[0] * cF - p[1] * sF, y = p[0] * sF + p[1] * cF, X = q[0] * cA - q[1] * sA, Y = q[0] * sA + q[1] * cA; return { x: lerp(X, x, e), y: lerp(Y, y, e), z: lerp(q[2], p[2], e), r: 0.06 }; }); const n = this.body.normal()[2]; this.body.sgn = (cr < 0.5 ? 1 : -1) * (Math.sign(n) || 1); this.body.draw(this.dg, k, this.head); this.root.setChildIndex(this.head, this.root.children.length - 1);
     // el arma, en el suelo junto a él; al reptar, cruzada a la espalda

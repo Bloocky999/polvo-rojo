@@ -110,7 +110,7 @@ export class Actor {
     this.health = new Health(o.armor || {});
     this.guns = (o.guns || ['akm']).map((id) => makeGun(id, o.mags)); this.gi = 0;
     this.kit = makeKit(o.kit || 'militia', this.id, o.role); this.role = o.role || null;
-    this.grenades = o.grenades || 0; this.act = null; this.bandages = o.bandages ?? 2; this.indoor = false; this.low = false; this.blind = false; this.dragged = null;
+    this.grenades = o.grenades || 0; this.act = null; this.bandages = o.bandages ?? 2; this.indoor = false; this.low = false; this.blind = false; this.overT = false; this.overK = 0; this.dragged = null;
     this.stepD = 0; this.foot = 1; this.bloody = 0; this.lastShot = -99; this.supp = 0; this.litT = 0; this.flashlight = false;
     this.speed = 0; this.recoilV = 0; this.hitDirT = 0; this.sunlit = 1; this._sunT = 0;
   }
@@ -130,7 +130,10 @@ export class Actor {
   // en el suelo: malherido, o derribado hace un momento
   get lying() { return this.downed || this.g.time < (this.fallT || 0); }
   get eyeZ() { return this.zs ? this.zs[1] - 0.13 : this.lying ? 0.35 : this.crouch ? 1.02 : 1.58; }
-  get muzzleZ() { return this.zs ? this.zs[1] - 0.27 : this.lying ? 0.3 : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42; }
+  get muzzleZ() { return this.zs ? this.zs[1] - 0.27 : this.lying ? 0.3 : this.overK > 0.5 ? this.overZ : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42; }
+  // arma en alto (disparo a ciegas): los brazos estirados por encima de la cabeza. Bajo un techo, hasta donde deje
+  get overZ() { const z = this.crouch ? 1.62 : 2.35, W = this.g.world, i = W.idx(this.x, this.y); return i >= 0 && W.hi[i] > W.lo[i] && W.lo[i] < 0.5 && W.top[i] > W.hi[i] ? Math.min(z, W.hi[i] - 0.12) : z; }
+  updateOver(dt) { const t = this.overT && this.alive && !this.mount && !this.veh && !this.trans && !this.lying ? 1 : 0; if (this.overK !== t) { if (t && this.overK === 0) this.g.audio?.foley('gear', this.x, this.y, 0.5); this.overK = clamp(this.overK + clamp(t - this.overK, -dt * 4.5, dt * 3.4), 0, 1); } }
   get height() { return this.zs ? this.zs[1] : !this.alive || this.lying ? 0.35 : this.crouch ? 1.18 : 1.8; }
   // altura a la que apunta un tirador situado en (sx,sy,sz): el pecho si se ve; si no, la parte que asoma
   // (la cabeza tras un parapeto bajo). Se cachea un momento por tirador
@@ -299,7 +302,7 @@ export class Actor {
     return true;
   }
   updateGun(dt) {
-    this.updateAct(dt); this.updateLean(dt);
+    this.updateAct(dt); this.updateLean(dt); this.updateOver(dt);
     for (const q of this.guns) { coolGun(q, dt); if (q.gl) coolGun(q.gl, dt); } if (this.mount) coolGun(this.mount.gun, dt);
     if (this.gun.heat > 0.5 && this.alive) this.g.fx.barrelSmoke(this, this.gun.heat, dt);
     const gun = this.gun, w = gun.w; gun.cd -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 0.05 - gun.bloom * dt * 3); gun.recoil = Math.max(0, gun.recoil - dt * 9);
@@ -326,7 +329,7 @@ export class Actor {
       }
     }
   }
-  canFire() { const gun = this.gun; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.lying && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
+  canFire() { const gun = this.gun; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.lying && (this.overK === 0 || this.overK > 0.85) && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
   // encasquillamiento: tirar del cerrojo, sacar el cartucho atascado y volver a alimentar
   startClear() {
     const gun = this.gun; if (!gun.jam || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel')) || this.busy) return false;

@@ -90,26 +90,29 @@ export class PlayerCtl {
     // (en red, el gesto de quien te cura llega con la persona a la que atiende: ver net/net.js)
     this.treated = g.actors.some((o) => o !== a && o.alive && !o.gone && o.act && o.act.type === 'aid' && o.act.target === a);
     if (this.treated) { mx = my = 0; a.sprint = false; }
-    a.ads = inp.mouseR && !bandaging && gun.reload < 0.95;
+    // Espacio: levantar el arma por encima de la cabeza y disparar a ciegas, por encima de lo que tapa. Cansa, y más con una ametralladora
+    const up = inp.held('Space') && !inp.locked && !a.veh && !a.mount && !bandaging && !a.busy && !a.carry && !a.downed && !this.treated && gun.reload < 0 && !(a.act && !a.act.soft); if (!inp.held('Space')) this.tired = false; if (up && w.rocket && inp.pressed('Space')) g.hud?.toast('El lanzacohetes no se puede disparar por encima de la cabeza');
+    a.overT = up && !w.rocket && !this.tired; if (a.overT) { this.stamina = Math.max(0, this.stamina - dt * (w.barrel ? 0.14 : gun.id === 'g19' ? 0.05 : 0.085) * a.health.armFactor()); if (this.stamina <= 0.02) { this.tired = true; g.hud?.toast('Se te cansan los brazos'); } }
+    a.ads = inp.mouseR && !bandaging && gun.reload < 0.95 && !a.overT;
     // Alt: caminar despacio (pisadas casi inaudibles)
     const walk = inp.held('AltLeft') || inp.held('AltRight') || !!a.carry; a.walk = walk && !a.carry && ml > 0;
-    const wantSprint = (inp.held('ShiftLeft') || inp.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
+    const wantSprint = !a.overT && (inp.held('ShiftLeft') || inp.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
     if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
     a.sprint = wantSprint && !a.crouch;
     // velocidad
     // inclinarse: Q siempre a la izquierda de la pantalla, E siempre a la derecha, se apunte a donde se apunte
-    a.leanT = inp.locked || a.veh ? 0 : (inp.held('KeyE') ? 1 : 0) - (inp.held('KeyQ') ? 1 : 0);
+    a.leanT = inp.locked || a.veh || a.overT ? 0 : (inp.held('KeyE') ? 1 : 0) - (inp.held('KeyQ') ? 1 : 0);
     if (a.leanT) a.sprint = false;
     // apoyo: quieto (o casi) con algo a la altura justa bajo la boca del arma (alféizar, sacos, muro bajo, capó…)
-    this.restT -= dt; if (this.restT <= 0) { this.restT = 0.1; const r = inp.locked || bandaging ? null : this.findRest(); if (r && !this.rest) g.audio?.foley('gear', a.x, a.y, 0.3); this.rest = r; }
+    this.restT -= dt; if (this.restT <= 0) { this.restT = 0.1; const r = inp.locked || bandaging || a.overT ? null : this.findRest(); this.overHint = this.overAbove(inp); if (r && !this.rest) g.audio?.foley('gear', a.x, a.y, 0.3); this.rest = r; }
     const bip = !!(w.barrel || gun.id === 'rpk'), restK = this.rest ? (bip ? 0.18 : 0.3) : 1;
-    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (a.carry) sp *= 0.72; else if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (bandaging) sp *= 0.45;
+    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (a.carry) sp *= 0.72; else if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (a.overT) sp *= 0.5; if (bandaging) sp *= 0.45;
     sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
     a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
     // parado un buen rato sin que pase nada: se estira, comprueba el arma, bebe
     if (ml || a.ads || inp.mouseL || inp.locked || a.supp > 0.02 || a.crouch) { this.calmT = 0; if (ml) endGesture(a, 'drink', 'check', 'wipe', 'stretch'); } else if ((this.calmT = (this.calmT || 0) + dt) > 16) restless(this, a, g.time, ['check', 'drink', 'wipe', 'stretch'], 20);
     // resistencia y respiración
-    if (a.sprint && a.speed > 2) this.stamina = Math.max(0, this.stamina - dt * 0.12 * (2 - this.weightFactor())); else this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.14 : 0.075));
+    if (a.sprint && a.speed > 2) this.stamina = Math.max(0, this.stamina - dt * 0.12 * (2 - this.weightFactor())); else if (!a.overT) this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.14 : 0.075));
     this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + a.health.painEff * 0.5, dt * 2);
     // apuntado: balanceo, retroceso, golpes y supresión
     if (inp.locked) { a.ads = false; a.sprint = false; }
@@ -121,7 +124,7 @@ export class PlayerCtl {
     a.supp = Math.max(0, a.supp - dt * 0.33);
     // dispersión efectiva (en radianes)
     const moveSpread = clamp(a.speed / 3.5, 0, 1.4) * (a.ads ? 0.012 : 0.03);
-    this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003;
+    this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003 + (a.overK > 0.5 ? (w.barrel ? 0.075 : 0.05) * (a.crouch ? 1.15 : 1) * a.health.armFactor() : 0); // a ciegas y con los brazos estirados, la mitad se va
     // disparo
     const auto = w.modes[gun.mode] === 'AUTO';
     if (!inp.mouseL) this.trigLatch = false;
@@ -129,11 +132,11 @@ export class PlayerCtl {
     if (inp.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) { gun.reload = -1; gun.tubeLoad = false; }
     if (a.veh) { const r = a.veh.def.seats[a.seat].fire; if (!r) { a.ads = false; if (inp.mouseL && !inp.locked && !a.mount && g.time - (this.cabT ?? -9) > 5) { this.cabT = g.time; g.hud?.toast('Dentro del vehículo el arma va recogida'); } } } if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
       this.trigLatch = true;
-      let sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : this.aimSolution(inp.wx, inp.wy);
+      let sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : a.overK > 0.5 ? this.overSolution(inp.wx, inp.wy) : this.aimSolution(inp.wx, inp.wy);
       // a quemarropa (menos de 5 m) el disparo va al torso del enemigo que tienes delante, aunque el cursor no esté encima
-      if (!w.launcher && !a.mount) { const cq = this.closeTarget(); if (cq) { a.aim = cq.ang; sol = { z: cq.o.aimZFrom(a), d: Math.max(1, cq.d) }; } }
+      if (!w.launcher && !a.mount && a.overK < 0.5) { const cq = this.closeTarget(); if (cq) { a.aim = cq.ang; sol = { z: cq.o.aimZFrom(a), d: Math.max(1, cq.d) }; } }
       if (a.fire(this.spread, sol.z, sol.d)) {
-        this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1);
+        this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1) * (a.overK > 0.5 ? 1.7 : 1);
         g.fx.shake(w.kick * 4.5); g.fx.kick(w.kick * 6);
       } else this.trigLatch = true;
     }
@@ -252,6 +255,17 @@ export class PlayerCtl {
       best = { z: o.aimZFrom(a), d: along };
     }
     return best || { z: 1.1, d: Math.max(60, Math.hypot(wx - a.x, wy - a.y)) };
+  }
+  // con el arma en alto no se ve a dónde se tira: el cañón baja hacia el punto del cursor, sin tocar el borde de lo que se tiene delante
+  overSolution(wx, wy) {
+    const a = this.a, g = this.g, W = g.world, z0 = a.muzzleZ, d = clamp(Math.hypot(wx - a.x, wy - a.y), 2.5, 120), c = Math.cos(a.aim), s = Math.sin(a.aim); let k = (1 - z0) / (d - 0.35);
+    for (let t = 0.4; t < Math.min(d, 4); t += 0.06) { const i = W.idx(a.x + c * t, a.y + s * t); if (i < 0) break; const z = z0 + k * (t - 0.35), h = W.hi[i] > W.lo[i] ? W.lo[i] : W.top[i]; if (h > 0.3 && h < z0 - 0.04 && z < h + 0.1) k = Math.max(k, (h + 0.1 - z0) / Math.max(0.1, t - 0.35)); }
+    if (g.vehicles.list.length) for (let n = 0; n < 12 && g.vehicles.segHit(a.x + c * 0.35, a.y + s * 0.35, z0, a.x + c * 6, a.y + s * 6, z0 + k * 5.65 - 0.08, a, 9); n++) k += 0.03;
+    return { z: z0 + Math.min(k, 0.05) * (d - 0.35), d };
+  }
+  // ¿lo que tapa el arma se salva levantándola? 1: sí; -1: es demasiado alto. Solo cuando se intenta tirar
+  overAbove(inp) {
+    const a = this.a, W = this.g.world, gun = a.gun; if (inp.locked || a.veh || a.mount || a.lying || a.busy || gun.w.rocket || !(inp.mouseR || inp.mouseL || a.overT)) return 0; const c = Math.cos(a.aim), s = Math.sin(a.aim), lo = a.crouch ? 0.98 : 1.42, hi = a.overZ; for (let t = 0.3; t < 1.3; t += 0.07) { const i = W.idx(a.x + c * t, a.y + s * t); if (i < 0) return 0; const m = W.solidAt(i, lo); if (m && m !== SM.GLASS) { for (let q = t; q < t + 0.5; q += 0.07) { const j = W.idx(a.x + c * q, a.y + s * q); if (j >= 0 && W.solidAt(j, hi - 0.03)) return -1; } return 1; } } return 0;
   }
   // busca un apoyo delante, en la dirección de tiro: la boca del arma queda libre y, justo debajo (hasta medio metro),
   // hay algo sólido. De pie sirve un alféizar o los sacos terreros; agachado, un muro bajo, una barrera o una caja
