@@ -1,5 +1,7 @@
 // Táctica de la milicia: supresión con PKM y RPK, fuego y movimiento, romper el contacto, hostigar y esperar. Sin navegador.
 import { informe } from './comprobar.mjs';
+import { backed } from '../js/sim/spots.js';
+import { dist } from '../js/core/util.js';
 import { partida, pasos } from './headless.mjs';
 import { inmortal } from './andar.mjs';
 const D = Math.hypot, pon = (g, a, x, y) => { const n = g.world.nearestNav(x, y, 20), p = n >= 0 ? g.world.navXY(n) : [x, y]; a.x = a.px = p[0]; a.y = a.py = p[1]; a.vx = a.vy = 0; };
@@ -16,5 +18,7 @@ export default function () {
   // rodear, romper el contacto y volver
   { let fl = 0, br = 0, back = 0, amb = 0, ang = []; for (const seed of [4242, 7, 11, 23]) { const g = partida({ seed }), sq = celulas(g).sort((a, b) => b.members.length - a.members.length)[0], m = sq.members.find((q) => q.heavyW), S = sitio(g, m), P = g.player.a; if (!S) continue; g.squad.forEach((w, k) => { inmortal(w.a); w.command('hold'); w.roe = 'hold'; pon(g, w.a, S[0] + 1 + k * 0.7, S[1] + (k % 2)); w.order.x = w.a.x; w.order.y = w.a.y; }); inmortal(P); for (const h of g.hostiles) if (h.squad !== sq) h.a.alive = false; g.actors = g.actors.filter((a) => a.alive); g.ai = g.ai.filter((q) => q.squad === sq || q.friendly); pon(g, P, S[0], S[1]); let f0 = 0, ph = ''; for (let q = 0; q < 60 * 110; q++) { if (q === 60 * 30) { const v = sq.members.find((w) => w.a.alive && w !== m && !w.a.mount); if (v) { v.a.die(0, P); } } pasos(g, 1); if (sq.flankT && sq.flankT !== f0) { f0 = sq.flankT; const F = sq.members.filter((w) => w.cRole === 'flank' && w.path); if (F.length) { fl++; const e = F[0].path[F[0].path.length - 1], b = sq.base[0].a; ang.push(Math.abs(Math.atan2(Math.sin(Math.atan2(e[1] - P.y, e[0] - P.x) - Math.atan2(b.y - P.y, b.x - P.x)), Math.cos(Math.atan2(e[1] - P.y, e[0] - P.x) - Math.atan2(b.y - P.y, b.x - P.x))) * 57.3)); } } if (sq.phase !== ph) { if (sq.phase === 'hide') br++; else if (ph === 'hide') back++; ph = sq.phase; } if (sq.phase === 'hide' && sq.ambush) amb = 1; } }
     R.si(fl >= 2 && ang.reduce((a, b) => a + b, 0) / ang.length > 45, 'con el enemigo clavado, le rodean', `${fl} veces, a ${ang.map((a) => Math.round(a) + '°').join(', ')}`); R.si(br >= 2, 'con bajas o tras un rato, rompen el contacto', `${br} veces`); R.si(amb, 'y se apostan esperando a que vayan a por ellos'); R.si(back >= 1, 'después vuelven a aparecer', `${back} veces`); }
+  { const g = partida({ seed: 4242 }); g.player.a.takeHit = () => null; for (const m of g.squad) m.command?.('hold'); let ch = 0, lejos = 0, sm = 0, bk = 0; for (let k = 0; k < 240; k++) { pasos(g, 60); for (const h of g.hostiles) { const A = h.a.act; if (!A || !h.a.alive || h.state !== 'idle') continue; if (A.type === 'chat') { ch++; if (dist(h.a.x, h.a.y, h.chatWith.a.x, h.chatWith.a.y) > 1.4) lejos++; } if (A.type === 'smoke') { sm++; if (backed(g, h.a)) bk++; } } }
+    R.si(ch > 0 && lejos <= ch * 0.1, 'los que charlan se ponen cara a cara, a un metro', `${ch} s, lejos ${lejos}`); R.si(sm > 20 && bk > sm * 0.8, 'los que fuman se apoyan en una pared, un poste o un vehículo', `${bk} de ${sm}`); }
   return R.fin();
 }

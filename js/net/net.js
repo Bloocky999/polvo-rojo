@@ -244,6 +244,8 @@ export class NetGame {
       case 'join': if (!H) g.allies.apply([m.id, m.n, m.r, m.i, m.un]); return;
       case 'licen': if (!H) g.allies.gone(m.id); return;
       case 'aliado': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && g.front) { const t = g.allies.onReq(m, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
+      case 'dreq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive) g.drag.onReq(by, m.o | 0); return; }
+      case 'drag': if (!H && Array.isArray(m.L)) g.drag.apply(m.L); return;
       case 'mreq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive && [m.x, m.y].every((v) => v === undefined || Number.isFinite(v))) g.fires.onReq(m, by); return; }
       case 'fuego': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.fires.request(by, m.x, m.y, m.sh); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'bag': if (H) { const by = actor(m.by); if (by && by.owner === from && m.inv && m.inv.s) by.bag = { inv: m.inv, H: m.H }; } return;

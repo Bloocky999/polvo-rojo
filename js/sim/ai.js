@@ -18,6 +18,7 @@ import { clamp, angDiff, srnd as rnd, S as RG, dist } from '../core/util.js';
 import { lowAmmo, canSupply, supply, suits } from './items.js';
 import { restless } from './gestures.js';
 import { ROCK } from './explosives.js';
+import { backSpot, talkSpots } from './spots.js';
 import { crewSees, exposed } from './turret.js';
 import { near, nearSeg } from './spatial.js';
 import { ClearOp } from './clear.js';
@@ -145,7 +146,7 @@ export class AI {
   get P() { return this.tgt || this.g.player.a; }
   enemies() { const a = this.a, X = this.g.index; return X ? X.foes[a.team] : this.g.actors.filter((o) => o.alive && isEnemy(a, o)); }
   set(st) { if (this.state === st) return; if (CALM[this.state] && !CALM[st]) { this.prevCalm = this.prevCalm || 'idle'; this.stopActivity(); } this.state = st; this.stateT = 0; this.path = null; }
-  stopActivity() { const A = this.a.act; if (A && (A.type === 'smoke' || A.type === 'chat' || A.type === 'radio' || A.soft)) this.a.act = null; }
+  stopActivity() { this.nook = null; const A = this.a.act; if (A && (A.type === 'smoke' || A.type === 'chat' || A.type === 'radio' || A.soft)) this.a.act = null; }
   // voz (qaliri): cada miliciano tiene su timbre; los gritos se oyen lejos y delatan su posición
   say(kind, p = 1) { if (this.voiceT > 0 || RG.next() > p || !this.a.alive) return 0; const d = this.g.audio?.speak('qaliri', kind, this.a.x, this.a.y, this.a.id % 8) || 1.2; this.voiceT = d + rnd(1.2, 3.2);
     const L = { s: 26, n: 10, w: 2.5, p: 14, r: 8 }[{ rpg_out: 's', spot: 's', alarm: 's', underfire: 's', attack: 's', reload: 's', grenade_out: 's', grenade_in: 's', man_down: 's', retreat: 's', flee: 's', flank: 's', cover: 's', mount: 's', rescue: 's', command: 's', ambush_go: 's', taunt: 's', ambush_wait: 'w', pain: 'p', downed: 'p', radio: 'r' }[kind] || 'n'];
@@ -351,14 +352,23 @@ export class AI {
     this.act(dt); a.updateGun(dt);
   }
   // actividades de guardia: fumar, charlar con un compañero, hablar por radio (el jefe)
+  // va a su sitio de descanso (this.nook: { x, y, look, type, cycle }) y, ya colocado, empieza; si no consigue llegar, lo deja
+  toSpot() {
+    const a = this.a, S = this.nook; if (S.type === 'chat') { const q = this.chatWith; if (!q || !q.a.alive || q.state !== 'idle' || !q.nook || q.nook.type !== 'chat') { this.nook = null; a.act = null; this.actT = rnd(3, 9); return; } } if (S.on || this.path) return; const d = dist(a.x, a.y, S.x, S.y), M = this.chatWith;
+    if (d >= 0.7) { S.n = (S.n || 0) + 1; if (S.n > 6) { this.nook = null; this.actT = 3; } else this.goto(S.x, S.y); return; } S.w = (S.w || 0) + 0.12; if (d > 0.12 && S.w < 1.6) return;
+    if (S.type === 'chat' && !(!M.path && dist(M.a.x, M.a.y, M.nook.x, M.nook.y) < 0.35)) { if (S.w > 24) { this.nook = null; this.actT = 3; } return; }
+    S.on = 1; a.act = null; a.startAct(S.type, 99, { cycle: S.cycle });
+  }
+  // el último medio metro, sin rejilla: se coloca justo contra la pared o frente al otro
+  settle(dt) { const S = this.nook, a = this.a; if (!S || this.path || this.state !== 'idle' || a.busy || a.mount) return false; const dx = S.x - a.x, dy = S.y - a.y, d = Math.hypot(dx, dy); if (d < 0.05 || d >= 0.7) return false; const v = Math.min(0.7, d * 4); a.sprint = false; a.move(dt, dx / d * v, dy / d * v, 8, 12); return true; }
   idleActivity() {
-    const a = this.a; this.actT -= 0.12; if (this.actT > 0 || a.mount) return;
-    if (a.act) { if (a.act.type === 'smoke' || a.act.type === 'chat' || a.act.type === 'radio') { a.act = null; this.actT = rnd(6, 20); } return; }
+    const a = this.a; this.actT -= 0.12; if (this.actT > 0 || a.mount) return; this.nook = null;
+    if (a.act) { if (a.act.type === 'smoke' || a.act.type === 'chat' || a.act.type === 'radio') { a.act = null; this.actT = rnd(14, 40); } return; } // vuelve a su puesto y vigila un rato
     const g = this.g, r = RG.next();
     if (this.role === 'leader' && r < 0.25) { a.startAct('radio', rnd(3, 6)); this.actT = rnd(4, 7); if (RG.next() < 0.7) this.g.later(rnd(0.3, 1), () => this.a.alive && this.say('radio_idle', 1)); return; }
-    const mate = this.squad.members.find((m) => m !== this && m.a.alive && m.state === 'idle' && !m.a.mount && dist(m.a.x, m.a.y, a.x, a.y) < 3.6);
-    if (mate && r < 0.6) { a.startAct('chat', 99, { loop: false, cycle: 2.4 }); this.chatWith = mate; this.actT = rnd(12, 30); if (!mate.a.act) { mate.a.startAct('chat', 99, { cycle: 2.9 }); mate.chatWith = this; mate.actT = this.actT; } if (RG.next() < 0.5) this.say('callout', 0.3); return; }
-    if (r < 0.75) { a.startAct('smoke', 99, { cycle: rnd(4.5, 7) }); this.actT = rnd(18, 45); return; }
+    const mate = this.squad.members.find((m) => m !== this && m.a.alive && m.state === 'idle' && !m.a.mount && dist(m.a.x, m.a.y, a.x, a.y) < (r < 0.4 ? 10 : 3.6));
+    if (mate && r < 0.6 && !(mate.nook && mate.nook.type === 'chat') && !mate.path) { const P = talkSpots(g, a, mate.a); if (P) { this.actT = mate.actT = rnd(16, 34) + dist(a.x, a.y, mate.a.x, mate.a.y) * 1.3; mate.a.act = null; this.chatWith = mate; mate.chatWith = this; this.nook = Object.assign(P[0], { type: 'chat', cycle: 2.4 }); mate.nook = Object.assign(P[1], { type: 'chat', cycle: 2.9 }); if (RG.next() < 0.5) this.say('callout', 0.3); return; } }
+    if (r < 0.75) { this.actT = rnd(20, 48); const S = backSpot(g, a, a.x, a.y), cycle = rnd(4.5, 7); if (S) this.nook = Object.assign(S, { type: 'smoke', cycle }); else a.startAct('smoke', 99, { cycle }); return; }
     this.actT = rnd(5, 15); if (r > 0.8) { a.gesture(this.role === 'leader' && !a.indoor && r > 0.9 ? 'binos' : ['drink', 'check', 'stretch', 'wipe'][Math.floor(r * 997) % 4]); }
   }
   think() {
@@ -371,7 +381,7 @@ export class AI {
     switch (this.state) {
       case 'idle':
         this.lookT -= 0.12; if (this.lookT <= 0) { this.lookT = rnd(2.5, 6); this.lookAng = this.home.dir + rnd(-1.2, 1.2); }
-        if (!a.mount && dist(a.x, a.y, this.home.x, this.home.y) > 1 && !this.path) this.goto(this.home.x, this.home.y);
+        if (this.nook) this.toSpot(); else if (!a.mount && dist(a.x, a.y, this.home.x, this.home.y) > 1 && !this.path) this.goto(this.home.x, this.home.y);
         this.idleActivity(); break;
       case 'patrol':
         if (!this.route) { this.set('idle'); break; }
@@ -532,7 +542,7 @@ export class AI {
     const sp = drag ? 1.0 : st === 'reposition' || st === 'withdraw' ? 3.6 : st === 'reinforce' ? 3.0 : st === 'flee' ? 4.2 : st === 'assist' ? 3.4 : st === 'wounded' ? 0.35 : st === 'alert' && this.push ? 3 : st === 'patrol' || st === 'idle' ? (this.hurry ? (this.sp.pl ? 2.9 : 2.5) : 1.2) * (this.rankD > 5 ? 1.5 : this.rankD > 2.2 ? 1.2 : 1) : st === 'combat' ? 1.6 : 1.8;
     // disparo de RPG: quieto, cambia al lanzacohetes, apunta un momento, dispara, recarga o vuelve al fusil
     if (this.rpgShot) { this.rocketShot(dt); return; }
-    let face = this.followPath(dt, sp);
+    let face = this.settle(dt) ? null : this.followPath(dt, sp);
     // arrastre: camina de espaldas tirando del chaleco del herido
     if (drag) { const C = this.assist.cas.a; if (face !== null) { const bx = a.x - Math.cos(face) * 0.85, by = a.y - Math.sin(face) * 0.85; C.px = C.x; C.py = C.y; C.x += (bx - C.x) * Math.min(1, dt * 8); C.y += (by - C.y) * Math.min(1, dt * 8); C.vx = a.vx; C.vy = a.vy; a.aim = face + Math.PI; }
       if (!a.act || a.act.type !== 'drag') a.startAct('drag', 99, { loop: true }); a.crouch = true; a.low = false; a.blind = false; a.ads = false; return; }
@@ -547,7 +557,7 @@ export class AI {
     else if (st === 'alert' && !this.path) { const gl = this.alertGoal || this.defend; if (gl) face = Math.atan2(gl.y - a.y, gl.x - a.x) + Math.sin(this.stateT * 0.7) * 0.5; }
     else if (st === 'alert' && this.alertGoal && tgtVisible) face = Math.atan2(P.y - a.y, P.x - a.x);
     else if (!this.path && (st === 'idle' || st === 'patrol' || st === 'search' || st === 'investigate')) {
-      face = a.mount ? a.mount.dir + Math.sin(this.stateT * 0.4) * 0.5 : this.chatWith && a.act && a.act.type === 'chat' && this.chatWith.a.alive ? Math.atan2(this.chatWith.a.y - a.y, this.chatWith.a.x - a.x) : this.lookAng;
+      face = a.mount ? a.mount.dir + Math.sin(this.stateT * 0.4) * 0.5 : this.chatWith && (this.nook ? this.nook.type === 'chat' : a.act && a.act.type === 'chat') && this.chatWith.a.alive ? Math.atan2(this.chatWith.a.y - a.y, this.chatWith.a.x - a.x) : this.nook && this.nook.look !== undefined ? this.nook.look : this.lookAng;
     }
     // emboscada: con el enemigo a la vista pero aún lejos, apunta y espera
     if (st === 'alert' && tgtVisible && !a.busy) { this.aimTurn(dt, Math.atan2(P.y - a.y, P.x - a.x), true); this.fireLogic(dt, P.x, P.y, true); face = null; }

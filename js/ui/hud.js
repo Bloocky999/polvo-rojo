@@ -97,6 +97,8 @@ export class HUD {
       else if (a.trans) pr = [['', a.trans.d < 0 ? 'Bajando' : a.trans.d ? 'Subiendo' : 'Cambiando de plaza']];
       else if (a.act && a.act.type === 'extract') pr = [['E', 'Soltarlo']];
       else if (pc.cas && a.alive && !a.mount) { const o = pc.cas.o, R = pc.car; pr = [['E', `Sacar a ${o.team === a.team ? this.mateName(o) : 'un miliciano'}, ${o.alive ? 'malherido' : 'muerto'}`]]; if (R && R.seat >= 0) pr.push(['Mayús+E', 'Subir']); if (R && R.A.door !== undefined) pr.push(['F', R.v.doors[R.A.door].open ? 'Cerrar puerta' : 'Abrir puerta']); }
+      else if (g.drag.of(a)) pr = [['E', 'Soltarlo'], ...(pc.door ? [['F', pc.door.open ? 'Cerrar' : 'Abrir']] : [])];
+      else if (pc.drg && a.alive && !a.busy) { const n = this.mateName(pc.drg); pr = [['E', `Arrastrar a ${n}`], ['H', 'Atenderlo']]; if (pc.car && pc.car.seat >= 0) pr.push(['Mayús+E', 'Subir']); if (d) pr.push(['F', d.open ? 'Cerrar' : 'Abrir']); }
       else if (pc.car && a.alive && !a.mount) { const R = pc.car, gs = R.v.def.seats.findIndex((q) => q.gun !== undefined); pr = [R.seat < 0 ? ['', 'Sin plazas libres por este lado'] : ['E', 'Subir: ' + R.v.def.seats[R.seat].name.toLowerCase()]]; if (R.seat >= 0 && gs >= 0 && R.seat !== gs && R.A.seats.includes(gs) && g.vehicles.empty(R.v, gs)) pr.push(['Mayús+E', R.v.def.body.ifv ? 'A la torre' : 'A la ametralladora']); if (R.A.door !== undefined) pr.push(['F', R.v.doors[R.A.door].open ? 'Cerrar puerta' : 'Abrir puerta']); }
       else if (a.mount) pr = [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['F', 'Dejar el arma']];
       else if (pc.emp && a.alive) pr = [['F', 'Usar ' + (pc.emp.kind === 'dshk' ? 'DShK 12,7' : 'PKM en trípode')]];

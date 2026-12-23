@@ -1,7 +1,7 @@
 // Cómo se ve cada gesto desde arriba. Unidades: centímetros en el espacio del tronco (x hacia delante, y hacia la derecha; hombros en
 // ±18). Cada función recibe { t: avance 0–1, s: segundos desde que empezó, fx: dibujo, k: ropa, G: arma } y devuelve lo que cambia:
 //   l, r: manos · h: [adelante, lado, giro] de la cabeza · f: cuánto se echa hacia delante · w: giro del tronco
-//   g: 'hang' (arma colgada), 'low' (baja), 'one' (en la derecha) · up: escala del tronco (de pie y estirado > 1)
+//   g: 'hang' (arma colgada), 'chest' (contra el pecho), 'low' (baja), 'one' (en la derecha) · up: escala del tronco (de pie y estirado > 1)
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], S = Math.sin, C = Math.cos;
 // trayecto por puntos: [[instante, [x, y]], …]
 const way = (t, K) => { for (let i = 1; i < K.length; i++) if (t <= K[i][0]) return mix(K[i - 1][1], K[i][1], ease((t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))); return K[K.length - 1][1]; };
@@ -47,8 +47,8 @@ export const DRAW = {
   throwlow({ t, fx, G }) { const r = way(t, [[0, [G.grip[0], G.grip[1] + 2]], [0.4, [-14, 27]], [0.56, [46, 17]], [0.7, [42, 13]], [1, [G.grip[0], G.grip[1]]]]); if (t < 0.52) { fx.beginFill(0x3e4530).drawCircle(r[0] + 2, r[1], 4).endFill(); box(fx, r[0] + 3, r[1] - 3.5, 3.5, 2, 0x9a9a8c, 0.4); } return { g: 'left', r, h: [2, 2, 0.12 * (1 - t)], f: 6 * hold(t, 0.4, 0.6), w: t < 0.4 ? 0.42 * (t / 0.4) : 0.42 * Math.max(0, 1 - (t - 0.4) / 0.16) - 0.12 * hold(t, 0.55, 0.7) }; },
   // hablar con alguien: arma baja y la palma abierta, sin apuntar a nadie
   talk({ s, k, fx }) { const a = [31 + S(s * 2.3) * 4, -15 + C(s * 1.7) * 5]; fx.beginFill(k.skin).drawEllipse(a[0] + 4, a[1], 3.6, 2.8).endFill(); return { g: 'low', l: a, h: [2, -1, S(s * 1.4) * 0.13] }; },
-  // un apretón de manos y una palmada
-  shake({ t, s }) { const q = hold(t), p = t < 0.6 ? S(s * 13) * 2 : 0; return { g: 'left', r: mix(R0, [44, 5 + p], q), l: t > 0.55 ? mix(L0, [42, -15 + Math.abs(S(s * 11)) * 3], hold((t - 0.55) / 0.45)) : L0, h: [2 * q, 0, 0.04], f: 4 * q }; },
+  // un apretón de manos y una palmada: usa las dos, así que el arma queda cruzada sobre el pecho, colgando de la correa
+  shake({ t, s }) { const q = hold(t), p = t < 0.6 ? S(s * 13) * 2 : 0; return { g: 'chest', r: mix(R0, [44, 5 + p], q), l: t > 0.55 ? mix(L0, [42, -15 + Math.abs(S(s * 11)) * 3], hold((t - 0.55) / 0.45)) : L0, h: [2 * q, 0, 0.04], f: 4 * q }; },
   // en la pila: aprieta el hombro del de delante
   stap({ t }) { const q = hold(t, 0.35, 0.65); return { g: 'one', l: mix(L0, [47, -10], q), h: [2 * q, 0, 0], f: 3 * q }; },
   // señas: «seguidme» (el brazo barre de atrás adelante), «alto» (puño arriba), «allí» (señala), «a mí» (círculo sobre la cabeza), «al suelo»

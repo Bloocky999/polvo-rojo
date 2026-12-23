@@ -33,6 +33,10 @@ Subir, bajar y cambiar de plaza son movimientos que se ven, por el acceso que to
 a las que da). Dentro de la cabina el arma propia va recogida contra el pecho y no se puede usar; en una caja abierta (`fire` en la
 plaza) sí. Los disparos hechos desde un vehículo no alcanzan a los del mismo bando que van en él. Un acceso no vale si la puerta está atascada o no hay sitio para abrirla o para ponerse de pie fuera.
 
+La forma de subir y bajar depende del acceso (`how()`: puerta, puerta blindada, portón, costado, compuerta o techo de un blindado) y de cómo va la
+persona (`pace()`): bajo el fuego o con el vehículo ardiendo tarda un 28 % menos y sale encogida; malherida, un 35 % más, y baja de espaldas agarrada
+al borde. El recorrido y los tiempos están en `trans()`; la postura, en `render/boarding.js`. Por el techo del BMP-1 la escotilla se abre para pasar y se cierra detrás.
+
 ## Añadir uno nuevo
 
 Una entrada en `VEHICLES` y su pintura en `artOf`. `track_rig` es un bastidor de orugas solo para pruebas.

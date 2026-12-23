@@ -72,6 +72,7 @@ export class PlayerCtl {
         this.door = null; this.emp = null; return;
       }
     }
+    if (g.drag.of(a)) { g.drag.control(this, dt, inp); return; } // arrastrando a un compañero
     // postura
     if (inp.pressed('KeyC')) this.crouchT = !this.crouchT;
     a.crouch = !a.veh && (inp.held('ControlLeft') || inp.held('ControlRight') || this.crouchT);
@@ -169,6 +170,8 @@ export class PlayerCtl {
     if (a.veh) { this.door = this.emp = this.car = null; a.updateGun(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); return; }
     // vehículo al lado: E sube por ese acceso (Mayús+E: a la plaza del arma si la hay); F abre o cierra esa puerta
     const cas = (this.cas = g.vehicles.list.length && !bandaging ? g.vehicles.casualty(a) : null); if (cas && inp.pressed(VKEYS.subir) && !inp.locked && !VKEYS.arma.some((k) => inp.held(k))) { g.vehicles.askPull(a, cas); a.updateGun(dt); return; }
+    // compañero caído al lado: E lo agarra para arrastrarlo (con Mayús+E se sube al vehículo que haya junto a él)
+    const drg = (this.drg = bandaging || cas ? null : g.drag.near(a)); if (drg && inp.pressed(VKEYS.subir) && !inp.locked && !VKEYS.arma.some((k) => inp.held(k))) { if (g.drag.ask(a, drg)) { a.leanT = 0; a.updateGun(dt); return; } }
     const car = (this.car = g.vehicles.list.length && !bandaging ? g.vehicles.nearest(a) : null); if (car && inp.pressed(VKEYS.subir) && !inp.locked) { a.leanT = 0; if (car.seat < 0) g.hud?.toast('No hay plazas libres por este lado'); else { const gs = car.v.def.seats.findIndex((q) => q.gun !== undefined), want = VKEYS.arma.some((k) => inp.held(k)) && gs >= 0 && car.A.seats.includes(gs) && g.vehicles.empty(car.v, gs) ? gs : car.seat; g.vehicles.board(a, car.v, car.k, want); } a.updateGun(dt); return; }
     const door = g.doors.nearest(a.x, a.y, 1.5);
     this.door = door;
