@@ -9,6 +9,7 @@
 //  · Lo compartido (cerraduras, botín, munición que cambia de manos) lo decide el anfitrión: el invitado pide y él valida.
 //  · Una vez por segundo manda un resumen del mundo; si no coincide, el invitado pide el estado entero (net/state.js).
 // Formatos y mensajes: docs/PROTOCOLO.md
+import { extra } from '../sim/ranges.js';
 import { seatLook } from '../sim/spots.js';
 import { playCues } from '../sim/reloadCues.js';
 import { WEAPONS, makeGun, ammoW } from '../sim/weapons.js';
@@ -27,7 +28,7 @@ export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR
 const WKEYS = Object.keys(WEAPONS).sort();
 const DELAY = 0.075, now = () => performance.now() / 1000;
 const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192, over: 16384, sit: 32768 };
-// quien está a más de esto de un invitado no se ve ni se oye con detalle desde allí (vista: 62 m; cámara: ~70 m; IA: 120 m):
+// quien está a más de esto de un invitado no se ve ni se oye con detalle desde allí (más lo que alcance de más hacia donde mira: ranges.js):
 // su posición va una de cada FAR_N instantáneas en vez de en todas
 const NEAR = 130, FAR_N = 8, REACH = 4;
 const lerpA = (a, b, t) => { let d = wrapA(b - a); return a + d * t; };
@@ -123,12 +124,13 @@ export class NetGame {
   snapshot() {
     const g = this.g, all = (g.stream ? g.actors.concat(g.stream.sleeping.filter((q) => q.friendly).map((q) => q.a)) : g.actors).filter((a) => a.alive && !a.gone), st = new Map(), far = this.snapN++ % FAR_N === 0, guns = g.emplacements.filter((M) => !M.off);
     const state = (a) => { let s = st.get(a); if (!s) st.set(a, (s = a.remote && !a.veh ? a.netLast || stateOf(a) : stateOf(a))); return s; };
+    const close = (m, x, y) => { const n = NEAR + extra(g, m, x, y); return Math.abs(m.x - x) < n && Math.abs(m.y - y) < n; };
     for (const G of this.T.binGroups()) {
       const me = G.links.map((L) => g.humans.find((h) => h.owner === L.idx)), full = far || me.some((a) => !a || !a.alive); // un caído observa a otro: lo recibe todo
       const own = me.length === 1 ? me[0] : null, ents = [];
-      for (const a of all) if (a !== own && (full || a.team === 0 || me.some((m) => Math.abs(m.x - a.x) < NEAR && Math.abs(m.y - a.y) < NEAR))) ents.push(state(a));
-      const emps = guns.filter((M) => full || me.some((m) => Math.abs(m.x - M.x) < NEAR && Math.abs(m.y - M.y) < NEAR)).map((M) => [M.id, M.aim]); for (const b of encode(g.time, ents, emps)) { G.send(b); this.stats.tx += b.byteLength; }
-      const vs = g.vehicles.list.filter((v) => !v.asleep && (far || v.rest < 0.5) && !(own && own.veh === v && own.seat === 0) && (far || me.some((m) => !m || Math.abs(m.x - v.x) < NEAR * 1.6 && Math.abs(m.y - v.y) < NEAR * 1.6))); if (vs.length) for (const b of encodeVeh(g.time, vs)) { G.send(b); this.stats.tx += b.byteLength; }
+      for (const a of all) if (a !== own && (full || a.team === 0 || me.some((m) => close(m, a.x, a.y)))) ents.push(state(a));
+      const emps = guns.filter((M) => full || me.some((m) => close(m, M.x, M.y))).map((M) => [M.id, M.aim]); for (const b of encode(g.time, ents, emps)) { G.send(b); this.stats.tx += b.byteLength; }
+      const vs = g.vehicles.list.filter((v) => !v.asleep && (far || v.rest < 0.5) && !(own && own.veh === v && own.seat === 0) && (far || me.some((m) => !m || Math.abs(m.x - v.x) < NEAR * 1.6 + extra(g, m, v.x, v.y) && Math.abs(m.y - v.y) < NEAR * 1.6 + extra(g, m, v.x, v.y)))); if (vs.length) for (const b of encodeVeh(g.time, vs)) { G.send(b); this.stats.tx += b.byteLength; }
     }
   }
   sendTeam() {

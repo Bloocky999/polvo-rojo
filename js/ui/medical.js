@@ -44,7 +44,7 @@ export class MedicalUI {
   // el compañero cercano que más lo necesita; tú primero solo si lo tuyo es al menos igual de grave
   bestPatient() { const a = this.g.player.a, me = MedicalUI.sev(a); let best = null, bs = 0; for (const o of this.patients()) { if (o === a) continue; const s2 = MedicalUI.sev(o); if (s2 > bs) { bs = s2; best = o; } } return best && bs > me ? best : a; }
   nameOf(o) { if (o === this.g.player.a) return 'Tú'; const m = (this.g.mates || this.g.squad).find((q) => q.a === o); return m ? m.name : '—'; }
-  show(pref, who) { this.open = true; this.root.hidden = false; document.body.classList.add('ui-open'); this.patient = who || this.bestPatient(); const pl = treatPlan(this.patient.health, this.g.player.a.inv); this.zone = pl ? pl.part : this.zone || 'thorax'; this.pref = pref || null; this.render(); }
+  show(pref, who) { this.open = true; this.root.hidden = false; document.body.classList.add('ui-open'); this.patient = who || this.bestPatient(); const pl = treatPlan(this.patient.health, this.g.player.a.inv, { down: this.patient.downed }); this.zone = pl ? pl.part : this.zone || 'thorax'; this.pref = pref || null; this.render(); }
   hide() { this.queue.length = 0; this.chain = false; this.open = false; this.root.hidden = true; document.body.classList.remove('ui-open'); this.dragMed = null; $('medGhost')?.remove(); }
   log(t) { this.logLines.unshift(t); this.logLines.length = Math.min(this.logLines.length, 4); }
   apply(med) {
@@ -59,7 +59,7 @@ export class MedicalUI {
   // Espacio: trata todo lo urgente seguido (hemorragias graves, leves, fracturas…) hasta que no quede nada o se
   // acabe el material; otra pulsación lo detiene
   auto() { if (this.chain) { this.chain = false; this.log('Tratamiento detenido'); return this.render(); } this.chain = true; this.next(); }
-  next() { const a = this.g.player.a; if (a.busy) return; const pl = treatPlan(this.patient.health, a.inv);
+  next() { const a = this.g.player.a; if (a.busy) return; const pl = treatPlan(this.patient.health, a.inv, { down: this.patient.downed });
     if (!pl) { if (this.chain) { this.chain = false; this.log(this.patient.health.bleeds.length ? 'Sin material para lo que queda' : 'Tratamiento completo'); this.render(); } return; }
     this.zone = pl.part; this.apply(pl.med); }
   update() {
@@ -71,10 +71,10 @@ export class MedicalUI {
     if (this.patient !== a && (!this.patient.alive || Math.hypot(this.patient.x - a.x, this.patient.y - a.y) > 2.8)) { this.patient = a; this.render(); }
   }
   render() {
-    const a = this.g.player.a, P = this.patient, H = P.health, inv = a.inv, meds = inv.meds(), plan = treatPlan(H, inv);
+    const a = this.g.player.a, P = this.patient, H = P.health, inv = a.inv, meds = inv.meds(), plan = treatPlan(H, inv, { down: P.downed });
     // pacientes
     $('medPats').innerHTML = this.patients().map((o, i) => { const sv = MedicalUI.sev(o); return `<button data-i="${i}" class="${o === P ? 'on' : ''} sv${Math.ceil(sv)}">${this.nameOf(o)}${o.downed ? ', caído' : o.health.bleeds.some((b) => b.heavy) ? ', sangra mucho' : o.health.bleeds.length ? ', sangra' : o.health.frac.size ? ', fractura' : ''}</button>`; }).join('');
-    $('medPats').querySelectorAll('button').forEach((b) => (b.onclick = () => { this.patient = this.patients()[+b.dataset.i]; const pl = treatPlan(this.patient.health, inv); if (pl) this.zone = pl.part; this.render(); }));
+    $('medPats').querySelectorAll('button').forEach((b) => (b.onclick = () => { this.patient = this.patients()[+b.dataset.i]; const pl = treatPlan(this.patient.health, inv, { down: this.patient.downed }); if (pl) this.zone = pl.part; this.render(); }));
     // zonas
     const lbl = [];
     for (const z in ZN) {

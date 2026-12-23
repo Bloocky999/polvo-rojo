@@ -164,6 +164,8 @@ export class HUD {
     // arma apoyada: corchete bajo la retícula
     if (pc.rest && a.alive) { x.strokeStyle = 'rgba(201,178,123,0.9)'; x.lineWidth = 2; x.beginPath(); x.moveTo(mx - 12, my + rad + 7); x.lineTo(mx - 12, my + rad + 11); x.lineTo(mx + 12, my + rad + 11); x.lineTo(mx + 12, my + rad + 7); x.stroke(); }
     if (prog >= 0) { x.strokeStyle = gun.reload >= 0 ? '#c9b27b' : '#c8574b'; x.lineWidth = 2; x.beginPath(); x.arc(mx, my, rad + 14, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(prog, 0, 1)); x.stroke(); }
+    // de lejos, a qué distancia está lo que se apunta
+    { if (g.terr && a.alive && (a.ads || a.mount) && d > 90) { x.font = '600 14px "Saira Condensed", sans-serif'; x.textAlign = 'left'; x.fillStyle = 'rgba(235,238,228,.92)'; x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = 3; x.fillText(`${Math.round(d / 5) * 5} m`, mx + rad + 14, my + 5); x.shadowBlur = 0; } }
     // línea tenue de puntería del arma hacia el cursor (orientación real con balanceo)
     x.strokeStyle = 'rgba(230,235,225,0.07)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px + Math.cos(a.aim) * 30, py + Math.sin(a.aim) * 30); x.lineTo(px + Math.cos(a.aim) * Math.hypot(mx - px, my - py), py + Math.sin(a.aim) * Math.hypot(mx - px, my - py)); x.stroke();
     for (const m of a.team === 1 ? [] : g.mates || g.squad || []) { const b = m.a; if (!b.alive) continue; const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y);

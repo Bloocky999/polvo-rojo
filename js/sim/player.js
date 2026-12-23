@@ -253,7 +253,7 @@ export class PlayerCtl {
     if (t) return { z: t.aimZFrom(a), d: Math.max(1, Math.hypot(t.x - a.x, t.y - a.y)) };
     const c = Math.cos(a.aim), s = Math.sin(a.aim); let best = null;
     for (const o of g.actors) {
-      if (o === a || !o.alive || o.team === a.team) continue; const dx = o.x - a.x, dy = o.y - a.y, along = dx * c + dy * s; if (along < 1 || along > 160 || (best && along >= best.d)) continue;
+      if (o === a || !o.alive || o.team === a.team) continue; const dx = o.x - a.x, dy = o.y - a.y, along = dx * c + dy * s; if (along < 1 || along > 300 || (best && along >= best.d)) continue;
       if (Math.abs(-dx * s + dy * c) > 0.7 + along * 0.008) continue; if (!sees(a, o)) continue;
       best = { z: o.aimZFrom(a), d: along };
     }

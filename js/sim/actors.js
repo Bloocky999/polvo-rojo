@@ -1,5 +1,6 @@
 // Actor: cuerpo físico, salud por zonas con protección balística y hemorragias,
 // manejo del arma (cargadores reales, recámara, recarga táctica o en vacío) y pisadas.
+import { holdover } from './ranges.js';
 import { angDiff, clamp, srnd as rnd, S as RNGG } from '../core/util.js';
 import { WEAPONS, makeGun, coolGun, ammoW } from './weapons.js';
 import { mkItem, MAGITEM } from './items.js';
@@ -32,6 +33,7 @@ export class Health {
       case 'painkiller': return { ok: true };
       case 'ifak': return lb || this.p[part] < this.max[part] ? (this.destroyed(part) ? { ok: false, why: 'Zona destruida: hace falta cirugía' } : { ok: true }) : { ok: false, why: 'Zona sin daños' };
       case 'surgical': return limb && this.destroyed(part) ? { ok: true } : { ok: false, why: limb ? 'La extremidad no está destruida' : 'Solo en extremidades destruidas' };
+      case 'field': return this.p[part] < this.max[part] || this.blood < 3900 ? { ok: true } : { ok: false, why: 'No lo necesita' }; // cura de campaña del médico, sin material
       case 'plasma': return this.blood < 4900 ? { ok: true } : { ok: false, why: 'Volumen sanguíneo completo' };
     }
     return { ok: false, why: '' };
@@ -47,6 +49,7 @@ export class Health {
       case 'painkiller': this.painkT = 180; return 'Analgésicos: sin dolor durante 3 min';
       case 'ifak': { const k = i((b) => b.part === part && !b.heavy); if (k >= 0) this.bleeds.splice(k, 1); this.p[part] = Math.min(this.max[part], this.p[part] + 20); return 'Zona tratada (+20)'; }
       case 'surgical': this.max[part] *= 0.75; this.p[part] = Math.max(1, this.max[part] * 0.3); return 'Extremidad recuperada';
+      case 'field': this.p[part] = Math.min(this.max[part], Math.max(0, this.p[part]) + 18); if (this.blood < 3900) this.blood += 220; return 'Herida estabilizada';
       case 'plasma': this.blood = Math.min(5000, this.blood + 600); return '+600 ml de sangre';
     }
     return '';
@@ -95,10 +98,12 @@ export class Health {
   armFactor() { const a = (clamp(this.p.armL / this.max.armL, 0, 1) + clamp(this.p.armR / this.max.armR, 0, 1)) / 2; let f = 1 + (1 - a) * 1.8; for (const k of ['armL', 'armR']) if (this.frac.has(k)) f += this.painkT > 0 ? 0.35 : 0.9; return f; }
 }
 
+// ¿puede tenerse en pie? Algo más exigente que lo que hace caer (sangre 3500, piernas 0,66, pecho 22), para que no vuelva a caer al momento
+export const canStand = (H) => H.blood > 3650 && !H.bleeds.some((b) => b.heavy) && H.legFactor() > 0.68 && H.p.thorax > 26;
 // aplica un tratamiento a quien lo recibe (en su máquina) y lo levanta si ya puede tenerse en pie
 export function applyTreat(target, med, part) {
   const msg = target.health.treat(med, part);
-  if (target.downed && target.health.blood > 3700 && !target.health.bleeds.some((b) => b.heavy) && target.health.legFactor() > 0.5 && target.health.p.thorax > 20) { target.downed = false; target.revived = true; }
+  if (target.downed && canStand(target.health)) { target.downed = false; target.revived = true; }
   return msg;
 }
 export class Actor {
@@ -382,7 +387,7 @@ export class Actor {
     // inclinación hacia el punto apuntado; de cerca puede ser mucha (un agachado a un metro está muy por debajo del arma)
     let slope = clamp((aimZ - mz) / Math.max(aimDist - 0.35, 0.3), aimDist < 4 ? -1.6 : -0.3, aimDist < 4 ? 0.6 : 0.2) + RNGG.gauss() * spread * 0.35;
     if (M && free) slope = M.sight(a, aimDist, slope);
-    if (M && M.pitch) slope = M.pitch(slope);
+    slope += holdover(w, aimDist); if (M && M.pitch) slope = M.pitch(slope);
     const wb = ammoW(w, gun.ammo), np = wb.pellets || 1; gun._n = (gun._n || 0) + 1; const pel = [], bx = ox + Math.cos(this.aim) * (M ? 0.5 : 0.35), by = oy + Math.sin(this.aim) * (M ? 0.5 : 0.35);
     for (let k = 0; k < np; k++) { const pa = np > 1 ? a + RNGG.gauss() * (w.choke || 0.04) : a, ps = np > 1 ? slope + RNGG.gauss() * (w.choke || 0.04) * 0.5 : slope, n = np > 1 ? 1 + k : gun._n;
       g.ballistics.fire(this, wb, bx, by, mz, pa, ps, n); pel.push([+pa.toFixed(5), +ps.toFixed(5), n]); }

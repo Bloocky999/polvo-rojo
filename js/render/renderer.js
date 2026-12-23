@@ -43,7 +43,7 @@ export class Renderer {
     // territorio: qué trozo hay en cada una de las 4 × 4 casillas de la ventana, y las marcas que hay que reponer al volver
     this.cells = big ? new Array(16).fill(null) : null; this.marks = new Map(); this.stage = null;
     this.bakeShader = PX.Shader.from(BAKE_VS, cfg(BAKE_FS), Object.assign({ uSun: [0, 0, 1], uQ: 2 }, common));
-    this.polarShader = PX.Shader.from(VS, cfg(POLAR_FS), Object.assign({ uLeaf: new Float32Array(32 * 4), uLeafH: new Float32Array(32), uNLf: 0, uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024 }, common));
+    this.polarShader = PX.Shader.from(VS, cfg(POLAR_FS), Object.assign({ uLeaf: new Float32Array(32 * 4), uLeafH: new Float32Array(32), uNLf: 0, uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024, uNear: (this.texNear = dataTex((this.nearA = new Uint8Array(4096).fill(255)), 1024, 1)), uNearOn: 0 }, common));
     this.polarMesh = quad(1024, this.polarRows, this.polarShader);
     this.compShader = PX.Shader.from(VS, cfg(COMP_FS), Object.assign({
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar,
@@ -109,6 +109,15 @@ export class Renderer {
     L.sort((a, b) => a[0] - b[0]); for (const [, X, Y, k, s] of L) { if (budget-- <= 0) { this.pend = true; break; } this.cells[s] = { key: k, full: true }; this.chunkUp(X, Y); this.floor(X, Y, k); this.nUp = (this.nUp || 0) + 1;
       // luz del trozo y de la franja de los vecinos a la que puede dar sombra
       for (let q = 0; q < 4; q++) W.bakeDirty.push([X * 64, Y * 64 + q * 16, X * 64 + 64, Y * 64 + q * 16 + 16]); W.bakeDirty.push([X * 64 - 14, Y * 64 - 14, X * 64 + 78, Y * 64], [X * 64 - 14, Y * 64 + 64, X * 64 + 78, Y * 64 + 78], [X * 64 - 14, Y * 64, X * 64, Y * 64 + 64], [X * 64 + 64, Y * 64, X * 64 + 78, Y * 64 + 64]); }
+  }
+  // La ventana de texturas son 256 m alrededor de la cámara: mirando lejos, el operador queda fuera y la niebla no sabría qué tapa a su lado. Ese
+  // tramo, desde sus ojos hasta entrar en la ventana, se recorre aquí, solo hacia la ventana y solo si se ha movido o cada poco
+  nearFog(eye, t) {
+    const w = this.win, u = this.polarShader.uniforms, W = this.g.world, m = 1; if (!this.big || eye.all || (eye.x > w[0] + m && eye.x < w[2] - m && eye.y > w[1] + m && eye.y < w[3] - m)) { u.uNearOn = 0; this.nf = null; return; }
+    u.uNearOn = 1; const N = this.nf; if (N && t - N.t < 0.25 && t >= N.t && Math.abs(N.x - eye.x) + Math.abs(N.y - eye.y) < 0.06 && Math.abs(N.z - eye.z) < 0.03 && N.w === w[0] + w[1] * 9999) return; this.nf = { t, x: eye.x, y: eye.y, z: eye.z, w: w[0] + w[1] * 9999 }; const A = this.nearA.fill(255), z = eye.z;
+    for (let k = 0; k < 1024; k++) { const a = (k + 0.5) / 1024 * 6.2831853, c = Math.cos(a), s = Math.sin(a), tx0 = c > 0 ? (w[0] - eye.x) / c : c < 0 ? (w[2] - eye.x) / c : -1e9, tx1 = c > 0 ? (w[2] - eye.x) / c : (w[0] - eye.x) / c, ty0 = s > 0 ? (w[1] - eye.y) / s : s < 0 ? (w[3] - eye.y) / s : -1e9, ty1 = s > 0 ? (w[3] - eye.y) / s : (w[1] - eye.y) / s, tin = Math.max(tx0, ty0), out = Math.min(tx1, ty1); if (tin >= out || out < 0 || tin > eye.r) continue;
+      let last = -2; for (let d = 0.14; d < tin; d += 0.12) { const i = W.idx(eye.x + c * d, eye.y + s * d); if (i === last) continue; last = i; if (i >= 0 && W.opaqueSeg(i, z, z)) { const v = Math.round(d / 512 * 65535); A[k * 4] = v >> 8; A[k * 4 + 1] = v & 255; break; } } }
+    this.texNear.baseTexture.update();
   }
   drop(key) { if (!this.cells) return; for (const c of this.cells) if (c && c.key === key) { c.full = false; this.pend = true; } } // se recargará desde el mundo cuando vuelva
   sub(bt, x, y, w, h, data) { const R = this.R, gl = R.gl; R.texture.bind(bt, 0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data); }
@@ -180,7 +189,7 @@ export class Renderer {
       org.set([L.x, L.y, L.z, L.r], (i + 1) * 4);
     });
     u.uNL = lights.length; u.uFl.fill(0); (st.flares || []).slice(0, 3).forEach((q, i) => u.uFl.set(q, i * 4)); u.uNV.set(st.nv || [0, 1, 0, 1]);
-    { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles && g.vehicles.list.length ? [...g.vehicles.blinds(), ...(eye.all ? [] : g.vehicles.bulks(eye, g.viewer || g.player.a))] : []).filter((l) => q(l) < 70); if (L.length > 32) L = L.sort((a, b) => q(a) - q(b)).slice(0, 32); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; }
+    { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles && g.vehicles.list.length ? [...g.vehicles.blinds(), ...(eye.all ? [] : g.vehicles.bulks(eye, g.viewer || g.player.a))] : []).filter((l) => q(l) < Math.max(70, eye.r)); if (L.length > 32) L = L.sort((a, b) => Math.min(q(a), Math.hypot(a.hx - cam.x, a.hy - cam.y)) - Math.min(q(b), Math.hypot(b.hx - cam.x, b.hy - cam.y))).slice(0, 32); this.nearFog(eye, t); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; }
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
     u.uLow = this.rtLow; u.uHigh = this.rtHigh; u.uFx = this.rtFx;

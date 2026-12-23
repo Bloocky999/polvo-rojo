@@ -1,6 +1,7 @@
 // La partida sin pantalla: construye el mundo, despliega a todos, aplica las reglas y avanza paso a paso (60 por segundo).
 // No importa nada de render/, ui/ ni del navegador. main.js la conecta con el dibujo, el sonido y los mandos; las pruebas
 // la usan tal cual. Con la misma semilla, el mismo despliegue y las mismas órdenes, el resultado es idéntico.
+import { sight } from './ranges.js';
 import { TEAM } from './names.js';
 import { World, F_GLASS, F_WIN, F_PROP } from '../world/grid.js';
 import { buildDistrict } from '../world/district.js';
@@ -245,8 +246,7 @@ export function issueOrder(g, type, wx, wy, by, o = {}) {
   if (type === 'roe') say(sq[0].roe === 'free' ? 'Fuego libre.' : 'Alto el fuego, solo si nos disparan.', sq[0].roe === 'free' ? 'roe_free' : 'roe_hold'); else say(ORDER_ACK[type] || '', 'ack_' + (ACK_VOICE[type] || type));
 }
 // hasta dónde ve alguien (m). En el territorio, campo abierto, bastante más que entre casas; desde un vehículo, más alto; y tras su ametralladora, más
-const tubed = (a) => a.ads && a.gun && a.gun.w.rocket && !a.veh; // con el lanzacohetes al hombro se busca el blanco más lejos
-export const sight = (g, a) => (!g.terr ? (a.mount ? 90 : tubed(a) ? 82 : 62) : a.mount ? (a.veh ? 155 : 145) : a.veh ? 106 : tubed(a) ? 132 : a.ads && a.gun && a.gun.w.scope ? 110 : 96) * (1 - 0.74 * (g.dust || 0)); // con polvo en el aire, mucho menos
+export { sight };
 export function updateMark(g) {
   const M = g.mark; if (!M || (g.net && !g.net.isHost)) return;
   if (M.actor) { const a = M.actor; if (!a.alive) { g.mark = null; return; }

@@ -23,6 +23,9 @@ export function cellThink(sq) {
   const pinned = base.some((m) => t - (m.supT ?? -99) < 2.5), S = known(sq), arm = [...S].some((T) => T.veh && T.veh.def.body.armor), at = al.some((m) => m.role === 'rpg' && m.a.guns.some((q) => q.w.rocket && q.mag + q.chamber + q.mags.length > 0));
   // ---- quien oye el combate de los suyos desde donde no lo ve se acerca a un sitio con tiro, de uno en uno y la ametralladora primero
   if (t - k.t < 10 && t - (sq.joinT ?? -99) > 5) { const m = al.filter((q) => free(q) && q.state === 'alert' && !q.path && !q.visible && !q.post && dist(q.a.x, q.a.y, k.x, k.y) < 85).sort((p, q) => (q.heavyW ? 1 : 0) - (p.heavyW ? 1 : 0))[0]; if (m) { sq.joinT = t; const D = dist(m.a.x, m.a.y, k.x, k.y), c = flankSpot(m, k, Math.atan2(m.a.y - k.y, m.a.x - k.x), Math.max(12, Math.min(26, D * 0.5)), clamp(D, 24, 55), []); if (c && m.goto(c.x, c.y, 60000)) { const p = m.path; m.know = m.know && t - m.know.t < 10 ? m.know : { x: k.x, y: k.y, t: k.t, seen: false, conf: 0.4 }; m.set('combat'); m.path = p; m.state = 'reposition'; m.cRole = m.heavyW ? 'base' : 'hold'; m.coverLow = c.low; m.way = t + 14; } } }
+  // ---- les tiran de más lejos de lo que ellos alcanzan: según lo que tengan delante, contestan las armas largas mientras el resto se tapa,
+  // acortan distancia a saltos de cobertura, o se van
+  if (militia && g.terr && far(sq, al, L, k, t, { arm, at, base })) return;
   // ---- romper el contacto
   const lost = sq.n1 - al.length, long = t - sq.fight0, supp = L.reduce((s, m) => s + m.a.supp, 0) / L.length, out = S.size > L.length + 1;
   if (militia && (sq.brk || 0) < 3 && t - (sq.brkT ?? -99) > 45 && long > 6 && ((lost && lost >= Math.max(1, Math.floor(sq.n1 / 3)) && S.size * 2 >= al.length) || (arm && !at && long > 8) || (out && long > 12) || (long > 75 && S.size * 2 >= al.length) || (supp > 0.55 && long > 14) || (mobile(sq) && long > 38 + (sq.n1 * 7) % 20))) { breakOff(sq, al, L, k, t); return; }
@@ -37,6 +40,22 @@ function flankSpot(m, k, ang, r0, r1, list) {
     const an = ang + rnd(-0.45, 0.45), r = rnd(r0, r1), n = W.nearestNav(k.x + Math.cos(an) * r, k.y + Math.sin(an) * r, 4); if (n < 0) continue; const [x, y] = W.navXY(n), d0 = dist(a.x, a.y, x, y); if (d0 < 6 || d0 > 75 || list.some((q) => dist(q[0], q[1], x, y) < 3)) continue;
     if (!W.losHard(x, y, 1.5, k.x, k.y, 1.3)) continue; let ex = 0; for (const f of [0.25, 0.5, 0.75]) if (W.losHard(k.x, k.y, 1.5, a.x + (x - a.x) * f, a.y + (y - a.y) * f, 1.2)) ex++;
     const low = !W.losHard(k.x, k.y, 1.5, x, y, 0.75), s = (low ? 3 : 0) + (W.indoor(x, y) ? 1 : 0) - ex * 1.6 - d0 * 0.05; if (!b || s > b.s) b = { x, y, s, low }; } return b;
+}
+const FAR = 100;
+function far(sq, al, L, k, t, o) {
+  const cx = al.reduce((q, m) => q + m.a.x, 0) / al.length, cy = al.reduce((q, m) => q + m.a.y, 0) / al.length, D = dist(cx, cy, k.x, k.y); if (D < FAR) { sq.far0 = 0; return false; } if (!sq.far0 || t - (sq.farK || 0) > 30) sq.far0 = t; sq.farK = t;
+  const g = sq.g, long = al.filter((m) => m.reach >= D - 6), W = k.who, big = !!(o.arm || (W && W.mount && W.mount.w && W.mount.w.loud >= 260)), lost = sq.n1 - al.length, supp = al.reduce((s, m) => s + m.a.supp, 0) / al.length, el = t - sq.far0, need = g.diff === 'elite' ? 3 : g.diff === 'recluta' ? 6 : 4, keep = !mobile(sq);
+  // cada uno que no llega, tapado del todo: no asoma para nada
+  for (const m of L) if (!long.includes(m) && !m.path && !m.coverLow && t - (m.farC ?? -99) > 6) { m.farC = t; const c = m.findCover(k, 'hold', 14); if (c && dist(c.x, c.y, m.a.x, m.a.y) > 1.2 && m.goto(c.x, c.y)) { m.state = 'reposition'; m.stateT = 0; } }
+  const plan = big && !o.at ? 'ir' : lost && !long.length ? 'ir' : supp > 0.55 && el > 10 ? 'ir' : keep || al.length < need || al.length < sq.n1 * 0.7 || (big && D > 150) ? 'aguantar' : 'acercarse'; sq.farPlan = plan;
+  if (plan === 'ir' && !keep && el > 4 && (sq.brk || 0) < 3 && t - (sq.brkT ?? -99) > 40) { breakOff(sq, al, L, k, t); return true; }
+  if (plan === 'acercarse' && t - k.t < 30 && el > 5 && t - (sq.farT ?? -99) > 5) { sq.farT = t; advance(sq, L.filter((m) => !m.path && m.a.supp < 0.45 && !(long.includes(m) && (m.visible || o.base.includes(m)))), k); } return true;
+}
+// un salto adelante para dos: 15–38 m más cerca, acabando donde desde allí no se les vea agachados y cruzando lo menos posible al descubierto
+function advance(sq, men, k) {
+  const W = sq.g.world, P = []; let n = 0; for (const m of men.sort((p, q) => dist(q.a.x, q.a.y, k.x, k.y) - dist(p.a.x, p.a.y, k.x, k.y))) { if (n >= 2) break; const a = m.a, d0 = dist(a.x, a.y, k.x, k.y), a0 = Math.atan2(k.y - a.y, k.x - a.x); let b = null;
+    for (let i = 0; i < 24; i++) { const an = a0 + rnd(-0.95, 0.95), r = rnd(14, 38), q = W.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 4); if (q < 0) continue; const [x, y] = W.navXY(q), d1 = dist(x, y, k.x, k.y); if (d1 > d0 - 7 || P.some((p) => dist(p[0], p[1], x, y) < 3)) continue; if (W.losHard(k.x, k.y, 1.5, x, y, 0.8)) continue; let ex = 0; for (const f of [0.3, 0.6]) if (W.losHard(k.x, k.y, 1.5, a.x + (x - a.x) * f, a.y + (y - a.y) * f, 1.2)) ex++; const s = (d0 - d1) * 0.06 - ex * 0.8; if (!b || s > b.s) b = { x, y, s }; }
+    if (b && m.goto(b.x, b.y, 60000)) { P.push([b.x, b.y]); m.state = 'reposition'; m.stateT = 0; m.coverLow = true; m.way = sq.g.time + 14; n++; } } if (n) { sq.supUntil = sq.g.time + 6; const l = sq.leader && sq.leader.a.alive ? sq.leader : men[0]; l.say('move', 0.8); } return n;
 }
 function flank(sq, men, base, k, t) {
   const B = base[0].a, back = Math.atan2(B.y - k.y, B.x - k.x), n = men.length > 2 ? 2 : 1, near = men.sort((p, q) => dist(p.a.x, p.a.y, k.x, k.y) - dist(q.a.x, q.a.y, k.x, k.y)).slice(0, n), h = near[0].a, sd = Math.sign(angDiff(Math.atan2(h.y - k.y, h.x - k.x), back)) || (RG.next() < 0.5 ? 1 : -1), D = dist(h.x, h.y, k.x, k.y), L = []; let ok = 0;

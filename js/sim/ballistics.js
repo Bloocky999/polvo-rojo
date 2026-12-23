@@ -2,6 +2,7 @@
 // con la distancia, atraviesa materiales gastando energía (J/m), rebota en ángulos rasantes
 // contra superficies duras, impacta en el suelo, hiere por zonas y genera el chasquido
 // supersónico y la supresión en quien pasa cerca.
+import { G } from './ranges.js';
 import { SMP, GROUND_HIT, SM } from '../world/materials.js';
 import { clamp, srnd as rnd, S, R } from '../core/util.js';
 import { nearSeg } from './spatial.js';
@@ -101,6 +102,8 @@ export class Ballistics {
       if (hitA && !ended && tEnd >= hitT - 1e-6) { if (!this.hitActor(b, hitA, hitZ)) return false; continue; }
       if (ended) return false;
     }
+    // caída, y deriva por el viento: poca cosa de cerca, medio metro largo a 250 m
+    if (!b.w.frag) { b.dz -= G * dt / Math.max(120, b.v); if (g.wind && b.dist > 40) { b.dx += b.w.k * g.wind[0] * dt; b.dy += b.w.k * g.wind[1] * dt; } }
     b.v *= Math.exp(-b.w.k * b.v * dt); b.E = Math.min(b.E, b.w.E0 * (b.v / b.w.v0) ** 2);
     return b.E > 25 && b.dist < 1100 && b.z > -0.1;
   }
