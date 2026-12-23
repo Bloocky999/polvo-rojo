@@ -6,7 +6,7 @@
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
 import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
-import { synth, radioize, speaker, LINES, VSR, speechDur } from './speech.js';
+import { clip, radioize, LINES, speechDur } from './speech.js';
 import { clamp, rnd, R, dist } from '../core/util.js';
 import { GM } from '../world/materials.js';
 import { VehicleAudio } from './vehicle.js';
@@ -14,8 +14,8 @@ import { WarSound } from './war.js';
 
 
 // energía de cada paso del banco (dB, máximo en 50 ms) → ganancia para llevarlos a −18 dB y luego a su sonoridad relativa
-const STEP_DB = { sand: -11.7, dirt: -12.8, gravel: -16.9, asphalt: -18.3, concrete: -19.8, tile: -15.6, wood: -11.2, glass: -17.4 };
-const STEP_REL = { sand: -7, dirt: -5, gravel: -1, asphalt: -1, concrete: 0, tile: 1, wood: 1, glass: 2 };
+const STEP_DB = { sand: -11.4, dirt: -11.5, gravel: -13.5, asphalt: -15.1, concrete: -16.5, tile: -15.1, wood: -11.4, glass: -16.7, water: -11 };
+const STEP_REL = { sand: -7, dirt: -5, gravel: -1, asphalt: -1, concrete: 0, tile: 1, wood: 1, glass: 2, water: 2 };
 const STEP_GAIN = Object.fromEntries(Object.keys(STEP_DB).map((k) => [k, Math.pow(10, (-18 - STEP_DB[k] + STEP_REL[k]) / 20)]));
 const LOUD = { g19: 0.5, m4: 0.9, ak74: 0.95, akm: 1.1, pkm: 1.3, m1014: 1.15, dshk: 1.9 }; // cuánto se oye de lejos cada calibre
 export class AudioEngine {
@@ -103,7 +103,7 @@ export class AudioEngine {
     if (miss < 1.2) this.ring(0.04);
   }
   impact(snd, x, y, z, rico) {
-    if (!this.ready || snd === 'none') return;
+    if (!this.ready || snd === 'none') return; if (snd === 'dirt' && z < 0.3 && this.g.world.groundAt(x, y) === GM.WATER) snd = 'water';
     if (snd === 'ricochet') { this.play('ric', x, y, { gain: 0.9, wet: 0.3, z }); return; }
     const key = this.buf.has('imp_' + snd) ? 'imp_' + snd : 'imp_concrete';
     this.play(key, x, y, { gain: snd === 'flesh' ? 1.0 : snd === 'plate' || snd === 'helmet' ? 1.4 : 0.85, wet: 0.35, z });
@@ -126,43 +126,35 @@ export class AudioEngine {
     if (far > 0.01) this.play('expl_far', x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, 3000) }), gain: 5 * far * size, wet: 0.35 });
     if (d < 14) this.ring(clamp(1.2 - d / 12, 0.15, 1));
   }
+  // el avión de un lanzamiento: suena por encima, más flojo cuanto más lejos pase su línea
+  flyby(p) { if (!this.ready || !this.lis) return; const L = this.lis, c = Math.cos(p.dir), s = Math.sin(p.dir), off = Math.abs(-(L.x - p.x) * s + (L.y - p.y) * c); this.play('plane', L.x, L.y, { pr: { g: 0.62 / (1 + off / 260), lp: 20000 / (1 + off / 300), pan: 0, d: off, delay: 0, tr: 1 }, noDelay: true, wet: 0.12, rate: 1 }); }
   foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.32, wet: 0.25 }); }
   oneShot(key, x, y, gn = 1) { this.foley(key, x, y, gn); }
   // k: calibre. Los grandes suenan graves; el cartucho de escopeta, a plástico
   casing(x, y, gm, final, k) { if (!this.ready) return; const big = k === '50' || k === '108', hull = k === '12' || k === '40'; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft || hull ? 'casing_soft' : 'casing_hard', x, y, { rate: (big ? 0.6 : hull ? 0.7 : k === '9' ? 1.2 : k === '54' || k === '51' ? 0.9 : 1) * rnd(0.94, 1.06), gain: (big ? 0.55 : 1) * (soft ? 0.05 : 0.085) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
   voice(kind, x, y, id) { if (!this.ready) return; const v = this.buf.get('voice_' + kind); if (!v) return; this.play('voice_' + kind, x, y, { buf: v[(id * 3 + R.int(0, 2)) % v.length], rate: 0.88 + (id % 6) * 0.045, gain: kind === 'pain' ? 0.9 : 1.15, wet: 0.4 }); }
-  // habla sintética. Las frases se generan en un hilo aparte (speechWorker) y se guardan: la primera vez una
-  // frase sale con unos milisegundos de retraso en lugar de congelar el juego. Si el navegador no admite
-  // workers de módulo, se sintetiza aquí mismo.
-  initSpeech() {
-    this.vcache = new Map(); this.vreq = new Map(); this.vseq = 0; this.lastVar = {};
-    try { this.vw = window.__speechWorkerURL ? new Worker(window.__speechWorkerURL) : new Worker(new URL('./speechWorker.js', import.meta.url), { type: 'module' }); this.vw.onmessage = (e) => this.onVoice(e.data); this.vw.onerror = (e) => { console.warn('Voces: worker no disponible, síntesis en el hilo principal', e.message || ''); this.vw = null; const pend = [...this.vreq.values()]; this.vreq.clear(); for (const q of pend) { const [lang, sit, v, spk, radio] = q.key.split('|'); for (const p of q.plays.length ? q.plays : [null]) this.requestVoice(lang, sit, +v, +spk, radio === '1', p); } }; }
-    catch (e) { this.vw = null; }
-  }
+  // voces: cada frase está grabada (voiceBank.js) y se descomprime la primera vez que hace falta; después se guarda
+  initSpeech() { this.vcache = new Map(); this.vreq = new Map(); this.lastVar = {}; }
   voiceKey(lang, sit, v, spk, radio) { return lang + '|' + sit + '|' + v + '|' + spk + '|' + (radio ? 1 : 0); }
-  storeVoice(key, a) { const b = this.ctx.createBuffer(1, a.length, VSR); b.copyToChannel(a, 0); this.vcache.set(key, b); while (this.vcache.size > 260) this.vcache.delete(this.vcache.keys().next().value); return b; }
-  onVoice({ id, a }) { const q = this.vreq.get(id); if (!q) return; this.vreq.delete(id); const b = this.storeVoice(q.key, a); for (const p of q.plays) if (this.ctx.currentTime - p.t < 1.2) this.playVoice(b, p); }
-  requestVoice(lang, sit, v, spk, radio, play) {
-    const key = this.voiceKey(lang, sit, v, spk, radio);
-    for (const q of this.vreq.values()) if (q.key === key) { if (play) q.plays.push(play); return; }
-    if (!this.vw) { const L = LINES[lang][sit], mode = L[0]; let a = synth(lang, L[v + 1], mode === 'r' ? 'n' : mode, speaker(lang, spk), v + 1 + spk * 31); if (radio) a = radioize(a, v * 7 + spk); const b = this.storeVoice(key, a); if (play) this.playVoice(b, play); return; }
-    const id = ++this.vseq; this.vreq.set(id, { key, plays: play ? [play] : [] }); this.vw.postMessage({ id, lang, sit, v, spk, radio });
+  requestVoice(lang, sit, v, spk, radio, play, woman) {
+    const key = this.voiceKey(lang, sit, v, spk, radio) + (woman ? 'm' : ''), w = this.vreq.get(key); if (w) { if (play) w.push(play); return; } const c = clip(lang, sit, v, spk, woman); if (!c) return; const L = play ? [play] : []; this.vreq.set(key, L);
+    this.ctx.decodeAudioData(c.d).then((b) => { if (radio) { const a = radioize(b.getChannelData(0), v * 7 + spk, b.sampleRate), r = this.ctx.createBuffer(1, a.length, b.sampleRate); r.copyToChannel(a, 0); b = r; } const q = { b, rate: c.rate }; this.vcache.set(key, q); while (this.vcache.size > 220) this.vcache.delete(this.vcache.keys().next().value); for (const p of L) if (this.ctx.currentTime - p.t < 1.2) this.playVoice(q, p); }).catch((e) => console.warn('Voz sin descomprimir:', key, e && e.message)).finally(() => this.vreq.delete(key));
   }
   // precalienta en segundo plano las frases más frecuentes
   prewarm(list) { for (const [lang, sit, spk, radio] of list) { const L = LINES[lang][sit]; if (!L) continue; for (let v = 0; v < L.length - 1; v++) { const key = this.voiceKey(lang, sit, v, spk, radio || L[0] === 'r'); if (!this.vcache.has(key)) this.requestVoice(lang, sit, v, spk, radio || L[0] === 'r', null); } } }
-  playVoice(b, p) {
-    if (p.headset) this.play(null, this.lis ? this.lis.x : p.x, this.lis ? this.lis.y : p.y, { buf: b, gain: 0.5 * p.gain, wet: 0, noDelay: true, rate: 1, z: 1.6 });
-    else this.play(null, p.x, p.y, { buf: b, gain: 1.25 * p.g * p.gain, wet: 0.4, rate: 1, z: 1.6 });
+  playVoice({ b, rate }, p) {
+    if (p.headset) this.play(null, this.lis ? this.lis.x : p.x, this.lis ? this.lis.y : p.y, { buf: b, gain: 0.5 * p.gain, wet: 0, noDelay: true, rate, z: 1.6 });
+    else this.play(null, p.x, p.y, { buf: b, gain: 1.15 * p.g * p.gain, wet: 0.3, rate, z: 1.6 });
   }
   speak(lang, sit, x, y, spk = 0, o = {}) {
     if (!this.ready) return 0; const L = LINES[lang] && LINES[lang][sit]; if (!L) return 0; if (!this.vcache) this.initSpeech();
     const mode = L[0], nv = L.length - 1, lk = lang + sit + spk; let v = o.variant ?? R.int(0, nv - 1);
     if (nv > 1 && this.lastVar[lk] === v) v = (v + 1) % nv; this.lastVar[lk] = v;
-    const radio = mode === 'r' || !!o.headset, key = this.voiceKey(lang, sit, v, spk, radio);
+    const radio = mode === 'r' || !!o.headset, key = this.voiceKey(lang, sit, v, spk, radio) + (o.woman ? 'm' : '');
     const play = { x, y, headset: !!o.headset, gain: o.gain ?? 1, g: mode === 's' ? 1.55 : mode === 'w' ? 0.32 : mode === 'p' ? 1.2 : mode === 'r' ? 0.8 : 1, t: this.ctx.currentTime };
     const b = this.vcache.get(key);
     if (b) { this.vcache.delete(key); this.vcache.set(key, b); this.playVoice(b, play); return speechDur(lang, sit); }
-    this.requestVoice(lang, sit, v, spk, radio, play);
+    this.requestVoice(lang, sit, v, spk, radio, play, o.woman);
     return speechDur(lang, sit);
   }
   radio(x, y) { this.play('radio', x, y, { gain: 0.4, wet: 0.1 }); }

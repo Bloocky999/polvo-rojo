@@ -23,7 +23,7 @@ import { packInv } from '../sim/items.js';
 import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
 export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract', 'mortar', 'nvg', 'hands', 'cower', 'sit', 'sweep', 'carry',
-  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea'];
+  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea', 'lace', 'watch', 'roll', 'dust', 'salute', 'fist', 'chute', 'wave', 'shoo', 'armup'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
 const DELAY = 0.075, now = () => performance.now() / 1000;
@@ -78,7 +78,7 @@ export class NetGame {
     // voces y ruidos de manejo: lo que dice o hace alguien que se simula aquí lo oyen los demás
     const A = g.audio, speak = A.speak.bind(A), foley = A.foley.bind(A), play = A.play.bind(A);
     this.raw = { speak, foley, play };
-    A.speak = (lang, sit, x, y, spk = 0, o = {}) => { const d = speak(lang, sit, x, y, spk, o); if (!this.mute) this.send({ t: 'say', lang, sit, x: +x.toFixed(1), y: +y.toFixed(1), spk, o: { headset: o.headset, gain: o.gain } }); return d; };
+    A.speak = (lang, sit, x, y, spk = 0, o = {}) => { const d = speak(lang, sit, x, y, spk, o); if (!this.mute) this.send({ t: 'say', lang, sit, x: +x.toFixed(1), y: +y.toFixed(1), spk, o: { headset: o.headset, woman: o.woman, gain: o.gain } }); return d; };
     A.foley = (k, x, y, gn = 1) => { foley(k, x, y, gn); if (!this.mute && FOLEY_RELAY.test(k)) this.send({ t: 'foley', k, x: +x.toFixed(1), y: +y.toFixed(1), gn }); };
     A.play = (k, x, y, o = {}) => { const r = play(k, x, y, o); if (!this.mute && k === 'gren_pin') this.send({ t: 'foley', k, x: +x.toFixed(1), y: +y.toFixed(1), gn: 0.9 }); return r; };
     // daño y muertes simuladas aquí → al resto
@@ -148,7 +148,7 @@ export class NetGame {
   }
   // territorio: un miliciano, tal como lo describe el anfitrión, y su marioneta
   toReady(m) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) L.send(m); }
-  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, cap: a.captive ? 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
+  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, reb: s.reb, cap: a.captive ? 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
   // campaña: el invitado manda cada pocos segundos lo que lleva y cómo está, para que el anfitrión pueda guardarlo aunque se vaya
   sendBag() { const a = this.g.player && this.g.player.a; if (!this.isHost && this.camp && a && a.alive && a.inv && this.T.list()[0]) sendBig(this.T.list()[0], { t: 'bag', by: a.id, inv: packInv(a.inv), H: healthOf(a) }); }
   sendWar(v) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) sendBig(L, { t: 'war', v }); }
@@ -258,6 +258,7 @@ export class NetGame {
       case 'fuego': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.fires.request(by, m.x, m.y, m.sh); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'bag': if (H) { const by = actor(m.by); if (by && by.owner === from && m.inv && m.inv.s) by.bag = { inv: m.inv, H: m.H }; } return;
       case 'opsup': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) L.send({ t: 'optoast', x: Number.isFinite(m.x) && Number.isFinite(m.y) ? g.front.ops.support(by, m.x, m.y) : g.front.ops.support(by) }); } return;
+      case 'sky': if (!H && g.sky) g.sky.add(m.o, g.time); return;
       case 'lib': { const by = H && g.lib && actor(m.by); if (by && by.owner === from && by.human && m.o && typeof m.o.a === 'string') { const t = g.lib.req(by, m.o); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'civpin': if (!H && Array.isArray(m.p)) (g.civil.pins = g.civil.pins || []).push(m.p); return;
       case 'optoast': if (!H) g.hud?.toast(m.x); return;

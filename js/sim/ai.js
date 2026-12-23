@@ -385,7 +385,7 @@ export class AI {
     const mate = this.squad.members.find((m) => m !== this && m.a.alive && m.state === 'idle' && !m.a.mount && dist(m.a.x, m.a.y, a.x, a.y) < (r < 0.4 ? 10 : 3.6));
     if (mate && r < 0.6 && !(mate.nook && mate.nook.type === 'chat') && !mate.path) { const P = talkSpots(g, a, mate.a); if (P) { this.actT = mate.actT = rnd(16, 34) + dist(a.x, a.y, mate.a.x, mate.a.y) * 1.3; mate.a.act = null; this.chatWith = mate; mate.chatWith = this; this.nook = Object.assign(P[0], { type: 'chat', cycle: 2.4 }); mate.nook = Object.assign(P[1], { type: 'chat', cycle: 2.9 }); if (RG.next() < 0.5) this.say('callout', 0.3); return; } }
     if (r < 0.75) { this.actT = rnd(20, 48); const S = backSpot(g, a, a.x, a.y), cycle = rnd(4.5, 7); if (S) this.nook = Object.assign(S, { type: 'smoke', cycle }); else a.startAct('smoke', 99, { cycle }); return; }
-    this.actT = rnd(5, 15); if (r > 0.8) { a.gesture(this.role === 'leader' && !a.indoor && r > 0.9 ? 'binos' : ['drink', 'check', 'stretch', 'wipe'][Math.floor(r * 997) % 4]); }
+    this.actT = rnd(5, 15); if (r > 0.8) { a.gesture(this.role === 'leader' && !a.indoor && r > 0.9 ? 'binos' : ['drink', 'check', 'stretch', 'wipe', 'lace', 'watch', 'roll', 'dust'][Math.floor(r * 997) % 8]); }
   }
   think() {
     const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.brg && this.barrage(t)) return; if (this.tube && this.tubeThink(t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
@@ -892,7 +892,7 @@ export class FriendlyAI extends AI {
     if (this.a.role === 'ammo' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.order.type !== 'clear' && this.supplyThink(t)) return;
     if (!this.visible && !a.veh && t - this.engageT > 8 && (this.order.type === 'follow' || this.order.type === 'hold') && a.inv && this.trunkThink(t)) return; if (this.tkT) { this.tkT = null; this.tkN = t + 10; }
     // un rato sin novedad y el jefe parado: bebe, comprueba el arma, mira el plano o los prismáticos
-    if (!this.visible && !this.path && !a.veh && t - this.engageT > 14 && a.speed < 0.1 && P.speed < 0.3 && a.supp < 0.05 && this.order.type !== 'clear') restless(this, a, t, a.indoor ? ['check', 'drink', 'wipe', 'stretch'] : this.role === 'dmr' ? ['binos', 'check', 'drink', 'binos'] : this.idx === 0 ? ['map', 'binos', 'drink', 'check'] : ['check', 'drink', 'wipe', 'stretch', 'binos'], 18);
+    if (!this.visible && !this.path && !a.veh && t - this.engageT > 14 && a.speed < 0.1 && P.speed < 0.3 && a.supp < 0.05 && this.order.type !== 'clear') restless(this, a, t, a.indoor ? ['check', 'drink', 'wipe', 'stretch', 'watch', 'roll', 'dust'] : this.role === 'dmr' ? ['binos', 'check', 'drink', 'binos'] : this.idx === 0 ? ['map', 'binos', 'drink', 'check', 'watch', 'roll'] : ['check', 'drink', 'wipe', 'stretch', 'binos', 'lace', 'watch', 'roll', 'dust'], 18);
     // granadas: de mano a quien está a cubierto cerca; de 40 mm a posiciones lejanas (granadero)
     if (this.roe === 'free' && this.know && this.lob(t)) return;
     if (this.order.type === 'suppress' && t > this.order.t) { this.order = this.order.prev || { type: 'follow' }; }

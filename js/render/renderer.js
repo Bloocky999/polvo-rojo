@@ -30,6 +30,7 @@ export class Renderer {
     this.low = new PX.Container(); this.high = new PX.Container(); this.fx = new PX.Container();
     this.lowProps = new PX.Container(); this.lowShadow = new PX.Container(); this.lowActors = new PX.Container(); this.lowPart = new PX.Container(); this.lowTop = new PX.Container();
     this.lowActors.sortableChildren = true;
+    this.actorShadow = new PX.Container(); this.actorShadow.filters = [new PX.AlphaFilter(0.5)]; this.lowShadow.addChild(this.actorShadow); // las de las personas: opacas entre sí, transparentes en conjunto
     this.low.addChild(this.lowProps, this.lowShadow, this.lowActors, this.lowPart, this.lowTop);
     this.highStatic = new PX.Container(); this.highPart = new PX.Container(); this.high.addChild(this.highStatic, this.highPart);
     this.fxPart = new PX.Container(); this.tracers = new PX.Graphics(); this.fx.addChild(this.tracers, this.fxPart);
@@ -173,7 +174,7 @@ export class Renderer {
     const x0 = cam.x - vw / 2 + sx + cam.kx, y0 = cam.y - vh / 2 + sy + cam.ky;
     this.view0 = { x0, y0, vw, vh, ppm }; this.cull(x0, y0, x0 + vw, y0 + vh);
     for (const L of [this.low, this.high, this.fx]) { L.scale.set(ppmA); L.position.set(-x0 * ppmA, -y0 * ppmA); }
-    this.syncWorld();
+    this.syncWorld(); this.actorShadow.visible = this.actorShadow.children.some((c) => c.visible && c.renderable);
     R.render(this.low, { renderTexture: this.rtLow, clear: true });
     R.render(this.high, { renderTexture: this.rtHigh, clear: true });
     R.render(this.fx, { renderTexture: this.rtFx, clear: true });

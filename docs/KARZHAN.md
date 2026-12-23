@@ -27,3 +27,21 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
 - **Guardado**: una partida, del anfitrión, cada minuto y tras cada cosa importante.
 
 Pruebas: `node tests/run.mjs karzhan`
+
+## Radio (tecla 9)
+
+`war/relay.js` decide y `sim/sky.js` calcula las caídas. Se pide desde cualquier sitio, hasta tres envíos a la vez, y se paga al pedir.
+
+- En paracaídas (unos 45 s): caja de munición y curas, equipo de fuego, escuadra, Humvee de carga y Humvee artillado (1 base). Hace falta un
+  sitio despejado. En el aire no son personajes: aparecen al tocar el suelo, así que nadie puede dispararles mientras bajan.
+- Por carretera (unos 2 min): equipo de fuego en Humvee y escuadra en camión, que se bajan y el vehículo se vuelve; technical, Humvee artillado
+  (1 base) y BMP-1 (3 bases), que se quedan con su dotación. Entran por la salida del mapa con menos camino. Hasta los últimos 400 m solo se
+  calcula su avance; desde ahí son vehículos de verdad y se pueden perder. A la vuelta desaparecen al salir del mapa o a más de 330 m de todos.
+- Si no hay paso, se devuelve lo pagado. Al guardar, también lo que no haya llegado.
+
+## Pueblos
+
+Cada pueblo y cada capital tiene su opinión (`Lib.op`, de 0 a 1): una de partida, lo que ha pasado allí (`s.op`) y algo de la fama general.
+Sube al vendar vecinos, echar a la milicia y repartir ayuda; baja con cada vecino muerto por nuestro fuego. Se ve en la pestaña Pueblos, en el
+arco de color de cada pueblo en el mapa y en el aviso al entrar. Por debajo de 0,30 algún hombre del pueblo saca un fusil y se une a la milicia
+(hasta seis por pueblo y partida); por debajo de 0,24, si el pueblo es nuestro, la milicia puede preparar un ataque. Por encima da inteligencia.

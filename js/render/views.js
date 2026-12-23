@@ -5,10 +5,12 @@ import { drawM2 } from './vehicleArt.js';
 import { hatchOpen } from '../sim/turret.js';
 import { lerp, rnd, clamp, angDiff } from '../core/util.js';
 import { GM } from '../world/materials.js';
-import { Rig, droppedGun } from './rig.js';
+import { Rig, droppedGun, GUNS } from './rig.js';
+import { bodyShadow } from './shade.js';
 import { paintDoor, TPPM } from './paint.js';
 import { VehicleView, poseOf } from './vehicles.js';
 import { FiresView, muzzleAt } from './firesView.js';
+import { SkyView } from './skyView.js';
 import { boarding } from './boarding.js';
 import { backed } from '../sim/spots.js';
 const PX = window.PIXI;
@@ -20,7 +22,7 @@ const gunLook = (a) => { const q = a.guns[a.gi]; return q.w.draw || q.id; }; // 
 export class ActorView {
   constructor(game, a) {
     this.g = game; this.a = a; const R = game.renderer; this.rig = new Rig(a.kit, gunLook(a));
-    R.lowActors.addChild(this.rig.root); R.lowShadow.addChild(this.rig.shadow); this.rig.shadow.scale.set(0.0085, 0.0068);
+    R.lowActors.addChild(this.rig.root); R.actorShadow.addChild(this.rig.shadow);
     if (a.team) this.rig.root.alpha = 0; // los hostiles aparecen solo cuando se les ve
   }
   // muerte: el cuerpo cae (ragdoll), el arma sale despedida y se forma el charco
@@ -74,9 +76,9 @@ export class ActorView {
     if (a.act && a.act.type === 'smoke' && a.speed < 0.1) { if (this.bkA !== a.act || (this.bkT = (this.bkT || 0) - dt) <= 0) { this.bkA = a.act; this.bkT = 0.6; this.bk = backed(this.g, a) ? 1 : 0; } const c = (a.act.cyc || 0) % 1; if (c > 0.48 && c < 0.6 && this.rig.root.renderable !== false && Math.random() < 0.5) this.g.fx.smokeTrail(a.x + Math.cos(a.aim) * 0.32, a.y + Math.sin(a.aim) * 0.32); } else { this.bk = 0; this.bkA = null; }
     this.rig.update({ supp: a.supp, down: a.alive && a.lying && !a.sit && !a.veh && !a.trans, sit: a.alive ? a.sit : null, dragged: !!(a.ai && a.ai.dragged) || !!this.g.drag.on(a), dragAt: DP ? [DP.o._dx ?? DP.o.x, DP.o._dy ?? DP.o.y] : null, board: B.bp || null, back: this.bk || 0, limp: B.on && !B.bp ? 0 : limpOf(a), nvg: a.nvg, work: this.work, crate: a.mort && a.mort.crate, act: a.act, low: a.low && !a.ads, blind: a.blind, over: a.overK > 0 && gun.reload < 0 ? a.overK : 0, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, mountLean: hold && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: (a.fall && a.fall.part) || (a.lastHit && a.lastHit.part) || 'thorax', spent: gun.id === 'rpg7' && !gun.chamber, stow: B.stow, look: B.look, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: BV ? BV[0] : B.on ? 0 : a.vx, vy: BV ? BV[1] : B.on ? 0 : a.vy, crouch: B.bp ? B.bp.C > 0.5 : a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, reload: gun.reload, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open || hatchOpen(a) : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? (a.mount && a.mount.list ? 28 : 24) : 12) : a.alive ? 10 + y * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over && !(a.pull && a.pull.t > 0.36));
-    const sd = this.g.sunShadow || [0.5, -0.2]; const sh = this.rig.shadow; const h = a.alive ? a.height : 0.25;
-    const bc = a.alive ? null : this.rig.bodyCenter(); a._bc = bc; sh.position.set((bc ? bc[0] : x) + sd[0] * h * 0.45, (bc ? bc[1] : y) + sd[1] * h * 0.45); if (bc) sh.scale.set(0.012, 0.009); sh.alpha = (a.alive ? 0.5 : 0.25) * a.sunlit + 0.12; sh.visible = !a.veh && this.rig.root.visible && this.rig.root.alpha > 0.05;
-    sh.alpha *= this.rig.root.alpha;
+    const sh = this.rig.shadow; a._bc = a.alive ? null : this.rig.bodyCenter(); sh.visible = !a.veh && !(a.trans && a.trans.v) && this.rig.root.visible && this.rig.root.alpha > 0.05; sh.alpha = this.rig.root.alpha;
+    // un cuerpo que ya no se mueve conserva la suya
+    if (sh.visible) { const R = this.rig, sun = a.sunlit, key = R.rag && R.rag.asleep ? sun.toFixed(1) : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null); this.shK = key; }
   }
 }
 
@@ -171,7 +173,7 @@ export class Views {
     // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
     game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team && a.alive) a.rig.root.alpha = 0; else if (!a.team) a.rig.root.alpha = 1; });
-    this.fires = new FiresView(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
+    this.fires = new FiresView(game); this.sky = new SkyView(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
     game.events.on('flinch', (a, ang) => a.rig && a.rig.hit(ang));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
@@ -189,7 +191,7 @@ export class Views {
     for (const c of this.cars) c.render(dt, alpha);
     for (const v of this.doors) v.render();
     for (const v of this.emps) v.render();
-    this.renderProjectiles(); this.fires.render(dt);
+    this.renderProjectiles(); this.fires.render(dt); this.sky.render();
   }
   // montones de objetos en el suelo
   pile(b) {

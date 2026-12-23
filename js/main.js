@@ -42,7 +42,7 @@ const DT = 1 / 60, TERR_SIZE = 1024;
 // ---------------------------------------------------------------- entrada
 // mapa: una pulsación, un cambio. Con M mantenida el teclado repite la tecla, y algunos sistemas lo hacen soltándola y pulsándola
 let mHeld = false, mUp = -1e9;
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'Digit8', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'Digit8', 'Digit9', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const zeus = new ZeusUI(inp); // se engancha a la partida al empezar
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open) || (game.libUI && game.libUI.open);
@@ -59,6 +59,7 @@ addEventListener('keydown', (e) => {
     if ((e.code === 'Tab' || e.code === 'KeyI') && pa?.alive) { e.preventDefault(); if (game.invUI.open) closeUI(); else { closeUI(); game.invUI.show(game.loot.near(game.player.a)); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; } return; }
     if (e.code === 'KeyH' && pa?.alive) { if (game.medUI.open) closeUI(); else { closeUI(); game.medUI.show(); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; } return; }
     if (e.code === 'KeyP' && pa && game.warView && game.warView.lib) { e.preventDefault(); if (game.libUI.open) closeUI(); else game.openLib(); return; }
+    if (e.code === 'Digit9' && pa && game.warView && game.warView.lib && !game.mapOpen) { e.preventDefault(); if (game.libUI.open) closeUI(); else game.openLib('radio'); return; }
     if (e.code === 'Escape' && uiOpen()) { closeUI(); return; }
     if (e.code === 'Escape' && game.mapOpen) { openMap(false); return; }
   }
@@ -354,7 +355,7 @@ function giveOrder(type, wx, wy, o = {}) {
 game.giveOrder = giveOrder;
 // fuego de mortero sobre un punto: explosivas, humo o iluminación
 game.askFire = (x, y, sh) => { const F = game.fires; if (!game.player.a.alive) return; if (idleHands(game.player.a)) game.player.a.startAct('radio', 2.4, { soft: 1 }); if (game.net && !game.net.isHost) { game.net.toHost({ t: 'fuego', by: game.player.a.id, x: Math.round(x), y: Math.round(y), sh }); return; } const e = F.request(game.player.a, x, y, sh); if (e) game.hud.toast(e); };
-game.openLib = () => { if (game.mapOpen) openMap(false); closeUI(); game.libUI.show(); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; };
+game.openLib = (tab) => { const p = game.player.a, d = Math.hypot(inp.wx - p.x, inp.wy - p.y), at = !game.mapOpen && d > 12 ? { x: p.x + (inp.wx - p.x) * Math.min(1, 90 / d), y: p.y + (inp.wy - p.y) * Math.min(1, 90 / d) } : null; if (game.mapOpen) openMap(false); closeUI(); game.libUI.show(tab, at); if (tab === 'radio' && idleHands(p)) p.startAct('radio', 4, { soft: 1 }); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; };
 game.askLib = (o) => { const a = game.player.a; if (game.lib) { const t = game.lib.req(a, o); if (t) game.hud.toast(t); } else game.net?.toHost({ t: 'lib', by: a.id, o }); };
 game.askSupport = (x, y) => { const F = game.front; if (idleHands(game.player.a)) game.player.a.startAct('radio', 2.4, { soft: 1 }); if (F && F.ops) game.hud.toast(F.ops.support(game.player.a, x, y)); else game.net?.toHost({ t: 'opsup', by: game.player.a.id, x: Math.round(x), y: Math.round(y) }); };
 function step(dt) {

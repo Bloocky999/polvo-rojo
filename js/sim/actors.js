@@ -114,7 +114,7 @@ export class Actor {
     this.aim = o.dir || 0; this.aimP = this.aim; this.crouch = !!o.crouch; this.sprint = false; this.ads = false; this.alive = true; this.downed = false;
     this.health = new Health(o.armor || {});
     this.guns = (o.guns || ['akm']).map((id) => makeGun(id, o.mags)); this.gi = 0;
-    this.kit = makeKit(o.kit || 'militia', this.id, o.role); this.role = o.role || null;
+    this.kit = makeKit(o.kit || 'militia', o.seed ?? this.id, o.role); this.role = o.role || null;
     this.grenades = o.grenades || 0; this.act = null; this.bandages = o.bandages ?? 2; this.indoor = false; this.low = false; this.blind = false; this.overT = false; this.overK = 0; this.dragged = null;
     this.stepD = 0; this.foot = 1; this.bloody = 0; this.lastShot = -99; this.supp = 0; this.litT = 0; this.flashlight = false;
     this.speed = 0; this.recoilV = 0; this.hitDirT = 0; this.sunlit = 1; this._sunT = 0;

@@ -112,7 +112,7 @@ export class PlayerCtl {
     sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
     a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
     // parado un buen rato sin que pase nada: se estira, comprueba el arma, bebe
-    if (ml || a.ads || inp.mouseL || inp.locked || a.supp > 0.02 || a.crouch) { this.calmT = 0; if (ml) endGesture(a, 'drink', 'check', 'wipe', 'stretch'); } else if ((this.calmT = (this.calmT || 0) + dt) > 16) restless(this, a, g.time, ['check', 'drink', 'wipe', 'stretch'], 20);
+    if (ml || a.ads || inp.mouseL || inp.locked || a.supp > 0.02 || a.crouch) { this.calmT = 0; if (ml) endGesture(a, 'drink', 'check', 'wipe', 'stretch', 'lace', 'watch', 'roll', 'dust'); } else if ((this.calmT = (this.calmT || 0) + dt) > 16) restless(this, a, g.time, ['check', 'drink', 'wipe', 'stretch', 'watch', 'roll', 'dust'], 20);
     // resistencia y respiración
     if (a.sprint && a.speed > 2) this.stamina = Math.max(0, this.stamina - dt * 0.12 * (2 - this.weightFactor())); else if (!a.overT) this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.14 : 0.075));
     this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + a.health.painEff * 0.5, dt * 2);

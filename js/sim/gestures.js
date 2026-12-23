@@ -11,9 +11,11 @@ export const GEST = {
   // señas de mando
   sfollow: T(1.1), shold: T(1.2), smove: T(0.9), srally: T(1.3), sdown: T(1.1),
   // guardia y descanso
-  drink: T(3.4), binos: T(5), map: T(6, { kneel: 1 }), stretch: T(2.4), wipe: T(1.6),
+  drink: T(3.4), binos: T(5), map: T(6, { kneel: 1 }), stretch: T(2.4), wipe: T(1.6), lace: T(3.6, { kneel: 1 }), watch: T(1.9), roll: T(2.6), dust: T(2.2), salute: T(1.5), fist: T(1.3),
+  // paracaídas y radio
+  chute: T(5.5, { kneel: 1 }), radio: T(3),
   // civiles
-  runcover: T(9, { loop: 1 }), point: T(1.8), mourn: T(9, { loop: 1, kneel: 1 }), phone: T(9, { loop: 1 }), tea: T(9, { loop: 1 }),
+  runcover: T(9, { loop: 1 }), point: T(1.8), mourn: T(9, { loop: 1, kneel: 1 }), phone: T(9, { loop: 1 }), tea: T(9, { loop: 1 }), wave: T(2.4), shoo: T(2.6), armup: T(3.4, { kneel: 1 }),
 };
 export const SIGNAL = { follow: 'sfollow', hold: 'shold', defend: 'shold', move: 'smove', clear: 'smove', suppress: 'smove', regroup: 'srally', mount: 'sfollow', dismount: 'sfollow' };
 // ¿tiene las manos libres para un gesto?

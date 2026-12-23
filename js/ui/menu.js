@@ -6,14 +6,14 @@ import { ROLES, squadRoles, ROLE_ORDER } from '../sim/items.js';
 import { store } from '../core/util.js';
 import { $, h, add, icon, seg } from './kit.js';
 import { paintRecord } from './record.js';
-import { synth, radioize, speaker, LINES, VSR } from '../audio/speech.js';
+import { clip, radioize, LINES } from '../audio/speech.js';
 export { TEAM as NAMES };
 
 // muestra de voces: una frase al azar de una situación al azar, con un hablante distinto cada vez
 const NM = { spot: 've al enemigo', underfire: 'bajo fuego', attack: 'ataque', reload: 'recarga', grenade_in: 'granada', downed: 'herido', man_down: 'compañero caído', retreat: 'retirada', chat: 'charla', radio: 'radio', ambush_wait: 'emboscada, en susurros', taunt: 'burla', contact: 'contacto', ack_move: 'acuse de orden', hit: 'herido', target_down: 'baja confirmada', medic_go: 'médico en camino', grenade_out: 'granada fuera' }; let AC = null;
 export function sayVoice(lang, out) {
-  const sits = Object.keys(LINES[lang]).filter((k) => NM[k]), sit = sits[(Math.random() * sits.length) | 0], L = LINES[lang][sit], v = (Math.random() * (L.length - 1)) | 0, spk = (Math.random() * 8) | 0; let a = synth(lang, L[v + 1], L[0] === 'r' ? 'n' : L[0], speaker(lang, spk), v + 1 + spk * 31); if (lang === 'varan' || L[0] === 'r') a = radioize(a, v + spk);
-  const C = AC || (AC = new (window.AudioContext || window.webkitAudioContext)()); C.resume?.(); const buf = C.createBuffer(1, a.length, VSR); buf.copyToChannel(a, 0); const s = C.createBufferSource(); s.buffer = buf; const g = C.createGain(); g.gain.value = 0.8; s.connect(g); g.connect(C.destination); s.start(); if (out) out.textContent = `${lang === 'qaliri' ? 'Milicia' : 'Equipo Halcón'}: ${NM[sit]}.`;
+  const sits = Object.keys(LINES[lang]).filter((k) => NM[k]), sit = sits[(Math.random() * sits.length) | 0], L = LINES[lang][sit], v = (Math.random() * (L.length - 1)) | 0, spk = (Math.random() * 8) | 0; c = clip(lang, sit, v, spk); if (!c) return;
+  const C = AC || (AC = new (window.AudioContext || window.webkitAudioContext)()); C.resume?.(); C.decodeAudioData(c.d).then((b) => { if (lang === 'varan' || L[0] === 'r') { const a = radioize(b.getChannelData(0), v + spk, b.sampleRate), r = C.createBuffer(1, a.length, b.sampleRate); r.copyToChannel(a, 0); b = r; } const s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.playbackRate.value = c.rate; g.gain.value = 0.8; s.connect(g); g.connect(C.destination); s.start(); }); if (out) out.textContent = `${lang === 'qaliri' ? 'Milicia' : 'Equipo Halcón'}: ${NM[sit]}.`;
 }
 // ---------------------------------------------------------------- navegación
 const NAV = [['ops', 'Jugar'], ['camp', 'Campaña'], ['kit', 'Equipo'], ['log', 'Historial', 1], ['set', 'Ajustes', 1]], DN = { recluta: 'recluta', veterano: 'veterano', elite: 'élite' };

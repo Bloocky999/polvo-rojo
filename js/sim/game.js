@@ -31,6 +31,7 @@ import { Fires } from './fires.js';
 import { Mines } from './mines.js';
 import { Allies } from '../war/allies.js';
 import { Drag } from './drag.js';
+import { Sky } from './sky.js';
 import { Zeus } from './zeus.js';
 import { Tripods } from './tripods.js';
 import { Civil } from './civil.js';
@@ -88,7 +89,7 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = null }) {
-  new Fires(g); new Mines(g); new Allies(g); new Civil(g); new Zeus(g); new Tripods(g);
+  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Civil(g); new Zeus(g); new Tripods(g);
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -119,7 +120,7 @@ const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W
 // un miliciano a partir de su puesto. asleep: nace fuera de la zona de detalle (territorio)
 function spawnHostile(g, s, asleep) {
   if (s.civ) return g.civil.puppet(s); if (s.tm === 0) return spawnAlly(g, s); const W = g.world, client = !!g.net && !g.net.isHost, [x, y] = s.mount !== undefined || asleep || s.id ? [s.x, s.y] : snapTo(W, s.x, s.y);
-  const a = new Actor(g, { id: s.id, team: 1, x, y, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: 'militia', role: s.role || (s.wpn === 'svd' ? 'dm' : null), armor: { helmet: 0 }, mags: s.wpn === 'pkm' ? 3 : 4, crouch: s.crouch, bandages: s.role === 'leader' ? 3 : 2 }); a.sp = s;
+  const a = new Actor(g, { id: s.id, team: 1, x, y, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: s.reb ? 'rebel' : 'militia', seed: s.reb, role: s.role || (s.wpn === 'svd' ? 'dm' : null), armor: { helmet: 0 }, mags: s.wpn === 'pkm' ? 3 : 4, crouch: s.crouch, bandages: s.role === 'leader' ? 3 : 2 }); a.sp = s;
   a.indoor = W.indoor(a.x, a.y); if (a.kit.head === 'helmet') a.health.helmet = 1; a.owner = 0; a.remote = client; let ai = null;
   if (client) g.hostiles.push({ a, state: 'idle', squad: { name: s.sq }, say() {} });
   else { const sq = g.squads[s.sq] || (g.squads[s.sq] = new Squad(g, s.sq)); ai = new AI(g, a, s, sq); g.hostiles.push(ai); }
@@ -288,7 +289,7 @@ export function stepWorld(g, dt, inp) {
   for (const ai of g.ai) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.mines.update(dt); g.allies.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.trips.update(); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.trips.update(); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);

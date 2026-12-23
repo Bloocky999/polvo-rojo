@@ -30,3 +30,15 @@ planos y líneas de despiece. Se han quitado correas y fondos, se han plegado lo
 | Cargador AKM | Surplus Kalashnikov Magazines bright noBG.jpg | Votesmall | CC BY-SA 4.0 |
 
 Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licencia.
+
+## Voces
+
+Las frases son texto propio, leído por voces neuronales con [Piper](https://github.com/rhasspy/piper) y guardado en `js/audio/voiceBank.js`.
+Se rehacen con `tools/voces/hacer.py` (los textos, en `tools/voces/textos.py`).
+
+| Idioma | Voz | Origen | Licencia |
+|---|---|---|---|
+| Inglés | en_US-libritts_r-medium, locutores 438, 642, 876, 186 y 648 | [LibriTTS-R](http://www.openslr.org/141/) | CC BY 4.0 |
+| Árabe | ar_JO-kareem-medium | [arabicttstrain](https://github.com/AliMokhammad/arabicttstrain/), de Ali Mokhammad | la que indique su página; la ficha de la voz no concreta ninguna |
+
+El juego es de uso privado. Antes de distribuirlo habría que aclarar la licencia de la voz árabe.
