@@ -475,7 +475,7 @@ void main(){ vec3 c=texture(uSrc,vUv).rgb; float l=max(c.r,max(c.g,c.b)); O=vec4
 // ---------------------------------------------------------------- post-proceso final
 export const POST_FS = HEAD + `
 in vec2 vUv; out vec4 O;
-uniform sampler2D uLit, uBloom; uniform vec4 uFX; uniform vec4 uFX2; uniform vec2 uRes; uniform float uT, uNight, uGrain, uNV;
+uniform sampler2D uLit, uBloom; uniform vec4 uFX; uniform vec4 uFX2; uniform vec2 uRes; uniform float uT, uNight, uGrain, uNV; uniform vec3 uNVC[4]; uniform vec2 uNVN;
 void main(){
   vec2 uv=vUv, dc=uv-.5; float r2=dot(dc,dc);
   float ca=(uFX.x*0.5+uFX.y*0.8+uFX2.x)*0.006;
@@ -487,9 +487,9 @@ void main(){
   vec3 sh= uNight>.5 ? vec3(0.88,0.96,1.14) : vec3(0.95,1.0,1.05); vec3 hl= uNight>.5 ? vec3(1.0,0.99,0.97) : vec3(1.05,1.0,0.93);
   c*=mix(sh,hl,smoothstep(.15,.8,l));
   c=mix(c,smoothstep(0.,1.,c),0.25);
-  // imagen del visor: fósforo verde, halo en las luces, centelleo de los tubos y el borde redondo de las dos lentes
+  // imagen del visor: el color del fósforo elegido, halo en las luces, centelleo de los tubos y el borde redondo de las dos lentes
   if(uNV>0.){ vec3 hb=texture(uBloom,uv).rgb; float m=dot(c,vec3(.36,.5,.14))+dot(hb,vec3(.5)); vec2 q=dc*vec2(uRes.x/uRes.y,1.); float tl=min(length(q-vec2(.3,0.)),length(q+vec2(.3,0.))), n1=fract(sin(dot(floor(uv*uRes*.5)+fract(uT*7.3)*317.,vec2(12.9898,78.233)))*43758.5453), n2=fract(sin(dot(floor(uv*uRes*.5)+fract(uT*3.1)*911.,vec2(39.346,11.135)))*24634.6345);
-    m=clamp(m,0.,1.4); vec3 g=mix(vec3(.02,.075,.03),vec3(.34,1.,.42),pow(m,.92)); g=mix(g,vec3(.86,1.,.88),smoothstep(.78,1.25,m)); g+=vec3(.25,.8,.35)*((n1-.5)*.085+step(.9985,n2)*.4*(1.-m)); g*=1.-.93*smoothstep(.56,.74,tl)-.18*smoothstep(.3,.56,tl); c=mix(c,g,uNV); }
+    m=clamp(m,0.,1.4); tl*=uNVN.y; vec3 g=mix(uNVC[0],uNVC[1],pow(m,.92)); g=mix(g,uNVC[2],smoothstep(.78,1.25,m)); g+=uNVC[3]*uNVN.x*((n1-.5)*.085+step(.9985,n2)*.4*(1.-m)); g*=1.-.93*smoothstep(.56,.74,tl)-.18*smoothstep(.3,.56,tl); c=mix(c,g,uNV); }
   c*=clamp(1.-r2*(0.62+uFX.x*1.6+uFX.y*0.9),0.,1.);
   c=mix(c,c*vec3(1.35,0.62,0.58),uFX.w*clamp(r2*2.4,0.,1.));
   float g=fract(sin(dot(uv*uRes+fract(uT)*91.7,vec2(12.9898,78.233)))*43758.5453); c+=(g-.5)*uGrain;

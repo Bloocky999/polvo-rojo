@@ -19,6 +19,7 @@ export class Tripods {
   can(a, M) { return !!M && M.port && M.free() && a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !a.carry && !a.mort && dist(a.x, a.y, M.x, M.y) < 2.2; }
   pack(a, M) { if (!this.can(a, M) || a.busy) return false; a.startAct('mortar', TIME[M.kind], { pack: 1, trip: M.kind, x: M.x, y: M.y, done: () => { if (!this.auth) this.g.net.toHost({ t: 'treq', a: 'pack', id: M.id, by: a.id }); else this.packed(a, M); } }); return true; }
   packed(a, M) { if (!this.can(a, M) || !this.g.emplacements.includes(M)) return false; const c = { trip: 1, kind: M.kind, id: M.zeus ? this.nid++ : M.id, gun: M.gun, slow: SLOW[M.kind] }; if (M.zeus) this.g.zeus.del({ k: 'e', id: M.id }); else this.remove(M); c.gun.reload = -1; a.carry = c; this.g.audio?.foley('gear', a.x, a.y, 1); this.sync(); return true; }
+  carryOf(kind, gun) { gun.reload = -1; return { trip: 1, kind, id: this.nid++, gun, slow: SLOW[kind] }; }
   // ---------------------------------------------------------------- montar
   // dónde quedaría: delante, en el suelo, o encima de algo bajo y llano. Devuelve [x, y, z] o por qué no
   place(a, X, Y) {
@@ -53,5 +54,5 @@ export class Tripods {
     for (const [id, kind, x, y, z, dir, ...G] of m.L) { let M = g.emp(id); if (M && (M.x !== x || M.y !== y || M.dir !== dir)) { this.remove(M); M = null; } if (!M) M = this.add({ id, kind, x, y, z, dir }); if (M.user !== me) fill(M.gun, G); }
     for (const a of g.humans) { const q = m.c.find((k) => k[0] === a.id); if (q) a.carry = { trip: 1, id: q[1], kind: q[2], slow: SLOW[q[2]], gun: fill(makeGun(EMPK[q[2]].w), q.slice(3)) }; else if (a.carry && a.carry.trip) a.carry = null; }
   }
-  onReq(m, a) { if (m.a === 'pack') { if (!this.packed(a, this.g.emp(m.id))) this.sync(); } else if (m.a === 'set') { if (!(dist(a.x, a.y, m.x, m.y) < 3 && Number.isFinite(m.dir) && this.placed(a, m.x, m.y, m.dir))) this.sync(); } }
+  onReq(m, a) { if (m.a === 'stow' || m.a === 'load') { const C = this.g.cargo, v = this.g.vehicles.get(m.v); if (!(m.a === 'stow' ? C.stowed(a, v) : C.unstowed(a, v, m.uid))) { this.sync(); this.g.fires.sync(); } return; } if (m.a === 'pack') { if (!this.packed(a, this.g.emp(m.id))) this.sync(); } else if (m.a === 'set') { if (!(dist(a.x, a.y, m.x, m.y) < 3 && Number.isFinite(m.dir) && this.placed(a, m.x, m.y, m.dir))) this.sync(); } }
 }

@@ -85,7 +85,7 @@ export class Loot {
   // ---------- invitado: contenido que manda el anfitrión
   receive(m) {
     let b = this.boxes.get(m.id);
-    if (!b) { b = this.make(m.id, { kind: m.k, title: m.ti, x: m.x, y: m.y, grid: new Grid(m.w, m.h, m.ti) }); if (m.k === 'body') { b.actor = this.g.net.byId.get(+m.id.slice(1)); b.gun = b.actor && b.actor.guns[0] && b.actor.guns[0].id; } if (m.k === 'cargo') b.veh = this.g.vehicles.get(+m.id.slice(1)); }
+    if (!b) { b = this.make(m.id, { kind: m.k, title: m.ti, x: m.x, y: m.y, grid: new Grid(m.w, m.h, m.ti) }); b.grid.big = m.k === 'cargo' ? 1 : 0; if (m.k === 'body') { b.actor = this.g.net.byId.get(+m.id.slice(1)); b.gun = b.actor && b.actor.guns[0] && b.actor.guns[0].id; } if (m.k === 'cargo') b.veh = this.g.vehicles.get(+m.id.slice(1)); }
     if (m.ack !== undefined && b.sent > m.ack) return; // aún no incluye lo último que he pedido: llegará otro que sí
     const old = new Map(b.grid.items.map((it) => [it.uid, it])); b.grid.items = [];
     for (const o of m.items) { const p = old.get(o.u), it = p && sig(p) === JSON.stringify(o) ? p : unpackItem(o); if (!it) continue; b.grid.items.push(it); it.parent = b.grid; }

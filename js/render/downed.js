@@ -3,6 +3,8 @@
 // arrastra otro, va boca arriba, con los talones por el suelo. Medidas en metros: x hacia la cabeza, y al costado izquierdo, z hacia arriba
 const S = Math.sin, mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 export const STAND = { head: [0.05, 0, 1.5], neck: [0.02, 0, 1.3], pelvis: [-0.03, 0, 0.82], shL: [0.02, 0.19, 1.28], shR: [0.02, -0.19, 1.28], elL: [0.24, 0.24, 1.05], elR: [0.17, -0.22, 1.05], hL: [0.48, 0.05, 1.15], hR: [0.27, -0.05, 1.1], hipL: [-0.03, 0.1, 0.8], hipR: [-0.03, -0.1, 0.8], knL: [0.16, 0.12, 0.45], knR: [0.1, -0.12, 0.42], ftL: [0.08, 0.13, 0.07], ftR: [-0.06, -0.13, 0.07] };
+// sentado en el suelo con la espalda en la pared: una rodilla arriba y la otra pierna estirada. x: hacia donde mira
+export const SEAT = { head: [-0.07, 0, 0.88], neck: [-0.11, 0, 0.68], pelvis: [-0.02, 0, 0.12], shL: [-0.08, 0.19, 0.66], shR: [-0.08, -0.19, 0.66], elL: [0.12, 0.26, 0.48], elR: [0.1, -0.25, 0.48], hL: [0.3, 0.06, 0.55], hR: [0.15, -0.05, 0.5], hipL: [0.02, 0.1, 0.12], hipR: [0.02, -0.1, 0.12], knL: [0.31, 0.14, 0.42], knR: [0.36, -0.12, 0.14], ftL: [0.42, 0.15, 0.06], ftR: [0.7, -0.15, 0.07] };
 // dónde se aprieta cada herida, sobre el cuerpo tendido
 const HOLD = { head: [0.44, 0.06, 0.27], thorax: [0.14, 0.03, 0.27], stomach: [-0.08, 0.02, 0.26], armL: [0.08, 0.27, 0.2], armR: [0.08, -0.27, 0.2], legL: [-0.42, 0.13, 0.3], legR: [-0.42, -0.13, 0.22] };
 // t: reloj propio · cr: 0 boca arriba, 1 boca abajo · ph: fase del reptar · o: { hurt, treat, drag, bad, sd }

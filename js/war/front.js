@@ -22,7 +22,7 @@ export class Front {
     for (const u of war.units) for (const m of u.men) delete m.a; for (const v of war.vehs) delete v.live;
     g.events.on('death', (a, k) => this.onDeath(a, k)); const noise = g.noise; g.noise = (x, y, r, type, src, b) => { noise(x, y, r, type, src, b); if (type === 'shot' && src && r >= 60) this.heard(x, y, src.team); };
     war.on.dead = [(u) => { const c = this.cmds.get(u.id); if (c) c.drop(); }]; war.on.split = [(u, G, L) => { const c = this.cmds.get(u.id); for (const m of L) { const ai = this.men.get(m.id); if (ai) { ai.wu = G; ai.cmd = null; ai.seat = null; ai.route = null; if (c) c.ais = c.ais.filter((q) => q !== ai); } } }]; war.on.control = [(i, old) => this.flipped(i, old)]; }
-  closest(x, y) { let d = 1e9; for (const h of this.g.humans) if (h.alive && !h.gone) d = Math.min(d, dist(h.x, h.y, x, y)); for (const m of this.g.squad) if (m.a.alive && alone(m) && dist(m.a.x, m.a.y, m.L.x, m.L.y) > 60) d = Math.min(d, dist(m.a.x, m.a.y, x, y)); return d; }
+  closest(x, y) { let d = 1e9; for (const h of this.g.humans) if (h.alive && !h.gone) d = Math.min(d, dist(h.x, h.y, x, y) - Math.max(0, sight(this.g, h) - 115)); { const Z = this.g.zeus; if (Z && Z.on && Z.eye) d = Math.min(d, dist(Z.eye.x, Z.eye.y, x, y)); if (Z && Z.body) d = Math.min(d, dist(Z.body.a2.x, Z.body.a2.y, x, y)); } for (const m of this.g.squad) if (m.a.alive && alone(m) && dist(m.a.x, m.a.y, m.L.x, m.L.y) > 60) d = Math.min(d, dist(m.a.x, m.a.y, x, y)); return d; }
   loaded(x, y) { return this.g.world.loadedAt(x, y); }
   heard(x, y, side) { const k = side + ':' + Math.round(x / 60) + ':' + Math.round(y / 60), t = this.w.t; if (t - (this.shotT.get(k) ?? -99) < 8) return; this.shotT.set(k, t); this.w.noise(x, y, 430, side); }
   // ================================================================ vehículos
@@ -85,7 +85,7 @@ export class Front {
   }
   // ¿aparecería delante de alguien? Entonces entra desde más atrás de su camino, donde no se le vea; si no hay dónde, espera a que no miren
   unseen(u) {
-    if (this.first) return true; const g = this.g, W = g.world, H = g.humans.filter((h) => h.alive && !h.gone), ve = (x, y) => H.some((h) => { const d = dist(h.x, h.y, x, y); return d < sight(g, h) + 3 && (d < 25 || W.los(h.x, h.y, 1.7, x, y, 1.6)); }); if (!ve(u.x, u.y)) return true;
+    if (this.first || u.must) return true; const g = this.g, W = g.world, H = g.humans.filter((h) => h.alive && !h.gone), ve = (x, y) => H.some((h) => { const d = dist(h.x, h.y, x, y); return d < Math.min(118, sight(g, h) + 3) && (d < 25 || W.los(h.x, h.y, 1.7, x, y, 1.6)); }); if (!ve(u.x, u.y)) return true;
     if (u.st === 'move') for (let d = 12; d <= 140; d += 8) { const p = this.w.behind(u, d); if (!p || !this.loaded(p[0], p[1])) break; if (!ve(p[0], p[1])) { u.x = p[0]; u.y = p[1]; if (p[2] !== undefined) u.h = p[2]; return true; } }
     u.hid = u.hid ?? this.w.t; if (this.w.t - u.hid > 45 && this.closest(u.x, u.y) > 100) { u.hid = undefined; return true; } return false;
   }

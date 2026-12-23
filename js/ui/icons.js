@@ -145,7 +145,7 @@ export function drawItem(x, it, W, H, px) {
   if (it.rot) { x.translate(W, 0); x.rotate(Math.PI / 2); [W, H] = [H, W]; }
   const U = Math.min(W / d.w, H / d.h), pg = px || U / MMG;
   if (d.gun === 'at4' || d.id === 'at4t') { TUBE = (it.gun && it.gun.ammo) || it.ammo || 'at4heat'; if (it.gun && !it.gun.chamber) x.globalAlpha = 0.45; drawGunIcon(x, 'at4', W, H, 0.03, pg); TUBE = 'at4heat'; x.restore(); return; }
-  if (d.kind === 'weapon') { drawGunIcon(x, d.gun, W, H, 0.03, pg); x.restore(); return; }
+  if (d.kind === 'weapon' || d.kind === 'heavy') { drawGunIcon(x, d.gun || d.id, W, H, 0.03, pg); x.restore(); return; }
   if (VMAG.has(d.id)) { const a = it.ammo || AMMO_DEF[CAL[d.magType]]; drawGunVector(x, d.id, W, H, 0.03, { px: px || U / MMC, round: d.cap > 1 && it.count !== 0 && [caseOf(a), COPPER, tipOf(a)] }); x.restore(); return; }
   if (d.kind === 'ammo') { fit(x, [-4, -14, 124, 114], W, H, 0.07); LIFT = 0.12; softShadow(x, (k) => ammoBox(k, d)); x.restore(); return; }
   const spec = ITEMF[d.id] || (d.kind === 'pack' ? ITEMF.pack : null) || ITEMF[d.med];

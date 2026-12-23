@@ -66,9 +66,11 @@ function finish(w, R, o, k, P) {
 export class Ops {
   constructor(g, op, o = {}) { this.g = g; this.F = g.front; this.w = g.war; this.op = op; this.ext = op.ext.find((e) => e.id === o.ext) || op.ext.find((e) => e.id === o.ins) || op.ext[0]; this.rv = o.rv || null; this.from = op.ins.find((e) => e.id === o.ins) || g.D.start; this.charges = 4; this.msgs = []; this.t = 0; this.done = null; this.start = { hum: g.humans.length, mates: g.squad.length }; g.front.ops = this; this.setup(); const u = o.sup && this.rv && this.w.unit(o.sup); if (u && this.w.ready(u)) this.w.order(u, { k: 'hold', x: this.rv.x, y: this.rv.y }, 4); }
   say(t, k = 'info') { t = es(t); this.msgs.push({ t, k, at: Math.round(this.t) }); if (this.msgs.length > 12) this.msgs.shift(); this.n = (this.n || 0) + 1; this.g.events.emit('opmsg', t, k); }
+  // el convoy de la operación espera formado en su depósito desde el principio, con sus vehículos allí: si andaba por el camino, ha vuelto
+  park(u) { const w = this.w, d = w.inst(u.home), [x, y] = d.gate[0]; if (u.st === 'home' && hyp(u.x - x, u.y - y) < 40) return; u.st = 'home'; u.goal = null; u.route = null; u.ri = 0; u.fight = null; u.broke = 0; u.x = x; u.y = y; for (const id of u.vehs) { const v = w.veh(id); if (v && !v.dead) { v.x = x; v.y = y; } } }
   setup() {
     const w = this.w, op = this.op; for (const o of [...op.main, ...op.sec]) {
-      if (o.k === 'convoy') { const u = w.unit(o.u), i = w.inst(o.inst); if (u && !u.dead) { u.hold = 1; u.wait = 1e9; u.opGo = 200; } }
+      if (o.k === 'convoy') { const u = w.unit(o.u), i = w.inst(o.inst); if (u && !u.dead) { this.park(u); u.hold = 1; u.wait = 1e9; u.opGo = 200; u.must = 1; } }
       if (o.k === 'kill') { const u = w.unit(o.u); if (u && !u.dead) { u.hold = 1; u.wait = 1e9; u.opGo = 150; } }
       if (o.k === 'cars') for (const u of w.units) if (u.vehs.some((id) => o.v.includes(id))) { u.hold = 1; u.wait = 1e9; }
       if (o.k === 'tube') { const i = w.inst(o.inst), M = this.g.fires.add({ side: 1, inst: i.id, x: i.x, y: i.y, aim: Math.atan2(this.from.y - i.y, this.from.x - i.x), stock: { he: 40, smk: 0, ill: 0 } }); o.m = M.id; }

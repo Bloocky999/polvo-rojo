@@ -112,7 +112,8 @@ export class HUD {
       }
       if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [['H', 'Curarte'], ['Espacio', 'en el menú: tratar todo']];
       if (a.alive && !a.trans && !a.mount && !a.mort && g.vehicles.list.length) { const v = g.cargo.reach(a); if (v && (!a.veh || pr.length)) pr = [...pr, ['Tab', v.def.trunk.lid ? 'Maletero' : 'Carga']]; }
-      if (a.mort) pr = []; else if (a.act && a.act.type === 'mortar') pr = [['', `${a.carry ? 'Montando' : 'Recogiendo'} ${a.act.trip ? 'la ' + EMPK[a.act.trip].s : 'el mortero'}`]]; else if (pc.tube && a.alive && !a.veh) pr = [['F', `Usar el mortero, ${pc.tube.left} granadas`], ['mantén F', 'Recogerlo']]; else if (a.carry && a.alive && !a.veh && !pr.length) pr = [['mantén F', `Montar ${a.carry.trip ? 'la ' + EMPK[a.carry.kind].s : 'el mortero'}`]];
+      if (a.mort) pr = []; else if (a.act && a.act.type === 'mortar') pr = [['', a.act.stow ? (a.act.stow === 1 ? 'Guardando ' + (a.carry ? g.cargo.nameOf(a.carry) : '') : 'Sacándola del vehículo') : `${a.carry ? 'Montando' : 'Recogiendo'} ${a.act.trip ? 'la ' + EMPK[a.act.trip].s : 'el mortero'}`]]; else if (pc.tube && a.alive && !a.veh) pr = [['F', `Usar el mortero, ${pc.tube.left} granadas`], ['mantén F', 'Recogerlo']]; else if (a.carry && a.alive && !a.veh && g.cargo.slot(a)) pr = [['mantén F', `Guardar ${g.cargo.nameOf(a.carry)}`]];
+      else if (a.carry && a.alive && !a.veh && !pr.length) pr = [['mantén F', `Montar ${a.carry.trip ? 'la ' + EMPK[a.carry.kind].s : 'el mortero'}`]];
       if (!pr.length && a.alive && pc.overHint) pr = pc.overHint > 0 ? (a.overT ? [] : [['mantén Espacio', 'Disparar por encima, a ciegas']]) : a.overT ? [['', 'Demasiado alto para pasar el arma por encima']] : [];
       if (pc.gHold) pr = [['suelta G', 'Lanzar'], ['clic izq.+der.', 'Cancelar']];
       { const near = g.explosives && g.explosives.list.find((o) => o.kind === 'frag' && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', '¡Granada cerca!']]; alert = true; } }
@@ -165,7 +166,7 @@ export class HUD {
     if (prog >= 0) { x.strokeStyle = gun.reload >= 0 ? '#c9b27b' : '#c8574b'; x.lineWidth = 2; x.beginPath(); x.arc(mx, my, rad + 14, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(prog, 0, 1)); x.stroke(); }
     // línea tenue de puntería del arma hacia el cursor (orientación real con balanceo)
     x.strokeStyle = 'rgba(230,235,225,0.07)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px + Math.cos(a.aim) * 30, py + Math.sin(a.aim) * 30); x.lineTo(px + Math.cos(a.aim) * Math.hypot(mx - px, my - py), py + Math.sin(a.aim) * Math.hypot(mx - px, my - py)); x.stroke();
-    for (const m of g.mates || g.squad || []) { const b = m.a; if (!b.alive) continue; const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y);
+    for (const m of a.team === 1 ? [] : g.mates || g.squad || []) { const b = m.a; if (!b.alive) continue; const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y);
       const hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), need = b.downed || heavy, bleed = hh.bleeds.length > 0, pulse = 0.55 + 0.45 * Math.sin(g.time * 6);
       const off = sx < 30 || sy < 40 || sx > innerWidth - 30 || sy > innerHeight - 30;
       if (off) {

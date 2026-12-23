@@ -10,6 +10,8 @@ import { VKEYS } from './vehicles.js';
 import { ask } from '../war/allies.js';
 
 const DIRS = ['al este', 'al sureste', 'al sur', 'al suroeste', 'al oeste', 'al noroeste', 'al norte', 'al noreste'];
+// ¿le ve quien maneja a este soldado? Para la milicia, la cuenta es la suya
+const sees = (a, o) => (a.team === 1 ? !!o._visM : !!o._vis);
 export class PlayerCtl {
   constructor(game, actor) {
     this.g = game; this.a = actor; this.stamina = 1; this.bandages = 4; this.bandT = -1; this.crouchT = false;
@@ -34,7 +36,7 @@ export class PlayerCtl {
   // acciones de la operación (mantener O): lo que hay que tocar está en el mundo y se hace quieto y con las manos libres.
   // Reclutar es la excepción: se hace con F, si no hay una puerta o un arma más a mano. P: pedir apoyo. Funciona igual en un invitado: la lista llega del anfitrión y es él quien valida
   operate(dt, inp) {
-    const g = this.g, a = this.a, A = ((g.warView && g.warView.o && g.warView.o.a) || []).concat(g.mines ? g.mines.acts(a) : [], g.allies ? g.allies.acts(a) : [], g.civil ? g.civil.acts(a) : []); this.actN = null; if (!A.length || !a.alive || a.downed || a.trans || inp.locked) { this.actT = 0; this.opFace = undefined; if (this.opG) { endGesture(a, this.opG); this.opG = ''; } return; } let b = null; for (const q of A) { if (a.veh && (q.id !== 'salir' || a.veh.speed > 1)) continue; const r = Math.hypot(q.x - a.x, q.y - a.y), d = r + (q.l.startsWith('Hablar') ? 9 : 0); if (r < q.r && (!b || d < b.d2)) b = Object.assign({}, q, { d2: d }); }
+    const g = this.g, a = this.a, A = a.team === 1 ? [] : ((g.warView && g.warView.o && g.warView.o.a) || []).concat(g.mines ? g.mines.acts(a) : [], g.allies ? g.allies.acts(a) : [], g.civil ? g.civil.acts(a) : []); this.actN = null; if (!A.length || !a.alive || a.downed || a.trans || inp.locked) { this.actT = 0; this.opFace = undefined; if (this.opG) { endGesture(a, this.opG); this.opG = ''; } return; } let b = null; for (const q of A) { if (a.veh && (q.id !== 'salir' || a.veh.speed > 1)) continue; const r = Math.hypot(q.x - a.x, q.y - a.y), d = r + (q.l.startsWith('Hablar') ? 9 : 0); if (r < q.r && (!b || d < b.d2)) b = Object.assign({}, q, { d2: d }); }
     const rec = !!b && b.id.startsWith('rec'); if (rec && inp.pressed('KeyF') && !this.nearerF(b)) { this.recF = b.id; inp.press.delete('KeyF'); } if (!inp.held('KeyF') || !b || this.recF !== b.id) this.recF = ''; const go = rec ? !!this.recF : inp.held('KeyO'); this.recOK = rec && !this.nearerF(b);
     { const k = b && go && !a.busy && !a.veh && !this.actCD && a.speed < 0.7 ? actGesture(b) : ''; if (this.opG && this.opG !== k) { endGesture(a, this.opG); this.opG = ''; } this.opFace = undefined; if (k) { this.opG = k; if (Math.hypot(b.x - a.x, b.y - a.y) > 0.25) this.opFace = Math.atan2(b.y - a.y, b.x - a.x); if (!a.act || a.act.soft && a.act.type !== k) { a.act = null; a.gesture(k, { dur: b.d }); } } }
     this.actN = b; this.actCD = Math.max(0, (this.actCD || 0) - dt); if (b && go && !a.busy && (a.veh || a.speed < 0.7) && !this.actCD) { this.actT = (this.actT || 0) + dt; if (this.actT >= b.d) { this.actT = 0; this.actCD = 1; if (b.id.startsWith('rec')) ask(g, { k: 'rec', id: +b.id.slice(3) }); else if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: b.id, by: a.id }); else if (b.id.startsWith('mina')) g.mines.disarm(b.id, a); else if (b.id.startsWith('civ')) { const t = g.civil.act(+b.id.slice(3), a); if (t) g.hud?.toast(t); } else if (g.front && g.front.ops) g.front.ops.act(b.id, a); } } else this.actT = 0; if (b && b.id.startsWith('mina') && this.actT > 0) a.crouch = true;
@@ -178,6 +180,7 @@ export class PlayerCtl {
     const cas = (this.cas = g.vehicles.list.length && !bandaging ? g.vehicles.casualty(a) : null); if (cas && inp.pressed(VKEYS.subir) && !inp.locked && !VKEYS.arma.some((k) => inp.held(k))) { g.vehicles.askPull(a, cas); a.updateGun(dt); return; }
     // compañero caído al lado: E lo agarra para arrastrarlo (con Mayús+E se sube al vehículo que haya junto a él)
     const drg = (this.drg = bandaging || cas ? null : g.drag.near(a)); if (drg && inp.pressed(VKEYS.subir) && !inp.locked && !VKEYS.arma.some((k) => inp.held(k))) { if (g.drag.ask(a, drg)) { a.leanT = 0; a.updateGun(dt); return; } }
+    if (a.carry && g.cargo.handle(this, dt, inp)) { this.door = this.car = null; a.updateGun(dt); return; }
     const car = (this.car = g.vehicles.list.length && !bandaging ? g.vehicles.nearest(a) : null); if (car && inp.pressed(VKEYS.subir) && !inp.locked) { a.leanT = 0; if (car.seat < 0) g.hud?.toast('No hay plazas libres por este lado'); else { const gs = car.v.def.seats.findIndex((q) => q.gun !== undefined), want = VKEYS.arma.some((k) => inp.held(k)) && gs >= 0 && car.A.seats.includes(gs) && g.vehicles.empty(car.v, gs) ? gs : car.seat; g.vehicles.board(a, car.v, car.k, want); } a.updateGun(dt); return; }
     const door = g.doors.nearest(a.x, a.y, 1.5);
     this.door = door;
@@ -207,7 +210,7 @@ export class PlayerCtl {
     T.x = o.x; T.y = o.y; T.t = 3.2; T.n++; T.hit = hit || T.hit; T.flash = 0.35;
     // el equipo canta de dónde vienen si el tirador no se ve o está dentro de un edificio
     const W = g.world, i = W.idx(o.x, o.y), inside = i >= 0 && W.bid[i] && W.hi[i] > W.lo[i];
-    if (fresh && (inside || !o._vis) && g.time - (g.threatCallT ?? -9) > 6) {
+    if (fresh && a.team === 0 && (inside || !o._vis) && g.time - (g.threatCallT ?? -9) > 6) {
       g.threatCallT = g.time; const ang = Math.atan2(o.y - a.y, o.x - a.x), k = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8, dm = Math.round(Math.hypot(o.x - a.x, o.y - a.y) / 5) * 5;
       const txt = `¡Te disparan desde ${inside ? 'el edificio ' : ''}${DIRS[k]}, a unos ${dm} metros!`;
       const m = g.squad && g.squad.find((q) => q.a.alive && !q.a.downed); if (m) g.later(0.4, () => m.a.alive && m.callout(txt)); else g.hud?.toast(txt);
@@ -251,7 +254,7 @@ export class PlayerCtl {
     const c = Math.cos(a.aim), s = Math.sin(a.aim); let best = null;
     for (const o of g.actors) {
       if (o === a || !o.alive || o.team === a.team) continue; const dx = o.x - a.x, dy = o.y - a.y, along = dx * c + dy * s; if (along < 1 || along > 160 || (best && along >= best.d)) continue;
-      if (Math.abs(-dx * s + dy * c) > 0.7 + along * 0.008) continue; if (!o._vis) continue;
+      if (Math.abs(-dx * s + dy * c) > 0.7 + along * 0.008) continue; if (!sees(a, o)) continue;
       best = { z: o.aimZFrom(a), d: along };
     }
     return best || { z: 1.1, d: Math.max(60, Math.hypot(wx - a.x, wy - a.y)) };

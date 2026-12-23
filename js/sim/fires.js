@@ -53,6 +53,7 @@ export class Fires {
   sit(a, M) { a.mort = M; a.vx = a.vy = 0; a.sprint = a.ads = false; a.crouch = true; if (a.gun.reload >= 0) a.gun.reload = -1; this.g.audio?.foley('gear', a.x, a.y, 0.6); }
   leave(a) { const M = a.mort; if (!M) return; a.mort = null; M.tg = null; if (a.act && a.act.type === 'mortar') a.act = null; if (M.user === a) M.user = null; if (!this.auth) { if (a === this.g.player.a) this.g.net.toHost({ t: 'mreq', a: 'out', id: M.id, by: a.id }); return; } this.sync(); }
   // recogerlo y cargar con él (21 kg más las granadas), y volver a montarlo
+  tubeOf(st) { return new Tube({ id: this.nid++, stock: Object.assign({ he: 0, smk: 0, ill: 0 }, st) }); }
   pack(a, M) { if (!this.can(a, M) || a.busy) return false; if (a.mort) this.leave(a); a.startAct('mortar', 2.6, { pack: 1, x: M.x, y: M.y, done: () => { if (!this.auth) this.g.net.toHost({ t: 'mreq', a: 'pack', id: M.id, by: a.id }); else this.packed(a, M); } }); return true; }
   packed(a, M) { if (!this.can(a, M)) return false; const i = this.tubes.indexOf(M); if (i < 0) return false; this.tubes.splice(i, 1); M.user = null; M.q = []; M.tg = null; a.carry = M; this.g.audio?.foley('gear', a.x, a.y, 1); this.sync(); return true; }
   unpack(a) {

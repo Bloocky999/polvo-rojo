@@ -20,6 +20,8 @@ planos y líneas de despiece. Se han quitado correas y fondos, se han plegado lo
 | Glock 19 | Glock19 LeftSide.PNG | Usuario de Wikimedia Commons | CC BY-SA 2.5 |
 | Cargador Glock | Glock 17 9mmPara 001.jpg | Spectrums | Dominio público |
 | M2HB | PEO Browning M2 HB Machine Gun.jpg | PEO Soldier | Dominio público |
+| M240B | PEO M240B Profile.jpg | PEO Soldier | Dominio público |
+| Mortero M224 | 60mm lightweight mortar.png (Wikimedia Commons) | Autor en su ficha de Commons | Dominio público |
 | DShK | 12,7-мм станковый пулемёт ДШК образца 1938 года (3-1).jpg | George Shuklin | CC BY-SA 1.0 |
 | Cargadores STANAG y M14 | M1-M14-M16-magazines.JPG | M62 | CC BY-SA 3.0 |
 | Caja de cinta de la M249 | M249 FN MINIMI DA-SC-85-11586 c1.jpg | Departamento de Defensa de EE. UU. | Dominio público |

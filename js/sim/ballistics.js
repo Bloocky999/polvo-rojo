@@ -34,7 +34,7 @@ export class Ballistics {
         if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue;
         // un herido tumbado ocupa casi lo que mide una persona, no solo el ancho del tronco
         // inclinado, aquí solo quedan piernas y caderas: el tronco y la cabeza se comprueban aparte, donde están de verdad
-        const rr = a.downed ? 0.55 : a.r, top = Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) > 0.1 ? a.height * 0.55 : a.height;
+        const rr = a.lying ? 0.55 : a.r, top = Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) > 0.1 ? a.height * 0.55 : a.height;
         const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
         const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
         // a quemarropa la bala nace ya dentro del cuerpo del otro (la boca del arma queda más allá): eso es un impacto
@@ -136,7 +136,7 @@ export class Ballistics {
     const lk = rel > 0.86 ? 1 : rel > 0.5 ? 0.7 : 0, lat = ((b.x - a.x - (a.leanX || 0) * lk) * Math.sin(a.aim) - (b.y - a.y - (a.leanY || 0) * lk) * Math.cos(a.aim));
     let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');
     if ((part === 'thorax' || part === 'stomach') && Math.abs(lat) > 0.17) part = lat > 0 ? 'armR' : 'armL';
-    if (a.downed) part = S.next() < 0.5 ? 'thorax' : S.next() < 0.5 ? 'stomach' : 'legL';
+    if (a.lying) part = S.next() < 0.5 ? 'thorax' : S.next() < 0.5 ? 'stomach' : 'legL';
     const E = b.E, dmgK = (a.isPlayer || a.human ? 0.85 : 1), dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
     // de perfil, el brazo está delante del costado: la bala que lo atraviesa sigue hacia el tronco con la energía que le queda
     const side = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;

@@ -86,7 +86,7 @@ export class InventoryUI {
     const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px'; const x = c.getContext('2d'); x.scale(2, 2);
     if (inSlot) { const r = it.rot; it.rot = false; drawIcon(x, it, W, H, CELL / MMC); it.rot = r; } else drawIcon(x, it, W, H);
     e.appendChild(c); if (!inSlot) { const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.def.short || it.def.name; e.appendChild(nm); }
-    let badge = ''; if (it.def.kind === 'mag') badge = it.def.cap > 1 ? `${it.ammo && it.ammo !== AMMO_DEF[CAL[it.def.magType]] ? AMMO[it.ammo].short + ' ' : ''}${it.count}/${it.def.cap}` : ''; else if (it.def.kind === 'ammo') badge = `${it.count}`; else if (it.def.kind === 'med' && it.def.uses > 1) badge = `${it.uses}/${it.def.uses}`; else if (it.def.kind === 'weapon') badge = `${it.gun.mag + it.gun.chamber}`;
+    let badge = ''; if (it.def.kind === 'mag') badge = it.def.cap > 1 ? `${it.ammo && it.ammo !== AMMO_DEF[CAL[it.def.magType]] ? AMMO[it.ammo].short + ' ' : ''}${it.count}/${it.def.cap}` : ''; else if (it.def.kind === 'ammo') badge = `${it.count}`; else if (it.def.kind === 'med' && it.def.uses > 1) badge = `${it.uses}/${it.def.uses}`; else if (it.def.kind === 'weapon' || (it.def.kind === 'heavy' && it.gun)) badge = `${it.gun.mag + it.gun.chamber}`; else if (it.st) badge = `${it.st.he + it.st.smk + it.st.ill}`;
     if (badge) { const b = document.createElement('span'); b.className = 'bd'; b.textContent = badge; e.appendChild(b); }
     e.addEventListener('pointerdown', (ev) => this.onDown(ev, it, e));
     e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); this.menu(ev, it); });
@@ -94,7 +94,7 @@ export class InventoryUI {
     return e;
   }
   tip(ev, it) { if (this.drag) return; const t = $('invTip'), d = it.def; let extra = '';
-    if (d.kind === 'mag') extra = `${it.count} / ${d.cap} cartuchos${it.ammo && AMMO[it.ammo] ? ', ' + AMMO[it.ammo].name : ''}`; else if (d.kind === 'ammo') extra = `${it.count} / ${d.cap} cartuchos sueltos, arrástrala sobre un cargador para llenarlo`; else if (d.kind === 'med') extra = `${it.uses} uso${it.uses > 1 ? 's' : ''}, ${d.time.toFixed(1)} s`; else if (d.kind === 'weapon') extra = `${it.gun.w.cal}, ${it.gun.mag + it.gun.chamber} en el arma`; else if (d.kind === 'pack') extra = `Capacidad ${d.grid[0]}×${d.grid[1]}`;
+    if (d.kind === 'mag') extra = `${it.count} / ${d.cap} cartuchos${it.ammo && AMMO[it.ammo] ? ', ' + AMMO[it.ammo].name : ''}`; else if (d.kind === 'ammo') extra = `${it.count} / ${d.cap} cartuchos sueltos, arrástrala sobre un cargador para llenarlo`; else if (d.kind === 'med') extra = `${it.uses} uso${it.uses > 1 ? 's' : ''}, ${d.time.toFixed(1)} s`; else if (d.kind === 'heavy') extra = it.gun ? `${it.gun.w.cal}, ${it.gun.mag + it.gun.chamber} en el arma y ${it.gun.mags.length} ${it.gun.mags.length === 1 ? 'cinta' : 'cintas'} más. Doble clic para cargarla a cuestas` : `${it.st.he} explosivas, ${it.st.smk} de humo y ${it.st.ill} de iluminación. Doble clic para cargarlo a cuestas`; else if (d.kind === 'weapon') extra = `${it.gun.w.cal}, ${it.gun.mag + it.gun.chamber} en el arma`; else if (d.kind === 'pack') extra = `Capacidad ${d.grid[0]}×${d.grid[1]}`;
     t.innerHTML = `<b>${d.name}</b><span>${extra}</span>${d.desc ? `<p>${d.desc}</p>` : ''}<i>${itemKg(it).toFixed(2)} kg, ${d.w}×${d.h}</i>`; t.hidden = false; const r = ev.currentTarget.getBoundingClientRect(); t.style.left = Math.min(innerWidth - 280, r.right + 8) + 'px'; t.style.top = Math.max(8, r.top) + 'px'; }
   // ---------- arrastre
   onDown(ev, it, el) {
@@ -139,6 +139,7 @@ export class InventoryUI {
     if (T && T.quick !== undefined) { if (it.def.kind === 'med' || it.def.kind === 'grenade') { this.inv.quick[T.quick] = it.def.id; this.g.audio?.foley('switch', this.g.player.a.x, this.g.player.a.y, 0.4); } else this.g.hud?.toast('Solo material médico o granadas'); D.el.style.opacity = ''; this.render(); return; }
     if (T && T.grid && T.ok) { this.detach(it, from); T.grid.place(it, T.x, T.y, D.rot); this.after(); }
     else if (T && T.slot && it.def.slot === T.slot) this.equip(it, T.slot, from);
+    else if (T && it.def.kind === 'heavy') { if (T.drop || T.slot || (T.grid && T.grid !== it.parent)) this.heavy(it); }
     else if (T && T.drop) { this.detach(it, from); this.toGround(it); this.after(); }
     this.render();
   }
@@ -153,15 +154,17 @@ export class InventoryUI {
     if (old) { let ok = false; if (from.grid) ok = from.grid.place(old, fx, fy, fr) || from.grid.add(old); if (!ok) ok = inv.add(old); if (!ok && this.loot) ok = this.loot.grid.add(old); if (!ok) this.toGround(old); }
     this.g.audio?.foley('switch', this.g.player.a.x, this.g.player.a.y, 0.6); this.after();
   }
+  // una pieza pesada no va a la mochila: se saca del vehículo y se carga a la espalda
+  heavy(it) { const b = this.loot, pc = this.g.player; if (!b || b.kind !== 'cargo' || !this.at) return; const v = b.veh, no = pc.a.veh ? 'Bájate para sacarla' : pc.a.carry ? 'Ya llevas algo a cuestas' : ''; if (no) { this.g.hud?.toast(no); return; } this.hide(); if (pc.a.act && pc.a.act.soft) pc.a.act = null; const e = this.g.cargo.unstow(pc.a, v, it.uid); if (e) this.g.hud?.toast(e); }
   quick(it) {
-    const inv = this.inv, from = this.where(it);
+    const inv = this.inv, from = this.where(it); if (it.def.kind === 'heavy') { this.heavy(it); return; }
     if (it.def.kind === 'med' && !this.loot) { this.hide(); this.g.medUI?.show(it.def.med); return; }
     if (this.loot && from.grid === this.loot.grid) { if (it.def.slot && !inv.slots[it.def.slot]) { this.equip(it, it.def.slot, from); this.render(); return; } this.detach(it, from); if (!inv.add(it)) { this.loot.grid.add(it); this.g.hud?.toast('No cabe'); } this.after(); this.render(); return; }
     if (this.loot && !this.at) return; if (this.loot) { this.detach(it, from); if (!this.loot.grid.add(it)) { if (from.slot) inv.slots[from.slot] = it; else from.grid.add(it); this.g.hud?.toast('No cabe'); } this.after(); this.render(); return; }
     if (it.def.slot && from.grid) { this.equip(it, it.def.slot, from); this.render(); }
   }
   menu(ev, it) {
-    const m = $('invMenu'), from = this.where(it), acts = [];
+    const m = $('invMenu'), from = this.where(it), acts = []; if (it.def.kind === 'heavy') acts.push(['Cargar a cuestas', () => this.heavy(it)]);
     if (it.def.kind === 'med') acts.push(['Usar…', () => { this.hide(); this.g.medUI?.show(it.def.med); }]);
     if (it.def.kind === 'med' || it.def.kind === 'grenade') for (let k = 0; k < 4; k++) acts.push([`Asignar a la tecla ${k + 4}`, () => { this.inv.quick[k] = it.def.id; }]);
     if (it.def.slot && from.grid) acts.push(['Equipar', () => this.equip(it, it.def.slot, from)]);
@@ -170,7 +173,7 @@ export class InventoryUI {
       if (it.count > 0) { acts.push(['Recargar con este cargador', () => { this.inv.nextMag = it; this.g.hud?.toast('Siguiente recarga: este cargador'); }]); acts.push(['Vaciar cargador', () => this.unload(it)]); } }
     if (it.def.kind === 'ammo') acts.push(['Llenar cargadores', () => this.fillAll(it)]);
     if (it.def.kind === 'weapon' && it.gun && !it.gun.w.launcher && !it.gun.w.tube && it.gun.mag > 0 && from.grid) acts.push(['Sacar el cargador', () => { const gn = it.gun, m = mkItem(gn.magDef || MAGITEM[gn.w.magType], { count: gn.mag, ammo: gn.ammo }); gn.mag = 0; if (!this.inv.add(m)) this.toGround(m); }]);
-    acts.push(['Tirar al suelo', () => { this.detach(it, from); this.toGround(it); this.after(); }]);
+    if (it.def.kind !== 'heavy') acts.push(['Tirar al suelo', () => { this.detach(it, from); this.toGround(it); this.after(); }]);
     const inv = this.inv; m.innerHTML = ''; for (const [t, f] of acts) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { m.hidden = true; f(); this.render(); }; m.appendChild(b); }
     m.hidden = false; m.style.left = ev.clientX + 'px'; m.style.top = ev.clientY + 'px';
   }

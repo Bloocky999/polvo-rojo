@@ -1,6 +1,6 @@
 // Actor: cuerpo físico, salud por zonas con protección balística y hemorragias,
 // manejo del arma (cargadores reales, recámara, recarga táctica o en vacío) y pisadas.
-import { clamp, srnd as rnd, S as RNGG } from '../core/util.js';
+import { angDiff, clamp, srnd as rnd, S as RNGG } from '../core/util.js';
 import { WEAPONS, makeGun, coolGun, ammoW } from './weapons.js';
 import { mkItem, MAGITEM } from './items.js';
 import { makeKit } from './kit.js';
@@ -128,13 +128,19 @@ export class Actor {
   get w() { return this.gun.w; }
   // en un vehículo (zs: altura del asiento y de la coronilla) las alturas salen de la plaza
   // en el suelo: malherido, o derribado hace un momento
-  get lying() { return this.downed || this.g.time < (this.fallT || 0); }
-  get eyeZ() { return this.zs ? this.zs[1] - 0.13 : this.lying ? 0.35 : this.crouch ? 1.02 : 1.58; }
-  get muzzleZ() { return this.zs ? this.zs[1] - 0.27 : this.lying ? 0.3 : this.overK > 0.5 ? this.overZ : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42; }
+  get lying() { return (this.downed && !(this.sit && this.sit.t > 0.6)) || this.g.time < (this.fallT || 0); }
+  // un malherido que ha llegado hasta una pared se sienta contra ella: sit = { x, y, look, t (0..1) }. Sentado del todo puede disparar; tendido, no
+  get seated() { return !!this.sit && this.sit.t >= 1; }
+  updateSit(dt) {
+    const S = this.sit; if (!S) return; if (!this.alive || !this.downed || this.veh || this.trans || this.pull || (this.ai && this.ai.dragged) || (this.g.drag && this.g.drag.on(this))) { this.sit = null; return; }
+    if (S.t === 0) this.g.audio?.foley('rl_cloth', this.x, this.y, 1.2); S.t = Math.min(1, S.t + dt / 2.6); if (!S.net) { const k = Math.min(1, dt * 3); this.vx = this.vy = this.speed = 0; this.px = this.x; this.py = this.y; this.x += (S.x - this.x) * k; this.y += (S.y - this.y) * k; const d = angDiff(this.aim, S.look); if (Math.abs(d) > 1.2) this.aim -= Math.sign(d) * Math.min(Math.abs(d) - 1.2, dt * 4); }
+  }
+  get eyeZ() { return this.zs ? this.zs[1] - 0.13 : this.sit && this.sit.t > 0.6 ? 0.86 : this.lying ? 0.35 : this.crouch ? 1.02 : 1.58; }
+  get muzzleZ() { return this.zs ? this.zs[1] - 0.27 : this.sit && this.sit.t > 0.6 ? 0.74 : this.lying ? 0.3 : this.overK > 0.5 ? this.overZ : this.blind ? 1.22 : this.crouch ? 0.98 : 1.42; }
   // arma en alto (disparo a ciegas): los brazos estirados por encima de la cabeza. Bajo un techo, hasta donde deje
   get overZ() { const z = this.crouch ? 1.62 : 2.35, W = this.g.world, i = W.idx(this.x, this.y); return i >= 0 && W.hi[i] > W.lo[i] && W.lo[i] < 0.5 && W.top[i] > W.hi[i] ? Math.min(z, W.hi[i] - 0.12) : z; }
   updateOver(dt) { const t = this.overT && this.alive && !this.mount && !this.veh && !this.trans && !this.lying ? 1 : 0; if (this.overK !== t) { if (t && this.overK === 0) this.g.audio?.foley('gear', this.x, this.y, 0.5); this.overK = clamp(this.overK + clamp(t - this.overK, -dt * 4.5, dt * 3.4), 0, 1); } }
-  get height() { return this.zs ? this.zs[1] : !this.alive || this.lying ? 0.35 : this.crouch ? 1.18 : 1.8; }
+  get height() { return this.zs ? this.zs[1] : this.alive && this.sit && this.sit.t > 0.6 ? 0.98 : !this.alive || this.lying ? 0.35 : this.crouch ? 1.18 : 1.8; }
   // altura a la que apunta un tirador situado en (sx,sy,sz): el pecho si se ve; si no, la parte que asoma
   // (la cabeza tras un parapeto bajo). Se cachea un momento por tirador
   aimZFrom(s) {
@@ -159,7 +165,7 @@ export class Actor {
     { const l = this.g.doors && this.g.doors.leafHit(this.x, this.y, z, this.x + ux * (want + 0.14), this.y + uy * (want + 0.14), z); if (l) lim = Math.min(lim, Math.max(0, l.t * (want + 0.14) - 0.16)); }
     const q = Math.min(want, lim); this.leanX = ux * q; this.leanY = uy * q;
   }
-  get torsoZ() { return this.zs ? this.zs[0] * 0.45 + this.zs[1] * 0.55 : this.downed ? 0.25 : this.crouch ? 0.78 : 1.28; }
+  get torsoZ() { return this.zs ? this.zs[0] * 0.45 + this.zs[1] * 0.55 : this.sit && this.sit.t > 0.6 ? 0.52 : this.downed ? 0.25 : this.crouch ? 0.78 : 1.28; }
   // ---------------- movimiento con inercia y colisión con la rejilla
   move(dt, tvx, tvy, acc = 14, dec = 18) {
     if (this.veh || this.trans) return; if (this.mount) { this.speed = 0; this.vx = this.vy = 0; return; }
@@ -292,7 +298,7 @@ export class Actor {
   }
   syncMags() { if (!this.inv) return; for (const gun of this.guns.concat(this.guns.filter((q) => q.gl).map((q) => q.gl))) { if (gun.w.tube) { const n = this.inv.shellCount('12g'); gun.mags = n ? [n] : []; } else if (gun.w.magType) gun.mags = this.inv.mags(gun.w.magType); } }
   get grenadeCount() { return this.inv ? this.inv.count((it) => it.def.kind === 'grenade') : this.grenades || 0; }
-  startReload() {
+  startReload() { if (this.downed && !this.seated) return false;
     const gun = this.gun; if (this.inv && !gun.w.mounted) this.syncMags();
     if (gun.reload >= 0 || !gun.mags.length || this.busy) return false;
     // escopeta de tubo: cartucho a cartucho hasta llenar (disparar interrumpe la carga)
@@ -349,7 +355,7 @@ export class Actor {
   // dispara una bala; spread en radianes; aimZ = altura objetivo; aimDist = distancia al punto apuntado
   // free: apunta a un sitio, no a alguien
   fire(spread, aimZ, aimDist, free = false) {
-    const gun = this.gun, w = gun.w, g = this.g; if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
+    const gun = this.gun, w = gun.w, g = this.g; if (this.downed && !this.seated) return false; if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
     if (gun.jam || gun.hot) { if (gun.cd <= 0) { g.audio?.foley('dryfire', this.x, this.y, 0.7); gun.cd = 0.35; } if (!this.isPlayer) { if (gun.jam) this.startClear(); else if (w.barrel && gun.heat > 0.85) this.startBarrel(); } return false; }
     if (this.act && this.act.soft) this.act = null; // disparar está por delante de cualquier gesto
     if (gun.chamber === 0) { g.audio?.foley('dryfire', this.x, this.y, 0.8); gun.cd = 0.25; return false; }

@@ -31,12 +31,12 @@ export class ZeusUI {
   call() { const g = this.g, a = g.player.a; g.net.toHost({ t: 'zping', by: a.id, x: +this.inp.wx.toFixed(1), y: +this.inp.wy.toFixed(1) }); this.say('Has avisado a quien dirige la partida'); }
   toggle() { if (this.on) this.close(); else this.open(); }
   open(x, y) {
-    const g = this.g; if (this.on || !this.host || g.ended) return; this.ctl.close(); if (g.mapOpen) this.ctl.map(false); const Z = this.Z; if (Z.body) { x = g.player.a.x; y = g.player.a.y; Z.release(); } this.on = true; Z.on = true; Z.use(); this.keys.clear(); this.inp.keys.clear(); this.inp.press.clear(); this.inp.mouseL = this.inp.mouseR = false; this.inp.locked = true; g.seeAll = true; g.player.a.sprint = false;
+    const g = this.g; if (this.on || !this.host || g.ended) return; this.ctl.close(); if (g.mapOpen) this.ctl.map(false); const Z = this.Z; if (Z.body) { x = g.player.a.x; y = g.player.a.y; Z.release(); } document.body.classList.remove('zbody', 'zfoe'); this.on = true; Z.on = true; Z.use(); this.keys.clear(); this.inp.keys.clear(); this.inp.press.clear(); this.inp.mouseL = this.inp.mouseR = false; this.inp.locked = true; g.seeAll = true; g.player.a.sprint = false;
     const c = g.renderer.cam; if (x !== undefined) { c.x = x; c.y = y; } this.zoom = clamp(c.zoom * 0.65, 0.3, 0.7); document.body.classList.remove('playing'); document.body.classList.add('zeus'); this.cv.hidden = false; this.pan.show(true); this.tag.hidden = true;
   }
   close(body) {
     const g = this.g; if (!this.on) return; this.on = false; const Z = this.Z; Z.on = false; Z.eye = null; g.seeAll = false; this.plc = null; this.drag = null; this.keys.clear(); this.inp.locked = false; this.inp.keys.clear(); this.inp.press.clear(); this.inp.mouseL = this.inp.mouseR = false; g.player.trigLatch = true; document.body.classList.remove('zeus', 'zplace'); if (!g.ended) document.body.classList.toggle('playing', g.running && !g.paused); this.cv.hidden = true; this.pan.show(false); const a = g.player.a, c = g.renderer.cam; if (dist(a.x, a.y, c.x, c.y) > 40) { c.x = a.x; c.y = a.y; } g.zoomT = clamp(g.zoomT || 1, g.terr ? 0.34 : 0.42, 1.75);
-    this.tag.hidden = !body; if (body) this.tag.textContent = `Llevas a ${this.label(a)}. Mantén 0 para volver a Zeus`;
+    document.body.classList.toggle('zbody', !!body); document.body.classList.toggle('zfoe', !!body && a.team === 1); this.tag.hidden = !body; if (body) this.tag.textContent = `Llevas a ${this.label(a)}. Mantén 0 para volver a Zeus`;
   }
   pausing() { if (this.on) { this.keys.clear(); this.plc = null; this.drag = null; this.inp.locked = false; } }
   take(a) { const no = this.Z.possess(a); if (no) { this.say(no); return; } this.sel = []; this.close(true); }

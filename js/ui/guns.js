@@ -1,7 +1,7 @@
 // Armas y cargadores en dibujo vectorial, a tamaño real: los trazados (gunArt.js) están calcados de fotografías de perfil y se miden en
 // milímetros, así que una Glock al lado de un M4 mide lo que tiene que medir.
 import { ART, PAL } from './gunArt.js';
-const ALIAS = { rpg: 'rpg7', pkm_t: 'pkm', mag_stanag: 'stanag', mag_m14: 'm14m', mag_glock: 'g19m', mag_akm: 'akmm', mag_ak74: 'ak74m', mag_rpk45: 'rpkm', mag_svd: 'svdm', box_m249: 'm249box', box_pkm: 'pkmbox' };
+const ALIAS = { rpg: 'rpg7', pkm_t: 'pkm', m240_t: 'm240', mort60: 'm224', mag_stanag: 'stanag', mag_m14: 'm14m', mag_glock: 'g19m', mag_akm: 'akmm', mag_ak74: 'ak74m', mag_rpk45: 'rpkm', mag_svd: 'svdm', box_m249: 'm249box', box_pkm: 'pkmbox' };
 const BR = ['#927130', '#bd9849', '#dcbd74'];
 // primer cartucho de cada cargador: [x, y, largo, grueso, giro]; asoma entre los labios
 const ROUND = { stanag: [66, 6, 112, 19, -0.04], m14m: [84, 14, 138, 24, -0.13], g19m: [40, 4, 58, 19, -0.12], akmm: [54, 10, 108, 22, 0.1], ak74m: [66, 14, 112, 20, 0.22], rpkm: [70, 26, 108, 22, 0.62], svdm: [100, 10, 150, 24, 0.02] };

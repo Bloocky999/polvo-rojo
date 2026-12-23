@@ -16,6 +16,18 @@ export function backSpot(g, a, x, y, r = 4.5) {
       let e = 0; while (e < 0.6 && full(px + nx * e, py + ny * e)) e += 0.04; const qx = px + nx * (e + GAP), qy = py + ny * (e + GAP); if (!full(px, py) || !free(qx, qy)) break; L.push({ x: qx, y: qy, look: Math.atan2(ny, nx), q: d - (w < 9 ? 1.5 : 0) }); break; } }
   L.sort((p, q) => p.q - q.q); for (const p of L.slice(0, 6)) { const c = W.nearestNav(p.x, p.y, 2); if (at < 0 || !W.nav[at] || W.navLine(at, c)) return p; } return null;
 }
+// Dónde se sienta un malherido: una pared o un muro recto e inmóvil (ningún vehículo), con sitio para las piernas. look: hacia donde mira
+const FLAT = [-0.2, 0, 0.2], solid = (W, x, y, z) => { const i = W.idx(x, y); return i >= 0 && !!W.solidAt(i, z); };
+export const flatWall = (W, x, y, look) => { const c = Math.cos(look), s = Math.sin(look); return FLAT.every((k) => solid(W, x - c * (GAP + 0.14) - s * k, y - s * (GAP + 0.14) + c * k, 0.35) && solid(W, x - c * (GAP + 0.14) - s * k, y - s * (GAP + 0.14) + c * k, 0.65)); };
+export function seatSpot(g, a, x, y, r = 5) {
+  const W = g.world, L = [], at = W.nearestNav(x, y, 2); if (at < 0) return null;
+  for (let k = 0; k < 24; k++) { const n = k / 24 * TAU, c = Math.cos(n), s = Math.sin(n); for (let d = 0.2; d < r; d += 0.1) { const px = x + c * d, py = y + s * d; if (!solid(W, px, py, 0.5)) continue;
+    let nx = 0, ny = 0; for (let j = 0; j < 24; j++) { const t = j / 24 * TAU, ex = Math.cos(t), ey = Math.sin(t); if (!solid(W, px + ex * 0.4, py + ey * 0.4, 0.5)) { nx += ex; ny += ey; } } if (Math.hypot(nx, ny) < 1) break; const look = Math.atan2(ny, nx), lc = Math.cos(look), ls = Math.sin(look);
+    let e = 0; while (e < 0.6 && solid(W, px + lc * e, py + ls * e, 0.5)) e += 0.03; const qx = px + lc * (e + GAP), qy = py + ls * (e + GAP); if (!clear(W, qx, qy) || !clear(W, qx + lc * 0.55, qy + ls * 0.55, 0.16) || !flatWall(W, qx, qy, look) || g.doors.nearest(qx, qy, 1.1)) break; if (near(g, qx, qy, 0.9).some((o) => o !== a && o.alive && dist(o.x, o.y, qx, qy) < 0.8)) break; L.push({ x: qx, y: qy, look, q: dist(x, y, qx, qy) }); break; } }
+  L.sort((p, q) => p.q - q.q); for (const p of L.slice(0, 6)) { const c = W.nearestNav(p.x, p.y, 2); if (c >= 0 && (p.q < 0.7 || W.navLine(at, c))) return p; } return null;
+}
+// en un invitado solo llega que está sentado: hacia dónde mira sale de la pared que tiene más cerca
+export function seatLook(g, a) { const W = g.world; for (let k = 0; k < 48; k++) { const t = a.aim + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * TAU / 48; if (flatWall(W, a.x, a.y, t)) return t; } return a.aim; }
 // ¿tiene algo sólido justo detrás? Lo usa el dibujo para recostar a quien fuma, también en un invitado
 export function backed(g, a) {
   const c = Math.cos(a.aim), s = Math.sin(a.aim), W = g.world, i = W.idx(a.x - c * 0.42, a.y - s * 0.42); if (i >= 0 && W.solidAt(i, LOW)) return true;

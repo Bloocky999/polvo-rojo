@@ -9,7 +9,7 @@ import { Group } from './zeusGroup.js';
 import { UNITS, GROUPS, VEHS, SEATS, PROPS, COMPS, LIMITS, TASKS } from './zeusCat.js';
 import { CAT, placeProp } from '../world/props.js';
 import { ENV } from '../world/env.js';
-import { buildLoadout, ROLES } from './items.js';
+import { buildLoadout, ROLES, fieldKit } from './items.js';
 import { makeGun } from './weapons.js';
 import { clamp, dist, S, srnd as rnd } from '../core/util.js';
 import { near } from './spatial.js';
@@ -152,7 +152,7 @@ export class Zeus {
   whyNot(a) { return !a || !a.alive ? 'Está muerto' : a.human ? 'Ese es un jugador' : a.team === 2 ? 'A un vecino no se le puede llevar' : a.downed ? 'Está en el suelo' : a.asleep ? 'Está demasiado lejos para llevarlo' : a.trans ? 'Espera a que termine de subir o bajar' : ''; }
   possess(a) {
     const g = this.g, why = this.whyNot(a); if (why || !this.auth) return why || 'Solo el anfitrión'; if (this.body) this.release(); const q = a.ai, B = g.player; this.body = { a: B.a, pc: B, q, a2: a, hit: a.onHit, near: a.onNearMiss }; const k = g.ai.indexOf(q); if (k >= 0) g.ai.splice(k, 1); q.path = null; q.route = null; q.led = 1; if (a.act && a.act.soft) a.act = null;
-    g.player = new PlayerCtl(g, a); g.player.trigLatch = true; B.a.isPlayer = false; a.isPlayer = true; a.crouch = false; for (const m of g.squad) if (!m.leaderA || m.leaderA === a) m.leaderA = B.a; g.viewer = a; g.events.emit('zbody', a); return '';
+    g.player = new PlayerCtl(g, a); g.player.trigLatch = true; B.a.isPlayer = false; a.isPlayer = true; a.crouch = a.low = a.blind = false; a.leanT = 0; if (a.act && !a.busy) a.act = null; if (!a.inv) { const gi = a.gi; a.setInventory(fieldKit(a)); a.gi = Math.min(gi, a.guns.length - 1); } for (const m of g.squad) if (!m.leaderA || m.leaderA === a) m.leaderA = B.a; g.viewer = a; g.events.emit('zbody', a); return '';
   }
   release() {
     const g = this.g, B = this.body; if (!B) return; const a = B.a2, q = B.q; this.body = null; g.player = B.pc; a.isPlayer = false; B.a.isPlayer = true; a.onHit = B.hit; a.onNearMiss = B.near; a.field = null; a.sprint = a.ads = a.walk = false; a.flashlight = false; q.led = 0; if (a.alive && !a.gone) { q.home = { x: a.x, y: a.y, dir: a.aim }; q.seat = a.veh ? [a.veh, a.seat] : null; q.path = null; if (!g.ai.includes(q)) g.ai.push(q); } g.viewer = B.a; g.player.trigLatch = true; g.events.emit('zbody', null);

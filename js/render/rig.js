@@ -3,7 +3,7 @@
 // animaciones de apuntado, carrera, recarga (cambio de cargador), retroceso, impacto y caída.
 import { DRAW, KNEEL, CIVIL } from './gestures.js';
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
-import { lying, STAND } from './downed.js';
+import { lying, STAND, SEAT } from './downed.js';
 import { reloadPose, BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
@@ -166,6 +166,18 @@ function drawTorso(g, k, gunId) {
 }
 // envolvente convexa (para la silueta del tronco volcado)
 function hull(P) { P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), H = []; for (const pass of [P, P.slice().reverse()]) { const s = H.length; for (const p of pass) { while (H.length >= s + 2 && X(H[H.length - 2], H[H.length - 1], p) <= 0) H.pop(); H.push(p); } H.pop(); } return H; }
+// sentado en el suelo: una pierna estirada y la otra con la rodilla en alto (más clara, está más cerca)
+function drawSeat(g, k) {
+  g.clear(); const D = shade(k.pants, 0.7), P = shade(k.pants, 0.95), limb = (L, w, c) => { g.lineStyle({ width: w, color: c, cap: 'round', join: 'round' }).moveTo(...L[0]); for (const p of L.slice(1)) g.lineTo(...p); g.lineStyle(0); };
+  g.beginFill(P).drawEllipse(-1, 0, 12.5, 16).endFill(); const A = [[2, -8], [36, -12], [66, -15]], B = [[2, 9], [31, 14], [38, 15]]; limb(A, 14.5, D); limb(A, 11.5, P); g.beginFill(k.boot).drawEllipse(70, -16, 7, 6.4).endFill().beginFill(0xffffff, 0.08).drawEllipse(71, -17.5, 4, 2).endFill();
+  g.beginFill(k.boot).drawEllipse(43, 15.5, 11, 5.6).endFill(); limb(B, 15.5, D); limb(B, 12.5, P); g.beginFill(shade(k.pants, 1.18), 0.75).drawEllipse(31, 13.6, 6.4, 5.2).endFill();
+}
+// de pie, recostado: un pie plantado delante y la otra rodilla doblada, con la suela en la pared
+function drawLean(g, k) {
+  g.clear(); g.beginFill(k.boot).drawEllipse(13, 9.5, 12.5, 5.6).endFill().beginFill(0xffffff, 0.07).drawEllipse(16, 8, 6, 2).endFill(); g.beginFill(shade(k.pants, 0.72)).drawEllipse(4, 9.5, 10.5, 7).endFill().beginFill(shade(k.pants, 0.92)).drawEllipse(4, 9.5, 9, 5.8).endFill();
+  g.beginFill(shade(k.pants, 0.72)).drawEllipse(9, -9.5, 13, 7.4).endFill().beginFill(shade(k.pants, 1.02)).drawEllipse(9, -9.5, 11.6, 6.2).endFill().beginFill(shade(k.pants, 1.2), 0.6).drawEllipse(15, -10, 5, 4.2).endFill();
+  if (k.thobe) g.beginFill(shade(k.uni, 0.88)).drawEllipse(1, 0, 15, 18).endFill();
+}
 function drawLegs(g, k, ph, amp, crouch, kick = 0, ln = null, limp = 0) {
   if (ln && Math.abs(ln[0]) + Math.abs(ln[1]) > 0.02) { // peso cargado sobre la pierna del lado al que se inclina; la otra, estirada
     g.clear(); const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11.5, hx = ln[0] * 5.9, hy = ln[1] * 5.9;
@@ -242,13 +254,13 @@ export class Rig {
     const lc = Math.cos(this.legAng), ls = Math.sin(this.legAng), lnl = [(lnx * lc + lny * ls) / 42, (-lnx * ls + lny * lc) / 42];
     this.ph += sp * dt * (this.crouch > 0.5 ? 5.5 : 3.9);
     const kick = act && act.type === 'kick' ? act.t : 0;
-    this.legs.rotation = this.legAng; drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick || (a.board ? a.board.step : 0), lnl, a.limp || 0);
-    { const z = a.board ? 1 + Math.min(1.6, a.board.lift) * 0.05 : 1, b = this.bkT = lerp(this.bkT || 0, a.back || 0, Math.min(1, dt * 4)); this.root.scale.set(0.01 * z); this.legs.position.set(Math.cos(a.aim) * 7 * b, Math.sin(a.aim) * 7 * b); } // subido a algo se ve un poco mayor; recostado, los pies por delante
+    this.seat = a.sit ? 1 : 0; if (this.seat) { this.legAng = a.sit.look; this.legs.rotation = this.legAng; drawSeat(this.legs, k); } else if (a.back && act && act.type === 'smoke') { this.legAng = a.aim; this.legs.rotation = a.aim; drawLean(this.legs, k); } else this.legs.rotation = this.legAng, drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick || (a.board ? a.board.step : 0), lnl, a.limp || 0);
+    { const z = a.board ? 1 + Math.min(1.6, a.board.lift) * 0.05 : 1, b = this.bkT = lerp(this.bkT || 0, a.back || 0, Math.min(1, dt * 4)); this.root.scale.set(0.01 * z); this.legs.position.set(0, 0); } // subido a algo se ve un poco mayor; recostado, los pies por delante
     this.flinch *= Math.max(0, 1 - dt * 7);
     const sway = Math.sin(this.ph) * 0.05 * clamp(sp / 3, 0, 1);
     this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * Math.sin(this.ph) * 0.07 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
     this.upper.scale.set(1 - this.crouch * 0.07);
-    this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0); if (this.bkT > 0.01) { this.upper.position.x -= Math.cos(a.aim) * 13 * this.bkT; this.upper.position.y -= Math.sin(a.aim) * 13 * this.bkT; } // la espalda contra la pared
+    this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0); if (this.bkT > 0.01) { this.upper.position.x -= Math.cos(a.aim) * 5 * this.bkT; this.upper.position.y -= Math.sin(a.aim) * 5 * this.bkT; } if (this.seat) { this.upper.position.set(-Math.cos(a.sit.look) * 8, -Math.sin(a.sit.look) * 8); this.upper.scale.set(0.9); } // la espalda contra la pared
     if (a.board) { this.upper.position.x += Math.cos(a.aim) * a.board.lean; this.upper.position.y += Math.sin(a.aim) * a.board.lean; }
     // inclinado: pies plantados, la cadera cede un poco y el tronco se vuelca desde ella. Desde arriba se ve el costado:
     // una sola silueta de la cadera a las costillas; la cadera mira a donde los pies y los hombros a donde el arma
@@ -325,10 +337,12 @@ export class Rig {
       else if (act.type === 'glswap') { const u = Math.sin(t * Math.PI); gr += u * 0.12; gy += u * 2.5; }
       else if (act.type === 'switch') { const u = Math.sin(t * Math.PI); gr += u * 1.1; gx -= u * 8; gy += u * 10; this.gun.scale.set(1 - u * 0.45, 1); }
       else if (act.type === 'smoke') {
-        const c = (act.cyc || 0) % 1, up = c < 0.22 ? Math.sin((c / 0.22) * Math.PI) : 0; freeL = lerp2([8, -27], [13, -3], up);
-        this.emberT += dt; const glow = 0.55 + up * 0.45 + Math.sin(this.emberT * 9) * 0.05;
-        fx.beginFill(0xf2efe8).drawRect(freeL[0] + 3, freeL[1] - 0.6, 4, 1.2).endFill(); fx.beginFill(0xff7a2a, glow).drawCircle(freeL[0] + 7.4, freeL[1], 1.3 + up * 0.5).endFill(); fx.beginFill(0xff9a3a, glow * 0.25).drawCircle(freeL[0] + 7.4, freeL[1], 3.2).endFill();
-        headRot = up * 0.25;
+        // calada: la mano sube a la boca, se queda, baja despacio, suelta el humo con la cabeza algo atrás y sacude la ceniza. El otro brazo, cruzado
+        // bajo el pecho, sujeta el codo; el fusil cuelga de la correa. El tronco no se mueve: solo respira
+        const c = (act.cyc || 0) % 1, S = (p, q) => ease(clamp((c - p) / (q - p), 0, 1)), up = S(0.02, 0.15) * (1 - S(0.3, 0.46)), out = S(0.42, 0.5) * (1 - S(0.62, 0.74)), ash = c > 0.82 && c < 0.9 ? Math.sin((c - 0.82) / 0.08 * 9.42) : 0, look = Math.sin((this.smT = (this.smT || a.x * 7) + dt * 0.23)) * 0.35; sling();
+        freeL = lerp2([25 + ash * 0.6, -15 + ash], [15.5, -3.2], up); freeR = [15, -9]; head[0] += up * 1.2 - out * 1.6; headRot = look * (1 - up) + up * 0.05;
+        const drag = S(0.13, 0.17) * (1 - S(0.27, 0.31)), an = lerp(-0.5, 0.05, up), px = freeL[0] + 3.4 * Math.cos(an), py = freeL[1] + 3.4 * Math.sin(an), qx = px + 6 * Math.cos(an), qy = py + 6 * Math.sin(an); this.emberT += dt; const glow = 0.5 + drag * 0.5 + Math.sin(this.emberT * 9) * 0.04;
+        fx.lineStyle(1.5, 0xf2efe8).moveTo(px, py).lineTo(qx, qy).lineStyle(1.5, 0xc08a4a).moveTo(px, py).lineTo(px + 1.6 * Math.cos(an), py + 1.6 * Math.sin(an)).lineStyle(0); fx.beginFill(0xff7a2a, glow).drawCircle(qx, qy, 1.1 + drag * 0.6).endFill(); fx.beginFill(0xff9a3a, glow * 0.22).drawCircle(qx, qy, 3).endFill();
       } else if (act.type === 'chat') { const c = (act.cyc || 0) * 6.28; freeL = [24 + Math.sin(c * 1.7) * 6, -16 + Math.cos(c * 1.3) * 7]; headRot = Math.sin(c * 0.9) * 0.2; }
       else if (act.type === 'radio') { freeL = [10, -9]; fx.beginFill(0x1c1c1c).drawRoundedRect(8, -13, 6, 8, 1.5).endFill(); headRot = -0.15; }
       else if (act.type === 'throw') { // arma en la izquierda, brazo derecho atrás y lanzamiento por encima
@@ -420,12 +434,12 @@ export class Rig {
   // solo cambia de rumbo cuando repta o cuando lo arrastran
   updateDown(a, sp) {
     const dt = a.dt, k = this.k; if (!(this.dnT > 0)) { this.dnT = 0; this.dF = a.aim + Math.PI; this.dA = a.aim; this.dC = 0; this.dP = 0; this.dt0 = Math.random() * 20; this.dsd = Math.random() < 0.5 ? -1 : 1; if (!this.dg) { this.dg = new PX.Graphics(); this.dgun = new PX.Container(); this.dfx = new PX.Graphics(); this.root.addChild(this.dgun, this.dg, this.dfx); this.body = Object.create(Ragdoll.prototype); } this.dgun.removeChildren().forEach((q) => q.destroy({ children: true })); if (!k.civ) { const q = droppedGun(this.gunId); q.scale.set(1); this.dgun.addChild(q); } }
-    this.dnT = clamp(this.dnT + (a.down ? dt / 0.55 : -dt / 0.95), 0, 1); this.dt0 += dt; const on = this.dnT > 0, moving = sp > 0.08, drag = !!a.dragged || sp > 0.75;
+    let turn = 0; if (a.sit) { const d = angDiff(a.sit.look + Math.PI, this.dF); this.dF += clamp(d, -dt * 3.6, dt * 3.6); this.dA = a.sit.look; turn = Math.abs(d) > 0.25 ? 1 : 0; } this.dnT = clamp(this.dnT + (a.down ? dt / 0.55 : turn ? 0 : -dt / (a.sit ? 1.5 : 0.95)), 0, 1); const UP = a.sit ? SEAT : STAND; this.dt0 += dt; const on = this.dnT > 0, moving = sp > 0.08, drag = !!a.dragged || sp > 0.75;
     if (moving && this.dnT > 0.9) { const w = Math.atan2(a.vy, a.vx), d = angDiff(w, this.dF); this.dF += clamp(d, -dt * 1.5, dt * 1.5); if (!drag) this.dP += sp * dt * 9; } this.dC = clamp(this.dC + (moving && !drag && a.down ? dt : -dt) * 1.5, 0, 1); if (!moving && this.dC > 0 && this.dt1 > 0) { this.dt1 -= dt; this.dC = Math.min(1, this.dC + dt * 1.5); } else if (moving) this.dt1 = 1.6; // tarda un momento en darse la vuelta
     for (const q of [this.legs, this.waist, this.upper]) q.visible = !on; this.dg.visible = this.dgun.visible = this.dfx.visible = on;
     if (!on) { this.dgun.visible = false; if (this.head.parent !== this.upper) { this.layers(false); this.head.scale.set(1); this.head.rotation = 0; } this.legAng = a.aim; this.hands = null; this.crouch = 1; return; }
     const e = ease(this.dnT), cr = ease(this.dC), act = a.act && (a.act.type === 'bandage' || a.act.type === 'treat'), L = lying(this.dt0, cr, this.dP, { hurt: a.hurt, treat: act, drag, bad: a.limp ? -a.limp : 0, sd: this.dsd }), cF = Math.cos(this.dF), sF = Math.sin(this.dF), cA = Math.cos(this.dA), sA = Math.sin(this.dA);
-    this.body.fa = this.dF; this.body.P = PT.map((n) => { const p = L[n], q = STAND[n], x = p[0] * cF - p[1] * sF, y = p[0] * sF + p[1] * cF, X = q[0] * cA - q[1] * sA, Y = q[0] * sA + q[1] * cA; return { x: lerp(X, x, e), y: lerp(Y, y, e), z: lerp(q[2], p[2], e), r: 0.06 }; }); const n = this.body.normal()[2]; this.body.sgn = (cr < 0.5 ? 1 : -1) * (Math.sign(n) || 1); this.body.draw(this.dg, k, this.head); this.root.setChildIndex(this.head, this.root.children.length - 1);
+    this.body.fa = this.dF; this.body.P = PT.map((n) => { const p = L[n], q = UP[n], x = p[0] * cF - p[1] * sF, y = p[0] * sF + p[1] * cF, X = q[0] * cA - q[1] * sA, Y = q[0] * sA + q[1] * cA; return { x: lerp(X, x, e), y: lerp(Y, y, e), z: lerp(q[2], p[2], e), r: 0.06 }; }); const n = this.body.normal()[2]; this.body.sgn = (cr < 0.5 ? 1 : -1) * (Math.sign(n) || 1); this.body.draw(this.dg, k, this.head); this.root.setChildIndex(this.head, this.root.children.length - 1);
     // el arma, en el suelo junto a él; al reptar, cruzada a la espalda
     const on2 = this.dOn = lerp(this.dOn || 0, a.dragged ? 1 : 0, Math.min(1, dt * 5)), gx = lerp(lerp(0.02, 0.05, cr), 0.12, on2), gy = lerp(lerp(-0.62 * this.dsd, 0, cr), 0.02, on2), gz = this.dF + lerp(lerp(0.35, 2.75, cr), 2.6, on2); // si lo arrastran, el arma va sobre él this.dgun.position.set((gx * cF - gy * sF) * 100 * e, (gx * sF + gy * cF) * 100 * e); this.dgun.rotation = lerp(this.dA, gz, e); this.dgun.scale.set(0.96); { const top = cr > 0.55 || on2 > 0.5, i = this.root.getChildIndex(this.dgun), j = this.root.getChildIndex(this.dg); if (top !== i > j) this.root.setChildIndex(this.dgun, j); }
     const f = this.dfx; f.clear(); if (a.hurt && cr < 0.6) { const H = WD[a.hurt] || WD.thorax, x = (H[0] * cF - H[1] * sF) * 100, y = (H[0] * sF + H[1] * cF) * 100, q = e * (1 - cr / 0.6); f.beginFill(0x5a0f0b, 0.55 * q).drawEllipse(x + 4, y + 5, 7, 6).endFill(); if (act) f.beginFill(0xe8e4da, 0.8 * q * clamp(a.act.t * 1.2, 0, 1)).drawCircle(x, y, 5).endFill(); }

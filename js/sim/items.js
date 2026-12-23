@@ -42,6 +42,10 @@ export const ITEMS = {
   w_rpg7: { name: 'RPG-7', short: 'RPG-7', w: 5, h: 2, kind: 'weapon', gun: 'rpg7', slot: 'primary', kg: 6.3 },
   w_at4: { name: 'AT4', short: 'AT4', w: 5, h: 1, kind: 'weapon', gun: 'at4', slot: 'launcher', kg: 6.7 },
   w_g19: { name: 'Glock 19', short: 'Glock', w: 2, h: 1, kind: 'weapon', gun: 'g19', slot: 'sidearm', kg: 0.8 },
+  // ---- piezas de a dos manos: van a cuestas o en la caja de un vehículo, nunca en la mochila
+  trip_m2: { name: 'M2 en trípode', short: 'M2', w: 8, h: 3, kind: 'heavy', trip: 'm2t', gun: 'm2', kg: 58, desc: 'Ametralladora de 12,7 mm con su trípode M3 y las cintas que le queden.' },
+  trip_m240: { name: 'M240B en trípode', short: 'M240B', w: 6, h: 3, kind: 'heavy', trip: 'm240', gun: 'm240_t', kg: 20, desc: 'Ametralladora de 7,62 mm con su trípode M122 y las cintas que le queden.' },
+  mort60: { name: 'Mortero de 60 mm', short: 'Mortero', w: 3, h: 5, kind: 'heavy', trip: 'mort', kg: 21, desc: 'Tubo, placa base y bípode, con las granadas que le queden.' },
   // ---- equipo
   helmet: { name: 'Casco balístico', short: 'Casco', w: 2, h: 2, kind: 'helmet', slot: 'helmet', kg: 1.4, desc: 'Detiene metralla y pistola; a veces desvía un fusil.' },
   armor: { name: 'Portaplacas (nivel IV)', short: 'Placas', w: 3, h: 3, kind: 'armor', slot: 'armor', kg: 7.2, desc: 'Placas cerámicas en pecho y espalda: paran fusil. El abdomen y las extremidades quedan al aire.' },
@@ -68,6 +72,7 @@ export function mkItem(id, data = {}) {
   if (d.kind === 'ammo') it.count = data.count ?? d.cap;
   if (d.kind === 'med') it.uses = data.uses ?? d.uses;
   if (d.kind === 'weapon') it.gun = data.gun || makeGun(d.gun, 1);
+  if (d.kind === 'heavy') { if (d.gun) it.gun = data.gun || makeGun(d.gun); else { const q = data.st || {}, n = (v) => Math.max(0, Math.min(60, v | 0)); it.st = { he: n(q.he), smk: n(q.smk), ill: n(q.ill) }; } }
   if (d.kind === 'pack') it.grid = new Grid(d.grid[0], d.grid[1], d.name);
   return it;
 }
@@ -77,10 +82,10 @@ const packGun = (g) => { const o = {}; for (const k of GUN_KEYS) if (g[k] !== un
 const unpackGun = (o) => { const g = makeGun(o.id, 1); for (const k of GUN_KEYS) if (o[k] !== undefined) g[k] = o[k]; return g; };
 export function packItem(it) {
   const o = { u: it.uid, i: it.id, x: it.x, y: it.y, r: it.rot ? 1 : 0 }; if (it.count !== undefined) o.c = it.count; if (it.ammo) o.a = it.ammo; if (it.uses !== undefined) o.n = it.uses;
-  if (it.gun) o.g = packGun(it.gun); if (it.gl) o.gl = packGun(it.gl); if (it.grid) o.in = it.grid.items.map(packItem); return o;
+  if (it.st) o.s = Object.assign({}, it.st); if (it.gun) o.g = packGun(it.gun); if (it.gl) o.gl = packGun(it.gl); if (it.grid) o.in = it.grid.items.map(packItem); return o;
 }
 export function unpackItem(o) {
-  const d = o && ITEMS[o.i]; if (!d) return null; const it = mkItem(o.i, { count: o.c === undefined ? undefined : Math.max(0, Math.min(d.cap ?? 1, o.c | 0)), ammo: AMMO[o.a] ? o.a : undefined, uses: o.n, gun: o.g && WEAPONS[o.g.id] ? unpackGun(o.g) : undefined });
+  const d = o && ITEMS[o.i]; if (!d) return null; const it = mkItem(o.i, { count: o.c === undefined ? undefined : Math.max(0, Math.min(d.cap ?? 1, o.c | 0)), ammo: AMMO[o.a] ? o.a : undefined, uses: o.n, st: o.s, gun: o.g && WEAPONS[o.g.id] ? unpackGun(o.g) : undefined });
   if (o.a && AMMO[o.a]) it.ammo = o.a; if (o.gl) it.gl = unpackGun(o.gl); if (o.u !== undefined) it.uid = o.u; it.x = o.x | 0; it.y = o.y | 0; it.rot = !!o.r; if (o.in && it.grid) for (const q of o.in) { const c = unpackItem(q); if (c) it.grid.place(c, c.x, c.y, c.rot) || it.grid.add(c); } return it;
 }
 // inventario entero ↔ datos, para guardarlo entre partidas. Los números de objeto no se guardan: son de cada sesión
@@ -106,9 +111,10 @@ export const ih = (it) => (it.rot ? it.def.w : it.def.h);
 
 // Contenedor en rejilla
 export class Grid {
-  constructor(w, h, name) { this.w = w; this.h = h; this.name = name; this.items = []; }
+  constructor(w, h, name) { this.w = w; this.h = h; this.name = name; this.items = []; this.big = 0; } // big: la caja de un vehículo, donde caben las piezas pesadas
   occ(ignore) { const o = new Uint8Array(this.w * this.h); for (const it of this.items) { if (it === ignore) continue; for (let y = 0; y < ih(it); y++) for (let x = 0; x < iw(it); x++) o[(it.y + y) * this.w + it.x + x] = 1; } return o; }
   fits(it, x, y, rot = it.rot, ignore = it) {
+    if (it.def.kind === 'heavy' && !this.big) return false;
     const w = rot ? it.def.h : it.def.w, h = rot ? it.def.w : it.def.h; if (x < 0 || y < 0 || x + w > this.w || y + h > this.h) return false;
     const o = this.occ(ignore); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (o[(y + j) * this.w + x + i]) return false; return true;
   }
@@ -217,6 +223,12 @@ function buildLoadout0(role) {
   return inv;
 }
 // botín de un miliciano: su arma con lo que quede en ella, los cargadores que llevaba y algo más
+// lo que lleva encima un miliciano, puesto en su sitio: para manejarlo desde Zeus igual que al propio operador
+export function fieldKit(a) {
+  const inv = new Inventory(), [P, Q] = a.guns, put = (id, d) => ITEMS[id] && inv.add(mkItem(id, d)); inv.slots.pack = mkItem('pack_assault'); if (P && ITEMS['w_' + P.id]) inv.slots.primary = mkItem('w_' + P.id, { gun: P }); if (Q && ITEMS['w_' + Q.id]) inv.slots.launcher = mkItem('w_' + Q.id, { gun: Q });
+  for (const gun of a.guns) for (const n of gun.mags) { const m = gun.id === 'rpk' ? 'mag_rpk45' : MAGITEM[MAGTYPE[gun.id]]; if (m) put(m, { count: Math.min(n, ITEMS[m].cap), ammo: gun.ammo }); }
+  for (let k = 0; k < Math.max(1, a.grenades || 0); k++) put('frag'); for (let k = 0; k < Math.max(2, a.bandages || 0); k++) put('bandage'); put('tourniquet'); put('painkiller'); return inv;
+}
 export function lootOf(actor, rng) {
   const g = new Grid(8, 6, 'Cuerpo');
   for (const gun of actor.guns) { if (ITEMS['w_' + gun.id]) g.add(mkItem('w_' + gun.id, { gun }));
