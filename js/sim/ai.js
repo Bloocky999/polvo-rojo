@@ -64,8 +64,9 @@ const isEnemy = (a, b) => !!b && b.team !== undefined && a.team !== undefined &&
 // iluminación aparente de un objetivo (0..1.2)
 export const litFor = (g, T) => litOf(g, T);
 function litOf(g, T) {
-  if (g.night) return clamp(0.18 + (g.fires && g.fires.flares.length && !T.indoor ? g.fires.lit(T.x, T.y) * 0.95 : 0) + (T.flashlight || T._torchOn ? 0.95 : 0) + (T.litT > 0 ? 1 : 0) + (T.lampLight || 0), 0, 1.2);
-  return T.indoor ? 0.55 : 0.72 + 0.28 * (T.sunlit ?? 1);
+  const dk = g.env && g.env.dark !== undefined ? g.env.dark : g.night ? 1 : 0, day = dk < 1 ? (T.indoor ? 0.55 : 0.72 + 0.28 * (T.sunlit ?? 1)) : 0; if (!dk) return day; // al amanecer y al anochecer, entre lo uno y lo otro
+  const n = clamp(0.18 + (g.fires && g.fires.flares.length && !T.indoor ? g.fires.lit(T.x, T.y) * 0.95 : 0) + (T.flashlight || T._torchOn ? 0.95 : 0) + (T.litT > 0 ? 1 : 0) + (T.lampLight || 0), 0, 1.2);
+  return dk >= 1 ? n : day + (n - day) * dk;
 }
 
 // ======================================================================================
@@ -174,12 +175,12 @@ export class AI {
   perceive(dt) {
     const a = this.a, g = this.g, W = g.world;
     this.visible = false; let best = null, bestD = 1e9, glimpse = null, maxDet = 0;
-    const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, pv = a.pv && a.veh, ex = pv ? a.lx : a.x, ey = pv ? a.ly : a.y, night = g.night, cab = !!(a.veh && a.veh.def.body.ifv && !a.trans);
+    const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, pv = a.pv && a.veh, ex = pv ? a.lx : a.x, ey = pv ? a.ly : a.y, night = g.env && g.env.dark !== undefined ? g.env.dark : g.night ? 1 : 0, cab = !!(a.veh && a.veh.def.body.ifv && !a.trans);
     for (const T of this.enemies()) {
       if (!T.alive || T.captive || T.ghost || (this.friendly && T.downed && g.time - T.lastShot > 3)) continue; // caído en este mismo paso, o un rehén
       let det = this.dets.get(T) || 0;
-      const d = dist(a.x, a.y, T.x, T.y), lit = clamp(litOf(g, T) * (night ? this.nightEyes : 1), 0, 1.3);
-      const maxR = (night ? 12 + 70 * clamp(lit - 0.15, 0, 1) : eyes(this, T)) * (1 - 0.74 * (g.dust || 0));
+      const d = dist(a.x, a.y, T.x, T.y), lit = clamp(litOf(g, T) * (night ? 1 + (this.nightEyes - 1) * night : 1), 0, 1.3), rn = 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T) : 0;
+      const maxR = (night >= 1 ? rn : rd + (rn - rd) * night) * (1 - 0.74 * (g.dust || 0));
       let seenNow = false;
       if (d <= maxR) {
         const off = Math.abs(angDiff(Math.atan2(T.y - a.y, T.x - a.x), a.aim));
@@ -691,12 +692,12 @@ export class AI {
     const tx = thr.x, ty = thr.y, base = Math.atan2(a.y - ty, a.x - tx), P = this.friendly ? this.L || this.g.player.a : null; let best = null;
     // detrás de un vehículo parado, sobre todo tras el motor
     const VC = this.g.vehicles.list.length ? this.g.vehicles.covers(ox, oy, tx, ty, rmax) : null; if (VC) for (const [x, y, eng] of VC) { const n = W.nearestNav(x, y, 0.6); if (n < 0) continue; const [cx, cy] = W.navXY(n); if (W.los(tx, ty, 1.5, cx, cy, 0.75) || this.squad.members.some((m) => m !== this && m.a.alive && dist(m.a.x, m.a.y, cx, cy) < 1.4)) continue; const s = 3.6 + (eng ? 1 : 0) - dist(ox, oy, cx, cy) * 0.12; if (!best || s > best.s) best = { x: cx, y: cy, s, low: true }; }
-    for (let i = 0; i < 30; i++) {
+    const vet = this.vet || 0; for (let i = 0, I = 30 + Math.round(vet * 26); i < I; i++) { // con experiencia se miran más sitios
       const ang = rnd(0, Math.PI * 2), r = rnd(around ? 0.5 : 2.5, rmax), x = ox + Math.cos(ang) * r, y = oy + Math.sin(ang) * r;
       const n = W.nearestNav(x, y, 3); if (n < 0) continue;
       const [cx, cy] = W.navXY(n);
       const dT = dist(cx, cy, tx, ty); if (dT < 5) continue;
-      const score = (low, shoot) => { let s = (low ? 3 : 2) + (shoot ? 1.2 : 0) - dO * 0.12 - (dT > 45 ? 1.5 : 0) + (indoor ? 0.8 : 0); if (flank) s += fl; if (flee) s += dT * 0.12 - (low ? 1.5 : 0); for (let k = 0; k < crowd; k++) s -= 2; return s; };
+      const score = (low, shoot) => { let s = (low ? 3 : 2) + (shoot ? 1.2 + vet * 0.8 : 0) - dO * 0.12 - (dT > 45 ? 1.5 : 0) + (indoor ? 0.8 : 0); if (flank) s += fl; if (flee) s += dT * 0.12 - (low ? 1.5 : 0); for (let k = 0; k < crowd; k++) s -= 2 + vet; return s; };
       const dO = dist(ox, oy, cx, cy), indoor = !this.friendly && W.indoor(cx, cy), fl = flank ? Math.abs(angDiff(Math.atan2(cy - ty, cx - tx), base)) / Math.PI * 4 : 0; let crowd = 0;
       for (const m of this.squad.members) if (m !== this && m.a.alive && dist(m.a.x, m.a.y, cx, cy) < 1.6) crowd++;
       if (P && dist(P.x, P.y, cx, cy) < 1.4) crowd++;
@@ -800,7 +801,7 @@ export class FriendlyAI extends AI {
   covered(k, x = this.a.x, y = this.a.y) { return !this.g.world.los(k.x, k.y, 1.5, x, y, 0.75); }
   // sitio con tiro a k cerca de donde está: mejor uno donde al agacharse quede tapado
   firePost(k, r, cx, cy) {
-    const W = this.g.world, a = this.a; let b = null; for (let i = 0; i < 18; i++) { const an = rnd(0, 6.283), q = rnd(0.6, r), n = W.nearestNav(cx + Math.cos(an) * q, cy + Math.sin(an) * q, 1); if (n < 0) continue; const [x, y] = W.navXY(n); if (!W.los(x, y, 1.5, k.x, k.y, 1.2) || this.g.squad.some((m) => m !== this && m.a.alive && dist(m.a.x, m.a.y, x, y) < 1.3)) continue; const low = this.covered(k, x, y), s = (low ? 3 : 0) - dist(a.x, a.y, x, y) * 0.35; if (!b || s > b.s) b = { x, y, s, low }; }
+    const W = this.g.world, a = this.a; let b = null; for (let i = 0, I = 18 + Math.round((this.vet || 0) * 16); i < I; i++) { const an = rnd(0, 6.283), q = rnd(0.6, r), n = W.nearestNav(cx + Math.cos(an) * q, cy + Math.sin(an) * q, 1); if (n < 0) continue; const [x, y] = W.navXY(n); if (!W.los(x, y, 1.5, k.x, k.y, 1.2) || this.g.squad.some((m) => m !== this && m.a.alive && dist(m.a.x, m.a.y, x, y) < 1.3)) continue; const low = this.covered(k, x, y), s = (low ? 3 : 0) - dist(a.x, a.y, x, y) * 0.35; if (!b || s > b.s) b = { x, y, s, low }; }
     if (b) this.coverLow = b.low; return b;
   }
   // combate: a cubierto cerca del puesto que le toca, asomarse a tirar, agacharse a recargar y cambiar de sitio. Devuelve true si se encarga
@@ -816,7 +817,7 @@ export class FriendlyAI extends AI {
     const C = this.cov, safe = this.covered(k), at = !C || dist(a.x, a.y, C.x, C.y) < 0.9; if (C && at && this.path) this.path = null;
     if (this.path && C) { this.state = 'reposition'; this.status = 'A cubierto'; return true; }
     // sin cobertura, o la que tiene ya no le tapa, o le tienen fijado en ella: buscar otra
-    const hurt = t - (this.hurtT ?? -99) < 1, pinned = safe && hurt; if ((!safe && (!C || hurt || t - C.t > (C.open ? 4 : 6))) || pinned) { if (t - (this.covT ?? -9) > (hurt ? 1 : 2.5)) { this.covT = t; const nr = Math.min(R, 5), near = dist(a.x, a.y, cx, cy) < R ? this.findCover(k, 'hold', nr, [a.x, a.y]) : null, c = near && dist(near.x, near.y, cx, cy) < R + 1 ? near : this.findCover(k, 'hold', R, [cx, cy]); if (c && dist(c.x, c.y, a.x, a.y) > 0.8 && this.goto(c.x, c.y)) { this.cov = { x: c.x, y: c.y, low: c.low, t }; this.peekT = 0; this.state = 'reposition'; this.status = 'A cubierto'; if (hot && RG.next() < 0.3) this.callout('¡Me cubro!', 'moving'); return true; }
+    const hurt = t - (this.hurtT ?? -99) < 1, pinned = safe && hurt; if ((!safe && (!C || hurt || t - C.t > (C.open ? 4 : 6) * (1 - 0.4 * (this.vet || 0)))) || pinned) { if (t - (this.covT ?? -9) > (hurt ? 1 : 2.5) * (1 - 0.5 * (this.vet || 0))) { this.covT = t; const nr = Math.min(R, 5), near = dist(a.x, a.y, cx, cy) < R ? this.findCover(k, 'hold', nr, [a.x, a.y]) : null, c = near && dist(near.x, near.y, cx, cy) < R + 1 ? near : this.findCover(k, 'hold', R, [cx, cy]); if (c && dist(c.x, c.y, a.x, a.y) > 0.8 && this.goto(c.x, c.y)) { this.cov = { x: c.x, y: c.y, low: c.low, t }; this.peekT = 0; this.state = 'reposition'; this.status = 'A cubierto'; if (hot && RG.next() < 0.3) this.callout('¡Me cubro!', 'moving'); return true; }
         // nada que tape cerca: al menos, no quedarse plantado en la línea de tiro
         if (hot) { const an = Math.atan2(a.y - k.y, a.x - k.x), s = RG.next() < 0.5 ? 1 : -1, n = g.world.nearestNav(a.x + Math.cos(an + s * 1.35) * 4.5, a.y + Math.sin(an + s * 1.35) * 4.5, 2); if (n >= 0) { const [x, y] = g.world.navXY(n); if (dist(x, y, cx, cy) < R + 3 && this.goto(x, y)) { this.cov = { x, y, open: 1, t }; this.state = 'reposition'; this.status = 'Buscando cobertura'; return true; } } } } }
     this.state = 'combat'; this.status = sees ? 'En contacto' : hot ? 'Bajo fuego' : 'Cubriendo'; const gun = a.gun, left = gun.mag + gun.chamber;
@@ -909,7 +910,7 @@ export class FriendlyAI extends AI {
     if (g.vehicles.list.length && this.ride(t)) return;
     if (this.order.type === 'mortar' && this.mortarThink(t)) return;
     if (a.tubes > 0 && !a.veh && this.atThink(t)) return;
-    if (g.night && !a.nvg && a.goggles && !a.act && t > 1.5 + this.idx * 0.8) a.toggleNvg(true);
+    if (g.night && !a.nvg && a.goggles && !a.act && t > 1.5 + this.idx * 0.8) a.toggleNvg(true); else if (!g.night && a.nvg && !a.act && g.clock) a.toggleNvg(false);
     // un herido grave del equipo pasa por delante del combate si nadie apunta al médico. También lo busca en pleno tiroteo
     if (this.role === 'medic' && !this.medTarget && !this.visible && a.supp < 0.4 && !a.veh && t - (this.medScanT || -9) > 1) { this.medScanT = t; const o = this.findPatient(); if (o && (o.downed || o.health.bleeds.some((b) => b.heavy))) { this.medTarget = o; this.callout(`Voy a por ${this.nameOf(o)}.`, 'medic_go'); } }
     if (!(this.role === 'medic' && this.medTarget && !this.visible && a.supp < 0.4) && this.tactics(t)) { if (this.roe === 'free' && this.know && this.lob(t)) return; if (this.roe === 'hold' && this.status === 'En contacto') this.status = 'Alto el fuego'; if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout(this.tgt && this.tgt.veh && this.tgt.veh.def.body.ifv ? '¡Blindado enemigo, un BMP!' : '¡Contacto!', 'contact'); } return; }
@@ -1131,8 +1132,8 @@ export class FriendlyAI extends AI {
     const tAng = Math.atan2(ty - a.ly, tx - a.lx); if (Math.abs(angDiff(tAng, a.aim)) > 0.1 || this.allyInLine(tx, ty)) return;
     if (gun.w.launcher) return;
     if (this.burst <= 0) { if (this.burstCD > 0) return; this.burst = this.role === 'mg' ? RG.int(6, 14) : gun.w.modes.length === 1 && gun.w.modes[0] === 'SEMI' ? 1 : dist(a.x, a.y, tx, ty) > 45 ? RG.int(1, 2) : RG.int(2, 4); }
-    const d = dist(a.x, a.y, tx, ty); this.aimErr = Math.max(0.003 + a.supp * 0.016, this.aimErr - dt * 0.7);
-    const spread = gunAim.ads * 1.3 + this.aimErr + gun.bloom * 0.5 + (a.speed > 0.5 ? 0.025 : 0);
+    const d = dist(a.x, a.y, tx, ty), vet = this.vet || 0; this.aimErr = Math.max(0.003 + a.supp * 0.016 * (1 - 0.5 * vet), this.aimErr - dt * (0.7 + 0.7 * vet));
+    const spread = (gunAim.ads * 1.3 + this.aimErr + gun.bloom * 0.5 + (a.speed > 0.5 ? 0.025 : 0)) * (1 - 0.45 * vet); // la experiencia: apunta antes, le afecta menos el fuego enemigo y junta más los tiros
     if (a.fire(spread, this.P ? this.P.aimZFrom(a) : 1.1, d, !this.P)) { this.burst--; if (this.burst <= 0) this.burstCD = (this.role === 'dmr' ? rnd(0.5, 0.9) : this.role === 'mg' ? rnd(0.15, 0.35) : rnd(0.2, 0.45)) + a.supp * 0.5; }
   }
   onHit(res, shooter) { super.onHit(res, shooter); this.hurtT = this.g.time; if (shooter && isEnemy(this.a, shooter)) this.firedOn(shooter); if (this.a.alive) this.callout(res.pen ? '¡Me han dado!' : '¡Impacto en la placa!', res.pen ? 'hit' : 'plate'); }

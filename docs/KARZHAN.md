@@ -65,3 +65,11 @@ Cada pueblo y cada capital tiene su opinión (`Lib.op`, de 0 a 1): una de partid
 Sube al vendar vecinos, echar a la milicia y repartir ayuda; baja con cada vecino muerto por nuestro fuego. Se ve en la pestaña Pueblos, en el
 arco de color de cada pueblo en el mapa y en el aviso al entrar. Por debajo de 0,30 algún hombre del pueblo saca un fusil y se une a la milicia
 (hasta seis por pueblo y partida); por debajo de 0,24, si el pueblo es nuestro, la milicia puede preparar un ataque. Por encima da inteligencia.
+
+## Día y noche
+
+`js/sim/clock.js`. Un día son 48 minutos: 34 de día (05:30 a 19:30) y 14 de noche. Empieza a las 07:00 y la hora se guarda (`lib.s.h`); a los invitados les llega en `h`. Color y fuerza de la luz cambian de continuo; el sol se mueve a saltos de unos 2° y cada salto rehace las sombras por partes (`renderer.sky`). `g.env.dark` va de 0 a 1 y la IA ve según ese valor. De noche los vecinos se recogen, la milicia enciende linternas y faros y Halcón se baja el visor.
+
+## Experiencia de los compañeros
+
+`js/sim/vet.js`. Una misión cumplida (sector, encargo o ataque rechazado) deja experiencia pendiente a quien estaba a menos de 900 m; se asienta al volver con vida a una base. También suman las bajas de cada uno. Rangos: nuevo, fogueado (4), curtido (10) y experto (20). Con más experiencia reaccionan antes, juntan más los tiros, les afecta menos el fuego enemigo y miran más coberturas. En la campaña va en la ficha (`xp`); en partidas sueltas, por nombre en este navegador (`vets`). De quien cae no queda nada.

@@ -67,3 +67,7 @@ Aparte, sin ser gestos: encogerse bajo el fuego, respirar fuerte tras correr, co
 ## Ceder el mando
 
 `js/sim/lead.js`. Menú de órdenes (º), «Ceder el mando…», a un compañero o a otro jugador. Sin ceder (`g.lead.a = null`) ordena cualquier jugador, como siempre. Un compañero al mando elige el objetivo pendiente, usa vehículos si está a más de 280 m, espera a los rezagados, para con heridos, se cubre en contacto, rodea si no gana terreno y limpia casas; lo que necesita manos (cargas, documentos) se lo pide al jugador. Mensaje de red `lead` (invitado → anfitrión, `id`), y `ld` en `team`.
+
+## Rueda de órdenes
+
+`js/ui/orders.js`. Primer nivel fijo de ocho: arriba lo que pide lo señalado, después suprimir, ir, fuego, «Más», alto, seguidme y la que más se use de las demás. El resto, en los siguientes niveles, de ocho en ocho. Tocar º y pulsar, o mantener, mover y soltar; 1 a 8, el sector; clic en el centro, clic derecho o Esc, atrás.

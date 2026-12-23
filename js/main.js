@@ -26,6 +26,8 @@ import { SIGNAL, idleHands } from './sim/gestures.js';
 import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H, sight } from './sim/game.js';
 import { AudioEngine } from './audio/engine.js';
 import { ENV } from './world/env.js';
+import { envAt, H0 } from './sim/clock.js';
+import { setVet, gain, rankIx, rankOf } from './sim/vet.js';
 import { ZeusUI } from './ui/zeus.js';
 import { OrderMenu } from './ui/orders.js';
 import { HUD } from './ui/hud.js';
@@ -69,25 +71,28 @@ addEventListener('keydown', (e) => {
   if (inp.locked || !game.running || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return;
   if (!e.repeat) inp.press.add(e.code); inp.keys.add(e.code); if (e.code === 'Escape' && !e.repeat) togglePause(); if (e.code === 'KeyM' && !e.repeat && !mHeld && e.timeStamp - mUp > 70 && game.running) openMap(!game.mapOpen); if (e.code === 'KeyM') mHeld = true; });
 addEventListener('keyup', (e) => { inp.keys.delete(e.code); if (e.code === 'KeyM') { mHeld = false; mUp = e.timeStamp; } if ((e.code === 'AltLeft' || e.code === 'AltRight') && game.running) e.preventDefault(); });
-// Alt + tecla (atrás, barra de menús…) no debe hacer nada en el navegador durante la partida
-addEventListener('keydown', (e) => { if (e.altKey && game.running && !game.ended) e.preventDefault(); }, { capture: true });
+
 // ---- protección contra cierres accidentales (Ctrl = agacharse, así que Ctrl+W/S/R/T/N/Q/D salen solos al moverse)
 // 1) bloqueamos los atajos del navegador que la página puede interceptar (Firefox respeta casi todos);
 // 2) en pantalla completa pedimos el bloqueo de teclado (Chrome/Edge): ahí Ctrl+W llega al juego y no cierra nada;
 // 3) fuera de pantalla completa el navegador no deja anular Ctrl+W: pedimos confirmación antes de salir de la página.
-const BROWSER_COMBOS = new Set(['KeyL', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'KeyW', 'KeyS', 'KeyR', 'KeyT', 'KeyN', 'KeyQ', 'KeyD', 'KeyF', 'KeyH', 'KeyE', 'KeyP', 'KeyA', 'KeyC', 'KeyV', 'KeyM', 'Digit1', 'Digit2', 'Tab']);
-// (solo se anula la acción del navegador: la tecla sigue llegando al juego, p. ej. W con Ctrl pulsado para moverse agachado)
-addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && BROWSER_COMBOS.has(e.code) && game.running && !game.ended) e.preventDefault(); }, { capture: true });
+// (abajo, LOCKED). Solo se anula la acción del navegador: la tecla sigue llegando al juego, p. ej. W con Ctrl pulsado para moverse agachado
 // zoom de la página (Ctrl + rueda, Ctrl + / − / 0, pellizco en el trackpad): desactivado; la rueda es el zoom del juego
 addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false, capture: true });
 addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && /^(Equal|Minus|Digit0|NumpadAdd|NumpadSubtract|Numpad0)$/.test(e.code)) e.preventDefault(); }, { capture: true });
 for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, (e) => e.preventDefault(), { passive: false });
 addEventListener('beforeunload', (e) => { if (game.running && !game.ended && !game.leaving) { e.preventDefault(); e.returnValue = ''; return ''; } });
 function leave() { game.leaving = true; location.reload(); }
+// Del sistema, durante la partida solo pasa Alt+Tab. En pantalla completa, Chrome y Edge retienen las teclas de esta lista (también la de
+// Windows y, con Ctrl, el menú de inicio y el administrador de tareas). Alt se queda fuera a propósito: si se retiene, Windows no ve Alt+Tab.
+// Lo demás que se hace con Alt (Alt+F4, Alt+Espacio, Alt+flechas) lo anula el juego. Ctrl+Alt+Supr y Windows+L no los puede retener ninguna web
+const LOCKED = ['MetaLeft', 'MetaRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'Escape', 'Tab', 'Space', 'Enter', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ContextMenu', 'CapsLock', 'Backquote', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'IntlBackslash', 'BrowserBack', 'BrowserForward', 'BrowserRefresh', 'BrowserHome', 'BrowserSearch', ...Array.from({ length: 26 }, (_, i) => 'Key' + String.fromCharCode(65 + i)), ...Array.from({ length: 10 }, (_, i) => 'Digit' + i), ...Array.from({ length: 10 }, (_, i) => 'Numpad' + i), ...Array.from({ length: 24 }, (_, i) => 'F' + (i + 1))];
+const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') && !/^(range|checkbox)$/.test(e.target.type || '');
+addEventListener('keydown', (e) => { if (!game.running || game.ended || (e.altKey && e.code === 'Tab')) return; if (e.altKey || e.metaKey || /^(F\d+|Meta(Left|Right)|ContextMenu|Browser\w+)$/.test(e.code) || (e.ctrlKey && !(typing(e) && /^Key[ACVXZ]$/.test(e.code)))) e.preventDefault(); }, { capture: true });
 async function enterLock() {
   try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { console.warn('Pantalla completa no disponible:', e.message); }
   try { if (touchCapable() && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { /* algunos navegadores no permiten fijar la orientación */ }
-  try { if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(); } catch (e) { console.warn('Bloqueo de teclado no disponible:', e.message); }
+  try { if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(LOCKED); } catch (e) { console.warn('Bloqueo de teclado no disponible:', e.message); }
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { try { navigator.keyboard?.unlock(); } catch (e) {} if (game.running && !game.ended && !game.paused) togglePause(true); } });
 addEventListener('blur', () => { mHeld = false; inp.keys.clear(); inp.mouseL = inp.mouseR = false; });
@@ -130,21 +135,21 @@ const KZ = { T: null, st: null, on: false, sv: null, get terr() { return this.T 
 // abrir la partida guardada de Karzhán desde la portada o desde la lista de campañas
 function openKarz() { KZ.on = true; menu.setCamp(false); if (opts.map !== 'karz') $('optMap').querySelector('[data-v=karz]').click(); menu.view('ops', 'solo'); }
 function kzPreview() {
-  theatre.off(); const T = KZ.terr, S = KZ.st, B = Object.assign({}, terrBase(T), { labels: T.secs.filter((q) => q.t === 'capital').map((q) => [q.n, q.x + 160, q.y - 150]) }); theatre.pl.lock = lobby?.state === 'client'; theatre.pl.setRegion(T, B, 'karz', { name: 'Karzhán', zones: '6 capitales, 17 pueblos, 9 fábricas y pozos, 9 bases y 9 torres de radio', guns: T.posts.length, brief: 'Reconquista: la milicia tiene los 50 sectores de una región de 12,8 × 12,8 km. Empiezas con una base, dos vehículos y material para poco. Toma torres para dejarla sin refuerzos, fábricas para producir y bases para conseguir blindados. Ganas al liberar las seis capitales. Se guarda sola.' });
+  theatre.off(); const T = KZ.terr, S = KZ.st, B = Object.assign({}, terrBase(T), { labels: T.secs.filter((q) => q.t === 'capital').map((q) => [q.n, q.x + 160, q.y - 150]) }); theatre.pl.lock = lobby?.state === 'client'; theatre.pl.setRegion(T, B, 'karz', { name: 'Karzhán', zones: '6 capitales, 17 pueblos, 9 fábricas y pozos, 9 bases y 9 torres de radio', guns: T.posts.length, brief: 'Reconquista: la milicia tiene los 50 sectores de una región de 12,8 × 12,8 km. Empiezas con una base, dos vehículos y material para poco. Toma torres para dejarla sin refuerzos, fábricas para producir y bases para conseguir blindados. El día y la noche pasan solos. Ganas al liberar las seis capitales. Se guarda sola.' });
   if (lobby?.state !== 'client') { const D = $('depL'), own = S ? Object.keys(S.own).length : 0; D.prepend(add(document.createElement('div'), S ? segEl([['1', 'Continuar'], ['0', 'Empezar de nuevo']], KZ.on ? '1' : '0', (v) => { KZ.on = v === '1'; menu.summary(); }) : null, `<div class="pr1"><span>Partida guardada</span><b>${S ? `${own} de 50 sectores, ${Math.round(S.t / 60)} min` : 'ninguna'}</b></div>`)); }
 }
 function mapPreview() {
-  const isK = opts.map === 'karz', proc = opts.map !== 'bravo' && !isK, isT = opts.map === 'terr'; for (const b of $('optMap').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === opts.map); $('mSeedIn').value = opts.seed; $('mSeedLock').checked = !!opts.seedLock; $('mSeedRow').hidden = $('mSeedLockRow').hidden = !proc; if (menu.camp && lobby?.state !== 'client') return; $('planSec').hidden = !isT; $('cityInfo').hidden = isT; clearTimeout(mapT);
+  const isK = opts.map === 'karz', proc = opts.map !== 'bravo' && !isK, isT = opts.map === 'terr'; for (const b of $('optMap').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === opts.map); $('optTime').parentNode.hidden = isK; $('mSeedIn').value = opts.seed; $('mSeedLock').checked = !!opts.seedLock; $('mSeedRow').hidden = $('mSeedLockRow').hidden = !proc; if (menu.camp && lobby?.state !== 'client') return; $('planSec').hidden = !isT; $('cityInfo').hidden = isT; clearTimeout(mapT);
   mapT = setTimeout(() => {
     try {
-      if (isK) { KZ.open().then(() => { if (opts.map === 'karz') { kzPreview(); menu.summary(); if (menu.cur === 'home') menu.backdrop(); } }); }
+      if (isK) { KZ.open().then(() => { if (opts.map === 'karz') { kzPreview(); menu.team(); menu.summary(); if (menu.cur === 'home') menu.backdrop(); } }); }
       else if (isT) { if (lobby?.state === 'client') return; theatre.fresh(opts.seed, opts.diff); theatre.pl.lock = false; theatre.pl.render(); }
       else {
         const W = new World(MAP_W, MAP_H), D = proc ? buildProcedural(W, opts.seed) : buildDistrict(W); if (!D.name) D.name = 'Sector Bravo'; const Z = (proc ? [...new Set(D.zones)].map((z) => z.toLowerCase()) : ['viviendas', 'mercado', 'tiendas', 'zona industrial', 'gasolinera', 'complejo', 'palmeral', 'wadi', 'depósito']).join(', ').replace(/^./, (c) => c.toUpperCase());
         theatre.off(); theatre.pl.lock = lobby?.state === 'client'; theatre.pl.setCity(W, D, (proc ? 'p' : 'b') + opts.seed, { name: D.name, zones: Z, guns: D.emplacements.length, brief: proc ? 'Una milicia armada controla un barrio que no has pisado nunca. La planta es todo lo que sabes: dónde están y cuántos son, lo descubrirás dentro.' : 'Una milicia armada controla el sector: viviendas con patio, la calle del mercado, la zona industrial y la gasolinera. Al sur, el cauce seco del wadi separa el barrio del depósito de combustible.' });
       }
     } catch (e) { console.error(e); $('cityInfo').textContent = 'No se pudo generar: ' + e.message; }
-    menu.summary(); if (menu.cur === 'home') { menu.backdrop(); menu.home(); }
+    menu.team(); menu.summary(); if (menu.cur === 'home') { menu.backdrop(); menu.home(); }
   }, 60);
 }
 $('mReroll').onclick = () => { opts.seed = (Math.random() * 1e9) >>> 0 || 1; store.set('seed', opts.seed); mapPreview(); lobby?.roleChanged(); };
@@ -152,7 +157,7 @@ $('mSeedIn').onchange = () => { const v = parseInt($('mSeedIn').value.replace(/\
 $('mSeedLock').onchange = () => { opts.seedLock = $('mSeedLock').checked; store.set('seedLock', opts.seedLock); };
 // equipamiento, portada y comprobaciones: cada pantalla recibe de aquí lo que necesita
 const equip = (menu.equip = new Equip({ opts, camp: () => (menu.camp && campUI.c) || null, changed: () => { menu.summary(); lobby?.roleChanged(); } })); equip.onRole = (k) => menu.setRole(k); equip.onCampKit = (m, inv) => campUI.kit(m, inv); equip.onCampRole = (k) => { const m = campUI.c && campUI.c.me; if (m) { campUI.role(m, k); equip.render(); } };
-Object.assign(menu, { next: () => theatre.pl.op, name: () => ($('mpName').value || '').trim() || 'Operador', campaign: () => campUI.c, campName: () => campUI.c && campUI.c.name, myRole: () => { const m = menu.camp && campUI.c && campUI.c.me; return ROLES[m ? m.role : opts.role].name; }, listCamps: () => campUI.rows(), karz: () => openKarz(), openCamp: async (id) => { if (await campUI.load(id)) { menu.setCamp(true); menu.view('camp'); } else menu.go('camp'); }, base: () => (theatre.T ? terrBase(theatre.T) : theatre.pl.map.base), land: () => (opts.map === 'karz' ? KZ.T : theatre.T || null), plan: () => { const o = theatre.pl.op; return o ? o.name : theatre.pl.city ? theatre.pl.city.name : ''; } });
+Object.assign(menu, { vets: () => (opts.map === 'karz' ? (KZ.on && KZ.st && KZ.st.vet) || {} : store.get('vets', {})), next: () => theatre.pl.op, name: () => ($('mpName').value || '').trim() || 'Operador', campaign: () => campUI.c, campName: () => campUI.c && campUI.c.name, myRole: () => { const m = menu.camp && campUI.c && campUI.c.me; return ROLES[m ? m.role : opts.role].name; }, listCamps: () => campUI.rows(), karz: () => openKarz(), openCamp: async (id) => { if (await campUI.load(id)) { menu.setCamp(true); menu.view('camp'); } else menu.go('camp'); }, base: () => (theatre.T ? terrBase(theatre.T) : theatre.pl.map.base), land: () => (opts.map === 'karz' ? KZ.T : theatre.T || null), plan: () => { const o = theatre.pl.op; return o ? o.name : theatre.pl.city ? theatre.pl.city.name : ''; } });
 campUI.karz = () => openKarz(); campUI.mount = () => { if (menu.cur === 'camp') menu.view('camp'); }; campUI.goOps = () => menu.view('ops'); document.querySelector('.dockCtx').onclick = () => menu.go('ops'); campUI.repad = () => { if (menu.cur === 'camp') menu.map.paint(); }; $('pzZeus').onclick = () => { togglePause(false); if (!zeus.on) zeus.open(); }; $('pzSet').onclick = () => { const v = $('setBox2').hidden; $('setBox2').hidden = !v; $('pzSet').classList.toggle('on', v); };
 menu.checks = () => {
   const c = menu.camp && campUI.c, pl = theatre.pl, o = pl.op, S = pl.sel, inv = equip.inv(), kg = inv.weight(), L = []; if (menu.camp) { const no = campUI.can(); L.push(['Campaña', no || campUI.c.name, no ? 'no' : '']); } L.push(['Operación', o ? o.name : pl.city ? 'Limpieza de un barrio' : 'Sin elegir', o || pl.city ? '' : 'no']);
@@ -213,11 +218,11 @@ const NET_HOOKS = {
 async function boot(cfg) {
   const N = game.net, client = !!N && !N.isHost;
   // dificultad: en red manda la del anfitrión, que es quien simula la milicia
-  const camp = cfg && cfg.camp, env = Object.assign({}, ENV[cfg ? cfg.time : opts.time], camp ? { label: camp.clock } : null); game.diff = camp && !client ? campUI.c.w.diff : opts.diff;
+  const camp = cfg && cfg.camp, kzT = !camp && opts.map === 'karz'; let env = Object.assign({}, ENV[cfg ? cfg.time : opts.time], camp ? { label: camp.clock } : null); game.diff = camp && !client ? campUI.c.w.diff : opts.diff;
   game.audio = new AudioEngine(game); const audioP = game.audio.init((p, k) => prog(0.45 + p * 0.45, 'Sintetizando sonido: ' + k));
   // mapa: el sector Bravo o uno generado con la semilla (en red, la del anfitrión: el mismo plano en todas las máquinas)
   const mapK = camp ? 'terr' : ['bravo', 'terr', 'karz'].includes(opts.map) ? opts.map : 'proc', kz = mapK === 'karz', terr = mapK === 'terr' || kz, seed = (camp ? cfg.seed : opts.seed) >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
-  if (kz && !client) await KZ.open(); const PL = terr && !kz && !client ? (camp ? lobby.held : theatre.deploy()) : null, start = kz ? (client ? cfg.start : KZ.start) : terr ? (PL ? PL.start : cfg.start) : null;
+  if (kz && !client) await KZ.open(); if (kzT) env = envAt((KZ.on && !client && KZ.st && KZ.st.h) || H0); const PL = terr && !kz && !client ? (camp ? lobby.held : theatre.deploy()) : null, start = kz ? (client ? cfg.start : KZ.start) : terr ? (PL ? PL.start : cfg.start) : null;
   prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : kz ? 'Trazando Karzhán' : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick();
   game.drawn = true; const gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null, W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
   prog(0.12, 'Inicializando WebGL'); await tick();
@@ -232,13 +237,15 @@ async function boot(cfg) {
   for (const p of D.props) if (p.fire) game.fx.fire(p.x, p.y, p.type === 'barrel' ? 0.45 : 1);
   game.sunShadow = (() => { const s = env.sun, h = Math.hypot(s[0], s[1]); return [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; })();
   const roster = cfg ? cfg.roster : [{ name: 'Tú', role: opts.role, ammo: opts.ammo[opts.role], char: equip.char(opts.role) }], me = cfg ? cfg.me : 0;
-  deploy(game, { roster, me, client, squadRoles: opts.squad, crew: camp ? camp.crew : null }); const pa = game.player.a; if (PL) new Ops(game, PL.op, PL.sel);
+  deploy(game, { roster, me, client, squadRoles: opts.squad, crew: camp ? camp.crew : null, vets: camp || kz ? null : store.get('vets', {}) }); const pa = game.player.a; if (PL) new Ops(game, PL.op, PL.sel);
   if (kz && !client) game.lib.slow(0); if (!terr) for (const M of game.emplacements) game.views.addEmplacement(M);
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   { const S = theatre.pl.sel; game.tac = { mk: JSON.parse(JSON.stringify(S.mk || [])), rt: JSON.parse(JSON.stringify(S.rt || [])) }; } // ruta y marcadores del plan
   game.hud = new HUD(game); game.orderMenu?.destroy(); game.orderMenu = new OrderMenu(game);
   game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game); if (kz) { game.libUI = new LibUI(game, { close: closeUI }); game.radUI = new RadioUI(game, { close: closeUI }); game.events.on('radio', () => game.openRadio()); if (game.lib) { game.lib.save = () => KZ.save(game.lib.pack()); setInterval(() => { if (game.running && !game.ended && !game.paused) game.lib.save(); }, 60000); addEventListener('pagehide', () => { if (game.running && !game.ended) game.lib.save(); }); } } zeus.attach(game, { close: closeUI, map: openMap, pause: togglePause });
   game.events.on('bolt', (x, y) => { const R = Math.random, zig = (x0, y0, x1, y1, n, s) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = i && i < n ? s : 0; return [x0 + (x1 - x0) * t + (R() - 0.5) * e, y0 + (y1 - y0) * t + (R() - 0.5) * e * 0.5]; }), M = zig(x + (R() - 0.5) * 8, y - 17, x, y, 11, 2.2); (game.bolts || (game.bolts = [])).push({ x, y, t: 0, L: [{ w: 1, p: M }, ...[3, 5, 8].map((i) => ({ w: 0.5, p: zig(...M[i], M[i][0] + (R() - 0.5) * 9, M[i][1] + 3 + R() * 3, 5, 1.4) }))] }); });
+  // el reloj de Karzhán: la luz cambia sola; las sombras del suelo y las de la gente siguen al sol
+  if (game.clock) { let lab = ''; const sky = (E, move, jump) => { R.sky(E, move, jump); const s = E.real || E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; if (E.label !== lab) { lab = E.label; $('objK').textContent = `${D.name}, ${lab}`; } }; game.events.on('sky', sky); sky(game.env, true); }
   game.events.on('env', (E) => { game.renderer.setEnvironment(E); game.renderer.rebake(); const s = E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; $('objK').textContent = `${D.name}, ${E.label}`; });
   if (touchCapable() && !game.touch) { game.touch = new TouchControls(game, inp); game.zoomT = Math.min(game.zoomT || 1, 0.8); }
   const tree = (p) => p.type === 'palm' || p.type === 'olive' || p.type === 'shrub'; game.trees = D.props.filter(tree);
@@ -293,6 +300,8 @@ function endGame(win, why, done) {
   const acc = pc.shots ? Math.round((game.stats.hits / pc.shots) * 100) : 0;
   $('endStats').innerHTML = [['Tiempo', `${((t = done ? done.t : t) / 60) | 0}:${String(t % 60).padStart(2, '0')}`], ['Disparos', pc.shots], ['Impactos', game.stats.hits], ['Precisión', acc + ' %'], ['Hostiles neutralizados', done ? done.kills : `${game.hostiles.filter((x) => !x.a.alive).length} / ${game.hostiles.length}`], ['Equipo', `${(game.mates || game.squad).filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} / ${(game.mates || game.squad).length + 1} en pie`], ['Bajas propias', pc.kills], ...(game.civil && (done ? done.civ : game.civil.killed[0]) ? [['Civiles muertos por nuestro fuego', done ? done.civ : game.civil.killed[0]]] : []), ['Daño recibido', Math.round(pc.dmgTaken)], ['Sangre', Math.max(0, Math.round(pc.a.health.blood)) + ' ml'], ['Material médico usado', pc.a.medUsed || 0]].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   if (done && done.fx) { $('endOps').insertAdjacentHTML('beforeend', `<h4>Consecuencias</h4>${done.fx.map((q) => `<p>${q}</p>`).join('')}`); $('again').textContent = 'Volver a la campaña'; if (done.saved === false) $('endOps').insertAdjacentHTML('beforeend', '<p class="no">El navegador no ha dejado guardar la campaña.</p>'); }
+  // partidas sueltas: los compañeros que vuelven ganan experiencia; de quien cae no queda nada
+  if (!menu.camp && !game.lib && !(game.net && !game.net.isHost) && game.time > 90 && !/conexión|anfitrión/.test(why || '')) { const V = store.get('vets', {}), up = [], st = done ? done.st : win ? 'exito' : 'fracaso'; for (const m of game.squad) { if (m.a.rec || m.human) continue; if (!m.a.alive) { delete V[m.name]; continue; } const r = rankIx(m.xp); setVet(m, (m.xp || 0) + gain(st, m.a.kc)); V[m.name] = m.xp; if (rankIx(m.xp) > r) up.push(`${m.name} ya es ${rankOf(m.xp)}`); } store.set('vets', V); $('endOps').innerHTML += up.map((q) => `<p class="ok">${q}</p>`).join(''); }
   if (!/conexión|anfitrión/.test(why || '')) { const MT = game.mates || game.squad; addRecord({ at: Date.now(), n: done ? done.name : `Limpieza de ${game.D.name}`, m: game.net ? 'En red' : '', r: done ? done.st : win ? 'limpio' : 'caido', role: pc.a.role, t, k: pc.kills, sh: pc.shots, hi: game.stats.hits, dead: pc.a.alive ? 0 : 1, eq: `${MT.filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} de ${MT.length + 1}` }); }
   $('scrEnd').hidden = false; document.body.classList.remove('playing');
 }
@@ -336,7 +345,7 @@ function squadOrders() {
   const sq = game.squad.filter((m) => m.a.alive); if ((!sq.length && !(game.net && game.lead.options(game.player.a).length)) || !game.player.a.alive) return;
   const P = game.player.a, H = game.hud;
   // menú de órdenes sobre lo que se apunta
-  if (inp.pressed('Backquote') || inp.pressed('IntlBackslash')) { if (game.orderMenu.open) game.orderMenu.hide(); else if (!game.mapOpen) { const x = inp.wx, y = inp.wy, v = game.vehicles.list.find((q) => !q.asleep && !q.away && Math.hypot(q.x - x, q.y - y) < q.rad); game.orderMenu.show(inp.sx, inp.sy, x, y, v); } return; }
+  if (inp.pressed('Backquote') || inp.pressed('IntlBackslash')) { if (game.orderMenu.open) game.orderMenu.hide(); else if (!game.mapOpen) { const x = inp.wx, y = inp.wy, v = game.vehicles.list.find((q) => !q.asleep && !q.away && Math.hypot(q.x - x, q.y - y) < q.rad); game.orderMenu.show(inp.sx, inp.sy, x, y, v, null, 0, 1); } return; }
   let type = null; for (const k in ORDER_KEYS) if (inp.pressed(k)) { type = ORDER_KEYS[k]; break; } if (!type) return;
   let x = inp.wx, y = inp.wy; if (type === 'clear' && !clearRoute(game, x, y, P.x, P.y)) { H.toast('Apunta a un edificio para que el equipo lo limpie'); return; }
   // la supresión va sobre la marca si la hay
@@ -429,7 +438,7 @@ function frame(now) {
   if (!me.alive) post.fx = pa === me ? [0.4, 0, 1, 0] : [0, 0, 0.25, 0];
   if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0]; if (Z) { post.fx = [0, 0, 0, 0]; post.fx2 = [0, 0, 0, 0]; }
   // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra
-  if ((game.terr || game.zeus.env === 'noon') && !game.night) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); R.compShader.uniforms.uExpo = game.env.expo * game.adE * (Z ? 0.82 : 1); }
+  if ((game.terr || game.zeus.env === 'noon') && (game.clock ? game.env.dark < 1 : !game.night)) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); R.compShader.uniforms.uExpo = game.env.expo * (game.adE + (1 - game.adE) * (game.env.dark || 0)) * (Z ? 0.82 : 1); }
   // visor nocturno: tarda un instante en encenderse; de día solo se ve un resplandor
   { const w = Z ? (zeus.nv ? 1 : 0) : pa.alive && pa.nvg ? 1 : 0; game.nvK = (game.nvK || 0) + (w - (game.nvK || 0)) * Math.min(1, rt * (w ? 7 : 12)); if (Math.abs(game.nvK - w) < 0.01) game.nvK = w; }
   R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });

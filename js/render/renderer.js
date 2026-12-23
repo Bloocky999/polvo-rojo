@@ -78,9 +78,14 @@ export class Renderer {
   // ------------------------------------------------ iluminación del escenario
   setEnvironment(env) {
     this.env = env; const u = this.compShader.uniforms;
-    u.uSun = env.sun; u.uSunC = env.sunC; u.uSkyC = env.sky; u.uBnc = env.bounce; u.uCloud = env.cloud; u.uExpo = env.expo; u.uFogDark = env.fog; u.uNight = env.night ? 1 : 0;
-    this.postShader.uniforms.uNight = env.night ? 1 : 0;
+    u.uSun = env.sun; u.uSunC = env.sunC; u.uSkyC = env.sky; u.uBnc = env.bounce; u.uCloud = env.cloud; u.uExpo = env.expo; u.uFogDark = env.fog; u.uNight = this.postShader.uniforms.uNight = env.dark ?? (env.night ? 1 : 0);
     this.bakeShader.uniforms.uSun = env.sun;
+  }
+  // el cielo de un reloj que corre: color e intensidad al momento. move: el sol se ha movido lo bastante y se rehacen las sombras, un poco por
+  // fotograma y empezando por lo que se ve, sin volver a subir el terreno. Hasta terminar no se empieza otra vez
+  sky(env, move, jump) {
+    this.env = env; const u = this.compShader.uniforms; u.uSunC = env.sunC; u.uSkyC = env.sky; u.uBnc = env.bounce; u.uCloud = env.cloud; u.uExpo = env.expo; u.uFogDark = env.fog; u.uNight = this.postShader.uniforms.uNight = env.dark; if (move) this.turn = env.sun; if (jump) this.soft = null; if (!this.turn || (this.soft && this.soft.length)) return;
+    u.uSun = this.bakeShader.uniforms.uSun = this.turn; this.turn = null; const L = (this.soft = []), w = this.win, c = this.cam; if (!this.big) { this.rebake(); return; } for (let y = w[1]; y < w[3]; y += 16) for (let x = w[0]; x < w[2]; x += 32) L.push([x, y, x + 32, y + 16]); const d = (q) => Math.hypot(q[0] + 16 - c.x, q[1] + 8 - c.y); L.sort((a, b) => d(b) - d(a));
   }
   bakeRegion(x0, y0, x1, y1) {
     const w = this.win; x0 = clamp(Math.floor(x0 * 8), w[0] * 8, w[2] * 8); x1 = clamp(Math.ceil(x1 * 8), w[0] * 8, w[2] * 8); y0 = clamp(Math.floor(y0 * 8), w[1] * 8, w[3] * 8); y1 = clamp(Math.ceil(y1 * 8), w[1] * 8, w[3] * 8);
@@ -154,6 +159,7 @@ export class Renderer {
   syncWorld() {
     const W = this.g.world; if (this.big) { this.slide(1); if (W.dirty) { for (const r of W.dirty) this.patch(r); W.dirty = null; } }
     if (W.dirty) { this.upload(this.texHgt.baseTexture, W.texHgt, W.dirty); this.upload(this.texMat.baseTexture, W.texMat, W.dirty); W.dirty = null; }
+    if (!W.bakeDirty.length && this.soft && this.soft.length) for (let k = 0; k < 2 && this.soft.length; k++) this.bakeRegion(...this.soft.pop());
     if (W.bakeDirty.length) {
       let n = 0; while (W.bakeDirty.length && n < 2) { const r = W.bakeDirty.shift(); this.bakeRegion(r[0], r[1], r[2], r[3]); n++; }
     }

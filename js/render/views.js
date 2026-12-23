@@ -78,7 +78,7 @@ export class ActorView {
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open || hatchOpen(a) : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? (a.mount && a.mount.list ? 28 : 24) : 12) : a.alive ? 10 + y * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over && !(a.pull && a.pull.t > 0.36));
     const sh = this.rig.shadow; a._bc = a.alive ? null : this.rig.bodyCenter(); sh.visible = !a.veh && !(a.trans && a.trans.v) && this.rig.root.visible && this.rig.root.alpha > 0.05; sh.alpha = this.rig.root.alpha;
     // un cuerpo que ya no se mueve conserva la suya
-    if (sh.visible) { const R = this.rig, sun = 1, key = R.rag && R.rag.asleep ? 'q' : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null); this.shK = key; }
+    if (sh.visible) { const R = this.rig, sun = 1, sd = this.g.sunShadow || [0.5, -0.2], key = R.rag && R.rag.asleep ? 'q' + Math.round(sd[0] * 20) + ',' + Math.round(sd[1] * 20) : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null); this.shK = key; }
   }
 }
 

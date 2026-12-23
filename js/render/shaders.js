@@ -508,7 +508,7 @@ void main(){
   c+=texture(uBloom,uv).rgb*0.45;
   float l=dot(c,vec3(.299,.587,.114));
   c=mix(vec3(l),c,1.06-uFX.z*0.85-uFX.x*0.2);
-  vec3 sh= uNight>.5 ? vec3(0.88,0.96,1.14) : vec3(0.95,1.0,1.05); vec3 hl= uNight>.5 ? vec3(1.0,0.99,0.97) : vec3(1.05,1.0,0.93);
+  vec3 sh=mix(vec3(0.95,1.0,1.05),vec3(0.88,0.96,1.14),uNight); vec3 hl=mix(vec3(1.05,1.0,0.93),vec3(1.0,0.99,0.97),uNight);
   c*=mix(sh,hl,smoothstep(.15,.8,l));
   c=mix(c,smoothstep(0.,1.,c),0.25);
   // imagen del visor: el color del fósforo elegido, halo en las luces, centelleo de los tubos y el borde redondo de las dos lentes

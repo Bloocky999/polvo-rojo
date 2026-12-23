@@ -31,6 +31,8 @@ import { Fires } from './fires.js';
 import { Mines } from './mines.js';
 import { Allies } from '../war/allies.js';
 import { Lead } from './lead.js';
+import { DayClock } from './clock.js';
+import { setVet } from './vet.js';
 import { Drag } from './drag.js';
 import { Sky } from './sky.js';
 import { Zeus } from './zeus.js';
@@ -64,7 +66,7 @@ export function newGame(o = {}) {
 // war: guerra ya empezada (objeto War), o true para crear la situación inicial de esta semilla. Solo en el anfitrión
 export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn, war, start, changes }) {
   if (!g.net) uidSpace(0); g.seed = seed >>> 0; seedSim(Math.imul(g.seed ^ 0x9e3779b9, 1597334677) + (DIFF_N[g.diff] || 2)); g.env = env; g.night = !!(env && env.night);
-  if (map === 'karz') { g.seed = KZ_SEED; const W = buildTerritory(g, 0, gen, cap, rIn, true); if (start) g.D.start = start; if (!g.net || g.net.isHost) new Lib(g, war && war.v ? war : null); return W; }
+  if (map === 'karz') { g.seed = KZ_SEED; const W = buildTerritory(g, 0, gen, cap, rIn, true); if (start) g.D.start = start; if (!g.net || g.net.isHost) new Lib(g, war && war.v ? war : null); new DayClock(g, g.lib ? g.lib.s.h : undefined); g.stream && g.stream.lights(); return W; }
   if (map === 'terr') { const W = buildTerritory(g, size, gen, cap, rIn); if (start) g.D.start = start; if (changes) { g.worldOld = changes; worldLoad(g, changes); } if (war && (!g.net || g.net.isHost)) new Front(g, war === true ? War.create(g.terr, { diff: g.diff }) : war.tick ? war : War.load(g.terr, war)); return W; }
   const W = (g.world = new World(MAP_W, MAP_H)), D = (g.D = map === 'bravo' ? buildDistrict(W) : buildProcedural(W, g.seed)); D.name = D.name || 'Sector Bravo';
   // algunas puertas están cerradas con llave (las mismas en todas las máquinas): solo ceden a patadas
@@ -89,7 +91,8 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // roster: jugadores [{ name, role, ammo }] en orden (0 = anfitrión) · me: cuál es el de esta máquina · client: invitado (no
 // simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
-export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null }) {
+// vets: experiencia de cada compañero por su nombre, fuera de la campaña
+export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
   new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g);
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
@@ -107,7 +110,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
     const [x, y] = spot(roster.length + k), role = crew ? crew[k].role : squadRoles[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ['m4'], kit: 'operator', role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });
     a.setInventory(buildLoadout(role)); if (crew) wear(a, crew[k]); a.owner = 0; a.remote = client; g.addActor(a);
     if (client) g.squad.push({ a, name: nm, idx: k, status: '', roe: 'free', order: { type: 'follow' }, visible: false, tgt: null, callout() {}, command() {} });
-    else { const ai = new FriendlyAI(g, a, { dir: st.dir, role }, fsq, k, nm); g.ai.push(ai); g.squad.push(ai); }
+    else { const ai = new FriendlyAI(g, a, { dir: st.dir, role }, fsq, k, nm); setVet(ai, crew ? crew[k].xp : vets ? vets[nm] : 0); g.ai.push(ai); g.squad.push(ai); }
   });
   if (g.stream) g.stream.begin(); else { planHostiles(g); for (const s of D.spawns) spawnHostile(g, s); }
   // comprobación del despliegue: ningún hostil a menos de 50 m de la entrada ni con línea de visión hacia ella
@@ -210,7 +213,7 @@ function onDeath(g, a, killer) {
   if (a === me) { a.deathT = g.time; if (!g.net) { if (!g.overT) fallen(g); return; } g.hud?.toast('Has caído. Sigues la operación con tus compañeros.'); checkEnd(g); return; }
   if (a.human) { g.hud?.toast(`${name} ha caído`); if (alive.length) alive[0].callout(`¡${name} ha caído!`, 'man_down'); checkEnd(g); return; }
   if (a.team === 0) { const m = g.squad.find((q) => q.a === a); if (m && alive.length) alive[0].callout(`¡${m.name} ha caído!`, 'man_down'); if (killer && killer.team === 1) { const k = g.hostiles.find((h) => h.a === killer); if (k) g.later(srnd(0.6, 1.4), () => k.say('taunt', 0.7)); } else if (m) g.hud?.toast(`${m.name} ha caído`); return; }
-  if (killer === g.player.a) g.player.kills++;
+  if (killer === g.player.a) g.player.kills++; if (killer && killer.team === 0 && !(a.ai && a.ai.man)) killer.kc = (killer.kc || 0) + 1; // las de la guerra las cuenta war/front.js
   // grito de muerte (no en impactos a la cabeza), compañero caído y confirmación de baja del equipo
   if (!(a.lastHit && a.lastHit.part === 'head') && S.next() < 0.75) g.audio?.speak('qaliri', 'death', a.x, a.y, a.id % 8);
   { const by = g.hostiles.filter((h) => h.a.alive && h.a !== a && !h.a.downed && dist(h.a.x, h.a.y, a.x, a.y) < 18 && g.world.los(h.a.x, h.a.y, 1.5, a.x, a.y, 0.6)); const w = by[(S.next() * by.length) | 0]; if (w) g.later(srnd(0.4, 1.2), () => { if (w.a.alive) { w.voiceT = 0; w.say('man_down', 0.75); } }); }
@@ -294,7 +297,7 @@ function perceive(g, dt) {
 // inp: mandos del operador, ya en coordenadas del mundo (wx, wy). g.onInput(): órdenes de la interfaz, tras mover al jugador
 export function stepWorld(g, dt, inp) {
   g.time += dt; resetPathBudget(); g.index?.rebuild(g.actors);
-  if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt); if (g.lib) g.lib.update(dt);
+  if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt); if (g.lib) g.lib.update(dt); if (g.clock) g.clock.update(dt);
   g.player.update(dt, inp); g.vehicles.update(dt);
   if (g.net) { g.net.update(dt); g.index?.rebuild(g.actors); }
   g.onInput?.(); updateMark(g);
