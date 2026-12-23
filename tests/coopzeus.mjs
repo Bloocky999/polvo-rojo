@@ -1,0 +1,24 @@
+// Zeus con dos navegadores de verdad: solo lo abre el anfitrión, lo que hace lo ve el invitado, y el invitado puede avisar.
+import { informe } from './comprobar.mjs';
+import { servidor, sala, espera, G } from './navegador.mjs';
+export default async function () {
+  const R = informe('Zeus en cooperativo · dos navegadores'), srv = await servidor(), { A, B, cerrar } = await sala(srv.url, { map: 'proc', seed: 4242 });
+  try {
+    for (const p of [A, B]) { await p.setViewportSize({ width: 900, height: 520 }); await G(p, () => { const g = window.__game; for (const h of g.hostiles) h.update = () => {}; for (const c of g.civs || []) c.update = () => {}; for (const h of g.humans) h.health.hit = () => ({ pen: false, prot: '', part: 'thorax', dmg: 0 }); }); }
+    const pronto = async (f, n = 50) => { for (let i = 0; i < n; i++) { if (await f()) return true; await A.waitForTimeout(500); } return false; };
+    const mantiene = async (p) => { const v = await G(p, () => window.__game.zeus.on); await p.keyboard.down('Digit0'); await pronto(async () => (await G(p, () => window.__game.zeus.on)) !== v, 12); await p.keyboard.up('Digit0'); return G(p, () => window.__game.zeus.on); };
+    R.si(!(await mantiene(B)), 'el invitado no puede abrirlo'); R.si(await pronto(() => G(A, () => window.__game.zeus.pings.length > 0)), 'pero su aviso le llega al anfitrión'); R.si(await mantiene(A), 'el anfitrión lo abre manteniendo 0');
+    // con el ratón: elegir una patrulla en el panel y ponerla
+    const c = await G(A, () => { const g = window.__game, a = g.player.a, m = g.renderer.cam; const p = g.zeus.spot(a.x - 12, a.y); m.x = p[0]; m.y = p[1]; return 1; }); await espera(A, 1); await A.click('#zR .zI:has-text("Patrulla")'); await A.mouse.click(450, 200); R.si(await pronto(() => G(A, () => window.__game.zeus.groups.length === 1)), 'coloca una patrulla con el ratón');
+    const ids = await G(A, () => window.__game.zeus.groups[0].ais.map((q) => q.a.id)); R.si(await pronto(() => G(B, (L) => L.every((i) => { const a = window.__game.net.byId.get(i); return a && a.alive && a.rig; }), ids)), 'y el invitado la ve', `${c && ids.length} hombres`);
+    await G(A, () => { const g = window.__game, a = g.player.a, Z = g.zeus; window.__h = Z.put('hesco', a.x - 3, a.y + 3, 0.4); Z.setEnv('night'); Z.setDust(0.5); Z.task({ k: 'Asaltar', n: 'Tomad la obra', x: a.x - 20, y: a.y }); });
+    R.si(await pronto(() => G(B, () => { const g = window.__game; return g.zeus.props.size === 1 && [...g.zeus.props.values()][0].sprite && g.night && g.dust === 0.5 && document.getElementById('objL').textContent.includes('Tomad la obra'); })), 'también el HESCO dibujado, la noche, el polvo y el objetivo en su panel');
+    // el invitado cae, y vuelve
+    await G(A, () => { const g = window.__game, h = g.humans[1]; g.zeus.kill({ k: 'a', id: h.id }); }); R.si(await pronto(() => G(B, () => !window.__game.player.a.alive)), 'destruye al invitado'); await A.waitForTimeout(2500); R.si(await G(B, () => !window.__game.ended), 'y su partida no se acaba'); await G(A, () => { const g = window.__game, a = g.player.a; g.zeus.tool('revive', a.x, a.y + 1.5); }); R.si(await pronto(() => G(B, () => { const a = window.__game.player.a; return a.alive && a.view !== null && a.inv && a.gun.mag > 0; })) && await pronto(() => G(A, () => window.__game.humans[1].alive && !!window.__game.humans[1].rig)), 'vuelve entero, y los dos lo ven'); const x0 = await G(B, () => window.__game.player.a.x); await B.keyboard.down('KeyA'); await espera(B, 1.2); await B.keyboard.up('KeyA'); R.si(await pronto(async () => Math.abs((await G(B, () => window.__game.player.a.x)) - x0) > 0.4 && (await G(A, () => { const h = window.__game.humans[1]; return h.x; })) < x0 - 0.3), 'y se mueve en las dos máquinas');
+    // llevar a un miliciano
+    await G(A, (i) => { const g = window.__game; g.zeus.god(g.actors.find((a) => a.id === i), 1); }, ids[0]); await G(A, (i) => window.__game.zeus.possess(window.__game.actors.find((a) => a.id === i)), ids[0]); const m0 = await G(B, (i) => window.__game.net.byId.get(i).x, ids[0]); await G(A, (i) => { const a = window.__game.actors.find((q) => q.id === i), p = window.__game.zeus.spot(a.x + 3, a.y); a.x = a.px = p[0]; a.y = a.py = p[1]; }, ids[0]); R.si(await pronto(() => G(B, ([i, x]) => Math.abs(window.__game.net.byId.get(i).x - x) > 1, [ids[0], m0])), 'el invitado ve moverse al que lleva el anfitrión'); await G(A, () => window.__game.zeus.release());
+    await G(A, () => { const Z = window.__game.zeus; Z.del(window.__h); Z.empty(); }); R.si(await pronto(() => G(B, (L) => !window.__game.zeus.props.size && L.every((i) => { const a = window.__game.net.byId.get(i); return !a || a.gone; }), ids)), 'lo borrado desaparece en el invitado');
+    R.igual([...A.errores, ...B.errores], [], 'sin errores en ninguna consola');
+  } finally { await cerrar(); srv.cerrar(); }
+  return R.fin();
+}

@@ -4,9 +4,10 @@
 import { clamp, dist, RNG } from '../core/util.js';
 export const MINE = { r: 0.36, see: 13, T: 5 };
 export class Mines {
-  constructor(g) { this.g = g; g.mines = this; this.R = new RNG(((g.seed || 1) ^ 0x2f6e2b1) >>> 0); this.t = 0; }
+  constructor(g) { this.g = g; g.mines = this; this.R = new RNG(((g.seed || 1) ^ 0x2f6e2b1) >>> 0); this.t = 0; this.extra = []; }
   // st: 0 enterrada sin descubrir · 1 localizada · 2 fuera (desactivada o reventada)
-  get list() { return this.g.war ? this.g.war.mines || [] : this.net || []; }
+  // extra: las que pone Zeus, que no son de la guerra ni se guardan con ella
+  get list() { const L = this.g.war ? this.g.war.mines || [] : this.net || []; return this.extra.length ? L.concat(this.extra) : L; }
   get auth() { return !this.g.net || this.g.net.isHost; }
   update(dt) {
     if (!this.auth) return; const L = this.list; if (!L.length) return; const g = this.g;

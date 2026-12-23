@@ -78,7 +78,7 @@ export class Vehicle {
   }
   tip(k) { this.over = k; this.stopEngine(); this.roll = k * 1.35; this.dirty = true; this.g.vehicles.onTip(this); }
   // ---------------- piezas
-  harm(id, k, why) { const h = this.hp; if (!(id in h) || k <= 0) return; const q = h[id]; h[id] = Math.max(0, q - k); if (Math.floor(q * 12) !== Math.floor(h[id] * 12) || (q > 0 && h[id] === 0)) this.dirty = true; if (id.startsWith('fuel') && h[id] < 0.75) this.leak = Math.max(this.leak, (0.75 - h[id]) * 0.8); if (id === 'tank' && h.tank < 0.75) this.leak = Math.max(this.leak, (0.75 - h.tank) * 1.6); if (q > 0 && h[id] === 0) this.g.vehicles.onBroken(this, id, why); }
+  harm(id, k, why) { const h = this.hp; if (!(id in h) || k <= 0 || this.god) return; const q = h[id]; h[id] = Math.max(0, q - k); if (Math.floor(q * 12) !== Math.floor(h[id] * 12) || (q > 0 && h[id] === 0)) this.dirty = true; if (id.startsWith('fuel') && h[id] < 0.75) this.leak = Math.max(this.leak, (0.75 - h[id]) * 0.8); if (id === 'tank' && h.tank < 0.75) this.leak = Math.max(this.leak, (0.75 - h.tank) * 1.6); if (q > 0 && h[id] === 0) this.g.vehicles.onBroken(this, id, why); }
   // contorno para los choques: puntos cada 12 cm y normal hacia dentro
 }
 function outline(D) { const out = [], hl = D.L / 2, hw = D.W / 2, r = 0.12, add = (x0, y0, x1, y1, nx, ny) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.115); for (let i = 0; i <= n; i++) out.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, nx, ny]); }; add(hl, -hw + r, hl, hw - r, -1, 0); add(-hl, -hw + r, -hl, hw - r, 1, 0); add(-hl + r, -hw, hl - r, -hw, 0, 1); add(-hl + r, hw, hl - r, hw, 0, -1); return out; }

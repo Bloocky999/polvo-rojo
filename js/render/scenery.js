@@ -7,7 +7,7 @@ const PX = window.PIXI, BUDGET = 3; // ms por fotograma
 export class Scenery {
   constructor(game) {
     this.g = game; this.chunks = new Map(); this.queue = []; this.art = new Map(); game.roofProps = {}; const c = (w, h, f) => { const q = document.createElement('canvas'); q.width = w; q.height = h; f(q.getContext('2d')); return PX.Texture.from(q); };
-    game.events.on('chunk', (p) => this.add(p)); game.events.on('chunkGone', (k) => this.remove(k));
+    game.events.on('chunk', (p) => this.add(p)); game.events.on('chunkGone', (k) => this.remove(k)); game.events.on('zprop', (p) => this.zeus(p)); game.events.on('zpropGone', (p) => this.unzeus(p));
     this.mh = PX.Texture.from((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(28, 28, 2, 32, 32, 31); gr.addColorStop(0, '#5a5650'); gr.addColorStop(1, '#2a2826'); x.fillStyle = gr; x.beginPath(); x.arc(32, 32, 30, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 2; for (let k = 8; k < 60; k += 7) { x.beginPath(); x.moveTo(k, 6); x.lineTo(k, 58); x.stroke(); } x.strokeStyle = '#1a1816'; x.lineWidth = 3; x.beginPath(); x.arc(32, 32, 29, 0, 6.3); x.stroke(); return c; })());
     this.dr = PX.Texture.from((() => { const c = document.createElement('canvas'); c.width = 64; c.height = 24; const x = c.getContext('2d'); x.fillStyle = '#3a3836'; x.fillRect(0, 0, 64, 24); x.fillStyle = '#0a0a0a'; for (let k = 4; k < 60; k += 6) x.fillRect(k, 4, 3, 16); return c; })());
   }
@@ -21,6 +21,9 @@ export class Scenery {
     if (art.low) { const s = (p.sprite = put(art.low, art._tex && art._tex.low, low)); if (p.type === 'rug') { low.removeChild(s); low.addChildAt(s, 0); } }
     if (art.high) { const bid = W.bid[W.idx(p.x, p.y)]; let to = high; if (art.highRoof && bid) { to = this.g.roofProps[bid]; if (!to || to.destroyed) { to = this.g.roofProps[bid] = new PX.Container(); high.addChild(to); } } p.hsprite = put(art.high, art._tex && art._tex.high, to); } if (p.broken) this.crush(p);
   }
+  // objetos que pone Zeus: van aparte de los del mapa, con su propia clave, y se quitan de uno en uno
+  zeus(p) { const R = this.g.renderer; if (!R) return; if (!this.zl) { this.zl = new PX.Container(); this.zh = new PX.Container(); R.lowProps.addChild(this.zl); R.highStatic.addChild(this.zh); } this.prop(p, this.zl, this.zh, 'z' + p.id); R._cull = null; }
+  unzeus(p) { const R = this.g.renderer; if (!R) return; if (p._art) p._art.n--; for (const s of [p.sprite, p.hsprite]) if (s && !s.destroyed) s.destroy(); p.sprite = p.hsprite = null; R.statics = (R.statics || []).filter((q) => q.key !== 'z' + p.id); R._cull = null; }
   crush(p) { if (p.hsprite && p.type === 'mast') { p.hsprite.rotation = 0.5; p.hsprite.alpha = 0.55; p.hsprite.tint = 0x4a4640; p.hsprite.x += 1.6 * (p.hsprite.parent ? 1 : 0); } if (p.sprite) { p.sprite.tint = 0x555046; p.sprite.alpha = 0.6; p.sprite.scale.set(p.sprite.scale.x * 0.92); } }
   all(list) { const R = this.g.renderer, game = this.g; for (const p of list) this.prop(p, R.lowProps, R.highStatic);
     const poles = list.filter((p) => p.type === 'pole').sort((a, b) => a.x - b.x), g = new PX.Graphics(), sh = new PX.Graphics();

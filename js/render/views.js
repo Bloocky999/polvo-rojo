@@ -157,7 +157,7 @@ export class Views {
       rpg: tex((x) => { x.fillStyle = '#4a5236'; x.fillRect(0, 9, 26, 6); x.fillStyle = '#3a3f2a'; x.beginPath(); x.moveTo(26, 4); x.lineTo(40, 9); x.lineTo(46, 12); x.lineTo(40, 15); x.lineTo(26, 20); x.fill(); x.fillStyle = '#2a2a2a'; x.fillRect(0, 6, 4, 12); }, 48, 24),
       gl: tex((x) => { x.fillStyle = '#c9a24a'; x.fillRect(0, 6, 20, 12); x.fillStyle = '#4a4e3a'; x.beginPath(); x.ellipse(22, 12, 10, 6, 0, 0, 6.3); x.fill(); }, 34, 24),
     };
-    game.events.on('spawn', (a) => this.addActor(a)); game.events.on('door', (d) => this.addDoors([d])); game.events.on('emplacement', (M) => this.addEmplacement(M));
+    game.events.on('spawn', (a) => this.addActor(a)); game.events.on('back', (a) => { this.actors = this.actors.filter((v) => v.a !== a); this.addActor(a); }); game.events.on('emplacementGone', (M) => { const i = this.emps.findIndex((v) => v.M === M); if (i >= 0) { this.emps[i].base.destroy(); this.emps[i].body.destroy({ children: true }); this.emps.splice(i, 1); } }); game.events.on('door', (d) => this.addDoors([d])); game.events.on('emplacement', (M) => this.addEmplacement(M));
     game.events.on('doorGone', (d) => { const i = this.doors.findIndex((v) => v.d === d); if (i >= 0) { this.doors[i].sp.destroy(); this.doors.splice(i, 1); } });
     // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });

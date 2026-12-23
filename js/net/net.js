@@ -70,7 +70,8 @@ export class NetGame {
   attach() {
     const g = this.g; for (const a of g.actors) this.byId.set(a.id, a); g.events.on('spawn', (a) => this.byId.set(a.id, a));
     // territorio: la milicia de cada trozo la crea el anfitrión al cargarlo, y avisa; los invitados no la calculan
-    if (this.isHost && g.stream) { g.events.on('spawn', (a) => this.toReady(Object.assign({ t: 'spawn' }, this.describe(a)))); g.events.on('sleep', (a) => this.toReady({ t: 'zz', id: a.id, z: 1 })); g.events.on('wake', (a) => this.toReady({ t: 'zz', id: a.id, z: 0, x: +a.x.toFixed(2), y: +a.y.toFixed(2) })); }
+    // (en los mapas de una pieza solo aparece gente nueva si la pone Zeus)
+    if (this.isHost) { g.events.on('spawn', (a) => this.toReady(Object.assign({ t: 'spawn' }, this.describe(a)))); g.events.on('sleep', (a) => this.toReady({ t: 'zz', id: a.id, z: 1 })); g.events.on('wake', (a) => this.toReady({ t: 'zz', id: a.id, z: 0, x: +a.x.toFixed(2), y: +a.y.toFixed(2) })); }
     g.ballistics.vis = !this.isHost;
     // voces y ruidos de manejo: lo que dice o hace alguien que se simula aquí lo oyen los demás
     const A = g.audio, speak = A.speak.bind(A), foley = A.foley.bind(A), play = A.play.bind(A);
@@ -195,7 +196,7 @@ export class NetGame {
   }
   removeActor(a) {
     const g = this.g; a.gone = true; g.vehicles.remove(a); if (a.mount) a.mount.dismount(); g.events.emit('leave', a);
-    const i = g.actors.indexOf(a); if (i >= 0) g.actors.splice(i, 1); if (g.mates) { const k = g.mates.findIndex((m) => m.a === a); if (k >= 0) g.mates.splice(k, 1); }
+    const i = g.actors.indexOf(a); if (i >= 0) g.actors.splice(i, 1); if (!a.human) for (const L of [g.hostiles, g.troops || [], g.civs || [], g.squad]) { const k = L.findIndex((q) => q.a === a); if (k >= 0) L.splice(k, 1); } if (g.mates) { const k = g.mates.findIndex((m) => m.a === a); if (k >= 0) g.mates.splice(k, 1); }
   }
   // ¿puede ese invitado hacer algo ahí? Su personaje, vivo y al alcance
   reach(id, from, x, y, r = REACH) { const a = this.byId.get(id); return a && a.owner === from && a.human && a.alive && Math.hypot(a.x - x, a.y - y) <= r ? a : null; }
@@ -243,7 +244,9 @@ export class NetGame {
       case 'rad': if (!H) { g.audio?.radio(g.player.a.x, g.player.a.y); g.hud?.squadMsg(m.n || 'Mando', m.x); } return;
       case 'join': if (!H) g.allies.apply([m.id, m.n, m.r, m.i, m.un]); return;
       case 'licen': if (!H) g.allies.gone(m.id); return;
-      case 'aliado': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && g.front) { const t = g.allies.onReq(m, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
+      case 'aliado': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && (g.front || m.k !== 'u')) { const t = g.allies.onReq(m, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
+      case 'z': if (!H && g.zeus) g.zeus.apply(m); return;
+      case 'zping': { const by = H && actor(m.by); if (by && by.owner === from && by.human && Number.isFinite(m.x) && Number.isFinite(m.y)) g.zeus.ping(by, m.x, m.y); return; }
       case 'dreq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive) g.drag.onReq(by, m.o | 0); return; }
       case 'drag': if (!H && Array.isArray(m.L)) g.drag.apply(m.L); return;
       case 'mreq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive && [m.x, m.y].every((v) => v === undefined || Number.isFinite(v))) g.fires.onReq(m, by); return; }

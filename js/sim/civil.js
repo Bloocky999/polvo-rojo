@@ -105,7 +105,7 @@ export class Civil {
   // ---------------------------------------------------------------- entrar y salir de detalle
   update(dt) {
     if (!this.auth || this.off) return; this.t -= dt; if (this.t > 0) return; this.t = 0.7; const g = this.g, W = g.world, H = g.humans.filter((h) => h.alive && !h.gone); if (!H.length) return; const dh = (x, y) => H.reduce((d, h) => Math.min(d, dist(h.x, h.y, x, y)), 1e9), first = !this.begun; this.begun = 1;
-    for (const c of g.civs.slice()) { const a = c.a; if (a.alive ? dh(a.x, a.y) > FAR && !a._vis : dh(a.x, a.y) > FAR + 12) this.leave(c); }
+    for (const c of g.civs.slice()) { const a = c.a; if (c.zeus && a.alive) continue; if (a.alive ? dh(a.x, a.y) > FAR && !a._vis : dh(a.x, a.y) > FAR + 12) this.leave(c); }
     if ((this.scan = (this.scan || 0) - 1) < 0 || first) { this.scan = 3; this.look(dh); }
     let n = g.civs.reduce((s, c) => s + (c.a.alive ? 1 : 0), 0), did = 0; const L = [...this.houses.values()].filter((h) => h.on && !h.in && h.n - h.dead > 0).map((h) => [dh(h.x, h.y), h]).filter((q) => q[0] < NEARH && (first || q[0] > 14)).sort((p, q) => p[0] - q[0]); for (const [, h] of L) { if (n >= MAX || (!first && did > 1)) break; const k = Math.min(h.n - h.dead, MAX - n); if (this.enter(h, k, H, first)) { n += k; did++; } }
     if (first || (this.out && g.night)) this.out = !g.night;
@@ -121,6 +121,11 @@ export class Civil {
     for (const [x, y] of P) { const a = this.make({ x, y, dir: rnd(-3, 3) }), c = new CivilAI(g, a, h, this.sq); h.L.push(c); g.civs.push(c); g.addActor(a); g.ai.push(c); } this.sq.members.length = 0; return true;
   }
   make(s) { const g = this.g, a = new Actor(g, { id: s.id, team: 2, x: s.x, y: s.y, dir: s.dir, guns: ['g19'], kit: 'civil', armor: { plate: 0, helmet: 0 }, mags: 0, bandages: 0 }); a.guns[0].mag = a.guns[0].chamber = 0; a.unarmed = true; a.low = false; a.owner = 0; a.sp = { sq: 'Civiles', civ: 1 }; a.indoor = g.world.indoor(a.x, a.y); return a; }
+  // un vecino puesto por Zeus: vive en la casa más cercana o, si no hay ninguna a mano, ronda por donde está
+  spawn(x, y, dir = 0) {
+    const g = this.g, W = g.world; let h = null, d = 60; for (const q of this.houses.values()) { const e = dist(q.x, q.y, x, y); if (q.on && e < d) { d = e; h = q; } } if (!h) { const cell = () => { for (let k = 0; k < 12; k++) { const n = W.nearestNav(x + rnd(-9, 9), y + rnd(-9, 9), 4); if (n >= 0) return W.navXY(n); } return [x, y]; }; h = { x, y, bid: -1, n: 0, dead: 0, L: [], on: true, in: 1, door: null, cell, front: cell }; }
+    const a = this.make({ x, y, dir }), c = new CivilAI(g, a, h, this.sq); c.zeus = 1; h.L.push(c); g.civs.push(c); g.addActor(a); g.ai.push(c); this.sq.members.length = 0; return c;
+  }
   // marioneta de un invitado
   puppet(s) { const g = this.g, a = this.make(s); a.remote = true; g.addActor(a); g.civs.push({ a, state: '', say() {} }); return null; }
   leave(c) { const g = this.g, a = c.a, h = c.h; for (const L of [g.civs, g.ai, h ? h.L : [], g.stream ? g.stream.sleeping : []]) { const i = L.indexOf(c); if (i >= 0) L.splice(i, 1); } const i = g.actors.indexOf(a); if (i >= 0) g.actors.splice(i, 1); if (h && !h.L.length) h.in = 0; a.alive = false; a.gone = true; g.events.emit('leave', a); if (g.net) g.net.T.broadcast({ t: 'gone', id: a.id, q: 1 }); }

@@ -164,10 +164,10 @@ export class AI {
     this.visible = false; let best = null, bestD = 1e9, glimpse = null, maxDet = 0;
     const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, night = g.night, cab = !!(a.veh && a.veh.def.body.ifv && !a.trans);
     for (const T of this.enemies()) {
-      if (!T.alive || T.captive || (this.friendly && T.downed && g.time - T.lastShot > 3)) continue; // caído en este mismo paso, o un rehén
+      if (!T.alive || T.captive || T.ghost || (this.friendly && T.downed && g.time - T.lastShot > 3)) continue; // caído en este mismo paso, o un rehén
       let det = this.dets.get(T) || 0;
       const d = dist(a.x, a.y, T.x, T.y), lit = clamp(litOf(g, T) * (night ? this.nightEyes : 1), 0, 1.3);
-      const maxR = night ? 12 + 70 * clamp(lit - 0.15, 0, 1) : 120;
+      const maxR = (night ? 12 + 70 * clamp(lit - 0.15, 0, 1) : 120) * (1 - 0.74 * (g.dust || 0));
       let seenNow = false;
       if (d <= maxR) {
         const off = Math.abs(angDiff(Math.atan2(T.y - a.y, T.x - a.x), a.aim));

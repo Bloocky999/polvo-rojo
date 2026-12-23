@@ -16,10 +16,11 @@ export function digest(g, N) {
 export const sameDigest = (p, q) => p.d === q.d && p.g === q.g && p.p === q.p && p.a === q.a && p.b === q.b && p.v === q.v;
 export function fullState(g, N, L) {
   return { t: 'state', doors: g.stream ? [...g.doors.log] : g.doors.list.map((d) => [d.idx, state(d)]),
-    actors: g.stream ? [...N.byId.values()].filter((a) => (a.team || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)) : [], glass: [...g.brokenGlass], huecos: g.breaches, props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
+    actors: [...N.byId.values()].filter((a) => (g.stream || a.zeus) && (a.team || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)), zeus: g.zeus ? g.zeus.state() : null, glass: [...g.brokenGlass], huecos: g.breaches, props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
     dead: [...N.byId.values()].filter((a) => !a.alive && !a.gone).map((a) => [a.id, +(a.fall ? a.fall.ang : a.aim).toFixed(2), a.health.cause || '', +a.x.toFixed(2), +a.y.toFixed(2)]), boxes: g.loot.list.map((b) => N.packBox(b, L)), mort: g.fires ? g.fires.state() : null, mines: g.mines ? g.mines.state() : [], rec: g.allies ? g.allies.state() : [] };
 }
 export function applyState(g, N, m) {
+  if (m.zeus) g.zeus.restore(m.zeus); { const V = new Set(m.vehs.map((v) => v.id)); for (const v of g.vehicles.list.slice()) if (!V.has(v.id)) g.zeus.apply({ k: 'vdel', id: v.id }); }
   for (const d of m.actors) N.spawn(d); for (const [i, s] of m.doors) g.doors.restore(i, s);
   for (const c of m.glass) if (!g.brokenGlass.has(c)) g.breakGlassCell(c, true, true);
   for (const b of m.huecos || []) g.breach(b[0], b[1], b[2], true, true);

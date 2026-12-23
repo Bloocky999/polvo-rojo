@@ -270,6 +270,7 @@ uniform sampler2D uLow, uHigh, uFx, uLight, uDecal, uPolar;
 uniform vec4 uCam; uniform vec2 uRes; uniform float uT;
 uniform vec3 uSun, uSunC, uSkyC, uBnc; uniform float uCloud, uExpo, uFogDark, uNight;
 uniform vec4 uEye; // x, y, z, radio de visión
+uniform float uAll, uDust; // uAll: se ve todo (Zeus) · uDust: polvo en suspensión, 0 a 1
 uniform int uNL; uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform vec4 uLD[16];
 uniform int uQ;
 uniform vec4 uFl[3]; // bengalas: x, y, altura, intensidad
@@ -422,13 +423,13 @@ void main(){
           vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SO=litAt(wq, hg ? kk.lo : kk.top, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
     vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); vec3 cs=shade(a,vec3(0.,0.,1.),Pp,SO.x,max(SO.y,0.12),cl,0.); colL=mix(colL,cs,low.a); }
   // ---- niebla de visión (lo que el operador no puede ver queda oscuro y desaturado)
-  float vis = polar(0,uEye.xy,uEye.w,wp,0.28)*(1.-smoothstep(uEye.w*0.93,uEye.w,distance(wp,uEye.xy)));
+  float vis = polar(0,uEye.xy,uEye.w,wp,0.28)*(1.-smoothstep(uEye.w*0.93,uEye.w,distance(wp,uEye.xy))); vis=max(vis,uAll);
   float lum=dot(colL,vec3(0.3,0.59,0.11));
   colL=mix(mix(vec3(lum),colL,0.3)*uFogDark*vec3(0.9,0.96,1.1),colL,vis);
   vec3 outc=colL;
   // ---- techo: donde el operador ve de verdad el interior (por una ventana o una puerta abierta), el techo se aparta;
   // lo que no está en su línea de vista sigue tapado. Las paredes de fachada no cuentan (sesgo negativo)
-  if(roofA>0.003 && !(k.win||k.door) && !structTop){ float vin=polar(0,uEye.xy,uEye.w,wp,-0.3); roofA*=1.-smoothstep(0.2,0.75,vin); }
+  if(uAll<.5 && roofA>0.003 && !(k.win||k.door) && !structTop){ float vin=polar(0,uEye.xy,uEye.w,wp,-0.3); roofA*=1.-smoothstep(0.2,0.75,vin); }
   // ---- techo
   if(roofA>0.003){
     vec3 ra; float rh, rs; roofMat(wp,rtype,rtint,ra,rh,rs);
@@ -457,6 +458,8 @@ void main(){
   outc*=uExpo;
   // visor nocturno: amplifica la luz que hay, pero solo hacia donde se mira; de reojo se sigue a oscuras
   if(uNV.x>0.){ vec2 dv=wp-uEye.xy; float dd=length(dv), cs=dot(dv/max(dd,.01),uNV.yz), cone=max(smoothstep(.18,.56,cs),smoothstep(6.,2.,dd)); outc*=mix(1.,mix(1.15,uNV.w,cone),uNV.x); }
+  // polvo: un velo que corre con el viento y se cierra con la distancia
+  if(uDust>0.){ float q=fbm(wp*.07+vec2(uT*.42,uT*.11),3), dd=distance(wp,uEye.xy)/max(uEye.w,1.); vec3 dc=vec3(.60,.44,.27)*(uSunC*.22+uSkyC*.5)*uExpo; outc=mix(outc,dc,clamp(uDust*mix(.16+.62*smoothstep(.12,1.,dd),.34,uAll)*(.72+.62*q),0.,.94)); }
   outc=clamp(outc,0.,64.);
   outc=aces(outc);
   O=vec4(pow(outc,vec3(1./2.2)),1.);

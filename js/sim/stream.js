@@ -26,7 +26,7 @@ export class Stream {
   get auth() { return !this.g.net || this.g.net.isHost; }
   // puntos que necesitan detalle: los jugadores (en un invitado, solo él) y lo que enseña la cámara de esta máquina
   focus() {
-    const g = this.g, L = []; for (const a of g.humans) if (!a.gone && a.alive && (this.auth || a === g.player.a)) L.push([a.x, a.y, this.rIn]);
+    const g = this.g, L = []; for (const a of g.humans) if (!a.gone && a.alive && (this.auth || a === g.player.a)) L.push([a.x, a.y, this.rIn]); { const Z = g.zeus; if (this.auth && Z && Z.eye) L.push([Z.eye.x, Z.eye.y, this.rIn]); if (this.auth && Z && Z.body) L.push([Z.body.a2.x, Z.body.a2.y, this.rIn]); } // y alrededor de la cámara de Zeus y de quien esté llevando
     const v = g.viewer || (g.player && g.player.a); if (v && (!v.alive || v !== g.player.a || !this.auth)) L.push([v.x, v.y, this.rIn]); const f = g.player && g.player.a.field; if (f) L.push([(f[0] + f[2]) / 2, (f[1] + f[3]) / 2, R_CAM]); if (g.extraFocus) L.push(...g.extraFocus());
     // los compañeros que cumplen una orden lejos: su entorno es tan real como el del jugador
     if (this.auth) for (const m of g.squad) if (m.a.alive && m.friendly && alone(m) && L.every((q) => q[2] < R_CAM || Math.hypot(q[0] - m.a.x, q[1] - m.a.y) > q[2] - 60)) L.push([m.a.x, m.a.y, R_CAM]); return L;

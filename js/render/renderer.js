@@ -49,7 +49,7 @@ export class Renderer {
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar,
       uLow: PX.Texture.EMPTY, uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
       uCam: [0, 0, 1, 1], uRes: [1, 1], uT: 0, uSun: [0, 0, 1], uSunC: [1, 1, 1], uSkyC: [0.3, 0.4, 0.6], uBnc: [0.3, 0.25, 0.2], uCloud: 0, uExpo: 1, uFogDark: 0.3, uNight: 0,
-      uEye: [0, 0, 1.55, 60], uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
+      uEye: [0, 0, 1.55, 60], uAll: 0, uDust: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
     }, common));
     this.brightShader = PX.Shader.from(VS, BRIGHT_FS, { uSrc: PX.Texture.EMPTY, uTh: 0.8 });
     this.postShader = PX.Shader.from(VS, POST_FS, { uLit: PX.Texture.EMPTY, uBloom: PX.Texture.EMPTY, uFX: [0, 0, 0, 0], uFX2: [0, 0, 0, 0], uRes: [1, 1], uT: 0, uNight: 0, uGrain: 0.03, uNV: 0 });
@@ -88,6 +88,8 @@ export class Renderer {
     this.R.render(m, { renderTexture: this.rtLight, clear: false });
     m.geometry.destroy(); m.destroy();
   }
+  // el sol ha cambiado de sitio: se vuelven a hornear las sombras, por partes y empezando por lo que se está viendo
+  rebake() { const W = this.g.world; if (this.big) { for (const c of this.cells || []) if (c) c.full = false; this.pend = true; return; } const L = [], c = this.cam; for (let y = 0; y < W.hm; y += 16) for (let x = 0; x < W.wm; x += 16) L.push([x, y, Math.min(W.wm, x + 16), Math.min(W.hm, y + 16)]); L.sort((a, b) => Math.hypot(a[0] + 8 - c.x, a[1] + 8 - c.y) - Math.hypot(b[0] + 8 - c.x, b[1] + 8 - c.y)); W.bakeDirty.push(...L); }
   bakeAll(q) {
     const W = this.g.world; this.bakeShader.uniforms.uQ = q ?? this.q.bake;
     // por franjas para no bloquear la GPU de golpe
@@ -181,7 +183,7 @@ export class Renderer {
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
     u.uLow = this.rtLow; u.uHigh = this.rtHigh; u.uFx = this.rtFx;
-    u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r];
+    u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; u.uDust = g.dust || 0;
     R.render(this.compMesh, { renderTexture: this.rtLit, clear: false });
     // bloom
     this.brightShader.uniforms.uSrc = this.rtLit; R.render(this.brightMesh, { renderTexture: this.rtB1, clear: false });

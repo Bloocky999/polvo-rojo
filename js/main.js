@@ -20,6 +20,8 @@ import { Views } from './render/views.js';
 import { SIGNAL, idleHands } from './sim/gestures.js';
 import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H, sight } from './sim/game.js';
 import { AudioEngine } from './audio/engine.js';
+import { ENV } from './world/env.js';
+import { ZeusUI } from './ui/zeus.js';
 import { OrderMenu } from './ui/orders.js';
 import { HUD } from './ui/hud.js';
 import { squadRoles, ROLES } from './sim/items.js';
@@ -31,11 +33,6 @@ import { Lobby } from './net/lobby.js';
 import { NetGame } from './net/net.js';
 import { clamp, lerp, store } from './core/util.js';
 const PX = window.PIXI, $ = (id) => document.getElementById(id);
-const n3 = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
-const ENV = {
-  dusk: { label: '17:40', sun: n3([-0.834, 0.291, 0.469]), sunC: [2.75, 2.15, 1.55], sky: [0.27, 0.36, 0.54], bounce: [0.42, 0.33, 0.24], cloud: 0.55, expo: 1.0, fog: 0.46, night: false },
-  night: { label: '02:10', sun: n3([0.41, 0.49, 0.766]), sunC: [0.11, 0.14, 0.23], sky: [0.022, 0.03, 0.055], bounce: [0.012, 0.012, 0.014], cloud: 0.25, expo: 1.55, fog: 0.4, night: true },
-};
 const DT = 1 / 60, TERR_SIZE = 1024;
 
 // ---------------------------------------------------------------- entrada
@@ -43,16 +40,18 @@ const DT = 1 / 60, TERR_SIZE = 1024;
 let mHeld = false, mUp = -1e9;
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'Digit8', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
+const zeus = new ZeusUI(inp); // se engancha a la partida al empezar
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open);
 // mapa abierto: el ratón es del mapa; se puede seguir andando, pero no se apunta ni se dispara
 function openMap(v) { game.orderMenu?.hide(); game.mapOpen = v; inp.mouseL = inp.mouseR = false; game.hud.showMap(v); }
 function closeUI() { game.orderMenu?.hide(); game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
 addEventListener('keydown', (e) => {
-  if (GAME_KEYS.has(e.code) && game.running) e.preventDefault();
+  if (GAME_KEYS.has(e.code) && game.running) e.preventDefault(); if (zeus.on && game.running && !game.menuOpen && !game.paused) return; // el teclado es de Zeus (ui/zeus.js)
   // con un menú abierto (inventario o médico) el juego sigue en tiempo real, pero el operador no se mueve
   if (game.running && !game.ended && !game.paused && !e.repeat) {
     if (game.menuOpen) { if (e.code === 'Escape') togglePause(false); return; }
     const pa = game.player?.a;
+    if ((e.code === 'Tab' || e.code === 'KeyI' || e.code === 'KeyH') && pa && !pa.inv) return; // dentro de un miliciano no hay mochila que abrir
     if ((e.code === 'Tab' || e.code === 'KeyI') && pa?.alive) { e.preventDefault(); if (game.invUI.open) closeUI(); else { closeUI(); game.invUI.show(game.loot.near(game.player.a)); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; } return; }
     if (e.code === 'KeyH' && pa?.alive) { if (game.medUI.open) closeUI(); else { closeUI(); game.medUI.show(); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; } return; }
     if (e.code === 'Escape' && uiOpen()) { closeUI(); return; }
@@ -137,7 +136,7 @@ $('mSeedLock').onchange = () => { opts.seedLock = $('mSeedLock').checked; store.
 // equipamiento, portada y comprobaciones: cada pantalla recibe de aquí lo que necesita
 const equip = (menu.equip = new Equip({ opts, camp: () => (menu.camp && campUI.c) || null, changed: () => { menu.summary(); lobby?.roleChanged(); } })); equip.onRole = (k) => menu.setRole(k); equip.onCampKit = (m, inv) => campUI.kit(m, inv); equip.onCampRole = (k) => { const m = campUI.c && campUI.c.me; if (m) { campUI.role(m, k); equip.render(); } };
 Object.assign(menu, { next: () => theatre.pl.op, name: () => ($('mpName').value || '').trim() || 'Operador', campaign: () => campUI.c, campName: () => campUI.c && campUI.c.name, myRole: () => { const m = menu.camp && campUI.c && campUI.c.me; return ROLES[m ? m.role : opts.role].name; }, listCamps: () => campUI.rows(), openCamp: async (id) => { if (await campUI.load(id)) { menu.setCamp(true); menu.view('camp'); } else menu.go('camp'); }, base: () => (theatre.T ? terrBase(theatre.T) : theatre.pl.map.base), plan: () => { const o = theatre.pl.op; return o ? o.name : theatre.pl.city ? theatre.pl.city.name : ''; } });
-campUI.mount = () => { if (menu.cur === 'camp') menu.view('camp'); }; campUI.goOps = () => menu.view('ops'); document.querySelector('.dockCtx').onclick = () => menu.go('ops'); campUI.repad = () => { if (menu.cur === 'camp') menu.map.paint(); }; $('pzSet').onclick = () => { const v = $('setBox2').hidden; $('setBox2').hidden = !v; $('pzSet').classList.toggle('on', v); };
+campUI.mount = () => { if (menu.cur === 'camp') menu.view('camp'); }; campUI.goOps = () => menu.view('ops'); document.querySelector('.dockCtx').onclick = () => menu.go('ops'); campUI.repad = () => { if (menu.cur === 'camp') menu.map.paint(); }; $('pzZeus').onclick = () => { togglePause(false); if (!zeus.on) zeus.open(); }; $('pzSet').onclick = () => { const v = $('setBox2').hidden; $('setBox2').hidden = !v; $('pzSet').classList.toggle('on', v); };
 menu.checks = () => {
   const c = menu.camp && campUI.c, pl = theatre.pl, o = pl.op, S = pl.sel, inv = equip.inv(), kg = inv.weight(), L = []; if (menu.camp) { const no = campUI.can(); L.push(['Campaña', no || campUI.c.name, no ? 'no' : '']); } L.push(['Operación', o ? o.name : pl.city ? 'Limpieza de un barrio' : 'Sin elegir', o || pl.city ? '' : 'no']);
   if (o) { const n = (id) => (o.ins.concat(o.ext).find((p) => p.id === id) || {}).n || '—'; L.push(['Entrada', n(S.ins)], ['Extracción', n(S.ext)], ['Vehículos', S.veh && S.veh.length ? String(S.veh.length) : 'A pie', S.veh && S.veh.length ? '' : 'wa']); if (o.main.some((q) => q.k === 'demo')) L.push(['Cargas de demolición', 'Incluidas']); if (S.sup && !S.rv) L.push(['Apoyo', 'Falta el punto de reunión', 'wa']); }
@@ -221,7 +220,9 @@ async function boot(cfg) {
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   { const S = theatre.pl.sel; game.tac = { mk: JSON.parse(JSON.stringify(S.mk || [])), rt: JSON.parse(JSON.stringify(S.rt || [])) }; } // ruta y marcadores del plan
   game.hud = new HUD(game); game.orderMenu?.destroy(); game.orderMenu = new OrderMenu(game);
-  game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game);
+  game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game); zeus.attach(game, { close: closeUI, map: openMap, pause: togglePause });
+  game.events.on('bolt', (x, y) => { const R = Math.random, zig = (x0, y0, x1, y1, n, s) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = i && i < n ? s : 0; return [x0 + (x1 - x0) * t + (R() - 0.5) * e, y0 + (y1 - y0) * t + (R() - 0.5) * e * 0.5]; }), M = zig(x + (R() - 0.5) * 8, y - 17, x, y, 11, 2.2); (game.bolts || (game.bolts = [])).push({ x, y, t: 0, L: [{ w: 1, p: M }, ...[3, 5, 8].map((i) => ({ w: 0.5, p: zig(...M[i], M[i][0] + (R() - 0.5) * 9, M[i][1] + 3 + R() * 3, 5, 1.4) }))] }); });
+  game.events.on('env', (E) => { game.renderer.setEnvironment(E); game.renderer.rebake(); const s = E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; $('objK').textContent = `${D.name}, ${E.label}`; });
   if (touchCapable() && !game.touch) { game.touch = new TouchControls(game, inp); game.zoomT = Math.min(game.zoomT || 1, 0.8); }
   const tree = (p) => p.type === 'palm' || p.type === 'olive' || p.type === 'shrub'; game.trees = D.props.filter(tree);
   await audioP; prog(0.95, 'Colocando fuentes de sonido'); game.audio.setVolumes(opts.vol);
@@ -281,7 +282,7 @@ function endGame(win, why, done) {
 // botón «atrás» de la app Android: pausa en lugar de salir
 window.__back = () => { if (uiOpen()) closeUI(); else togglePause(); };
 function togglePause(v) {
-  if (!game.running || game.ended || document.querySelector('.modal')) return; game.orderMenu?.hide(); if (uiOpen()) closeUI(); if (game.mapOpen) openMap(false);
+  if (!game.running || game.ended || document.querySelector('.modal')) return; game.orderMenu?.hide(); zeus.pausing(v); $('pzZeus').hidden = !zeus.host || zeus.on; if (uiOpen()) closeUI(); if (game.mapOpen) openMap(false);
   if (game.net) { game.menuOpen = v === undefined ? !game.menuOpen : v; $('scrPause').hidden = !game.menuOpen; inp.locked = game.menuOpen; inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.body.classList.toggle('playing', !game.menuOpen);
     $('pauseInfo').textContent = `La partida sigue en marcha. ${game.humans.filter((h) => h.alive && !h.gone).length}/${game.humans.length} jugadores en pie`; return; }
   game.paused = v === undefined ? !game.paused : v;
@@ -295,7 +296,7 @@ function togglePause(v) {
 let acc = 0, last = 0;
 // a quién sigue la cámara: tu operador; en red, si has caído, a un compañero en pie (unos segundos después)
 function viewActor() {
-  const me = game.player.a; if (!game.net || me.alive || game.time - (me.deathT ?? game.time) < 3) return me;
+  const me = game.player.a; if (game.zeus && game.zeus.body) return me; if (!game.net || me.alive || game.time - (me.deathT ?? game.time) < 3) return me;
   const S = game.spec; if (S && S.alive && !S.gone) return S;
   const next = game.humans.find((h) => h !== me && h.alive && !h.gone) || game.squad.map((m) => m.a).find((a) => a.alive);
   if (next && next !== S) { game.spec = next; game.hud?.toast('Observas a ' + game.net.nameOf(next)); }
@@ -313,6 +314,7 @@ function placeMark() {
   game.hud.toast(best ? 'Hostil marcado' : 'Posición marcada');
 }
 function squadOrders() {
+  if (zeus.on || game.zeus.body) return; // ni desde Zeus ni desde el cuerpo de otro se manda al equipo
   if (inp.pressed('Mark')) placeMark();
   const sq = game.squad.filter((m) => m.a.alive); if (!sq.length || !game.player.a.alive) return;
   const P = game.player.a, H = game.hud;
@@ -355,8 +357,9 @@ function frame(now) {
   if (!game.running && !game.ended) return; requestAnimationFrame(frame);
   const dtMs = last ? now - last : 16; last = now; const dt = Math.min(0.1, dtMs / 1000);
   const R = game.renderer, W = game.world, pc = game.player, me = pc.a, pa = viewActor();
-  if (!game.paused && !game.ended) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) acc = 0; }
+  if (!game.paused && !game.ended && !zeus.frozen) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) acc = 0; }
   const alpha = clamp(acc / DT, 0, 1), rt = game.paused ? 0 : dt;
+  const Z = zeus.on; // Zeus mira desde arriba: cámara propia y sin niebla de visión
   // cámara
   // la cámara se adelanta hacia donde apuntas; apuntando (clic derecho) mucho más, en proporción a lo que abarca la
   // pantalla: con la vista más abierta se llega a ver a unos 70 m, lo mismo que alcanza el fuego enemigo
@@ -370,20 +373,24 @@ function frame(now) {
   } else { ox = (inp.wx - pa.x) * 0.26; oy = (inp.wy - pa.y) * 0.26; const ol = Math.hypot(ox, oy); if (ol > 9) { ox *= 9 / ol; oy *= 9 / ol; } }
   // en un vehículo la cámara va por delante según la velocidad y se aleja un poco
   const veh = pa.veh, vz = (veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + (pa.mount ? 0.5 : 0.16)) : 1) * (game.terr ? 0.84 : 1); if (veh && !pa.mount && !pa.ads) { const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22); ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34); oy = clamp(oy * 0.7 + clamp(veh.vy * 0.62, -ly, ly), -vv.vh * 0.32, vv.vh * 0.32); } // sin que el vehículo se salga de la pantalla, por cerca que esté la vista
-  const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k; cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k; cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) * vz - cam.zoom) * Math.min(1, rt * 5);
+  const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); if (Z) zeus.camera(dt, cam); else cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k, cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k, cam.zoom += ((game.zoomT || 1) * (scoped ? 0.8 : 1) * vz - cam.zoom) * Math.min(1, rt * 5);
   { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   if (cam.shake > ui.shake * 1.2) cam.shake = ui.shake * 1.2; cam.shake *= Math.exp(-rt * 9); const kick = cam.kick || 0, kk = kick * ui.shake; cam.kx = -Math.cos(pa.aim) * kk * 0.2; cam.ky = -Math.sin(pa.aim) * kk * 0.2; cam.kick = kick * Math.exp(-rt * 18);
   // techos: se ocultan en el edificio donde está el operador
   if (game.stream) game.scenery.update();
-  for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt * 7); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
+  for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = Z ? zeus.inner : B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt * 7); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
   // los hostiles aparecen y desaparecen poco a poco según se les vea (a._vis lo calcula la simulación)
-  for (const ai of game.hostiles.concat(game.civs || [])) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * Math.min(1, rt * 9); a.rig.root.visible = a.rig.root.alpha > 0.02; }
+  for (const ai of game.hostiles.concat(game.civs || [])) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = Z || a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * Math.min(1, rt * 9); a.rig.root.visible = a.rig.root.alpha > 0.02; }
+  // con el control de un miliciano, a quien hay que descubrir es a los nuestros
+  if (pa.team === 1 || game._foeV) { game._foeV = pa.team === 1; for (const a of game.actors) if (a.team === 0 && a.rig) { const t = Z || pa.team !== 1 || a._visM || !a.alive ? 1 : 0; a.rig.root.alpha += (t - a.rig.root.alpha) * Math.min(1, rt * 9); } }
   // efectos y personajes
   game.fx.update(rt, game.time);
   game.views.render(rt, alpha);
   // trazadoras
   const tr = R.tracers; tr.clear();
   for (const b of game.ballistics.list) { if (game.fx.covered(b.x, b.y, b.z) > 0) continue; const L = b.tracer ? 3.2 : 1.1; tr.lineStyle(b.tracer ? 0.05 : 0.018, b.tracer ? 0xff7a3a : 0xffe2b0, b.tracer ? 0.95 : 0.35); tr.moveTo(b.x - b.dx * L, b.y - b.dy * L); tr.lineTo(b.x, b.y); if (b.tracer) game.fx.light(b.x, b.y, 1.2, 3, [1, 0.45, 0.2], 1.2, 0.02, 1); }
+  // rayos de Zeus: una línea quebrada que parpadea y se apaga
+  if (game.bolts) { game.bolts = game.bolts.filter((b) => (b.t += rt) < 0.45); for (const b of game.bolts) { const k = b.t < 0.06 || (b.t > 0.12 && b.t < 0.2) ? 1 : 1 - b.t / 0.45; for (const [w, c, a] of [[0.55, 0x7f9cff, 0.22], [0.2, 0xb9ccff, 0.6], [0.07, 0xffffff, 1]]) for (const L of b.L) { tr.lineStyle(w * L.w, c, a * k); L.p.forEach((q, i) => (i ? tr.lineTo(...q) : tr.moveTo(...q))); } game.fx.light(b.x, b.y, 3, 30, [0.7, 0.8, 1], 7 * k, 0.03, 5); } }
   // luces del fotograma
   const lights = game.lights.concat(game.fx.lights); game.views.lamps(lights);
   const torch = (a, int) => lights.push({ x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 22, color: [1, 0.97, 0.9], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.985, 0.9], prio: 4 });
@@ -393,14 +400,14 @@ function frame(now) {
   const H = me.health, hitF = pc.hitDirs.length ? Math.max(...pc.hitDirs.map((h) => h.t)) / 1.6 : 0;
   const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), clamp((4200 - H.blood) / 1400, 0, 1), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6, 0, 1), 0, 0], grain: game.night ? 0.045 : 0.026 };
   if (!me.alive) post.fx = pa === me ? [0.4, 0, 1, 0] : [0, 0, 0.25, 0];
-  if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0];
+  if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0]; if (Z) { post.fx = [0, 0, 0, 0]; post.fx2 = [0, 0, 0, 0]; }
   // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra
-  if (game.terr && !game.night) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); R.compShader.uniforms.uExpo = game.env.expo * game.adE; }
+  if ((game.terr || game.zeus.env === 'noon') && !game.night) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); R.compShader.uniforms.uExpo = game.env.expo * game.adE * (Z ? 0.82 : 1); }
   // visor nocturno: tarda un instante en encenderse; de día solo se ve un resplandor
-  { const w = pa.alive && pa.nvg ? 1 : 0; game.nvK = (game.nvK || 0) + (w - (game.nvK || 0)) * Math.min(1, rt * (w ? 7 : 12)); if (Math.abs(game.nvK - w) < 0.01) game.nvK = w; }
-  R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], lights, eye: { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
+  { const w = Z ? (zeus.nv ? 1 : 0) : pa.alive && pa.nvg ? 1 : 0; game.nvK = (game.nvK || 0) + (w - (game.nvK || 0)) * Math.min(1, rt * (w ? 7 : 12)); if (Math.abs(game.nvK - w) < 0.01) game.nvK = w; }
+  R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], lights, eye: Z ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
   R.adaptive(dtMs);
-  game.audio.update(rt, { listener: { x: pa.x, y: pa.y }, indoor: W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
+  game.audio.update(rt, { listener: Z ? { x: cam.x, y: cam.y } : { x: pa.x, y: pa.y }, indoor: !Z && W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
   if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); game.invUI.update(); }
-  if (game.mapOpen) game.hud.showMap(true);
+  if (game.mapOpen) game.hud.showMap(true); zeus.frame(dt);
 }

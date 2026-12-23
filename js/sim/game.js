@@ -29,6 +29,7 @@ import { Fires } from './fires.js';
 import { Mines } from './mines.js';
 import { Allies } from '../war/allies.js';
 import { Drag } from './drag.js';
+import { Zeus } from './zeus.js';
 import { Civil } from './civil.js';
 import { War } from '../war/war.js';
 import { Front } from '../war/front.js';
@@ -82,7 +83,7 @@ function buildTerritory(g, size, gen, cap, rIn) {
 // simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = null }) {
-  new Fires(g); new Mines(g); new Allies(g); new Civil(g);
+  new Fires(g); new Mines(g); new Allies(g); new Civil(g); new Zeus(g);
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -190,14 +191,15 @@ function breakGlass(g, ci, fromNet, quiet) {
 
 // ---------------------------------------------------------------- bajas y final
 // el final se anuncia con el evento 'over' (ganada, motivo): quién lo muestra no es cosa de la simulación
-function over(g, delay, win, why) { if (g.overT) return; g.overT = true; g.later(delay, () => g.events.emit('over', win, why)); }
-const fallen = (g, why) => { if (g.front && g.front.ops) { g.overT = true; g.later(3.2, () => g.front.ops.end('caidos')); } else over(g, 3.2, false, why); };
+function over(g, delay, win, why) { if (g.overT || (g.zeus && g.zeus.noEnd)) return; g.overT = true; g.later(delay, () => g.events.emit('over', win, why)); }
+const fallen = (g, why) => { if (g.zeus && g.zeus.noEnd) return; if (g.front && g.front.ops) { g.overT = true; g.later(3.2, () => g.front.ops.end('caidos')); } else over(g, 3.2, false, why); };
 export function checkEnd(g) { if (g.net && g.net.isHost && !g.overT && g.humans.every((h) => !h.alive || h.gone)) fallen(g, 'Han caído todos los operadores.'); }
 function onDeath(g, a, killer) {
   if (a.team === 2) { g.civil.onDeath(a, killer); return; }
+  const Z = g.zeus, me = Z && Z.body ? Z.body.a : g.player.a; // con Zeus dentro de otro soldado, el operador sigue siendo el de siempre
   g.loot.body(a); // su equipo queda disponible para registrarlo: una sola vez y para todos
   const alive = g.squad.filter((q) => q.a.alive), name = a.human && g.net ? g.net.nameOf(a) : '';
-  if (a === g.player.a) { a.deathT = g.time; if (!g.net) { if (!g.overT) fallen(g); return; } g.hud?.toast('Has caído. Sigues la operación con tus compañeros.'); checkEnd(g); return; }
+  if (a === me) { a.deathT = g.time; if (!g.net) { if (!g.overT) fallen(g); return; } g.hud?.toast('Has caído. Sigues la operación con tus compañeros.'); checkEnd(g); return; }
   if (a.human) { g.hud?.toast(`${name} ha caído`); if (alive.length) alive[0].callout(`¡${name} ha caído!`, 'man_down'); checkEnd(g); return; }
   if (a.team === 0) { const m = g.squad.find((q) => q.a === a); if (m && alive.length) alive[0].callout(`¡${m.name} ha caído!`, 'man_down'); if (killer && killer.team === 1) { const k = g.hostiles.find((h) => h.a === killer); if (k) g.later(srnd(0.6, 1.4), () => k.say('taunt', 0.7)); } else if (m) g.hud?.toast(`${m.name} ha caído`); return; }
   if (killer === g.player.a) g.player.kills++;
@@ -242,7 +244,7 @@ export function issueOrder(g, type, wx, wy, by, o = {}) {
   if (type === 'roe') say(sq[0].roe === 'free' ? 'Fuego libre.' : 'Alto el fuego, solo si nos disparan.', sq[0].roe === 'free' ? 'roe_free' : 'roe_hold'); else say(ORDER_ACK[type] || '', 'ack_' + (ACK_VOICE[type] || type));
 }
 // hasta dónde ve alguien (m). En el territorio, campo abierto, bastante más que entre casas; desde un vehículo, más alto; y tras su ametralladora, más
-export const sight = (g, a) => (!g.terr ? 62 : a.mount ? (a.veh ? 118 : 110) : a.veh ? 106 : a.ads && a.gun && a.gun.w.scope ? 110 : 96);
+export const sight = (g, a) => (!g.terr ? 62 : a.mount ? (a.veh ? 118 : 110) : a.veh ? 106 : a.ads && a.gun && a.gun.w.scope ? 110 : 96) * (1 - 0.74 * (g.dust || 0)); // con polvo en el aire, mucho menos
 export function updateMark(g) {
   const M = g.mark; if (!M || (g.net && !g.net.isHost)) return;
   if (M.actor) { const a = M.actor; if (!a.alive) { g.mark = null; return; }
@@ -263,8 +265,9 @@ function light(g, a, z) {
 function perceive(g, dt) {
   // hostiles a la vista desde los ojos de quien mira (tu operador, o el compañero al que observas si has caído)
   const V = g.viewer && !g.viewer.gone ? g.viewer : g.player.a, W = g.world; g.visT = (g.visT || 0) - dt;
-  if (g.visT <= 0) { g.visT = 0.05; for (const h of g.civs && g.civs.length ? g.hostiles.concat(g.civs) : g.hostiles) { const a = h.a; if (a.asleep) continue; a._vis = V.alive && dist(a.x, a.y, V.x, V.y) < sight(g, V) && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
+  if (g.visT <= 0) { g.visT = 0.05; for (const h of g.civs && g.civs.length ? g.hostiles.concat(g.civs) : g.hostiles) { const a = h.a; if (a.asleep) continue; a._vis = V.alive && V.team === 1 ? a.team === 1 || g.seeAll : V.alive && dist(a.x, a.y, V.x, V.y) < sight(g, V) && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
   if (g.vehicles.list.length && g.visT === 0.05) for (const v of g.vehicles.list) { if (v.asleep) { v._vis = false; continue; } const d = dist(v.x, v.y, V.x, V.y); v._vis = d < Math.max(90, sight(g, V) + 14) && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => { const [x, y] = v.toWorld(a, b); return W.los(V.lx, V.ly, V.eyeZ, x, y, v.def.H + 0.05); })); }
+  if (V.team === 1 && g.visT === 0.05) for (const a of g.actors) if (a.team === 0) a._visM = dist(a.x, a.y, V.x, V.y) < sight(g, V) && W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.height - 0.15));
   g.lightT = (g.lightT || 0) - dt; if (g.lightT <= 0) { g.lightT = 0.22; const me = g.player.a; light(g, me, 1.2); for (const a of g.actors) if (a !== me && S.next() < 0.3) light(g, a, 1.0); }
   const client = g.net && !g.net.isHost; if (!client) for (const h of g.hostiles) h.a._torchOn = h.a.alive && h.a.torch && h.state !== 'idle' && h.state !== 'patrol'; else for (const h of g.hostiles) if (!h.a.alive) h.a._torchOn = false;
 }
@@ -280,7 +283,7 @@ export function stepWorld(g, dt, inp) {
   for (const ai of g.ai) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.mines.update(dt); g.allies.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.mines.update(dt); g.allies.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);

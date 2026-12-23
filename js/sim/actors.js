@@ -246,7 +246,7 @@ export class Actor {
   }
   // onda expansiva: daño repartido por todo el cuerpo, más fracturas y hemorragias cerca
   blast(k, sx, sy, owner) {
-    if (!this.alive) return; if (this.remote) { if (this.g.net?.isHost) this.g.net.remoteBlast(this, k, sx, sy, owner); return; } const H = this.health, dx = this.x - sx, dy = this.y - sy, d = Math.hypot(dx, dy) || 1;
+    if (!this.alive || this.god || this.ghost) return; if (this.remote) { if (this.g.net?.isHost) this.g.net.remoteBlast(this, k, sx, sy, owner); return; } const H = this.health, dx = this.x - sx, dy = this.y - sy, d = Math.hypot(dx, dy) || 1;
     const T = { head: 30, thorax: 75, stomach: 60, armL: 40, armR: 40, legL: 55, legR: 55 };
     for (const p in T) H.p[p] -= T[p] * k * (this.downed ? 0.7 : 1);
     if (k > 0.25) { const pt = RNGG.next() < 0.5 ? 'stomach' : RNGG.next() < 0.5 ? 'legL' : 'legR', rate = 5 + 10 * k, ex = H.bleeds.find((b) => b.part === pt); if (ex) { ex.rate = Math.max(ex.rate, rate) + Math.min(ex.rate, rate) * 0.4; ex.heavy = ex.heavy || k > 0.45; } else H.bleeds.push({ part: pt, rate, heavy: k > 0.45, n: 1, age: 0 }); if (RNGG.next() < k) H.frac.add(RNGG.next() < 0.5 ? 'legL' : 'legR'); }
@@ -389,7 +389,7 @@ export class Actor {
   }
   // ---------------- daño
   takeHit(part, dmg, E, dx, dy, shooter, force) {
-    if (!this.alive) return null;
+    if (!this.alive || this.god || this.ghost) return null; // protegido por Zeus
     const res = this.health.hit(part, dmg, E, force);
     const g = this.g;
     if (res.pen && this.act && this.act.type !== 'switch') this.act = null; // un impacto interrumpe vendajes y gestos
