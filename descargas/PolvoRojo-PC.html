@@ -10365,6 +10365,8 @@ void main(void)\r
     step: 0.62,
     drive: { kind: "tracks", driven: 1, power: 221e3, force: 72e3, gears: [3.4, 6.6, 10.2, 14, 18], vmax: 18, vrev: 3, idle: 750, red: 2600, cyl: 6, diesel: 1, brake: 1.05, cda: 3.6, yaw: 1, flat: 0 },
     body: { col: "#b79f70", hard: 1, armor: 1, ifv: 1, z: 1.33, roof: 1.47, rw: [2.05, 1.27, 0.48, -0.33, -1.14, -1.96] },
+    // tall: bulto entero (con torre, faros y trastos encima) para quien está fuera y a pie: por debajo de esa altura ni se ve ni se dispara por encima
+    tall: [-3.34, 2.75, -1.2, 1.2, 2],
     opq: [[1, 3.3, -1.3, 1.3, 1.22], [-3.32, 1, -1.3, 1.3, 1.42], [TX - 0.7, TX + 0.7, -0.7, 0.7, 1.72]],
     doors: [{ name: "puerta trasera izquierda", hinge: [-3.34, -0.88], len: 0.84, dir: Math.PI / 2, swing: 1, max: 1.7, z: 1.4, heavy: 1, fuel: 1, blind: 2 }, { name: "puerta trasera derecha", hinge: [-3.34, 0.88], len: 0.84, dir: -Math.PI / 2, swing: -1, max: 1.7, z: 1.4, heavy: 1, fuel: 1, blind: 2 }],
     // eye: por dónde mira (periscopio) · view: sector que ve desde dentro · port: altura de la tronera
@@ -10381,7 +10383,7 @@ void main(void)\r
       P("glacis", [2.75, -1.15], [2.75, 1.15], 0.95, 1.3, RHA, 7, { slope: 80 }),
       H3("cubierta del motor", 0.95, 3.2, -1.15, 1.15, 1.32, RHA, 7),
       P("mamparo del motor", [0.95, 0], [0.95, 1.1], 0.5, 1.4, PLATE, 6),
-      ...[[-1, "izquierdo"], [1, "derecho"]].flatMap(([s, n]) => [P("costado superior " + n, [2.95, s * 1.2], [-3.32, s * 1.2], 0.95, 1.44, RHA, 16, { slope: 14 }), P("costado inferior " + n, [3.1, s * 1.08], [-3.25, s * 1.08], 0.42, 0.95, RHA, 18), P("fald\xF3n " + n, [2.7, s * 1.46], [-2.8, s * 1.46], 0.72, 1, PLATE, 2), P("marco trasero " + n, [-3.34, s * 1.15], [-3.34, s * 0.88], 0.45, 1.44, RHA, 16)]),
+      ...[[-1, "izquierdo"], [1, "derecho"]].flatMap(([s, n]) => [P("costado superior " + n, [2.95, s * 1.2], [-3.32, s * 1.2], 0.95, 1.44, RHA, 16, { slope: 14 }), P("costado inferior " + n, [3.1, s * 1.08], [-3.25, s * 1.08], 0.42, 0.95, RHA, 18), P("fald\xF3n " + n, [2.7, s * 1.46], [-2.8, s * 1.46], 0.72, 1, PLATE, 2), P("marco trasero " + n, [-3.34, s * 1.2], [-3.34, s * 0.88], 0.45, 1.44, RHA, 16)]),
       P("puerta trasera izquierda", [-3.34, -0.88], [-3.34, -0.04], 0.48, 1.4, RHA, 16, { door: 0 }),
       P("puerta trasera derecha", [-3.34, 0.88], [-3.34, 0.04], 0.48, 1.4, RHA, 16, { door: 1 }),
       H3("techo", -3.32, 0.95, -1.15, 1.15, 1.46, RHA, 6, { hole: [TX, 0, 0.66] }),
@@ -12212,12 +12214,42 @@ void main(void)\r
         if (Math.hypot(ax + ex * t - v.x, ay + ey * t - v.y) > v.rad + 1.2) continue;
         const own = b.owner && (b.owner.veh === v || b.owner.trans && b.owner.trans.v === v), t0 = own ? (3.4 - b.dist) / Math.max(len, 1e-6) : 0;
         if (t0 >= 1) continue;
-        const q = this.cast(v, ax, ay, az, bx, by, bz, t0, b.vs);
+        const q = this.cast(v, ax, ay, az, bx, by, bz, t0, b.vs, !own);
         if (q && (!best || q.t < best.t)) best = q;
       }
       return best;
     }
-    cast(v, ax, ay, az, bx, by, bz, t0, skip) {
+    // lo que pasa rasante por encima del casco de un vehículo alto (def.tall) da en su costado. Si roza la torre, o hay alguien asomado, primero
+    // cuenta lo que de verdad hay ahí, y lo que no dé en nada se para en el lado contrario
+    over(v, x0, y0, z0, dx, dy, dz, t0, skip) {
+      const T4 = v.def.tall;
+      let lo = -1e9, hi = 1e9, f = 0, e = 0;
+      const S5 = [[x0, dx, T4[0], T4[1]], [y0, dy, T4[2], T4[3]]];
+      for (let k2 = 0; k2 < 2; k2++) {
+        const [p, d, a, b] = S5[k2];
+        if (Math.abs(d) < 1e-9) {
+          if (p < a || p > b) return null;
+          continue;
+        }
+        const m = (a - p) / d, n2 = (b - p) / d;
+        if (Math.min(m, n2) > lo) {
+          lo = Math.min(m, n2);
+          f = k2 * 2 + (m < n2 ? 0 : 1);
+        }
+        if (Math.max(m, n2) < hi) {
+          hi = Math.max(m, n2);
+          e = k2 * 2 + (m < n2 ? 1 : 0);
+        }
+      }
+      if (lo >= hi) return null;
+      const M = v.guns[0], c = M ? M.o : null, l = Math.hypot(dx, dy), soft = c && Math.abs((c.x - x0) * dy - (c.y - y0) * dx) / l < 0.85 || v.hatch && Object.values(v.hatch).some(Boolean) || this.g.actors.some((a) => a.trans && a.trans.v === v), t = soft ? hi : lo, k = soft ? e : f, z = z0 + dz * t;
+      if (t < t0 || t > 1 || z >= T4[4] || !soft && z < (k === 1 ? 1.3 : 1.44)) return null;
+      const i = v.def.panels.findIndex((p) => p.name === ["marco trasero izquierdo", "glacis", "costado superior izquierdo", "costado superior derecho"][k]);
+      if (i < 0 || skip && skip.has(v.id * 256 + i)) return null;
+      const C5 = v.cos, N2 = v.sin, n = k < 2 ? [-Math.sign(dx), 0] : [0, -Math.sign(dy)];
+      return { t, i, n: [C5 * n[0] - N2 * n[1], N2 * n[0] + C5 * n[1], 0] };
+    }
+    cast(v, ax, ay, az, bx, by, bz, t0, skip, tall) {
       const c = Math.cos(v.h), s = Math.sin(v.h), L = (x, y2) => {
         const dx2 = x - v.x, dy2 = y2 - v.y;
         return [c * dx2 + s * dy2, -s * dx2 + c * dy2];
@@ -12295,6 +12327,10 @@ void main(void)\r
         }
         if (!ok || lo > hi || hi < t0) continue;
         add3(Math.max(lo, t0), { i, c: q, through: (hi - lo) * Math.hypot(bx - ax, by - ay, dz) });
+      }
+      if (tall && D2.tall && !v.over) {
+        const o = this.over(v, x0, y0, az, dx, dy, dz, t0, skip);
+        if (o) add3(o.t, { i: o.i, p: D2.panels[o.i], n: o.n });
       }
       return best;
     }
@@ -12378,7 +12414,7 @@ void main(void)\r
       let best = null;
       for (const v of this.list) {
         if (v.asleep || dist(v.x, v.y, x0, y0) > v.rad + 8 || owner && owner.veh === v && flown < 4) continue;
-        const q = this.cast(v, x0, y0, z0, x1, y1, z1, 0, null);
+        const q = this.cast(v, x0, y0, z0, x1, y1, z1, 0, null, !(owner && (owner.veh === v || owner.trans && owner.trans.v === v)));
         if (q && (!best || q.t < best.t)) best = q;
       }
       return best;
@@ -12605,6 +12641,22 @@ void main(void)\r
       (W._cq || (W._cq = [])).push(v.stampR);
     }
     // puertas sin ventanilla (las traseras del BMP) abiertas: tapan la vista de quien está de pie, hasta la altura `blind`. Las demás dejan ver
+    // el casco de los altos, para la niebla de visión: cuatro lados que solo tapan al salir por el otro lado (así el vehículo se ve entero)
+    bulks(eye, a) {
+      const L = [];
+      for (const v of this.list) {
+        const T4 = v.def.tall;
+        if (!T4 || v.asleep || v.over || a.veh === v || a.trans && a.trans.v === v) continue;
+        const [x, y2] = v.toLocal(eye.x, eye.y);
+        if (x > T4[0] && x < T4[1] && y2 > T4[2] && y2 < T4[3]) continue;
+        const q = [[T4[0], T4[2]], [T4[1], T4[2]], [T4[1], T4[3]], [T4[0], T4[3]]].map((p) => v.toWorld(...p));
+        for (let k = 0; k < 4; k++) {
+          const n = q[k + 1 & 3];
+          L.push({ hx: q[k][0], hy: q[k][1], ex: n[0], ey: n[1], h: 100 + T4[4] });
+        }
+      }
+      return L;
+    }
     blinds() {
       const L = [];
       for (const v of this.list) {
@@ -12629,7 +12681,8 @@ void main(void)\r
         const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey, t = L2 > 0 ? clamp(((v.x - ax) * ex + (v.y - ay) * ey) / L2, 0, 1) : 0;
         if (Math.hypot(ax + ex * t - v.x, ay + ey * t - v.y) > v.rad) continue;
         const [x0, y0] = v.toLocal(ax, ay), [x1, y1] = v.toLocal(bx, by), dx = x1 - x0, dy = y1 - y0;
-        for (const o of v.def.opq) {
+        const T4 = v.over ? null : v.def.tall, dn = (x, y2) => x > T4[0] && x < T4[1] && y2 > T4[2] && y2 < T4[3];
+        for (const o of T4 && !dn(x0, y0) && !dn(x1, y1) ? [T4] : v.def.opq) {
           let lo = 0, hi = 1, ok = true;
           for (const [p, d, a, b] of [[x0, dx, o[0], o[1]], [y0, dy, o[2], o[3]]]) {
             if (Math.abs(d) < 1e-9) {
@@ -30578,7 +30631,7 @@ void main(){
   vec2 d=vec2(cos(a),sin(a)); float R=o.w, dist=R, stp=max(0.045,R/1480.); int n=int(R/stp);
   for(int i=3;i<1500;i++){ if(i>n) break; float t=float(i)*stp; vec2 q=o.xy+d*t;
     if(inW(q) && opaq(col(cellOf(q)),o.z)){ dist=t; break; } }
-  for(int i=0;i<32;i++){ if(i>=uNLf) break; if(o.z>=uLeafH[i]) continue; vec2 s=uLeaf[i].zw-uLeaf[i].xy, q=uLeaf[i].xy-o.xy; float den=d.x*s.y-d.y*s.x; if(abs(den)<1e-5) continue;
+  for(int i=0;i<32;i++){ if(i>=uNLf) break; bool bulk=uLeafH[i]>50.; if(bulk && row>0) continue; if(o.z>=(bulk?uLeafH[i]-100.:uLeafH[i])) continue; vec2 s=uLeaf[i].zw-uLeaf[i].xy, q=uLeaf[i].xy-o.xy; float den=d.x*s.y-d.y*s.x; if(abs(den)<1e-5 || (bulk && den<0.)) continue;
     float t=(q.x*s.y-q.y*s.x)/den, k=(q.x*d.y-q.y*d.x)/den; if(t>0.02 && t<dist && k>=0. && k<=1.) dist=t; }
   float v=clamp(dist/R,0.,1.); float hi=floor(v*255.)/255.; O=vec4(hi,fract(v*255.),0.,1.);
 }`;
@@ -31406,7 +31459,7 @@ void main(){
       u.uNV.set(st.nv || [0, 1, 0, 1]);
       {
         const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y);
-        let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles ? g.vehicles.blinds() : []).filter((l) => q(l) < 70);
+        let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles && g.vehicles.list.length ? [...g.vehicles.blinds(), ...eye.all ? [] : g.vehicles.bulks(eye, g.viewer || g.player.a)] : []).filter((l) => q(l) < 70);
         if (L.length > 32) L = L.sort((a, b) => q(a) - q(b)).slice(0, 32);
         L.forEach((l, i) => {
           pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4);
