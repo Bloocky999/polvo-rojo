@@ -245,7 +245,7 @@ export function issueOrder(g, type, wx, wy, by, o = {}) {
   if (type === 'roe') say(sq[0].roe === 'free' ? 'Fuego libre.' : 'Alto el fuego, solo si nos disparan.', sq[0].roe === 'free' ? 'roe_free' : 'roe_hold'); else say(ORDER_ACK[type] || '', 'ack_' + (ACK_VOICE[type] || type));
 }
 // hasta dónde ve alguien (m). En el territorio, campo abierto, bastante más que entre casas; desde un vehículo, más alto; y tras su ametralladora, más
-export const sight = (g, a) => (!g.terr ? 62 : a.mount ? (a.veh ? 118 : 110) : a.veh ? 106 : a.ads && a.gun && a.gun.w.scope ? 110 : 96) * (1 - 0.74 * (g.dust || 0)); // con polvo en el aire, mucho menos
+export const sight = (g, a) => (!g.terr ? (a.mount ? 90 : 62) : a.mount ? (a.veh ? 155 : 145) : a.veh ? 106 : a.ads && a.gun && a.gun.w.scope ? 110 : 96) * (1 - 0.74 * (g.dust || 0)); // con polvo en el aire, mucho menos
 export function updateMark(g) {
   const M = g.mark; if (!M || (g.net && !g.net.isHost)) return;
   if (M.actor) { const a = M.actor; if (!a.alive) { g.mark = null; return; }

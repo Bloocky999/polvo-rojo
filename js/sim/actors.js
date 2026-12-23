@@ -383,7 +383,7 @@ export class Actor {
     const mf = w.snd === 'dshk' ? 'pkm' : gun.id === 'pkm_t' || gun.id === 'm240_t' || gun.id === 'pkt' ? 'pkm' : gun.id;
     g.fx.muzzle(mx, my, this.aim, mf);
     if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? M.id : -1, st: !!w.steel, snd: w.snd || gun.id });
-    if (M) { M.recoil = 1; if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); if (this.isPlayer) g.fx.shake(0.06); } }
+    if (M) { if (!M.list || M.sel === 0) M.recoil = 1; /* con la coaxial, el cañón no retrocede */ if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); if (this.isPlayer) g.fx.shake(0.06); } }
     if (!w.launcher && !w.rocket && gun.id !== 'pkt') g.fx.casing(ox, oy, this.aim, gun.id, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer);
     g.noise(mx, my, w.loud, 'shot', this);

@@ -18500,7 +18500,7 @@ void main(void)\r
       g.fx.muzzle(mx, my, this.aim, mf);
       if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === "dshk" ? "pkm" : 0, mt: M ? M.id : -1, st: !!w.steel, snd: w.snd || gun.id });
       if (M) {
-        M.recoil = 1;
+        if (!M.list || M.sel === 0) M.recoil = 1;
         if (w.snd === "dshk") {
           g.fx.muzzle(mx, my, this.aim, "pkm");
           if (this.isPlayer) g.fx.shake(0.06);
@@ -18604,7 +18604,10 @@ void main(void)\r
     // puntos que necesitan detalle: los jugadores (en un invitado, solo él) y lo que enseña la cámara de esta máquina
     focus() {
       const g = this.g, L = [];
-      for (const a of g.humans) if (!a.gone && a.alive && (this.auth || a === g.player.a)) L.push([a.x, a.y, this.rIn]);
+      for (const a of g.humans) if (!a.gone && a.alive && (this.auth || a === g.player.a)) {
+        L.push([a.x, a.y, this.rIn]);
+        if (a.mount) L.push([a.x + Math.cos(a.aim) * 75, a.y + Math.sin(a.aim) * 75, R_CAM]);
+      }
       {
         const Z2 = g.zeus;
         if (this.auth && Z2 && Z2.eye) L.push([Z2.eye.x, Z2.eye.y, this.rIn]);
@@ -25206,7 +25209,7 @@ void main(void)\r
     if (type === "roe") say(sq[0].roe === "free" ? "Fuego libre." : "Alto el fuego, solo si nos disparan.", sq[0].roe === "free" ? "roe_free" : "roe_hold");
     else say(ORDER_ACK[type] || "", "ack_" + (ACK_VOICE[type] || type));
   }
-  var sight = (g, a) => (!g.terr ? 62 : a.mount ? a.veh ? 118 : 110 : a.veh ? 106 : a.ads && a.gun && a.gun.w.scope ? 110 : 96) * (1 - 0.74 * (g.dust || 0));
+  var sight = (g, a) => (!g.terr ? a.mount ? 90 : 62 : a.mount ? a.veh ? 155 : 145 : a.veh ? 106 : a.ads && a.gun && a.gun.w.scope ? 110 : 96) * (1 - 0.74 * (g.dust || 0));
   function updateMark(g) {
     const M = g.mark;
     if (!M || g.net && !g.net.isHost) return;
@@ -50226,7 +50229,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       {
         const M = m.mt >= 0 && g.emp(m.mt);
         if (M) {
-          M.recoil = 1;
+          if (m.w !== "pkt") M.recoil = 1;
           if ((M.v || M.port) && this.isHost) {
             const q = M.list ? m.w === "pkt" ? M.coax : M.main : M.gun;
             if (q.mag > 0) q.mag--;
@@ -51315,7 +51318,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     const scoped = pa.ads && pa.gun.w.scope, cam = R2.cam, vv = R2.view0 || { vw: 30, vh: 17 }, big = Math.max(vv.vw, vv.vh);
     let ox, oy;
     if (pa.ads || pa.mount) {
-      const wide = game.terr ? 1.3 : 1, reach = pa.mount ? pa.veh ? Math.max(36, big * 1.15) : Math.max(18, big * 0.7) * wide : scoped ? Math.max(30, big * 1.1) * wide : Math.max(13, big * 0.8) * wide, top = game.terr ? Math.max(18, sight(game, pa) - big * 0.45) : 1e9;
+      const wide = game.terr ? 1.3 : 1, reach = pa.mount ? game.terr ? Math.max(62, big * 1.9) : Math.max(36, big * 1.15) : scoped ? Math.max(30, big * 1.1) * wide : Math.max(13, big * 0.8) * wide, top = game.terr ? Math.max(18, sight(game, pa) - big * 0.45) : 1e9;
       const nx = clamp((inp.sx - innerWidth / 2) / (innerWidth / 2), -1, 1), ny = clamp((inp.sy - innerHeight / 2) / (innerHeight / 2), -1, 1), cv = (n) => Math.sign(n) * Math.pow(Math.abs(n), 1.35);
       ox = cv(nx) * Math.min(reach, top) * (vv.vw / big);
       oy = cv(ny) * Math.min(reach, top) * (vv.vh / big) * 1.7;
@@ -51328,7 +51331,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         oy *= 9 / ol;
       }
     }
-    const veh = pa.veh, vz = (veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + (pa.mount ? 0.5 : 0.16)) : 1) * (game.terr ? 0.84 : 1);
+    const veh = pa.veh, vz = (veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + (pa.mount ? 0.5 : 0.16)) : pa.mount ? 0.8 : 1) * (game.terr ? 0.84 : 1);
     if (veh && !pa.mount && !pa.ads) {
       const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22);
       ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34);
