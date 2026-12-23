@@ -51,7 +51,7 @@ const loud = (a) => { const b = filt(a.slice(), 'hp', 380, 0.6, SR), w = (0.025 
 export const cook = (set, k, seed = 1) => { const a = MAKE[set][k](new RNG((seed * 7919 + k.length * 31 + set.length) >>> 0)); let g = LEVEL[k] / (loud(a) || 1), p = 0; for (const v of a) p = Math.max(p, Math.abs(v)); g = Math.min(g, 0.95 / p); for (let i = 0; i < a.length; i++) a[i] *= g; return a; };
 let C = null, out = null, vol = null; const buf = new Map(), last = {};
 const level = () => { const v = (vol && vol()) || {}; return (v.master ?? 0.85) * (v.ui ?? 0.7); };
-export const uiSet = () => store.get('uiSnd', 'metal'), setUiSet = (v) => store.set('uiSnd', v), bindVol = (f) => { vol = f; };
+export const uiSet = () => store.get('uiSnd', 'papel'), setUiSet = (v) => store.set('uiSnd', v), bindVol = (f) => { vol = f; };
 // arranca con el primer gesto de la persona
 export function wake() { if (!C) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A({ latencyHint: 'interactive' }); out = C.createGain(); out.connect(C.destination); } if (C.state !== 'running') C.resume?.(); }
 export function uiPlay(k, set = uiSet()) {

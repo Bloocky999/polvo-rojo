@@ -34548,7 +34548,7 @@ void main(void)\r
     const v = vol && vol() || {};
     return (v.master ?? 0.85) * (v.ui ?? 0.7);
   };
-  var uiSet = () => store.get("uiSnd", "metal");
+  var uiSet = () => store.get("uiSnd", "papel");
   var setUiSet = (v) => store.set("uiSnd", v);
   var bindVol = (f) => {
     vol = f;
