@@ -122,7 +122,7 @@ const bmp1 = {
   drive: { kind: 'tracks', driven: 1, power: 221000, force: 72000, gears: [3.4, 6.6, 10.2, 14, 18], vmax: 18, vrev: 3, idle: 750, red: 2600, cyl: 6, diesel: 1, brake: 1.05, cda: 3.6, yaw: 1.0, flat: 0 },
   body: { col: '#b79f70', hard: 1, armor: 1, ifv: 1, z: 1.33, roof: 1.47, rw: [2.05, 1.27, 0.48, -0.33, -1.14, -1.96] },
   opq: [[1.0, 3.3, -1.3, 1.3, 1.22], [-3.32, 1.0, -1.3, 1.3, 1.42], [TX - 0.7, TX + 0.7, -0.7, 0.7, 1.72]],
-  doors: [{ name: 'puerta trasera izquierda', hinge: [-3.34, -0.88], len: 0.84, dir: Math.PI / 2, swing: 1, max: 1.7, z: 1.4, heavy: 1, fuel: 1 }, { name: 'puerta trasera derecha', hinge: [-3.34, 0.88], len: 0.84, dir: -Math.PI / 2, swing: -1, max: 1.7, z: 1.4, heavy: 1, fuel: 1 }],
+  doors: [{ name: 'puerta trasera izquierda', hinge: [-3.34, -0.88], len: 0.84, dir: Math.PI / 2, swing: 1, max: 1.7, z: 1.4, heavy: 1, fuel: 1, blind: 2 }, { name: 'puerta trasera derecha', hinge: [-3.34, 0.88], len: 0.84, dir: -Math.PI / 2, swing: -1, max: 1.7, z: 1.4, heavy: 1, fuel: 1, blind: 2 }],
   // eye: por dónde mira (periscopio) · view: sector que ve desde dentro · port: altura de la tronera
   seats: [{ role: 'driver', name: 'Conductor', x: 1.5, y: -0.72, z: 0.45, top: 1.36, dir: 0, zone: 'hull', to: [1], eye: 1.5, view: 0.95, hatch: [1.5, -0.72] }, { role: 'commander', name: 'Jefe', x: 0.72, y: -0.72, z: 0.5, top: 1.4, dir: 0, zone: 'hull', to: [0], eye: 1.72, view: 3.2, hatch: [0.72, -0.72] },
     { role: 'gunner', name: 'Tirador de la torre', x: TX, y: -0.2, z: 0.75, top: 1.82, dir: 0, zone: 'turret', to: [3, 7], gun: 0, eye: 1.92, hatch: [TX - 0.02, -0.26] },

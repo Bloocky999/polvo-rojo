@@ -180,7 +180,7 @@ export class Renderer {
       org.set([L.x, L.y, L.z, L.r], (i + 1) * 4);
     });
     u.uNL = lights.length; u.uFl.fill(0); (st.flares || []).slice(0, 3).forEach((q, i) => u.uFl.set(q, i * 4)); u.uNV.set(st.nv || [0, 1, 0, 1]);
-    { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = g.doors ? g.doors.leaves().filter((l) => q(l) < 70) : []; if (L.length > 32) L = L.sort((a, b) => q(a) - q(b)).slice(0, 32); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; }
+    { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles ? g.vehicles.blinds() : []).filter((l) => q(l) < 70); if (L.length > 32) L = L.sort((a, b) => q(a) - q(b)).slice(0, 32); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; }
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
     u.uLow = this.rtLow; u.uHigh = this.rtHigh; u.uFx = this.rtFx;
