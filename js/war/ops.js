@@ -17,7 +17,7 @@ const opName = (R, U) => { const free = (L, k) => { const F = L.filter((q) => !U
 const NAMES = ['Karim Daoud', 'Yusuf Harrak', 'Tarek Benali', 'Samir Qadri', 'Nabil Osmani', 'Faris Zerhouni'], CAP = CAPTIVES;
 const TNAME = { mast: 'el mástil de comunicaciones', ammo_dump: 'el depósito de munición', genset: 'el grupo electrógeno' };
 const hyp = Math.hypot, ART = { base: 'la ', depot: 'el ', comms: '', industry: 'la ', town: '', village: 'la ', control: 'el puesto ', fort: 'el ', trench: 'la ', nest: 'el ', dugin: 'la ', pit: 'el ', redoubt: 'el ', block: 'el ', obs: 'el puesto de ' };
-const nm = (i) => (i.kind === 'comms' ? 'el centro de comunicaciones ' + i.name.replace(/^\S+ /, '') : i.kind === 'obs' ? 'el puesto de observación ' + i.name.replace(/^\S+ /, '') : i.kind === 'control' ? 'el puesto de control ' + i.name.replace(/^\S+ /, '') : (ART[i.kind] || '') + i.name);
+export const nm = (i) => (i.kind === 'comms' ? 'el centro de comunicaciones ' + i.name.replace(/^\S+ /, '') : i.kind === 'obs' ? 'el puesto de observación ' + i.name.replace(/^\S+ /, '') : i.kind === 'control' ? 'el puesto de control ' + i.name.replace(/^\S+ /, '') : (ART[i.kind] || '') + i.name);
 
 // puntos por los que se puede entrar o salir: las dos carreteras del mapa y cruces apartados de cualquier posición enemiga
 export function points(w) {

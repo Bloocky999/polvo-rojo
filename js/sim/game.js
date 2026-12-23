@@ -30,6 +30,7 @@ import { Vehicles } from './vehicles.js';
 import { Fires } from './fires.js';
 import { Mines } from './mines.js';
 import { Allies } from '../war/allies.js';
+import { Lead } from './lead.js';
 import { Drag } from './drag.js';
 import { Sky } from './sky.js';
 import { Zeus } from './zeus.js';
@@ -89,7 +90,7 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null }) {
-  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Civil(g); new Zeus(g); new Tripods(g);
+  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g);
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -237,6 +238,7 @@ export const gunFree = (g, M) => !M.off && !(M.user && M.user.alive) && (M.v ? !
 export function gunsFor(g, x, y, car, sq) { const P = g.player.a, L = sq.some((m) => !m.a.downed) ? g.emplacements.filter((M) => gunFree(g, M)).map((M) => ({ M, d: dist(M.x, M.y, P.x, P.y), at: M.v ? M.v === car : dist(M.x, M.y, x, y) < 2.4 })) : []; return { here: L.filter((q) => q.at), near: L.filter((q) => !q.at && q.d < 90).sort((a, b) => a.d - b.d).slice(0, 2) }; }
 // o: { who: ids de quienes la reciben (todos si falta), v: id del vehículo }
 export function issueOrder(g, type, wx, wy, by, o = {}) {
+  if (by && by.human && g.lead && !g.lead.can(by)) return; // el mando lo tiene otro
   // destruir un vehículo: solo quien lleve tubos; los demás siguen con lo suyo
   if (type === 'at') { const v = g.vehicles.get(o.v), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), m = L.filter((q) => q.a.tubes > 0).sort((p, q) => (v ? dist(p.a.x, p.a.y, v.x, v.y) - dist(q.a.x, q.a.y, v.x, v.y) : 0))[0], q = m || L[0]; if (q) { if (m && v && !v.dead) { m.atV = v.id; m.atT = g.time + 75; } g.later(0.75, () => q.a.alive && q.callout(m ? (v && !v.dead ? ORDER_ACK.at : 'Ya está destruido.') : 'Nadie lleva un AT4.', m ? 'ack_move' : undefined)); } return; }
   // servir un mortero: uno solo, el más cercano de los que reciben la orden; los demás siguen con lo suyo
@@ -299,7 +301,7 @@ export function stepWorld(g, dt, inp) {
   for (const ai of g.ai) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.trips.update(); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.lead.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.trips.update(); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);

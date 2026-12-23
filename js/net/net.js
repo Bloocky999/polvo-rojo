@@ -136,7 +136,7 @@ export class NetGame {
   sendTeam() {
     const g = this.g, M = g.mark;
     const mates = g.squad.map((m) => ({ id: m.a.id, st: m.status || '', roe: m.roe, o: [m.order.type, m.order.x === undefined ? null : +m.order.x.toFixed(1), m.order.y === undefined ? null : +m.order.y.toFixed(1)], v: m.visible ? 1 : 0, tg: m.tgt && m.tgt.alive ? m.tgt.id : 0, am: ammoStr(m.a) }));
-    this.T.broadcast({ t: 'team', mates, mark: M ? { id: M.actor ? M.actor.id : 0, x: +M.x.toFixed(1), y: +M.y.toFixed(1), age: +(g.time - M.seen).toFixed(1) } : null });
+    this.T.broadcast({ t: 'team', mates, ld: g.lead.pack(), mark: M ? { id: M.actor ? M.actor.id : 0, x: +M.x.toFixed(1), y: +M.y.toFixed(1), age: +(g.time - M.seen).toFixed(1) } : null });
   }
   // ---------------------------------------------------------------- recepción
   onBin(L, b) {
@@ -249,6 +249,7 @@ export class NetGame {
       case 'rad': if (!H) { g.audio?.radio(g.player.a.x, g.player.a.y); g.hud?.squadMsg(m.n || 'Mando', m.x); } return;
       case 'join': if (!H) g.allies.apply([m.id, m.n, m.r, m.i, m.un]); return;
       case 'licen': if (!H) g.allies.gone(m.id); return;
+      case 'lead': { const by = H && actor(m.by); if (by && by.owner === from) { const t = g.lead.req(+m.id, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'aliado': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && (g.front || m.k !== 'u')) { const t = g.allies.onReq(m, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'z': if (!H && g.zeus) g.zeus.apply(m); return;
       case 'zping': { const by = H && actor(m.by); if (by && by.owner === from && by.human && Number.isFinite(m.x) && Number.isFinite(m.y)) g.zeus.ping(by, m.x, m.y); return; }
@@ -351,7 +352,7 @@ export class NetGame {
   // ---------------------------------------------------------------- equipo (invitados)
   applyTeam(m) {
     const g = this.g;
-    for (const d of m.mates) { const s = g.squad.find((q) => q.a.id === d.id); if (!s) continue; s.status = d.st; s.roe = d.roe; s.order = { type: d.o[0], x: d.o[1] ?? undefined, y: d.o[2] ?? undefined }; s.visible = !!d.v; s.tgt = d.tg ? this.byId.get(d.tg) || null : null; s.am = d.am; }
+    g.lead.apply(m.ld); for (const d of m.mates) { const s = g.squad.find((q) => q.a.id === d.id); if (!s) continue; s.status = d.st; s.roe = d.roe; s.order = { type: d.o[0], x: d.o[1] ?? undefined, y: d.o[2] ?? undefined }; s.visible = !!d.v; s.tgt = d.tg ? this.byId.get(d.tg) || null : null; s.am = d.am; }
     if (m.mark) { const a = m.mark.id ? this.byId.get(m.mark.id) : null; g.mark = { actor: a && a.alive ? a : null, x: m.mark.x, y: m.mark.y, t: g.time, seen: g.time - m.mark.age, net: true }; } else if (g.mark && g.mark.net) g.mark = null;
   }
   nameOf(a) { if (!a) return 'Un compañero'; if (a === this.g.player.a) return 'Tú'; if (a.human) return this.roster[a.owner]?.name || 'Jugador'; const s = this.g.squad.find((q) => q.a === a); return s ? s.name : 'Un compañero'; }

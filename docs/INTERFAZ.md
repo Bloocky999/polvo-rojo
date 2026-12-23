@@ -57,3 +57,13 @@ botones eligen uno; `player.rum` guarda cuál y `PlayerCtl.rummage()` lleva al o
 `js/sim/gestures.js` dice cuánto duran y quién los empieza; `js/render/gestures.js`, cómo se ven. Son «blandos»: disparar, apuntar, correr o
 recargar los corta. Para añadir uno: entrada en `GEST`, función en `DRAW` y nombre en `ACTS` (`js/net/net.js`, siempre al final).
 Aparte, sin ser gestos: encogerse bajo el fuego, respirar fuerte tras correr, cojear y la postura de malherido.
+
+## Portada animada y sonidos de los menús
+
+- `js/ui/backdrop.js`: el fondo de la portada (WebGL 2) sobrevuela el mapa elegido. Solo dibuja con la portada a la vista, a 30 imágenes por segundo, y suelta la memoria al desplegar. Con «Reducir animaciones», una imagen fija; sin WebGL 2, la vista quieta de antes.
+- `js/audio/uiSound.js`: cuatro juegos de sonidos sintetizados (`metal`, `papel`, `radio`, `madera`) con seis gestos cada uno, igualados en volumen. `data-mute` calla lo que haya dentro y `data-g` fuerza un gesto.
+- `js/ui/blind.js`: prueba a ciegas, de dos en dos. En la portada la primera vez, y en Ajustes, Audio.
+
+## Ceder el mando
+
+`js/sim/lead.js`. Menú de órdenes (º), «Ceder el mando…», a un compañero o a otro jugador. Sin ceder (`g.lead.a = null`) ordena cualquier jugador, como siempre. Un compañero al mando elige el objetivo pendiente, usa vehículos si está a más de 280 m, espera a los rezagados, para con heridos, se cubre en contacto, rodea si no gana terreno y limpia casas; lo que necesita manos (cargas, documentos) se lo pide al jugador. Mensaje de red `lead` (invitado → anfitrión, `id`), y `ld` en `team`.

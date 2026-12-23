@@ -81,7 +81,7 @@ export class HUD {
       // equipo: estado, munición y, si está herido, qué le pasa y a qué distancia
       const MT = g.mates || g.squad;
       if (MT && MT.length) {
-        $('sqRows').innerHTML = MT.map((m) => { const b = m.a, hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), dm = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+        $('sqRows').innerHTML = (g.lead.a ? `<div class="ldr">${g.lead.a === a ? 'Mandas tú' : `Manda <b>${esc(g.lead.name())}</b>`}${g.lead.txt ? `<span>${esc(g.lead.txt)}</span>` : ''}</div>` : '') + MT.map((m) => { const b = m.a, hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), dm = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
           const col = !b.alive ? '#3a2220' : b.downed || heavy ? C('no') : hh.bleeds.length ? C('wa') : C('ok'), need = b.alive && (b.downed || hh.bleeds.length), talk = this.fresh('m' + m.name, m.status, 4);
           const med = !b.alive ? '' : b.downed ? `<span class="med">Caído, ${dm} m</span>` : heavy ? `<span class="med">Sangra, ${dm} m</span>` : hh.bleeds.length ? `<span class="med lb">Herido</span>` : '';
           const am = !b.alive ? '' : m.human ? (b.netAm || '') : m.am ?? b.gun.mag + b.gun.chamber + '/' + b.gun.mags.length;
@@ -184,7 +184,7 @@ export class HUD {
         continue;
       }
       x.strokeStyle = need ? `rgba(220,90,64,${0.7 + 0.3 * pulse})` : C('own'); x.lineWidth = 1.8; x.beginPath(); x.moveTo(sx - 5, sy - 24); x.lineTo(sx, sy - 19); x.lineTo(sx + 5, sy - 24); x.stroke();
-      x.font = '600 12px "Saira Condensed", sans-serif'; x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.fillStyle = 'rgba(233,231,221,0.9)'; if (ui.names || need) x.fillText(m.name, sx, sy - 28); x.shadowBlur = 0;
+      x.font = '600 12px "Saira Condensed", sans-serif'; x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.fillStyle = 'rgba(233,231,221,0.9)'; if (ui.names || need || g.lead.a === b) x.fillText(m.name, sx, sy - 28); if (g.lead.a === b) { const w = x.measureText(m.name).width / 2 + 9; x.strokeStyle = C('ac'); x.lineWidth = 2; for (const e of [0, 4]) { x.beginPath(); x.moveTo(sx - w - 4, sy - 34 + e); x.lineTo(sx - w, sy - 37 + e); x.lineTo(sx - w + 4, sy - 34 + e); x.stroke(); } } x.shadowBlur = 0;
       // herido: cruz (caído o hemorragia grave) o gota (hemorragia leve) sobre el nombre; de cerca, la tecla
       if (need || bleed) { const iy = sy - 46;
         if (need) { x.fillStyle = `rgba(220,90,64,${0.75 + 0.25 * pulse})`; x.fillRect(sx - 2.5, iy - 8, 5, 16); x.fillRect(sx - 8, iy - 2.5, 16, 5); }

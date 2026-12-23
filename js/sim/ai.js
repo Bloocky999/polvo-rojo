@@ -737,7 +737,7 @@ export class FriendlyAI extends AI {
   receive(know) { if (!this.know || !this.know.seen) this.know = know; }
   attention() { return this.state === 'combat' || this.cov ? 3.2 : 1.9; }
   // jefe al que se sigue: el jugador que dio la última orden (si sigue vivo) o, si no, el primero en pie
-  get L() { const l = this.leaderA; if (l && l.alive && !l.gone) return l; const H = this.g.humans; return (H && H.find((h) => h.alive && !h.gone)) || this.g.player.a; }
+  get L() { const q = this.g.lead && this.g.lead.a, l = q && q !== this.a ? q : this.leaderA; if (l && l.alive && !l.gone) return l; const H = this.g.humans; return (H && H.find((h) => h.alive && !h.gone)) || this.g.player.a; }
   // o: { v: vehículo, pts: ruta, loop: ida y vuelta, k y n: qué puesto le toca y entre cuántos se reparten }
   command(type, x, y, by, o = {}) {
     if (by && type !== 'roe' && type !== 'suppress' && type !== 'clear') this.leaderA = by; const far = x !== undefined && !this.g.world.loadedAt(x, y) ? 1 : 0;
@@ -811,6 +811,7 @@ export class FriendlyAI extends AI {
     const go = O.type === 'move' && dist(a.x, a.y, O.x, O.y) > 1.5, [cx, cy, R] = O.type === 'follow' ? [P.x, P.y, 9] : go || O.type === 'route' || O.type === 'mount' || O.x === undefined ? [a.x, a.y, 7] : [O.x, O.y, O.def ? 4.5 : 7];
     if (O.type === 'follow' && (O.fast || dist(a.x, a.y, P.x, P.y) > 13 || (dist(a.x, a.y, P.x, P.y) > (P.speed > 2 ? 5 : 6.5) && !hot))) { this.cov = null; return false; }
     // con un sitio al que ir, se avanza a saltos: mientras unos corren, otros tiran
+    if (g.lead && g.lead.a === a && t < g.lead.push && O.type === 'move' && !O.def) { this.cov = null; return false; } // al mando y rompiendo el contacto: corre, no se queda clavado
     if ((go || O.type === 'route') && a.supp < 0.6 && (((t / 3.5) | 0) + this.idx) % 2 === 0) { this.cov = null; return false; }
     const C = this.cov, safe = this.covered(k), at = !C || dist(a.x, a.y, C.x, C.y) < 0.9; if (C && at && this.path) this.path = null;
     if (this.path && C) { this.state = 'reposition'; this.status = 'A cubierto'; return true; }
@@ -1037,7 +1038,7 @@ export class FriendlyAI extends AI {
       if (d < (u ? 13 : 14)) { v.pilot = null; if (O.back && !u) stay(); return; } if (d < 22 && !v.pilot) return; if (v.pilot && dist(v.pilot.x, v.pilot.y, T.x, T.y) < 16) return; if (O.rt > t) return; O.rt = t + 2.5;
       if (V.driveTo(v, T.x, T.y, { max: u ? 15 : 9, after: u })) O.go = O.go || t; else if (!O.lost || t - O.lost > 15) { O.lost = t; this.callout('No veo camino hasta ahí.'); } return;
     }
-    if (!O.go) { const w = g.squad.some((m) => m.a.alive && !m.a.downed && m.order && m.order.type === 'drive' && m.order.v === v.id && m.a.veh !== v) || g.squad.some((m) => m.a.veh === v && m.a.trans) || (P.trans && P.trans.v === v); if (w && t - O.t0 < 40) { this.status = 'Esperando a que suban'; return; }
+    if (!O.go) { const w = g.squad.some((m) => m.a.alive && !m.a.downed && m.order && m.order.type === 'drive' && m.order.v === v.id && m.a.veh !== v) || g.squad.some((m) => m.a.veh === v && m.a.trans) || (P.trans && P.trans.v === v) || (g.lead && g.lead.boarding(v)); if (w && t - O.t0 < (g.lead && g.lead.car === v.id ? 150 : 40)) { this.status = 'Esperando a que suban'; return; }
       let L; if (O.pts) { L = []; let q = [v.x, v.y]; for (const p of O.pts) { const R = g.terr && g.terr.route(q[0], q[1], p[0], p[1], 'wheels'); if (!R) { L = null; break; } L.push(...R); q = p; } if (!L) return stay('No veo camino para esa ruta.'); }
       const e = O.pts ? O.pts[O.pts.length - 1] : [O.x, O.y]; if (!V.driveTo(v, e[0], e[1], { L })) return stay('No veo camino hasta ahí.'); O.go = t; }
     // el último tramo puede acabar en rocas o zanjas: si está al lado y no entra, ahí se queda
@@ -1076,6 +1077,7 @@ export class FriendlyAI extends AI {
     else if (O.type === 'clear' && st === 'reposition') { const W = this.g.world, i = W.idx(a.x, a.y); sp = i >= 0 && W.bid[i] ? 1.9 : 3.6; // dentro del edificio, paso de limpieza
     } else if (this.cov && st === 'reposition') sp = 4.9; // a la cobertura, corriendo
     else if (O.type === 'route') sp = st === 'reposition' ? (O.loop ? 1.7 : 2.9) : 1.3;
+    else if (g.lead && g.lead.a === a && O.type === 'move' && !O.def && st === 'reposition') sp = g.lead.pace; // al mando: marca el paso del equipo
     else sp = st === 'reposition' ? (O.fast || dist(a.x, a.y, P.x, P.y) > 9 ? 4.4 : 3.2) : st === 'combat' ? 1.3 : st === 'wounded' ? 0.45 : P.crouch ? 1.4 : 2.5;
     let face = this.followPath(dt, sp);
     const tgt = this.tgt, vis = this.visible && tgt && tgt.alive;
