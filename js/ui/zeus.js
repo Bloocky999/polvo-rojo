@@ -5,6 +5,7 @@ import { CAT } from '../world/props.js';
 import { defOf } from '../sim/vehicleDefs.js';
 import { UNITS, GROUPS, VEHS, COMPS, TOOLS, WPS, LIMN } from '../sim/zeusCat.js';
 import { propName } from '../sim/zeus.js';
+import { EMPK } from '../sim/emplacements.js';
 import { manName } from '../war/allies.js';
 import { Panels } from './zeusPanels.js';
 import { clamp, dist } from '../core/util.js';
@@ -42,7 +43,7 @@ export class ZeusUI {
   // ---------------------------------------------------------------- nombres
   unitKey(a) { const L = Object.entries(UNITS).filter(([, U]) => U.side === a.team), id = a.guns && a.guns[0] && a.guns[0].id, two = (U) => (U.x ? a.guns.some((G) => G.id === U.x) : !a.guns.some((G) => G.id === 'rpg7')); if (a.team === 2) return 'civ'; const M = L.filter(([, U]) => U.w === id && two(U)), r = a.ai && a.ai.role; return (M.find(([, U]) => (U.r || null) === (r || null)) || M[0] || L[0])[0]; }
   label(a) { if (a.human) { const g = this.g; return g.net ? g.net.roster[a.owner]?.name || 'Jugador' : 'Tu operador'; } if (a.ai && a.ai.friendly) return a.ai.name; return UNITS[this.unitKey(a)].n; }
-  name(e) { const q = this.Z.get(e); if (!q) return ''; switch (e.k) { case 'a': return this.label(q); case 'v': return VEHS[q.type] || q.def.name; case 'p': return propName(q.type); case 'e': return q.kind === 'dshk' ? 'DShK 12,7' : q.kind === 'pkm' ? 'PKM en trípode' : 'Ametralladora fija'; case 't': return 'Mortero'; case 'n': return 'Mina contracarro'; case 'o': return q.n; case 'm': return q.n; } return ''; }
+  name(e) { const q = this.Z.get(e); if (!q) return ''; switch (e.k) { case 'a': return this.label(q); case 'v': return VEHS[q.type] || q.def.name; case 'p': return propName(q.type); case 'e': return EMPK[q.kind] ? EMPK[q.kind].n : 'Ametralladora fija'; case 't': return 'Mortero'; case 'n': return 'Mina contracarro'; case 'o': return q.n; case 'm': return q.n; } return ''; }
   person(a) { return a.team === 0 && !a.human && !(a.ai && a.ai.friendly) ? `${this.label(a)} ${manName(this.g, a)}` : this.label(a); }
   // ---------------------------------------------------------------- selección
   has(e) { return this.sel.some((q) => q.k === e.k && q.id === e.id && q.i === e.i); }

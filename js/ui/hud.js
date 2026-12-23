@@ -1,5 +1,6 @@
 // HUD: estado físico por zonas, sangre/resistencia/placas, arma y cargadores reales,
 // brújula, objetivo, retícula que refleja la dispersión real y avisos de dirección de impacto.
+import { EMPK } from '../sim/emplacements.js';
 import { clamp, TAU } from '../core/util.js';
 import { ammoIn, HEAVY73 } from '../sim/weapons.js';
 import { FieldMap } from './fieldmap.js';
@@ -101,7 +102,7 @@ export class HUD {
       else if (pc.drg && a.alive && !a.busy) { const n = this.mateName(pc.drg); pr = [['E', `Arrastrar a ${n}`], ['H', 'Atenderlo']]; if (pc.car && pc.car.seat >= 0) pr.push(['Mayús+E', 'Subir']); if (d) pr.push(['F', d.open ? 'Cerrar' : 'Abrir']); }
       else if (pc.car && a.alive && !a.mount) { const R = pc.car, gs = R.v.def.seats.findIndex((q) => q.gun !== undefined); pr = [R.seat < 0 ? ['', 'Sin plazas libres por este lado'] : ['E', 'Subir: ' + R.v.def.seats[R.seat].name.toLowerCase()]]; if (R.seat >= 0 && gs >= 0 && R.seat !== gs && R.A.seats.includes(gs) && g.vehicles.empty(R.v, gs)) pr.push(['Mayús+E', R.v.def.body.ifv ? 'A la torre' : 'A la ametralladora']); if (R.A.door !== undefined) pr.push(['F', R.v.doors[R.A.door].open ? 'Cerrar puerta' : 'Abrir puerta']); }
       else if (a.mount) pr = [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['F', 'Dejar el arma']];
-      else if (pc.emp && a.alive) pr = [['F', 'Usar ' + (pc.emp.kind === 'dshk' ? 'DShK 12,7' : 'PKM en trípode')]];
+      else if (pc.emp && a.alive) pr = [['F', 'Usar ' + (EMPK[pc.emp.kind] || EMPK.pkm).n], ...(pc.emp.port && !a.carry ? [['mantén F', 'Recogerla']] : [])];
       if (!pr.length && a.alive && !a.mount && !a.veh) {
         // un compañero herido al lado tiene prioridad sobre registrar cuerpos
         const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null, sup = a.role === 'ammo' && !a.busy ? pc.supplyTarget() : null;
@@ -111,7 +112,7 @@ export class HUD {
       }
       if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [['H', 'Curarte'], ['Espacio', 'en el menú: tratar todo']];
       if (a.alive && !a.trans && !a.mount && !a.mort && g.vehicles.list.length) { const v = g.cargo.reach(a); if (v && (!a.veh || pr.length)) pr = [...pr, ['Tab', v.def.trunk.lid ? 'Maletero' : 'Carga']]; }
-      if (a.mort) pr = []; else if (a.act && a.act.type === 'mortar') pr = [['', a.carry ? 'Montando el mortero' : 'Recogiendo el mortero']]; else if (pc.tube && a.alive && !a.veh) pr = [['F', `Usar el mortero, ${pc.tube.left} granadas`], ['mantén F', 'Recogerlo']]; else if (a.carry && a.alive && !pr.length) pr = [['mantén F', 'Montar el mortero']];
+      if (a.mort) pr = []; else if (a.act && a.act.type === 'mortar') pr = [['', `${a.carry ? 'Montando' : 'Recogiendo'} ${a.act.trip ? 'la ' + EMPK[a.act.trip].s : 'el mortero'}`]]; else if (pc.tube && a.alive && !a.veh) pr = [['F', `Usar el mortero, ${pc.tube.left} granadas`], ['mantén F', 'Recogerlo']]; else if (a.carry && a.alive && !a.veh && !pr.length) pr = [['mantén F', `Montar ${a.carry.trip ? 'la ' + EMPK[a.carry.kind].s : 'el mortero'}`]];
       if (!pr.length && a.alive && pc.overHint) pr = pc.overHint > 0 ? (a.overT ? [] : [['mantén Espacio', 'Disparar por encima, a ciegas']]) : a.overT ? [['', 'Demasiado alto para pasar el arma por encima']] : [];
       if (pc.gHold) pr = [['suelta G', 'Lanzar'], ['clic izq.+der.', 'Cancelar']];
       { const near = g.explosives && g.explosives.list.find((o) => o.kind === 'frag' && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', '¡Granada cerca!']]; alert = true; } }

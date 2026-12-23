@@ -7,7 +7,7 @@ export const kf = (t, K) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; 
 const bump = (t, a, w) => { const u = (t - a) / w; return u < 0 || u > 1 ? 0 : Math.sin(u * Math.PI) * (1 - u); }; // golpe seco que se amortigua
 export const FAMILY = { m4: 'ar', m4gl: 'ar', mk14: 'ar', akm: 'ak', ak74: 'ak', rpk: 'ak', svd: 'ak', m249: 'belt', pkm: 'belt', m1014: 'shell', g19: 'pist', rpg: 'rpg' };
 // tapa: bisagra delante, largo y medio ancho · caja: dónde cuelga · palanca: dónde está y cuánto retrocede · rd: largo del cartucho y paso de la cinta
-export const BELT = { m249: { cov: [52, 23, 3.6], box: [31, 3.6, 13, 10], at: [37, 8], lever: [42, 4.6, 9], rd: [5.7, 1.15] }, pkm: { cov: [58, 28, 3.7], box: [31, 4.2, 14, 10], at: [38, 9], lever: [50, 4.8, 10], rd: [7.4, 1.4] }, pkm_t: { cov: [30, 26, 3.9], box: [2, 4.4, 16, 12], at: [10, 10], lever: [22, 5, 10], rd: [7.4, 1.4] }, m2: { cov: [22, 34, 5.4], box: [-10, 6.4, 26, 15], at: [3, 13], lever: [4, 7.4, 13], rd: [13.8, 2.4] }, dshk: { cov: [20, 32, 5.6], box: [-6, 5.8, 20, 13], at: [4, 12], lever: [-6, 7, 12], rd: [14.7, 2.6] } };
+export const BELT = { m249: { cov: [52, 23, 3.6], box: [31, 3.6, 13, 10], at: [37, 8], lever: [42, 4.6, 9], rd: [5.7, 1.15] }, pkm: { cov: [58, 28, 3.7], box: [31, 4.2, 14, 10], at: [38, 9], lever: [50, 4.8, 10], rd: [7.4, 1.4] }, pkm_t: { cov: [30, 26, 3.9], box: [2, 4.4, 16, 12], at: [10, 10], lever: [22, 5, 10], rd: [7.4, 1.4] }, m240: { cov: [30, 25, 3.8], box: [0, 4.2, 15, 12], at: [10, 10], lever: [16, 5, 10], rd: [7.1, 1.4] }, m2: { cov: [22, 34, 5.4], box: [-10, 6.4, 26, 15], at: [3, 13], lever: [4, 7.4, 13], rd: [13.8, 2.4] }, dshk: { cov: [20, 32, 5.6], box: [-6, 5.8, 20, 13], at: [4, 12], lever: [-6, 7, 12], rd: [14.7, 2.6] } };
 // tira de cartuchos que va de y0 (en la caja) a y1 (en el arma) por x: cada cartucho, paralelo al cañón y con la bala hacia la boca, uno al
 // lado del otro. len: largo del cartucho, p: paso
 export function drawBelt(g, x, y0, y1, len, p, k = 1) {
@@ -65,5 +65,5 @@ export class BeltParts {
 }
 // manos sobre un arma montada, en el mundo. Empiezan y acaban en las empuñaduras
 export function mountedHands(M, x, y, a) { const o = reloadPose2(beltId(M), C01(M.gun.reload)), c = Math.cos(a) / 100, s = Math.sin(a) / 100, W = (p) => [x + p[0] * c - p[1] * s, y + p[0] * s + p[1] * c]; return [W(o.r), W(o.l)]; }
-export const beltId = (M) => (M.kind === 'dshk' ? 'dshk' : (M.kind === 'm2' || /m2/.test(M.w.id)) ? 'm2' : 'pkm_t');
+export const beltId = (M) => (M.kind === 'dshk' ? 'dshk' : M.kind === 'm2' || M.w.id === 'm2' ? 'm2' : M.kind === 'm240' ? 'm240' : 'pkm_t');
 export function reloadPose2(id, t, G = { sup: [-34, -10], grip: [-34, 10] }) { const o = { l: G.sup, r: G.grip, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0 }; belt(o, t, BELT[id], G.sup, G.grip, [-46, -20]); return o; }

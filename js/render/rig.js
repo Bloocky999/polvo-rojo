@@ -139,7 +139,9 @@ function drawTorso(g, k, gunId) {
   if (k.pack && !k.medpack && !k.ammopack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-24, -14, 16, 28, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-23, -12.5, 13, 25, 4).endFill(); g.lineStyle(1.3, shade(k.pack, 0.6)).moveTo(-20, -11).lineTo(-20, 11).moveTo(-14, -11).lineTo(-14, 11).lineStyle(0); }
   if (k.tubesN ?? k.tubes) { // tubos AT4 cruzados sobre la mochila, tantos como le queden
     const N = Math.min(3, k.tubesN ?? k.tubes); for (let i = 0; i < N; i++) { const X = -13 - i * 6.4, y = 34 - i * 2; g.beginFill(0x3b4129).drawRoundedRect(X - 3.6, -y, 7.2, y * 2, 1.4).endFill(); g.beginFill(0x666e4a).drawRect(X - 1.8, -y + 1, 2.1, y * 2 - 2).endFill(); g.beginFill(0x191a17).drawRoundedRect(X - 4.4, -y - 1, 8.8, 6, 1.4).endFill(); g.beginFill(0x191a17).drawRoundedRect(X - 4.4, y - 5, 8.8, 6, 1.4).endFill(); g.beginFill([0xd9a93a, 0xc4502e, 0x6fa3c8][i]).drawRect(X - 3.6, -y + 13, 7.2, 3).endFill(); } }
-  if (k.mort) { // mortero a cuestas: tubo cruzado, placa y bípode plegado
+  if (k.mort === 'm2t' || k.mort === 'm240') { // ametralladora cruzada a la espalda, con el trípode plegado debajo
+    const b = k.mort === 'm2t', L = b ? 74 : 56, w = b ? 9.5 : 7, Y = (y) => -L * 0.5 + y; g.lineStyle({ width: w * 0.7, color: 0x24251e, cap: 'round' }).moveTo(-33, Y(6)).lineTo(-29, Y(L * 0.86)).lineStyle({ width: w * 0.55, color: 0x44463a, cap: 'round' }).moveTo(-36, Y(10)).lineTo(-26, Y(L * 0.8)).lineStyle(0); g.beginFill(0x1c1d1e).drawRoundedRect(-27, Y(L * 0.42), w + 2, L * 0.62, 2).endFill().beginFill(0x373a3c).drawRect(-25.5, Y(L * 0.46), 2, L * 0.5).endFill().beginFill(0x131415).drawRect(-27 + w * 0.32, Y(-L * 0.12), w * 0.5, L * 0.56).endFill().beginFill(0x0a0a0a).drawRect(-27 + w * 0.2, Y(-L * 0.18), w * 0.75, 7).endFill(); }
+  else if (k.mort) { // mortero a cuestas: tubo cruzado, placa y bípode plegado
     g.beginFill(0x2b2e28).drawRoundedRect(-33, -17, 12, 34, 4).endFill().beginFill(0x474b40).drawRoundedRect(-31.6, -15, 8, 30, 3).endFill(); g.lineStyle({ width: 9, color: 0x1c1e1b, cap: 'round' }).moveTo(-24, -44).lineTo(-15, 40).lineStyle({ width: 6.6, color: 0x4b5044, cap: 'round' }).moveTo(-24, -44).lineTo(-15, 40).lineStyle({ width: 1.4, color: 0x80867a, cap: 'round', alpha: 0.7 }).moveTo(-25.4, -42).lineTo(-16.6, 38).lineStyle(0); g.beginFill(0x0c0d0c).drawCircle(-24.2, -46, 3.2).endFill(); g.lineStyle(2.4, 0x2a2c28).moveTo(-30, -28).lineTo(-22, 26).lineStyle(0); }
   g.beginFill(shade(k.uni, 0.78)).drawEllipse(0, 0, 14.5, 24).endFill(); g.beginFill(k.uni).drawEllipse(0.5, 0, 13, 22.5).endFill();
   if (k.chestRig) {
@@ -196,7 +198,7 @@ export class Rig {
   // tubos AT4 que lleva a la espalda ahora mismo
   tubes(n) { if ((this.k.tubesN ?? this.k.tubes ?? 0) === n) return; this.k.tubesN = n; drawTorso(this.torso, this.k, this.gunId); }
   // mortero a la espalda
-  load(v) { if (!!this.k.mort === v) return; this.k.mort = v; drawTorso(this.torso, this.k, this.gunId); }
+  load(v) { if ((this.k.mort || 0) === v) return; this.k.mort = v; drawTorso(this.torso, this.k, this.gunId); }
   constructor(kit, gunId) {
     this.lowT = 0; this.emberT = 0;
     this.k = kit; this.gunId = gunId;

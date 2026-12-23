@@ -4,17 +4,23 @@
 import { clamp, angDiff } from '../core/util.js';
 import { makeGun, coolGun } from './weapons.js';
 
+// w: arma · n, s: nombre con y sin trípode · z: altura del cañón · len: hasta la boca · seatD: a cuánto se pone el tirador · hb, hs: empuñaduras
+// (detrás y separación) · low: se tira agachado · go: sonido al cogerla · port: se puede recoger y llevar
+export const EMPK = {
+  pkm: { w: 'pkm_t', n: 'PKM en trípode', s: 'PKM', z: 0.82, len: 0.95, seatD: 0.66, hb: 0.34, hs: 0.07, low: 1, go: 'rl_pkm_go' },
+  dshk: { w: 'dshk', n: 'DShK 12,7', s: 'DShK', z: 1.05, len: 1.25, seatD: 0.62, hb: 0.32, hs: 0.1, go: 'rl_dshk_go' },
+  m2t: { w: 'm2', n: 'M2 en trípode', s: 'M2', z: 0.95, len: 1.25, seatD: 0.64, hb: 0.33, hs: 0.09, low: 1, go: 'rl_m2_go', port: 1 },
+  m240: { w: 'm240_t', n: 'M240B en trípode', s: 'M240B', z: 0.8, len: 0.98, seatD: 0.66, hb: 0.33, hs: 0.07, low: 1, go: 'rl_m249_go', port: 1 },
+};
 export class Emplacement {
   // o: { x, y, dir, arc: [desde, hasta] relativos a dir (rad), kind: 'pkm' | 'dshk', id }
   constructor(game, o) {
     this.g = game; this.id = o.id; this.kind = o.kind; this.x = o.x; this.y = o.y; this.dir = o.dir;
     this.arc = o.arc || [-1.0, 1.0]; this.aim = o.dir; this.user = null;
-    this.gun = makeGun(o.kind === 'dshk' ? 'dshk' : 'pkm_t'); this.w = this.gun.w;
-    this.z = o.kind === 'dshk' ? 1.05 : 0.82; this.len = o.kind === 'dshk' ? 1.25 : 0.95;
-    this.seatD = o.kind === 'dshk' ? 0.62 : 0.66;
+    const K = (this.K = EMPK[o.kind] || EMPK.pkm); this.gun = makeGun(K.w); this.w = this.gun.w; this.z = K.z; this.len = K.len; this.seatD = K.seatD; this.port = K.port || 0;
     this.recoil = 0; if (o.z) { this.z = o.z; this.up = 1; } // sobre un parapeto: se maneja de pie
   }
-  get low() { return this.kind !== 'dshk' && !this.up; } // el tirador va agachado
+  get low() { return !!this.K.low && !this.up; } // el tirador va agachado
   get seat() { return [this.x - Math.cos(this.aim) * this.seatD, this.y - Math.sin(this.aim) * this.seatD]; }
   get seatRest() { return [this.x - Math.cos(this.dir) * this.seatD, this.y - Math.sin(this.dir) * this.seatD]; }
   // límites del sector, en absoluto
@@ -24,7 +30,7 @@ export class Emplacement {
   mount(actor) {
     if (!this.free() || actor.mount) return false;
     this.user = actor; actor.mount = this; actor.vx = actor.vy = 0; actor.sprint = false; actor.crouch = this.low;
-    this.g.audio?.foley(this.kind === 'dshk' ? 'rl_dshk_go' : 'rl_pkm_go', this.x, this.y, 0.9);
+    this.g.audio?.foley(this.K.go, this.x, this.y, 0.9);
     return true;
   }
   dismount() { const a = this.user; if (!a) return; a.mount = null; this.user = null; }
@@ -44,6 +50,6 @@ export class Emplacement {
     if (top(d) > 0.3) { L = d; while (L > 0.8 && top(L) > 0.3) L -= 0.12; } let need = slope; for (let r = 0.8; r < L; r += 0.12) { const h = top(r); if (h <= 0.3) continue; if (h > this.z - 0.06) break; need = Math.max(need, (h + 0.12 - this.z) / r); } return need;
   }
   // empuñaduras en el mundo (para las manos del tirador)
-  hands() { const a = this.aim, c = Math.cos(a), s = Math.sin(a), back = this.kind === 'dshk' ? 0.32 : 0.34, sp = this.kind === 'dshk' ? 0.1 : 0.07;
+  hands() { const a = this.aim, c = Math.cos(a), s = Math.sin(a), back = this.K.hb, sp = this.K.hs;
     return [[this.x - c * back - s * sp, this.y - s * back + c * sp], [this.x - c * back + s * sp, this.y - s * back - c * sp]]; }
 }

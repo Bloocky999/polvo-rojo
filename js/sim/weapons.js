@@ -20,6 +20,7 @@ export const WEAPONS = {
   at4: { name: 'AT4', cal: '84 mm', rpm: 30, modes: ['SEMI'], mag: 1, mags: 1, v0: 285, E0: 0, k: 0, dmg: 0, hip: 0.03, ads: 0.0042, kick: 0.06, bloom: 0, tac: 3.6, empty: 3.6, loud: 220, sup: false, steel: false, adsT: 0.5, move: 0.8, launcher: 1, rocket: 1, draw: 'at4' },
   // armas montadas en emplazamiento (trípode): sin balanceo del tirador, retroceso absorbido por el montaje
   pkm_t: { name: 'PKM · trípode', cal: '7.62×54R', rpm: 680, modes: ['AUTO'], mag: 200, mags: 3, v0: 825, E0: 3500, k: 0.0010, dmg: 58, hip: 0.0075, ads: 0.0045, kick: 0.006, bloom: 0.0018, tac: 7.5, empty: 8.0, loud: 230, sup: true, steel: true, adsT: 0.3, move: 0, tracer: 4, snd: 'pkm', mounted: 1, traverse: 2.6 },
+  m240_t: { name: 'M240B', cal: '7,62×51 mm', rpm: 650, modes: ['AUTO'], mag: 200, mags: 5, v0: 850, E0: 3350, k: 0.0010, dmg: 57, hip: 0.0065, ads: 0.0036, kick: 0.005, bloom: 0.0016, tac: 7.0, empty: 7.6, loud: 230, sup: true, steel: false, adsT: 0.3, move: 0, tracer: 4, snd: 'pkm', mounted: 1, traverse: 2.6 },
   dshk: { name: 'DShKM 12,7', cal: '12.7×108 mm', rpm: 580, modes: ['AUTO'], mag: 50, mags: 4, v0: 850, E0: 18000, k: 0.0006, dmg: 160, hip: 0.0085, ads: 0.005, kick: 0.012, bloom: 0.0026, tac: 9.0, empty: 9.5, loud: 270, sup: true, steel: true, adsT: 0.35, move: 0, tracer: 3, snd: 'dshk', mounted: 1, traverse: 1.5 },
   // torre del BMP-1: cañón de ánima lisa y baja presión 2A28 «Grom» (carga automática, unos 8 disparos por minuto) y, a su derecha, la PKT coaxial
   grom: { name: '2A28 Grom', cal: '73 mm', rpm: 60, modes: ['SEMI'], mag: 1, mags: 1, v0: 400, E0: 0, k: 0, dmg: 0, hip: 0.0055, ads: 0.0022, kick: 0.05, bloom: 0, tac: 7.5, empty: 7.5, loud: 300, sup: true, steel: true, adsT: 0.35, move: 0, launcher: 1, rocket: 1, auto: 1, snd: 'dshk', mounted: 1, traverse: 0.35 },
@@ -28,10 +29,10 @@ export const WEAPONS = {
 };
 // calor por disparo (fracción del límite del cañón): con fuego continuo un fusil se satura hacia los 130-160
 // disparos, una ametralladora de cinta hacia los 250-350; el ánima se enfría más deprisa cuanto más caliente está
-const HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, at4: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, dshk: 1 / 220, grom: 0, pkt: 1 / 420, m2: 1 / 240 };
+const HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, at4: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, m240_t: 1 / 340, dshk: 1 / 220, grom: 0, pkt: 1 / 420, m2: 1 / 240 };
 export function coolGun(gun, dt) { if (gun.heat > 0) gun.heat = Math.max(0, gun.heat - dt * (0.006 + 0.03 * gun.heat)); if (gun.hot && gun.heat < 0.8) gun.hot = false; }
 const MT = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' };
-for (const k in WEAPONS) { WEAPONS[k].id = k; WEAPONS[k].magType = MT[k] || null; WEAPONS[k].heat = HEAT[k] ?? 1 / 150; WEAPONS[k].barrel = k === 'm249' || k === 'pkm' || k === 'pkm_t'; } export const HEAVY73 = { pg15v: { name: 'PG-15V', full: 'PG-15V de carga hueca', short: 'HEAT' }, og15v: { name: 'OG-15V', full: 'OG-15V de fragmentación', short: 'HE' } };
+for (const k in WEAPONS) { WEAPONS[k].id = k; WEAPONS[k].magType = MT[k] || null; WEAPONS[k].heat = HEAT[k] ?? 1 / 150; WEAPONS[k].barrel = k === 'm249' || k === 'pkm' || k === 'pkm_t' || k === 'm240_t'; } export const HEAVY73 = { pg15v: { name: 'PG-15V', full: 'PG-15V de carga hueca', short: 'HEAT' }, og15v: { name: 'OG-15V', full: 'OG-15V de fragmentación', short: 'HE' } };
 
 // Estado de un arma concreta: cargadores con su número real de balas y bala en recámara
 export function makeGun(id, magsOverride) {

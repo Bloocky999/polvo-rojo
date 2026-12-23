@@ -17,7 +17,7 @@ const technical = {
   id: 'technical', name: 'Technical', L: 5.0, W: 1.8, H: 1.75, mass: 2150, cg: [0.1, 0, 0.72], wb: 3.0, track: 1.5, clear: 0.24,
   drive: { kind: 'wheels', driven: 0.52, power: 78000, force: 8800, gears: [5.2, 10.5, 17, 24.5, 38], vmax: 36, vrev: 7, idle: 850, red: 5200, cyl: 4, diesel: 1, brake: 1, cda: 0.95, steer: 0.6, steerRate: 1.7, flat: 0.5 },
   body: { col: '#b8b2a2', hood: [0.98, 2.42], cab: [-0.55, 0.95], bed: [-2.42, -0.62], z: 1.05, roof: 1.75 },
-  opq: [[0.98, 2.45, -0.88, 0.88, 1.05], [-0.6, 0.98, -0.88, 0.88, 1.02], [-2.45, -0.6, -0.88, 0.88, 1.02]],
+  opq: [[0.98, 2.45, -0.88, 0.88, 1.1], [-0.6, 0.98, -0.88, 0.88, 1.1], [-2.45, -0.6, -0.88, 0.88, 1.1]],
   doors: [{ name: 'puerta izquierda', hinge: [0.9, -0.9], len: 1.05, dir: Math.PI, swing: 1, max: 1.15, z: 1.65 }, { name: 'puerta derecha', hinge: [0.9, 0.9], len: 1.05, dir: Math.PI, swing: -1, max: 1.15, z: 1.65 }, { name: 'portón trasero', drop: 1, hinge: [-2.48, -0.75], len: 1.5, dir: Math.PI / 2, swing: 1, max: 1, z: 1.0 }],
   seats: [
     { role: 'driver', name: 'Conductor', x: 0.12, y: -0.4, z: 0.45, top: 1.45, dir: 0, zone: 'cab', to: [1] },
@@ -68,7 +68,7 @@ const humBase = { lights: [[2.28, -0.75], [2.28, 0.75]], sound: { size: 1.15, ex
 const humvee_cargo = Object.assign({}, HUM, humBase, {
   trunk: { w: 10, h: 14, name: 'Caja del M998', at: [-2.32, 0], door: 2, see: [-2.12, -0.55, -0.26, 0.26] },
   id: 'humvee_cargo', name: 'Humvee M998 · transporte', mass: 2550, cg: [0.05, 0, 0.78], drive: humDrive({}),
-  body: { col: '#a08d68', cargo: 1, z: 1.18, roof: 1.83 }, opq: [[0.85, 2.28, -1.05, 1.05, 1.18], [-2.28, 0.85, -1.05, 1.05, 1.0]],
+  body: { col: '#a08d68', cargo: 1, z: 1.18, roof: 1.83 }, opq: [[0.85, 2.28, -1.05, 1.05, 1.18], [-2.28, 0.85, -1.05, 1.05, 1.1]],
   doors: [Object.assign({}, humDoors[0], { soft: 1, z: 1.25 }), Object.assign({}, humDoors[1], { soft: 1, z: 1.25 }), { name: 'portón trasero', drop: 1, hinge: [-2.28, -0.95], len: 1.9, dir: Math.PI / 2, swing: 1, max: 1, z: 1.1 }],
   seats: [{ role: 'driver', name: 'Conductor', x: 0.2, y: -0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [1] }, { role: 'commander', name: 'Jefe de vehículo', x: 0.2, y: 0.62, z: 0.6, top: 1.55, dir: 0, zone: 'cab', to: [0] },
     ...[[-0.75, -1], [-1.6, -1], [-0.75, 1], [-1.6, 1]].map(([x, s], k) => ({ role: 'passenger', name: `Banco ${s < 0 ? 'izquierdo' : 'derecho'}, ${k % 2 ? 'atrás' : 'delante'}`, x, y: s * 0.62, z: 0.85, top: 1.95, dir: s * Math.PI / 2, zone: 'bed', to: [2, 3, 4, 5].filter((q) => q !== k + 2), fire: [-1.45, 1.45], open: 1 }))],

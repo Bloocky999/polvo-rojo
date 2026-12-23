@@ -124,11 +124,13 @@ La guerra (`js/war`) solo existe en el anfitrión. Los invitados reciben lo que 
 | `opact` | inv → anf | acción con las manos terminada (carga, documentos, rehén, detener, salir, hablar con un civil o vendarlo). El anfitrión comprueba que está al lado y vivo |
 | `hueco` | anf → inv | carga antiestructura: hueco en un muro, `b` = [x, y, radio]. Va también en `state` (`huecos`) y cuenta en el resumen |
 | `mort` | anf → inv | morteros (sitio, orientación del tubo y de la placa, granadas, quién los sirve), quién lleva uno a cuestas y lo que le queda al de la base |
+| `trip` | anf → inv | ametralladoras en trípode portátiles: sitio, altura, orientación, cintas y calor de cada una, y quién lleva una a cuestas. Se manda al recogerla, montarla y dejarla |
 | `z` | anf → inv | lo que hace Zeus; `k`: `prop`/`pdel` y `emp`/`edel` (objetos y armas fijas), `vdel`/`vfix`/`vnew` (vehículo quitado, movido, reparado), `env`/`dust`/`wind`, `tasks` (objetivos y marcas), `say`, `bolt`, `rev` (un jugador vuelve); solo al interesado: `tp`, `heal`, `kill`, `sup`, `god` |
 | `zping` | inv → anf | avisar a quien dirige (`by`, `x`, `y`); como mucho uno por segundo |
 | `dreq` | inv → anf | agarrar para arrastrar a un aliado caído (`o`: su id) o soltarlo (`o`: 0) |
 | `drag` | anf → todos | quién arrastra a quién (`L`: pares [quien tira, caído]); al cambiar y cada 2 s mientras haya alguien |
 | `mreq` | inv → anf | servir (`in`), dejar (`out`), disparar (`fire`), recoger (`pack`) o montar (`set`) un mortero |
+| `treq` | inv → anf | recoger (`pack`) o montar (`set`) una ametralladora en trípode |
 | `aliado` | inv → anf | reclutar (`rec`), devolver a un reclutado (`fuera`) o mandar a una unidad (`u`, con `o`: seguir, ir, asaltar, libre) |
 | `join` / `licen` | anf → inv | un hombre entra en el equipo o vuelve a su unidad. Quien se une tarde los recibe en `rec` con el estado completo |
 | `shell` | anf → inv | granada de mortero en vuelo: salida, caída, tipo y tiempo. La explosión llega aparte, en `boom` |

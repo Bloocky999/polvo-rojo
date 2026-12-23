@@ -106,7 +106,7 @@ export class PlayerCtl {
     // apoyo: quieto (o casi) con algo a la altura justa bajo la boca del arma (alféizar, sacos, muro bajo, capó…)
     this.restT -= dt; if (this.restT <= 0) { this.restT = 0.1; const r = inp.locked || bandaging || a.overT ? null : this.findRest(); this.overHint = this.overAbove(inp); if (r && !this.rest) g.audio?.foley('gear', a.x, a.y, 0.3); this.rest = r; }
     const bip = !!(w.barrel || gun.id === 'rpk'), restK = this.rest ? (bip ? 0.18 : 0.3) : 1;
-    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (a.carry) sp *= 0.72; else if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (a.overT) sp *= 0.5; if (bandaging) sp *= 0.45;
+    let sp = a.sprint ? 5.1 : a.crouch ? 1.35 : 2.55; if (a.carry) sp *= a.carry.slow || 0.72; else if (walk && !a.sprint) sp *= a.crouch ? 0.65 : 0.45; if (Math.abs(a.lean || 0) > 0.2) sp *= 0.55; if (a.ads) sp *= 0.58; if (a.overT) sp *= 0.5; if (bandaging) sp *= 0.45;
     sp *= a.health.legFactor() * (w.move || 1) * this.weightFactor() * (0.75 + 0.25 * Math.min(1, this.stamina * 2));
     a.move(dt, mx * sp * mag, my * sp * mag, a.sprint ? 11 : 15, 19);
     // parado un buen rato sin que pase nada: se estira, comprueba el arma, bebe
@@ -184,7 +184,7 @@ export class PlayerCtl {
     if (car && inp.pressed(VKEYS.puerta) && car.A.door !== undefined && !door) { g.vehicles.askDoor(a, car.v, car.A.door); a.updateGun(dt); return; }
     // arma fija cercana libre: E para montarla (tiene prioridad sobre puertas más lejanas)
     let emp = null; for (const M of g.emplacements || []) { if (M.off || !M.free()) continue; const [sx, sy] = M.seatRest; const d = Math.min(Math.hypot(a.x - sx, a.y - sy), Math.hypot(a.x - M.x, a.y - M.y) - 0.3); if (d < 1.1 && (!emp || d < emp.d)) emp = { M, d }; }
-    this.emp = emp ? emp.M : null; if (g.fires.handle(this, dt, inp)) { a.updateGun(dt); return; }
+    this.emp = emp ? emp.M : null; if (g.trips.handle(this, dt, inp)) { a.updateGun(dt); return; } if (g.fires.handle(this, dt, inp)) { a.updateGun(dt); return; }
     if (emp && inp.pressed('KeyF') && g.time - (this.dismountT ?? -9) > 0.4 && (!door || Math.hypot(door.cx - a.x, door.cy - a.y) > emp.d + 0.2) && gun.reload < 0 && !bandaging) { emp.M.mount(a); this.door = null; a.updateGun(dt); return; }
     if (inp.pressed('KeyF')) this.eHold = 0;
     if (this.eHold >= 0) {

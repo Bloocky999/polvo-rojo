@@ -59,7 +59,7 @@ export class Fires {
     if (!a.carry || a.busy || a.veh) return 'No se puede montar aquí'; const x = a.x + Math.cos(a.aim) * 0.8, y = a.y + Math.sin(a.aim) * 0.8; if (!this.open(x, y)) return 'El mortero necesita cielo abierto'; if (!this.clear(x, y)) return 'No hay sitio para la placa';
     a.startAct('mortar', 2.6, { pack: 1, x, y, done: () => { if (!this.auth) this.g.net.toHost({ t: 'mreq', a: 'set', x, y, aim: a.aim, by: a.id }); else this.placed(a, x, y, a.aim); } }); return '';
   }
-  placed(a, x, y, aim) { const M = a.carry; if (!M) return false; if (!this.clear(x, y)) { const p = this.spot(a.x, a.y, 0.8, 5); if (!p) return false; [x, y] = p; } M.x = x; M.y = y; M.aim = M.face = aim; M.reg = null; a.carry = null; this.tubes.push(M); this.g.audio?.foley('weapondrop', x, y, 1); this.g.noise(x, y, 14, 'impact', a); this.sync(); return true; }
+  placed(a, x, y, aim) { const M = a.carry; if (!M || M.trip) return false; if (!this.clear(x, y)) { const p = this.spot(a.x, a.y, 0.8, 5); if (!p) return false; [x, y] = p; } M.x = x; M.y = y; M.aim = M.face = aim; M.reg = null; a.carry = null; this.tubes.push(M); this.g.audio?.foley('weapondrop', x, y, 1); this.g.noise(x, y, 14, 'impact', a); this.sync(); return true; }
   // ---------------------------------------------------------------- apuntar y disparar
   // la granada sale del que está sirviendo el tubo: primero se apunta (más cuanto más cambie) y luego se mete por la boca
   order(M, x, y, sh) { if (!M || !M.user || M.tg || (M.user.act && M.user.act.type === 'mortar')) return 'Todavía no está listo'; const d = dist(M.x, M.y, x, y), S = solve(d, sh); if (!S) return d < RMIN ? `Demasiado cerca: hacen falta ${RMIN} m` : 'Fuera de alcance'; if (!(M.stock[sh] > 0)) return `No quedan granadas ${SHELL[sh].v}`; M.tg = { x, y, sh, S }; const same = M.reg && dist(M.reg.x, M.reg.y, x, y) < 25; M.lay = same ? 0.25 : 1.1; return ''; }
@@ -134,7 +134,7 @@ export class Fires {
   // ---------------------------------------------------------------- paso
   update(dt) {
     const g = this.g, W = g.world, w = g.wind || [0.5, 0.2]; for (const M of this.tubes) { M.kick = Math.max(0, M.kick - dt * 5); if (M.user && !M.user.remote) this.serve(M, dt); else if (M.user && this.auth && (!M.user.alive || M.user.gone)) { M.user.mort = null; M.user = null; this.sync(); } if (this.auth && M.side && !M.dead) this.hostile(M, dt); if (this.auth && M.user && !M.user.human && M.q.length && !M.tg && !(M.user.act && M.user.act.type === 'mortar')) { const s = M.q.shift(); if (this.order(M, s.x, s.y, s.sh)) M.q = []; } }
-    if (this.auth) { this.mission(dt); for (const a of g.humans) if (a.carry && !a.alive) { const p = this.spot(a.x, a.y, 0.6, 6) || [a.x, a.y], M = a.carry; a.carry = null; M.x = p[0]; M.y = p[1]; this.tubes.push(M); this.sync(); } }
+    if (this.auth) { this.mission(dt); for (const a of g.humans) if (a.carry && !a.carry.trip && !a.alive) { const p = this.spot(a.x, a.y, 0.6, 6) || [a.x, a.y], M = a.carry; a.carry = null; M.x = p[0]; M.y = p[1]; this.tubes.push(M); this.sync(); } }
     for (const o of this.shells.slice()) {
       const z0 = o.z; o.t += dt; const [x, y, z] = this.pos(o); o.px = x; o.py = y; o.z = z; const down = z < z0, left = o.T - o.t;
       if (o.sh === 'ill' && down && z < FLARE.z) { this.flare(o.x, o.y); this.land(o, x, y, z); continue; }
@@ -147,7 +147,7 @@ export class Fires {
   // ---------------------------------------------------------------- mandos del jugador
   // de pie junto a uno: F lo usa, mantenida lo recoge. Con él a cuestas, mantener F lo monta. Devuelve true si se ocupa de la tecla
   handle(pc, dt, inp) {
-    const a = pc.a, g = this.g; pc.tube = a.carry ? null : this.nearest(a); if (a.act && a.act.type === 'mortar') { a.move(dt, 0, 0); return true; } const near = pc.tube && (!pc.door || dist(pc.door.cx, pc.door.cy, a.x, a.y) > dist(pc.tube.x, pc.tube.y, a.x, a.y)), can = near || (a.carry && !pc.door && !pc.emp); if (!can || inp.locked) { pc.tH = -1; return false; }
+    const a = pc.a, g = this.g; pc.tube = a.carry ? null : this.nearest(a); if (a.act && a.act.type === 'mortar') { a.move(dt, 0, 0); return true; } const near = pc.tube && (!pc.door || dist(pc.door.cx, pc.door.cy, a.x, a.y) > dist(pc.tube.x, pc.tube.y, a.x, a.y)), can = near || (a.carry && !a.carry.trip && !pc.door && !pc.emp); if (!can || inp.locked) { pc.tH = -1; return false; }
     if (inp.pressed('KeyF')) pc.tH = 0; if (!(pc.tH >= 0)) return false; pc.tH += dt; if (inp.held('KeyF')) { if (pc.tH > 0.55) { pc.tH = -1; if (a.carry) { const e = this.unpack(a); if (e) g.hud?.toast(e); } else this.pack(a, pc.tube); } } else { pc.tH = -1; if (!a.carry) this.take(a, pc.tube); else g.hud?.toast('Mantén F para montar el mortero'); } return true;
   }
   control(pc, dt, inp) {
@@ -155,11 +155,11 @@ export class Fires {
   }
   shot(a, x, y) { const M = a.mort; if (!M) return false; const e = this.order(M, x, y, M.shell); if (e) this.g.hud?.toast(e); return !e; }
   // ---------------------------------------------------------------- red
-  state() { return { t: 'mort', L: this.tubes.map((M) => [M.id, +M.x.toFixed(2), +M.y.toFixed(2), +M.aim.toFixed(3), M.side, M.stock.he, M.stock.smk, M.stock.ill, M.user ? M.user.id : 0, M.dead ? 1 : 0, +M.face.toFixed(3)]), c: this.g.humans.filter((a) => a.carry).map((a) => [a.id, a.carry.id, a.carry.stock.he, a.carry.stock.smk, a.carry.stock.ill]), b: this.base ? [Math.round(this.base.x), Math.round(this.base.y), this.base.stock] : null }; }
+  state() { return { t: 'mort', L: this.tubes.map((M) => [M.id, +M.x.toFixed(2), +M.y.toFixed(2), +M.aim.toFixed(3), M.side, M.stock.he, M.stock.smk, M.stock.ill, M.user ? M.user.id : 0, M.dead ? 1 : 0, +M.face.toFixed(3)]), c: this.g.humans.filter((a) => a.carry && !a.carry.trip).map((a) => [a.id, a.carry.id, a.carry.stock.he, a.carry.stock.smk, a.carry.stock.ill]), b: this.base ? [Math.round(this.base.x), Math.round(this.base.y), this.base.stock] : null }; }
   sync() { const N = this.g.net; if (N && N.isHost) N.toReady(this.state()); }
   apply(m) {
     const g = this.g, id = (k) => g.net.byId.get(k) || null, me = g.player.a; const old = this.tubes; this.tubes = m.L.map((q) => { const M = old.find((o) => o.id === q[0]) || (me.carry && me.carry.id === q[0] ? me.carry : new Tube({ id: q[0] })), u = id(q[8]); if (!(M.user === me && u === me)) M.aim = q[3]; M.x = q[1]; M.y = q[2]; M.face = q[10] ?? q[3]; M.side = q[4]; M.stock = { he: q[5], smk: q[6], ill: q[7] }; M.dead = !!q[9]; if (M.user !== u) { if (M.user && M.user.mort === M) M.user.mort = null; M.user = u; if (u) { if (u === me) this.sit(u, M); else u.mort = M; } } return M; });
-    for (const o of old) if (!this.tubes.includes(o) && o.user) { o.user.mort = null; o.user = null; } for (const a of g.humans) { const q = m.c.find((k) => k[0] === a.id); a.carry = q ? new Tube({ id: q[1], stock: { he: q[2], smk: q[3], ill: q[4] } }) : null; } this.base = m.b ? { x: m.b[0], y: m.b[1], stock: m.b[2], side: 0 } : null;
+    for (const o of old) if (!this.tubes.includes(o) && o.user) { o.user.mort = null; o.user = null; } for (const a of g.humans) { const q = m.c.find((k) => k[0] === a.id); a.carry = q ? new Tube({ id: q[1], stock: { he: q[2], smk: q[3], ill: q[4] } }) : a.carry && a.carry.trip ? a.carry : null; } this.base = m.b ? { x: m.b[0], y: m.b[1], stock: m.b[2], side: 0 } : null;
   }
   onReq(m, a) { const M = this.get(m.id); if (m.a === 'in') { if (!this.take(a, M)) this.sync(); } else if (m.a === 'out') { if (a.mort) this.leave(a); else this.sync(); } else if (m.a === 'fire') { if (M && M.user === a && this.g.time - (M.lastF ?? -9) > 1.2) { M.lastF = this.g.time; M.aim = Math.atan2(m.y - M.y, m.x - M.x); this.launch(M, a, m.x, m.y, KINDS.includes(m.sh) ? m.sh : 'he'); } } else if (m.a === 'pack') { if (!this.packed(a, M)) this.sync(); } else if (m.a === 'set') { if (a.carry && dist(a.x, a.y, m.x, m.y) < 3) this.placed(a, m.x, m.y, m.aim); else this.sync(); } }
 }

@@ -239,6 +239,8 @@ export class NetGame {
       case 'opact': { const by = H && actor(m.by); if (!by || by.owner !== from) return; if (String(m.id).startsWith('mina')) g.mines.disarm(m.id, by); else if (String(m.id).startsWith('civ')) { const t = g.civil.act(+String(m.id).slice(3), by); if (t) L.send({ t: 'optoast', x: t }); } else if (g.front && g.front.ops) g.front.ops.act(m.id, by); return; }
       // morteros, granadas en vuelo, minas y peticiones de fuego
       case 'mort': if (!H) g.fires.apply(m); return;
+      case 'trip': if (!H) g.trips.apply(m); return;
+      case 'treq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive && [m.x, m.y].every((v) => v === undefined || Number.isFinite(v))) g.trips.onReq(m, by); return; }
       case 'shell': if (!H) g.fires.fly(Object.assign({}, m.o)); return;
       case 'mine': if (!H) g.mines.apply(m.m); return;
       case 'rad': if (!H) { g.audio?.radio(g.player.a.x, g.player.a.y); g.hud?.squadMsg(m.n || 'Mando', m.x); } return;
@@ -306,7 +308,7 @@ export class NetGame {
     const g = this.g, base = m.w === 'frag' ? FRAG_W : WEAPONS[m.w]; if (!base) return; const wb = ammoW(base, m.am);
     for (const p of m.p) g.ballistics.fire(a, wb, m.ox, m.oy, m.z, p[0], p[1], p[2]);
     g.fx.muzzle(m.mx, m.my, m.a, m.mf); if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2);
-    { const M = m.mt >= 0 && g.emp(m.mt); if (M) { M.recoil = 1; if (M.v && this.isHost) { const q = M.list ? (m.w === 'pkt' ? M.coax : M.main) : M.gun; if (q.mag > 0) q.mag--; else if (q.mags.length) { q.mag = q.mags.pop() - 1; } M.v.gunT = (M.v.gunT || 0) + 1; if (M.v.gunT % 25 === 0) M.v.dirty = true; } } }
+    { const M = m.mt >= 0 && g.emp(m.mt); if (M) { M.recoil = 1; if ((M.v || M.port) && this.isHost) { const q = M.list ? (m.w === 'pkt' ? M.coax : M.main) : M.gun; if (q.mag > 0) q.mag--; else if (q.mags.length) { q.mag = q.mags.pop() - 1; } if (M.v) M.v.gunT = (M.v.gunT || 0) + 1; if (M.v && M.v.gunT % 25 === 0) M.v.dirty = true; } } }
     if (!base.launcher && !base.rocket) g.fx.casing(m.ox, m.oy, m.a, m.w, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(m.snd, m.mx, m.my, m.z, false);
     if (this.isHost) g.noise(m.mx, m.my, base.loud, 'shot', a);

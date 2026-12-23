@@ -1,6 +1,7 @@
 // Vistas: el dibujo de lo que la simulación solo guarda como datos. Cada personaje, puerta, arma fija y proyectil existe
 // sin nada de esto; aquí se crea su muñeco o su sprite cuando aparece y se coloca en cada fotograma mirando su estado.
 // La dependencia va en un solo sentido: las vistas leen la simulación, la simulación no sabe que existen.
+import { drawM2 } from './vehicleArt.js';
 import { hatchOpen } from '../sim/turret.js';
 import { lerp, rnd, clamp, angDiff } from '../core/util.js';
 import { GM } from '../world/materials.js';
@@ -67,7 +68,7 @@ export class ActorView {
     // recargando un arma montada, las manos dejan las empuñaduras y trabajan sobre ella
     if (hold && a.mount && a.mount.gun.reload >= 0) { const M = a.mount; let X = M.x, Y = M.y, t = M.aim; if (Q) { const [gx, gy] = Q.at(M.o.x, M.o.y); X = gx + Q.ox; Y = gy + Q.oy; t = Q.aim(M); } hold = mountedHands(M, X, Y, t).reverse(); }
     { const i = a.tube, own = i >= 0; if (own || a.kit.tubes) this.rig.tubes(Math.max(0, (own ? a.tubes : a.remote ? 3 : 0) - (own && a.gi === i && a.guns[i].chamber ? 1 : 0))); }
-    { const M = a.mort, A = a.act && a.act.type === 'mortar' ? a.act : null; this.work = M ? muzzleAt(M) : A ? [A.x ?? a.x + Math.cos(a.aim) * 0.6, A.y ?? a.y + Math.sin(a.aim) * 0.6] : null; this.rig.load(!!a.carry); }
+    { const M = a.mort, A = a.act && a.act.type === 'mortar' ? a.act : null; this.work = M ? muzzleAt(M) : A ? [A.x ?? a.x + Math.cos(a.aim) * 0.6, A.y ?? a.y + Math.sin(a.aim) * 0.6] : null; this.rig.load(a.carry ? a.carry.kind || 'mort' : 0); }
     if (a.downed && a.alive && a.speed > 0.1 && !a.veh && a.health.bleeds && a.health.bleeds.length) { this.smear = (this.smear || 0) + a.speed * dt; if (this.smear > 0.22) { this.smear = 0; const fx = this.g.fx; fx.decal(fx.T.soft, x + rnd(-0.06, 0.06), y + rnd(-0.06, 0.06), 0.3, Math.atan2(a.vy, a.vx), 0x4a0c08, 0.34, 1.8); } } // el rastro de quien se arrastra sangrando
     const DP = a.act && a.act.type === 'drag' ? this.g.drag.of(a) : null, BV = B.bp && B.bp.lift < 0.4 && a.trans.pos0 ? [(a.trans.pos[0] - a.trans.pos0[0]) * 60, (a.trans.pos[1] - a.trans.pos0[1]) * 60] : null, bh = Q ? Q.h : 0; if (BV) { const c = Math.cos(bh), s = Math.sin(bh); [BV[0], BV[1]] = [BV[0] * c - BV[1] * s, BV[0] * s + BV[1] * c]; }
     if (a.act && a.act.type === 'smoke' && a.speed < 0.1) { if (this.bkA !== a.act || (this.bkT = (this.bkT || 0) - dt) <= 0) { this.bkA = a.act; this.bkT = 0.6; this.bk = backed(this.g, a) ? 1 : 0; } } else { this.bk = 0; this.bkA = null; }
@@ -109,7 +110,15 @@ function drawDShK(g) {
   g.beginFill(0x3a3f36).drawRoundedRect(14, -26, 5, 52, 1.5).endFill(); g.beginFill(0x4a5044).drawRect(15, -25, 2, 50).endFill();
   g.beginFill(0x111).drawRect(14, -2.5, 5, 5).endFill();
 }
+// M240B desde arriba: cajón, tapa, cañón con funda térmica y apagallamas, asa de transporte y empuñaduras de pala
+function drawM240(g) {
+  g.clear(); g.beginFill(0x1f2122).drawRoundedRect(-24, -4.4, 56, 8.8, 1.4).endFill(); g.beginFill(0x33373a).drawRect(-2, -4.9, 24, 1.5).endFill(); g.beginFill(0x2a2d2f).drawRoundedRect(-24, -3, 10, 6, 1).endFill();
+  g.beginFill(0x26282a).drawRoundedRect(32, -3.6, 24, 7.2, 1.6).endFill(); for (let x = 34; x < 55; x += 3) g.beginFill(0x111213).drawRect(x, -2.2, 1.4, 4.4).endFill(); g.beginFill(0x1a1b1d).drawRect(54, -2.3, 34, 4.6).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(85, -3, 11, 6, 1).endFill();
+  g.lineStyle(2, 0x2c2e30).moveTo(34, -4).lineTo(44, -9).lineTo(50, -8).lineStyle(2.4, 0x1c1d1e).moveTo(-24, -4).lineTo(-32, -8).moveTo(-24, 4).lineTo(-32, 8).lineStyle(0); g.beginFill(0x0f0f10).drawCircle(-32, -8, 2).drawCircle(-32, 8, 2).endFill();
+}
 function drawTripod(g, kind) {
+  if (kind === 'm2t' || kind === 'm240') { // M3 y M122: dos patas largas hacia atrás unidas por la barra de puntería, una corta delante, y las zapatas
+    const b = kind === 'm2t', L = b ? 82 : 66, col = 0x3b3d30, w = b ? 5 : 3.8, P = [[-L * 0.86, -L * 0.52], [-L * 0.86, L * 0.52], [L * 0.62, 0]]; g.clear(); for (const [c, q] of [[0x1d1e18, w + 1.6], [col, w]]) { g.lineStyle({ width: q, color: c, cap: 'round' }); for (const p of P) g.moveTo(0, 0).lineTo(...p); } g.lineStyle(b ? 3 : 2.4, 0x2a2b24).moveTo(P[0][0] * 0.62, P[0][1] * 0.62).lineTo(P[1][0] * 0.62, P[1][1] * 0.62).lineStyle(0); g.beginFill(0x24251e); for (const p of P) g.drawRoundedRect(p[0] - 5, p[1] - 4, 10, 8, 2); g.endFill(); g.beginFill(0x1b1c17).drawCircle(0, 0, b ? 8 : 6).endFill().beginFill(0x4a4c3d).drawCircle(0, 0, b ? 4.5 : 3.2).endFill(); return; }
   g.clear(); const L = kind === 'dshk' ? 70 : 58, col = 0x2b2a26;
   g.lineStyle(kind === 'dshk' ? 4 : 3, col); for (const a of [Math.PI * 0.62, -Math.PI * 0.62, 0]) g.moveTo(0, 0).lineTo(Math.cos(a) * L * (a === 0 ? 0.8 : 1), Math.sin(a) * L * (a === 0 ? 0.8 : 1));
   g.lineStyle(0); g.beginFill(0x1c1c1a).drawCircle(0, 0, kind === 'dshk' ? 7 : 5).endFill();
@@ -121,7 +130,7 @@ class EmplacementView {
     const R = game.renderer; this.M = M;
     this.base = new PX.Graphics(); drawTripod(this.base, M.kind); this.base.scale.set(0.01); this.base.position.set(M.x, M.y); this.base.rotation = M.dir;
     R.lowProps.addChild(this.base);
-    this.body = new PX.Container(); this.gfx = new PX.Graphics(); (M.kind === 'dshk' ? drawDShK : drawPKMt)(this.gfx); this.parts = new BeltParts(beltId(M)); this.body.addChild(this.gfx, this.parts.root);
+    this.body = new PX.Container(); this.gfx = new PX.Graphics(); ({ dshk: drawDShK, m2t: drawM2, m240: drawM240 }[M.kind] || drawPKMt)(this.gfx); this.parts = new BeltParts(beltId(M)); this.body.addChild(this.gfx, this.parts.root);
     this.body.scale.set(0.01); this.body.position.set(M.x, M.y); this.body.zIndex = 30; R.lowActors.addChild(this.body);
   }
   render() {
