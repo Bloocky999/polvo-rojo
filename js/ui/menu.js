@@ -1,13 +1,13 @@
 // Armazón del menú. Tres sitios: Jugar (el mapa con la operación y todo lo que se elige antes de salir, solo o en red), Campaña y
 // Equipo; el historial y los ajustes van en la esquina. Cada pantalla tiene su módulo (planner, equip, campaign, record, settings).
-import { TEAM } from '../sim/names.js';
+import { POOL } from '../sim/names.js';
 import { sectorName } from '../world/procgen.js';
-import { ROLES, squadRoles, ROLE_ORDER } from '../sim/items.js';
+import { ROLES, squadRoles, ROLE_ORDER, SQUAD_MAX } from '../sim/items.js';
 import { store } from '../core/util.js';
 import { $, h, add, icon, seg } from './kit.js';
 import { paintRecord } from './record.js';
 import { clip, radioize, LINES, loadVoices } from '../audio/speech.js';
-export { TEAM as NAMES };
+export { POOL as NAMES };
 
 // muestra de voces: una frase al azar de una situación al azar, con un hablante distinto cada vez
 const NM = { spot: 've al enemigo', underfire: 'bajo fuego', attack: 'ataque', reload: 'recarga', grenade_in: 'granada', downed: 'herido', man_down: 'compañero caído', retreat: 'retirada', chat: 'charla', radio: 'radio', ambush_wait: 'emboscada, en susurros', taunt: 'burla', contact: 'contacto', ack_move: 'acuse de orden', hit: 'herido', target_down: 'baja confirmada', medic_go: 'médico en camino', grenade_out: 'granada fuera' }; let AC = null;
@@ -53,16 +53,16 @@ export class Menu {
   // portada: el territorio de la próxima partida visto desde arriba, como en una mesa de mapas
   backdrop() { const c = $('hero'), B = this.base && this.base(); if (!B || !c.clientWidth) return; const d = Math.min(1.5, devicePixelRatio || 1), W = (c.width = Math.round(c.clientWidth * d)), H = (c.height = Math.round(c.clientHeight * d)), x = c.getContext('2d'), s = Math.max(W, H * 1.4) / B.w * 1.75; x.fillStyle = '#0a0b0b'; x.fillRect(0, 0, W, H); x.save(); x.translate(W * 0.56, H * 0.5); x.rotate(-0.19); x.scale(s, s); x.translate(-B.w * 0.52, -B.h * 0.5); x.imageSmoothingQuality = 'high'; x.drawImage(B.c, 0, 0, B.w, B.h); x.lineWidth = 1 / s; x.strokeStyle = 'rgba(233,231,221,.13)'; x.beginPath(); for (let v = -B.grid * 4; v <= B.w + B.grid * 4; v += B.grid) { x.moveTo(v, -B.h); x.lineTo(v, B.h * 2); x.moveTo(-B.w, v); x.lineTo(B.w * 2, v); } x.stroke(); x.restore(); const g = x.createLinearGradient(0, 0, W * 0.75, 0); g.addColorStop(0, 'rgba(10,11,11,.62)'); g.addColorStop(1, 'rgba(10,11,11,.05)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
   async home() {
-    const saves = this.listCamps ? await this.listCamps() : [], c = saves.find((s) => s.ok), o = this.next && this.next(); if (this.cur !== 'home') return; const G = $('hmGo'), B = (t, d, f, p) => h('button.hmB' + (p ? '.pri' : ''), { type: 'button', onclick: f }, h('b', t), h('span', d)); G.innerHTML = '';
-    if (c) add(G, B('Continuar', `${c.meta.name}, día ${c.meta.day}, ${c.meta.ctl} % controlado`, () => this.openCamp(c.id), 1)); add(G, B('Partida suelta', o ? o.name : 'Un barrio entero', () => { this.setCamp(false); this.view('ops', 'solo'); }, !c), c ? null : B('Campaña', 'Una guerra que sigue entre partidas', () => this.go('camp')), B('En red', 'De 2 a 4 jugadores', () => this.view('ops', 'coop')));
+    const saves = this.listCamps ? await this.listCamps() : [], c = saves.find((s) => s.ok && !s.kz), k = saves.find((s) => s.ok && s.kz), k1 = k && (!c || (k.meta.at || 0) > (c.meta.at || 0)), o = this.next && this.next(); if (this.cur !== 'home') return; const G = $('hmGo'), B = (t, d, f, p) => h('button.hmB' + (p ? '.pri' : ''), { type: 'button', onclick: f }, h('b', t), h('span', d)); G.innerHTML = '';
+    const KB = () => add(G, B(k1 ? 'Continuar' : 'Karzhán', k1 ? `Karzhán${k.meta.txt ? ', ' + k.meta.txt : ''}` : k.meta.txt || 'Reconquista guardada', () => this.karz(), k1)); if (k1) KB(); if (c) add(G, B(k1 ? 'Campaña' : 'Continuar', `${c.meta.name}, día ${c.meta.day}, ${c.meta.ctl} % controlado`, () => this.openCamp(c.id), !k1)); if (k && !k1) KB(); add(G, B('Partida suelta', o ? o.name : 'Un barrio entero', () => { this.setCamp(false); this.view('ops', 'solo'); }, !c && !k), c ? null : B('Campaña', 'Una guerra que sigue entre partidas', () => this.go('camp')), B('En red', 'De 2 a 4 jugadores', () => this.view('ops', 'coop')));
   }
   summary() {
     const R = ROLES[this.o.role], cl = this.lobbyState === 'client', camp = this.camp && !cl, o = this.plan && this.plan(), O = this.o; $('mCtx').textContent = (camp ? (this.campName && this.campName()) || 'Campaña' : o || (O.map === 'bravo' ? 'Sector Bravo' : sectorName(O.seed)));
-    $('mSum').textContent = camp && this.campText ? this.campText() : cl ? 'El anfitrión elige el plan.' : `${R.name}, con ${y(O.squad.map((k, i) => TEAM[i]))}`;
+    $('mSum').textContent = camp && this.campText ? this.campText() : cl ? 'El anfitrión elige el plan.' : `${R.name}, con ${y(O.squad.map((k, i) => POOL[i]))}`;
     $('vWorld').textContent = O.map === 'karz' ? `Karzhán, ${DN[O.diff]}` : O.map === 'bravo' ? `Bravo, ${DN[O.diff]}` : `${O.map === 'terr' ? 'Territorio' : 'Barrio'} ${O.seed}, ${DN[O.diff]}`; $('vTeam').textContent = y(O.squad.map((k) => ROLES[k].name.toLowerCase())).replace(/^./, (c) => c.toUpperCase()); $('vRole').textContent = this.myRole ? this.myRole() : R.name; if (this.cur === 'ops') { this.reqs(); this.equip && this.equip.brief($('vGun'), $('vKit')); }
   }
   // solo se avisa de lo que falta o conviene mirar; si todo está bien, no se dice nada
   reqs() { const L = (this.checks ? this.checks() : []).filter((q) => q[2]), U = $('depReq'); U.innerHTML = ''; for (const [t, v, c] of L) add(U, h('li.' + c, `${t}: ${v[0].toLowerCase()}${v.slice(1)}`)); }
-  setRole(k) { if (this.o.role === k) return; this.o.role = k; store.set('role', k); this.o.squad = squadRoles(k); store.set('squad', this.o.squad); this.team(); this.equip.render(); this.summary(); this.onRole && this.onRole(k); }
-  team() { const H = $('mTeam'); H.innerHTML = ''; this.o.squad.forEach((rk, i) => { const s = h('select', { ariaLabel: 'Rol de ' + TEAM[i], onchange: (e) => { this.o.squad[i] = e.target.value; store.set('squad', this.o.squad); this.team(); this.summary(); } }, ROLE_ORDER.map((k) => `<option value="${k}"${k === rk ? ' selected' : ''}>${ROLES[k].name}</option>`).join('')); add(H, h('div.tm', h('b', TEAM[i]), s)); }); }
+  setRole(k) { if (this.o.role === k) return; this.o.role = k; store.set('role', k); { const L = squadRoles(k), n = this.o.squad.length; for (const r of ['medic', 'rifle', 'mg', 'assault']) if (L.length < n) L.push(r); this.o.squad = L.slice(0, n); } store.set('squad', this.o.squad); this.team(); this.equip.render(); this.summary(); this.onRole && this.onRole(k); }
+  team() { const H = $('mTeam'), Q = this.o.squad, put = () => { store.set('squad', Q); this.team(); this.summary(); this.onRole && this.onRole(this.o.role); }; H.innerHTML = ''; Q.forEach((rk, i) => { const s = h('select', { ariaLabel: 'Rol de ' + POOL[i], onchange: (e) => { this.o.squad[i] = e.target.value; store.set('squad', this.o.squad); this.team(); this.summary(); } }, ROLE_ORDER.map((k) => `<option value="${k}"${k === rk ? ' selected' : ''}>${ROLES[k].name}</option>`).join('')); add(H, h('div.tm', h('b', POOL[i]), s, Q.length > 1 ? h('button.tmX', { type: 'button', ariaLabel: 'Quitar a ' + POOL[i], data: { tip: 'Quitar' }, onclick: () => { Q.splice(i, 1); put(); } }, icon('del')) : null)); }); if (Q.length < SQUAD_MAX - 1) add(H, h('button.btn.sm.tmAdd', { type: 'button', onclick: () => { Q.push(['medic', 'mg', 'gren', 'rifle', 'dmr', 'assault'].find((r) => !Q.includes(r) && r !== this.o.role) || 'rifle'); put(); } }, `Añadir compañero, hasta ${SQUAD_MAX - 1}`)); }
 }

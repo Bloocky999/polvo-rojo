@@ -16,12 +16,12 @@ const PX = window.PIXI, memo = new Map(), SUN = [0.5, -0.3], TURN = -0.42;
 function hull(I) { I.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), out = []; for (let k = 0; k < 2; k++) { const n = out.length; for (const p of k ? I.slice().reverse() : I) { while (out.length >= n + 2 && X(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop(); out.push(p); } out.pop(); } return out.flat(); }
 // un escenario aparte, con las mismas capas que el del juego
 function stage(g) {
-  const L = () => new PX.Container(), R = { lowShadow: L(), actorShadow: L(), lowProps: L(), lowTop: L(), lowActors: L(), highPart: L(), highStatic: L(), view0: null, addStatic() {} }, root = L(), fx = { spawn() {}, light() {}, decal() {}, dustStep() {}, T: g.fx.T }; R.lowActors.sortableChildren = true; R.actorShadow.filters = [new PX.AlphaFilter(0.42)]; root.addChild(R.lowShadow, R.lowProps, R.actorShadow, R.lowTop, R.lowActors, R.highPart, R.highStatic);
+  const L = () => new PX.Container(), R = { lowShadow: L(), actorShadow: L(), lowProps: L(), lowTop: L(), lowActors: L(), highPart: L(), highStatic: L(), view0: null, flat: 1, addStatic() {} }, root = L(), fx = { spawn() {}, light() {}, decal() {}, dustStep() {}, T: g.fx.T }; R.lowActors.sortableChildren = true; R.actorShadow.filters = [new PX.AlphaFilter(0.42)]; root.addChild(R.lowShadow, R.lowProps, R.actorShadow, R.lowTop, R.lowActors, R.highPart, R.highStatic);
   const f = { renderer: R, sunShadow: SUN, night: false, time: 1, fx, audio: null, actors: [], humans: [], player: { a: { x: 1e6, y: 1e6, team: 0 } }, seeAll: true, zeus: null, cargo: null, world: null, emplacements: [], wind: [0, 0] }; return { root, R, f };
 }
 function man(S, u, x, y, dir, seed) {
   const U = UNITS[u], civ = U.side === 2, kit = makeKit(civ ? 'civil' : U.side ? 'militia' : 'operator', seed, U.r || null), gun = civ ? 'm4' : U.x === 'rpg7' ? 'rpg' : U.w; if (!civ && kit.nvg) kit.nvg = 0; const R = new Rig(kit, gun); for (let i = 0; i < 4; i++) R.update({ x, y, aim: dir, vx: 0, vy: 0, crouch: false, ads: false, sprint: false, reload: -1, empty: false, recoil: 0, dt: 0.4, act: null, low: false });
-  S.R.lowActors.addChild(R.root); R.root.zIndex = 10; R.shadow.position.set(x, y); bodyShadow(R.shadow, R, SUN, 1, civ ? null : GUNS[gun]); S.R.actorShadow.addChild(R.shadow);
+  S.R.lowActors.addChild(R.root); R.root.zIndex = 10; R.shadow.position.set(x, y); bodyShadow(R.shadow, R, SUN, 1, civ ? null : GUNS[gun]); R.shadow.tint = 0; S.R.actorShadow.addChild(R.shadow);
 }
 function car(S, k, x, y, dir) { const v = new Vehicle(S.f, { type: k, x, y, h: dir, color: 0, id: 1 }); v.guns = v.def.guns.map((q, i) => { const M = new (q.coax ? Turret : VehicleGun)(S.f, v, i); M.sync && M.sync(true); return M; }); const w = new VehicleView(S.f, v, drawDShK); w.render(0, 1); }
 function thing(S, k, x, y, rot, i = 0) {

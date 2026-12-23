@@ -3,9 +3,10 @@
 // La gente, los vehículos y los objetos los ponen las piezas de siempre (Zeus, vehículos, IA): aquí se decide qué, dónde y cuándo.
 import { Actor } from '../sim/actors.js';
 import { FriendlyAI } from '../sim/ai.js';
-import { buildLoadout } from '../sim/items.js';
+import { buildLoadout, SQUAD_MAX } from '../sim/items.js';
 import { COMPS } from '../sim/zeusCat.js';
-import { TEAM } from '../sim/names.js';
+import { POOL } from '../sim/names.js';
+import { giveMedic } from '../world/milicia.js';
 import { dist, clamp, S, srnd as rnd, RNG } from '../core/util.js';
 import { Relay } from './relay.js';
 export const KIT = 50; // unidades de material por caja
@@ -16,7 +17,7 @@ export const LOAD = { humvee_cargo: 4, truck: 8, technical: 2, humvee_gun: 1, hu
 // catálogo de la base. c: coste · b: bases enemigas tomadas que hacen falta
 export const SHOP = {
   veh: [['humvee_cargo', 'Humvee de carga', [40, 0, 20], 0, 'Lleva 4 cajas y levanta bases'], ['truck', 'Camión', [55, 0, 30], 0, 'Lleva 8 cajas y levanta bases'], ['technical', 'Technical', [45, 25, 15], 0, 'Rápido, con ametralladora'], ['humvee_gun', 'Humvee artillado', [70, 40, 25], 0, 'M2 en torreta'], ['humvee_armor', 'Humvee blindado', [110, 60, 35], 1, 'Pide haber tomado 1 base'], ['bmp1', 'BMP-1 capturado', [220, 140, 80], 3, 'Pide haber tomado 3 bases']],
-  men: [['mate', 'Reemplazo para Halcón', [15, 5, 0], 0, 'Cubre una baja de tu equipo'], ['g_fire', 'Equipo de fuego', [40, 25, 0], 0, 'Cuatro soldados. Defienden, o te siguen con F'], ['g_squad', 'Escuadra', [75, 45, 0], 0, 'Ocho soldados'], ['g_hmg', 'Humvee con dotación', [115, 60, 30], 1, 'Pide haber tomado 1 base']],
+  men: [['mate', 'Operador para Halcón', [15, 5, 0], 0, `Cubre una baja o amplía tu equipo, hasta ${SQUAD_MAX}`], ['g_fire', 'Equipo de fuego', [40, 25, 0], 0, 'Cuatro soldados, uno es médico. Defienden, o te siguen con F'], ['g_squad', 'Escuadra', [75, 45, 0], 0, 'Ocho soldados, uno es médico'], ['g_hmg', 'Humvee con dotación', [115, 60, 30], 1, 'Pide haber tomado 1 base']],
   def: [['e:m2t', 'M2 en trípode', [30, 25, 0], 0, 'Se coloca delante de ti'], ['e:m240', 'M240B en trípode', [20, 15, 0], 0, 'Se coloca delante de ti'], ['t:mort', 'Mortero de 60 mm', [35, 40, 0], 0, 'Con 30 granadas'], ['k_wall', 'Muro de HESCO', [12, 0, 0], 0, 'Nueve cestones'], ['k_check', 'Control de carretera', [20, 0, 0], 0, 'Barreras y sacos']],
 };
 const COST = { fob: [60, 0, 0], arm: [0, 6, 0], fix: [8, 0, 12], gar: [35, 30, 0], aid: [30, 0, 0], back: [10, 0, 0] };
@@ -31,7 +32,7 @@ export const radioAt = (f) => { const c = Math.cos(f.a || 0), s = Math.sin(f.a |
 export class Lib {
   constructor(g, st) {
     this.g = g; g.lib = this; this.T = g.terr; this.t = 0; this.t2 = 0; this.waves = []; this.men = new Map(); this.posts = new Map(); this.done = new Set(); this.hold = new Map(); this.cool = new Map(); this.back = new Map(); this.view0 = 0; this.R = () => S.next(); this.killed = g.civil ? g.civil.killed[0] : 0;
-    this.s = st || { v: 1, t: 0, own: {}, str: {}, lock: {}, gone: [], kn: [], fobs: [], res: [160, 120, 110], stock: {}, alert: 8, rep: 0, intel: 6, atk: [], tasks: [], nid: 1, veh: null, gar: [], props: [], msg: [], mn: 0, kills: 0, lost: 0, cap: 0, offers: [] };
+    this.s = Object.assign({ v: 1, t: 0, own: {}, str: {}, lock: {}, gone: [], kn: [], fobs: [], res: [160, 120, 110], stock: {}, alert: 8, rep: 0, intel: 6, atk: [], tasks: [], nid: 1, veh: null, gar: [], props: [], msg: [], mn: 0, kills: 0, lost: 0, cap: 0, offers: [] }, st || {}); // lo que no traiga una partida guardada antes toma su valor de salida
     this.s.op = this.s.op || {}; this.s.why = this.s.why || {}; this.relay = new Relay(this); this.riseT = 0; this.reb = new Map();
     g.events.on('death', (a, k) => this.fell(a, k)); g.extraFocus = () => this.focus();
   }
@@ -72,6 +73,7 @@ export class Lib {
     if (!s.fobs.length) { const p = this.site(st.x + 58, st.y, 70) || [st.x + 60, st.y - 30]; s.fobs.push({ id: s.nid++, x: p[0], y: p[1], a: 0, n: 'Base ' + NAMES[0] }); }
     for (const f of s.fobs) this.raise(f); for (const p of s.props) Z.put(p[0], p[1], p[2], p[3]);
     if (!s.veh) { const f = s.fobs[0]; for (const [k, dx, dy] of [['humvee_cargo', 6, 2.5], ['humvee_gun', 6, -2.2]]) Z.vehicle(k, f.x + dx, f.y + dy, 0); } else for (const v of s.veh) { const o = g.vehicles.add({ type: v[0], x: v[1], y: v[2], h: v[3], color: 1 }); o.fuel = v[4]; o.crates = v[5]; o.zeus = 1; }
+    if (s.mates) for (const [n, r] of s.mates) { if (g.squad.length + g.humans.length >= SQUAD_MAX || g.squad.length >= (s.nsq || 99)) break; const nm = g.squad.some((m) => m.name === n) ? POOL.find((q) => !g.squad.some((m) => m.name === q)) : n, p = Z.spot(st.x - 5 - (g.squad.length % 3), st.y + 1.4 * ((g.squad.length % 4) - 1.5)); if (p) this.enlist(nm, r, p); }
     if (!s.offers.length) this.offer(); this.push = 1;
   }
   // sitio llano y libre cerca de un punto para una base
@@ -86,7 +88,8 @@ export class Lib {
   populate(k, D) {
     const g = this.g, T = this.T, P = T.posts.find((p) => p.key === k), site = T.siteOfChunk(k % T.C, (k / T.C) | 0), id = P ? P.sec : site ? site.sec : 0, L = D.spawns; D.spawns = null; if (!L.length && !P) return; if (id && this.mine(id)) return; if (P && this.s.gone.includes(P.id)) return; if (!P && !id) return;
     const w = clamp((id ? this.s.str[id] ?? 1 : 1) * DIF[g.diff], 0, 1.2), out = [], add = (ai) => { if (!ai) return; ai.sec = id; ai.post = P ? P.id : -1; out.push(ai); };
-    for (const q of L) if (q.mount !== undefined || q.role === 'leader' || this.R() < w) add(g.spawnHostile(q)); if (DIF[g.diff] > 1) for (const q of L) if (q.mount === undefined && !q.route && this.R() < 0.2) add(g.spawnHostile(Object.assign({}, q, { x: q.x + rnd(-1.5, 1.5), y: q.y + rnd(-1.5, 1.5), role: undefined })));
+    { const C = new Map(); for (const q of L) C.set(q.sq, (C.get(q.sq) || []).concat(q)); for (const G of C.values()) giveMedic(G, 2); }
+    for (const q of L) if (q.mount !== undefined || q.role === 'leader' || q.role === 'medic' || this.R() < w) add(g.spawnHostile(q)); if (DIF[g.diff] > 1) for (const q of L) if (q.mount === undefined && !q.route && this.R() < 0.2) add(g.spawnHostile(Object.assign({}, q, { x: q.x + rnd(-1.5, 1.5), y: q.y + rnd(-1.5, 1.5), role: undefined })));
     if (P) { if (P.kind === 'control') { const n = g.hostiles.length; g.stream.crew(P); for (const ai of g.hostiles.slice(n)) add(ai); } else if (P.kind === 'dugin' || (P.kind === 'redoubt' && this.R() < 0.6)) this.dig(P, out, id); const e = this.posts.get(P.id) || []; this.posts.set(P.id, e.concat(out)); }
     if (id) { const M = this.men.get(id) || { L: [], n: 0 }; M.L.push(...out); if (!P) M.n += out.length; this.men.set(id, M); }
   }
@@ -196,9 +199,14 @@ export class Lib {
   // ---------------------------------------------------------------- bajas y reaparición
   fell(a, killer) { if (!this.auth) return; const s = this.s; if (a.team === 1) { if (killer && killer.team === 0) { s.kills++; this.alarm(0.12); } return; } if (!a.human) return; const f = this.s.fobs.slice().sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y))[0]; if (f) { this.back.set(a, this.g.time + 9); if (a === this.g.player.a) this.g.hud?.toast(`Vuelves en ${f.n} en 9 s`); } }
   respawn(a) { const f = this.s.fobs.slice().sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y))[0]; if (!f || a.alive) return; this.s.res[0] = Math.max(0, this.s.res[0] - COST.back[0]); this.g.stream.prime(f.x, f.y, 90); const p = this.g.zeus.spot(f.x + 2, f.y + 1) || [f.x, f.y]; this.g.zeus.revive(a, p[0], p[1]); this.push = 1; }
+  // un compañero más para Halcón, hasta SQUAD_MAX. Si ha caído alguno, ocupa su puesto; si no, trae el papel que falte, el de médico primero
   mate(f) {
-    const g = this.g, dead = g.squad.find((m) => !m.a.alive), up = g.squad.filter((m) => m.a.alive).length + g.humans.length; if (!dead && up >= 4) return 'Halcón está al completo'; const nm = dead ? dead.name : TEAM.find((n) => !g.squad.some((m) => m.name === n)) || 'Refuerzo', role = dead ? dead.a.role : 'rifle', k = dead ? dead.idx : g.squad.length, p = g.zeus.spot(f.x + 3, f.y - 2); if (!p) return 'No hay sitio'; if (dead) { for (const L of [g.squad, g.ai, g.mates || []]) { const i = L.indexOf(dead); if (i >= 0) L.splice(i, 1); } const M = g.fsq.members, i = M ? M.indexOf(dead) : -1; if (i >= 0) M.splice(i, 1); }
-    const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir: 0, guns: ['m4'], kit: 'operator', role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 }); a.setInventory(buildLoadout(role)); a.owner = 0; g.addActor(a); const ai = new FriendlyAI(g, a, { dir: 0, role }, g.fsq, k ?? 0, nm); g.ai.push(ai); g.squad.push(ai); if (g.mates && g.mates !== g.squad) g.mates.push(ai); ai.leaderA = g.player.a; ai.callout('Listo. Te sigo.', 'ready'); return '';
+    const g = this.g, dead = g.squad.find((m) => !m.a.alive), up = g.squad.filter((m) => m.a.alive).length + g.humans.length; if (up >= SQUAD_MAX) return `Halcón está al completo: ${SQUAD_MAX} como mucho`;
+    const have = [...g.humans, ...g.squad.filter((m) => m.a.alive).map((m) => m.a)].map((a) => a.role), role = dead ? dead.a.role : ['medic', 'mg', 'gren', 'dmr', 'assault', 'rifle'].find((r) => !have.includes(r)) || 'rifle', nm = dead ? dead.name : POOL.find((n) => !g.squad.some((m) => m.name === n)) || 'Refuerzo', p = g.zeus.spot(f.x + 3, f.y - 2); if (!p) return 'No hay sitio';
+    if (dead) { for (const L of [g.squad, g.ai, g.mates || [], g.fsq.members]) { const i = L.indexOf(dead); if (i >= 0) L.splice(i, 1); } if (g.net) g.net.toReady({ t: 'licen', id: dead.a.id }); } this.enlist(nm, role, p, dead ? dead.idx : undefined); return '';
+  }
+  enlist(nm, role, p, idx) {
+    const g = this.g, a = new Actor(g, { team: 0, x: p[0], y: p[1], dir: 0, guns: ['m4'], kit: 'operator', role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 }), k = idx ?? g.squad.reduce((n, m) => Math.max(n, m.idx ?? 0), -1) + 1; a.setInventory(buildLoadout(role)); a.owner = 0; a.enl = 1; a.sp = { sq: 'Halcón', x: p[0], y: p[1], dir: 0, wpn: 'm4', role }; g.addActor(a); const ai = new FriendlyAI(g, a, { dir: 0, role }, g.fsq, k, nm); g.ai.push(ai); g.squad.push(ai); if (g.mates && g.mates !== g.squad) g.mates.push(ai); ai.leaderA = g.player.a; g.later(0.6, () => { if (!a.alive) return; ai.callout('Listo. Te sigo.', 'ready'); if (g.net) g.net.toReady({ t: 'join', id: a.id, n: nm, r: role, i: k, un: 'Halcón' }); }); return ai;
   }
   // ---------------------------------------------------------------- peticiones de un jugador. Devuelve lo que hay que decirle
   req(by, m) {
@@ -229,7 +237,7 @@ export class Lib {
   // ---------------------------------------------------------------- guardar
   pack() {
     const s = this.s, g = this.g; for (const S0 of this.T.secs) { const M = this.men.get(S0.id); if (M && !this.mine(S0.id) && M.n) s.str[S0.id] = clamp(+(this.alive(S0.id).length / M.n * (s.str[S0.id] ?? 1)).toFixed(2), 0.15, 1); }
-    const o = JSON.parse(JSON.stringify(s, (k, v) => (k === 'props' && Array.isArray(v) && typeof v[0] === 'number' ? undefined : v))); for (const q of o.tasks) { delete q.R; if (q.k === 'convoy') { q.at = Math.max(q.at, Math.round(s.t + 30)); q.u = 0; } } for (const a of o.atk) a.st = 0; { const w = this.relay.owed(); o.res = o.res.map((v, i) => v + w[i]); } o.veh = g.vehicles.list.filter((v) => !v.dead && !v.dlv && !v.over && v.zeus && !v.fixed && !v.seats.some((q) => q && q.alive && q.team === 1)).slice(0, 14).map((v) => [v.type, +v.x.toFixed(1), +v.y.toFixed(1), +v.h.toFixed(2), Math.round(v.fuel), v.crates || undefined]); const f = s.fobs.slice().sort((p, q) => dist(p.x, p.y, g.player.a.x, g.player.a.y) - dist(q.x, q.y, g.player.a.x, g.player.a.y))[0]; o.at = f ? f.id : 0; return o;
+    const o = JSON.parse(JSON.stringify(s, (k, v) => (k === 'props' && Array.isArray(v) && typeof v[0] === 'number' ? undefined : v))); for (const q of o.tasks) { delete q.R; if (q.k === 'convoy') { q.at = Math.max(q.at, Math.round(s.t + 30)); q.u = 0; } } for (const a of o.atk) a.st = 0; { const w = this.relay.owed(); o.res = o.res.map((v, i) => v + w[i]); } o.veh = g.vehicles.list.filter((v) => !v.dead && !v.dlv && !v.over && v.zeus && !v.fixed && !v.seats.some((q) => q && q.alive && q.team === 1)).slice(0, 14).map((v) => [v.type, +v.x.toFixed(1), +v.y.toFixed(1), +v.h.toFixed(2), Math.round(v.fuel), v.crates || undefined]); const f = s.fobs.slice().sort((p, q) => dist(p.x, p.y, g.player.a.x, g.player.a.y) - dist(q.x, q.y, g.player.a.x, g.player.a.y))[0]; o.at = f ? f.id : 0; o.mates = g.squad.filter((m) => m.a.alive && (m.a.enl || m.a.rec)).map((m) => [m.name, m.a.role]).slice(0, SQUAD_MAX); o.nsq = g.squad.filter((m) => m.a.alive).length; return o;
   }
 }
 export const TASKS = TASK, COSTS = COST;

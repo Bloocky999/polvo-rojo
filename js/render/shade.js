@@ -1,7 +1,10 @@
 // Sombra de una persona: su cuerpo en 3D proyectado en el suelo según el sol. Cada volumen (casco, tronco, mochila, muslos, botas, el fusil con
 // su cargador) cae a «sol × altura» de su sitio y se estira en la dirección de la luz lo que toca, así que la silueta es la suya: camina, se
 // agacha, apunta y se tiende con él. El borde es nítido en los pies y se difumina hacia la cabeza, como una sombra de verdad.
-// Todo va opaco a una capa común (Renderer.actorShadow), que aplica la transparencia al conjunto: dos sombras que se cruzan no se suman.
+// No se pinta de negro: va a una capa aparte que dice cuánto sol se quita (rojo) y cuánto roza el suelo (azul), y cada píxel se queda con el
+// mayor. La composición le resta ese sol al que ya había, así que dentro de la sombra de una casa no se nota y en el borde sigue la que cae al
+// sol: las dos se funden solas, sin aparecer ni desaparecer.
+export const MAXB = 30, SUN = 0xff0000, AO = 0x0000ff; // MAXB: mezcla «el mayor de los dos», la registra el Renderer
 const HEAD = 0, NECK = 1, PEL = 2, SC = 0.84; // SC: a qué escala se dibuja un cuerpo tendido (Rig, LIE)
 const Q = Array.from({ length: 15 }, () => ({ x: 0, y: 0, z: 0 })), set = (p, x, y, z) => { p.x = x; p.y = y; p.z = z; return p; }, pt = () => ({ x: 0, y: 0, z: 0 }), A0 = pt(), A1 = pt(), A2 = pt(), A3 = pt();
 function stand(R) {
@@ -20,12 +23,12 @@ export function bodyShadow(g, R, sd, sun, gun = null) {
   g.clear(); const dead = !!R.rag, low = dead || R.dnT > 0, P0 = dead ? R.rag.P : low && R.body && R.body.P ? R.body.P : stand(R), m0 = Math.hypot(sd[0], sd[1]), m = Math.min(1.9, m0), ex = sd[0] / (m0 || 1), ey = sd[1] / (m0 || 1), sx = ex * m, sy = ey * m, st = Math.sqrt(1 + m * m), k = R.k; let P = P0;
   if (low) { P = Q; for (let i = 0; i < 15; i++) set(Q[i], P0[i].x * SC, P0[i].y * SC, P0[i].z * 0.9); }
   // contacto con el suelo, con sol o sin él
-  if (low) g.lineStyle({ width: 0.36, color: 0, alpha: 0.5, cap: 'round' }).moveTo(P[NECK].x, P[NECK].y).lineTo(P[PEL].x, P[PEL].y).lineStyle(0); else { const a = P[13], b = P[14]; g.lineStyle({ width: 0.3, color: 0, alpha: 0.22, cap: 'round' }).moveTo(a.x, a.y).lineTo(b.x + 0.01, b.y).lineStyle(0); }
+  if (low) g.lineStyle({ width: 0.36, color: AO, alpha: 0.5, cap: 'round' }).moveTo(P[NECK].x, P[NECK].y).lineTo(P[PEL].x, P[PEL].y).lineStyle(0); else { const a = P[13], b = P[14]; g.lineStyle({ width: 0.3, color: AO, alpha: 0.3, cap: 'round' }).moveTo(a.x, a.y).lineTo(b.x + 0.01, b.y).lineStyle(0); }
   if (sun < 0.04) return; let W = 0, A = 1;
   // un volumen: bolas [punto, radio] envueltas en una sola silueta. La bola de radio r cae como una elipse, más larga cuanto más bajo está el sol
   const blob = (L) => { const O = []; for (const [p, r0] of L) { const r = r0 + W * (0.008 + p.z * 0.013), X = p.x + sx * p.z, Y = p.y + sy * p.z; for (const [c, s] of CS) { const u = c * r * st, v = s * r; O.push(X + u * ex - v * ey, Y + u * ey + v * ex); } } g.drawPolygon(hull(O)); };
   for (const pass of [0, 1, 2]) {
-    W = [1.5, 0.5, -0.4][pass]; A = [0.22, 0.45, 1][pass]; g.beginFill(0, A * sun);
+    W = [1.5, 0.5, -0.4][pass]; A = [0.24, 0.58, 1][pass]; g.beginFill(SUN, A * sun);
     for (const [h, n, f, e] of [[9, 11, 13, -1], [10, 12, 14, 1]]) { blob([[P[h], 0.088], [P[n], 0.062]]); blob([[P[n], 0.06], [P[f], 0.045]]); let fx = P[f].x - P[n].x, fy = P[f].y - P[n].y; if (!low) { fx = Math.cos(R.legAng); fy = Math.sin(R.legAng); } const l = Math.hypot(fx, fy) || 1; void e; blob([[P[f], 0.05], [set(A0, P[f].x + fx / l * 0.13, P[f].y + fy / l * 0.13, 0.04), 0.042]]); }
     blob([[P[3], 0.085], [P[4], 0.085], [P[NECK], 0.09], [P[9], 0.095], [P[10], 0.095]]); blob([[P[NECK], 0.06], [P[HEAD], 0.07]]);
     for (const [a, b, c] of [[3, 5, 7], [4, 6, 8]]) { blob([[P[a], 0.062], [P[b], 0.05]]); blob([[P[b], 0.048], [P[c], 0.044]]); }

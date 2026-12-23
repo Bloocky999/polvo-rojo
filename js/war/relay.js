@@ -3,11 +3,12 @@
 // venido. Lejos de todos se calcula solo su avance; al acercarse es un vehículo de verdad, con su conductor. Solo piensa en el anfitrión.
 import { dist, clamp, srnd as rnd } from '../core/util.js';
 import { gesture } from '../sim/gestures.js';
-const FIRE = ['s_lead', 's_mg', 's_gren', 's_rifle'], EIGHT = ['s_lead', 's_mg', 's_gren', 's_rifle', 's_rifle', 's_mg', 's_dm', 's_rifle'];
+const FIRE = ['s_lead', 's_mg', 's_gren', 's_med'], EIGHT = ['s_lead', 's_mg', 's_gren', 's_med', 's_rifle', 's_mg', 's_dm', 's_rifle'];
+// solo material propio: el mando manda Humvees; ni camiones, ni technicals, ni blindados del otro bando
 // [clave, nombre, coste, bases tomadas que hacen falta, qué es, cómo llega]
 export const RADIO = {
-  air: [['a_box', 'Caja de munición y curas', [0, 20, 10], 0, 'Repone y cura a doce personas al acercarse', { box: 1 }], ['a_fire', 'Equipo de fuego', [45, 25, 10], 0, 'Cuatro soldados', { men: FIRE }], ['a_squad', 'Escuadra', [85, 45, 15], 0, 'Ocho soldados', { men: EIGHT }], ['a_cargo', 'Humvee de carga', [45, 0, 40], 0, 'Lleva 4 cajas y levanta bases', { veh: 'humvee_cargo' }], ['a_gun', 'Humvee artillado', [75, 40, 45], 1, 'Pide haber tomado 1 base', { veh: 'humvee_gun' }]],
-  road: [['r_fire', 'Equipo de fuego en Humvee', [35, 25, 10], 0, 'Los deja y se vuelve', { grp: 'g_lift' }], ['r_squad', 'Escuadra en camión', [65, 45, 15], 0, 'Los deja y se vuelve', { grp: 'g_truck' }], ['r_tech', 'Technical con dotación', [65, 40, 20], 0, 'Se queda con su dotación', { grp: 'g_tech', stay: 1 }], ['r_hmg', 'Humvee artillado con dotación', [105, 60, 30], 1, 'Se queda. Pide haber tomado 1 base', { grp: 'g_hmg', stay: 1 }], ['r_bmp', 'BMP-1 con dotación', [230, 140, 85], 3, 'Se queda. Pide haber tomado 3 bases', { grp: 'g_bmp', stay: 1 }]],
+  air: [['a_box', 'Caja de munición y curas', [0, 20, 10], 0, 'Repone y cura a doce personas al acercarse', { box: 1 }], ['a_fire', 'Equipo de fuego', [45, 25, 10], 0, 'Cuatro soldados, uno es médico', { men: FIRE }], ['a_squad', 'Escuadra', [85, 45, 15], 0, 'Ocho soldados, uno es médico', { men: EIGHT }], ['a_cargo', 'Humvee de carga', [45, 0, 40], 0, 'Lleva 4 cajas y levanta bases', { veh: 'humvee_cargo' }], ['a_gun', 'Humvee artillado', [75, 40, 45], 1, 'Pide haber tomado 1 base', { veh: 'humvee_gun' }]],
+  road: [['r_fire', 'Equipo de fuego en Humvee', [35, 25, 10], 0, 'Los deja y se vuelve', { grp: 'g_lift' }], ['r_hmg', 'Humvee artillado con dotación', [105, 60, 30], 1, 'Se queda. Pide haber tomado 1 base', { grp: 'g_hmg', stay: 1 }], ['r_harm', 'Humvee blindado con dotación', [150, 80, 45], 1, 'Se queda. Pide haber tomado 1 base', { grp: 'g_harm', stay: 1 }]],
 };
 const PACE = 10, CRUISE = 32, NEAR = 400, MAXO = 3;
 const len = (R) => R.reduce((s, p, i) => (i ? s + dist(p[0], p[1], R[i - 1][0], R[i - 1][1]) : 0), 0);
@@ -24,7 +25,7 @@ export function plan(T, mine, k, x, y, near) {
   let warn = ''; for (let d = d0; d < b.l && !warn; d += 40) { const p = along(b.R, d), q = T.secs.find((z) => z.t !== 'torre' && !mine(z.id) && p[0] > z.r[0] - 25 && p[0] < z.r[2] + 25 && p[1] > z.r[1] - 25 && p[1] < z.r[3] + 25); if (q) warn = `Tiene que pasar por ${q.n}, que es de la milicia`; } return { x: px, y: py, R: b.R, l: b.l, v, warn, eta: d0 / v + (b.l - d0) / PACE };
 }
 export class Relay {
-  constructor(L) { this.L = L; this.g = L.g; this.list = []; this.boxes = []; this.n = 0; }
+  constructor(L) { this.L = L; this.g = L.g; this.list = []; this.boxes = []; this.fold = []; this.n = 0; }
   voice(a, sit, at = 0, head = 1) { const g = this.g; g.later(at, () => a.alive && g.audio?.speak('varan', sit, a.x, a.y, head ? (a.id * 3) % 4 : 4, { headset: !!head })); }
   // sitio despejado para que caiga algo: suelo transitable alrededor, sin techo
   open(x, y, r) { const W = this.g.world; if (!W.loadedAt(x, y) || W.indoor(x, y)) return false; for (let k = 0; k < 9; k++) { const X = x + (k ? Math.cos(k * 0.785) * r : 0), Y = y + (k ? Math.sin(k * 0.785) * r : 0), c = W.navCell(X, Y); if (c < 0 || !W.nav[c] || W.indoor(X, Y)) return false; } return !this.g.vehicles.list.some((v) => !v.away && dist(v.x, v.y, x, y) < r + 3); }
@@ -47,11 +48,13 @@ export class Relay {
   // ---------------------------------------------------------------- cada medio segundo
   update(dt) {
     const g = this.g, L = this.L; for (const o of this.list.slice()) { if (o.st === 'espera' && g.time >= o.go) { if (!g.world.loadedAt(o.x, o.y) && g.time < o.go + 25) continue; o.P = g.world.loadedAt(o.x, o.y) ? this.spots(o) : null; if (o.P) this.fly(o); else { o.over = 1; L.s.res = L.s.res.map((v, i) => v + o.c[i]); L.say(`${o.n}: el piloto no ve sitio despejado y se vuelve. Se devuelve el material`, 'mal'); } } else if (o.R) this.drive(o, dt); if (o.over) { this.list.splice(this.list.indexOf(o), 1); L.push = 1; } }
+    // recogen el paracaídas sin moverse del sitio; si les disparan, lo sueltan
+    if (this.fold.length) this.fold = this.fold.filter((q) => { const A = q.a.act; if (!q.a.alive || !A || A.type !== 'chute') return false; if (q.a.downed || q.a.supp > 0.35 || (q.visible && q.tgt)) { q.a.act = null; return false; } return true; });
     for (const b of this.boxes.slice()) { for (const a of g.actors) { if (a.team || !a.alive || a.veh || dist(a.x, a.y, b.x, b.y) > 3.2 || g.time - (b.seen.get(a) ?? -999) < 150) continue; b.seen.set(a, g.time); g.zeus.heal({ k: 'a', id: a.id }); g.zeus.supply(a); if (!a.act && !a.busy) gesture(a, 'pouch', { loop: false, dur: 2.4 }); if (a === g.player.a) g.hud?.toast('Munición y curas de la caja'); if (--b.n <= 0) break; } if (b.n <= 0) { g.zeus.del({ k: 'p', id: b.id }); this.boxes.splice(this.boxes.indexOf(b), 1); } }
   }
   fly(o) {
     const g = this.g, L = this.L; o.st = 'aire'; const G = o.S.men ? g.zeus.group(0) : null; let left = o.P.length; const T = g.sky.drop({ x: o.x, y: o.y, dir: o.dir, L: o.P, land: (q) => {
-      left--; if (q.kind === 'man') { const ai = g.zeus.unit(q.u, q.x, q.y, rnd(0, 6.283), G); if (ai) { ai.a.crouch = true; gesture(ai.a, 'chute'); } if (!left) g.later(4, () => { G.order({ k: 'defend', x: o.x, y: o.y }); const l = G.lead; if (l) this.voice(l.a, 'landed', 0, 0); }); }
+      left--; if (q.kind === 'man') { const ai = g.zeus.unit(q.u, q.x, q.y, rnd(0, 6.283), G); if (ai) { ai.a.crouch = true; if (gesture(ai.a, 'chute', { soft: 0 })) this.fold.push(ai); } if (!left) g.later(4, () => { G.order({ k: 'defend', x: o.x, y: o.y }); const l = G.lead; if (l) this.voice(l.a, 'landed', 0, 0); }); }
       else if (q.kind === 'veh') { let v = null; for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [7, 5], [-7, -5]]) if ((v = g.zeus.vehicle(q.v, q.x + dx, q.y + dy, q.h ?? o.dir))) break; if (!v) { L.s.res = L.s.res.map((r, i) => r + o.c[i]); L.say('El vehículo no ha podido caer ahí. Se devuelve el material', 'mal'); } }
       else { const p = g.zeus.put('ammo', q.x, q.y, rnd(0, 3)); if (p) this.boxes.push({ id: p.id, x: q.x, y: q.y, n: 12, seen: new Map() }); }
       if (!left) { o.over = 1; L.say(`${o.n}: en tierra${L.where(o.x, o.y)}${o.S.men ? '. Mantén F junto a uno para que os sigan' : ''}`, 'ok'); }

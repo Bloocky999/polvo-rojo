@@ -280,7 +280,7 @@ void roofMat(vec2 p,int type,int tint,out vec3 c,out float h,out float spec){
 export const COMP_FS = HEAD + COMMON + MATS + `
 const ivec2 D8[8]=ivec2[8](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1),ivec2(1,1),ivec2(-1,1),ivec2(1,-1),ivec2(-1,-1));
 in vec2 vUv; out vec4 O;
-uniform sampler2D uLow, uHigh, uFx, uLight, uDecal, uPolar;
+uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar;
 uniform vec4 uCam; uniform vec2 uRes;
 uniform vec3 uSun, uSunC, uSkyC, uBnc; uniform float uCloud, uExpo, uFogDark, uNight;
 uniform vec4 uEye; // x, y, z, radio de visión
@@ -359,7 +359,10 @@ float topAt(vec2 p){ vec2 q=p*8.-.5, f=fract(q); ivec2 b=ivec2(floor(q)); return
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
 void main(){
   vec2 wp=uCam.xy+vUv*uCam.zw; float mpp=uCam.z/uRes.x;
-  vec4 low=texture(uLow,vUv), high=texture(uHigh,vUv), fx=texture(uFx,vUv);
+  vec4 low=texture(uLow,vUv), act=texture(uAct,vUv), sh4=texture(uShd,vUv), high=texture(uHigh,vUv), fx=texture(uFx,vUv);
+  low=act+low*(1.-act.a); // los personajes van por encima de los objetos y no se oscurecen con su propia sombra
+  // sombras que se mueven: quitan sol, no pintan negro. Donde ya no llega el sol no queda nada que quitar, y se funden con las del mapa
+  float shS=min(1.,max(sh4.r,max(0.,sh4.a-max(sh4.r,sh4.b))*2.4)), shC=sh4.b;
   bool inside=inW(wp);
   ivec2 c=cellOf(wp); Col k=col(c); vec4 mt=texelFetch(uMat,WR(c),0);
   int gm=int(mt.r*255.+.5), gv=int(mt.g*255.+.5), bid=int(mt.b*255.+.5); float dust=mt.a;
@@ -429,6 +432,7 @@ void main(){
       for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01, fg=hg && kk.lo<0.05; if(!(fg || (!hg && kk.top<0.2))) continue;
         vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SG=litAt(wq,0.,fg ? Lq.ga : Lq.rb); found=true; break; } }
   }
+  { float k1=1.-smoothstep(.9,1.7,lvl); SG.x*=(1.-shS*k1)*(1.-.5*shC*k1); SG.y*=1.-.6*shC*k1; }
   vec3 PL=vec3(wp,zL+0.02);
   vec3 colL=shade(albL,nL,PL,SG.x,SG.y,cl,specL);
   // ---- capa baja (objetos, personajes, partículas): iluminada con la luz de esa celda
@@ -440,6 +444,7 @@ void main(){
       for(int r=1;r<=2;r++){ if(f2) break;
         for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; vec4 mq=texelFetch(uMat,WR(cc),0); if(int(mq.g*255.+.5)<128) continue; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01;
           vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SO=litAt(wq, hg ? kk.lo : kk.top, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
+    SO.x*=1.-shS*(1.-act.a);
     vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); vec3 cs=shade(a,vec3(0.,0.,1.),Pp,SO.x,max(SO.y,0.12),cl,0.); colL=mix(colL,cs,low.a); }
   // ---- niebla de visión (lo que el operador no puede ver queda oscuro y desaturado)
   float vis = polar(0,uEye.xy,uEye.w,wp,0.28)*(1.-smoothstep(uEye.w*0.93,uEye.w,distance(wp,uEye.xy))); vis=max(vis,uAll);

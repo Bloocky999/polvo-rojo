@@ -6,7 +6,7 @@ import { TroopAI } from './front.js';
 import { buildLoadout } from '../sim/items.js';
 import { POOL } from '../sim/names.js';
 import { dist } from '../core/util.js';
-export const TEAM_MAX = 6, REACH = 2.1, CALL = 16; // CALL: desde el menú de órdenes se le puede llamar a unos pasos
+export const TEAM_MAX = 10, REACH = 2.1, CALL = 16; // CALL: desde el menú de órdenes se le puede llamar a unos pasos
 const ROLE = { m249: 'mg', mk14: 'dmr', m4gl: 'gren' }, squadOf = (g) => g.humans.filter((h) => h.alive && !h.gone).length + g.squad.filter((m) => m.a.alive).length;
 // cada soldado tiene un apellido fijo, distinto de los del equipo
 export function manName(g, a) { if (a.pn) return a.pn; const used = new Set([...g.squad.map((m) => m.name), ...(g.troops || []).map((t) => t.a.pn).filter(Boolean)]); for (let k = 0; k < POOL.length; k++) { const n = POOL[(a.id * 7 + k) % POOL.length]; if (!used.has(n)) return (a.pn = n); } return (a.pn = 'Soldado ' + a.id); }
@@ -17,10 +17,10 @@ export class Allies {
   get auth() { return !this.g.net || this.g.net.isHost; }
   // ---------------------------------------------------------------- reclutar
   // hombres de otras unidades al alcance de la mano (también en un invitado: la validación es del anfitrión)
-  acts(a) { const g = this.g; if (!g.troops || a.veh || squadOf(g) >= TEAM_MAX) return []; let b = null; for (const t of g.troops) { const o = t.a; if (!o.alive || o.downed || o.gone || o.asleep || o.captive || o.veh || o.trans) continue; const d = dist(o.x, o.y, a.x, a.y); if (d < REACH && (!b || d < b.d)) b = { o, d }; } return b ? [{ id: 'rec' + b.o.id, x: b.o.x, y: b.o.y, r: REACH, l: `Reclutar a ${manName(g, b.o)}, de ${unitName(b.o.sp && b.o.sp.sq)}`, d: 1.4 }] : []; }
+  acts(a) { const g = this.g; if (!g.troops || a.veh || squadOf(g) >= TEAM_MAX) return []; let b = null; for (const t of g.troops) { const o = t.a; if (!o.alive || o.downed || o.gone || o.asleep || o.captive || o.veh || o.trans) continue; const d = dist(o.x, o.y, a.x, a.y); if (d < REACH && (!b || d < b.d)) b = { o, d }; } return b ? [{ id: 'rec' + b.o.id, x: b.o.x, y: b.o.y, r: REACH, l: `Reclutar a ${manName(g, b.o)}${b.o.kit && b.o.kit.medpack ? ', médico' : ''}, de ${unitName(b.o.sp && b.o.sp.sq)}`, d: 1.4 }] : []; }
   why(t) { const g = this.g, u = t && t.wu, w = g.war; if (t && t.zg && t.a.alive && !t.a.downed) return squadOf(g) >= TEAM_MAX ? `El equipo está completo: ${TEAM_MAX} como mucho` : t.visible && t.tgt ? 'Ahora no: está en combate' : t.a.veh ? 'Va en un vehículo' : ''; if (!t || !u || !t.a.alive || t.a.downed) return 'No puede venir'; if (squadOf(g) >= TEAM_MAX) return `El equipo está completo: ${TEAM_MAX} como mucho`; if (u.fight || (t.visible && t.tgt)) return 'Ahora no: están en combate'; if (t.a.veh) return 'Va en un vehículo'; if (w.able(u).length < 3) return `${u.name} no puede perder a nadie más`; if (t.sp.role === 'leader' || (t.man && t.man.r === 'leader')) return 'Es el jefe de su unidad: no la va a dejar'; return ''; }
   recruit(id, by) {
-    const g = this.g, F = g.front, t = (g.troops || []).find((q) => q.a.id === id); if (!t || !by.alive || dist(t.a.x, t.a.y, by.x, by.y) > CALL) return 'Está demasiado lejos'; const no = this.why(t); if (no) return no; const a = t.a, m = t.man || null, u = t.wu || { id: 0, name: 'su unidad', men: [] }, name = manName(g, a), role = ROLE[a.guns[0].id] || 'rifle';
+    const g = this.g, F = g.front, t = (g.troops || []).find((q) => q.a.id === id); if (!t || !by.alive || dist(t.a.x, t.a.y, by.x, by.y) > CALL) return 'Está demasiado lejos'; const no = this.why(t); if (no) return no; const a = t.a, m = t.man || null, u = t.wu || { id: 0, name: 'su unidad', men: [] }, name = manName(g, a), role = t.role === 'medic' ? 'medic' : ROLE[a.guns[0].id] || 'rifle';
     if (t.zg) { t.zg.drop(t); } this.detach(t); u.men = u.men.filter((q) => q !== m); if (m && F) F.men.delete(m.id); a.act = null; a.low = false; a.role = role; a.setInventory(buildLoadout(role)); a.rec = { u: u.id, un: u.name, m, role }; const ai = this.join(a, name, role, by); g.net && g.net.toReady({ t: 'join', id: a.id, n: name, r: role, i: ai.idx, un: u.name }); g.later(0.5, () => a.alive && ai.callout('Voy con vosotros.', 'ack_follow')); if (g.war && u.id) g.war.event('recluta', a.x, a.y, `${name} deja ${u.name} y se une a Halcón`, { side: 0, u: [u.id] }); return `${name} se une al equipo`;
   }
   detach(t) { const g = this.g, c = t.cmd; for (const L of [g.ai, g.troops, t.squad.members, c ? c.ais : []]) { const k = L.indexOf(t); if (k >= 0) L.splice(k, 1); } if (t.squad.leader === t) t.squad.leader = null; if (c) c.l0 = null; t.cmd = null; }
@@ -50,7 +50,7 @@ export class Allies {
   }
   // petición de un invitado
   onReq(m, by) { if (m.k === 'rec') return this.recruit(m.id, by); if (m.k === 'fuera') return this.dismiss(m.id); return this.order(m.id, m.o, m.x, m.y, by); }
-  state() { return this.g.squad.filter((m) => m.a.rec).map((m) => [m.a.id, m.name, m.a.role, m.idx, m.a.rec.un]); }
+  state() { return this.g.squad.filter((m) => m.a.rec || m.a.enl).map((m) => [m.a.id, m.name, m.a.role, m.idx, m.a.rec ? m.a.rec.un : 'Halcón']); }
   apply(q) { const g = this.g, a = g.net.byId.get(q[0]); if (!a || g.squad.some((m) => m.a === a)) return; a.rec = { un: q[4] }; a.setInventory(buildLoadout(q[2])); const m = this.join(a, q[1], q[2]); m.idx = q[3]; g.hud?.toast(`${q[1]} se une al equipo`); }
   gone(id) { const g = this.g, m = g.squad.find((q) => q.a.id === id); if (!m) return; for (const L of [g.squad, g.mates || []]) { const k = L.indexOf(m); if (k >= 0) L.splice(k, 1); } m.a.rec = null; (g.troops || (g.troops = [])).push({ a: m.a, sp: m.a.sp, state: 'idle', say() {} }); }
 }

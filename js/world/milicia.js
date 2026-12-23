@@ -15,11 +15,16 @@ function regroup(spawns) {
 }
 // cada célula tiene un jefe (con radio): el indicado en el plano o el primer fusilero. Armas de apoyo: en las de 3, un fusilero lleva
 // RPK; en las de 4 o más, PKM; en las de 5 o más, además, un RPG-7
+// sanitario: en las de 3 o más, un fusilero de a pie que no tenga otra tarea
+export function giveMedic(L, min = 3) {
+  if (L.length < min || L.some((q) => q.role === 'medic')) return L; const ok = (q) => q.mount === undefined && !q.role && !q.extra && !q.mg && /^(akm|ak74|m4)$/.test(q.wpn), q = L.find((s) => ok(s) && !s.route) || L.slice().reverse().find(ok); if (q) q.role = 'medic'; return L;
+}
 export function arm(spawns) {
   regroup(spawns); const bySq = {}; for (const s of spawns) (bySq[s.sq] = bySq[s.sq] || []).push(s);
   for (const k in bySq) { const L = bySq[k]; if (!L.some((s) => s.role === 'leader')) { const c = L.find((s) => s.mount === undefined && s.wpn !== 'pkm' && s.wpn !== 'svd'); if (c) c.role = 'leader'; } }
   for (const k in bySq) { const L = bySq[k].filter((s) => s.mount === undefined && !s.role && (s.wpn === 'akm' || s.wpn === 'ak74'));
     if (bySq[k].length >= 3 && L[0] && !bySq[k].some((s) => s.wpn === 'pkm' && s.mount === undefined)) { L[0].wpn = bySq[k].length >= 4 ? 'pkm' : 'rpk'; L[0].role = 'gunner'; }
     if (bySq[k].length >= 5 && L[1]) { L[1].role = 'rpg'; L[1].wpn = 'akm'; L[1].extra = 'rpg7'; } }
+  for (const k in bySq) giveMedic(bySq[k]);
   return spawns;
 }

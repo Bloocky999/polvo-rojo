@@ -201,6 +201,7 @@ export function supply(g, giver, recv) {
   const left = receiveItems(recv, items); for (const it of left) giver.inv.add(it); giver.syncMags?.(); return items.length - left.length;
 }
 // el resto del equipo: complementa el rol del jugador
+export const SQUAD_MAX = 8; // operadores de Halcón que salen de una vez, contando a los jugadores (reclutando por el camino se puede llegar a TEAM_MAX)
 export function squadRoles(playerRole) { return ['mg', 'medic', 'gren', 'rifle', 'assault', 'dmr'].filter((r) => r !== playerRole).slice(0, 3); }
 
 // tipos de munición que admite el arma principal del rol (el primero es el estándar)
@@ -234,7 +235,7 @@ export function lootOf(actor, rng) {
   for (const gun of actor.guns) { if (ITEMS['w_' + gun.id]) g.add(mkItem('w_' + gun.id, { gun }));
     for (const n of gun.mags) { const mi = gun.id === 'rpk' ? 'mag_rpk45' : MAGITEM[MAGTYPE[gun.id]]; if (mi) g.add(mkItem(mi, { count: Math.min(n, ITEMS[mi].cap), ammo: gun.ammo })); } }
   if (actor.grenades > 0) for (let k = 0; k < actor.grenades; k++) g.add(mkItem('frag'));
-  if (actor.bandages > 0 && rng() < 0.6) g.add(mkItem('bandage'));
+  if (actor.bandages > 0 && rng() < 0.6) g.add(mkItem('bandage')); if (actor.kit && actor.kit.medpack) for (const id of ['ifak', 'bandage', 'bandage', 'hemostatic', 'tourniquet']) g.add(mkItem(id));
   if (rng() < 0.15) g.add(mkItem('painkiller', { uses: 1 + ((rng() * 3) | 0) }));
   return g;
 }

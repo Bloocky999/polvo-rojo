@@ -16,6 +16,7 @@ export function makeKit(type, seed, role) {
   const thobe = r.chance(0.24), tcol = r.pick(['#d9d3c4', '#bdb5a2', '#8e8778', '#5d5a52', '#e4e0d6']);
   const k = { uni: C(r.pick(shirts)), vest: C(r.pick(vests)), pouch: C(r.pick(vests)), pack: r.chance(0.4) ? C(r.pick(vests)) : 0, helm: C(r.pick(['#4a5236', '#5a5a46', '#2e3228'])), head: r.pick(heads), headset: 0, glove: r.chance(0.5) ? C('#2a2622') : C(r.pick(['#8a6448', '#6e4e38', '#a37c5c'])), pants: C(r.pick(pants)), boot: C(r.pick(['#2a221a', '#3a3028', '#d8d4cc', '#1a1a1a'])), skin: C(r.pick(['#8a6448', '#6e4e38', '#a37c5c', '#7a5a40'])), scarf: C(r.pick(['#c8bfae', '#d8d4cc', '#2a2a2a'])), scarfAcc: C(r.pick(['#8a2420', '#2a2a2a', '#3a4a6a'])), chestRig: r.chance(0.8) ? 1 : 0 };
   if (thobe) { k.thobe = 1; k.uni = C(tcol); k.pants = shade(C(tcol), 0.92); }
+  if (role === 'medic') { k.medpack = 1; k.pack = 0x5b5a48; }
   if (role === 'leader') { k.radio = 1; k.chestRig = 1; k.head = r.pick(['shemagh2', 'cap', 'shemagh']); }
   if (role === 'dm') { k.head = r.pick(['shemagh', 'beanie', 'bare']); }
   return k;

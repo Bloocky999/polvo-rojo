@@ -3,6 +3,7 @@
 // → composición con materiales e iluminación → brillo → desenfoque → post-proceso.
 import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS } from './shaders.js';
 import { clamp, lerp, noise1 } from '../core/util.js';
+import { MAXB } from './shade.js';
 
 const PX = window.PIXI;
 export const QUALITY = {
@@ -30,8 +31,9 @@ export class Renderer {
     this.low = new PX.Container(); this.high = new PX.Container(); this.fx = new PX.Container();
     this.lowProps = new PX.Container(); this.lowShadow = new PX.Container(); this.lowActors = new PX.Container(); this.lowPart = new PX.Container(); this.lowTop = new PX.Container();
     this.lowActors.sortableChildren = true;
-    this.actorShadow = new PX.Container(); this.actorShadow.filters = [new PX.AlphaFilter(0.5)]; this.lowShadow.addChild(this.actorShadow); // las de las personas: opacas entre sí, transparentes en conjunto
-    this.low.addChild(this.lowProps, this.lowShadow, this.lowActors, this.lowPart, this.lowTop);
+    this.actorShadow = new PX.Container(); this.lowShadow.addChild(this.actorShadow);
+    { const gl = this.R.gl; this.R.state.blendModes[MAXB] = gl.MAX ? [gl.ONE, gl.ONE, gl.ONE, gl.ONE, gl.MAX, gl.MAX] : [gl.ONE, gl.ONE_MINUS_SRC_ALPHA]; }
+    this.low.addChild(this.lowProps); this.act = new PX.Container(); this.act.addChild(this.lowActors, this.lowPart, this.lowTop); // tres lienzos: objetos, sombras que se mueven y personajes
     this.highStatic = new PX.Container(); this.highPart = new PX.Container(); this.high.addChild(this.highStatic, this.highPart);
     this.fxPart = new PX.Container(); this.tracers = new PX.Graphics(); this.fx.addChild(this.tracers, this.fxPart);
     // texturas del mundo
@@ -48,7 +50,7 @@ export class Renderer {
     this.polarMesh = quad(1024, this.polarRows, this.polarShader);
     this.compShader = PX.Shader.from(VS, cfg(COMP_FS), Object.assign({
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar,
-      uLow: PX.Texture.EMPTY, uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
+      uLow: PX.Texture.EMPTY, uAct: PX.Texture.EMPTY, uShd: PX.Texture.EMPTY, uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
       uCam: [0, 0, 1, 1], uRes: [1, 1], uT: 0, uSun: [0, 0, 1], uSunC: [1, 1, 1], uSkyC: [0.3, 0.4, 0.6], uBnc: [0.3, 0.25, 0.2], uCloud: 0, uExpo: 1, uFogDark: 0.3, uNight: 0,
       uEye: [0, 0, 1.55, 60], uAll: 0, uDust: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
     }, common));
@@ -65,8 +67,8 @@ export class Renderer {
     const sw = innerWidth, sh = innerHeight; this.R.resize(sw, sh); this.sw = sw; this.sh = sh;
     let rs = this.q.rs * this.adapt; if (sw * rs > this.q.max) rs = this.q.max / sw;
     this.rs = rs; const iw = Math.round(sw * rs), ih = Math.round(sh * rs); this.iw = iw; this.ih = ih;
-    for (const k of ['rtLow', 'rtHigh', 'rtFx', 'rtLit', 'rtB1', 'rtB2']) if (this[k]) this[k].destroy(true);
-    this.rtLow = rt(iw, ih); this.rtHigh = rt(iw, ih); this.rtFx = rt(iw, ih); this.rtLit = rt(iw, ih);
+    for (const k of ['rtLow', 'rtAct', 'rtShd', 'rtHigh', 'rtFx', 'rtLit', 'rtB1', 'rtB2']) if (this[k]) this[k].destroy(true);
+    this.shK = this.qName === 'baja' ? 0.5 : 1; this.rtAct = rt(iw, ih); this.rtShd = rt(Math.ceil(iw * this.shK), Math.ceil(ih * this.shK)); this.rtLow = rt(iw, ih); this.rtHigh = rt(iw, ih); this.rtFx = rt(iw, ih); this.rtLit = rt(iw, ih);
     const bw = Math.max(64, Math.round(iw * this.q.bloom)), bh = Math.max(64, Math.round(ih * this.q.bloom));
     this.rtB1 = rt(bw, bh); this.rtB2 = rt(bw, bh);
     this.compMesh = quad(iw, ih, this.compShader); this.brightMesh = quad(bw, bh, this.brightShader); this.postMesh = quad(sw, sh, this.postShader);
@@ -173,9 +175,9 @@ export class Renderer {
     const sx = cam.shake > 0 ? (noise1(t * 37, 1) * cam.shake) : 0, sy = cam.shake > 0 ? (noise1(t * 41, 2) * cam.shake) : 0;
     const x0 = cam.x - vw / 2 + sx + cam.kx, y0 = cam.y - vh / 2 + sy + cam.ky;
     this.view0 = { x0, y0, vw, vh, ppm }; this.cull(x0, y0, x0 + vw, y0 + vh);
-    for (const L of [this.low, this.high, this.fx]) { L.scale.set(ppmA); L.position.set(-x0 * ppmA, -y0 * ppmA); }
+    for (const L of [this.low, this.act, this.high, this.fx]) { L.scale.set(ppmA); L.position.set(-x0 * ppmA, -y0 * ppmA); } { const p = ppmA * this.shK; this.lowShadow.scale.set(p); this.lowShadow.position.set(-x0 * p, -y0 * p); }
     this.syncWorld(); this.actorShadow.visible = this.actorShadow.children.some((c) => c.visible && c.renderable);
-    R.render(this.low, { renderTexture: this.rtLow, clear: true });
+    R.render(this.low, { renderTexture: this.rtLow, clear: true }); R.render(this.act, { renderTexture: this.rtAct, clear: true }); R.render(this.lowShadow, { renderTexture: this.rtShd, clear: true });
     R.render(this.high, { renderTexture: this.rtHigh, clear: true });
     R.render(this.fx, { renderTexture: this.rtFx, clear: true });
     // luces
@@ -193,7 +195,7 @@ export class Renderer {
     { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles && g.vehicles.list.length ? [...g.vehicles.blinds(), ...(eye.all ? [] : g.vehicles.bulks(eye, g.viewer || g.player.a))] : []).filter((l) => q(l) < Math.max(70, eye.r)); if (L.length > 32) L = L.sort((a, b) => Math.min(q(a), Math.hypot(a.hx - cam.x, a.hy - cam.y)) - Math.min(q(b), Math.hypot(b.hx - cam.x, b.hy - cam.y))).slice(0, 32); this.nearFog(eye, t); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; }
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
-    u.uLow = this.rtLow; u.uHigh = this.rtHigh; u.uFx = this.rtFx;
+    u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = this.rtShd; u.uHigh = this.rtHigh; u.uFx = this.rtFx;
     u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; u.uDust = g.dust || 0;
     R.render(this.compMesh, { renderTexture: this.rtLit, clear: false });
     // bloom

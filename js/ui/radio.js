@@ -7,7 +7,7 @@ import { ground } from './preview.js';
 import { portrait, later } from '../render/portrait.js';
 import { RADIO, plan, itemOf, LEAD } from '../war/relay.js';
 import { RES } from '../war/lib.js';
-const D = Math.hypot, TAU = Math.PI * 2, IC = ['kit', 'ars', 'fuel'], PIC = { a_box: ['prop', 'ammo'], a_fire: ['group', 'g_fire'], a_squad: ['group', 'g_squad'], a_cargo: ['veh', 'humvee_cargo'], a_gun: ['veh', 'humvee_gun'], r_fire: ['group', 'g_lift'], r_squad: ['group', 'g_truck'], r_tech: ['group', 'g_tech'], r_hmg: ['group', 'g_hmg'], r_bmp: ['group', 'g_bmp'] };
+const D = Math.hypot, TAU = Math.PI * 2, IC = ['kit', 'ars', 'fuel'], PIC = { a_box: ['prop', 'ammo'], a_fire: ['group', 'g_fire'], a_squad: ['group', 'g_squad'], a_cargo: ['veh', 'humvee_cargo'], a_gun: ['veh', 'humvee_gun'], r_fire: ['group', 'g_lift'], r_hmg: ['group', 'g_hmg'], r_harm: ['group', 'g_harm'] };
 const reloj = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`, STEP = { a: ['Pedido', 'En vuelo', 'Saltando', 'En tierra'], r: ['En carretera', 'Llegando', 'Bajando', 'De vuelta'] }, AT = { espera: 1, aire: 2, camino: 0, llega: 1, baja: 2, vuelve: 3 };
 const TXT = { espera: 'El avión va hacia el punto', aire: 'Saltando', camino: 'Viene por la carretera', llega: 'Está llegando', baja: 'Se están bajando', vuelve: 'Ha entregado y se vuelve' };
 const pic = (g, k, w, hh) => { const c = h('canvas'); c.width = w * 2; c.height = hh * 2; later(() => { const x = c.getContext('2d'), p = portrait(g, ...PIC[k], w * 2, hh * 2); x.save(); x.scale(2, 2); ground(x, w, hh, 0); x.restore(); x.drawImage(p, 0, 0); }); return c; };

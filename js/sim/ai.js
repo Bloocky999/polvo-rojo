@@ -25,6 +25,7 @@ import { crewSees, exposed } from './turret.js';
 import { near, nearSeg } from './spatial.js';
 import { ClearOp } from './clear.js';
 import { cellThink, retreat } from './cell.js';
+import { medic } from './medic.js';
 
 const CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
 // Dificultad (presión de la milicia):
@@ -388,7 +389,7 @@ export class AI {
     this.actT = rnd(5, 15); if (r > 0.8) { a.gesture(this.role === 'leader' && !a.indoor && r > 0.9 ? 'binos' : ['drink', 'check', 'stretch', 'wipe', 'lace', 'watch', 'roll', 'dust'][Math.floor(r * 997) % 8]); }
   }
   think() {
-    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.brg && this.barrage(t)) return; if (this.tube && this.tubeThink(t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
+    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.brg && this.barrage(t)) return; if (this.tube && this.tubeThink(t)) return; if (this.role === 'medic' && medic(this, t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
     // cadáver de un compañero a la vista: lo anuncia y se pone en guardia
     if (!a.downed && this.state !== 'combat' && RG.next() < 0.15) for (const o of g.actors) { if (o.alive || o.team !== a.team || o._reported || dist(o.x, o.y, a.x, a.y) > 6) continue; if (!g.world.los(a.x, a.y, a.eyeZ, o.x, o.y, 0.4)) continue; o._reported = true; this.voiceT = 0; this.say('found_body', 1); if (CALM[this.state]) { this.set('alert'); this.alertGoal = { x: o.x, y: o.y, t }; } break; }
     if (this.morale < 0.2 && !this.fled && !this.mg && this.state !== 'wounded' && this.state !== 'withdraw' && this.know && this.role !== 'leader') { this.fled = true; if (a.mount) a.mount.dismount(); this.set('flee'); this.voiceT = 0; this.say('flee', 1); const c = this.findCover(this.know, 'flee'); if (c) this.goto(c.x, c.y); }
@@ -716,7 +717,7 @@ export const ORDERS = { clear: 'Limpiad el edificio', follow: 'Seguidme', hold: 
 const CAR = new Set(['mount', 'drive', 'convoy']);
 // ¿trabaja por su cuenta, lejos del jefe? (el detalle del mundo le acompaña)
 export const alone = (m) => { const O = m.order; if (O && O.type === 'follow') return !!m.a.veh && m.L.veh !== m.a.veh; return !!O && O.type !== 'suppress' && (O.type !== 'hold' || !!O.def || !!O.far); };
-const SLOTS = [[-2.0, 1.7], [-2.0, -1.7], [-3.9, 0.3], [-3.6, 2.9], [-3.6, -2.9], [-5.6, 1.1]]; // cuña tras el operador (x atrás, y lateral)
+const SLOTS = [[-2.0, 1.7], [-2.0, -1.7], [-3.9, 0.3], [-3.6, 2.9], [-3.6, -2.9], [-5.6, 1.1], [-5.6, -1.6], [-7.2, 0.2], [-7.0, 2.6]]; // cuña tras el operador (x atrás, y lateral)
 
 const SHARED_CALL = new Set(['grenade_in', 'contact', 'man_down', 'target_down', 'rpg_in']);
 const R_CALM = ['Aquí estoy, tápame.', 'Rápido, por favor.', 'Gracias, aguanto.'];
@@ -985,8 +986,13 @@ export class FriendlyAI extends AI {
     if (O.type === 'out') { this.order = { type: 'hold', far: 1, x: a.x, y: a.y, dir: a.aim }; this.pick = null; return false; }
     const own = CAR.has(O.type), v = own ? V.get(O.v) : P.veh; if (own && (!v || v.dead || v.over || v.fire > 0.2 || v.away)) { this.order = { type: 'hold', far: 1, x: a.x, y: a.y, dir: a.aim }; this.pick = null; if (O.t0 !== undefined) this.callout('Hemos perdido el vehículo.'); return false; }
     if (own) { if (v.speed > 3) { this.state = 'hold'; this.status = 'Esperando el vehículo'; this.path = null; return true; } } else if (O.type !== 'follow' || !v || v.dead || v.over || v.fire > 0 || v.speed > 3 || dist(a.x, a.y, v.x, v.y) > 40) { this.pick = null; return false; }
-    let K = this.pick; if (!K || K.v !== v || !V.empty(v, K.s) || t > K.t) { K = null; v.def.access.forEach((A, k) => { if (A.door !== undefined && v.doors[A.door].jam) return; const [x, y] = v.toWorld(...A.out); for (const s of A.seats) { if (!V.empty(v, s) || g.squad.some((m) => m !== this && m.pick && m.pick.v === v && m.pick.s === s && m.a.alive)) continue; const q = dist(a.x, a.y, x, y) + (s === 0 ? (own ? -25 : 5) : v.def.seats[s].gun !== undefined ? -6 : 0) + (A.climb ? 1.5 : 0); if (!K || q < K.q) K = { v, k, s, q, t: t + 9 }; } }); this.pick = K; if (!K) { if (!own) return false; O.no = O.no || t; if (t - O.no > 5) { this.callout('No queda sitio en el vehículo. Me quedo aquí.'); this.order = { type: 'hold', x: a.x, y: a.y, dir: a.aim }; } return false; } O.no = 0; }
+    let K = this.pick; if (!K || K.v !== v || !V.empty(v, K.s) || t > K.t) { K = null; v.def.access.forEach((A, k) => { if (A.door !== undefined && v.doors[A.door].jam) return; const [x, y] = v.toWorld(...A.out); for (const s of A.seats) { if (!V.empty(v, s) || g.squad.some((m) => m !== this && m.pick && m.pick.v === v && m.pick.s === s && m.a.alive)) continue; const q = dist(a.x, a.y, x, y) + (s === 0 ? (own ? -25 : 5) : v.def.seats[s].gun !== undefined ? -6 : 0) + (A.climb ? 1.5 : 0); if (!K || q < K.q) K = { v, k, s, q, t: t + 9 }; } }); this.pick = K; if (!K) { if (!own) return O.type === 'follow' && this.second(v, t); O.no = O.no || t; if (t - O.no > 5) { this.callout('No queda sitio en el vehículo. Me quedo aquí.'); this.order = { type: 'hold', x: a.x, y: a.y, dir: a.aim }; } return false; } O.no = 0; }
     const p = V.spot(v, K.k); if (!p) { this.pick = null; return false; } this.state = 'reposition'; this.status = 'Al vehículo'; if (dist(a.x, a.y, ...v.toWorld(...v.def.access[K.k].out)) < 1.5) { this.path = null; V.board(a, v, K.k, K.s); } else if (!this.path || this.repathT <= t) { this.goto(p[0], p[1]); this.repathT = t + 1; } return true;
+  }
+  // el del jefe va lleno: quien se queda fuera coge otro vehículo propio que haya al lado y va detrás hasta que el jefe se baje
+  second(v, t) {
+    if (t < (this.secN || 0)) return false; this.secN = t + 1.5; const g = this.g, a = this.a, V = g.vehicles, ours = (o) => !o || !o.alive || o.human || g.squad.some((m) => m.a === o); let b = null; for (const q of V.list) { if (q === v || q.asleep || q.dead || q.over || q.fixed || q.away || q.dlv || q.fire > 0.05 || q.fuel <= 0.5 || q.speed > 1 || !q.seats.every(ours) || q.seats.some((o) => o && o.human)) continue; const d = dist(a.x, a.y, q.x, q.y), n = g.squad.filter((m) => m.a.alive && m.a.veh !== q && m.order && m.order.v === q.id).length; if (d > 38 || q.def.seats.filter((_, s) => V.empty(q, s)).length <= n) continue; if (!b || d < b.d) b = { q, d }; }
+    if (!b) return false; if (!g.squad.some((m) => m.order && m.order.auto && m.order.v === b.q.id)) this.callout('No cabemos todos. Vamos detrás en el otro vehículo.', 'ack_follow'); this.order = { type: 'convoy', v: b.q.id, t0: t, rt: 0, back: 1, auto: 1 }; this.pick = null; return false;
   }
   // con orden de conducir y nadie al volante: pasa delante quien pueda; si ninguna plaza comunica, baja uno y vuelve a subir de conductor
   crew(v, O, t) {

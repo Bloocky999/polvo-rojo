@@ -2,7 +2,7 @@
 // No importa nada de render/, ui/ ni del navegador. main.js la conecta con el dibujo, el sonido y los mandos; las pruebas
 // la usan tal cual. Con la misma semilla, el mismo despliegue y las mismas órdenes, el resultado es idéntico.
 import { sight } from './ranges.js';
-import { TEAM } from './names.js';
+import { POOL } from './names.js';
 import { World, F_GLASS, F_WIN, F_PROP } from '../world/grid.js';
 import { buildDistrict } from '../world/district.js';
 import { buildProcedural } from '../world/procgen.js';
@@ -22,7 +22,7 @@ import { Doors } from './doors.js';
 import { Emplacement } from './emplacements.js';
 import { PlayerCtl } from './player.js';
 import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute } from './ai.js';
-import { buildLoadout, ROLES, uidSpace } from './items.js';
+import { buildLoadout, ROLES, uidSpace, SQUAD_MAX, squadRoles as roles0 } from './items.js';
 import { ActorIndex, near } from './spatial.js';
 import { Loot } from './loot.js';
 import { Cargo } from './cargo.js';
@@ -88,9 +88,9 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // roster: jugadores [{ name, role, ammo }] en orden (0 = anfitrión) · me: cuál es el de esta máquina · client: invitado (no
 // simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
-export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = null }) {
+export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null }) {
   new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Civil(g); new Zeus(g); new Tripods(g);
-  const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2]];
+  const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
   roster.forEach((p, k) => {
@@ -101,7 +101,8 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles, crew = n
   for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
   // equipo Halcón: la IA ocupa los puestos que no llevan jugadores (en un invitado son marionetas)
   const fsq = client ? null : (g.fsq = new Squad(g, 'Halcón')); if (!client) g.command = new Command(g);
-  (crew ? crew.map((m) => m.name) : TEAM).slice(0, Math.max(0, 4 - roster.length)).forEach((nm, k) => {
+  // los jugadores ocupan los primeros puestos del equipo: con uno solo salen todos los compañeros; con más, los que falten hasta el total
+  (crew ? crew.map((m) => m.name) : squadRoles.slice(0, Math.max(0, Math.min(SQUAD_MAX, squadRoles.length + 1) - roster.length)).map((_, k) => POOL[k])).forEach((nm, k) => {
     const [x, y] = spot(roster.length + k), role = crew ? crew[k].role : squadRoles[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ['m4'], kit: 'operator', role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });
     a.setInventory(buildLoadout(role)); if (crew) wear(a, crew[k]); a.owner = 0; a.remote = client; g.addActor(a);
     if (client) g.squad.push({ a, name: nm, idx: k, status: '', roe: 'free', order: { type: 'follow' }, visible: false, tgt: null, callout() {}, command() {} });

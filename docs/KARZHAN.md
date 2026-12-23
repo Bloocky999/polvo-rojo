@@ -24,7 +24,8 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
 - **Bases**: hasta seis, a más de 520 m del enemigo y 900 m de otra. Los caídos vuelven en la más cercana.
 - **Población**: matar civiles la pone en contra; liberar y repartir ayuda, a favor. A favor da inteligencia; en contra, más alerta.
 - **Encargos**: alijo, jefe, reconocimiento y convoy. Cuestan inteligencia.
-- **Guardado**: una partida, del anfitrión, cada minuto y tras cada cosa importante.
+- **Guardado**: una partida, del anfitrión, cada minuto y tras cada cosa importante. Va en el mismo almacén que las campañas, con el nombre
+  `karzhan`: las listas la separan y se abre con `openKarz()` (`main.js`), nunca con `Campaign.load`.
 
 Pruebas: `node tests/run.mjs karzhan`
 
@@ -37,10 +38,25 @@ paga al pedir y se puede anular mientras no haya llegado al punto. No se entrega
 
 - En paracaídas (unos 45 s): caja de munición y curas, equipo de fuego, escuadra, Humvee de carga y Humvee artillado (1 base). Hace falta un
   sitio despejado. En el aire no son personajes: aparecen al tocar el suelo, así que nadie puede dispararles mientras bajan.
-- Por carretera (unos 2 min): equipo de fuego en Humvee y escuadra en camión, que se bajan y el vehículo se vuelve; technical, Humvee artillado
-  (1 base) y BMP-1 (3 bases), que se quedan con su dotación. Entran por la salida del mapa con menos camino. Hasta los últimos 400 m solo se
+- Por carretera (unos 2 min), solo Humvees: equipo de fuego en Humvee, que se baja y el vehículo se vuelve; Humvee artillado (1 base) y Humvee
+  blindado (1 base), que se quedan con su dotación. Entran por la salida del mapa con menos camino. Hasta los últimos 400 m solo se
   calcula su avance; desde ahí son vehículos de verdad y se pueden perder. A la vuelta desaparecen al salir del mapa o a más de 330 m de todos.
 - Si no hay paso, se devuelve lo pagado. Al guardar, también lo que no haya llegado.
+
+- Quien salta se queda en el sitio recogiendo la campana (5,5 s) y deja el fardo; si le disparan, la suelta a medias. Las de las cajas y los
+  vehículos quedan tendidas. La tela solo se retira a los siete minutos y sin nadie a menos de 110 m.
+
+## Equipo y sanitarios
+
+Halcón sale con hasta ocho (`SQUAD_MAX`, en `sim/items.js`), contando a los jugadores; reclutando por el camino llega a diez (`TEAM_MAX`). En
+una base, «Operador para Halcón» cubre una baja o añade a uno nuevo; se guardan con la partida. Si no caben en el vehículo del jefe, los que
+sobran suben a otro que haya al lado y van detrás (`FriendlyAI.second`).
+
+Toda unidad de tres o más, de los dos bandos, lleva un sanitario: `War.doc` en las de la guerra, `giveMedic` (`world/milicia.js`) en los puestos y
+`s_med` / `m_med` en los grupos de Zeus y la radio. `sim/medic.js` es su comportamiento: con el enemigo lejos va a por los caídos de su unidad (45 m)
+o de otra (24 m), corta la hemorragia, estabiliza y levanta. El material es limitado; sin él, solo estabiliza a mano.
+
+Pruebas: `node tests/run.mjs sanitarios`
 
 ## Pueblos
 

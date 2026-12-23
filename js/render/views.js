@@ -6,7 +6,7 @@ import { hatchOpen } from '../sim/turret.js';
 import { lerp, rnd, clamp, angDiff } from '../core/util.js';
 import { GM } from '../world/materials.js';
 import { Rig, droppedGun, GUNS } from './rig.js';
-import { bodyShadow } from './shade.js';
+import { bodyShadow, MAXB } from './shade.js';
 import { paintDoor, TPPM } from './paint.js';
 import { VehicleView, poseOf } from './vehicles.js';
 import { FiresView, muzzleAt } from './firesView.js';
@@ -22,7 +22,7 @@ const gunLook = (a) => { const q = a.guns[a.gi]; return q.w.draw || q.id; }; // 
 export class ActorView {
   constructor(game, a) {
     this.g = game; this.a = a; const R = game.renderer; this.rig = new Rig(a.kit, gunLook(a));
-    R.lowActors.addChild(this.rig.root); R.actorShadow.addChild(this.rig.shadow);
+    R.lowActors.addChild(this.rig.root); this.rig.shadow.blendMode = MAXB; R.actorShadow.addChild(this.rig.shadow);
     if (a.team) this.rig.root.alpha = 0; // los hostiles aparecen solo cuando se les ve
   }
   // muerte: el cuerpo cae (ragdoll), el arma sale despedida y se forma el charco
@@ -78,7 +78,7 @@ export class ActorView {
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open || hatchOpen(a) : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? (a.mount && a.mount.list ? 28 : 24) : 12) : a.alive ? 10 + y * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over && !(a.pull && a.pull.t > 0.36));
     const sh = this.rig.shadow; a._bc = a.alive ? null : this.rig.bodyCenter(); sh.visible = !a.veh && !(a.trans && a.trans.v) && this.rig.root.visible && this.rig.root.alpha > 0.05; sh.alpha = this.rig.root.alpha;
     // un cuerpo que ya no se mueve conserva la suya
-    if (sh.visible) { const R = this.rig, sun = a.sunlit, key = R.rag && R.rag.asleep ? sun.toFixed(1) : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null); this.shK = key; }
+    if (sh.visible) { const R = this.rig, sun = 1, key = R.rag && R.rag.asleep ? 'q' : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null); this.shK = key; }
   }
 }
 
