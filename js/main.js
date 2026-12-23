@@ -209,7 +209,7 @@ const NET_HOOKS = {
   lost: (why) => { if (game.ended) return; if (!game.running) { prog(1, why); $('go').textContent = 'Volver'; $('go').disabled = false; $('go').onclick = leave; return; } endGame(false, why); },
   checkEnd: () => checkEnd(game),
   loadedChanged: () => maybeGo(),
-  go: () => startRunning(),
+  go: () => { if (game.selfReady) startRunning(); }, // si aún está cargando, el anfitrión lo repite cuando avise de que ha terminado
   markAck: (by, isActor) => { const sq = game.squad.filter((m) => m.a.alive && !m.a.downed); const L = sq[(Math.random() * sq.length) | 0]; if (L) game.later(0.7, () => L.a.alive && L.callout(isActor ? 'Visto, lo tenemos.' : 'Recibido, posición marcada.', 'ack_mark')); },
   order: (type, x, y, by, o) => { if (!game.lead.can(by) || game.time < (by.orderCD || 0)) return; by.orderCD = game.time + 1.2; issueOrder(game, type, x, y, by, o); },
   end: (win, why, done) => endGame(win, why, done),
@@ -226,7 +226,7 @@ async function boot(cfg) {
   prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : kz ? 'Trazando Karzhán' : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick();
   game.drawn = true; const gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null, W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
   prog(0.12, 'Inicializando WebGL'); await tick();
-  const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env);
+  const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env); R.prepare();
   prog(0.18, 'Pintando objetos y vehículos'); await tick();
   game.fx = new FX(game); game.views = new Views(game); game.scenery = new Scenery(game); if (!terr) { game.scenery.all(D.props); game.views.addDoors(game.doors.list); } await tick();
   if (!terr) game.scenery.marks(D.marks);
@@ -264,11 +264,12 @@ async function boot(cfg) {
   if (N) N.attach();
   R.cam.x = pa.x - 6; R.cam.y = pa.y; R.cam.zoom = 1; game.zoomT = 1;
   $('objK').textContent = `${D.name}, ${env.label}`;
+  prog(0.98, 'Preparando la gráfica'); await tick(); await R.warm({ time: 0, flares: [], nv: [0, 1, 0, 4.5], nvg: nvg(opts.nvg), lights: [], eye: { x: pa.lx, y: pa.ly, z: 1.6, r: 66 }, post: { fx: [0, 0, 0, 0], fx2: [0, 0, 0, 0], grain: 0.03 } }, (ms) => new Promise((r) => setTimeout(r, ms)));
   prog(1, 'Listo'); await tick();
   if (!N) { startRunning(); return; }
   // en red: todos empiezan a la vez cuando han terminado de cargar
-  if (client) { prog(1, 'Esperando al anfitrión…'); N.toHost({ t: 'loaded' }); }
-  else { game.hostReady = true; game.waitT = setTimeout(() => maybeGo(true), 90000); maybeGo(); }
+  if (client) { game.selfReady = true; prog(1, 'Esperando al anfitrión…'); N.toHost({ t: 'loaded' }); }
+  else { game.hostReady = true; game.waitT = setTimeout(() => maybeGo(true), 180000); maybeGo(); }
 }
 function maybeGo(force) {
   // el anfitrión solo arranca cuando él mismo ha terminado de cargar (red enganchada, sonido, emisores)
@@ -283,8 +284,10 @@ function startRunning() {
   const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida'; game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : ''));
   if (game.night && game.player.a.goggles) game.later(4, () => { if (!game.player.a.nvg) game.hud.toast('N baja el visor nocturno'); });
   if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Halcón listo.' : 'Halcón listo. A tus órdenes.', 'ready'));
-  requestAnimationFrame(frame);
+  if (game.net) game.net.T.grace = performance.now() + 120000; requestAnimationFrame(frame);
 }
+// quien cierra la pestaña se despide, y los demás no esperan a darle por perdido
+addEventListener('pagehide', () => { if (game.net && !game.ended) game.net.T.destroy(); });
 
 // objeto roto: queda aplastado y oscuro
 game.events.on('propBroken', (p) => game.scenery?.crush(p));

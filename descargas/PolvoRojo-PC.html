@@ -37501,6 +37501,48 @@ void main(){
       this.postStage = new PX11.Container();
       this.postStage.addChild(this.postMesh);
     }
+    // Los efectos los compila la gráfica, y en algunos ordenadores tarda muchos segundos. Se le encargan todos a la vez nada más empezar a cargar, sin
+    // esperar (KHR_parallel_shader_compile); al final de la carga se comprueba que ha terminado y se pinta un fotograma, para que el primero de la
+    // partida no pare el juego (ni la conexión)
+    prepare() {
+      const gl = this.R.gl, x = gl.getExtension("KHR_parallel_shader_compile"), mk3 = (t, s) => {
+        const q = gl.createShader(t);
+        gl.shaderSource(q, s);
+        gl.compileShader(q);
+        return q;
+      };
+      this.jobs = x ? [this.compShader, this.polarShader, this.postShader, this.brightShader, this.bakeShader].filter((s) => s && s.program).map((s) => {
+        const p = gl.createProgram();
+        gl.attachShader(p, mk3(gl.VERTEX_SHADER, s.program.vertexSrc));
+        gl.attachShader(p, mk3(gl.FRAGMENT_SHADER, s.program.fragmentSrc));
+        gl.linkProgram(p);
+        return p;
+      }) : [];
+      this.par = x;
+      gl.flush();
+    }
+    async warm(st, tick3) {
+      const gl = this.R.gl, t0 = performance.now();
+      while (this.jobs && this.jobs.length && performance.now() - t0 < 12e4) {
+        this.jobs = this.jobs.filter((p) => !gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR));
+        if (this.jobs.length) await tick3(60);
+      }
+      const idle = async () => {
+        if (!gl.fenceSync) return;
+        const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        while (performance.now() - t0 < 15e4 && gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED) await tick3(60);
+        gl.deleteSync(s);
+      };
+      await idle();
+      this.jobs = null;
+      try {
+        this.frame(st);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      } catch (e) {
+        console.warn("primer fotograma", e);
+      }
+    }
     // ------------------------------------------------ iluminación del escenario
     setEnvironment(env2) {
       this.env = env2;
@@ -53223,7 +53265,7 @@ void main(){
         this.frame(0);
         return;
       }
-      if (!this.raf) {
+      if (!this.raf && !this.frozen) {
         this.last = 0;
         this.raf = requestAnimationFrame((t) => this.tick(t));
       }
@@ -53233,10 +53275,18 @@ void main(){
       if (this.lost || still()) return;
       if (!this.on() || document.hidden) return;
       this.raf = requestAnimationFrame((t) => this.tick(t));
-      if (ts - this.last < 30) return;
+      if (ts - this.last < 30 || !this.ready(ts)) return;
+      if (this.frozen) {
+        cancelAnimationFrame(this.raf);
+        this.raf = 0;
+        return;
+      }
       const dt = this.last ? Math.min(0.1, (ts - this.last) / 1e3) : 0.033;
       this.last = ts;
       this.frame(dt);
+      this.sync = this.g.fenceSync(this.g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      this.sent = ts;
+      this.g.flush();
     }
     // convoy: una ruta de verdad por la red de carreteras, entre dos sitios al azar, que pase por lo que se ve
     convoy(cx, cy) {
@@ -53301,7 +53351,7 @@ void main(){
       return [cl(cr(0) - this.V * 0.22, this.V * 0.8, B.w - this.V * 0.8), cl(cr(1), this.V * 0.45, B.h - this.V * 0.45)];
     }
     frame(dt) {
-      const g = this.g, u = this.u, B = this.B, cv = this.cv, k = Math.min(1.25, devicePixelRatio || 1) * (innerWidth > 2e3 ? 0.75 : 1), W = Math.max(2, Math.round(cv.clientWidth * k)), H5 = Math.max(2, Math.round(cv.clientHeight * k));
+      const g = this.g, u = this.u, B = this.B, cv = this.cv, k = Math.min(1.25, devicePixelRatio || 1) * (innerWidth > 2e3 ? 0.75 : 1) * (this.res || 1), W = Math.max(2, Math.round(cv.clientWidth * k)), H5 = Math.max(2, Math.round(cv.clientHeight * k));
       if (W < 8) return;
       if (cv.width !== W || cv.height !== H5) {
         cv.width = W;
@@ -53379,14 +53429,36 @@ void main(){
       g.uniform4f(u.uH, h3 ? h3.x : 0, h3 ? h3.y : 0, h3 ? h3.a : 0, h3 ? 1 : 0);
       g.drawArrays(g.TRIANGLES, 0, 3);
     }
-    // al salir a la partida se suelta la memoria de vídeo
+    // ¿ha terminado la gráfica el fotograma anterior? Si no, no se le manda otro: con una gráfica floja se amontonarían, y al entrar en la partida
+    // el juego se quedaría parado hasta acabarlos. Si va siempre tarde, se dibuja más pequeño y, si ni así, se queda quieto
+    ready(ts) {
+      const g = this.g;
+      if (!this.sync) return true;
+      const s = g.clientWaitSync(this.sync, 0, 0);
+      if (s === g.TIMEOUT_EXPIRED) return false;
+      g.deleteSync(this.sync);
+      this.sync = null;
+      const ms = ts - this.sent;
+      this.slow = (this.slow || 0) + (ms > 70 ? 1 : -0.5);
+      if (this.slow < 0) this.slow = 0;
+      if (this.slow > 6) {
+        this.slow = 0;
+        if ((this.res = (this.res || 1) * 0.6) < 0.3) this.frozen = true;
+      }
+      return true;
+    }
+    // al salir a la partida solo se para. Soltar ahora la textura o el contexto obliga a esperar a que la gráfica acabe todo lo que tiene en cola, también lo
+    // de la partida que se está preparando; se suelta bastante después, con la gráfica ya libre
     drop() {
       if (this.dead || this.lost) return;
       if (this.raf) cancelAnimationFrame(this.raf);
       this.raf = 0;
       this.lost = true;
-      const e = this.g.getExtension("WEBGL_lose_context");
-      if (e) e.loseContext();
+      this.cv.style.display = "none";
+      setTimeout(() => {
+        this.g.deleteTexture(this.tex);
+        this.B = null;
+      }, 6e4);
     }
   };
 
@@ -54292,6 +54364,7 @@ void main(){
   var rid = () => Math.random().toString(36).slice(2, 10);
   var Transport = class {
     constructor() {
+      this.grace = 0;
       this.peer = null;
       this.links = /* @__PURE__ */ new Map();
       this.isHost = false;
@@ -54531,6 +54604,11 @@ void main(){
       }
       this.emit("msg", L2, d);
     }
+    // cuánto silencio se aguanta. Cargando el mapa, o compilando los primeros fotogramas, un ordenador puede pasar mucho rato sin contestar y no es
+    // que se haya ido: por eso mientras se carga, y un poco después de empezar, se espera bastante más
+    patience() {
+      return performance.now() < this.grace ? 18e4 : 4e4;
+    }
     // latido: mide la latencia y detecta jugadores que desaparecen sin cerrar el canal
     // (si este mismo hilo ha estado ocupado, p. ej. cargando el mapa, los mensajes recibidos aún no se han procesado: no cuenta)
     startHeartbeat() {
@@ -54543,7 +54621,7 @@ void main(){
           if (L2.closed) continue;
           if (stalled) L2.lastRx = now2;
           L2.send({ t: "_ping", s: now2 });
-          if (now2 - L2.lastRx > 15e3) this.drop(L2, "sin respuesta");
+          if (now2 - L2.lastRx > this.patience()) this.drop(L2, "sin respuesta");
         }
       }, 1e3);
     }
@@ -55358,6 +55436,7 @@ void main(){
       this.syncs = 0;
       uidSpace(me);
       T5.started = true;
+      T5.grace = Infinity;
       T5.on.msg = (L2, m) => {
         try {
           this.onMsg(L2, m);
@@ -55934,7 +56013,8 @@ void main(){
         case "loaded":
           if (H5) {
             this.loaded.add(from);
-            if (g.stream && g.player) sendBig(L2, fullState(g, this, L2));
+            if ((g.stream || g.running) && g.player) sendBig(L2, fullState(g, this, L2));
+            if (g.running) L2.send({ t: "go" });
             this.h.loadedChanged();
           }
           return;
@@ -57125,7 +57205,10 @@ void main(){
     },
     checkEnd: () => checkEnd(game),
     loadedChanged: () => maybeGo(),
-    go: () => startRunning(),
+    go: () => {
+      if (game.selfReady) startRunning();
+    },
+    // si aún está cargando, el anfitrión lo repite cuando avise de que ha terminado
     markAck: (by, isActor) => {
       const sq = game.squad.filter((m) => m.a.alive && !m.a.downed);
       const L2 = sq[Math.random() * sq.length | 0];
@@ -57159,6 +57242,7 @@ void main(){
     await tick2();
     const R3 = game.renderer = new Renderer(game, opts.q);
     R3.setEnvironment(env2);
+    R3.prepare();
     prog(0.18, "Pintando objetos y veh\xEDculos");
     await tick2();
     game.fx = new FX(game);
@@ -57310,6 +57394,9 @@ void main(){
     R3.cam.zoom = 1;
     game.zoomT = 1;
     $6("objK").textContent = `${D5.name}, ${env2.label}`;
+    prog(0.98, "Preparando la gr\xE1fica");
+    await tick2();
+    await R3.warm({ time: 0, flares: [], nv: [0, 1, 0, 4.5], nvg: nvg(opts.nvg), lights: [], eye: { x: pa.lx, y: pa.ly, z: 1.6, r: 66 }, post: { fx: [0, 0, 0, 0], fx2: [0, 0, 0, 0], grain: 0.03 } }, (ms) => new Promise((r) => setTimeout(r, ms)));
     prog(1, "Listo");
     await tick2();
     if (!N6) {
@@ -57317,11 +57404,12 @@ void main(){
       return;
     }
     if (client) {
+      game.selfReady = true;
       prog(1, "Esperando al anfitri\xF3n\u2026");
       N6.toHost({ t: "loaded" });
     } else {
       game.hostReady = true;
-      game.waitT = setTimeout(() => maybeGo(true), 9e4);
+      game.waitT = setTimeout(() => maybeGo(true), 18e4);
       maybeGo();
     }
   }
@@ -57354,8 +57442,12 @@ void main(){
       if (!game.player.a.nvg) game.hud.toast("N baja el visor nocturno");
     });
     if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? "Halc\xF3n listo." : "Halc\xF3n listo. A tus \xF3rdenes.", "ready"));
+    if (game.net) game.net.T.grace = performance.now() + 12e4;
     requestAnimationFrame(frame);
   }
+  addEventListener("pagehide", () => {
+    if (game.net && !game.ended) game.net.T.destroy();
+  });
   game.events.on("propBroken", (p) => game.scenery?.crush(p));
   game.events.on("boxChanged", (b) => game.invUI?.boxChanged(b));
   function endGame(win2, why, done2) {

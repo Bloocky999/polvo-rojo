@@ -53,7 +53,7 @@ export class NetGame {
     this.g = game; this.T = T; this.roster = roster; this.me = me; this.isHost = me === 0; this.h = hooks;
     this.byId = new Map(); this.off = {}; this.sendT = 0; this.teamT = 0; this.hpT = 0; this.xseq = 0; this.cseq = 0; this.xmap = new Map(); this.loaded = new Set(); this.started = false; this.stats = { rx: 0, tx: 0 };
     this.snapN = 0; this.digT = 1; this.mis = 0; this.acks = {}; this.no = {}; this.parts = {}; this.hold = null; this.syncs = 0; uidSpace(me);
-    T.started = true;
+    T.started = true; T.grace = Infinity;
     T.on.msg = (L, m) => { try { this.onMsg(L, m); } catch (e) { console.error('red: mensaje', m && m.t, e); } };
     T.on.bin = (L, b) => { try { this.onBin(L, b); } catch (e) { console.error('red: instantánea', e); } };
     T.on.drop = (L, why) => this.onDrop(L, why);
@@ -228,7 +228,7 @@ export class NetGame {
     const g = this.g, H = this.isHost, from = H ? L.idx : 0, A = this.raw;
     const actor = (id) => this.byId.get(id);
     switch (m.t) {
-      case 'loaded': if (H) { this.loaded.add(from); if (g.stream && g.player) sendBig(L, fullState(g, this, L)); this.h.loadedChanged(); } return;
+      case 'loaded': if (H) { this.loaded.add(from); if ((g.stream || g.running) && g.player) sendBig(L, fullState(g, this, L)); if (g.running) L.send({ t: 'go' }); /* ha tardado más que los demás: entra ahora */ this.h.loadedChanged(); } return;
       case 'go': if (!H) this.h.go(); return;
       case 'veh': if (!H) g.vehicles.apply(m); return;
       case 'vb': { if (H) return; const a = actor(m.a); const v = g.vehicles.get(m.v); if (a && a.alive && v) { if (a.trans) g.vehicles.cut(a); if (m.d <= 0 && a.veh !== v) { if (m.d === 0) g.vehicles.sit(v, m.s, a); } else g.vehicles.begin(a, m); } return; }

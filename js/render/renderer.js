@@ -75,6 +75,18 @@ export class Renderer {
     this.bloomSprite = new PX.Sprite(this.rtB1); this.bloomSprite.filters = [this.blur]; this.blur.resolution = 1;
     this.postStage = new PX.Container(); this.postStage.addChild(this.postMesh);
   }
+  // Los efectos los compila la gráfica, y en algunos ordenadores tarda muchos segundos. Se le encargan todos a la vez nada más empezar a cargar, sin
+  // esperar (KHR_parallel_shader_compile); al final de la carga se comprueba que ha terminado y se pinta un fotograma, para que el primero de la
+  // partida no pare el juego (ni la conexión)
+  prepare() {
+    const gl = this.R.gl, x = gl.getExtension('KHR_parallel_shader_compile'), mk = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); return q; }; this.jobs = x ? [this.compShader, this.polarShader, this.postShader, this.brightShader, this.bakeShader].filter((s) => s && s.program).map((s) => { const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, s.program.vertexSrc)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, s.program.fragmentSrc)); gl.linkProgram(p); return p; }) : []; this.par = x; gl.flush();
+  }
+  async warm(st, tick) {
+    const gl = this.R.gl, t0 = performance.now(); while (this.jobs && this.jobs.length && performance.now() - t0 < 120000) { this.jobs = this.jobs.filter((p) => !gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR)); if (this.jobs.length) await tick(60); }
+    // y lo que quede en cola (hornear las sombras del terreno es mucho): se espera sin parar el juego
+    const idle = async () => { if (!gl.fenceSync) return; const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); while (performance.now() - t0 < 150000 && gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED) await tick(60); gl.deleteSync(s); };
+    await idle(); this.jobs = null; try { this.frame(st); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } catch (e) { console.warn('primer fotograma', e); }
+  }
   // ------------------------------------------------ iluminación del escenario
   setEnvironment(env) {
     this.env = env; const u = this.compShader.uniforms;

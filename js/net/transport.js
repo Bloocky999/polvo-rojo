@@ -83,7 +83,7 @@ class RLink {
 const topicBase = (code) => 'polvorojo/v1/' + code + '/';
 const rid = () => Math.random().toString(36).slice(2, 10);
 export class Transport {
-  constructor() { this.peer = null; this.links = new Map(); this.isHost = false; this.code = ''; this.on = {}; this.hb = null; }
+  constructor() { this.grace = 0; this.peer = null; this.links = new Map(); this.isHost = false; this.code = ''; this.on = {}; this.hb = null; }
   emit(k, ...a) { const f = this.on[k]; if (f) try { f(...a); } catch (e) { console.error('red/' + k, e); } }
   async open(id) {
     await loadPeerLib();
@@ -180,10 +180,13 @@ export class Transport {
     if (d && d.t === '_pong') { L.rtt = performance.now() - d.s; return; }
     this.emit('msg', L, d);
   }
+  // cuánto silencio se aguanta. Cargando el mapa, o compilando los primeros fotogramas, un ordenador puede pasar mucho rato sin contestar y no es
+  // que se haya ido: por eso mientras se carga, y un poco después de empezar, se espera bastante más
+  patience() { return performance.now() < this.grace ? 180000 : 40000; }
   // latido: mide la latencia y detecta jugadores que desaparecen sin cerrar el canal
   // (si este mismo hilo ha estado ocupado, p. ej. cargando el mapa, los mensajes recibidos aún no se han procesado: no cuenta)
   startHeartbeat() { clearInterval(this.hb); let last = performance.now(); this.hb = setInterval(() => { const now = performance.now(), stalled = now - last > 2500; last = now;
-    for (const L of [...this.links.values()]) { if (L.closed) continue; if (stalled) L.lastRx = now; L.send({ t: '_ping', s: now }); if (now - L.lastRx > 15000) this.drop(L, 'sin respuesta'); } }, 1000); }
+    for (const L of [...this.links.values()]) { if (L.closed) continue; if (stalled) L.lastRx = now; L.send({ t: '_ping', s: now }); if (now - L.lastRx > this.patience()) this.drop(L, 'sin respuesta'); } }, 1000); }
   drop(L, why) { if (L.closed) return; L.closed = true; this.links.delete(L.peerId); try { if (L.relay) { L.send({ t: '_bye' }); if (!this.isHost) L.conn.close(); } else { L.r?.close(); L.u?.close(); } } catch (e) {} this.emit('drop', L, why); }
   list() { return [...this.links.values()].filter((L) => !L.closed && L.isOpen()); }
   broadcast(m, except) { for (const L of this.list()) if (L !== except) L.send(m); }
