@@ -8,6 +8,7 @@ import { buildDistrict } from '../world/district.js';
 import { buildProcedural } from '../world/procgen.js';
 import { ChunkWorld } from '../world/chunks.js';
 import { Territory } from '../world/territory.js';
+import { Karzhan, KZ_SEED } from '../world/karzhan.js';
 import { thin, arm } from '../world/milicia.js';
 import { Stream, SyncGen } from './stream.js';
 import { removeProp, CAT } from '../world/props.js';
@@ -35,6 +36,7 @@ import { Tripods } from './tripods.js';
 import { Civil } from './civil.js';
 import { War } from '../war/war.js';
 import { Front } from '../war/front.js';
+import { Lib } from '../war/lib.js';
 import { worldLoad, wear } from '../war/return.js';
 export { clearRoute };
 export const MAP_W = 200, MAP_H = 128;
@@ -60,6 +62,7 @@ export function newGame(o = {}) {
 // war: guerra ya empezada (objeto War), o true para crear la situación inicial de esta semilla. Solo en el anfitrión
 export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn, war, start, changes }) {
   if (!g.net) uidSpace(0); g.seed = seed >>> 0; seedSim(Math.imul(g.seed ^ 0x9e3779b9, 1597334677) + (DIFF_N[g.diff] || 2)); g.env = env; g.night = !!(env && env.night);
+  if (map === 'karz') { g.seed = KZ_SEED; const W = buildTerritory(g, 0, gen, cap, rIn, true); if (start) g.D.start = start; if (!g.net || g.net.isHost) new Lib(g, war && war.v ? war : null); return W; }
   if (map === 'terr') { const W = buildTerritory(g, size, gen, cap, rIn); if (start) g.D.start = start; if (changes) { g.worldOld = changes; worldLoad(g, changes); } if (war && (!g.net || g.net.isHost)) new Front(g, war === true ? War.create(g.terr, { diff: g.diff }) : war.tick ? war : War.load(g.terr, war)); return W; }
   const W = (g.world = new World(MAP_W, MAP_H)), D = (g.D = map === 'bravo' ? buildDistrict(W) : buildProcedural(W, g.seed)); D.name = D.name || 'Sector Bravo';
   // algunas puertas están cerradas con llave (las mismas en todas las máquinas): solo ceden a patadas
@@ -73,8 +76,8 @@ export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn, war,
   g.ballistics = new Ballistics(g); g.explosives = new Explosives(g); g.index = new ActorIndex();
   return W;
 }
-function buildTerritory(g, size, gen, cap, rIn) {
-  const T = (g.terr = new Territory(g.seed, size)), W = (g.world = new ChunkWorld(size, cap)); W.headless = !g.drawn; g.D = { start: T.start, name: T.name, props: [], doors: [], spawns: [], emitters: [], marks: [], labels: T.sites.map((s) => [s.name.toUpperCase(), s.r[0], s.r[1] - 6]) };
+function buildTerritory(g, size, gen, cap, rIn, kz) {
+  const T = (g.terr = kz ? new Karzhan() : new Territory(g.seed, size)),  W = (g.world = new ChunkWorld(T.size, cap)); W.headless = !g.drawn; g.D = { start: T.start, name: T.name, props: [], doors: [], spawns: [], emitters: [], marks: [], labels: T.sites.map((s) => [s.name.toUpperCase(), s.r[0], s.r[1] - 6]) };
   g.propAt = (i) => { const r = W.refAt(i); return r ? r.id : -1; }; g.prop = (id) => g.refs.get(id) || null;
   g.doors = new Doors(g, []); W.leafBlock = (ax, ay, az, bx, by, bz) => !!g.doors.leafHit(ax, ay, az, bx, by, bz, null) || (g.vehicles.list.length > 0 && g.vehicles.blocks(ax, ay, az, bx, by, bz)); g.lights = [];
   g.stream = new Stream(g, T, W, gen || new SyncGen(T, g.diff), { rIn }); if (!g.drawn) g.stream.kept = null; g.ballistics = new Ballistics(g); g.explosives = new Explosives(g); g.index = new ActorIndex(); return W;
@@ -194,7 +197,7 @@ function breakGlass(g, ci, fromNet, quiet) {
 // ---------------------------------------------------------------- bajas y final
 // el final se anuncia con el evento 'over' (ganada, motivo): quién lo muestra no es cosa de la simulación
 function over(g, delay, win, why) { if (g.overT || (g.zeus && g.zeus.noEnd)) return; g.overT = true; g.later(delay, () => g.events.emit('over', win, why)); }
-const fallen = (g, why) => { if (g.zeus && g.zeus.noEnd) return; if (g.front && g.front.ops) { g.overT = true; g.later(3.2, () => g.front.ops.end('caidos')); } else over(g, 3.2, false, why); };
+const fallen = (g, why) => { if ((g.zeus && g.zeus.noEnd) || g.lib || (g.warView && g.warView.lib)) return; if (g.front && g.front.ops) { g.overT = true; g.later(3.2, () => g.front.ops.end('caidos')); } else over(g, 3.2, false, why); };
 export function checkEnd(g) { if (g.net && g.net.isHost && !g.overT && g.humans.every((h) => !h.alive || h.gone)) fallen(g, 'Han caído todos los operadores.'); }
 function onDeath(g, a, killer) {
   if (a.team === 2) { g.civil.onDeath(a, killer); return; }
@@ -210,7 +213,7 @@ function onDeath(g, a, killer) {
   { const by = g.hostiles.filter((h) => h.a.alive && h.a !== a && !h.a.downed && dist(h.a.x, h.a.y, a.x, a.y) < 18 && g.world.los(h.a.x, h.a.y, 1.5, a.x, a.y, 0.6)); const w = by[(S.next() * by.length) | 0]; if (w) g.later(srnd(0.4, 1.2), () => { if (w.a.alive) { w.voiceT = 0; w.say('man_down', 0.75); } }); }
   { const sm = g.squad.find((q) => q.a === killer); if (sm && S.next() < 0.55) { const txt = ['¡Abatido!', 'Uno menos.', 'Lo tengo.'][(S.next() * 3) | 0]; g.later(srnd(0.5, 1.2), () => sm.a.alive && sm.callout(txt, 'target_down')); } }
   for (const ai of g.hostiles) if (ai.a.alive && dist(ai.a.x, ai.a.y, a.x, a.y) < 22) { ai.morale -= 0.18; if (ai.state === 'idle' || ai.state === 'patrol') { ai.set('alert'); ai.alertGoal = { x: a.x, y: a.y }; } }
-  if (!g.front && g.hostiles.every((x) => !x.a.alive) && !(g.stream && g.stream.left())) over(g, 2.6, true);
+  if (!g.front && !g.lib && g.hostiles.every((x) => !x.a.alive) && !(g.stream && g.stream.left())) over(g, 2.6, true);
 }
 // en un invitado solo se anotan las bajas propias y el aviso de compañero caído
 function onDeathClient(g, a, killer) {
@@ -278,7 +281,7 @@ function perceive(g, dt) {
 // inp: mandos del operador, ya en coordenadas del mundo (wx, wy). g.onInput(): órdenes de la interfaz, tras mover al jugador
 export function stepWorld(g, dt, inp) {
   g.time += dt; resetPathBudget(); g.index?.rebuild(g.actors);
-  if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt);
+  if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt); if (g.lib) g.lib.update(dt);
   g.player.update(dt, inp); g.vehicles.update(dt);
   if (g.net) { g.net.update(dt); g.index?.rebuild(g.actors); }
   g.onInput?.(); updateMark(g);

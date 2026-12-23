@@ -122,7 +122,7 @@ void main(){
 
 // ---------------------------------------------------------------- materiales procedurales
 const MATS = `
-uniform sampler2D uMat; uniform sampler2D uBld;
+uniform sampler2D uMat; uniform sampler2D uBld; uniform float uT;
 float AA=0.01;
 vec3 sandCol(vec2 p){ float lf=fbm(p*0.06,4), mf=fbm(p*0.7,3);
   vec3 c=mix(vec3(0.70,0.55,0.37),vec3(0.80,0.66,0.47),lf); c=mix(c,vec3(0.86,0.75,0.57),smoothstep(.55,.85,mf)*.45); return c; }
@@ -220,12 +220,22 @@ void gRubble(vec2 p,out vec3 c,out float h){ vec3 v=voro(p*4.6), v2=voro(p*13.+3
   float ed=smoothstep(0.,.09,v.y); c=cc*(0.55+0.45*ed)*(0.85+0.2*vn(p*52.)); c=mix(c,vec3(0.68,0.62,0.52),smoothstep(.55,.9,v2.x)*0.5); h=ed*(1.-v.x)*1.2+(1.-v2.x)*0.3; }
 void gThresh(vec2 p,out vec3 c,out float h){ c=vec3(0.62,0.6,0.55)*(0.85+0.2*vn(p*40.)); h=0.3+0.2*vn(p*40.); }
 
+// relieve de Karzhán: v es la luz de la ladera (64 = llano)
+void gRock(vec2 p,int v,out vec3 c,out float h){ float s=float(v)/127.; vec2 q=p+vec2(fbm(p*.35,3),fbm(p*.35+7.,3))*1.9; float st=vn(vec2(q.x*.22+q.y*.9,q.y*.16-q.x*.3)*1.5);
+  c=mix(vec3(.43,.36,.29),vec3(.65,.56,.45),fbm(p*.16,4)); c=mix(c,vec3(.55,.44,.33),smoothstep(.35,.8,st)*.55); vec3 a=voro(q*.95), b=voro(q*3.3+5.); float cr=1.-smoothstep(0.,.07,a.y), c2=1.-smoothstep(0.,.05,b.y);
+  c*=1.-.55*cr-.2*c2; c*=.8+.3*vn(p*22.)*vn(p*61.)+.12*a.z; c=mix(c,vec3(.74,.68,.56),smoothstep(.62,.9,fbm(p*.5+3.,3))*.3); c*=mix(.5,1.32,s); h=st*.6-cr*1.3-c2*.4+vn(p*40.)*.35+a.z*.5; }
+void gSlope(vec2 p,int v,out vec3 c,out float h){ float s=float(v)/127.; gDirt(p,0,c,h); vec3 g; float h2; gGravel(p*.8,g,h2); float k=smoothstep(.42,.66,fbm(p*.19+2.,4)); c=mix(c,g*vec3(.9,.82,.7),k*.8); h=mix(h,h2,k);
+  vec3 vo=voro(p*2.1); float bo=(1.-smoothstep(.1,.24,vo.x))*step(.8,vo.z); c=mix(c,vec3(.56,.48,.38)*(.7+.5*vn(p*30.)),bo); h+=bo*1.1; vec3 t=voro(p*.9+4.); float tu=(1.-smoothstep(.02,.24,t.x+.1*vn(p*14.)))*step(.72,t.z); c=mix(c,vec3(.46,.44,.26)*(.7+.5*vn(p*60.)),tu*.75); h+=tu*.6; c*=mix(.52,1.4,s); }
+void gWater(vec2 p,int v,out vec3 c,out float h){ float d=float(v)/127.; vec2 q=p*1.2+vec2(uT*.16,uT*.31); float w=fbm(q+vec2(0.,fbm(q*.6-uT*.1,3)*1.7),4), w2=vn(p*5.+vec2(-uT*.5,uT*.9)); vec3 bed; float hb; gGravel(p*.7,bed,hb);
+  c=mix(bed*vec3(.62,.6,.46),mix(vec3(.27,.25,.18),vec3(.13,.155,.125),smoothstep(.15,1.,d)),smoothstep(.0,.4,d)); c+=vec3(.045,.05,.045)*smoothstep(.5,.85,w); float foam=smoothstep(.10,.0,d)*smoothstep(.55,.8,w2); c=mix(c,vec3(.66,.62,.52),foam*.35); h=w*1.3+w2*.35; }
+// suelos naturales: sus fronteras se deshacen en vez de seguir la cuadrícula
+bool softG(int g){ return g<=3 || g==9 || g==15 || g==16; }
 void groundMat(vec2 p,int m,int v,out vec3 c,out float h,out float rough){
   rough=0.9;
   if(m==0) gSand(p,c,h); else if(m==1) gDirt(p,v,c,h); else if(m==2) gGravel(p,c,h); else if(m==3) gAsphalt(p,v,c,h);
   else if(m==4) gPaver(p,v,c,h); else if(m==5) gCurb(p,v,c,h); else if(m==6) gSlab(p,v,c,h); else if(m==7){ gTile(p,v,c,h); rough=0.35; }
   else if(m==8){ gWood(p,v,c,h); rough=0.6; } else if(m==9) gGrass(p,c,h); else if(m==10) gRubble(p,c,h); else if(m==11) gGarage(p,v,c,h);
-  else if(m==12){ gTerrazzo(p,v,c,h); rough=0.4; } else gThresh(p,c,h);
+  else if(m==12){ gTerrazzo(p,v,c,h); rough=0.4; } else if(m==14) gRock(p,v,c,h); else if(m==15) gSlope(p,v,c,h); else if(m==16){ gWater(p,v,c,h); rough=0.2; } else gThresh(p,c,h);
 }
 vec3 wallPal(int v){
   if(v==0) return vec3(0.82,0.74,0.60); if(v==1) return vec3(0.79,0.62,0.43); if(v==2) return vec3(0.80,0.66,0.60); if(v==3) return vec3(0.87,0.86,0.81);
@@ -271,7 +281,7 @@ export const COMP_FS = HEAD + COMMON + MATS + `
 const ivec2 D8[8]=ivec2[8](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1),ivec2(1,1),ivec2(-1,1),ivec2(1,-1),ivec2(-1,-1));
 in vec2 vUv; out vec4 O;
 uniform sampler2D uLow, uHigh, uFx, uLight, uDecal, uPolar;
-uniform vec4 uCam; uniform vec2 uRes; uniform float uT;
+uniform vec4 uCam; uniform vec2 uRes;
 uniform vec3 uSun, uSunC, uSkyC, uBnc; uniform float uCloud, uExpo, uFogDark, uNight;
 uniform vec4 uEye; // x, y, z, radio de visión
 uniform float uAll, uDust; // uAll: se ve todo (Zeus) · uDust: polvo en suspensión, 0 a 1
@@ -344,6 +354,8 @@ vec3 shade(vec3 alb, vec3 n, vec3 P, float sunV, float skyV, float cl, float spe
   c+=dynLights(P,n,alb); if(uFl[0].w>0.) c+=flareLight(P,n,alb,skyV);
   return c;
 }
+// altura con las celdas mezcladas, para que la roca no salga a escalones
+float topAt(vec2 p){ vec2 q=p*8.-.5, f=fract(q); ivec2 b=ivec2(floor(q)); return mix(mix(col(b).top,col(b+ivec2(1,0)).top,f.x),mix(col(b+ivec2(0,1)).top,col(b+ivec2(1,1)).top,f.x),f.y); }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
 void main(){
   vec2 wp=uCam.xy+vUv*uCam.zw; float mpp=uCam.z/uRes.x;
@@ -389,19 +401,22 @@ void main(){
   } else {
 #ifdef CHUNKED
     // campo abierto: el borde de la carretera y las manchas de tierra no siguen la cuadrícula
-    if(inside && bid==0 && !propC && gm!=4 && gm<=3){ vec2 wq=wp+(vec2(vn(wp*2.3),vn(wp*2.3+17.))-.5)*.62+(vec2(vn(wp*8.),vn(wp*8.+5.))-.5)*.24; ivec2 c3=cellOf(wq); vec4 m3=texelFetch(uMat,WR(c3),0); int g3=int(m3.r*255.+.5), v3=int(m3.g*255.+.5); if(inW(wq) && g3<=3 && v3<128 && int(m3.b*255.+.5)==0 && col(c3).top<0.1){ gm=g3; gv=v3; vec2 fq=wq*8.-.5, ff=fract(fq); ivec2 b0=ivec2(floor(fq)); dust=mix(mix(texelFetch(uMat,WR(b0),0).a,texelFetch(uMat,WR(b0+ivec2(1,0)),0).a,ff.x),mix(texelFetch(uMat,WR(b0+ivec2(0,1)),0).a,texelFetch(uMat,WR(b0+ivec2(1,1)),0).a,ff.x),ff.y); } }
+    if(inside && bid==0 && !propC && gm!=4 && softG(gm)){ vec2 wq=wp+(vec2(vn(wp*2.3),vn(wp*2.3+17.))-.5)*.62+(vec2(vn(wp*8.),vn(wp*8.+5.))-.5)*.24; ivec2 c3=cellOf(wq); vec4 m3=texelFetch(uMat,WR(c3),0); int g3=int(m3.r*255.+.5), v3=int(m3.g*255.+.5); if(inW(wq) && softG(g3) && v3<128 && int(m3.b*255.+.5)==0 && col(c3).top<0.1){ gm=g3; gv=v3; vec2 fq=wq*8.-.5, ff=fract(fq); ivec2 b0=ivec2(floor(fq)); dust=mix(mix(texelFetch(uMat,WR(b0),0).a,texelFetch(uMat,WR(b0+ivec2(1,0)),0).a,ff.x),mix(texelFetch(uMat,WR(b0+ivec2(0,1)),0).a,texelFetch(uMat,WR(b0+ivec2(1,1)),0).a,ff.x),ff.y); } }
 #endif
     groundMat(wp,gm,gv,albL,hL,rough);
     if(dust>0.){ float dm=clamp(dust*1.6*smoothstep(.25,.75,fbm(wp*1.1,3)+dust*0.6),0.,1.); vec3 sc; float sh2; gSand(wp,sc,sh2); albL=mix(albL,sc,dm); hL=mix(hL,sh2,dm); }
     zL= floorGap ? 0. : (hasGap ? k.lo : k.top);
     if(propC) zL=0.;
     if(gm==5) zL=0.15;
+    if(gm==16) specL=0.5;
+    // la roca toma el volumen de las alturas de alrededor
+    if(gm==14 && k.top>0.25){ float a1=topAt(wp-vec2(.34,0.)), a2=topAt(wp+vec2(.34,0.)), a3=topAt(wp-vec2(0.,.34)), a4=topAt(wp+vec2(0.,.34)); nMac=normalize(vec3(clamp(a1-a2,-2.4,2.4),clamp(a3-a4,-2.4,2.4),1.7)); }
   }
   // calcos del mundo (marcas viales, sangre, impactos, casquillos)
   if(inside){ vec4 dc=texture(uDecal,wp/(uGS*.125)); if(dc.a>0.003) { albL=mix(albL,unpm(dc),dc.a); hL*=1.-dc.a*0.7; } }
   albL=toLin(albL);
   vec2 gm2=vec2(dFdx(hL),dFdy(hL))/max(mpp,1e-5)*0.0035; vec3 nL=normalize(vec3(-gm2+nMac.xy*1.5,1.)*vec3(1,1,1));
-  if(!structTop) nL=normalize(vec3(-gm2,1.));
+  if(!structTop) nL= (gm==14 && !k.win) ? normalize(vec3(nMac.xy*1.1-gm2,nMac.z)) : normalize(vec3(-gm2,1.));
   float lvl = (structTop || k.win) ? k.top : (hasGap ? (floorGap ? 0. : k.lo) : k.top);
   vec2 SL = inside ? litAt(wp, lvl, (structTop || k.win || !hasGap) ? Lb.rb : Lb.ga) : vec2(1.);
   float sunL=SL.x, skyL=SL.y;

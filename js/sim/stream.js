@@ -66,8 +66,8 @@ export class Stream {
   // ---------- milicia
   // a partir de aquí cada trozo nuevo trae a los suyos (la primera vez que se carga)
   begin() { this.open = true; this.W.coarse(); // el plano grueso de rutas, durante la carga y no en la primera búsqueda
-    for (const k of [...this.W.slots.keys()].sort((a, b) => a - b)) this.populate(k); if (this.auth) { if (this.g.front) this.g.front.begin(); else this.patrols(); this.motorPool(); } }
-  populate(k) { if (!this.auth || this.done.has(k)) return; this.done.add(k); const D = this.data.get(k); if (this.g.front) { this.g.front.populate(k, D.spawns); D.spawns = null; return; } for (const s of D.spawns) this.g.spawnHostile(s); D.spawns = null; const P = this.T.posts.find((p) => p.key === k); if (P && P.kind === 'control') this.crew(P); }
+    for (const k of [...this.W.slots.keys()].sort((a, b) => a - b)) this.populate(k); if (this.auth) { if (this.g.lib) this.g.lib.begin(); else { if (this.g.front) this.g.front.begin(); else this.patrols(); this.motorPool(); } } }
+  populate(k) { if (!this.auth || this.done.has(k)) return; this.done.add(k); const D = this.data.get(k); if (this.g.lib) { this.g.lib.populate(k, D); return; } if (this.g.front) { this.g.front.populate(k, D.spawns); D.spawns = null; return; } for (const s of D.spawns) this.g.spawnHostile(s); D.spawns = null; const P = this.T.posts.find((p) => p.key === k); if (P && P.kind === 'control') this.crew(P); }
   // camioneta armada del puesto de control: un tirador arriba, y parada
   crew(P) { const g = this.g, c = Math.cos(P.dir), s = Math.sin(P.dir), v = this.park1('technical', [[14, 5.6], [-14, 5.6], [14, -5.6], [18, 6.5], [-18, -6.5]].map(([u, w]) => [P.x + u * c - w * s, P.y + u * s + w * c]), P.dir); if (!v) return; const ai = g.spawnHostile(arm([{ sq: 'Control ' + (P.id + 1), x: v.x, y: v.y, dir: v.h, wpn: 'akm', st: 'idle', role: 'gunner' }])[0]); g.vehicles.sit(v, 2, ai.a); }
   // deja un vehículo en el primer sitio donde quepa y, si se pide, con tantos metros libres por delante para salir

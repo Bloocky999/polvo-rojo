@@ -258,6 +258,7 @@ export class NetGame {
       case 'fuego': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.fires.request(by, m.x, m.y, m.sh); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'bag': if (H) { const by = actor(m.by); if (by && by.owner === from && m.inv && m.inv.s) by.bag = { inv: m.inv, H: m.H }; } return;
       case 'opsup': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) L.send({ t: 'optoast', x: Number.isFinite(m.x) && Number.isFinite(m.y) ? g.front.ops.support(by, m.x, m.y) : g.front.ops.support(by) }); } return;
+      case 'lib': { const by = H && g.lib && actor(m.by); if (by && by.owner === from && by.human && m.o && typeof m.o.a === 'string') { const t = g.lib.req(by, m.o); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'civpin': if (!H && Array.isArray(m.p)) (g.civil.pins = g.civil.pins || []).push(m.p); return;
       case 'optoast': if (!H) g.hud?.toast(m.x); return;
       case 'zz': { const a = !H && actor(m.id); if (!a) return; a.nz = !!m.z; if (!m.z) { a.nb = []; a.x = a.px = m.x; a.y = a.py = m.y; } return; }

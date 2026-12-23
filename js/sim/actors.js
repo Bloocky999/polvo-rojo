@@ -175,6 +175,7 @@ export class Actor {
   move(dt, tvx, tvy, acc = 14, dec = 18) {
     if (this.veh || this.trans) return; if (this.mount) { this.speed = 0; this.vx = this.vy = 0; return; }
     this.px = this.x; this.py = this.y; if (!this.downed && this.g.time < (this.fallT || 0)) { tvx = tvy = 0; dec = 6; this.sprint = this.ads = false; } // derribado: resbala y tarda en levantarse
+    if (tvx || tvy) { const W0 = this.g.world, c = this.g.terr && this.g.terr.kz ? W0.idx(this.x, this.y) : -1; if (c >= 0 && W0.gmat[c] === 16) { const k = W0.gvar[c] > 40 ? 0.58 : 0.78; tvx *= k; tvy *= k; } } // vadeando
     const ax = tvx - this.vx, ay = tvy - this.vy, al = Math.hypot(ax, ay), maxA = ((tvx || tvy) ? acc : dec) * dt;
     if (al > maxA) { this.vx += (ax / al) * maxA; this.vy += (ay / al) * maxA; } else { this.vx = tvx; this.vy = tvy; }
     const sub = 2; for (let s = 0; s < sub; s++) { this.x += (this.vx * dt) / sub; this.y += (this.vy * dt) / sub; this.collide(); }

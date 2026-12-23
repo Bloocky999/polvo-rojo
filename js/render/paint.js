@@ -86,7 +86,7 @@ function bike(x, o, rng) { const col = rng.pick(['#8a1a1a', '#1f1f1f', '#2a4a7a'
 // ---------- contenedores, barreras, defensas ----------
 const CONT = ['#7e3426', '#2c5878', '#3e6648', '#a89270'];
 function container(x, o, rng) {
-  const { w, d } = o, col = CONT[o.col % 4];
+  const { w, d } = o, col = CONT[(o.col ?? rng.int(0, 3)) % 4];
   box(x, 0, 0, w, d, 0.03, col, { edge: 0.07, ao: 0.3 });
   clipBox(x, 0, 0, w, d, 0.03, () => {
     for (let px = -w / 2 + 0.15; px < w / 2 - 0.1; px += 0.28) { x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(px, -d / 2, 0.1, d); x.fillStyle = 'rgba(0,0,0,0.14)'; x.fillRect(px + 0.14, -d / 2, 0.08, d); }

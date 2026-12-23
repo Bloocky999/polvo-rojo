@@ -249,6 +249,14 @@ body.zeus .hud:not(#toast),body.zeus #ov,body.zeus #touchUI,body.zeus #ordM,body
 #kitR .nvS b{white-space:normal}#kitR .nvS canvas{border:1px solid var(--ln2)}#kitR .nvS.on canvas{border-color:var(--ac)}
 #kitTabs{gap:0;justify-content:space-between;padding:0 var(--s2)}#kitTabs button{padding-left:.3rem;padding-right:.3rem;margin:0;font-size:var(--f1)}
 body.zbody #orders,body.zfoe #squad,body.zfoe #obj{display:none!important}
+/* mando de la Reconquista */
+#libUI{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgba(6,7,7,.55);animation:fd .1s}#libUI[hidden]{display:none}
+.lbP{width:min(42rem,calc(100vw - 1.5rem));max-height:calc(100vh - 3rem)}.lbP>header .btn{margin-left:var(--s3)}.lbP>.pb{flex:1 1 auto;min-height:12rem;padding:var(--s3) var(--s4) var(--s4)}.lbP>.tabs{flex:none;padding:0 var(--s4)}
+.pnl>.lbTop{display:grid;grid-template-columns:repeat(4,1fr);padding:var(--s3) var(--s4);flex:none;overflow:visible}.lbTop b{display:block;font:600 1.5rem/1 var(--hd);font-variant-numeric:tabular-nums}.lbTop span{color:var(--t2);font-size:var(--f0)}
+.pnl>.lbSt{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);padding:0 var(--s4) var(--s3);flex:none;overflow:visible}.lbSt>div{display:grid;grid-template-columns:auto 1fr;gap:.25rem var(--s3);font-size:var(--f1)}.lbSt span{color:var(--t2)}.lbSt b{text-align:right;font-weight:600}.lbSt .bar{grid-column:1/-1}
+.lbR{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--s3);align-items:center;padding:.45rem 0;border-top:1px solid var(--ln)}.lbR b{display:block;font:600 var(--f2)/1.15 var(--hd)}.lbR small{color:var(--t2);font-size:var(--f0);line-height:1.25}.lbR em{font-style:normal;color:var(--t2);font-size:var(--f0);text-align:right;max-width:13rem}.lbR .seg{grid-column:2/-1}.lbP .sh{margin-top:var(--s3)}.lbOk b{color:var(--ok)}
+#objL li.lbM{padding-left:0;color:var(--t2);font-size:var(--f0)}#objL li.lbM::before{display:none}
+@media (max-width:600px){.lbR{grid-template-columns:minmax(0,1fr) auto}.lbR em{grid-column:1;grid-row:2;text-align:left;max-width:none}.lbR .btn{grid-row:1/span 2;grid-column:2}.lbR .seg{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -295,7 +303,7 @@ body.zbody #orders,body.zfoe #squad,body.zfoe #obj{display:none!important}
           <div id="mpList" class="mpList"></div><p id="mpMsg" class="mNote"></p>
           <div class="join lo"><button class="lnk" id="mpProbe">Probar mi conexión</button><small id="mpN"></small></div><p id="mpProbeOut" class="mNote"></p></div></section>
         <section class="pnl noCamp hostOnly" id="world"><details class="pr" id="rWorld"><summary><span>Mapa</span><b id="vWorld"></b></summary><div>
-          <div class="seg" id="optMap"><button data-v="terr">Territorio</button><button data-v="proc">Barrio</button><button data-v="bravo">Bravo</button></div>
+          <div class="seg" id="optMap"><button data-v="karz">Karzhán</button><button data-v="terr">Territorio</button><button data-v="proc">Barrio</button><button data-v="bravo">Bravo</button></div>
           <div class="seg" id="optDiff" data-tip="Cuántos disparan a la vez, cuánto descansan y cuántos refuerzos llegan"><button data-v="recluta">Recluta</button><button data-v="veterano">Veterano</button><button data-v="elite">Élite</button></div>
           <div class="mSeedRow" id="mSeedRow"><label for="mSeedIn">Semilla</label><input id="mSeedIn" class="inp" inputmode="numeric" maxlength="9" autocomplete="off" spellcheck="false"><button class="btn sm" id="mReroll">Otra</button></div>
           <label class="chk" id="mSeedLockRow"><input type="checkbox" id="mSeedLock">Repetirlo la próxima vez</label></div></details></section>
@@ -323,7 +331,7 @@ body.zbody #orders,body.zfoe #squad,body.zfoe #obj{display:none!important}
 <section id="scrEnd" class="screen" hidden><div class="endC"><div><h2 id="endT"></h2><p id="endS"></p><div id="endOps"></div><button class="btn pri" id="again" style="margin-top:var(--s5)">Volver al menú</button></div><div><div class="sh">Balance</div><div class="stats" id="endStats"></div></div></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
-<script>window.__speechWorkerURL = "build/voces.d8c43082e9.js"; window.__genWorkerURL = "build/trozos.897d959b31.js";</script>
-<script src="build/polvo-rojo.987fd3d059.js"></script>
+<script>window.__speechWorkerURL = "build/voces.d8c43082e9.js"; window.__genWorkerURL = "build/trozos.07ae3bceea.js";</script>
+<script src="build/polvo-rojo.4f4df0d5c9.js"></script>
 </body>
 </html>
