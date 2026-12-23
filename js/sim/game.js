@@ -267,7 +267,7 @@ export function sunVis(g, x, y, z) {
 }
 function light(g, a, z) {
   a.indoor = g.world.indoor(a.x, a.y); a.sunlit = g.night || (a === g.player.a && a.indoor) ? 0 : sunVis(g, a.x, a.y, z);
-  let l = 0; if (g.night) for (const L of g.lights) { const d = dist(L.x, L.y, a.x, a.y); if (d < L.r) l += (1 - d / L.r) ** 2 * L.int * 0.8; } a.lampLight = l;
+  let l = 0; if (g.night) for (const L of g.lights) { const d = dist(L.x, L.y, a.x, a.y); if (d < L.r) l += (1 - d / L.r) ** 2 * L.int * 0.8; } if (g.night && g.vehicles.list.length) l += g.vehicles.beam(a); a.lampLight = l;
 }
 function perceive(g, dt) {
   // hostiles a la vista desde los ojos de quien mira (tu operador, o el compañero al que observas si has caído)

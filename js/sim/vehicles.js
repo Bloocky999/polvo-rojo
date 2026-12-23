@@ -17,6 +17,7 @@ export const VKEYS = { adelante: 'KeyW', atras: 'KeyS', izquierda: 'KeyA', derec
 const av2 = (v) => Math.abs(v.vf);
 const D0 = (v) => v.def.body;
 const g0 = (V, v) => V.g.time - (v.smkL ?? -99) < 25; // el generador de humo necesita un respiro entre cortinas
+export const BEAM = 90; // m que alcanzan los faros
 const REACH = 1.5, sgn = Math.sign, G = 9.81;
 
 export class Vehicles {
@@ -219,7 +220,7 @@ export class Vehicles {
   // altura a la que va cada uno: con la escotilla abierta, de pie en el asiento y con medio cuerpo fuera
   level(v, a) { const q = v.def.seats[a.seat], k = hatchOpen(a) ? 0.52 : 0; a.zs = [q.z + k, q.top + k]; }
   setHatch(v, s, open, by) { const q = v.def.seats[s]; if (!q || !q.hatch || !v.hatch || !!v.hatch[s] === !!open || v.over) return false; if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'esc', v: v.id, k: s, o: open ? 1 : 0, by: by ? by.id : 0 }); return true; } v.hatch[s] = open ? 1 : 0; v.dirty = true; const a = v.seats[s], [x, y] = v.toWorld(q.x, q.y); if (a && !a.trans) this.level(v, a); this.g.audio?.play(open ? 'veh_open_h' : 'veh_close_h', x, y, { gain: 0.5, wet: 0.3, rate: 1.2 }); if (this.auth) this.g.noise(x, y, 14, 'door', by); return true; }
-  place(v, a) { const { x, y } = this.seatAt(v, a.seat), [X, Y] = v.toWorld(x, y); a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.vx = v.vx; a.vy = v.vy; a.speed = 0; const P = v.def.seats[a.seat].port; a.pv = P && !a.trans && a.alive && !a.downed ? v.toWorld(P[0], P[1]) : null; if (!P) a.portK = 0; }
+  place(v, a) { const { x, y } = this.seatAt(v, a.seat), [X, Y] = v.toWorld(x, y); a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.vx = v.vx; a.vy = v.vy; a.speed = 0; const P = v.def.seats[a.seat].port; a.pv = null; if (!P) a.portK = 0; else if (!a.trans && a.alive && !a.downed) { const q = this.portAim(a, a.aim), t = 0.19 / Math.max(0.5, Math.abs(Math.sin(q - v.h))), o = v.toWorld(P[0], P[1]); a.pv = [o[0] + Math.cos(q) * t, o[1] + Math.sin(q) * t]; } } // pv: la boca, ya fuera de la chapa, en la línea del cañón
   // la tronera: meter el cañón lleva algo más de medio segundo; si no se usa en cuatro, se saca. Mientras está metido, el arma no pasa de su sector
   port(a, dt) { if (!a.pv) { a.portK = 0; return; } const t = this.g.time; if (a.ads || a.gun.recoil > 0.3) a.portT = t; const on = t - (a.portT ?? -9) < 4 && a.gun.reload < 0 ? 1 : 0; a.portK = clamp((a.portK || 0) + (on ? dt : -dt) / 0.6, 0, 1); a.aim = this.portAim(a, a.aim); }
   portAim(a, ang, m = 0) { const s = a.veh.def.seats[a.seat], c = (s.fire[0] + s.fire[1]) / 2, h = (s.fire[1] - s.fire[0]) / 2 + m; return a.veh.h + c + clamp(angDiff(ang, a.veh.h + c), -h, h); }
@@ -341,6 +342,11 @@ export class Vehicles {
   askSmoke(a, v) { if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'humo', v: v.id, by: a.id }); return; } if (!this.smokeOn(v) && a.isPlayer) this.g.hud?.toast(v.engine ? 'El generador de humo aún no está listo' : 'El humo necesita el motor en marcha'); }
   askDoor(a, v, i) { if (this.auth) this.toggleDoor(v, i, a); else this.g.net.toHost({ t: 'vreq', a: 'door', v: v.id, k: i, by: a.id }); }
   askEngine(a, v, on) { if (this.auth) on ? v.startEngine() : v.stopEngine(); else { this.g.net.toHost({ t: 'vreq', a: 'eng', v: v.id, k: on ? 1 : 0, by: a.id }); if (on) { v.startEngine(); } else v.stopEngine(); } }
+  // cuánta luz de faros le da a alguien (0 a 1): dentro del haz, a la vista y a menos de BEAM metros. Quien va en un vehículo con los faros puestos también se delata
+  beam(a) {
+    let l = 0; for (const v of this.list) { if (!v.lit || v.asleep || v.dead || v.hp.battery <= 0) continue; if (a.veh === v) { l = Math.max(l, 0.7); continue; } const dx = a.x - v.x, dy = a.y - v.y, d = Math.hypot(dx, dy); if (d > BEAM || d < 1) continue; const k = (dx * v.cos + dy * v.sin) / d; if (k < 0.84) continue; const q = clamp((k - 0.84) / 0.1, 0, 1) * Math.pow(1 - d / BEAM, 0.7), f = v.def.L / 2 + 0.3; if (q > l && this.g.world.los(v.x + v.cos * f, v.y + v.sin * f, 0.95, a.x, a.y, 1)) l = q; }
+    return l;
+  }
   askLights(a, v) { if (v.hp.battery <= 0) return; this.g.audio?.foley('flashlight', a.x, a.y, 0.6); if (this.auth) { v.lit = v.lit ? 0 : 1; v.dirty = true; } else this.g.net.toHost({ t: 'vreq', a: 'luz', v: v.id, by: a.id }); }
   // ================================================================ conducir solo, por la red de caminos (compañeros IA)
   // L: ruta ya calculada · max: velocidad tope (m/s) · after: vehículo al que sigue, a cierta distancia

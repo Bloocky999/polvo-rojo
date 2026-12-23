@@ -370,6 +370,8 @@ export class Rig {
       this.reach(L(h2), L(h1)); return;
     }
     if (this.upperTwist) this.upper.rotation += this.upperTwist;
+    // por una tronera: el cañón pasa siempre por ella y es el arma la que gira; el tronco se queda quieto y los brazos la siguen
+    if (a.port) { const P = this.toLocal(a, a.port.p), k = a.port.k, r = angDiff(a.port.aim, this.upper.rotation), d = 61 + rec * 4.5; gx = lerp(gx, P[0] - Math.cos(r) * d, k); gy = lerp(gy, P[1] - Math.sin(r) * d, k); gr = lerp(gr, r, k); this.gun.scale.x = lerp(this.gun.scale.x, 1, k); head[0] += 2 * k; head[1] += clamp(gy, -9, 9) * 0.5 * k; }
     gx += glx; gy += gly; this.gun.position.set(gx, gy); this.gun.rotation = gr;
     const sx = this.gun.scale.x, cs = Math.cos(gr), sn = Math.sin(gr), T = (p) => [gx + p[0] * sx * cs - p[1] * sn, gy + p[0] * sx * sn + p[1] * cs];
     { // nadie tiene el brazo más largo que su brazo: al recargar se acerca el arma al cuerpo; si solo se sujeta, la mano se agarra más atrás

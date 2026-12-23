@@ -164,7 +164,7 @@ export class Renderer {
     const sel = [];
     for (const L of list) {
       if (L.off) continue; const d = Math.hypot(L.x - cx, L.y - cy); if (d > viewR + L.r) continue;
-      L._s = (L.prio || 0) * 100 + L.int * L.r / (1 + d * 0.05); sel.push(L);
+      L._s = (L.prio || 0) * 100 + L.int * L.r / (1 + d * 0.05) * (L.beam ? 4 : 1); sel.push(L);
     }
     sel.sort((a, b) => b._s - a._s); return sel.slice(0, 16);
   }
@@ -187,7 +187,7 @@ export class Renderer {
     const eye = st.eye; org[0] = eye.x; org[1] = eye.y; org[2] = eye.z; org[3] = eye.r;
     lights.forEach((L, i) => {
       const fl = L.fire ? 0.72 + 0.28 * noise1(t * 9 + i * 7, 3) * noise1(t * 3.1 + i, 4) * 1.4 : 1;
-      LP.set([L.x, L.y, L.z, L.r], i * 4); LC.set([L.color[0], L.color[1], L.color[2], L.int * fl * (L.mul ?? 1)], i * 4);
+      LP.set([L.x, L.y, L.z, L.r], i * 4); LC.set([L.color[0], L.color[1], L.color[2], L.int * fl * (L.mul ?? 1) * (L.beam ? -1 : 1)], i * 4);
       if (L.spot) LD.set([L.spot[0], L.spot[1], L.spot[2] ?? 0.95, L.spot[3] ?? 0.8], i * 4);
       org.set([L.x, L.y, L.z, L.r], (i + 1) * 4);
     });

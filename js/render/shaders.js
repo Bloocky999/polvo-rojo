@@ -330,11 +330,13 @@ vec3 dynLights(vec3 P, vec3 n, vec3 alb){
   vec3 acc=vec3(0);
   for(int i=0;i<16;i++){ if(i>=uNL) break; vec4 lp=uLP[i]; vec3 d=lp.xyz-P; float dist=length(d); if(dist>lp.w) continue;
     vec3 l=d/max(dist,1e-3); float ndl=max(dot(n,l),0.); if(ndl<=0.) continue;
-    float att=pow(clamp(1.-dist/lp.w,0.,1.),2.)/(1.+dist*dist*0.35);
+    float att=pow(clamp(1.-dist/lp.w,0.,1.),2.)/(1.+dist*dist*0.35), pw=uLC[i].a;
+    // faros (potencia negativa): un haz concentrado que apenas pierde con la distancia y que da de lleno aunque salga casi a ras de suelo
+    if(pw<0.){ pw=-pw; ndl=mix(ndl,1.,.6); att=pow(clamp(1.-dist/lp.w,0.,1.),1.1)*(.35+.65*smoothstep(1.,16.,dist)); }
     vec4 sd=uLD[i]; if(sd.w>0.){ float cs=dot(normalize(-d.xy),sd.xy); att*=smoothstep(sd.w,sd.z,cs); }
     float sh=polar(i+1,lp.xy,lp.w,P.xy,0.18);
     if(P.z>lp.z+0.3) sh*=0.;
-    acc+=alb*uLC[i].rgb*uLC[i].a*att*ndl*sh;
+    acc+=alb*uLC[i].rgb*pw*att*ndl*sh;
   }
   return acc;
 }

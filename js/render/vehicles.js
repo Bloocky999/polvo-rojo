@@ -5,6 +5,7 @@ import { artOf, wheelTex, doorTex, drawM2, drawShield, PAINT, LUGS, poke } from 
 import { turretTex, lidTex, trackTex, LIDS } from './bmpArt.js';
 import { sideTex, wheelSide, drawSpill } from './vehicleSide.js';
 import { TPPM } from './paint.js';
+import { BEAM } from '../sim/vehicles.js';
 import { MAXB, SUN, AO } from './shade.js';
 import { Skin, paintMarks } from './vehicleMarks.js';
 import { SM, GM } from '../world/materials.js';
@@ -105,5 +106,5 @@ export class VehicleView {
     if (v.leak > 0 && v.fuel > 0 && Math.random() < dt * 4) { const [X, Y] = at(-1.2, 0.4); fx.decal(fx.T.soft, X + rnd(-0.1, 0.1), Y + rnd(-0.1, 0.1), rnd(0.2, 0.5), 0, 0x15110a, 0.3); }
   }
   // focos encendidos (de noche se notan; de día, casi nada)
-  lamps(out) { const v = this.v; if (!v.lit || v.hp.battery <= 0 || v.dead || v.asleep || this.alpha < 0.3) return; const h = v.h, c = Math.cos(h), s = Math.sin(h); for (const [lx, ly] of this.D.lights) { const [x, y] = v.toWorld(lx + 0.1, ly); out.push({ x, y, z: 0.85, r: 34, color: [1, 0.93, 0.8], int: this.g.night ? 2.1 : 0.7, spot: [c, s, 0.965, 0.8], prio: 3 }); } }
+  lamps(out) { const v = this.v; if (!v.lit || v.hp.battery <= 0 || v.dead || v.asleep || this.alpha < 0.3) return; const h = v.h, c = Math.cos(h), s = Math.sin(h); for (const [lx, ly] of this.D.lights) { const [x, y] = v.toWorld(lx + 0.1, ly); out.push({ x, y, z: 0.85, r: BEAM + 5, beam: 1, color: [1, 0.94, 0.82], int: this.g.night ? 0.42 : 0.5, spot: [c, s, 0.99, 0.82], prio: 3 }); } }
 }
