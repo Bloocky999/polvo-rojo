@@ -33,12 +33,14 @@ Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licen
 
 ## Voces
 
-Las frases son texto propio, leído por voces neuronales con [Piper](https://github.com/rhasspy/piper) y guardado en `js/audio/voiceBank.js`.
-Se rehacen con `tools/voces/hacer.py` (los textos, en `tools/voces/textos.py`).
+Las frases son texto propio, leído por voces neuronales y guardado en `js/audio/voiceBank.js`. La entonación, las pausas y el esfuerzo de cada
+situación se ajustan con Praat (`praat-parselmouth`). Se rehacen con `tools/voces/hacer.py`; los textos están en `tools/voces/textos.py`.
 
-| Idioma | Voz | Origen | Licencia |
-|---|---|---|---|
-| Inglés | en_US-libritts_r-medium, locutores 438, 642, 876, 186 y 648 | [LibriTTS-R](http://www.openslr.org/141/) | CC BY 4.0 |
-| Árabe | ar_JO-kareem-medium | [arabicttstrain](https://github.com/AliMokhammad/arabicttstrain/), de Ali Mokhammad | la que indique su página; la ficha de la voz no concreta ninguna |
+| Idioma | Voz | Licencia |
+|---|---|---|
+| Inglés | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) 1.0: fenrir, puck, michael, liam, echo y onyx | Apache 2.0 |
+| Inglés, quejidos | Piper en_US-libritts_r-medium ([LibriTTS-R](http://www.openslr.org/141/)) | CC BY 4.0 |
+| Árabe, hombres | Piper ar_JO-kareem-medium ([arabicttstrain](https://github.com/AliMokhammad/arabicttstrain/)) | la de su página; la ficha de la voz no concreta ninguna |
+| Árabe, mujeres | ar_JO-SA_dii-high, de OpenVoiceOS y TigreGotico | CC BY-NC-SA 4.0: solo uso no comercial, citando y con la misma licencia |
 
-El juego es de uso privado. Antes de distribuirlo habría que aclarar la licencia de la voz árabe.
+El juego es de uso privado. Antes de distribuirlo habría que aclarar la licencia de la voz árabe de hombre y respetar la de mujer.

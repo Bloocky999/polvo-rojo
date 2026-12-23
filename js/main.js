@@ -7,6 +7,7 @@ import { buildProcedural, sectorName } from './world/procgen.js';
 import { terrBase } from './ui/tacmap.js';
 import { Karzhan } from './world/karzhan.js';
 import { LibUI } from './ui/libui.js';
+import { RadioUI } from './ui/radio.js';
 import { Saves, openStore } from './core/saves.js';
 import { Equip } from './ui/equip.js';
 import { Settings } from './ui/settings.js';
@@ -42,13 +43,13 @@ const DT = 1 / 60, TERR_SIZE = 1024;
 // ---------------------------------------------------------------- entrada
 // mapa: una pulsación, un cambio. Con M mantenida el teclado repite la tecla, y algunos sistemas lo hacen soltándola y pulsándola
 let mHeld = false, mUp = -1e9;
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'Digit8', 'Digit9', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyO', 'KeyP', 'Digit8', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const zeus = new ZeusUI(inp); // se engancha a la partida al empezar
-const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open) || (game.libUI && game.libUI.open);
+const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open) || (game.libUI && game.libUI.open) || (game.radUI && game.radUI.open);
 // mapa abierto: el ratón es del mapa; se puede seguir andando, pero no se apunta ni se dispara
 function openMap(v) { game.orderMenu?.hide(); game.mapOpen = v; inp.mouseL = inp.mouseR = false; game.hud.showMap(v); }
-function closeUI() { game.orderMenu?.hide(); game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); game.libUI?.open && game.libUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
+function closeUI() { game.orderMenu?.hide(); game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); game.libUI?.open && game.libUI.hide(); game.radUI?.open && game.radUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.has(e.code) && game.running) e.preventDefault(); if (zeus.on && game.running && !game.menuOpen && !game.paused) return; // el teclado es de Zeus (ui/zeus.js)
   // con un menú abierto (inventario o médico) el juego sigue en tiempo real, pero el operador no se mueve
@@ -59,7 +60,6 @@ addEventListener('keydown', (e) => {
     if ((e.code === 'Tab' || e.code === 'KeyI') && pa?.alive) { e.preventDefault(); if (game.invUI.open) closeUI(); else { closeUI(); game.invUI.show(game.loot.near(game.player.a)); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; } return; }
     if (e.code === 'KeyH' && pa?.alive) { if (game.medUI.open) closeUI(); else { closeUI(); game.medUI.show(); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; } return; }
     if (e.code === 'KeyP' && pa && game.warView && game.warView.lib) { e.preventDefault(); if (game.libUI.open) closeUI(); else game.openLib(); return; }
-    if (e.code === 'Digit9' && pa && game.warView && game.warView.lib && !game.mapOpen) { e.preventDefault(); if (game.libUI.open) closeUI(); else game.openLib('radio'); return; }
     if (e.code === 'Escape' && uiOpen()) { closeUI(); return; }
     if (e.code === 'Escape' && game.mapOpen) { openMap(false); return; }
   }
@@ -233,7 +233,7 @@ async function boot(cfg) {
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   { const S = theatre.pl.sel; game.tac = { mk: JSON.parse(JSON.stringify(S.mk || [])), rt: JSON.parse(JSON.stringify(S.rt || [])) }; } // ruta y marcadores del plan
   game.hud = new HUD(game); game.orderMenu?.destroy(); game.orderMenu = new OrderMenu(game);
-  game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game); if (kz) { game.libUI = new LibUI(game, { close: closeUI }); if (game.lib) { game.lib.save = () => KZ.save(game.lib.pack()); setInterval(() => { if (game.running && !game.ended && !game.paused) game.lib.save(); }, 60000); addEventListener('pagehide', () => { if (game.running && !game.ended) game.lib.save(); }); } } zeus.attach(game, { close: closeUI, map: openMap, pause: togglePause });
+  game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game); if (kz) { game.libUI = new LibUI(game, { close: closeUI }); game.radUI = new RadioUI(game, { close: closeUI }); game.events.on('radio', () => game.openRadio()); if (game.lib) { game.lib.save = () => KZ.save(game.lib.pack()); setInterval(() => { if (game.running && !game.ended && !game.paused) game.lib.save(); }, 60000); addEventListener('pagehide', () => { if (game.running && !game.ended) game.lib.save(); }); } } zeus.attach(game, { close: closeUI, map: openMap, pause: togglePause });
   game.events.on('bolt', (x, y) => { const R = Math.random, zig = (x0, y0, x1, y1, n, s) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = i && i < n ? s : 0; return [x0 + (x1 - x0) * t + (R() - 0.5) * e, y0 + (y1 - y0) * t + (R() - 0.5) * e * 0.5]; }), M = zig(x + (R() - 0.5) * 8, y - 17, x, y, 11, 2.2); (game.bolts || (game.bolts = [])).push({ x, y, t: 0, L: [{ w: 1, p: M }, ...[3, 5, 8].map((i) => ({ w: 0.5, p: zig(...M[i], M[i][0] + (R() - 0.5) * 9, M[i][1] + 3 + R() * 3, 5, 1.4) }))] }); });
   game.events.on('env', (E) => { game.renderer.setEnvironment(E); game.renderer.rebake(); const s = E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; $('objK').textContent = `${D.name}, ${E.label}`; });
   if (touchCapable() && !game.touch) { game.touch = new TouchControls(game, inp); game.zoomT = Math.min(game.zoomT || 1, 0.8); }
@@ -355,7 +355,9 @@ function giveOrder(type, wx, wy, o = {}) {
 game.giveOrder = giveOrder;
 // fuego de mortero sobre un punto: explosivas, humo o iluminación
 game.askFire = (x, y, sh) => { const F = game.fires; if (!game.player.a.alive) return; if (idleHands(game.player.a)) game.player.a.startAct('radio', 2.4, { soft: 1 }); if (game.net && !game.net.isHost) { game.net.toHost({ t: 'fuego', by: game.player.a.id, x: Math.round(x), y: Math.round(y), sh }); return; } const e = F.request(game.player.a, x, y, sh); if (e) game.hud.toast(e); };
-game.openLib = (tab) => { const p = game.player.a, d = Math.hypot(inp.wx - p.x, inp.wy - p.y), at = !game.mapOpen && d > 12 ? { x: p.x + (inp.wx - p.x) * Math.min(1, 90 / d), y: p.y + (inp.wy - p.y) * Math.min(1, 90 / d) } : null; if (game.mapOpen) openMap(false); closeUI(); game.libUI.show(tab, at); if (tab === 'radio' && idleHands(p)) p.startAct('radio', 4, { soft: 1 }); inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; };
+game.openLib = () => { if (game.mapOpen) openMap(false); closeUI(); game.libUI.show(); lockUI(); };
+const lockUI = () => { inp.locked = true; document.body.classList.remove('playing'); inp.keys.clear(); inp.mouseL = inp.mouseR = false; };
+game.openRadio = () => { if (game.mapOpen) openMap(false); closeUI(); if (game.radUI && game.radUI.show()) lockUI(); };
 game.askLib = (o) => { const a = game.player.a; if (game.lib) { const t = game.lib.req(a, o); if (t) game.hud.toast(t); } else game.net?.toHost({ t: 'lib', by: a.id, o }); };
 game.askSupport = (x, y) => { const F = game.front; if (idleHands(game.player.a)) game.player.a.startAct('radio', 2.4, { soft: 1 }); if (F && F.ops) game.hud.toast(F.ops.support(game.player.a, x, y)); else game.net?.toHost({ t: 'opsup', by: game.player.a.id, x: Math.round(x), y: Math.round(y) }); };
 function step(dt) {
@@ -426,6 +428,6 @@ function frame(now) {
   R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
   R.adaptive(dtMs);
   game.audio.update(rt, { listener: Z ? { x: cam.x, y: cam.y } : { x: pa.x, y: pa.y }, indoor: !Z && W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
-  if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); game.invUI.update(); game.libUI?.update(); }
+  if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); game.invUI.update(); game.libUI?.update(); game.radUI?.update(); }
   if (game.mapOpen) game.hud.showMap(true); zeus.frame(dt);
 }

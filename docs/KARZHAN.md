@@ -28,9 +28,12 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
 
 Pruebas: `node tests/run.mjs karzhan`
 
-## Radio (tecla 9)
+## Radio de la base
 
-`war/relay.js` decide y `sim/sky.js` calcula las caídas. Se pide desde cualquier sitio, hasta tres envíos a la vez, y se paga al pedir.
+El aparato está fijo en cada base, en la mesa junto a la antena (`RAD` en `war/lib.js`), y se usa con F delante de él. `ui/radio.js` es la
+pantalla: se elige una tarjeta y se marca el punto en el mapa, o se arrastra hasta él. `plan()`, en `war/relay.js`, dice si se puede entregar
+ahí, por dónde vendrá y cuánto tarda; lo usan igual la pantalla y el anfitrión. `sim/sky.js` calcula las caídas. Hasta tres envíos a la vez; se
+paga al pedir y se puede anular mientras no haya llegado al punto. No se entrega en un sector de la milicia.
 
 - En paracaídas (unos 45 s): caja de munición y curas, equipo de fuego, escuadra, Humvee de carga y Humvee artillado (1 base). Hace falta un
   sitio despejado. En el aire no son personajes: aparecen al tocar el suelo, así que nadie puede dispararles mientras bajan.

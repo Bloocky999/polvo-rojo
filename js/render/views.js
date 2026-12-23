@@ -99,7 +99,7 @@ function drawPKMt(g) {
   // asas de pala del afuste
   g.lineStyle(2.4, 0x1e1e1e).moveTo(-30, -5).lineTo(-36, -9).moveTo(-30, 5).lineTo(-36, 9).lineStyle(0);
 }
-function drawDShK(g) {
+export function drawDShK(g) {
   g.clear();
   // escudo, cajón largo, radiador del cañón, freno de boca, mira de anillo, caja de 50
   g.beginFill(0x1f2220).drawRoundedRect(-24, -5.5, 48, 11, 2).endFill(); g.beginFill(0x2c302d).drawRect(-20, -6.2, 30, 1.6).endFill();
@@ -127,7 +127,7 @@ function drawTripod(g, kind) {
   if (kind === 'dshk') { g.beginFill(0x2f2e2a).drawCircle(-56, 0, 9).endFill(); g.beginFill(0x3c3b36).drawCircle(-56, 0, 6).endFill(); } // asiento del tirador
 }
 
-class EmplacementView {
+export class EmplacementView {
   constructor(game, M) {
     const R = game.renderer; this.M = M;
     this.base = new PX.Graphics(); drawTripod(this.base, M.kind); this.base.scale.set(0.01); this.base.position.set(M.x, M.y); this.base.rotation = M.dir;

@@ -6,7 +6,7 @@
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
 import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
-import { clip, radioize, LINES, speechDur } from './speech.js';
+import { clip, radioize, LINES, speechDur, loadVoices } from './speech.js';
 import { clamp, rnd, R, dist } from '../core/util.js';
 import { GM } from '../world/materials.js';
 import { VehicleAudio } from './vehicle.js';
@@ -134,7 +134,7 @@ export class AudioEngine {
   casing(x, y, gm, final, k) { if (!this.ready) return; const big = k === '50' || k === '108', hull = k === '12' || k === '40'; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft || hull ? 'casing_soft' : 'casing_hard', x, y, { rate: (big ? 0.6 : hull ? 0.7 : k === '9' ? 1.2 : k === '54' || k === '51' ? 0.9 : 1) * rnd(0.94, 1.06), gain: (big ? 0.55 : 1) * (soft ? 0.05 : 0.085) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
   voice(kind, x, y, id) { if (!this.ready) return; const v = this.buf.get('voice_' + kind); if (!v) return; this.play('voice_' + kind, x, y, { buf: v[(id * 3 + R.int(0, 2)) % v.length], rate: 0.88 + (id % 6) * 0.045, gain: kind === 'pain' ? 0.9 : 1.15, wet: 0.4 }); }
   // voces: cada frase está grabada (voiceBank.js) y se descomprime la primera vez que hace falta; después se guarda
-  initSpeech() { this.vcache = new Map(); this.vreq = new Map(); this.lastVar = {}; }
+  initSpeech() { this.vcache = new Map(); this.vreq = new Map(); this.lastVar = {}; loadVoices(); }
   voiceKey(lang, sit, v, spk, radio) { return lang + '|' + sit + '|' + v + '|' + spk + '|' + (radio ? 1 : 0); }
   requestVoice(lang, sit, v, spk, radio, play, woman) {
     const key = this.voiceKey(lang, sit, v, spk, radio) + (woman ? 'm' : ''), w = this.vreq.get(key); if (w) { if (play) w.push(play); return; } const c = clip(lang, sit, v, spk, woman); if (!c) return; const L = play ? [play] : []; this.vreq.set(key, L);

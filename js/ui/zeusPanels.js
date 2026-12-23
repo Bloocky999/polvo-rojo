@@ -3,6 +3,7 @@
 import { h, add, icon, btn, seg, tabs, col } from './kit.js';
 import { UNITS, GROUPS, VEHS, PROPS, COMPS, TOOLS, TASKS, WPS, LIMITS, LIMN, SIDES } from '../sim/zeusCat.js';
 import { ENV } from '../world/env.js';
+import { Preview, thumb } from './preview.js';
 import { terrBase, cityBase } from './tacmap.js';
 import { clamp } from '../core/util.js';
 const SC = ['own', 'foe', 'ok'], DIRS = [['E', 0], ['SE', 1], ['S', 2], ['SO', 3], ['O', 4], ['NO', 5], ['N', 6], ['NE', 7]], MC = [['ac', 'Arena'], ['own', 'Azul'], ['foe', 'Rojo'], ['ok', 'Verde']];
@@ -14,9 +15,9 @@ export class Panels {
     for (const e of [this.top, this.L, this.R, this.B, this.A, this.H]) for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu']) e.addEventListener(t, (v) => { v.stopPropagation(); if (t === 'contextmenu') v.preventDefault(); });
     // con el teclado en un botón, las teclas de la cámara seguirían yendo a él
     addEventListener('click', (e) => { if (Z.on && e.target.closest && e.target.closest('#zTop,#zL,#zR,#zB,#zAtt') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) document.activeElement?.blur(); });
-    this.head(); this.right(); this.left();
+    this.pv = new Preview(this.g); this.head(); this.right(); this.left();
   }
-  show(v) { for (const e of [this.top, this.L, this.R]) e.hidden = !v; if (!v) { this.B.hidden = this.A.hidden = this.H.hidden = true; this.att = null; } else { this.dirty = true; this.left(); } if (v && !this.seen) { this.seen = 1; } }
+  show(v) { for (const e of [this.top, this.L, this.R]) e.hidden = !v; if (!v) { this.pv.hide(); this.B.hidden = this.A.hidden = this.H.hidden = true; this.att = null; } else { this.dirty = true; this.left(); } if (v && !this.seen) { this.seen = 1; } }
   // ---------------------------------------------------------------- arriba
   head() {
     const U = this.U, tg = (t, f, tip) => btn(t, () => { f(); this.dirty = true; }, 'sm gho', { 'data-tip': tip }); this.bud = Object.keys(LIMITS).map((k) => { const u = h('u'), n = h('b'); const e = h('div.zBd', h('span', LIMN[k]), n, h('i.bar', u)); return { k, e, u, n }; }); this.clk = h('b.zClk');
@@ -28,7 +29,7 @@ export class Panels {
     this.crewB = h('label.zCk', h('input', { type: 'checkbox', checked: U.crewOn, onchange: (e) => { U.crewOn = e.target.checked; this.items(); } }), 'Con dotación'); add(this.R, tabs(cats, this.cat, (v) => { this.cat = v; this.items(); }), h('div.zF', this.sg, f, this.crewB), this.list); this.items();
   }
   items() {
-    const U = this.U, L = this.list, q = this.q, norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), ok = (n) => !q || norm(n).includes(norm(q)); L.textContent = ''; this.rows = []; const s = this.side, row = (t, k, n, sub, ic, o) => { if (!ok(n)) return null; const e = h('button.zI', { type: 'button', onclick: () => { const P = U.plc; if (P && P.t === t && P.k === k) { U.plc = null; this.dirty = true; } else U.hold(t, k, o); } }, icon(ic), h('span', n), sub ? h('small', sub) : null); e._k = t + k; this.rows.push(e); return e; }, sec = (n, R) => { R = R.filter(Boolean); if (R.length) add(L, h('h4', n), R); };
+    const U = this.U, L = this.list, q = this.q, norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), ok = (n) => !q || norm(n).includes(norm(q)); L.textContent = ''; this.pv.hide(); this.rows = []; const s = this.side, row = (t, k, n, sub, ic, o) => { if (!ok(n)) return null; const e = h('button.zI', { type: 'button', onclick: () => { const P = U.plc; if (P && P.t === t && P.k === k) { U.plc = null; this.dirty = true; } else U.hold(t, k, o); }, onpointerenter: () => this.pv.show(t, k, e, s), onpointerleave: () => this.pv.hide(), onfocus: () => e.matches(':focus-visible') && this.pv.show(t, k, e, s), onblur: () => this.pv.hide() }, t === 'tool' ? icon(ic) : thumb(this.g, t, k), h('span', n), sub ? h('small', sub) : null); e._k = t + k; this.rows.push(e); return e; }, sec = (n, R) => { R = R.filter(Boolean); if (R.length) add(L, h('h4', n), R); };
     this.sg.hidden = !(q || this.cat === 'uni' || this.cat === 'veh'); this.crewB.hidden = this.cat !== 'veh' && !q; const A = (c) => q || this.cat === c;
     if (A('uni')) { sec('Soldados sueltos'.replace('Soldados', s === 2 ? 'Vecinos' : 'Soldados'), Object.entries(UNITS).filter(([, u]) => u.side === s).map(([k, u]) => row('unit', k, u.n, '', 'user'))); sec('Grupos a pie', Object.entries(GROUPS).filter(([, G]) => G.side === s && !G.v).map(([k, G]) => row('group', k, G.n, `${G.u.length}`, 'mp'))); }
     if (A('veh')) { sec('Vehículos', Object.entries(VEHS).map(([k, n]) => row('veh', k, n, '', 'convoy', { side: s }))); sec('Con su gente', Object.entries(GROUPS).filter(([, G]) => G.side === s && G.v).map(([k, G]) => row('group', k, G.n, `${G.u.length}`, 'escolta'))); }

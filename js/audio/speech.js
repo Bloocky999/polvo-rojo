@@ -1,7 +1,6 @@
 // Voces. La milicia y los vecinos hablan en árabe; el equipo y el mando, en inglés. Las frases son propias y están sintetizadas de antemano
 // con una red neuronal (voiceBank.js, lo genera tools/voces): aquí solo se dice qué frases hay, a quién le toca cada voz y cómo suena por radio.
 // Las palabras en mayúsculas de LINES no se oyen: dan la duración, que tiene que ser la misma en todas las máquinas.
-import { VOICES, DATA } from './voiceBank.js';
 export const VSR = 22050;
 const TAU = Math.PI * 2;
 function rng(seed) { let s = seed >>> 0 || 1; const f = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; f.int = (a, b) => a + Math.floor(f() * (b - a + 1)); f.pick = (arr) => arr[Math.floor(f() * arr.length)]; f.w = (o) => { let t = 0; for (const k in o) t += o[k]; let x = f() * t; for (const k in o) { x -= o[k]; if (x <= 0) return k; } return Object.keys(o)[0]; }; return f; }
@@ -95,18 +94,21 @@ export const LINES = {
 
 
 // ---------------------------------------------------------------- a quién le toca cada voz
-const RATE = [0.95, 1.0, 0.92, 1.05, 0.98, 1.03, 0.9, 1.08]; let RAW = null;
-// voz grabada de una frase: { d: mp3, rate: velocidad }. woman: voz más aguda
+const RATE = [0.98, 1.0, 0.97, 1.03, 0.96, 1.02, 0.95, 1.04]; let RAW = null, BANK = null;
+// las voces pesan: se traen aparte, con el juego ya en marcha
+export const loadVoices = () => import('./voiceBank.js').then((m) => { BANK = m; }).catch((e) => console.warn('No se han podido cargar las voces:', e && e.message));
+// voz grabada de una frase: { d: mp3, rate: velocidad }. woman: la de una vecina (si esa frase no la tiene, la de hombre, más aguda)
 export function clip(lang, sit, v, spk, woman) {
-  const en = lang === 'varan', one = en && /^(order|ask|base)_/.test(sit), k = `${en ? 'v' : 'q'}|${sit}|${v}|${one ? 0 : spk % (en ? 5 : 2)}`, q = VOICES[k]; if (!q) return null;
-  if (!RAW) { const s = atob(DATA); RAW = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) RAW[i] = s.charCodeAt(i); }
-  return { d: RAW.slice(q[0], q[0] + q[1]).buffer, rate: woman ? 1.24 + (spk % 3) * 0.04 : one ? 1 : en ? 1 + ((spk * 5) % 4 - 1.5) * 0.012 : RATE[spk % 8] };
+  if (!BANK) return null; const VOICES = BANK.VOICES;
+  const en = lang === 'varan', one = en && /^(order|ask|base)_/.test(sit), b = `${en ? 'v' : 'q'}|${sit}|${v}|`, w = woman && VOICES[b + 'w'], q = w || VOICES[b + (one ? 0 : spk % (en ? 5 : 3))]; if (!q) return null;
+  if (!RAW) { const s = atob(BANK.DATA); RAW = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) RAW[i] = s.charCodeAt(i); }
+  return { d: RAW.slice(q[0], q[0] + q[1]).buffer, rate: w ? 0.96 + (spk % 4) * 0.03 : woman ? 1.24 + (spk % 3) * 0.04 : one ? 1 : en ? 1 + ((spk * 5) % 4 - 1.5) * 0.012 : RATE[spk % 8] };
 }
 // radio: banda estrecha, saturación, siseo y clics de apertura/cierre con pitido de fin de transmisión
 export function radioize(a, seed = 3, sr = VSR) {
   const rnd = rng(seed), pre = (0.09 * sr) | 0, post = (0.16 * sr) | 0, n = a.length + pre + post, o = new Float32Array(n);
   const hp = new BQ('hp', 330, 0.7, sr), lp = new BQ('lp', 3700, 0.8, sr), lp2 = new BQ('lp', 3900, 0.7, sr);
-  for (let i = 0; i < a.length; i++) { let v = lp.p(hp.p(a[i])); v = Math.tanh(v * 1.9) * 0.62; o[pre + i] = lp2.p(v); }
+  for (let i = 0; i < a.length; i++) { let v = lp.p(hp.p(a[i])); v = Math.tanh(v * 1.45) * 0.72; o[pre + i] = lp2.p(v); }
   const hs = new BQ('bp', 2400, 0.6, sr); for (let i = 0; i < n; i++) o[i] += hs.p(rnd() * 2 - 1) * (i < pre || i > n - post ? 0.07 : 0.01);
   for (let i = 0; i < 160; i++) o[i] += (rnd() - 0.5) * (1 - i / 160) * 0.9; // clic de apertura
   const bs = n - post + ((0.02 * sr) | 0); for (let i = 0; i < (0.07 * sr) | 0; i++) o[bs + i] += Math.sin(TAU * 1250 * i / sr) * 0.18 * Math.min(1, i / 60) * Math.min(1, ((0.07 * sr) - i) / 60);
@@ -116,4 +118,6 @@ export function radioize(a, seed = 3, sr = VSR) {
 
 // duración aproximada de una frase (s). La IA la usa para no pisarse al hablar, así que no puede depender de si el sonido
 // ya está sintetizado ni de qué variante ha salido: sale solo del texto
-export function speechDur(lang, sit) { const L = LINES[lang] && LINES[lang][sit]; if (!L) return 0; let n = 0; for (let v = 1; v < L.length; v++) n += L[v].length; return 0.35 + (n / (L.length - 1)) * 0.3; }
+// cuánto dura de media cada situación (s), medido en las grabaciones: así nadie pisa la frase de otro. Lo saca tools/voces
+const DUR = { varan: { ready: 2.0, ack_follow: 1.31, ack_hold: 1.3, ack_move: 1.05, ack_suppress: 1.27, ack_regroup: 0.87, roe_free: 1.58, roe_hold: 1.11, contact: 1.5, grenade_in: 1.22, grenade_out: 0.88, rpg_in: 1.38, gl_out: 0.86, reload: 1.21, hit: 1.11, plate: 1.93, downed: 1.09, man_down: 1.21, medic_go: 1.32, medic_still: 2.19, treated: 2.24, revived: 1.36, up: 1.65, self_treat: 2.09, target_down: 0.69, jam: 1.24, order_mark: 0.99, ack_mark: 0.93, order_follow: 0.99, order_hold: 0.82, order_move: 1.11, order_suppress: 0.89, order_regroup: 1.04, order_roe_free: 0.8, order_roe_hold: 1.68, pain: 0.51, death: 0.61, ask_drop: 4.13, ask_road: 3.56, base_ok: 3.87, base_air: 4.46, base_road: 3.41, base_no: 3.23, landed: 2.11, driver: 2.24 }, qaliri: { spot: 1.98, suspicious: 1.62, alarm: 2.05, underfire: 1.55, attack: 1.57, reload: 1.21, grenade_out: 1.13, grenade_in: 1.37, downed: 1.25, man_down: 0.99, retreat: 1.76, flee: 1.17, move: 1.4, flank: 1.58, cover: 1.55, mount: 1.38, rescue: 1.9, command: 1.49, ambush_go: 1.17, ambush_wait: 1.25, found_body: 1.75, search: 1.22, taunt: 1.07, radio: 4.0, radio_idle: 2.75, chat: 2.43, pain: 0.73, death: 0.79, rpg_out: 1.29, civ_good: 2.1, civ_bad: 1.75, civ_join: 1.99 } };
+export function speechDur(lang, sit) { return LINES[lang] && LINES[lang][sit] ? (DUR[lang][sit] || 1) + 0.15 : 0; }

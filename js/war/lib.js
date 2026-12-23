@@ -22,10 +22,12 @@ export const SHOP = {
 const COST = { fob: [60, 0, 0], arm: [0, 6, 0], fix: [8, 0, 12], gar: [35, 30, 0], aid: [30, 0, 0], back: [10, 0, 0] };
 const TASK = { cache: ['Volar un alijo', 'Hay munición escondida. Destrúyela', 4], hvt: ['Eliminar a un jefe', 'Un mando de la milicia y su escolta', 6], scout: ['Reconocer un sector', 'Obsérvalo desde menos de 260 m durante 20 s', 0], convoy: ['Emboscar un convoy', 'Un camión con escolta entre dos sectores', 5] };
 // trazado de una base avanzada, mirando hacia +x: recinto de cestones con dos salidas
-const FOB = (() => { const L = [], w = 15, d = 11; for (let k = -13; k <= 13; k++) { const u = k * 1.08; if (Math.abs(k) > 0) L.push(['hesco', u, -d, 0], ['hesco', u, d, 0]); } for (let k = -9; k <= 9; k++) { const v = k * 1.08; if (Math.abs(k) > 3) L.push(['hesco', w, v, 0], ['hesco', -w, v, 0]); } L.push(['camo_net', -4, -5.6, 0], ['radio_desk', -5.4, -6.4, 0], ['table', -2.8, -5.8, 0], ['container', -10, 7, 0], ['container', -3.4, 7.6, 0], ['genset', -11.6, -7.2, 1.57], ['mast', -13, -9, 0], ['fuel_tank', 8.6, 7.6, 0], ['crate', 3, -8.6, 0.1], ['crate', 4.4, -8.4, 0.3], ['crate', 5.7, -8.7, 0], ['ammo', 7.4, -8.2, 0], ['ammo', 8.8, -8.4, 0.2], ['sandbags', 17.4, -5.4, 1.57], ['sandbags', 17.4, 5.4, 1.57], ['sandbags', -17.4, -5.4, 1.57], ['sandbags', -17.4, 5.4, 1.57]); return L; })();
+export const RAD = [0.4, -9.1]; // la radio de la base: se usa de pie, delante de ella
+const FOB = (() => { const L = [], w = 15, d = 11; for (let k = -13; k <= 13; k++) { const u = k * 1.08; if (Math.abs(k) > 0) L.push(['hesco', u, -d, 0], ['hesco', u, d, 0]); } for (let k = -9; k <= 9; k++) { const v = k * 1.08; if (Math.abs(k) > 3) L.push(['hesco', w, v, 0], ['hesco', -w, v, 0]); } L.push(['camo_net', -4, -5.6, 0], ['radio_desk', RAD[0], RAD[1], 0], ['mast', RAD[0] - 1.9, RAD[1] - 0.3, 0], ['table', -2.8, -5.8, 0], ['container', -10, 7, 0], ['container', -3.4, 7.6, 0], ['genset', -11.6, -7.2, 1.57], ['fuel_tank', 8.6, 7.6, 0], ['crate', 3, -8.6, 0.1], ['crate', 4.4, -8.4, 0.3], ['crate', 5.7, -8.7, 0], ['ammo', 7.4, -8.2, 0], ['ammo', 8.8, -8.4, 0.2], ['sandbags', 17.4, -5.4, 1.57], ['sandbags', 17.4, 5.4, 1.57], ['sandbags', -17.4, -5.4, 1.57], ['sandbags', -17.4, 5.4, 1.57]); return L; })();
 const PLOT = [-18, -12, -6, 0, 6, 12, 18].flatMap((u) => [-13, -9, -4.5, 0, 4.5, 9, 13].map((v) => [u, v]));
 const inbox = (r, m, x, y) => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m;
 const pay = (c) => c.map((v, i) => (v ? `${v} de ${RES[i]}` : '')).filter(Boolean).join(', ');
+export const radioAt = (f) => { const c = Math.cos(f.a || 0), s = Math.sin(f.a || 0); return [+(f.x + RAD[0] * c - (RAD[1] + 0.95) * s).toFixed(2), +(f.y + RAD[0] * s + (RAD[1] + 0.95) * c).toFixed(2)]; };
 export class Lib {
   constructor(g, st) {
     this.g = g; g.lib = this; this.T = g.terr; this.t = 0; this.t2 = 0; this.waves = []; this.men = new Map(); this.posts = new Map(); this.done = new Set(); this.hold = new Map(); this.cool = new Map(); this.back = new Map(); this.view0 = 0; this.R = () => S.next(); this.killed = g.civil ? g.civil.killed[0] : 0;
@@ -42,6 +44,7 @@ export class Lib {
   can(c) { return c.every((v, i) => this.s.res[i] >= v); } take(c) { c.forEach((v, i) => (this.s.res[i] -= v)); this.push = 1; }
   alarm(v) { this.s.alert = clamp(this.s.alert + v, 0, 100); } love(v) { this.s.rep = clamp(this.s.rep + v, -100, 100); }
   pay(c) { return pay(c); }
+  where(x, y) { const f = this.fob(x, y, 90); if (f) return ` en ${f.n}`; const q = this.T.secs.reduce((b, S0) => { const d = dist(S0.x, S0.y, x, y); return !b || d < b[0] ? [d, S0] : b; }, null); return q ? `, ${q[0] < 500 ? 'junto a' : `a ${(q[0] / 1000).toFixed(1).replace('.', ',')} km de`} ${q[1].n}` : ''; }
   // ---------------------------------------------------------------- cada pueblo tiene su opinión de nosotros (0 mala, 1 buena): la de partida, lo que
   // haya pasado allí (s.op) y algo de la fama general
   town(S0) { return S0.t === 'pueblo' || S0.t === 'capital'; }
@@ -139,7 +142,8 @@ export class Lib {
   // k: grupo del catálogo de Zeus. Aparecen en una vía, fuera de la vista, y el terreno a su alrededor se carga mientras llegan
   launch(k, tx, ty, o = {}) { this.waves.push(Object.assign({ k, tx, ty, t: this.g.time, x: 0, y: 0 }, o)); }
   gate(tx, ty, r0, r1) { const L = this.T.V.filter((v) => { if (v.adj.length < 2) return false; const d = dist(v.x, v.y, tx, ty); return d > r0 && d < r1 && this.near(v.x, v.y) > 230 && !this.fob(v.x, v.y, 260); }); return L.length ? L[(this.R() * L.length) | 0] : null; }
-  focus() { const L = []; for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70) L.push([w.x, w.y, 58]); return L; }
+  radio(x, y, m = 3.4) { return this.s.fobs.find((f) => { const [a, b] = radioAt(f); return dist(a, b, x, y) < m; }) || null; }
+  focus() { const L = this.relay ? this.relay.focus() : []; for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70) L.push([w.x, w.y, 58]); return L; }
   march() {
     const g = this.g, Z = g.zeus; for (const w of this.waves.slice()) {
       if (w.over) { this.waves.splice(this.waves.indexOf(w), 1); continue; }
@@ -220,7 +224,7 @@ export class Lib {
     for (const q of s.tasks) m.push({ k: { cache: 'demo', hvt: 'hvt', scout: 'scan', convoy: 'convoy' }[q.k], t: `${TASK[q.k][0]} ${q.k === 'convoy' ? q.w : q.k === 'hvt' ? q.w : `en ${q.w}`}`, s: 0, x: q.x, y: q.y, p: Math.round(q.p || 0), eta: q.at ? Math.max(0, Math.round(q.at - s.t)) : 0 });
     if (!m.length) m.push({ k: 'vivos', t: `Liberar las capitales: ${nc} de 6`, s: 0, x: 0, y: 0, p: Math.round(nc / 6 * 100) });
     const th = new Set(s.atk.filter((a) => !a.f).map((a) => a.id)), i = T.secs.map((q) => ({ id: q.id, k: KIND[q.t], n: q.n, x: q.x, y: q.y, s: this.mine(q.id) ? 0 : 1, op: this.town(q) ? Math.round(this.op(q.id) * 100) : undefined, th: th.has(q.id) ? 1 : 0, g: s.seen && s.seen[q.id] ? this.alive(q.id, true).length || undefined : undefined })); for (const f of s.fobs) i.push({ id: 1000 + f.id, k: 'fob', n: f.n, x: f.x, y: f.y, s: 0, th: s.atk.some((a) => a.f && a.id === f.id) ? 1 : 0 });
-    return { lib: 1, rd: 1, o: { n: 'Reconquista de Karzhán', ty: 'libre', m, s: [], a: [], e: fb ? { x: fb.x, y: fb.y, n: fb.n } : { x: near.x, y: near.y, n: '' }, en: fb ? fb.n : '', msg: s.msg.slice(-4), mn: s.mn, c: 0 }, u: [], c: [], i, z: [], res: s.res.map(Math.round), alert: Math.round(s.alert), rep: Math.round(s.rep), intel: Math.floor(s.intel), stock: s.stock, make: s.make || {}, offers: s.offers, tasks: s.tasks.map((q) => q.id), gar: s.gar, why: s.why, rad: this.relay.view(), nb: this.bases(), fobs: s.fobs.map((f) => ({ id: f.id, x: f.x, y: f.y, n: f.n })), car: this.g.vehicles.list.filter((v) => v.crates).map((v) => [v.id, v.crates]), own: Object.keys(s.own).length, kills: s.kills, cap: s.cap, t: Math.round(s.t) };
+    return { lib: 1, rd: 1, o: { n: 'Reconquista de Karzhán', ty: 'libre', m, s: [], a: [], e: fb ? { x: fb.x, y: fb.y, n: fb.n } : { x: near.x, y: near.y, n: '' }, en: fb ? fb.n : '', msg: s.msg.slice(-4), mn: s.mn, c: 0 }, u: [], c: [], i, z: [], res: s.res.map(Math.round), alert: Math.round(s.alert), rep: Math.round(s.rep), intel: Math.floor(s.intel), stock: s.stock, make: s.make || {}, offers: s.offers, tasks: s.tasks.map((q) => q.id), gar: s.gar, why: s.why, rad: this.relay.view(), nb: this.bases(), fobs: s.fobs.map((f) => ({ id: f.id, x: f.x, y: f.y, n: f.n, r: radioAt(f) })), car: this.g.vehicles.list.filter((v) => v.crates).map((v) => [v.id, v.crates]), own: Object.keys(s.own).length, kills: s.kills, cap: s.cap, t: Math.round(s.t) };
   }
   // ---------------------------------------------------------------- guardar
   pack() {
