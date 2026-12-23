@@ -66,7 +66,9 @@ Datos en `sim/vehicleDefs.js` (`bmp1`), torre en `sim/turret.js`, dibujo en `ren
 
 - **Coraza** (mm e inclinación): frontal 19/57°, glacis 7/80°, costados 16-18, puertas 16, torre 23/19/13. Un fusil no pasa; una .50 pasa el
   costado de cerca y no el frente; un AT4 o un RPG-7 pasan por cualquier lado.
-- **Tripulación**: conductor, jefe y tirador, más ocho fusileros con su tronera. Con la escotilla cerrada se ve por periscopios
+- **Tripulación**: conductor, jefe y tirador, más ocho fusileros con su tronera. Desde esas plazas
+  se mira y se dispara por la tronera (`port`): meter el cañón lleva 0,6 s, no gira más de 35 grados a cada lado y no caben lanzadores ni
+  granadas de mano (`Vehicles.port`, `portAim`). Vale igual para la IA. Con la escotilla cerrada se ve por periscopios
   (`crewSees`): un sector, peor, y nada pegado al casco. Con la escotilla abierta se ve todo y se asoma medio cuerpo, que se puede herir. La
   IA abre en calma y cierra en cuanto hay tiros. Si cae el conductor o el tirador, a los cinco segundos otro ocupa su sitio.
 - **Armas**: cañón 2A28 de 73 mm (PG-15V de carga hueca con cargador automático, 7,2 s; OG-15V de fragmentación a mano, 9,5 s) y PKT coaxial.

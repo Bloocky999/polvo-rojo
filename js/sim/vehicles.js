@@ -219,14 +219,17 @@ export class Vehicles {
   // altura a la que va cada uno: con la escotilla abierta, de pie en el asiento y con medio cuerpo fuera
   level(v, a) { const q = v.def.seats[a.seat], k = hatchOpen(a) ? 0.52 : 0; a.zs = [q.z + k, q.top + k]; }
   setHatch(v, s, open, by) { const q = v.def.seats[s]; if (!q || !q.hatch || !v.hatch || !!v.hatch[s] === !!open || v.over) return false; if (!this.auth) { this.g.net.toHost({ t: 'vreq', a: 'esc', v: v.id, k: s, o: open ? 1 : 0, by: by ? by.id : 0 }); return true; } v.hatch[s] = open ? 1 : 0; v.dirty = true; const a = v.seats[s], [x, y] = v.toWorld(q.x, q.y); if (a && !a.trans) this.level(v, a); this.g.audio?.play(open ? 'veh_open_h' : 'veh_close_h', x, y, { gain: 0.5, wet: 0.3, rate: 1.2 }); if (this.auth) this.g.noise(x, y, 14, 'door', by); return true; }
-  place(v, a) { const { x, y } = this.seatAt(v, a.seat), [X, Y] = v.toWorld(x, y); a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.vx = v.vx; a.vy = v.vy; a.speed = 0; }
+  place(v, a) { const { x, y } = this.seatAt(v, a.seat), [X, Y] = v.toWorld(x, y); a.px = a.x; a.py = a.y; a.x = X; a.y = Y; a.vx = v.vx; a.vy = v.vy; a.speed = 0; const P = v.def.seats[a.seat].port; a.pv = P && !a.trans && a.alive && !a.downed ? v.toWorld(P[0], P[1]) : null; if (!P) a.portK = 0; }
+  // la tronera: meter el cañón lleva algo más de medio segundo; si no se usa en cuatro, se saca. Mientras está metido, el arma no pasa de su sector
+  port(a, dt) { if (!a.pv) { a.portK = 0; return; } const t = this.g.time; if (a.ads || a.gun.recoil > 0.3) a.portT = t; const on = t - (a.portT ?? -9) < 4 && a.gun.reload < 0 ? 1 : 0; a.portK = clamp((a.portK || 0) + (on ? dt : -dt) / 0.6, 0, 1); a.aim = this.portAim(a, a.aim); }
+  portAim(a, ang, m = 0) { const s = a.veh.def.seats[a.seat], c = (s.fire[0] + s.fire[1]) / 2, h = (s.fire[1] - s.fire[0]) / 2 + m; return a.veh.h + c + clamp(angDiff(ang, a.veh.h + c), -h, h); }
   seat(v, dt) {
     this.pulls(v, dt);
     for (const M of v.guns) { M.sync(); M.update(dt); if (M.user && (!M.user.alive || M.user.mount !== M)) M.user = null; }
-    v.seats.forEach((a, i) => { if (!a) return; if (a.gone) { v.seats[i] = null; return; } if (!a.trans && !a.pull) this.place(v, a); if (a.alive && !a.isPlayer && a.seat === 0) a.aim = v.h + v.st * 0.6; else if (!a.alive) this.g.loot.move?.(a); });
+    v.seats.forEach((a, i) => { if (!a) return; if (a.gone) { v.seats[i] = null; return; } if (!a.trans && !a.pull) { this.place(v, a); if (v.def.seats[i].port) this.port(a, dt); } if (a.alive && !a.isPlayer && a.seat === 0) a.aim = v.h + v.st * 0.6; else if (!a.alive) this.g.loot.move?.(a); });
   }
   // ¿puede disparar desde su plaza hacia donde apunta?
-  canFire(a) { const s = a.veh.def.seats[a.seat]; if (a.trans) return false; if (a.mount) return a.mount.ok ? a.mount.ok() : true; if (!s || !s.fire) return false; const r = angDiff(a.aim, a.veh.h); return r >= s.fire[0] && r <= s.fire[1] || (r + 6.283 >= s.fire[0] && r + 6.283 <= s.fire[1]) || (r - 6.283 >= s.fire[0] && r - 6.283 <= s.fire[1]); }
+  canFire(a) { const s = a.veh.def.seats[a.seat]; if (a.trans) return false; if (a.mount) return a.mount.ok ? a.mount.ok() : true; if (!s || !s.fire) return false; if (s.port) { const w = a.gun.w; if (!a.pv || w.rocket || w.launcher) return false; a.portT = this.g.time; return a.portK >= 1 && Math.abs(angDiff(a.aim, this.portAim(a, a.aim))) < 0.02; } const r = angDiff(a.aim, a.veh.h); return r >= s.fire[0] && r <= s.fire[1] || (r + 6.283 >= s.fire[0] && r + 6.283 <= s.fire[1]) || (r - 6.283 >= s.fire[0] && r - 6.283 <= s.fire[1]); }
   // ================================================================ balas
   // primer panel o pieza que corta el tramo; b.vs recuerda lo que ya ha atravesado
   rayHit(ax, ay, az, bx, by, bz, b, len) {

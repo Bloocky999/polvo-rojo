@@ -88,7 +88,7 @@ export class War {
   wheels(u) { return u.vehs.map((id) => this.veh(id)).filter((v) => v && !v.dead && v.hp > 0.12 && v.fuel > 0.01); }
   motor(u) { return !!u.vehs.length && this.wheels(u).length > 0 && u.type !== 'gar'; }
   // sitio para todos en los vehículos que quedan
-  seats(u) { return this.wheels(u).reduce((n, v) => n + ({ technical: 5, truck: 10, humvee_cargo: 6, bmp1: 11 }[v.type] || 5), 0); }
+  seats(u) { return this.wheels(u).reduce((n, v) => n + ({ technical: 5, truck: 10, humvee_cargo: 8, bmp1: 11 }[v.type] || 5), 0); }
   power(u) { let p = 0; for (const m of u.men) if (m.st === 0) p += (POW[m.w] || 1) * (m.r === 'rpg' ? 1.3 : 1) * (0.4 + 0.6 * m.hp); for (const v of this.wheels(u)) { const g = VARM[v.type]; if (g && g[0]) p += POW[g[0]] * v.hp; } return p * (u.pw || 1) * (0.35 + 0.65 * clamp(u.moral, 0, 1)) * (u.ammo > 0.02 ? 1 : 0.15); }
   speed(u) { if (!this.motor(u)) return Math.min(FOOT, (UNIT[u.type].sp || FOOT) > 3 ? FOOT : UNIT[u.type].sp || FOOT); let s = UNIT[u.type].sp || 8; for (const v of this.wheels(u)) s = Math.min(s, (v.type === 'truck' ? 7.5 : v.type === 'humvee_armor' ? 8 : v.type === 'bmp1' ? 7.5 : 10) * (v.hp < 0.5 ? 0.6 : 1)); return s; }
   instAt(x, y, m = 0) { return this.insts.find((i) => x >= i.r[0] - m && x < i.r[2] + m && y >= i.r[1] - m && y < i.r[3] + m) || null; }

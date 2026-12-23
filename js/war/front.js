@@ -10,7 +10,7 @@ import { keeps, support, tracksOk } from './mech.js';
 import { clamp, dist, angDiff, S, srnd as rnd } from '../core/util.js';
 
 const IN = 128, OUT = 150; // m a un jugador: a menos de IN la unidad pasa a detalle; a más de OUT, si nadie la ve, deja de estarlo
-const LVL2 = 420, SEAT0 = { bmp1: [0, 2, 1, 3, 7, 4, 8, 5, 9, 6, 10], technical: [0, 2, 1, 3, 4], truck: [0, 1, 5, 9, 4, 8, 3, 7, 2, 6], humvee_gun: [0, 4, 1, 3, 2], humvee_armor: [0, 4, 1, 3, 2], humvee_cargo: [0, 1, 3, 5, 2, 4] };
+const LVL2 = 420, SEAT0 = { bmp1: [0, 2, 1, 3, 7, 4, 8, 5, 9, 6, 10], technical: [0, 2, 1, 3, 4], truck: [0, 1, 5, 9, 4, 8, 3, 7, 2, 6], humvee_gun: [0, 4, 1, 3, 2], humvee_armor: [0, 4, 1, 3, 2], humvee_cargo: [0, 1, 4, 7, 3, 6, 2, 5] };
 const SAY = { spot: 'contact', alarm: 'contact', underfire: 'contact', man_down: 'man_down', reload: 'reload', pain: 'pain', downed: 'downed', grenade_in: 'grenade_in', rpg_out: 'grenade_out', grenade_out: 'grenade_out' };
 // tropa propia que no es del equipo Halcón: la misma IA que la milicia, en el otro bando y con otra voz
 export class TroopAI extends AI {

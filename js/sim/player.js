@@ -123,7 +123,7 @@ export class PlayerCtl {
     const swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
     const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
     this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 11); this.recoil += this.recoilV * dt;
-    a.aim = tgt + sway + this.recoil;
+    a.aim = tgt + sway + this.recoil; if (a.pv && a.veh) a.aim = g.vehicles.portAim(a, a.aim);
     a.supp = Math.max(0, a.supp - dt * 0.33);
     // dispersión efectiva (en radianes)
     const moveSpread = clamp(a.speed / 3.5, 0, 1.4) * (a.ads ? 0.012 : 0.03);
@@ -133,11 +133,11 @@ export class PlayerCtl {
     if (!inp.mouseL) this.trigLatch = false;
     // con la escopeta, apretar el gatillo corta la carga de cartuchos si queda alguno dentro
     if (inp.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) { gun.reload = -1; gun.tubeLoad = false; }
-    if (a.veh) { const r = a.veh.def.seats[a.seat].fire; if (!r) { a.ads = false; if (inp.mouseL && !inp.locked && !a.mount && g.time - (this.cabT ?? -9) > 5) { this.cabT = g.time; g.hud?.toast('Dentro del vehículo el arma va recogida'); } } } if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
+    if (a.veh) { const r = a.veh.def.seats[a.seat].fire; if (!r) { a.ads = false; if (inp.mouseL && !inp.locked && !a.mount && g.time - (this.cabT ?? -9) > 5) { this.cabT = g.time; g.hud?.toast('Dentro del vehículo el arma va recogida'); } } else if (a.pv && inp.mouseL && !inp.locked && (w.rocket || w.launcher) && g.time - (this.cabT ?? -9) > 5) { this.cabT = g.time; g.hud?.toast('Por la tronera solo cabe un fusil o una ametralladora'); } } if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
       this.trigLatch = true;
       let sol = w.launcher ? { z: 0.2, d: Math.hypot(inp.wx - a.x, inp.wy - a.y) } : a.overK > 0.5 ? this.overSolution(inp.wx, inp.wy) : this.aimSolution(inp.wx, inp.wy);
       // a quemarropa (menos de 5 m) el disparo va al torso del enemigo que tienes delante, aunque el cursor no esté encima
-      if (!w.launcher && !a.mount && a.overK < 0.5) { const cq = this.closeTarget(); if (cq) { a.aim = cq.ang; sol = { z: cq.o.aimZFrom(a), d: Math.max(1, cq.d) }; } }
+      if (!w.launcher && !a.mount && a.overK < 0.5) { const cq = this.closeTarget(); if (cq && !(a.pv && a.veh)) { a.aim = cq.ang; sol = { z: cq.o.aimZFrom(a), d: Math.max(1, cq.d) }; } }
       if (a.fire(this.spread, sol.z, sol.d)) {
         this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1) * (a.overK > 0.5 ? 1.7 : 1);
         g.fx.shake(w.kick * 4.5); g.fx.kick(w.kick * 6);

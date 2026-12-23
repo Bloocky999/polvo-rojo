@@ -157,8 +157,9 @@ export class Actor {
   // inclinarse: los pies no se mueven y de cintura para arriba el cuerpo va DE COSTADO, en perpendicular a donde se mira (ojos, arma,
   // cabeza y tronco; sin atravesar muros). Mirando hacia arriba o hacia abajo, E es la derecha de la pantalla y Q la izquierda; mirando a un
   // lado, la derecha y la izquierda del propio operador. El lado se decide al empezar a inclinarse y no cambia hasta soltar
-  get lx() { return this.x + (this.leanX || 0); }
-  get ly() { return this.y + (this.leanY || 0); }
+  // desde dónde mira y dispara: su cabeza, o la tronera si va en una (pv, en el mundo; lo pone el vehículo)
+  get lx() { return this.pv && this.veh ? this.pv[0] : this.x + (this.leanX || 0); }
+  get ly() { return this.pv && this.veh ? this.pv[1] : this.y + (this.leanY || 0); }
   updateLean(dt) {
     const tgt = this.alive && !this.mount && !this.veh && !this.trans && !this.downed && !this.sprint ? this.leanT || 0 : 0;
     // muelle amortiguado: arranca y frena con suavidad, como un cuerpo con peso
@@ -253,7 +254,7 @@ export class Actor {
   }
   // granada de mano: sacar la anilla, echar el brazo atrás y soltar a mitad del gesto
   throwGrenade(tx, ty) {
-    if (!this.alive || this.busy || this.downed || this.mount || this.trans || (this.veh && !this.g.vehicles.canFire(this))) return false;
+    if (!this.alive || this.busy || this.downed || this.mount || this.trans || (this.veh && (this.pv || !this.g.vehicles.canFire(this)))) return false;
     let it = null; if (this.inv) { it = this.inv.find((i) => i.def.kind === 'grenade'); if (!it) return false; } else if (!(this.grenades > 0)) return false;
     if (this.gun.reload >= 0) this.gun.reload = -1;
     this.g.audio?.play('gren_pin', this.x, this.y, { gain: 0.7, wet: 0.2 });
@@ -382,7 +383,7 @@ export class Actor {
       g.fx.dustStep(this.x + Math.cos(this.aim) * 0.9, this.y + Math.sin(this.aim) * 0.9, 0xb0aca4); gun.recoil = 1; this.lastShot = g.time; return true;
     }
     const a = this.aim + (RNGG.gauss() * 0.75) * spread, M = this.mount;
-    const mz = M ? M.z : this.muzzleZ, L = M ? M.len : gun.id === 'pkm' ? 1.2 : gun.id === 'g19' ? 0.45 : 0.9;
+    const mz = M ? M.z : this.muzzleZ, L = M ? M.len : this.pv && this.veh ? 0.15 : gun.id === 'pkm' ? 1.2 : gun.id === 'g19' ? 0.45 : 0.9;
     const ox = M ? M.x : this.lx, oy = M ? M.y : this.ly;
     const mx = ox + Math.cos(this.aim) * L, my = oy + Math.sin(this.aim) * L;
     // inclinación hacia el punto apuntado; de cerca puede ser mucha (un agachado a un metro está muy por debajo del arma)

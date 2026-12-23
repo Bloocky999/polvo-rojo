@@ -173,7 +173,7 @@ export class AI {
   perceive(dt) {
     const a = this.a, g = this.g, W = g.world;
     this.visible = false; let best = null, bestD = 1e9, glimpse = null, maxDet = 0;
-    const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, night = g.night, cab = !!(a.veh && a.veh.def.body.ifv && !a.trans);
+    const att = this.attention(), ez = a.mount ? a.mount.z + 0.35 : a.eyeZ, pv = a.pv && a.veh, ex = pv ? a.lx : a.x, ey = pv ? a.ly : a.y, night = g.night, cab = !!(a.veh && a.veh.def.body.ifv && !a.trans);
     for (const T of this.enemies()) {
       if (!T.alive || T.captive || T.ghost || (this.friendly && T.downed && g.time - T.lastShot > 3)) continue; // caído en este mismo paso, o un rehén
       let det = this.dets.get(T) || 0;
@@ -187,7 +187,7 @@ export class AI {
         const fv = cab ? crewSees(a, T.x, T.y, d, T.height) : fov; // tras el blindaje, lo que dejen ver escotillas y periscopios
         if (fv > 0 && (cab || fov > 0)) {
           // quien se asoma solo enseña la cabeza y un hombro por el lado: se mira a su posición asomada
-          const head = W.los(a.x, a.y, ez, T.lx, T.ly, T.height - 0.12), torso = Math.abs(T.lean || 0) > 0.4 ? false : W.los(a.x, a.y, ez, T.x, T.y, T.torsoZ);
+          const head = W.los(ex, ey, ez, T.lx, T.ly, T.height - 0.12), torso = Math.abs(T.lean || 0) > 0.4 ? false : W.los(ex, ey, ez, T.x, T.y, T.torsoZ);
           if (head || torso) {
             seenNow = true;
             const expo = head && torso ? 1 : 0.45; // solo asoma la cabeza o solo el tronco
@@ -571,7 +571,7 @@ export class AI {
     if ((st === 'combat' || st === 'reposition' || st === 'flee' || st === 'wounded' || st === 'withdraw') && k && !a.busy) {
       let tx = k.x, ty = k.y;
       if (tgtVisible) { const d = dist(a.x, a.y, P.x, P.y), lead = (d / a.w.v0) * 0.6; tx = P.x + P.vx * lead; ty = P.y + P.vy * lead; }
-      face = (st === 'reposition' || st === 'withdraw' || this.brg) && !tgtVisible && face !== null ? face : Math.atan2(ty - a.y, tx - a.x);
+      face = (st === 'reposition' || st === 'withdraw' || this.brg) && !tgtVisible && face !== null ? face : Math.atan2(ty - a.ly, tx - a.lx);
       this.aimTurn(dt, face, true); if (st !== 'withdraw' || tgtVisible) this.fireLogic(dt, tx, ty, tgtVisible); face = null;
     } else if (st === 'suspicious' && this.stim) face = Math.atan2(this.stim.y - a.y, this.stim.x - a.x);
     else if (st === 'alert' && !this.path) { const gl = this.alertGoal || this.defend; if (gl) face = Math.atan2(gl.y - a.y, gl.x - a.x) + Math.sin(this.stateT * 0.7) * 0.5; }
@@ -598,6 +598,7 @@ export class AI {
     const a = this.a;
     if (a.mount) { a.aim = a.mount.traverse(face, dt); return; }
     if (a.sit) face = a.sit.look + clamp(angDiff(face, a.sit.look), -1.2, 1.2); // sentado contra la pared, gira de cintura y no más
+    if (a.pv && a.veh) face = this.g.vehicles.portAim(a, face); // por la tronera, solo su sector
     const turn = (fast ? 5.0 : 2.2) * dt; a.aim += clamp(angDiff(face, a.aim), -turn, turn);
   }
   // ¿hay un aliado en la línea de tiro antes del objetivo?
@@ -640,12 +641,12 @@ export class AI {
     let area = false; if (!vis && !blind) {
       const cover = g.time < (sq.supUntil || 0), last = Math.min(since, this.know ? g.time - this.know.t : 99); if (!heavy && !cover) return; if (last > (heavy ? 16 : 9) || d > (g.terr ? Math.max(95, this.reach * 0.85) : 95) || (sq.ambush && !sq.engaged)) return;
       if (!mounted && gun.mags.length < 1 && gun.mag < gun.w.mag * (heavy ? 0.3 : 0.5)) return; const cz = mounted ? a.mount.z + 0.2 : 1.42, f = Math.max(0.3, (d - 2.4) / d), W = g.world;
-      if (!W.los(a.x, a.y, cz, tx, ty, this.tgt && this.tgt.veh ? this.tgt.height - 0.2 : 1.0) && !W.los(a.x, a.y, cz, a.x + (tx - a.x) * f, a.y + (ty - a.y) * f, 1.25)) return;
+      if (!W.los(a.lx, a.ly, cz, tx, ty, this.tgt && this.tgt.veh ? this.tgt.height - 0.2 : 1.0) && !W.los(a.lx, a.ly, cz, a.x + (tx - a.x) * f, a.y + (ty - a.y) * f, 1.25)) return;
       if (a.crouch && !mounted && this.coverLow) { if (a.supp < 0.6) this.peek = 0.9; return; } // antes de tirar, se incorpora
       area = true; if (gun.heat > 0.72 && this.burst <= 0) return;
     }
     if (this.reactT > 0) return;
-    const tAng = Math.atan2(ty - a.y, tx - a.x); if (Math.abs(angDiff(tAng, a.aim)) > (mounted ? 0.06 : blind ? 0.4 : 0.12)) return;
+    const tAng = Math.atan2(ty - a.ly, tx - a.lx); if (Math.abs(angDiff(tAng, a.aim)) > (mounted ? 0.06 : blind ? 0.4 : 0.12)) return;
     if (this.allyInLine(tx, ty)) return;
     const semi = gun.w.modes[0] === 'SEMI' && gun.w.modes.length === 1;
     if (mounted && a.mount.pick && a.mount.pick(this, dt, tx, ty, vis)) return;
@@ -1054,10 +1055,10 @@ export class FriendlyAI extends AI {
     else sp = st === 'reposition' ? (O.fast || dist(a.x, a.y, P.x, P.y) > 9 ? 4.4 : 3.2) : st === 'combat' ? 1.3 : st === 'wounded' ? 0.45 : P.crouch ? 1.4 : 2.5;
     let face = this.followPath(dt, sp);
     const tgt = this.tgt, vis = this.visible && tgt && tgt.alive;
-    if (O.type === 'suppress') { face = Math.atan2(O.y - a.y, O.x - a.x); this.aimTurn(dt, face, true); this.lastSeen = g.time; this.fireLogic(dt, O.x, O.y, true, true); a.crouch = true; a.ads = true; return; }
+    if (O.type === 'suppress') { face = Math.atan2(O.y - a.ly, O.x - a.lx); this.aimTurn(dt, face, true); this.lastSeen = g.time; this.fireLogic(dt, O.x, O.y, true, true); a.crouch = true; a.ads = true; return; }
     if (vis && this.roe === 'free') {
       const d = dist(a.x, a.y, tgt.x, tgt.y), lead = (d / a.w.v0) * 0.6, tx = tgt.x + tgt.vx * lead, ty = tgt.y + tgt.vy * lead;
-      this.aimTurn(dt, Math.atan2(ty - a.y, tx - a.x), true); if (!this.path || a.speed < 1.5 || d < 14) this.fireLogic(dt, tx, ty, true); a.ads = true;
+      this.aimTurn(dt, Math.atan2(ty - a.ly, tx - a.lx), true); if (!this.path || a.speed < 1.5 || d < 14) this.fireLogic(dt, tx, ty, true); a.ads = true;
     } else if (this.cq && O.type === 'clear') { a.ads = !this.path; this.aimTurn(dt, this.cq.face, true); a.crouch = false; return; // limpiando: el arma, a su sector
     } else if (this.know && g.time - this.know.t < 6 && st === 'combat') { const K = this.know; this.aimTurn(dt, Math.atan2(K.y - a.y, K.x - a.x), true); a.ads = false;
       // quien lleva ametralladora no espera a ver: castiga el sitio de donde vienen los tiros. Los demás, solo para cubrir a quien se mueve
@@ -1090,7 +1091,7 @@ export class FriendlyAI extends AI {
     if (gun.w.pellets && gun.ammo !== 'slug' && dist(a.x, a.y, tx, ty) > 45) { if (gun.mag + gun.chamber < gun.w.mag && !vis) a.startReload(); return; }
     if (gun.mag === 0 && gun.chamber === 0) { if (a.startReload()) this.callout('¡Recargando!', 'reload'); return; }
     if (area) { // supresión: ráfagas cortas y continuas sobre la zona
-      const tAng = Math.atan2(ty - a.y, tx - a.x); if (Math.abs(angDiff(tAng, a.aim)) > 0.15 || this.allyInLine(tx, ty)) return;
+      const tAng = Math.atan2(ty - a.ly, tx - a.lx); if (Math.abs(angDiff(tAng, a.aim)) > 0.15 || this.allyInLine(tx, ty)) return;
       if (gun.w.launcher) return;
       if (this.burst <= 0) { if (this.burstCD > 0) return; this.burst = this.role === 'mg' ? RG.int(8, 16) : RG.int(3, 6); }
       if (gun.cd > 0) return; const d = dist(a.x, a.y, tx, ty);
@@ -1100,7 +1101,7 @@ export class FriendlyAI extends AI {
     // el equipo dispara con precisión de profesional: sin el error de distancia de la milicia
     const gunAim = a.gun.w;
     if (gun.cd > 0 || this.reactT > 0) return;
-    const tAng = Math.atan2(ty - a.y, tx - a.x); if (Math.abs(angDiff(tAng, a.aim)) > 0.1 || this.allyInLine(tx, ty)) return;
+    const tAng = Math.atan2(ty - a.ly, tx - a.lx); if (Math.abs(angDiff(tAng, a.aim)) > 0.1 || this.allyInLine(tx, ty)) return;
     if (gun.w.launcher) return;
     if (this.burst <= 0) { if (this.burstCD > 0) return; this.burst = this.role === 'mg' ? RG.int(6, 14) : gun.w.modes.length === 1 && gun.w.modes[0] === 'SEMI' ? 1 : dist(a.x, a.y, tx, ty) > 45 ? RG.int(1, 2) : RG.int(2, 4); }
     const d = dist(a.x, a.y, tx, ty); this.aimErr = Math.max(0.003 + a.supp * 0.016, this.aimErr - dt * 0.7);

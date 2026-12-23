@@ -4,7 +4,7 @@ import { Territory } from '../world/territory.js';
 import { War } from '../war/war.js';
 import { plan } from '../war/ops.js';
 import { Planner } from './planner.js';
-const VN = { humvee_gun: ['Humvee artillado', 'ametralladora M2'], humvee_cargo: ['Humvee de carga', 'seis plazas'], humvee_armor: ['Humvee blindado', 'aguanta fusilería'], technical: ['Technical', 'capturada'], truck: ['Camión', 'diez plazas'] };
+const VN = { humvee_gun: ['Humvee artillado', 'ametralladora M2'], humvee_cargo: ['Humvee de carga', 'ocho plazas'], humvee_armor: ['Humvee blindado', 'aguanta fusilería'], technical: ['Technical', 'capturada'], truck: ['Camión', 'diez plazas'] };
 const strip = (o) => ({ id: o.id, type: o.type, tn: o.tn, name: o.name, ctx: o.ctx, zone: o.zone, path: o.path, main: o.main, sec: o.sec, ins: o.ins, ext: o.ext, win: o.win, lose: o.lose, est: o.est });
 export class Theatre {
   constructor(size) { this.size = size; this.pl = new Planner(); this.pl.onChange = (s) => this.onChange && this.onChange(s); this.T = null; this.war = null; this.key = ''; }
