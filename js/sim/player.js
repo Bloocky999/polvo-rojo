@@ -87,7 +87,8 @@ export class PlayerCtl {
     const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
     const bandaging = !!a.act && (a.act.type === 'bandage' || a.act.type === 'aid'); this.bandT = bandaging ? a.act.t : -1;
     if (inp.locked || a.veh) { mx = my = 0; } const RQ = this.rummage(dt); if (RQ) { mx = RQ.mx; my = RQ.my; mag = 0.85; } if (a.act && a.act.soft && GEST[a.act.type]?.kneel) a.crouch = true;
-    const face = RQ ? RQ.face : this.opFace;
+    // manejando una ametralladora en trípode o un mortero el cuerpo mira a la pieza: solo gira la cabeza, y hasta donde da el cuello
+    const wk = a.act && a.act.type === 'mortar' && a.act.x !== undefined ? a.act : null, face = wk ? Math.atan2(wk.y - a.y, wk.x - a.x) : RQ ? RQ.face : this.opFace; a.headTo = wk && !inp.locked ? Math.atan2(inp.wy - a.y, inp.wx - a.x) : undefined;
     // si un compañero te está curando, te quedas quieto hasta que termine
     // (en red, el gesto de quien te cura llega con la persona a la que atiende: ver net/net.js)
     this.treated = g.actors.some((o) => o !== a && o.alive && !o.gone && o.act && o.act.type === 'aid' && o.act.target === a);

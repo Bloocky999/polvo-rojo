@@ -38,9 +38,9 @@ paga al pedir y se puede anular mientras no haya llegado al punto. No se entrega
 
 - En paracaídas (unos 45 s): caja de munición y curas, equipo de fuego, escuadra, Humvee de carga y Humvee artillado (1 base). Hace falta un
   sitio despejado. En el aire no son personajes: aparecen al tocar el suelo, así que nadie puede dispararles mientras bajan.
-- Por carretera (unos 2 min), solo Humvees: equipo de fuego en Humvee, que se baja y el vehículo se vuelve; Humvee artillado (1 base) y Humvee
-  blindado (1 base), que se quedan con su dotación. Entran por la salida del mapa con menos camino. Hasta los últimos 400 m solo se
-  calcula su avance; desde ahí son vehículos de verdad y se pueden perder. A la vuelta desaparecen al salir del mapa o a más de 330 m de todos.
+- Por carretera (unos 2 min), solo Humvees: equipo de fuego en Humvee, Humvee artillado (1 base) y Humvee blindado (1 base). Al llegar bajan todos,
+  también el conductor; solo se queda el tirador en su torreta. El vehículo se queda y a cualquiera se le puede reclutar, también a bordo si está
+  parado. Entran por la salida del mapa con menos camino. Hasta los últimos 400 m solo se calcula su avance; desde ahí son vehículos de verdad.
 - Si no hay paso, se devuelve lo pagado. Al guardar, también lo que no haya llegado.
 
 - Quien salta se queda en el sitio recogiendo la campana (5,5 s) y deja el fardo; si le disparan, la suelta a medias. Las de las cajas y los
@@ -54,7 +54,8 @@ sobran suben a otro que haya al lado y van detrás (`FriendlyAI.second`).
 
 Toda unidad de tres o más, de los dos bandos, lleva un sanitario: `War.doc` en las de la guerra, `giveMedic` (`world/milicia.js`) en los puestos y
 `s_med` / `m_med` en los grupos de Zeus y la radio. `sim/medic.js` es su comportamiento: con el enemigo lejos va a por los caídos de su unidad (45 m)
-o de otra (24 m), corta la hemorragia, estabiliza y levanta. El material es limitado; sin él, solo estabiliza a mano.
+o de otra (24 m), corta la hemorragia, estabiliza y levanta. El material es limitado; sin él, solo estabiliza a mano. Entre los aliados, si no hay
+un médico libre cerca o tarda más de 10 s, lo intenta otro soldado, más despacio. En Halcón también.
 
 Pruebas: `node tests/run.mjs sanitarios`
 

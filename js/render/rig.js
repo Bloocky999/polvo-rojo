@@ -673,9 +673,11 @@ export class Ragdoll {
     } });
     items.sort((p, r) => p.z - r.z);
     g.clear(); for (const it of items) it.f(); g.lineStyle(0);
-    // cabeza: reutiliza el gráfico del casco/pañuelo
+    // cabeza: reutiliza el gráfico del casco/pañuelo. La frente va hacia donde mira el pecho: boca arriba queda del lado de los pies, boca abajo del
+    // lado contrario, y de pie o sentado hacia delante
     const H = q('head'), N = q('neck'); headG.visible = true; if (headG.parent !== g.parent) g.parent.addChild(headG);
-    headG.position.set(H.x * S, H.y * S); headG.rotation = Math.atan2(H.y - N.y, H.x - N.x); headG.scale.set(1 + H.z * 0.05);
+    headG.position.set(H.x * S, H.y * S); headG.scale.set(1 + H.z * 0.05);
+    { const nl = (this.sgn || 1) / (Math.hypot(n[0], n[1], n[2]) || 1), vx = H.x - N.x, vy = H.y - N.y, vl = Math.hypot(vx, vy, H.z - N.z) || 1, fx = n[0] * nl - vx / vl * up, fy = n[1] * nl - vy / vl * up; if (Math.hypot(fx, fy) > 0.08) headG.rotation = Math.atan2(fy, fx); }
     if (up < 0 && !this.flipped) { this.flipped = true; } headG.alpha = 1;
   }
 }

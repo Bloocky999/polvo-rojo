@@ -25,7 +25,7 @@ import { crewSees, exposed } from './turret.js';
 import { near, nearSeg } from './spatial.js';
 import { ClearOp } from './clear.js';
 import { cellThink, retreat } from './cell.js';
-import { medic } from './medic.js';
+import { medic, taken, fallen } from './medic.js';
 
 const CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
 // Dificultad (presión de la milicia):
@@ -389,7 +389,7 @@ export class AI {
     this.actT = rnd(5, 15); if (r > 0.8) { a.gesture(this.role === 'leader' && !a.indoor && r > 0.9 ? 'binos' : ['drink', 'check', 'stretch', 'wipe', 'lace', 'watch', 'roll', 'dust'][Math.floor(r * 997) % 8]); }
   }
   think() {
-    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.brg && this.barrage(t)) return; if (this.tube && this.tubeThink(t)) return; if (this.role === 'medic' && medic(this, t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
+    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.brg && this.barrage(t)) return; if (this.tube && this.tubeThink(t)) return; if ((this.role === 'medic' || (a.team === 0 && !this.civ)) && medic(this, t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
     // cadáver de un compañero a la vista: lo anuncia y se pone en guardia
     if (!a.downed && this.state !== 'combat' && RG.next() < 0.15) for (const o of g.actors) { if (o.alive || o.team !== a.team || o._reported || dist(o.x, o.y, a.x, a.y) > 6) continue; if (!g.world.los(a.x, a.y, a.eyeZ, o.x, o.y, 0.4)) continue; o._reported = true; this.voiceT = 0; this.say('found_body', 1); if (CALM[this.state]) { this.set('alert'); this.alertGoal = { x: o.x, y: o.y, t }; } break; }
     if (this.morale < 0.2 && !this.fled && !this.mg && this.state !== 'wounded' && this.state !== 'withdraw' && this.know && this.role !== 'leader') { this.fled = true; if (a.mount) a.mount.dismount(); this.set('flee'); this.voiceT = 0; this.say('flee', 1); const c = this.findCover(this.know, 'flee'); if (c) this.goto(c.x, c.y); }
@@ -777,10 +777,10 @@ export class FriendlyAI extends AI {
   canHelp(o) { return !!this.plan(o) || (o.downed && canStand(o.health)); }
   // paciente más urgente del equipo (médico)
   findPatient() {
-    const a = this.a, g = this.g; let best = null, bs = 0;
+    const a = this.a, g = this.g, lay = this.role !== 'medic'; let best = null, bs = 0; if (lay) fallen(g);
     const own = [...(g.humans || [this.L]), ...g.squad.map((m) => m.a)], n = own.length; // y, si están cerca, los heridos de otras unidades propias
     for (const [k, o] of own.concat((g.troops || []).map((q) => q.a)).entries()) {
-      if (o === a || !o.alive || o.gone || o.asleep || (k >= n && !o.downed)) continue; const H = o.health, d = dist(a.x, a.y, o.x, o.y); if (d > (k < n ? 40 : 24)) continue;
+      if (o === a || !o.alive || o.gone || o.asleep || (k >= n && !o.downed)) continue; const H = o.health, d = dist(a.x, a.y, o.x, o.y); if (d > (k < n ? 40 : 24)) continue; if (lay && (!o.downed || d > 26 || taken(g, o, this, 1))) continue; // sin ser médico, solo a los caídos de los que no se ocupa nadie
       let sc = (o.downed ? 100 : 0) + (H.bleeds.some((b) => b.heavy) ? 80 : 0) + (H.bleeds.length ? 40 : 0) + (H.blood < 3900 ? 30 : 0) + (H.frac.size ? 15 : 0) + (['legL', 'legR', 'armL', 'armR'].some((p) => H.destroyed(p)) ? 20 : 0) + (H.p.thorax < 40 ? 25 : 0) - (k >= n ? 35 : 0);
       if (sc <= 0 || !this.canHelp(o)) continue; sc -= d * 0.8; if (sc > bs) { bs = sc; best = o; }
     }
@@ -890,6 +890,7 @@ export class FriendlyAI extends AI {
     // compañero caído dentro de un vehículo parado: lo saca quien esté más cerca, y luego el médico lo atiende
     if (!this.visible && !a.veh && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.pullThink(t)) return;
     if (this.role === 'medic' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.medicThink(t)) return;
+    if (this.role !== 'medic' && !this.visible && !a.veh && a.supp < 0.4 && t - this.engageT > 3 && !['suppress', 'clear', 'mortar', 'route'].includes(this.order.type) && this.medicThink(t)) return;
     if (this.a.role === 'ammo' && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.order.type !== 'clear' && this.supplyThink(t)) return;
     if (!this.visible && !a.veh && t - this.engageT > 8 && (this.order.type === 'follow' || this.order.type === 'hold') && a.inv && this.trunkThink(t)) return; if (this.tkT) { this.tkT = null; this.tkN = t + 10; }
     // un rato sin novedad y el jefe parado: bebe, comprueba el arma, mira el plano o los prismáticos

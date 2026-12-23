@@ -28,8 +28,8 @@ export class Group {
   }
   // a quién le toca cada plaza: primero conductor y ametralladora
   assign(w) { const v = this.g.vehicles.get(w.v), Z = this.Z; if (!v) return; const L = this.up.filter((q) => q.a.veh !== v), free = Z.seatsOf(v).filter((s) => { const o = v.seats[s]; return !o || !o.alive; }); L.sort((a, b) => dist(a.a.x, a.a.y, v.x, v.y) - dist(b.a.x, b.a.y, v.x, v.y)); L.forEach((q, k) => { if (free[k] === undefined) { q.seat = null; return; } q.seat = [v, free[k]]; q.ap = null; q.route = null; if (q.state === 'patrol') q.set('idle'); }); }
-  // bajan los que no hacen falta a bordo; all: todos
-  unload(all) { for (const q of this.up) { const v = q.a.veh; if (!v) continue; if (!all && (q.a.seat === 0 || GUNNER(v, q.a.seat)) && !v.dead && !v.over) continue; q.seat = null; q.out = 1; } for (const v of this.cars) v.pilot = null; }
+  // bajan los que no hacen falta a bordo; all: true, todos; 2, también el conductor
+  unload(all) { for (const q of this.up) { const v = q.a.veh; if (!v) continue; if (all !== true && ((!all && q.a.seat === 0) || GUNNER(v, q.a.seat)) && !v.dead && !v.over) continue; q.seat = null; q.out = 1; } for (const v of this.cars) v.pilot = null; }
   // ---------------------------------------------------------------- cada cuarto de segundo
   update(dt) {
     this.t -= dt; if (this.t > 0) return; this.t = 0.25; const g = this.g; if (g.stream) for (const q of this.ais) if (q.a.asleep && q.a.alive) { if (q.route) g.stream.travel(q); if (g.world.loadedAt(q.a.x, q.a.y)) g.stream.rouse(q); }
@@ -43,7 +43,7 @@ export class Group {
     if (w.k === 'sad') this.sweep(w, foot); if (w.k === 'defend' || w.k === 'house') { if (this.wps.length > this.i + 1 && g.time - w.arr > 30) this.next(); }
   }
   arrive(w, L, cars) {
-    w.arr = this.g.time; for (const v of cars) v.pilot = null; for (const q of L) { q.route = null; q.path = q.a.veh ? null : q.path; q.zforce = 0; if (q.state === 'patrol') q.set('idle'); } if (cars.length && ['sad', 'defend', 'house', 'attack'].includes(w.k)) this.unload(false);
+    w.arr = this.g.time; for (const v of cars) v.pilot = null; for (const q of L) { q.route = null; q.path = q.a.veh ? null : q.path; q.zforce = 0; if (q.state === 'patrol') q.set('idle'); } if (cars.length && ['sad', 'defend', 'house', 'attack'].includes(w.k)) this.unload(w.off ? 2 : 0);
     if (w.k === 'defend') this.guard(w, L); else if (w.k === 'house') this.garrison(w, L); else if (w.k === 'sad') { w.end = this.g.time + 75; } else if (w.k === 'attack') { w.arr = 0; w.x += 0.01; for (const q of L) if (!q.a.veh) q.route = null; w.go = 0; w.foot = 1; } else this.next();
   }
   // a pie: la ruta es del jefe y los demás le siguen en fila
