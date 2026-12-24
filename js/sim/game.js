@@ -103,7 +103,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
     a.setInventory(buildLoadout(p.role, p.ammo)); wear(a, p.char); a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
     g.humans.push(a); if (k === me) g.player = new PlayerCtl(g, a); g.addActor(a);
   });
-  for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
+  const bare = g.mode === 'rescate'; if (!bare) for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
   // equipo Halcón: la IA ocupa los puestos que no llevan jugadores (en un invitado son marionetas)
   const fsq = client ? null : (g.fsq = new Squad(g, 'Halcón')); if (!client) g.command = new Command(g);
   // los jugadores ocupan los primeros puestos del equipo: con uno solo salen todos los compañeros; con más, los que falten hasta el total
@@ -120,7 +120,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
   g.events.on('hit', (a, shooter) => { if (shooter === g.player.a) g.stats.hits++; });
   g.events.on('death', (a, killer) => (client ? onDeathClient : onDeath)(g, a, killer)); if (!client) g.events.on('impact', (x, y, m, b) => propHit(g, x, y, b));
   if (g.mode === 'rescate' && !client && !g.stream) new Rescue(g, roster.length);
-  g.index.rebuild(g.actors); g.fires.setup(); g.trips.setup();
+  g.index.rebuild(g.actors); if (!bare) { g.fires.setup(); g.trips.setup(); } /* en el rescate no hay mortero ni ametralladoras fijas */
 }
 
 const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W.navXY(n) : [x, y]; };

@@ -296,6 +296,10 @@ body:not(.touch) #quick{display:none}
 #orders{background:none;text-shadow:0 0 3px #000,0 1px 3px rgba(0,0,0,.9)}#prompt:not(:empty){padding:.4rem .7rem}
 body.touch #wArt,body.touch #weapon .wTop{display:none}
 #weapon.dim{opacity:calc(var(--ho,1)*.68)}
+/* cuadro del vehículo, pequeño y sin caja */
+#carBox{width:auto;right:1.25rem;bottom:1rem;padding:0;border:0;background:none;gap:.2rem}#carBox .vh:not(:has(span:not(:empty))){display:none}#carBox .vm{gap:.7rem;justify-content:end;grid-template-columns:auto auto}#carBox .vm>div{display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:.3rem}#carBox .vp{width:4.1rem;height:6.15rem}
+#carBox .vw{display:flex;flex-direction:column;align-items:flex-end;color:var(--wa);font:600 var(--f1)/1.25 var(--hd)}#carBox .vw:empty{display:none}#carBox .spd{align-items:baseline}#carBox .spd b{font-size:2.5rem}#carBox .spd i{min-width:1.1rem;padding:.05rem .3rem;text-align:center;font:600 var(--f2)/1.1 var(--hd);font-style:normal;color:var(--ac-ink);background:var(--ac);text-shadow:none}
+#carBox .gz{grid-template-columns:.9rem 5rem}#carBox .gz[hidden],#carBox .lamps span[hidden]{display:none}#carBox .lamps{margin:0}#carBox .arc{width:4.6rem;height:4.6rem}#carBox.gun,#carBox.pas{bottom:8.4rem}
 </style>
 </head>
 <body>
@@ -27135,6 +27139,14 @@ void main(void)\r
         return;
       }
       if (d.isPlayer) return;
+      if (v.rear && v.engine) {
+        const [tx, ty, max] = v.rear, e = angDiff(Math.atan2(ty - v.y, tx - v.x), v.h + Math.PI), c = v.cos, s = v.sin, bx = v.x - c * (v.def.L / 2 + 1.4), by = v.y - s * (v.def.L / 2 + 1.4), stop = near(this.g, bx, by, 1.5).some((a) => a.alive && a.veh !== v && a.team === d.team);
+        C6.hand = 0;
+        C6.brake = stop ? 1 : 0;
+        C6.thr = stop || v.vf < -max ? 0 : -0.75;
+        C6.steer = clamp(-e * 2.6 - v.st * 0.3, -1, 1);
+        return;
+      }
       if (v.pilot) this.steerTo(v, dt);
       else {
         C6.thr = C6.steer = 0;
@@ -27174,6 +27186,7 @@ void main(void)\r
         if (i === last3) continue;
         last3 = i;
         if (i < 0) {
+          if (v.edge) continue;
           out2.n++;
           out2.x += X;
           out2.y += Y;
@@ -27273,7 +27286,7 @@ void main(void)\r
         v.h = nh;
       }
       const W = this.g.world;
-      v.x = clamp(v.x, 1, W.wm - 1);
+      v.x = clamp(v.x, 1, W.wm + (v.edge ? 25 : -1));
       v.y = clamp(v.y, 1, W.hm - 1);
     }
     // choque con algo que no se mueve: devuelve el cambio de velocidad en el punto
@@ -28833,7 +28846,7 @@ void main(void)\r
       if (this._mn && this.g.mines.block(v, x, y2, h3)) return false;
       for (const [l, o] of [[e, -hw], [e, -hw / 2], [e, 0], [e, hw / 2], [e, hw], [e * 0.45, -hw], [e * 0.45, hw]]) {
         const X = x + c * l - s * o, Y = y2 + s * l + c * o, i = W.idx(X, Y);
-        if (i < 0 || this.solid(W, i, D5)) return false;
+        if (i < 0 ? !v.edge : this.solid(W, i, D5)) return false;
         for (const u of this._nb) if (inside2(u, X, Y, 0.25)) return false;
       }
       return true;
@@ -29085,7 +29098,7 @@ void main(void)\r
     // ================================================================ estado para la red y las puestas al día
     state(v) {
       const r = (q) => +q.toFixed(2);
-      return { aw: v.away ? 1 : void 0, id: v.id, ty: v.type, c: v.color, x: r(v.x), y: r(v.y), h: +v.h.toFixed(3), hp: v.def.comps.map((c) => r(v.hp[c.id])), w: v.wear.map((q) => Math.round(q * 20)).join(), d: v.doors.map((d) => (d.open ? 1 : 0) + (d.jam ? 2 : 0)), s: v.seats.map((a) => a ? a.id : 0), e: v.engine ? 1 : v.startT > 0 ? 2 : 0, f: r(v.fuel), lk: r(v.leak), fi: r(v.fire), l: v.lit, o: v.over, x2: v.dead ? 1 : 0, dn: v.dents, g: v.guns.map((M2) => M2.pack ? M2.pack() : [M2.gun.mag + M2.gun.chamber, M2.gun.mags.length]), r: v.rev, hc: v.hatch ? v.hatch.join("") : void 0, bx: v.blown ? v.toss : void 0, sk: v.smk > 0 ? +v.smk.toFixed(1) : void 0, xt: v.ext };
+      return { eg: v.edge, aw: v.away ? 1 : void 0, id: v.id, ty: v.type, c: v.color, x: r(v.x), y: r(v.y), h: +v.h.toFixed(3), hp: v.def.comps.map((c) => r(v.hp[c.id])), w: v.wear.map((q) => Math.round(q * 20)).join(), d: v.doors.map((d) => (d.open ? 1 : 0) + (d.jam ? 2 : 0)), s: v.seats.map((a) => a ? a.id : 0), e: v.engine ? 1 : v.startT > 0 ? 2 : 0, f: r(v.fuel), lk: r(v.leak), fi: r(v.fire), l: v.lit, o: v.over, x2: v.dead ? 1 : 0, dn: v.dents, g: v.guns.map((M2) => M2.pack ? M2.pack() : [M2.gun.mag + M2.gun.chamber, M2.gun.mags.length]), r: v.rev, hc: v.hatch ? v.hatch.join("") : void 0, bx: v.blown ? v.toss : void 0, sk: v.smk > 0 ? +v.smk.toFixed(1) : void 0, xt: v.ext };
     }
     apply(m) {
       let v = this.get(m.id);
@@ -29148,6 +29161,7 @@ void main(void)\r
       v.dead = !!m.x2;
       v.dents = m.dn;
       v.rev = m.r;
+      v.edge = m.eg;
       if (v.hatch && m.hc) [...m.hc].forEach((q, i) => {
         if (v.hatch[i] !== +q) {
           v.hatch[i] = +q;
@@ -47451,6 +47465,10 @@ void main(){
       if (/Patrulla/.test(k)) pat++;
       keep2.push(...q);
     }
+    for (const s of keep2) if (s.mount !== void 0) {
+      s.mount = void 0;
+      s.crouch = 0;
+    }
     D5.spawns = keep2.concat(spec);
     return g.homes = { list: homes, at, room: RM.r };
   }
@@ -47639,23 +47657,12 @@ void main(){
       const L2 = [], a = this.a;
       if (this.done || !a) return L2;
       if (this.ph === 0 && a.alive) L2.push({ id: "soltar", x: a.x, y: a.y, r: 1.9, l: `Soltar a ${this.who}`.replace("a el ", "al "), d: 3 });
-      if (this.ph === 2 && this.car1) {
-        const v = this.car, p = v && !v.dead && dist(v.x, v.y, this.ext.x, this.ext.y) < 26 ? v : this.ext;
-        L2.push({ id: "salir", x: p.x, y: p.y, r: 13, l: "Subir y salir", d: 2.5 });
-      }
       return L2;
     }
     act(id, by) {
       if (this.done || !by.alive || by.downed) return "";
       const q = this.acts().find((k) => k.id === id);
       if (!q || dist(by.x, by.y, q.x, q.y) > q.r + 1.2) return "";
-      if (id === "salir") {
-        const out2 = this.H.filter((h3) => dist(h3.x, h3.y, q.x, q.y) > 17);
-        if (out2.length) return `Falta gente en el Humvee${out2.length === 1 && this.g.net ? ": " + this.g.net.nameOf(out2[0]) : ""}`;
-        if (!this.lost && dist(this.a.x, this.a.y, q.x, q.y) > 17) return `Falta ${this.who}`;
-        this.end("fuera");
-        return "";
-      }
       const g = this.g, x = this.a;
       x.captive = false;
       x.crouch = false;
@@ -47756,52 +47763,146 @@ void main(){
       G7.order({ k: "sad", x: a.x, y: a.y });
       return true;
     }
-    // ---------------------------------------------------------------- el Humvee
+    // ---------------------------------------------------------------- el vehículo: entra por el borde del mapa solo con el conductor, espera a que suban todos y sale por donde
+    // vino, marcha atrás: en la avenida, con coches y barreras, dar la vuelta lo atasca
     call() {
       this.ph = 2;
       this.wait = this.lost ? 25 : this.L.wait;
       this.wT = Math.min(this.wT ?? 5, 6);
-      this.say(`Humvee en camino, ${this.wait} segundos. ${this.lost ? "Esperad ah\xED." : "Coged posiciones y aguantad."}`, "bien");
-      this.relief("El Humvee trae refuerzo");
+      this.big = this.people > 7;
+      this.say(`${this.vn} en camino, ${this.wait} segundos. ${this.lost ? "Esperad ah\xED." : "Coged posiciones y aguantad."}`, "bien");
+      this.relief(`El ${this.vn.toLowerCase()} trae refuerzo`.replace("humvee", "Humvee"));
+    }
+    get people() {
+      return this.g.humans.filter((h3) => !h3.gone && !h3.left).length + this.g.squad.filter((m) => m.a.alive).length + (this.lost ? 0 : 1);
+    }
+    get vn() {
+      return this.big ? "Cami\xF3n" : "Humvee";
+    }
+    arrive() {
+      const g = this.g, V = g.vehicles, y2 = g.D.start.y, v = this.car = V.add({ type: this.big ? "truck" : "humvee_cargo", x: g.world.wm + 16, y: y2, h: Math.PI, color: 1 });
+      v.zeus = 1;
+      v.edge = 1;
+      v.fuel = v.def.fuel;
+      v.dirty = true;
+      const ai = g.zeus.unit("s_rifle", g.D.start.x, y2, Math.PI);
+      if (ai) {
+        V.sit(v, 0, ai.a);
+        ai.seat = [v, 0];
+        ai.a.dlv = 1;
+        this.drv = ai;
+      }
+      this.carT = this.t;
+      this.drive([[g.world.wm - 4, y2], [185, y2], [this.ext.x - 2, y2]], 9);
+      this.say(`${this.vn} entrando por el este. \xA1No le dispar\xE9is!`, "bien");
+    }
+    drive(L2, max) {
+      const e = L2[L2.length - 1], ok = this.car.driver && this.car.driver.alive && !this.car.driver.human;
+      if (ok) this.g.vehicles.driveTo(this.car, e[0], e[1], { L: L2, max });
+      this.to = ok ? L2 : null;
+      this.max = max;
+      return ok;
+    }
+    // el conductor sigue a lo suyo aunque algo le haya parado
+    push() {
+      const v = this.car;
+      if (this.to && !v.pilot && !(v.driver && v.driver.human)) {
+        const L2 = this.to.filter((p) => p[0] < v.x - 3);
+        this.drive(L2.length ? L2 : this.to.slice(-1), this.max);
+      }
+    }
+    // quién falta por subir: el rehén y los operadores. Un caído junto al vehículo lo suben los demás
+    missing() {
+      const v = this.car, L2 = [];
+      for (const h3 of this.H) if (h3.veh !== v && !(h3.downed && dist(h3.x, h3.y, v.x, v.y) < 7)) L2.push(this.g.net ? this.g.net.nameOf(h3) : "t\xFA");
+      if (!this.lost && this.a.veh !== v) L2.push(this.who);
+      return L2;
     }
     lift(q) {
-      const g = this.g;
+      const g = this.g, V = g.vehicles, st = g.D.start;
       if (this.wait > 0) {
         this.wait -= q;
         if (this.wait > 0) return;
         this.wait = 0;
-        const y2 = g.D.start.y;
-        let G7 = null;
-        for (const dy of [0, 1.5, -1.5, 3, -3]) if (G7 = g.zeus.squad("g_hmg", g.world.wm - 5, y2 + dy, Math.PI)) break;
-        if (G7) {
-          this.car = G7.cars[0] || null;
-          G7.order({ k: "calm", x: this.ext.x - 7, y: this.ext.y });
+        this.arrive();
+      }
+      const v = this.car, W = g.world;
+      if (!v || v.dead || v.over || v.fire > 0.5) {
+        if (!this.foot) {
+          this.foot = 1;
+          this.go = 0;
+          this.say(`Hemos perdido el ${this.vn === "Cami\xF3n" ? "cami\xF3n" : "Humvee"}. Salid a pie por el borde este.`, "mal");
         }
-        this.carT = this.t;
-        this.say("El Humvee entra por el este. \xA1No le dispar\xE9is!", "bien");
+        const near3 = (a) => a.x > W.wm - 5 && Math.abs(a.y - st.y) < 14;
+        if (this.H.length && this.H.every(near3) && (this.lost || near3(this.a))) this.end("fuera");
+        return;
       }
       if (!this.car1) {
-        const v = this.car;
-        if (!v || v.dead || dist(v.x, v.y, this.ext.x, this.ext.y) < 11 || this.t - this.carT > 14 && v.speed < 0.4 && dist(v.x, v.y, this.ext.x, this.ext.y) < 22 || this.t - this.carT > 25) {
-          this.car1 = 1;
-          this.say(v && !v.dead ? "Todos arriba. \xA1Nos vamos!" : "Han alcanzado el Humvee. Salid a pie por el este.", v && !v.dead ? "bien" : "mal");
+        this.push();
+        const d = Math.abs(v.x - this.ext.x);
+        if (d < 12 && (!v.pilot || v.speed < 0.4 && d < 8 || d < 3)) {
+          v.pilot = null;
+          this.to = null;
+          this.car1 = this.t;
+          this.say("Todos arriba: E junto al veh\xEDculo.", "bien");
+          for (const m of [this.a.ai, ...g.squad]) if (m && m.command && m.a.alive && !m.a.captive) m.command("mount", v.x, v.y, null, { v: v.id });
         }
+        return;
       }
+      if (v.x > W.wm + 5) {
+        this.end("fuera");
+        return;
+      }
+      const M2 = this.missing(), H5 = this.H, up2 = H5.length && H5.every((h3) => h3.veh === v || h3.downed), pull = (a) => {
+        if (a.veh === v || a.trans || !a.alive) return;
+        const s = v.def.seats.findIndex((z, i) => i > 0 && V.empty(v, i));
+        if (s > 0) {
+          if (a.act) a.act = null;
+          V.remove(a);
+          V.sit(v, s, a);
+          if (a.ai) a.ai.path = null;
+        }
+      };
+      this.upT = up2 ? (this.upT || 0) + q : 0;
+      if (!this.lost && this.a.veh !== v && dist(this.a.x, this.a.y, v.x, v.y) < (up2 ? 14 : 5) && (this.a.downed || this.upT > 7)) pull(this.a);
+      const left = g.squad.filter((m) => m.a.alive && m.a.veh !== v);
+      if (this.upT > 14) {
+        for (const m of left) if (dist(m.a.x, m.a.y, v.x, v.y) < 30) pull(m.a);
+      }
+      if (M2.length || left.length && this.upT < 16 && !this.go) {
+        if (this.go && !(v.driver && v.driver.human)) {
+          this.go = 0;
+          v.rear = null;
+          this.say(`Falta ${M2.join(" y ")}`, "mal");
+        }
+        return;
+      }
+      if (!this.go) {
+        this.go = this.t;
+        this.say("Estamos todos. \xA1Nos vamos!", "bien");
+        v.rear = [W.wm + 20, st.y, 6.5];
+        if (!(v.driver && v.driver.alive)) this.say("No hay conductor. Que alguien coja el volante y salga por el este.", "mal");
+      } else if (v.driver && !v.driver.human && !v.engine && !(v.startT > 0)) v.startEngine();
     }
     // ---------------------------------------------------------------- lo que se ve
     goals() {
       const a = this.a, who = this.who || "el reh\xE9n", m = [{ id: "busca", k: "find", t: `Encontrar a ${who}`.replace("a el ", "al ") + (this.found || this.ph ? "" : `: ${this.homes.filter((h3) => !h3.s).length === 1 ? "queda una casa" : `quedan ${this.homes.filter((h3) => !h3.s).length} casas`}`), s: this.found || this.ph ? 1 : this.lost ? 2 : 0, cd: this.ph === 0 && !this.found && this.fuse > 0 ? Math.ceil(this.fuse) : void 0 }];
       if (this.found || this.ph || this.lost) m.push({ id: "soltar", k: "free", t: this.free ? `Sacar de aqu\xED a ${who}`.replace("a el ", "al ") : `Soltar a ${who}`.replace("a el ", "al "), s: this.lost ? 2 : this.out ? 1 : 0, x: a.x, y: a.y, cd: this.ph === 0 && this.fuse > 0 ? Math.ceil(this.fuse) : void 0 });
-      if (this.ph) m.push({ id: "ext", k: "ext", t: this.ph === 1 ? `Volver a la ${this.ext.n}` : this.wait > 0 ? "Aguantar hasta que llegue el Humvee" : "Subir al Humvee", s: this.out ? 1 : 0, cd: this.ph === 2 && this.wait > 0 ? Math.ceil(this.wait) : void 0 });
+      if (this.ph) m.push({ id: "ext", k: "ext", t: this.ph === 1 ? `Volver a la ${this.ext.n}` : this.wait > 0 ? `Aguantar hasta que llegue el ${this.vn === "Cami\xF3n" ? "cami\xF3n" : "Humvee"}` : this.foot ? "Salir a pie por el borde este" : !this.car1 ? "Esperar a que pare" : this.go ? "Salir del barrio por el este" : "Subir todos", s: this.out ? 1 : 0, cd: this.ph === 2 && this.wait > 0 ? Math.ceil(this.wait) : void 0 });
       return m;
     }
     extra() {
       const g = this.g, dead = g.humans.filter((h3) => !h3.alive || h3.gone).length + g.squad.filter((m) => !m.a.alive).length, civ = g.civil ? g.civil.killed[0] : 0;
       return [{ id: "calla", k: "vivos", t: `Soltar${this.lo || "lo"} antes de que salte la alarma`, s: this.free ? this.quiet ? 1 : 2 : this.loud ? 2 : 0 }, { id: "todos", k: "vivos", t: "Que vuelva todo el equipo", s: dead ? 2 : this.out ? 1 : 0 }, { id: "civiles", k: "vivos", t: "Ning\xFAn vecino muerto por nuestro fuego", s: civ ? 2 : this.out ? 1 : 0 }];
     }
+    // dónde está la salida: la avenida, el vehículo cuando llega o el borde del mapa
+    get at() {
+      const v = this.car, st = this.g.D.start;
+      return this.foot || this.go ? { x: this.g.world.wm - 3, y: st.y } : v && !v.dead && v.x < this.g.world.wm ? v : this.ext;
+    }
     view() {
       const r = (v) => v === void 0 || v === null ? void 0 : Math.round(v * 10) / 10, f = (o) => ({ id: o.id, k: o.k, t: o.t, s: o.s, x: r(o.x), y: r(o.y), cd: o.cd, p: 0, at: 0, n: o.n }), C6 = this.found || this.ph ? [] : this.homes.filter((h3) => !h3.s).map((h3) => ({ id: "casa" + h3.i, k: "casa", n: h3.n, t: h3.n + " por registrar", s: 0, x: h3.c[0], y: h3.c[1] }));
-      return { city: 1, u: [], i: [], c: [], z: [], o: { n: `Rescate ${this.de}`, ty: "rescate", m: this.goals().map(f), s: C6.concat(this.a ? this.extra() : []).map(f), e: { n: this.ext.n, x: r(this.ext.x), y: r(this.ext.y) }, a: this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, rv: null, msg: this.msgs.slice(-4), mn: this.n } };
+      return { city: 1, u: [], i: [], c: [], z: [], o: { n: `Rescate ${this.de}`, ty: "rescate", m: this.goals().map(f), s: C6.concat(this.a ? this.extra() : []).map(f), e: { n: this.ext.n, x: r(this.at.x), y: r(this.at.y) }, a: this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, rv: null, msg: this.msgs.slice(-4), mn: this.n } };
     }
     sync() {
       const g = this.g, v = this.view(), k = JSON.stringify(v);
@@ -47965,7 +48066,8 @@ void main(){
       if (k === me) g.player = new PlayerCtl(g, a);
       g.addActor(a);
     });
-    for (const e of D5.emplacements || []) g.emplacements.push(new Emplacement(g, e));
+    const bare2 = g.mode === "rescate";
+    if (!bare2) for (const e of D5.emplacements || []) g.emplacements.push(new Emplacement(g, e));
     const fsq = client ? null : g.fsq = new Squad(g, "Halc\xF3n");
     if (!client) g.command = new Command(g);
     (crew ? crew.map((m) => m.name) : squadRoles2.slice(0, Math.max(0, Math.min(SQUAD_MAX, squadRoles2.length + 1) - roster.length)).map((_, k) => POOL[k])).forEach((nm2, k) => {
@@ -48000,8 +48102,10 @@ void main(){
     if (!client) g.events.on("impact", (x, y2, m, b) => propHit(g, x, y2, b));
     if (g.mode === "rescate" && !client && !g.stream) new Rescue(g, roster.length);
     g.index.rebuild(g.actors);
-    g.fires.setup();
-    g.trips.setup();
+    if (!bare2) {
+      g.fires.setup();
+      g.trips.setup();
+    }
   }
   var snapTo = (W, x, y2) => {
     const n = W.nearestNav(x, y2, 8);
@@ -53162,54 +53266,59 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       B.className = "hud " + kind;
       B.innerHTML = "";
       this.st = h("span");
-      add(B, h("div.vh", this.st, h("b", (kind === "con" ? D5.name : `${D5.name}, ${S6.name.toLowerCase()}`).replace(" \xB7 ", ", "))));
+      add(B, h("div.vh", this.st));
       this.cv = h("canvas.vp", { width: 224, height: 336 });
+      this.dl = h("div.vw");
       if (kind === "con") {
-        const n = D5.drive.gears.length;
         this.sp = h("b");
-        this.gr = h("div.gear", ["R", "N", ...Array.from({ length: n }, (_, i) => i + 1)].map((k) => h("i", String(k))));
-        this.gz = [["engine", "R\xE9gimen"], ["fuel", "Combustible"], ["temp", "Temperatura"]].map(([i, t]) => [h("span", { title: t }, icon(i)), h("div", bar(0))]);
+        this.gr = h("i");
+        this.gz = {};
+        for (const [k, t] of [["fuel", "Combustible"], ["temp", "Temperatura"]]) this.gz[k] = h("div.gz", { title: t }, icon(k), h("div", bar(0)));
         this.lp = {};
-        const L2 = ["engine", "fuel", "batt", "wheel", "hand", "light", "fire"];
-        add(B, h("div.vm", h("div", h("div.spd", this.sp, h("small", "km/h")), this.gr, h("div.gz", this.gz), h("div.lamps", L2.map((k) => this.lp[k] = h("span", icon(k))))), this.cv));
+        add(B, h("div.vm", h("div", this.dl, h("div.lamps", ["engine", "batt", "wheel", "hand", "light", "fire"].map((k) => this.lp[k] = h("span", icon(k)))), this.gz.temp, this.gz.fuel, h("div.spd", this.sp, h("small", "km/h"), this.gr)), this.cv));
       } else if (kind === "gun") {
-        this.arc = h("canvas.arc", { width: 320, height: 208 });
-        this.dl = h("div");
-        add(B, h("div.vm", h("div", this.arc, this.dl), this.cv));
-      } else {
-        this.dl = h("div");
-        add(B, h("div.vm", this.dl, this.cv));
-      }
+        this.arc = h("canvas.arc", { width: 200, height: 200 });
+        add(B, h("div.vm", h("div", this.dl, this.arc), this.cv));
+      } else add(B, h("div.vm", h("div", this.dl), this.cv));
     }
     set(e, k, wa) {
       const u = e.querySelector("u"), b = e.firstChild;
       u.style.width = clamp(k, 0, 1) * 100 + "%";
       b.className = "bar" + (wa ? " " + wa : "");
     }
+    tell(L2) {
+      const t = L2.filter(Boolean).map((q) => `<span>${q}</span>`).join("");
+      if (t !== this.tx) {
+        this.tx = t;
+        this.dl.innerHTML = t;
+      }
+    }
     driver(v) {
-      const D5 = v.def, P4 = D5.drive;
+      const D5 = v.def;
       this.sp.textContent = Math.round(v.speed * 3.6);
-      const g = v.vf < -0.4 ? "R" : v.engine && v.speed > 0.3 ? String(v.gear) : "N";
-      for (const i of this.gr.children) i.classList.toggle("on", i.textContent === g);
-      const f = v.fuel / D5.fuel;
-      this.set(this.gz[0][1], v.engine ? v.rpm / P4.red : 0, v.rpm > P4.red * 0.94 ? "no" : "");
-      this.set(this.gz[1][1], f, f < 0.15 || v.leak > 0 ? "wa" : "");
-      this.set(this.gz[2][1], v.temp || 0, v.temp > 0.95 ? "no" : v.temp > 0.8 ? "wa" : "");
-      const flat2 = D5.comps.some((c) => c.wheel && v.hp[c.id] <= 0), L2 = this.lp, s = (k, c) => L2[k].className = c;
-      s("engine", v.hp.engine <= 0 ? "no" : v.hp.engine < 0.45 ? "wa" : v.engine ? "on" : "");
-      s("fuel", v.leak > 0 ? "no" : f < 0.15 ? "wa" : "");
+      this.gr.textContent = v.vf < -0.4 ? "R" : v.engine && v.speed > 0.3 ? String(v.gear) : "N";
+      const f = v.fuel / D5.fuel, hot = v.temp || 0;
+      this.set(this.gz.fuel.lastChild, f, f < 0.15 || v.leak > 0 ? "wa" : "");
+      this.gz.temp.hidden = hot < 0.8;
+      this.set(this.gz.temp.lastChild, hot, hot > 0.95 ? "no" : "wa");
+      const flat2 = D5.comps.some((c) => c.wheel && v.hp[c.id] <= 0), L2 = this.lp, s = (k, c) => {
+        L2[k].className = c;
+        L2[k].hidden = !c;
+      };
+      s("engine", v.hp.engine <= 0 ? "no" : v.hp.engine < 0.45 ? "wa" : "");
       s("batt", v.hp.battery <= 0 ? "no" : "");
       s("wheel", flat2 ? "no" : "");
-      s("hand", v.ctl.hand || v.ctl.brake > 0.2 ? "on" : "");
+      s("hand", v.ctl.hand && v.engine ? "on" : "");
       s("light", v.lit ? "on" : "");
       s("fire", v.fire > 0 ? "no" : "");
+      this.tell([v.leak > 0 && "Pierde combustible"]);
     }
     gunner(v, a, S6) {
       const M2 = a.mount, o = M2.o, c = this.arc, x = c.getContext("2d"), D5 = v.def, rel = ((M2.aim - v.h + Math.PI) % TAU + TAU) % TAU - Math.PI, full = o.arc[1] - o.arc[0] > 6.28;
       x.setTransform(2, 0, 0, 2, 0, 0);
-      x.clearRect(0, 0, 160, 104);
+      x.clearRect(0, 0, 100, 100);
       x.save();
-      x.translate(108, 54);
+      x.translate(50, 50);
       x.strokeStyle = "rgba(233,231,221,.35)";
       x.lineWidth = 1;
       x.beginPath();
@@ -53250,18 +53359,11 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         x.stroke();
       }
       x.restore();
-      const deg = Math.round(rel * 180 / Math.PI), br = Math.round(((M2.aim * 180 / Math.PI + 90) % 360 + 360) % 360), t = kv([["Torreta", Math.abs(deg) < 6 ? "al frente" : Math.abs(deg) > 174 ? "atr\xE1s" : `${Math.abs(deg)}\xB0 ${deg > 0 ? "derecha" : "izquierda"}`], ["Rumbo", String(br).padStart(3, "0")], ...M2.list ? [["Cargador", v.hp.loader > 0.05 ? "Autom\xE1tico" : "Roto, a mano"], ["Giro", v.hp.traverse > 0.05 ? "El\xE9ctrico" : "A manivela"], ["Visor", M2.blurry ? "Roto" : "Bien"], ["Escotilla", v.hatch[a.seat] ? "Abierta" : "Cerrada"]] : [["Sector", full ? "360\xB0" : `${Math.round((o.arc[1] - o.arc[0]) * 57.3)}\xB0`], ["Escudo", o.shield ? "De frente" : "No"]], ["Veh\xEDculo", `${Math.round(v.speed * 3.6)} km/h`]]);
-      if (t !== this.tx) {
-        this.tx = t;
-        this.dl.innerHTML = t;
-      }
+      this.tell(M2.list ? [v.hp.loader <= 0.05 && "Cargador roto: a mano", v.hp.traverse <= 0.05 && "Giro a manivela", M2.blurry && "Visor roto", !v.hatch[a.seat] ? "" : "Escotilla abierta"] : []);
     }
     rider(v, a) {
-      const D5 = v.def, S6 = D5.seats[a.seat], arm2 = !!D5.body.armor, gl = D5.panels.map((p, i) => [p, i]).filter(([p]) => p.m === SM.GLASS || p.m === SM.BGLASS), br = gl.filter(([, i]) => (v.wear[i] || 0) >= 0.95).length, free3 = v.seats.map((o, i) => o ? 0 : i + 1).filter(Boolean), t = kv([["Protecci\xF3n", S6.open ? "Al descubierto" : arm2 ? "Blindaje contra fusil" : D5.id === "technical" ? "Ninguna: chapa" : "Solo metralla"], D5.body.ifv ? ["Escotilla", S6.hatch ? v.hatch[a.seat] ? "Abierta: asomas" : "Cerrada" : "Tronera"] : ["Lunas", br ? `${br} de ${gl.length} rotas` : "Enteras"], ["Tu arma", S6.port ? "Por la tronera" : S6.fire ? "Se puede usar" : "Recogida"], ["Plazas libres", free3.length ? free3.join(", ") : "Ninguna"], ["Combustible", `${Math.round(v.fuel / D5.fuel * 100)} %`], ["Velocidad", `${Math.round(v.speed * 3.6)} km/h`]]);
-      if (t !== this.tx) {
-        this.tx = t;
-        this.dl.innerHTML = t;
-      }
+      const D5 = v.def, S6 = D5.seats[a.seat], gl = D5.panels.map((p, i) => [p, i]).filter(([p]) => p.m === SM.GLASS || p.m === SM.BGLASS), br = gl.filter(([, i]) => (v.wear[i] || 0) >= 0.95).length, f = v.fuel / D5.fuel;
+      this.tell([S6.open && !v.def.body.ifv && "Vas al descubierto", D5.body.ifv && S6.hatch && v.hatch[a.seat] && "Escotilla abierta", br && `${br} ${br === 1 ? "luna rota" : "lunas rotas"}`, f < 0.15 && "Poco combustible"]);
     }
     // planta con el morro arriba: piezas por estado, puertas abiertas y quién ocupa cada plaza
     plan(v, a) {

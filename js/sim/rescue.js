@@ -1,5 +1,5 @@
 // Rescate en un barrio, para 1 a 4 jugadores: alguien del pueblo está retenido en una de tres casas y no se sabe en cuál. Buscarlo, soltarlo, volver
-// con él a la avenida mientras acude la milicia y aguantar hasta que entre el Humvee. shape() reparte a la milicia y es igual en todas las
+// con él a la avenida mientras acude la milicia, aguantar hasta que entre el vehículo y salir en él. shape() reparte a la milicia y es igual en todas las
 // máquinas; Rescue lleva la misión y solo existe en el anfitrión, que manda a los demás lo que se ve (warView, como en las operaciones).
 import { dist, clamp, S, srnd as rnd, RNG } from '../core/util.js';
 import { Actor } from './actors.js';
@@ -29,7 +29,7 @@ export function shape(g, players = 1) {
     spec.push({ sq: 'Guardia ' + (i + 1), x, y, dir, wpn: k === 2 && g.diff !== 'recluta' ? 'rpk' : R.chance(0.6) ? 'akm' : 'ak74', st: 'idle', role: k === 0 ? 'leader' : undefined, crouch }); } });
   // del resto, grupos enteros hasta llegar al número que toca; las patrullas, las primeras
   const by = new Map(); for (const s of D.spawns) { if (homes.some((h) => inR(h.r, s.x, s.y, 2))) { drop.add(s.sq); } const q = by.get(s.sq); q ? q.push(s) : by.set(s.sq, [s]); } const G = mix([...by.keys()].filter((k) => !drop.has(k))).sort((a, b) => (/Patrulla/.test(b) ? 1 : 0) - (/Patrulla/.test(a) ? 1 : 0)), keep = [], max = L.rest + (players - 1) * 2; let pat = 0; for (const k of G) { const q = by.get(k); if (/Patrulla/.test(k) && pat >= 2) continue; if (keep.length + q.length > max + 1) continue; if (/Patrulla/.test(k)) pat++; keep.push(...q); }
-  D.spawns = keep.concat(spec); return (g.homes = { list: homes, at, room: RM.r });
+  for (const s of keep) if (s.mount !== undefined) { s.mount = undefined; s.crouch = 0; } D.spawns = keep.concat(spec); return (g.homes = { list: homes, at, room: RM.r });
 }
 
 // ---------------------------------------------------------------- la misión
@@ -73,11 +73,10 @@ export class Rescue {
   // ---------------------------------------------------------------- acciones (mantener F)
   acts() {
     const L = [], a = this.a; if (this.done || !a) return L; if (this.ph === 0 && a.alive) L.push({ id: 'soltar', x: a.x, y: a.y, r: 1.9, l: `Soltar a ${this.who}`.replace('a el ', 'al '), d: 3 });
-    if (this.ph === 2 && this.car1) { const v = this.car, p = v && !v.dead && dist(v.x, v.y, this.ext.x, this.ext.y) < 26 ? v : this.ext; L.push({ id: 'salir', x: p.x, y: p.y, r: 13, l: 'Subir y salir', d: 2.5 }); } return L;
+    return L;
   }
   act(id, by) {
     if (this.done || !by.alive || by.downed) return ''; const q = this.acts().find((k) => k.id === id); if (!q || dist(by.x, by.y, q.x, q.y) > q.r + 1.2) return '';
-    if (id === 'salir') { const out = this.H.filter((h) => dist(h.x, h.y, q.x, q.y) > 17); if (out.length) return `Falta gente en el Humvee${out.length === 1 && this.g.net ? ': ' + this.g.net.nameOf(out[0]) : ''}`; if (!this.lost && dist(this.a.x, this.a.y, q.x, q.y) > 17) return `Falta ${this.who}`; this.end('fuera'); return ''; }
     const g = this.g, x = this.a; x.captive = false; x.crouch = false; x.health.plateClass = 3; x.health.plate = 100; x.health.helmet = 1; /* lleva un chaleco y un casco que le da el equipo */ const ai = new FriendlyAI(g, x, { dir: x.aim, role: null }, g.fsq, g.squad.length % 4, cap(this.who.replace(/^(el|la) /, ''))); ai.leaderA = by; ai.roe = 'hold'; ai.freed = 1; g.ai.push(ai); this.ph = 1; this.free = this.t; this.freeT = this.t; this.quiet = !this.loud; this.fuse = null; for (const h of this.homes) h.s = 1; if (!this.found) this.found = this.t;
     this.say(`${cap(this.who)} va con vosotros. Volved a la ${this.ext.n}: el Humvee saldrá en cuanto lleguéis.`, 'bien'); if (!this.loud) this.loud = this.t; g.later(6, () => !this.done && this.say('Se están moviendo por todo el barrio. Vienen a por vosotros.', 'mal')); this.relief('El segundo equipo entra por la avenida'); this.dirty = 1; return '';
   }
@@ -96,21 +95,44 @@ export class Rescue {
     for (let k = 0; k < 60; k++) { const an = rnd(0, 6.283), r = rnd(42, 78), x = a.x + Math.cos(an) * r, y = a.y + Math.sin(an) * r; if (x < 4 || y < 4 || x > W.wm - 4 || y > W.hm - 4 || W.indoor(x, y)) continue; const c = W.nearestNav(x, y, 3); if (c < 0) continue; const p = W.navXY(c), near = T.reduce((m, o) => Math.min(m, dist(o.x, o.y, p[0], p[1])), 1e9); if (near < 38 || dist(p[0], p[1], g.D.start.x, g.D.start.y) < 35 || W.indoor(p[0], p[1]) || T.some((o) => o.human && W.los(o.x, o.y, 1.5, p[0], p[1], 1.4))) continue; const s = Math.abs(near - 52); if (!b || s < b.s) b = { s, p }; } if (!b) return false;
     const G = Z.group(1), U = ['m_lead', 'm_akm', 'm_rpk', 'm_ak74', 'm_akm', 'm_akm', 'm_ak74']; for (let i = 0; i < n; i++) Z.unit(U[i % U.length], b.p[0] + (i % 3) * 1.3, b.p[1] + ((i / 3) | 0) * 1.3, 0, G); if (!G.ais.length) return false; this.waves.push({ G, x: a.x, y: a.y, t: 9 }); G.order({ k: 'sad', x: a.x, y: a.y }); return true;
   }
-  // ---------------------------------------------------------------- el Humvee
-  call() { this.ph = 2; this.wait = this.lost ? 25 : this.L.wait; this.wT = Math.min(this.wT ?? 5, 6); this.say(`Humvee en camino, ${this.wait} segundos. ${this.lost ? 'Esperad ahí.' : 'Coged posiciones y aguantad.'}`, 'bien'); this.relief('El Humvee trae refuerzo'); }
+  // ---------------------------------------------------------------- el vehículo: entra por el borde del mapa solo con el conductor, espera a que suban todos y sale por donde
+  // vino, marcha atrás: en la avenida, con coches y barreras, dar la vuelta lo atasca
+  call() { this.ph = 2; this.wait = this.lost ? 25 : this.L.wait; this.wT = Math.min(this.wT ?? 5, 6); this.big = this.people > 7; this.say(`${this.vn} en camino, ${this.wait} segundos. ${this.lost ? 'Esperad ahí.' : 'Coged posiciones y aguantad.'}`, 'bien'); this.relief(`El ${this.vn.toLowerCase()} trae refuerzo`.replace('humvee', 'Humvee')); }
+  get people() { return this.g.humans.filter((h) => !h.gone && !h.left).length + this.g.squad.filter((m) => m.a.alive).length + (this.lost ? 0 : 1); }
+  get vn() { return this.big ? 'Camión' : 'Humvee'; }
+  arrive() {
+    const g = this.g, V = g.vehicles, y = g.D.start.y, v = (this.car = V.add({ type: this.big ? 'truck' : 'humvee_cargo', x: g.world.wm + 16, y, h: Math.PI, color: 1 })); v.zeus = 1; v.edge = 1; v.fuel = v.def.fuel; v.dirty = true;
+    const ai = g.zeus.unit('s_rifle', g.D.start.x, y, Math.PI); if (ai) { V.sit(v, 0, ai.a); ai.seat = [v, 0]; ai.a.dlv = 1; this.drv = ai; } this.carT = this.t; this.drive([[g.world.wm - 4, y], [185, y], [this.ext.x - 2, y]], 9); this.say(`${this.vn} entrando por el este. ¡No le disparéis!`, 'bien');
+  }
+  drive(L, max) { const e = L[L.length - 1], ok = this.car.driver && this.car.driver.alive && !this.car.driver.human; if (ok) this.g.vehicles.driveTo(this.car, e[0], e[1], { L, max }); this.to = ok ? L : null; this.max = max; return ok; }
+  // el conductor sigue a lo suyo aunque algo le haya parado
+  push() { const v = this.car; if (this.to && !v.pilot && !(v.driver && v.driver.human)) { const L = this.to.filter((p) => p[0] < v.x - 3); this.drive(L.length ? L : this.to.slice(-1), this.max); } }
+  // quién falta por subir: el rehén y los operadores. Un caído junto al vehículo lo suben los demás
+  missing() { const v = this.car, L = []; for (const h of this.H) if (h.veh !== v && !(h.downed && dist(h.x, h.y, v.x, v.y) < 7)) L.push(this.g.net ? this.g.net.nameOf(h) : 'tú'); if (!this.lost && this.a.veh !== v) L.push(this.who); return L; }
   lift(q) {
-    const g = this.g; if (this.wait > 0) { this.wait -= q; if (this.wait > 0) return; this.wait = 0; const y = g.D.start.y; let G = null; for (const dy of [0, 1.5, -1.5, 3, -3]) if ((G = g.zeus.squad('g_hmg', g.world.wm - 5, y + dy, Math.PI))) break; if (G) { this.car = G.cars[0] || null; G.order({ k: 'calm', x: this.ext.x - 7, y: this.ext.y }); /* se para unos 10 m antes */ } this.carT = this.t; this.say('El Humvee entra por el este. ¡No le disparéis!', 'bien'); }
-    if (!this.car1) { const v = this.car; if (!v || v.dead || dist(v.x, v.y, this.ext.x, this.ext.y) < 11 || (this.t - this.carT > 14 && v.speed < 0.4 && dist(v.x, v.y, this.ext.x, this.ext.y) < 22) || this.t - this.carT > 25) { this.car1 = 1; this.say(v && !v.dead ? 'Todos arriba. ¡Nos vamos!' : 'Han alcanzado el Humvee. Salid a pie por el este.', v && !v.dead ? 'bien' : 'mal'); } }
+    const g = this.g, V = g.vehicles, st = g.D.start; if (this.wait > 0) { this.wait -= q; if (this.wait > 0) return; this.wait = 0; this.arrive(); } const v = this.car, W = g.world;
+    // sin vehículo se sale a pie, por el mismo sitio
+    if (!v || v.dead || v.over || v.fire > 0.5) { if (!this.foot) { this.foot = 1; this.go = 0; this.say(`Hemos perdido el ${this.vn === 'Camión' ? 'camión' : 'Humvee'}. Salid a pie por el borde este.`, 'mal'); } const near = (a) => a.x > W.wm - 5 && Math.abs(a.y - st.y) < 14; if (this.H.length && this.H.every(near) && (this.lost || near(this.a))) this.end('fuera'); return; }
+    if (!this.car1) { this.push(); const d = Math.abs(v.x - this.ext.x); if (d < 12 && (!v.pilot || (v.speed < 0.4 && d < 8) || d < 3)) { v.pilot = null; this.to = null; this.car1 = this.t; this.say('Todos arriba: E junto al vehículo.', 'bien'); for (const m of [this.a.ai, ...g.squad]) if (m && m.command && m.a.alive && !m.a.captive) m.command('mount', v.x, v.y, null, { v: v.id }); } return; }
+    if (v.x > W.wm + 5) { this.end('fuera'); return; }
+    // al rehén, si va herido o se queda atascado al lado, lo suben a pulso; a los compañeros, si tardan
+    const M = this.missing(), H = this.H, up = H.length && H.every((h) => h.veh === v || h.downed), pull = (a) => { if (a.veh === v || a.trans || !a.alive) return; const s = v.def.seats.findIndex((z, i) => i > 0 && V.empty(v, i)); if (s > 0) { if (a.act) a.act = null; V.remove(a); V.sit(v, s, a); if (a.ai) a.ai.path = null; } };
+    this.upT = up ? (this.upT || 0) + q : 0; if (!this.lost && this.a.veh !== v && dist(this.a.x, this.a.y, v.x, v.y) < (up ? 14 : 5) && (this.a.downed || this.upT > 7)) pull(this.a);
+    const left = g.squad.filter((m) => m.a.alive && m.a.veh !== v); if (this.upT > 14) for (const m of left) if (dist(m.a.x, m.a.y, v.x, v.y) < 30) pull(m.a);
+    if (M.length || (left.length && this.upT < 16 && !this.go)) { if (this.go && !(v.driver && v.driver.human)) { this.go = 0; v.rear = null; this.say(`Falta ${M.join(' y ')}`, 'mal'); } return; }
+    if (!this.go) { this.go = this.t; this.say('Estamos todos. ¡Nos vamos!', 'bien'); v.rear = [W.wm + 20, st.y, 6.5]; if (!(v.driver && v.driver.alive)) this.say('No hay conductor. Que alguien coja el volante y salga por el este.', 'mal'); } else if (v.driver && !v.driver.human && !v.engine && !(v.startT > 0)) v.startEngine();
   }
   // ---------------------------------------------------------------- lo que se ve
   goals() {
     const a = this.a, who = this.who || 'el rehén', m = [{ id: 'busca', k: 'find', t: `Encontrar a ${who}`.replace('a el ', 'al ') + (this.found || this.ph ? '' : `: ${this.homes.filter((h) => !h.s).length === 1 ? 'queda una casa' : `quedan ${this.homes.filter((h) => !h.s).length} casas`}`), s: this.found || this.ph ? 1 : this.lost ? 2 : 0, cd: this.ph === 0 && !this.found && this.fuse > 0 ? Math.ceil(this.fuse) : undefined }];
-    if (this.found || this.ph || this.lost) m.push({ id: 'soltar', k: 'free', t: this.free ? `Sacar de aquí a ${who}`.replace('a el ', 'al ') : `Soltar a ${who}`.replace('a el ', 'al '), s: this.lost ? 2 : this.out ? 1 : 0, x: a.x, y: a.y, cd: this.ph === 0 && this.fuse > 0 ? Math.ceil(this.fuse) : undefined }); if (this.ph) m.push({ id: 'ext', k: 'ext', t: this.ph === 1 ? `Volver a la ${this.ext.n}` : this.wait > 0 ? 'Aguantar hasta que llegue el Humvee' : 'Subir al Humvee', s: this.out ? 1 : 0, cd: this.ph === 2 && this.wait > 0 ? Math.ceil(this.wait) : undefined }); return m;
+    if (this.found || this.ph || this.lost) m.push({ id: 'soltar', k: 'free', t: this.free ? `Sacar de aquí a ${who}`.replace('a el ', 'al ') : `Soltar a ${who}`.replace('a el ', 'al '), s: this.lost ? 2 : this.out ? 1 : 0, x: a.x, y: a.y, cd: this.ph === 0 && this.fuse > 0 ? Math.ceil(this.fuse) : undefined }); if (this.ph) m.push({ id: 'ext', k: 'ext', t: this.ph === 1 ? `Volver a la ${this.ext.n}` : this.wait > 0 ? `Aguantar hasta que llegue el ${this.vn === 'Camión' ? 'camión' : 'Humvee'}` : this.foot ? 'Salir a pie por el borde este' : !this.car1 ? 'Esperar a que pare' : this.go ? 'Salir del barrio por el este' : 'Subir todos', s: this.out ? 1 : 0, cd: this.ph === 2 && this.wait > 0 ? Math.ceil(this.wait) : undefined }); return m;
   }
   extra() { const g = this.g, dead = g.humans.filter((h) => !h.alive || h.gone).length + g.squad.filter((m) => !m.a.alive).length, civ = g.civil ? g.civil.killed[0] : 0; return [{ id: 'calla', k: 'vivos', t: `Soltar${this.lo || 'lo'} antes de que salte la alarma`, s: this.free ? (this.quiet ? 1 : 2) : this.loud ? 2 : 0 }, { id: 'todos', k: 'vivos', t: 'Que vuelva todo el equipo', s: dead ? 2 : this.out ? 1 : 0 }, { id: 'civiles', k: 'vivos', t: 'Ningún vecino muerto por nuestro fuego', s: civ ? 2 : this.out ? 1 : 0 }]; }
+  // dónde está la salida: la avenida, el vehículo cuando llega o el borde del mapa
+  get at() { const v = this.car, st = this.g.D.start; return this.foot || this.go ? { x: this.g.world.wm - 3, y: st.y } : v && !v.dead && v.x < this.g.world.wm ? v : this.ext; }
   view() {
     const r = (v) => (v === undefined || v === null ? undefined : Math.round(v * 10) / 10), f = (o) => ({ id: o.id, k: o.k, t: o.t, s: o.s, x: r(o.x), y: r(o.y), cd: o.cd, p: 0, at: 0, n: o.n }), C = this.found || this.ph ? [] : this.homes.filter((h) => !h.s).map((h) => ({ id: 'casa' + h.i, k: 'casa', n: h.n, t: h.n + ' por registrar', s: 0, x: h.c[0], y: h.c[1] }));
-    return { city: 1, u: [], i: [], c: [], z: [], o: { n: `Rescate ${this.de}`, ty: 'rescate', m: this.goals().map(f), s: C.concat(this.a ? this.extra() : []).map(f), e: { n: this.ext.n, x: r(this.ext.x), y: r(this.ext.y) }, a: this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, rv: null, msg: this.msgs.slice(-4), mn: this.n } };
+    return { city: 1, u: [], i: [], c: [], z: [], o: { n: `Rescate ${this.de}`, ty: 'rescate', m: this.goals().map(f), s: C.concat(this.a ? this.extra() : []).map(f), e: { n: this.ext.n, x: r(this.at.x), y: r(this.at.y) }, a: this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, rv: null, msg: this.msgs.slice(-4), mn: this.n } };
   }
   sync() { const g = this.g, v = this.view(), k = JSON.stringify(v); if (k === this.key) return; this.key = k; g.warView = v; if (g.net && g.net.isHost) g.net.sendWar(v); }
   // ---------------------------------------------------------------- final
