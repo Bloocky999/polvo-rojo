@@ -54977,24 +54977,33 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       if (a.indoor && !g.mapOpen) return Math.min(26, foot2 * 0.55);
       return Math.min(lim, foot2 * (a.ads && a.w && (a.w.scope || a.w.rocket) ? 1.7 : a.sprint ? 1.2 : 1));
     }
+    // Más allá del límite sigue el mismo suelo que hay en el borde (y las calles que salen), sin casas: se copia de la celda del límite.
     // casilla del territorio pintada desde las celdas cargadas. Se repinta de vez en cuando por si han abierto un hueco o puesto algo
     tile(i, j) {
       const W = this.g.world, k = i * 4096 + j, t = this.g.time;
       let q = this.tiles.get(k);
       if (q && t - q.t < 25) return q.c;
       if (this.made > 0) return q ? q.c : null;
-      const x0 = i * CELL5, y0 = j * CELL5;
-      if (W.loadedAt ? !W.loadedAt(x0 + 4, y0 + 4) || !W.loadedAt(x0 + CELL5 - 4, y0 + CELL5 - 4) : x0 >= W.wm || y0 >= W.hm || i < 0 || j < 0) return q ? q.c : null;
+      const x0 = i * CELL5, y0 = j * CELL5, E = 0.75, cx = (v) => Math.max(E, Math.min(W.wm - E, v)), cy = (v) => Math.max(E, Math.min(W.hm - E, v));
+      if (W.loadedAt && (!W.loadedAt(cx(x0 + 4), cy(y0 + 4)) || !W.loadedAt(cx(x0 + CELL5 - 4), cy(y0 + CELL5 - 4)))) return q ? q.c : null;
       this.made++;
       const n = CELL5 * PX_M, c = q ? q.c : document.createElement("canvas");
       c.width = c.height = n;
       const x = c.getContext("2d"), im = x.createImageData(n, n), p = im.data;
       for (let v = 0, o = 0; v < n; v++) for (let u = 0; u < n; u++, o += 4) {
-        const m = W.idx(x0 + (u + 0.5) / PX_M, y0 + (v + 0.5) / PX_M);
+        const X = x0 + (u + 0.5) / PX_M, Y = y0 + (v + 0.5) / PX_M, out2 = X < 0 || Y < 0 || X >= W.wm || Y >= W.hm, m = W.idx(out2 ? cx(X) : X, out2 ? cy(Y) : Y);
         if (m < 0) {
-          p[o] = 63;
-          p[o + 1] = 60;
-          p[o + 2] = 48;
+          p[o] = SAND[0];
+          p[o + 1] = SAND[1];
+          p[o + 2] = SAND[2];
+          p[o + 3] = 255;
+          continue;
+        }
+        if (out2) {
+          const s2 = W.bid[m] || W.top[m] > 0.4 ? SAND : W.gmat[m] === GM.DIRT && (W.gvar[m] & 127) >= 8 ? [148, 136, 106] : FL2[W.gmat[m]] || SAND;
+          p[o] = s2[0];
+          p[o + 1] = s2[1];
+          p[o + 2] = s2[2];
           p[o + 3] = 255;
           continue;
         }
@@ -55039,12 +55048,20 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       x.beginPath();
       x.arc(0, 0, R3, 0, TAU18);
       x.clip();
-      x.fillStyle = "#3f3c30";
+      x.fillStyle = `rgb(${SAND})`;
       x.fillRect(-R3, -R3, S7, S7);
       x.imageSmoothingQuality = "high";
+      const W = g.world;
       {
         const B = g.terr && terrBase(g.terr), r = R3 / s, k = B && B.g;
-        if (B) x.drawImage(B.c, (cx - r) * k, (cy - r) * k, 2 * r * k, 2 * r * k, -R3, -R3, S7, S7);
+        if (B) {
+          x.drawImage(B.c, (cx - r) * k, (cy - r) * k, 2 * r * k, 2 * r * k, -R3, -R3, S7, S7);
+          const n = B.c.width, m = B.c.height, l = X(0), u = Y(0), e = X(W.wm), d = Y(W.hm), H5 = d - u, w = e - l;
+          if (l > -R3) x.drawImage(B.c, 0, 0, 2, m, -R3, u, l + R3 + 0.5, H5);
+          if (e < R3) x.drawImage(B.c, n - 2, 0, 2, m, e - 0.5, u, R3 - e + 0.5, H5);
+          if (u > -R3) x.drawImage(B.c, 0, 0, n, 2, l, -R3, w, u + R3 + 0.5);
+          if (d < R3) x.drawImage(B.c, 0, m - 2, n, 2, l, d - 0.5, w, R3 - d + 0.5);
+        }
         if (!B || this.r < 190) {
           const i0 = Math.floor((cx - r) / CELL5), i1 = Math.floor((cx + r) / CELL5), j0 = Math.floor((cy - r) / CELL5), j1 = Math.floor((cy + r) / CELL5);
           for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -55053,6 +55070,27 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           }
         }
         x.globalAlpha = 1;
+      }
+      {
+        const l = X(0), u = Y(0), e = X(W.wm), d = Y(W.hm);
+        if (l > -R3 || u > -R3 || e < R3 || d < R3) {
+          const P4 = (a2, b, c, z) => {
+            x.beginPath();
+            x.moveTo(a2, b);
+            x.lineTo(c, z);
+            x.stroke();
+          }, F4 = 3 * R3, l1 = Math.max(l, -F4), e1 = Math.min(e, F4), u1 = Math.max(u, -F4), d1 = Math.min(d, F4);
+          x.setLineDash([7, 5]);
+          x.lineWidth = 1.6;
+          x.strokeStyle = "rgba(226,64,48,.62)";
+          x.lineDashOffset = -(t * 5 % 12);
+          if (u > -R3) P4(l1, u, e1, u);
+          if (e < R3) P4(e, u1, e, d1);
+          if (d < R3) P4(e1, d, l1, d);
+          if (l > -R3) P4(l, d1, l, u1);
+          x.setLineDash([]);
+          x.lineDashOffset = 0;
+        }
       }
       {
         const an = a.aim, F4 = x.createRadialGradient(0, 0, 4, 0, 0, R3 * 0.8);
