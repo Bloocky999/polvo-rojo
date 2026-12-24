@@ -203,7 +203,7 @@ function breakGlass(g, ci, fromNet, quiet) {
 // ---------------------------------------------------------------- bajas y final
 // el final se anuncia con el evento 'over' (ganada, motivo): quién lo muestra no es cosa de la simulación
 function over(g, delay, win, why) { if (g.overT || (g.zeus && g.zeus.noEnd)) return; g.overT = true; g.later(delay, () => g.events.emit('over', win, why)); }
-const fallen = (g, why) => { if ((g.zeus && g.zeus.noEnd) || g.lib || (g.warView && g.warView.lib)) return; if (g.front && g.front.ops) { g.overT = true; g.later(3.2, () => g.front.ops.end('caidos')); } else over(g, 3.2, false, why); };
+const fallen = (g, why) => { if ((g.zeus && g.zeus.noEnd) || g.lib || (g.warView && g.warView.lib)) return; if (g.front && g.front.ops) { g.overT = true; if (g.front.ops.relieve()) return; g.later(3.2, () => g.front.ops.end('caidos')); } else over(g, 3.2, false, why); };
 export function checkEnd(g) { if (g.net && g.net.isHost && !g.overT && g.humans.every((h) => !h.alive || h.gone)) fallen(g, 'Han caído todos los operadores.'); }
 function onDeath(g, a, killer) {
   if (a.team === 2) { g.civil.onDeath(a, killer); return; }

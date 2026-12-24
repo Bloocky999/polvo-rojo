@@ -92,3 +92,10 @@ En el menú de órdenes (º, o clic en el mapa) sale «Que uno use…» con el a
 - Se queda en el arma hasta recibir otra orden. «Mantened» no le saca de un trípode.
 - En un trípode, si un enemigo se le acerca a menos de 22 m por donde el arma no gira, la suelta, se defiende con la suya y vuelve a los 9 s.
 - Si el arma se pierde o la ocupa otro, lo dice y vuelve a seguir al jefe.
+
+## Cohetes contra vehículos (`Vehicles.gut`)
+
+Un cohete de carga hueca (PG-7V, AT4, PG-15V) en un vehículo sin coraza revienta dentro: hiere o mata a quien esté cerca de donde da, rompe
+motor y mandos y suele dejarlo inservible. En pruebas, un impacto deja fuera de combate más del 80 % de los Humvee y las camionetas. El camión
+aguanta algo mejor por tamaño. En el BMP-1, si perfora, las esquirlas alcanzan a todo el compartimento y la munición salta en la mitad de los
+casos. La granada de 40 mm también hiere a los de dentro, pero no destruye el vehículo de un tiro.

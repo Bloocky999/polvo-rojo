@@ -26834,7 +26834,7 @@ void main(void)\r
       dx /= l;
       dy /= l;
       dz /= l;
-      let left = mm, x = h3.x, y2 = h3.y, z = h3.z, skip = /* @__PURE__ */ new Set(), pen = false, d0 = 0;
+      let left = mm, tk = 0, am2 = 0, x = h3.x, y2 = h3.y, z = h3.z, skip = /* @__PURE__ */ new Set(), pen = false, d0 = 0;
       const X = x + dx * 7, Y = y2 + dy * 7, Z3 = z + dz * 7;
       for (let k = 0; k < 24 && left > 0; k++) {
         const q = this.cast(v, x - dx * 0.01, y2 - dy * 0.01, z - dz * 0.01, X, Y, Z3, 0, skip);
@@ -26843,11 +26843,8 @@ void main(void)\r
         if (q.c) {
           v.harm(q.c.id, clamp(left / 90, 0.3, 1.4) * (q.c.hp > 8e3 ? 0.7 : 1), "carga hueca");
           left -= 25;
-          if (tankish(q.c) && v.fuel > 1) this.ignite(v, 0.6);
-          if (q.c.id === "ammo" && this.auth && S.next() < 0.5) {
-            const by = owner;
-            this.g.later(0.1 + S.next() * 1.4, () => this.cookoff(v, by));
-          }
+          if (tankish(q.c)) tk = 1;
+          if (q.c.id === "ammo") am2 = 1;
         } else {
           const P4 = SMP[q.p.m], c = Math.abs(dx * q.n[0] + dy * q.n[1] + dz * q.n[2]);
           left -= q.p.t * P4.res / 23e4 / Math.max(0.24, c);
@@ -26856,20 +26853,47 @@ void main(void)\r
         }
         d0 = q.t;
       }
-      if (pen) {
-        for (const a of v.seats) if (a && a.alive) {
-          const e = clamp((a.x - h3.x) * dx + (a.y - h3.y) * dy, 0, 7), d = Math.hypot(h3.x + dx * e - a.x, h3.y + dy * e - a.y);
-          if (d < 0.42) this.hurt(a, "thorax", 60 + left * 0.5, v, owner, "carga hueca");
-          else if (!v.def.seats[a.seat].open) {
-            this.hurt(a, "thorax", clamp(left * 0.12, 4, 30) / (0.6 + d), v, owner);
-            this.hurt(a, "head", 5, v, owner);
-            a.supp = 1;
-          }
-        }
-      }
-      if (pen && S.next() < 0.18) this.ignite(v, 0.2);
+      if (this.auth && !v.god) this.gut(v, h3, dx, dy, mm, left, pen, tk, am2, owner);
       v.dirty = true;
       return pen;
+    }
+    // lo que hace dentro una carga hueca. En un blindado, si perfora: esquirlas y sobrepresión en un compartimento cerrado, y munición a los
+    // lados de la tripulación. En los demás, la carga entera revienta contra una chapa de un milímetro (o el blindaje ligero del M1114): alcanza a
+    // todos los que estén cerca de donde da. mm mide la carga: un cohete pasa de 150, la granada de 40 mm se queda en 65
+    gut(v, h3, dx, dy, mm, left, pen, tk, am2, owner) {
+      const ifv2 = !!D0(v).ifv, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, big = mm >= 120, q = clamp(mm / 260, 0, 1.15);
+      if (ifv2 ? !pen : mm < 40) return;
+      const deep = ifv2 ? 6 : 2.6, far2 = (x, y2) => {
+        const e = clamp((x - h3.x) * ux + (y2 - h3.y) * uy, 0, deep);
+        return Math.hypot(h3.x + ux * e - x, h3.y + uy * e - y2);
+      }, S1 = () => S.next();
+      if (big || !ifv2) for (const c of v.def.comps) {
+        if (c.wheel || c.turret !== void 0 || c.id === "ammo") continue;
+        const [x, y2] = v.toWorld((c.box[0] + c.box[1]) / 2, (c.box[2] + c.box[3]) / 2), e = far2(x, y2);
+        v.harm(c.id, ifv2 ? 0.5 - e * 0.35 : q * (1.7 - e * 0.8), "carga hueca");
+      }
+      const f = ifv2 ? clamp(left / 220, 0.12, 1) : q;
+      for (const a of v.seats.slice()) {
+        if (!a || !a.alive || a.god) continue;
+        const d = far2(a.x, a.y);
+        if (d < 0.42 && left > 0) {
+          this.hurt(a, "thorax", 60 + left * 0.5, v, owner, "carga hueca");
+          if (!a.alive) continue;
+        }
+        const k = f * (ifv2 ? 1.6 - d * 0.42 : 1.6 - d * 0.74) * (0.75 + S1() * 0.5);
+        if (k > 0.05) a.blast(k, h3.x, h3.y, owner);
+      }
+      if (tk && v.fuel > 1) this.ignite(v, big ? 0.9 : 0.5);
+      else if (v.fuel > 1 && S1() < (big ? 0.5 : 0.12)) this.ignite(v, 0.35);
+      if (ifv2) {
+        const c = v.def.comps.find((o) => o.id === "ammo"), near3 = c && far2(...v.toWorld((c.box[0] + c.box[1]) / 2, (c.box[2] + c.box[3]) / 2)) < 1.1;
+        if (S1() < (am2 ? 0.85 : near3 ? 0.35 : 0) * (big ? 1 : 0.35)) this.g.later(0.1 + S1() * 1.4, () => this.cookoff(v, owner));
+      }
+      if (big && !v.dead && (v.hp.engine <= 0 || S1() < (ifv2 ? 0.6 : 0.8 * q))) {
+        v.dead = true;
+        v.hp.engine = 0;
+        v.stopEngine();
+      }
     }
     blast(x, y2, z, big, owner) {
       for (const v of this.list) {
@@ -26997,7 +27021,7 @@ void main(void)\r
             }
           }
         }
-        if (v.fire > 0.85 && !v.dead) {
+        if (v.fire > 0.85 && !v.blown) {
           v.cook = (v.cook || 0) + dt;
           if (v.cook > 9 && D0(v).ifv) this.cookoff(v, null);
           else if (v.cook > 9 && v.fuel > 8) {
@@ -35743,6 +35767,35 @@ void main(void)\r
       return `${p.u.name} va hacia all\xED: unos ${Math.max(1, Math.round(p.e / 60))} min`;
     }
     // ---------------------------------------------------------------- final
+    // campaña: si caen todos los jugadores, la operación sigue y entran otros hombres de la base en su lugar. `relief` lo pone quien lleva la
+    // campaña (main.js): recibe al caído y devuelve la ficha del que lo sustituye, o nada si ya no queda nadie
+    relieve() {
+      const g = this.g;
+      if (!this.relief || this.done) return false;
+      const L2 = g.humans.filter((h3) => !h3.alive && !h3.gone).map((a) => [a, this.relief(a)]).filter((q) => q[1]);
+      if (!L2.length) return false;
+      this.say(`Han ca\xEDdo todos los operadores. ${L2.length > 1 ? `Salen ${L2.length} hombres` : "Sale un hombre"} de la base para seguir la operaci\xF3n`, "mal");
+      g.later(8, () => {
+        if (this.done) return;
+        const p = this.entry();
+        g.stream?.prime(p.x, p.y, 90);
+        L2.forEach(([a, m], i) => {
+          if (a.gone) return;
+          a.cid = m.id;
+          a.kc = 0;
+          a.bag = null;
+          const q = g.zeus.spot(p.x + i % 2 * 1.5, p.y + (i >> 1) * 1.5) || [p.x, p.y];
+          g.zeus.revive(a, q[0], q[1]);
+        });
+        this.say(`${L2.map((q) => q[1].name).join(", ")} ${L2.length > 1 ? "entran" : "entra"} por ${p.n || "la base"}. La operaci\xF3n sigue`);
+      });
+      return true;
+    }
+    // la entrada más cercana a la zona que no tenga enemigos encima
+    entry() {
+      const g = this.g, b = this.w.insts.find((i) => i.kind === "fob"), Z3 = this.op.zone, foe = (p) => g.hostiles.some((h3) => h3.a.alive && dist(h3.a.x, h3.a.y, p.x, p.y) < 110) || this.w.units.some((u) => u.side === 1 && !u.dead && this.w.able(u).length && dist(u.x, u.y, p.x, p.y) < 110), L2 = [this.from, ...this.op.ins].filter((p) => p && !foe(p)).sort((p, q) => dist(p.x, p.y, Z3[0], Z3[1]) - dist(q.x, q.y, Z3[0], Z3[1]));
+      return L2[0] || b && { x: b.gate[0][0], y: b.gate[0][1], n: b.name } || this.from;
+    }
     end(how) {
       if (this.done) return;
       const M2 = this.op.main, ok = M2.filter((o) => o.s === 1).length, g = this.g;
@@ -36304,6 +36357,35 @@ void main(void)\r
       this.team.push(m);
       return m;
     }
+    // un jugador ha caído en plena operación y otro ocupa su sitio: primero alguien del equipo que se quedó en la base; si no, un hombre de la
+    // reserva. base: la de la guerra en marcha, que es de donde sale. El caído queda como baja desde ya; finish lo cuenta con las demás
+    relieve(id, kills, role, base) {
+      const old = this.find(id), cur = this.cur;
+      if (!old || !cur) return null;
+      const own = this.team.includes(old), use = own && this.ready.find((m2) => !cur.crew.includes(m2.id));
+      if (!use && (base.side !== 0 || base.res.men < 1)) return null;
+      old.st = "baja";
+      old.when = this.when(this.w.t);
+      old.op = cur.name;
+      old.ops++;
+      old.kills += kills || 0;
+      (cur.lost || (cur.lost = [])).push(old.name);
+      const me = old.me;
+      old.me = 0;
+      let m = use;
+      if (m) {
+        if (m.role !== role) this.setRole(m, role);
+      } else {
+        base.res.men--;
+        const key = own ? null : Object.keys(this.guests).find((k) => this.guests[k] === old), used = new Set(this.team.map((q) => q.name));
+        m = this.soldier(own ? NAMES3.find((n) => !used.has(n)) || "Relevo " + this.mid : old.name, role);
+        if (own) this.team.push(m);
+        else this.guests[key] = m;
+      }
+      m.me = me;
+      cur.crew.push(m.id);
+      return m;
+    }
     // ---------------------------------------------------------------- salir y volver
     // plan: { war, op, sel, start } de la planificación · crew: quién sale. Deja anotado que hay una operación en curso
     depart(plan4, crew) {
@@ -36341,7 +36423,7 @@ void main(void)\r
           v.wait = 0;
         }
       }
-      const lost = [], hurt = [];
+      const lost = (cur.lost || []).slice(), hurt = [];
       for (const q of r.crew) {
         const m = this.find(q.id);
         if (!m) continue;
@@ -46061,6 +46143,7 @@ void main(){
     if (g.zeus && g.zeus.noEnd || g.lib || g.warView && g.warView.lib) return;
     if (g.front && g.front.ops) {
       g.overT = true;
+      if (g.front.ops.relieve()) return;
       g.later(3.2, () => g.front.ops.end("caidos"));
     } else over(g, 3.2, false, why);
   };
@@ -57280,7 +57363,13 @@ void main(){
     const roster = cfg ? cfg.roster : [{ name: "T\xFA", role: opts.role, ammo: opts.ammo[opts.role], char: equip.char(opts.role) }], me = cfg ? cfg.me : 0;
     deploy(game, { roster, me, client, squadRoles: opts.squad, crew: camp ? camp.crew : null, vets: camp || kz ? null : store.get("vets", {}) });
     const pa = game.player.a;
-    if (PL) new Ops(game, PL.op, PL.sel);
+    if (PL) {
+      const O2 = new Ops(game, PL.op, PL.sel);
+      if (camp && !client) O2.relief = (a) => {
+        const b = game.war.insts.find((i) => i.kind === "fob");
+        return b && a.cid ? campUI.c.relieve(a.cid, a.kc, a.role, b) : null;
+      };
+    }
     if (kz && !client) game.lib.slow(0);
     if (!terr) for (const M2 of game.emplacements) game.views.addEmplacement(M2);
     if (game.startCheck.length) console.warn("Despliegue comprometido:", JSON.stringify(game.startCheck));

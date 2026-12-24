@@ -237,7 +237,7 @@ async function boot(cfg) {
   for (const p of D.props) if (p.fire) game.fx.fire(p.x, p.y, p.type === 'barrel' ? 0.45 : 1);
   game.sunShadow = (() => { const s = env.sun, h = Math.hypot(s[0], s[1]); return [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; })();
   const roster = cfg ? cfg.roster : [{ name: 'Tú', role: opts.role, ammo: opts.ammo[opts.role], char: equip.char(opts.role) }], me = cfg ? cfg.me : 0;
-  deploy(game, { roster, me, client, squadRoles: opts.squad, crew: camp ? camp.crew : null, vets: camp || kz ? null : store.get('vets', {}) }); const pa = game.player.a; if (PL) new Ops(game, PL.op, PL.sel);
+  deploy(game, { roster, me, client, squadRoles: opts.squad, crew: camp ? camp.crew : null, vets: camp || kz ? null : store.get('vets', {}) }); const pa = game.player.a; if (PL) { const O = new Ops(game, PL.op, PL.sel); if (camp && !client) O.relief = (a) => { const b = game.war.insts.find((i) => i.kind === 'fob'); return b && a.cid ? campUI.c.relieve(a.cid, a.kc, a.role, b) : null; }; }
   if (kz && !client) game.lib.slow(0); if (!terr) for (const M of game.emplacements) game.views.addEmplacement(M);
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   { const S = theatre.pl.sel; game.tac = { mk: JSON.parse(JSON.stringify(S.mk || [])), rt: JSON.parse(JSON.stringify(S.rt || [])) }; } // ruta y marcadores del plan

@@ -55,3 +55,6 @@ vehículos que existan.
 - No se guardan los cuerpos ni el botín del suelo.
 - Solo hay dos luces (atardecer y noche): de 6 a 20 h se usa la primera.
 - En cooperativo no se puede entrar con la operación empezada; sí en la siguiente, con el mismo nombre y el mismo personaje.
+- Si caen todos los jugadores, la operación no termina: a los 8 s entran otros hombres por el punto de entrada más cercano a la zona que no
+  tenga enemigos a 110 m (`Ops.relieve`, `Campaign.relieve`). Salen primero los del equipo que se quedaron en la base y después la reserva de
+  la base, uno por jugador. Cada caído es una baja. Solo termina cuando no queda nadie que mandar. Si cae uno y otro sigue en pie, espera.
