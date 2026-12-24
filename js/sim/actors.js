@@ -2,7 +2,7 @@
 // manejo del arma (cargadores reales, recámara, recarga táctica o en vacío) y pisadas.
 import { holdover } from './ranges.js';
 import { angDiff, clamp, srnd as rnd, S as RNGG } from '../core/util.js';
-import { WEAPONS, makeGun, coolGun, ammoW } from './weapons.js';
+import { WEAPONS, makeGun, coolGun, ammoW, CAN, loudOf } from './weapons.js';
 import { mkItem, MAGITEM } from './items.js';
 import { makeKit } from './kit.js';
 import { gesture, drop } from './gestures.js';
@@ -253,12 +253,13 @@ export class Actor {
     return true;
   }
   // granada de mano: sacar la anilla, echar el brazo atrás y soltar a mitad del gesto
-  throwGrenade(tx, ty) {
+  // id: 'frag' o 'stun'; sin decirlo, la que haya
+  throwGrenade(tx, ty, id) {
     if (!this.alive || this.busy || this.downed || this.mount || this.trans || (this.veh && (this.pv || !this.g.vehicles.canFire(this)))) return false;
-    let it = null; if (this.inv) { it = this.inv.find((i) => i.def.kind === 'grenade'); if (!it) return false; } else if (!(this.grenades > 0)) return false;
+    let it = null; if (this.inv) { it = this.inv.find((i) => (id ? i.def.id === id : i.def.kind === 'grenade')); if (!it) return false; } else if (!(this.grenades > 0)) return false;
     if (this.gun.reload >= 0) this.gun.reload = -1;
     this.g.audio?.play('gren_pin', this.x, this.y, { gain: 0.7, wet: 0.2 });
-    this.act = { type: this.crouch && Math.hypot(tx - this.x, ty - this.y) < 12 ? 'throwlow' : 'throw', t: 0, dur: 0.85, mid: () => { if (!this.alive) return; if (it) this.inv.consume(it); else this.grenades--; this.g.explosives.throwGrenade(this, tx, ty); } };
+    this.act = { type: this.crouch && Math.hypot(tx - this.x, ty - this.y) < 12 ? 'throwlow' : 'throw', t: 0, dur: 0.85, mid: () => { if (!this.alive) return; if (it) this.inv.consume(it); else this.grenades--; this.g.explosives.throwGrenade(this, tx, ty, it && it.def.id === 'stun' ? 'stun' : 'frag'); } };
     return true;
   }
   // onda expansiva: daño repartido por todo el cuerpo, más fracturas y hemorragias cerca
@@ -353,6 +354,11 @@ export class Actor {
     return true;
   }
   // cambio de cañón (ametralladoras de cinta): el de repuesto entra frío
+  // poner o quitar el supresor: hay que soltar el guardamanos un par de segundos
+  startCan() {
+    const gun = this.gun; if (!CAN.has(gun.id) || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.7);
+    this.act = { type: 'barrel', t: 0, dur: gun.id === 'g19' ? 1.6 : 2.2, mid: () => this.g.audio?.foley('selector', this.x, this.y, 0.8), done: () => { gun.sil = gun.sil ? 0 : 1; this.g.audio?.foley('switch', this.x, this.y, 0.5); } }; return true;
+  }
   startBarrel() {
     const gun = this.gun; if (!gun.w.barrel || gun.w.mounted && !this.mount || gun.heat < 0.3 || this.busy || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel'))) return false;
     if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.9);
@@ -369,7 +375,7 @@ export class Actor {
     gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; }
     gun.cd = 60 / w.rpm;
     // calor del cañón: más dispersión en caliente, riesgo de encasquillamiento y, al límite, el arma deja de disparar
-    gun.heat = Math.min(1, (gun.heat || 0) + w.heat); spread *= 1 + Math.max(0, gun.heat - 0.4) * 1.5;
+    gun.heat = Math.min(1, (gun.heat || 0) + w.heat * (gun.sil ? 1.3 : 1)); const sil = gun.sil ? 1 : 0; spread *= 1 + Math.max(0, gun.heat - 0.4) * 1.5;
     if (gun.heat >= 1 && !w.mounted) gun.hot = true;
     if (gun.heat > 0.65 && RNGG.next() < (gun.heat - 0.65) * (w.barrel ? 0.025 : 0.05)) gun.jam = true;
     // error de altura del tirador: crece con la distancia, así que a lo lejos parte de las balas pegan en la cobertura baja
@@ -383,7 +389,7 @@ export class Actor {
       g.fx.dustStep(this.x + Math.cos(this.aim) * 0.9, this.y + Math.sin(this.aim) * 0.9, 0xb0aca4); gun.recoil = 1; this.lastShot = g.time; return true;
     }
     const a = this.aim + (RNGG.gauss() * 0.75) * spread, M = this.mount;
-    const mz = M ? M.z : this.muzzleZ, L = M ? M.len : this.pv && this.veh ? 0.15 : gun.id === 'pkm' ? 1.2 : gun.id === 'g19' ? 0.45 : 0.9;
+    const mz = M ? M.z : this.muzzleZ, L = M ? M.len : this.pv && this.veh ? 0.15 : (gun.id === 'pkm' ? 1.2 : gun.id === 'g19' ? 0.45 : 0.9) + sil * 0.16;
     const ox = M ? M.x : this.lx, oy = M ? M.y : this.ly;
     const mx = ox + Math.cos(this.aim) * L, my = oy + Math.sin(this.aim) * L;
     // inclinación hacia el punto apuntado; de cerca puede ser mucha (un agachado a un metro está muy por debajo del arma)
@@ -394,13 +400,13 @@ export class Actor {
     for (let k = 0; k < np; k++) { const pa = np > 1 ? a + RNGG.gauss() * (w.choke || 0.04) : a, ps = np > 1 ? slope + RNGG.gauss() * (w.choke || 0.04) * 0.5 : slope, n = np > 1 ? 1 + k : gun._n;
       g.ballistics.fire(this, wb, bx, by, mz, pa, ps, n); pel.push([+pa.toFixed(5), +ps.toFixed(5), n]); }
     const mf = w.snd === 'dshk' ? 'pkm' : gun.id === 'pkm_t' || gun.id === 'm240_t' || gun.id === 'pkt' ? 'pkm' : gun.id;
-    g.fx.muzzle(mx, my, this.aim, mf);
-    if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? M.id : -1, st: !!w.steel, snd: w.snd || gun.id });
+    g.fx.muzzle(mx, my, this.aim, mf, sil);
+    if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? M.id : -1, st: !!w.steel, snd: w.snd || gun.id, sl: sil || undefined });
     if (M) { if (!M.list || M.sel === 0) M.recoil = 1; /* con la coaxial, el cañón no retrocede */ if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); if (this.isPlayer) g.fx.shake(0.06); } }
     if (!w.launcher && !w.rocket && gun.id !== 'pkt') g.fx.casing(ox, oy, this.aim, gun.id, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
-    g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer);
-    g.noise(mx, my, w.loud, 'shot', this);
-    gun.bloom += w.bloom; gun.recoil = 1; this.lastShot = g.time; this.litT = 0.15;
+    g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer, sil);
+    g.noise(mx, my, loudOf(gun), 'shot', this);
+    gun.bloom += w.bloom; gun.recoil = 1; this.lastShot = g.time; this.litT = sil ? 0 : 0.15; this.shotQ = sil;
     if (gun.chamber === 0 && gun.mag === 0) g.audio?.foley('lastround', this.x, this.y, 0.6);
     return true;
   }

@@ -226,6 +226,8 @@ export class Rig {
   }
   // orden del tronco: con el arma en alto, la cabeza queda debajo de ella y de los brazos (ovS: la sombra que el arma les echa)
   layers(up) { this.ovZ = up; this.upper.addChild(...(up ? [this.torso, this.head, this.ovS, this.gun, this.arms, this.fxG] : [this.torso, this.ovS, this.gun, this.arms, this.head, this.fxG])); }
+  // supresor en la boca del cañón
+  setSil(on) { if (!!on === !!this.silOn && this.silId === this.gunId) return; this.silOn = !!on; this.silId = this.gunId; const g = this.silG || (this.silG = new PX.Graphics()); if (!g.parent) this.gun.addChildAt(g, 0); g.clear(); if (!on) return; const G = GUNS[this.gunId], L = G.pistol ? 40 : G.len, n = G.pistol ? 14 : 17, r = G.pistol ? 1.7 : 2; g.beginFill(0x0d0e0f).drawRoundedRect(L - 1.5, -r, n, r * 2, 1).endFill().beginFill(0x2c2e31).drawRoundedRect(L - 0.7, -r + 0.6, n - 1.6, r * 0.9, 0.6).endFill().beginFill(0x050505).drawRect(L + n - 2.2, -0.6, 0.9, 1.2).endFill(); }
   setGun(id) { if (id !== this.gunId) { this.gunId = id; this.buildGun(id); } }
   // el arma y, aparte, lo que se mueve al recargar: cargador, caja y tapa, cerrojo y tubo del M203
   buildGun(id) {
@@ -254,9 +256,9 @@ export class Rig {
     this.stepDir = sp > 0.15 ? angDiff(la, this.legAng) : (this.stepDir || 0) * Math.exp(-dt * 8);
     const lc = Math.cos(this.legAng), ls = Math.sin(this.legAng), lnl = [(lnx * lc + lny * ls) / 42, (-lnx * ls + lny * lc) / 42];
     const low = this.crouch > 0.5, run = a.sprint ? 1 : 0; this.run = lerp(this.run || 0, run, Math.min(1, dt * 6)); this.ph += rev * sp * dt * 6.28318 / cycle(sp, low, run); const amp = Math.max(step, spring(this.S, 'amp', reachOf(sp, low, run), 16, 1, dt));
-    const kick = act && act.type === 'kick' ? act.t : 0; this.stride = foot(this.ph / 6.28318, this.run)[0] * amp;
-    this.seat = a.sit ? 1 : 0; if (this.seat) { this.legAng = a.sit.look; this.legs.rotation = this.legAng; drawSeat(this.legs, k); } else if (a.back && act && act.type === 'smoke') { this.legAng = a.aim; this.legs.rotation = a.aim; drawLean(this.legs, k); } else this.legs.rotation = this.legAng, drawLegs(this.legs, k, this.ph, amp, low, kick || (a.board ? a.board.step : 0), lnl, a.limp || 0, this.run, this.stepDir);
-    { const z = a.board ? 1 + Math.min(1.6, a.board.lift) * 0.05 : 1, b = this.bkT = lerp(this.bkT || 0, a.back || 0, Math.min(1, dt * 4)); this.root.scale.set(0.01 * z); this.legs.position.set(0, 0); } // subido a algo se ve un poco mayor; recostado, los pies por delante
+    const kick = act && act.type === 'kick' ? act.t : 0, vlt = act && act.type === 'vault' ? Math.sin(Math.min(1, act.t) * Math.PI) : 0; this.stride = foot(this.ph / 6.28318, this.run)[0] * amp;
+    this.seat = a.sit ? 1 : 0; if (this.seat) { this.legAng = a.sit.look; this.legs.rotation = this.legAng; drawSeat(this.legs, k); } else if (a.back && act && act.type === 'smoke') { this.legAng = a.aim; this.legs.rotation = a.aim; drawLean(this.legs, k); } else this.legs.rotation = this.legAng, drawLegs(this.legs, k, this.ph, vlt ? 26 * vlt : amp, low, kick || vlt * 0.6 || (a.board ? a.board.step : 0), lnl, a.limp || 0, this.run, this.stepDir);
+    { const z = a.board ? 1 + Math.min(1.6, a.board.lift) * 0.05 : 1 + vlt * 0.11, b = this.bkT = lerp(this.bkT || 0, a.back || 0, Math.min(1, dt * 4)); this.root.scale.set(0.01 * z); this.legs.position.set(0, 0); } // subido a algo se ve un poco mayor; recostado, los pies por delante
     const S = this.S; this.flinch = spring(S, 'fl', 0, 15, 0.42, dt);
     // el arma va donde se apunta; los hombros llegan un poco después y la cabeza, un poco antes. Al girar deprisa el tronco se retuerce
     const wv = this.aimP === undefined || dt < 1e-4 ? 0 : clamp(angDiff(a.aim, this.aimP) / dt, -14, 14); this.aimP = a.aim; const turn = spring(S, 'tw', clamp(wv * 0.052, -0.34, 0.34), 13, 0.72, dt), gait = clamp(sp / 2.6, 0, 1.25);
@@ -404,7 +406,7 @@ export class Rig {
   }
   // manos de quien no lleva arma: sueltas y con vaivén al andar, en alto, sobre la cabeza, en las rodillas, con la escoba o con la compra
   civil(a, act, sp, fx, set) {
-    const T = act ? act.type : '', w = Math.sin(this.ph) * clamp(sp / 1.4, 0, 1.3), k = this.k, c = (act && act.cyc || 0) * 6.283; if (T === 'hands') { const j = Math.sin((this.jt = (this.jt || 0) + 0.12)) * 0.5; set([13 + j, -17], [13 - j, 17]); fx.beginFill(k.skin).drawCircle(17 + j, -17, 2.6).drawCircle(17 - j, 17, 2.6).endFill(); return; } if (T === 'cower' || (a.crouch && !T)) { set([3, -11.5], [3, 11.5]); return; } if (T === 'sit') { set([17, -8], [17, 8]); return; }
+    const T = act ? act.type : '', w = Math.sin(this.ph) * clamp(sp / 1.4, 0, 1.3), k = this.k, c = (act && act.cyc || 0) * 6.283; if (T === 'hands') { const j = Math.sin((this.jt = (this.jt || 0) + 0.12)) * 0.5; set([13 + j, -17], [13 - j, 17]); fx.beginFill(k.skin).drawCircle(17 + j, -17, 2.6).drawCircle(17 - j, 17, 2.6).endFill(); return; } if (T === 'cower' || T === 'daze' || (a.crouch && !T)) { set([3, -11.5], [3, 11.5]); return; } if (T === 'sit') { set([17, -8], [17, 8]); return; }
     if (T === 'sweep') { const s = Math.sin(c) * 9; set([15, -7 + s * 0.35], [24, 5 + s * 0.6]); fx.lineStyle(2, 0x8a6a3e).moveTo(8, -13 + s * 0.1).lineTo(44, 14 + s).lineStyle(0); fx.beginFill(0xb99a58).drawPolygon([41, 10 + s, 49, 12 + s, 47, 22 + s, 37, 18 + s]).endFill(); return; }
     if (T === 'carry' || k.bag) { set([5 + w * 8, -21], [6, 22]); fx.beginFill(0x4a3a24).drawRoundedRect(-1, 23, 16, 10, 3).endFill().beginFill(0x9a7c48).drawRoundedRect(0, 24, 14, 8, 2.4).endFill(); return; } set([4 + w * 9, -21.5], [4 - w * 9, 21.5]);
   }

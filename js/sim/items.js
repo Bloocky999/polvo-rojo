@@ -19,6 +19,7 @@ export const ITEMS = {
   at4t: { name: 'Tubo AT4', short: 'AT4', w: 5, h: 1, kind: 'mag', magType: 'at4', cap: 1, kg: 6.7, desc: 'Lanzacohetes de 84 mm de un solo disparo. HEAT contra blindaje, HEDP que estalla al otro lado de la pared, o CS AST que abre un hueco en el muro.' },
   // ---- explosivos de mano
   frag: { name: 'Granada M67', short: 'M67', w: 1, h: 1, kind: 'grenade', kg: 0.4, desc: 'Granada de fragmentación. Espoleta de 4 s. Radio letal unos 5 m; la metralla hiere hasta 15 m. Lanzar con G.' },
+  stun: { name: 'Aturdidora M84', short: 'M84', w: 1, h: 1, kind: 'grenade', kg: 0.24, desc: 'Destello y estampido: ciega y ensordece unos segundos a quien la vea o la tenga al lado, tú incluido. No mata. Espoleta de 1,7 s; un muro la para. G para lanzar y J para cambiar de granada.' },
   // ---- médico
   bandage: { name: 'Venda', short: 'Venda', w: 1, h: 1, kind: 'med', med: 'bandage', uses: 1, time: 2.8, kg: 0.05, desc: 'Cierra una hemorragia leve. Sobre una grave hace de vendaje compresivo: la frena a la mitad.' },
   tourniquet: { name: 'Torniquete CAT', short: 'Torniq.', w: 1, h: 1, kind: 'med', med: 'tourniquet', uses: 1, time: 3.6, kg: 0.08, desc: 'Corta toda hemorragia de un brazo o una pierna, también las graves.' },
@@ -77,7 +78,7 @@ export function mkItem(id, data = {}) {
   return it;
 }
 // objeto ↔ datos sueltos, para enviarlo a otra máquina (con su arma, cargadores y lo que lleve dentro)
-const GUN_KEYS = ['id', 'mag', 'chamber', 'ammo', 'mags', 'mode', 'heat', 'hot', 'jam', 'magDef', 'prefAmmo', 'empty'];
+const GUN_KEYS = ['id', 'mag', 'chamber', 'ammo', 'mags', 'mode', 'heat', 'hot', 'jam', 'magDef', 'prefAmmo', 'empty', 'sil'];
 const packGun = (g) => { const o = {}; for (const k of GUN_KEYS) if (g[k] !== undefined && g[k] !== null) o[k] = k === 'heat' ? +g[k].toFixed(2) : k === 'mags' ? g[k].slice() : g[k]; return o; };
 const unpackGun = (o) => { const g = makeGun(o.id, 1); for (const k of GUN_KEYS) if (o[k] !== undefined) g[k] = o[k]; return g; };
 export function packItem(it) {
@@ -159,13 +160,13 @@ export class Inventory {
 // ---- roles del equipo
 export const ROLES = {
   rifle: { name: 'Fusilero', tag: 'FUS', desc: 'Versátil y ligero. Más cargadores y granadas de mano; el que entra primero en las habitaciones.', stats: { fuego: 3, movilidad: 4, alcance: 3, apoyo: 2 },
-    gear: { primary: 'w_m4', pack: 'pack_assault', rig: [['mag_stanag', 4], ['mag_stanag', 2, 'm995'], ['frag', 2]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['mag_stanag', 2], ['mag_stanag', 1, 'm856'], ['ammo_m995', 1], ['ifak', 1], ['bandage', 2], ['painkiller', 1], ['mag_glock', 1], ['frag', 1]] } },
+    gear: { primary: 'w_m4', pack: 'pack_assault', rig: [['mag_stanag', 4], ['mag_stanag', 2, 'm995'], ['frag', 2]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['mag_stanag', 2], ['mag_stanag', 1, 'm856'], ['ammo_m995', 1], ['ifak', 1], ['bandage', 2], ['painkiller', 1], ['mag_glock', 1], ['frag', 1], ['stun', 2]] } },
   mg: { name: 'Ametrallador', tag: 'AMT', desc: 'M249 con cinta de 200. Fuego de supresión continuo; pesado y lento al recargar.', stats: { fuego: 5, movilidad: 2, alcance: 4, apoyo: 3 },
-    gear: { primary: 'w_m249', pack: 'pack_mg', rig: [['frag', 1], ['mag_glock', 2]], pockets: [['bandage', 1], ['tourniquet', 1]], packItems: [['box_m249', 3], ['box_m249', 1, 'm995'], ['ifak', 1], ['bandage', 1]] } },
+    gear: { primary: 'w_m249', pack: 'pack_mg', rig: [['frag', 1], ['mag_glock', 2]], pockets: [['bandage', 1], ['tourniquet', 1]], packItems: [['box_m249', 3], ['box_m249', 1, 'm995'], ['ifak', 1], ['bandage', 1], ['stun', 1]] } },
   gren: { name: 'Granadero', tag: 'GRA', desc: 'M4 con lanzagranadas M203: revienta posiciones tras cobertura de 30 a 150 m. Se usa con 3 o con V sin cambiar de arma.', stats: { fuego: 4, movilidad: 3, alcance: 4, apoyo: 3 },
-    gear: { primary: 'w_m4gl', pack: 'pack_assault', rig: [['mag_stanag', 4], ['gl40', 4]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['gl40', 8], ['mag_stanag', 2], ['ifak', 1], ['bandage', 1]] } },
+    gear: { primary: 'w_m4gl', pack: 'pack_assault', rig: [['mag_stanag', 4], ['gl40', 4]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['gl40', 8], ['mag_stanag', 2], ['ifak', 1], ['bandage', 1], ['stun', 1]] } },
   medic: { name: 'Médico', tag: 'MED', desc: 'Trata un 40 % más rápido y lleva material para todos: plasma, cirugía, férulas. Puede levantar a un compañero caído.', stats: { fuego: 2, movilidad: 4, alcance: 2, apoyo: 5 },
-    gear: { primary: 'w_m4', pack: 'pack_med', rig: [['mag_stanag', 5], ['frag', 1]], pockets: [['tourniquet', 2], ['hemostatic', 2]], packItems: [['bandage', 6], ['tourniquet', 3], ['hemostatic', 4], ['splint', 3], ['painkiller', 2], ['ifak', 2], ['plasma', 3], ['surgical', 1], ['mag_stanag', 1]] } },
+    gear: { primary: 'w_m4', pack: 'pack_med', rig: [['mag_stanag', 5], ['frag', 1]], pockets: [['tourniquet', 2], ['hemostatic', 2]], packItems: [['bandage', 6], ['tourniquet', 3], ['hemostatic', 4], ['splint', 3], ['painkiller', 2], ['ifak', 2], ['plasma', 3], ['surgical', 1], ['mag_stanag', 1], ['stun', 1]] } },
   dmr: { name: 'Tirador', tag: 'TIR', desc: 'Mk 14 EBR con visor: disparos precisos a larga distancia. Cadencia lenta, mal en espacios cerrados.', stats: { fuego: 3, movilidad: 3, alcance: 5, apoyo: 2 },
     gear: { primary: 'w_mk14', pack: 'pack_assault', rig: [['mag_m14', 4], ['mag_m14', 2, 'm993']], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['mag_m14', 2], ['ammo_m993', 1], ['ifak', 1], ['bandage', 1], ['painkiller', 1], ['mag_glock', 1]] } },
   ammo: { name: 'Municionero', tag: 'MUN', desc: 'Lleva munición para todo el equipo: cargadores de fusil, cintas, cartuchos y 40 mm. Se la pasa a quien va corto (K al lado de un compañero).', stats: { fuego: 3, movilidad: 2, alcance: 3, apoyo: 5 },
@@ -173,7 +174,7 @@ export const ROLES = {
   at: { name: 'Antitanque', tag: 'ANT', desc: 'M4 y tres tubos AT4: HEAT contra blindaje, HEDP que estalla al otro lado de la pared y CS para abrir muros. Va muy cargado. Se saca con 3; J cambia de tubo; cuidado con el rebufo.', stats: { fuego: 5, movilidad: 1, alcance: 4, apoyo: 3 },
     gear: { primary: 'w_m4', launcher: 'w_at4', pack: 'pack_at', rig: [['mag_stanag', 5]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['at4t', 1, 'at4hedp'], ['at4t', 1, 'at4cs'], ['mag_stanag', 2], ['ifak', 1], ['bandage', 1]] } },
   assault: { name: 'Asalto', tag: 'ASL', desc: 'Benelli M1014 para entrar en habitaciones: perdigones 00 a corta distancia y slugs para puertas y chapa. Se recarga cartucho a cartucho (R).', stats: { fuego: 5, movilidad: 4, alcance: 1, apoyo: 2 },
-    gear: { primary: 'w_m1014', pack: 'pack_assault', rig: [['ammo_buck', 2], ['ammo_slug', 1], ['frag', 2]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['ammo_buck', 2], ['ammo_slug', 1], ['ifak', 1], ['bandage', 2], ['mag_glock', 2], ['ammo_jhp9', 1], ['frag', 1]] } },
+    gear: { primary: 'w_m1014', pack: 'pack_assault', rig: [['ammo_buck', 2], ['ammo_slug', 1], ['frag', 2]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['ammo_buck', 2], ['ammo_slug', 1], ['ifak', 1], ['bandage', 2], ['mag_glock', 2], ['ammo_jhp9', 1], ['frag', 1], ['stun', 3]] } },
 };
 export const ROLE_ORDER = ['rifle', 'mg', 'gren', 'medic', 'dmr', 'assault', 'at', 'ammo'];
 // --- reparto de munición (municionero)

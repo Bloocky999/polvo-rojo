@@ -2,9 +2,10 @@
 // retroceso, apuntado con mira, linterna, vendajes, puertas (abrir/patear) y arma secundaria.
 import { clamp, lerp, noise1, angDiff, S as rg } from '../core/util.js';
 import { GEST, endGesture, restless, actGesture } from './gestures.js';
+import { findVault, vault, vaultStep } from './vault.js';
 import { askAmmo } from './resupply.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
-import { AMMO, pullOf } from './weapons.js';
+import { AMMO, pullOf, CAN } from './weapons.js';
 import { near } from './spatial.js';
 import { SM } from '../world/materials.js';
 import { VKEYS } from './vehicles.js';
@@ -59,6 +60,7 @@ export class PlayerCtl {
     // ---- en un vehículo: conducir, disparar el arma montada o, de pasajero, asomar el fusil
     this.operate(dt, inp);
     if (a.act && a.act.type === 'extract') { this.door = this.emp = this.car = this.cas = null; if (inp.pressed(VKEYS.subir) && a.act.t < 0.6) a.act = null; a.updateGun(dt); this.quiet(dt); return; } // sacando a un caído: E lo deja
+    if (a.act && a.act.type === 'vault') { this.door = this.emp = this.car = this.cas = this.vlt = null; vaultStep(a, dt); a.aim = a.aim + clamp(angDiff(Math.atan2(a.act.y - a.act.y0, a.act.x - a.act.x0), a.aim), -dt * 9, dt * 9); a.updateGun(dt); const s = this.stamina; this.quiet(dt); this.stamina = s; return; }
     if (inp.pressed('KeyN') && !inp.locked) { if (!a.goggles) g.hud?.toast('No llevas visor nocturno'); else if (a.toggleNvg()) this.nvK = 1; }
     if (a.mort) { g.fires.control(this, dt, inp); return; }
     if (a.trans || a.veh) { const V = g.vehicles; if (V.control(this, dt, inp)) { this.door = null; this.emp = null; this.car = null; return; } }
@@ -101,12 +103,15 @@ export class PlayerCtl {
     this.treated = g.actors.some((o) => o !== a && o.alive && !o.gone && o.act && o.act.type === 'aid' && o.act.target === a);
     if (this.treated) { mx = my = 0; a.sprint = false; }
     // Espacio: levantar el arma por encima de la cabeza y disparar a ciegas, por encima de lo que tapa. Cansa, y más con una ametralladora
+    // saltar: Espacio yendo hacia algo bajo o una ventana (parado, Espacio dispara a ciegas por encima); o F si no hay nada más que hacer con F
+    this.vT = (this.vT || 0) - dt; if (this.vT <= 0) { this.vT = 0.12; const can = !inp.locked && !a.veh && !a.mount && !a.carry && !a.downed && !bandaging && !a.busy && !this.treated && !a.mort; this.vlt = can ? findVault(g, a, ml ? Math.atan2(my, mx) : a.aim) : null; }
+    if (!inp.locked && !a.veh && !a.mount && !a.carry && !a.downed && !bandaging && !a.busy && !this.treated && !a.mort && ((inp.pressed('Space') && ml) || (inp.pressed('KeyF') && !this.door && !this.emp && !this.car && !this.cas && !this.drg)) && this.jump(ml ? Math.atan2(my, mx) : a.aim)) { a.updateGun(dt); return; }
     const up = inp.held('Space') && !inp.locked && !a.veh && !a.mount && !bandaging && !a.busy && !a.carry && !a.downed && !this.treated && gun.reload < 0 && !(a.act && !a.act.soft); if (!inp.held('Space')) this.tired = false; if (up && w.rocket && inp.pressed('Space')) g.hud?.toast('El lanzacohetes no se puede disparar por encima de la cabeza');
-    a.overT = up && !w.rocket && !this.tired; if (a.overT) { this.stamina = Math.max(0, this.stamina - dt * (w.barrel ? 0.14 : gun.id === 'g19' ? 0.05 : 0.085) * a.health.armFactor()); if (this.stamina <= 0.02) { this.tired = true; g.hud?.toast('Se te cansan los brazos'); } }
+    a.overT = up && !w.rocket && !this.tired; if (a.overT) { this.stamina = Math.max(0, this.stamina - dt * (w.barrel ? 0.1 : gun.id === 'g19' ? 0.035 : 0.06) * a.health.armFactor()); if (this.stamina <= 0.02) { this.tired = true; g.hud?.toast('Se te cansan los brazos'); } }
     a.ads = inp.mouseR && !bandaging && gun.reload < 0.95 && !a.overT;
     // Alt: caminar despacio (pisadas casi inaudibles)
     const walk = inp.held('AltLeft') || inp.held('AltRight') || !!a.carry; a.walk = walk && !a.carry && ml > 0;
-    const wantSprint = !a.overT && (inp.held('ShiftLeft') || inp.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging;
+    const wantSprint = !a.overT && (inp.held('ShiftLeft') || inp.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging && !(a.stunT > g.time + 0.6);
     if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
     a.sprint = wantSprint && !a.crouch;
     // velocidad
@@ -122,12 +127,12 @@ export class PlayerCtl {
     // parado un buen rato sin que pase nada: se estira, comprueba el arma, bebe
     if (ml || a.ads || inp.mouseL || inp.locked || a.supp > 0.02 || a.crouch) { this.calmT = 0; if (ml) endGesture(a, 'drink', 'check', 'wipe', 'stretch', 'lace', 'watch', 'roll', 'dust'); } else if ((this.calmT = (this.calmT || 0) + dt) > 16) restless(this, a, g.time, ['check', 'drink', 'wipe', 'stretch', 'watch', 'roll', 'dust'], 20);
     // resistencia y respiración
-    if (a.sprint && a.speed > 2) this.stamina = Math.max(0, this.stamina - dt * 0.12 * (2 - this.weightFactor())); else if (!a.overT) this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.14 : 0.075));
+    if (a.sprint && a.speed > 2) this.stamina = Math.max(0, this.stamina - dt * 0.068 * (2 - this.weightFactor())); else if (!a.overT) this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.2 ? 0.2 : 0.11));
     this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + a.health.painEff * 0.5, dt * 2);
     // apuntado: balanceo, retroceso, golpes y supresión
     if (inp.locked) { a.ads = false; a.sprint = false; }
     const t = g.time, tgt = face !== undefined ? a.aim - this.recoil + clamp(angDiff(face, a.aim), -dt * 7, dt * 7) : inp.locked ? a.aim - this.recoil : Math.atan2(inp.wy - a.ly, inp.wx - a.lx);
-    const swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
+    const stun = a.stunT > g.time ? clamp((a.stunT - g.time) / 2.5, 0, 1) : 0, swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + stun * 14) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
     const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
     this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 11); this.recoil += this.recoilV * dt;
     a.aim = tgt + sway + this.recoil; if (a.pv && a.veh) a.aim = g.vehicles.portAim(a, a.aim);
@@ -162,8 +167,9 @@ export class PlayerCtl {
     if (inp.pressed('Digit3') && !a.veh && a.tube >= 0) { const i = a.tube; if (a.gi === i) a.switchGun(0); else { a.switchGun(i); const G = a.guns[i]; g.hud?.toast(`${AMMO[G.ammo].name}. J cambia de tubo${G.ammo === 'at4cs' ? '' : '; deja 4 m libres detrás'}`); } }
     else if (inp.pressed('Digit3') && !a.veh) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
     // J: tipo de munición para la próxima recarga (en la escopeta, para los próximos cartuchos que metas)
-    if (inp.pressed('KeyJ') && a.inv && !a.mount && a.gun.id === 'at4') { const G = a.gun, L = [...new Set([G.chamber ? G.ammo : null, ...a.inv.ammoTypes(G.w)].filter(Boolean))].sort(), nx = L[(L.indexOf(G.ammo) + 1) % L.length]; if (L.length < 2) g.hud?.toast('No llevas otro tipo de tubo'); else if (a.swapTube(nx)) g.hud?.toast(`${AMMO[nx].name}: ${{ at4heat: 'contra blindaje', at4hedp: 'estalla al otro lado de la pared', at4cs: 'abre el muro y no tiene rebufo' }[nx]}`); }
-    if (inp.pressed('KeyJ') && a.inv && !a.mount && !a.gun.w.launcher) { const G = a.gun, L = a.inv.ammoTypes(G.w); const cur = G.prefAmmo || G.ammo;
+    if (inp.pressed('KeyO') && !inp.locked && !a.mount) { if (!CAN.has(a.gun.id)) g.hud?.toast('Esta arma no admite supresor'); else { const on = a.gun.sil; if (a.startCan()) g.hud?.toast(on ? 'Quitando el supresor' : 'Poniendo el supresor'); } }
+    if (inp.pressed('KeyJ') && !this.gHold && a.inv && !a.mount && a.gun.id === 'at4') { const G = a.gun, L = [...new Set([G.chamber ? G.ammo : null, ...a.inv.ammoTypes(G.w)].filter(Boolean))].sort(), nx = L[(L.indexOf(G.ammo) + 1) % L.length]; if (L.length < 2) g.hud?.toast('No llevas otro tipo de tubo'); else if (a.swapTube(nx)) g.hud?.toast(`${AMMO[nx].name}: ${{ at4heat: 'contra blindaje', at4hedp: 'estalla al otro lado de la pared', at4cs: 'abre el muro y no tiene rebufo' }[nx]}`); }
+    if (inp.pressed('KeyJ') && !this.gHold && a.inv && !a.mount && !a.gun.w.launcher) { const G = a.gun, L = a.inv.ammoTypes(G.w); const cur = G.prefAmmo || G.ammo;
       if (L.length < 2) g.hud?.toast(L.length ? 'Solo llevas ' + (AMMO[L[0]]?.name || L[0]) : 'No llevas munición de recambio para esta arma');
       else { const nx = L[(L.indexOf(cur) + 1) % L.length]; G.prefAmmo = nx; g.audio?.foley('switch', a.x, a.y, 0.4); g.hud?.toast((G.w.tube ? 'Próximos cartuchos: ' : 'Próxima recarga: ') + (AMMO[nx]?.name || nx)); } }
     // K: el municionero pasa munición al compañero de al lado (primero al que va más corto); los demás la piden
@@ -179,10 +185,11 @@ export class PlayerCtl {
     // atajos rápidos 4-7
     for (let k = 0; k < 4; k++) if (inp.pressed('Digit' + (4 + k)) && !inp.locked && !a.veh) this.useQuick(k, inp);
     // granada de mano: mantener G muestra la trayectoria, soltar la lanza
-    if (inp.pressed('KeyG') && !inp.locked) { if (a.grenadeCount > 0) this.gHold = true; else g.hud?.toast('Sin granadas'); }
+    if (inp.pressed('KeyG') && !inp.locked) { if (a.grenadeCount > 0) { this.gHold = true; if (!this.nades().includes(this.nade)) this.nade = this.nades()[0]; } else g.hud?.toast('Sin granadas'); }
+    if (this.gHold && inp.pressed('KeyJ')) { const L = this.nades(); this.nade = L[(L.indexOf(this.nade) + 1) % L.length]; }
     if (this.gHold) { const d = Math.min(32, Math.hypot(inp.wx - a.x, inp.wy - a.y)), ang = Math.atan2(inp.wy - a.y, inp.wx - a.x); this.gAim = { x: a.x + Math.cos(ang) * d, y: a.y + Math.sin(ang) * d };
       if (inp.mouseR && inp.mouseL) { this.gHold = false; this.gAim = null; }
-      else if (!inp.held('KeyG')) { this.gHold = false; if (a.throwGrenade(this.gAim.x, this.gAim.y)) { a.aim = ang; } this.gAim = null; } }
+      else if (!inp.held('KeyG')) { this.gHold = false; if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
     // puertas: pulsar = abrir/cerrar, mantener = patada
     if (a.veh) { this.door = this.emp = this.car = null; a.updateGun(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); return; }
     // vehículo al lado: E sube por ese acceso (Mayús+E: a la plaza del arma si la hay); F abre o cierra esa puerta
@@ -208,8 +215,14 @@ export class PlayerCtl {
     for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0);
     this.decayThreats(dt);
   }
+  // tipos de granada de mano que lleva
+  nades() { const a = this.a; return a.inv ? ['frag', 'stun'].filter((k) => a.inv.find((i) => i.def.id === k)) : a.grenades > 0 ? ['frag'] : []; }
+  jump(ang) {
+    const g = this.g, a = this.a, V = findVault(g, a, ang); if (!V) return false; if (V.no) { g.hud?.toast(V.no); return false; } if (a.health.legFactor() < 0.6) { g.hud?.toast('Con la pierna así no puedes saltar'); return false; } if (this.stamina < 0.1) { g.hud?.toast('Estás sin aliento'); return false; }
+    if (!vault(g, a, V, 2 - this.weightFactor())) return false; this.stamina = Math.max(0, this.stamina - (V.win ? 0.1 : 0.07)); this.vlt = null; this.crouchT = false; return true;
+  }
   // en un asiento o tras un arma fija se descansa: vuelve el aliento
-  rest1(dt) { this.a.sprint = false; this.stamina = Math.min(1, this.stamina + dt * 0.14); this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + this.a.health.painEff * 0.5, dt * 2); }
+  rest1(dt) { this.a.sprint = false; this.stamina = Math.min(1, this.stamina + dt * 0.2); this.breath = lerp(this.breath, (1 - this.stamina) * 1.1 + this.a.health.painEff * 0.5, dt * 2); }
   quiet(dt) { this.rest1(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); }
   // quién te está disparando: cada bala que te roza o te alcanza marca al tirador (aunque esté bajo techo) unos segundos
   threat(o, hit, d = 0) {
@@ -230,7 +243,7 @@ export class PlayerCtl {
   useQuick(k, inp) {
     const a = this.a, g = this.g, inv = a.inv, id = inv && inv.quick[k]; if (!id) { g.hud?.toast(`Atajo ${k + 4} sin asignar (en el inventario)`); return; }
     const it = inv.find((i) => i.def.id === id); if (!it) { g.hud?.toast(`No te quedan: ${ITEMS[id].name}`); return; }
-    if (it.def.kind === 'grenade') { if (a.throwGrenade(inp.wx, inp.wy)) a.aim = Math.atan2(inp.wy - a.y, inp.wx - a.x); return; }
+    if (it.def.kind === 'grenade') { if (a.throwGrenade(inp.wx, inp.wy, id)) a.aim = Math.atan2(inp.wy - a.y, inp.wx - a.x); return; }
     if (it.def.kind !== 'med') return;
     if (a.busy) { g.hud?.toast('Ya estás con otra cosa'); return; }
     const H = a.health, med = it.def.med, PARTS = ['head', 'thorax', 'stomach', 'armL', 'armR', 'legL', 'legR'];

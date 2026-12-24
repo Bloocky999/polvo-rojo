@@ -47,7 +47,7 @@ const DT = 1 / 60, TERR_SIZE = 1024;
 // ---------------------------------------------------------------- entrada
 // mapa: una pulsación, un cambio. Con M mantenida el teclado repite la tecla, y algunos sistemas lo hacen soltándola y pulsándola
 let mHeld = false, mUp = -1e9;
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyP', 'Digit8', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
+const GAME_KEYS = new Set(['KeyO', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyP', 'Digit8', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const zeus = new ZeusUI(inp); // se engancha a la partida al empezar
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open) || (game.libUI && game.libUI.open) || (game.radUI && game.radUI.open);
@@ -439,7 +439,8 @@ function frame(now) {
   for (const h of game.hostiles) if (h.a._torchOn && !h.a.asleep && h.a.rig && h.a.rig.root.alpha > 0.05) torch(h.a, 0.75);
   // post
   const H = me.health, hitF = pc.hitDirs.length ? Math.max(...pc.hitDirs.map((h) => h.t)) / 1.6 : 0;
-  const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), clamp((4200 - H.blood) / 1400, 0, 1), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6, 0, 1), 0, 0], grain: game.night ? 0.05 : 0.026 };
+  const stunV = me.stunT > game.time ? clamp((me.stunT - game.time) / 3, 0, 1) * Math.min(1, 0.35 + me.stunK) : 0; // aturdido: todo blanco, y la vista vuelve poco a poco
+  const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), clamp((4200 - H.blood) / 1400, 0, 1), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6 + stunV * 0.8, 0, 1), stunV > 0.75 ? 1 : stunV * stunV * 1.7, 0], grain: game.night ? 0.05 : 0.026 };
   if (!me.alive) post.fx = pa === me ? [0.4, 0, 1, 0] : [0, 0, 0.25, 0];
   if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0]; if (Z) { post.fx = [0, 0, 0, 0]; post.fx2 = [0, 0, 0, 0]; }
   // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra

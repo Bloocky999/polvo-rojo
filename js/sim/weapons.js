@@ -52,6 +52,9 @@ export function makeGun(id, magsOverride) {
   if (w.launcher) return { ammo: ammoOf(w), w, id, mag: 0, chamber: 1, mags: Array(Math.max(0, n - 1)).fill(1), mode: 0, cd: 0, reload: -1, reloadDur: 0, empty: false, bloom: 0, recoil: 0, trig: false, heat: 0, jam: false, hot: false };
   return { ammo: ammoOf(w), w, id, mag: w.mag, chamber: 1, mags: Array(Math.max(0, n - 1)).fill(w.mag), mode: w.modes.length - 1, cd: 0, reload: -1, reloadDur: 0, empty: false, bloom: 0, recoil: 0, trig: false, heat: 0, jam: false, hot: false };
 }
+// armas que admiten supresor, y cuánto se oye un disparo (m). Con él, la bala sigue siendo supersónica: chasca al pasar, pero no se sabe bien de dónde sale
+export const CAN = new Set(['m4', 'm4gl', 'mk14', 'g19']);
+export const loudOf = (gun) => (gun.sil ? Math.round(gun.w.loud * (gun.id === 'g19' ? 0.17 : 0.26)) : gun.w.loud);
 export const ammoIn = (gun) => gun.mag + gun.chamber;
 
 // ---------------------------------------------------------------- munición

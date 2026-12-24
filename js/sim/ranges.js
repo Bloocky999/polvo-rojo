@@ -15,7 +15,7 @@ export function reach(ai) {
   const a = ai.a, w = a.gun.w; if (a.mount) return /pkm|pkt|m240/.test(w.id) ? 230 : 265; if (ai.role === 'dm' || ai.role === 'dmr' || w.scope) return 220; if (ai.heavyW || w.id === 'm249') return w.id === 'rpk' ? 140 : 175; return ai.friendly ? 130 : 110;
 }
 // hasta dónde distingue a alguien de día. Con óptica o tras un arma fija, más; y un fogonazo delata a quien tira de lejos
-export function eyes(ai, T) { const g = ai.g, a = ai.a; if (!g.terr) return 120; const b = a.mount || ai.role === 'dm' || ai.role === 'dmr' ? 235 : ai.role === 'leader' ? 165 : 125; return g.time - (T.lastShot ?? -99) < 1.5 ? Math.max(b, Math.min(285, 60 + (T.mount ? T.mount.w.loud : T.gun ? T.gun.w.loud : 150) * 0.85)) : b; }
+export function eyes(ai, T) { const g = ai.g, a = ai.a; if (!g.terr) return 120; const b = a.mount || ai.role === 'dm' || ai.role === 'dmr' ? 235 : ai.role === 'leader' ? 165 : 125; return g.time - (T.lastShot ?? -99) < 1.5 ? Math.max(b, Math.min(285, 60 + (T.mount ? T.mount.w.loud : T.gun ? (T.gun.sil ? 0 : T.gun.w.loud) : 150) * 0.85)) : b; }
 // error de quien tira de lejos hasta que se centra: empieza muy abierto y lo cierra ráfaga a ráfaga; si el blanco cambia de sitio, vuelve atrás
 export function zero(ai, T, x, y) { const Z = ai.zr; if (!Z || Z.T !== T) { ai.zr = { T, x, y, n: 0 }; return; } if (dist(Z.x, Z.y, x, y) > 5) Z.n = Math.max(0, Z.n - 2); else Z.n++; Z.x = x; Z.y = y; }
 export const zeroK = (ai) => { const n = ai.zr ? ai.zr.n : 0; return Math.max(ai.role === 'dm' ? 0.55 : ai.g.diff === 'elite' ? 0.62 : 0.8, 2.8 * Math.pow(ai.g.diff === 'elite' ? 0.56 : ai.g.diff === 'recluta' ? 0.76 : 0.68, n)); };

@@ -36,7 +36,7 @@ export function modal(title, body, acts) { return new Promise((res) => { const e
 // ayuda: cualquier elemento con data-tip
 { let el = null; const box = h('div#tipBox', { hidden: true }); addEventListener('pointerover', (e) => { const t = e.target.closest?.('[data-tip]'); if (t === el) return; el = t; if (!box.isConnected) document.body.append(box); box.hidden = !t; if (!t) return; box.textContent = t.dataset.tip; const r = t.getBoundingClientRect(), b = box.getBoundingClientRect(); box.style.left = Math.max(6, Math.min(innerWidth - b.width - 6, r.left)) + 'px'; box.style.top = (r.bottom + b.height + 10 > innerHeight ? r.top - b.height - 6 : r.bottom + 6) + 'px'; }); }
 // ---------------------------------------------------------------- preferencias de interfaz
-const DEF = { scale: 1, hud: 'din', op: 1, comp: true, squad: true, orders: true, pal: 'std', con: false, mov: false, shake: 1, names: true, cross: 1 };
+const DEF = { scale: 1, hud: 'din', op: 1, comp: true, squad: true, orders: true, pal: 'std', con: false, mov: false, shake: 1, names: true, cross: 1, mini: 'si' };
 export const ui = Object.assign({}, DEF, store.get('ui', {})); const subs = new Set();
 export const onUi = (f) => (subs.add(f), f);
 export function applyUi() { const r = document.documentElement; r.style.setProperty('--ui', ui.scale); r.style.setProperty('--ho', ui.op); r.dataset.pal = ui.pal; r.dataset.con = ui.con ? 1 : 0; r.dataset.mov = ui.mov ? 1 : 0; css.clear(); for (const f of subs) f(ui); }

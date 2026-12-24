@@ -87,8 +87,11 @@ export class AudioEngine {
     return s;
   }
   // ------------------------------------------------ eventos del juego
-  gunshot(w, x, y, z, isPlayer) {
+  gunshot(w, x, y, z, isPlayer, sil) {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
+    if (sil) { // con supresor: sin estampido ni eco; queda un golpe sordo y el cerrojo
+      if (d > 75) return; const Q = Object.assign({}, P, { lp: Math.min(P.lp, 1500 + 900 * Math.random()) }), k = clamp(1 - d / 75, 0, 1); this.play('gun_' + w, x, y, { pr: Q, gain: (isPlayer ? 0.4 : 0.6) * k, wet: 0.08, rate: 1.16 }); this.play('selector', x, y, { pr: P, gain: 0.34 * k, wet: 0.05, rate: 1.3 }); return;
+    }
     // tres versiones del mismo tiro, encadenadas por distancia: cerca, a media distancia y lejos. Lo potente se oye más lejos
     const near = clamp(1 - (d - 30) / 70, 0, 1), far = clamp((d - 170) / 170, 0, 1), mid = clamp((d - 14) / 55, 0, 1) * (1 - far), K = LOUD[w] ?? 1, air = 20000 / (1 + d / 42);
     if (near > 0.01) this.play('gun_' + w, x, y, { pr: P, gain: (isPlayer ? 0.85 : 1.5) * near, wet: isPlayer ? 0.7 : 0.6 });

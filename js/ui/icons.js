@@ -97,6 +97,8 @@ function ammoBox(x, d) {
 const AMMO_SHORT = { m855: '5.56 FMJ', m995: '5.56 AP', m856: '5.56 TRZ', m80: '7.62 FMJ', m993: '7.62 AP', m62: '7.62 TRZ', ps: '7.62 PS', bp: '7.62 BP', t45: '7.62 TRZ', n7n6: '5.45 PS', n7n22: '5.45 BP', lps: '54R LPS', b32: '54R B-32', t46: '54R TRZ', fmj9: '9 FMJ', jhp9: '9 JHP', buck: '00 BUCK', slug: 'SLUG' };
 // ---------------------------------------------------------------- granada, médico y equipo
 const ITEMF = {
+  stun: [[-30, -30, 90, 110], (x) => { // M84: cilindro perforado, espoleta, palanca y anilla
+    part(x, { r: [2, 26, 30, 62, 5], c: '#5c625c', metal: 0.35, hl: 0.3, sh: 0.5 }); for (const Y of [36, 52, 68]) for (const X of [9, 21]) part(x, { e: [X + 1, Y, 3.6, 4.6], c: '#141617', grain: 0, hl: 0 }); part(x, { r: [6, 6, 22, 20, 3], c: '#6a6c66', metal: 0.3 }); part(x, { p: [[24, 6], [32, 4], [46, 62], [40, 68], [34, 30]], c: '#7a7c76', metal: 0.4 }); part(x, { e: [-12, 6, 14, 14], c: 'transparent', edge: '#a8aaa4', lw: 4, grain: 0, hl: 0, sh: 0 }); x.fillStyle = 'rgba(230,220,120,0.7)'; x.font = '8px monospace'; x.fillText('M84', 9, 84); }],
   frag: [[-30, -40, 90, 100], (x) => { // M67: esfera, espoleta, palanca y anilla
     part(x, { e: [28, 58, 34, 36], c: '#4f5634', hl: 0.3, sh: 0.55 }); part(x, { r: [16, 6, 24, 20, 3], c: '#5a5c56', metal: 0.3 });
     part(x, { p: [[38, 6], [46, 4], [64, 70], [58, 76], [50, 30]], c: '#6a6c66', metal: 0.4 }); part(x, { e: [-6, 6, 15, 15], c: 'transparent', edge: '#a8aaa4', lw: 4, grain: 0, hl: 0, sh: 0 }); line(x, [[8, 10], [18, 14]], '#8a8c86', 3);

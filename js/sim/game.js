@@ -22,6 +22,7 @@ import { Doors } from './doors.js';
 import { Emplacement } from './emplacements.js';
 import { PlayerCtl } from './player.js';
 import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute, beamOn } from './ai.js';
+import { guests } from './vault.js';
 import { requestAmmo, BAG } from './resupply.js';
 import { buildLoadout, ROLES, uidSpace, SQUAD_MAX, squadRoles as roles0 } from './items.js';
 import { ActorIndex, near } from './spatial.js';
@@ -304,7 +305,7 @@ export function stepWorld(g, dt, inp) {
   g.time += dt; resetPathBudget(); g.index?.rebuild(g.actors);
   if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt); if (g.lib) g.lib.update(dt); if (g.mission) g.mission.update(dt); if (g.clock) g.clock.update(dt);
   g.player.update(dt, inp); g.vehicles.update(dt);
-  if (g.net) { g.net.update(dt); g.index?.rebuild(g.actors); }
+  if (g.net) { g.net.update(dt); if (g.net.isHost) guests(g); g.index?.rebuild(g.actors); }
   g.onInput?.(); updateMark(g);
   for (const ai of g.ai) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);

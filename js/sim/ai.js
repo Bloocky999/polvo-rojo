@@ -25,6 +25,9 @@ import { crewSees, exposed } from './turret.js';
 import { near, nearSeg } from './spatial.js';
 import { ClearOp } from './clear.js';
 import { cellThink, retreat } from './cell.js';
+import { followPost, LEASH } from './post.js';
+import { stunned } from './stun.js';
+import { CAN } from './weapons.js';
 import { carry } from './resupply.js';
 import { medic, taken, fallen } from './medic.js';
 import { gunName } from './emplacements.js';
@@ -211,7 +214,7 @@ export class AI {
             seenNow = true;
             const expo = head && torso ? 1 : 0.45; // solo asoma la cabeza o solo el tronco
             const motion = T.speed > 3 ? 1.8 : moving ? 1 : 0.5 + 0.5 * clamp((13 - d) / 8, 0, 1), stance = T.downed ? 0.4 : T.crouch ? 0.6 : 1;
-            const fire = g.time - T.lastShot < 1.0 ? 4 : 1, conceal = W.solidAt(W.idx(T.x, T.y), 0.6) === 13 ? 0.45 : 1;
+            const fire = g.time - T.lastShot < 1.0 ? (T.shotQ ? 1.8 : 4) : 1, conceal = W.solidAt(W.idx(T.x, T.y), 0.6) === 13 ? 0.45 : 1;
             // ritmo base: ~0,4 s a 10 m, ~1,2 s a 30 m, ~4 s a 60 m, ~10 s a 100 m (de pie, andando, a plena luz, mirando)
             const rate = (3.3 / (1 + (d / (cab ? 32 : a.mount || this.role === 'dm' || this.role === 'dmr' ? 28 : 18)) ** 2)) * fv * expo * lit * motion * stance * conceal * att * fire;
             det = Math.min(1.35, det + rate * dt);
@@ -371,7 +374,7 @@ export class AI {
   // ------------------------------------------------ decisión
   update(dt) {
     const a = this.a, g = this.g;
-    if (!a.alive) return; if (a.sit) a.updateSit(dt);
+    if (!a.alive) return; if (a.sit) a.updateSit(dt); if (a.stunT && !a.remote) { if (stunned(this, dt)) { a.health.update(dt, 1); if (a.health.dead) a.die(a.aim, null); a.updateGun(dt); return; } a.stunT = 0; }
     a.health.update(dt, a.sprint && a.speed > 2 ? 1.25 : a.speed < 0.3 || a.crouch || a.downed ? 0.85 : 1);
     if (a.health.dead) { a.die(a.lastHitFrom ? Math.atan2(a.y - a.lastHitFrom[1], a.x - a.lastHitFrom[0]) : a.aim, null); return; }
     if (!a.downed && (a.health.blood < 3500 || a.health.legFactor() < 0.66 || a.health.p.thorax < 22)) { a.downed = true; a.crouch = true; if (a.mount) a.mount.dismount(); if (this.state === 'assist') this.endAssist(); this.set('wounded'); this.voiceT = 0; this.say('downed', 1); this.squad.share(this, this.know || { x: a.x, y: a.y, t: g.time }); }
@@ -544,6 +547,13 @@ export class AI {
     const a = this.a, g = this.g, W = g.world; let F = this.legs; if (!F || dist(F.x, F.y, x, y) > 25 || g.time > F.t) { F = this.legs = { x, y, t: g.time + 15, L: g.terr.route(a.x, a.y, x, y) || [[x, y]], i: 0 }; }
     let k = F.i, best = F.i, bd = 1e9; for (; k < Math.min(F.L.length, F.i + 8); k++) { const d = dist(a.x, a.y, F.L[k][0], F.L[k][1]); if (d < bd) { bd = d; best = k; } } F.i = best; let r = F.L[best]; for (k = best; k < F.L.length; k++) { const q = F.L[k]; if (dist(a.x, a.y, q[0], q[1]) > 55 || !W.loadedAt(q[0], q[1])) break; r = q; } return r;
   }
+  // la puerta cerrada que corta el camino en el próximo metro y medio. Pasar por delante de una no es motivo para abrirla
+  doorAhead() {
+    const a = this.a, D = this.g.doors; let x = a.x, y = a.y, left = 1.3; for (let k = this.pi; k < this.path.length && left > 0; k++) {
+      let [nx, ny] = this.path[k]; const l = Math.hypot(nx - x, ny - y); if (l > left) { nx = x + (nx - x) * left / l; ny = y + (ny - y) * left / l; } left -= l;
+      const d = D.nearest((x + nx) / 2, (y + ny) / 2, 1.5); if (d && !d.open) { const m = 0.1, [x0, y0, x1, y1] = d.rect, n = Math.max(1, Math.ceil(l / 0.12)); for (let i = 0; i <= n; i++) { const px = x + (nx - x) * i / n, py = y + (ny - y) * i / n; if (px > x0 - m && px < x1 + m && py > y0 - m && py < y1 + m) return d; } }
+      x = nx; y = ny; } return null;
+  }
   // sigue el camino; devuelve la orientación del movimiento o null
   followPath(dt, sp) {
     const a = this.a, g = this.g, st = this.state;
@@ -551,8 +561,8 @@ export class AI {
     const wp = this.path[this.pi]; const dx = wp[0] - a.x, dy = wp[1] - a.y, d = Math.hypot(dx, dy);
     if (d < 0.32) { this.pi++; if (this.pi >= this.path.length) { this.path = null; a.move(dt, 0, 0, 10, 14); return null; } }
     sp *= a.health.legFactor();
-    const door = g.doors.nearest(a.x + (dx / (d || 1)) * 0.6, a.y + (dy / (d || 1)) * 0.6, 0.9);
-    if (door && !door.open && !door.busy && !(door === this.shutD && g.time < this.shutT) && !(this.cq && this.order.op && this.order.op.own(door))) { g.doors.toggle(door, a, st === 'combat' || st === 'reposition' || (door.locked && a.team === 0)); this.waitT = door.locked ? 0.7 : 0.35; }
+    const door = this.doorAhead();
+    if (door && !door.open && !door.busy && !(door === this.shutD && g.time < this.shutT) && !(this.cq && this.order.op && this.order.op.own(door))) { g.doors.toggle(door, a, (this.friendly ? g.time - (this.engageT ?? -99) < 4 : st === 'combat' || st === 'reposition') || (door.locked && a.team === 0)); this.waitT = door.locked ? 0.7 : 0.35; }
     if (this.waitT > 0 && (st === 'combat' || st === 'reposition' || st === 'investigate' || st === 'search' || st === 'reinforce' || st === 'assist' || this.friendly)) { this.waitT -= dt; sp = 0; }
     const vx = (dx / (d || 1)) * sp, vy = (dy / (d || 1)) * sp; a.sprint = sp > 3; a.move(dt, vx, vy, 10, 14);
     // una hoja abierta le corta el paso y no hay por dónde rodearla: la aparta cerrándola
@@ -746,6 +756,7 @@ const CAR = new Set(['mount', 'drive', 'convoy']);
 export const alone = (m) => { const O = m.order; if (O && O.type === 'follow') return !!m.a.veh && m.L.veh !== m.a.veh; return !!O && O.type !== 'suppress' && (O.type !== 'hold' || !!O.def || !!O.far); };
 const SLOTS = [[-2.0, 1.7], [-2.0, -1.7], [-3.9, 0.3], [-3.6, 2.9], [-3.6, -2.9], [-5.6, 1.1], [-5.6, -1.6], [-7.2, 0.2], [-7.0, 2.6]]; // cuña tras el operador (x atrás, y lateral)
 
+const a0 = (W, a) => { const i = W.idx(a.x, a.y); return i >= 0 && W.bid[i]; };
 const SHARED_CALL = new Set(['grenade_in', 'contact', 'man_down', 'target_down', 'rpg_in']);
 const R_CALM = ['Aquí estoy, tápame.', 'Rápido, por favor.', 'Gracias, aguanto.'];
 export class FriendlyAI extends AI {
@@ -754,6 +765,11 @@ export class FriendlyAI extends AI {
     this.friendly = true; this.idx = idx; this.name = name; this.order = { type: 'follow' }; this.roe = 'free';
     this.skill = rnd(1.0, 1.15); this.nightEyes = 1.7; // visión nocturna (NVG)
     this.state = 'follow'; this.goal = null; this.repathT = 0; this.engageT = -99; this.status = 'Siguiendo'; this.lastCall = -99;
+  }
+  // no se mete por puertas cerradas para colocarse: solo si se lo mandan, si el jefe está dentro o para salir de donde está
+  goto(x, y, n) {
+    const W = this.g.world; W.doorCost = 16; const ok = super.goto(x, y, n); W.doorCost = 0; if (!ok || ['move', 'clear', 'route', 'gun', 'mortar'].includes(this.order.type) || this.medTarget || this.supT || this.pullO || a0(W, this.a) || a0(W, this.L)) return ok;
+    const D = this.g.doors; let px = this.a.x, py = this.a.y; for (const [qx, qy] of this.path) { const l = Math.hypot(qx - px, qy - py), k = Math.max(1, Math.ceil(l / 0.5)); for (let i = 1; i <= k; i++) { const u = px + (qx - px) * i / k, v = py + (qy - py) * i / k, d = D.nearest(u, v, 0.6); if (d && !d.open && d.kind === 'door' && u > d.rect[0] - 0.3 && u < d.rect[2] + 0.3 && v > d.rect[1] - 0.3 && v < d.rect[3] + 0.3) { this.path = null; return false; } } px = qx; py = qy; } return ok;
   }
   // los aliados no gritan en voz alta (van por radio) y no rompen su orden al entrar en combate
   say(kind, p = 1) { if (RG.next() > p || !this.a.alive) return 0; if (kind === 'pain') { if (this.voiceT > 0) return 0; this.voiceT = 1.5; return this.g.audio?.speak('varan', 'pain', this.a.x, this.a.y, this.idx + 1) || 0; } if (kind === 'downed') { this.callout('¡Estoy caído! ¡Médico!', 'downed'); } return 0; }
@@ -780,7 +796,7 @@ export class FriendlyAI extends AI {
       const gx = x - c * off[1] - s * off[0], gy = y - s * off[1] + c * off[0]; const nn = this.g.world.nearestNav(gx, gy, 6); const pt = nn >= 0 ? this.g.world.navXY(nn) : [x, y];
       this.order = { type: 'move', x: pt[0], y: pt[1], dir: ang, far }; this.path = null; this.repathT = 0; return; }
     if (type === 'hold') { this.order = { type: 'hold', far: dist(this.a.x, this.a.y, P.x, P.y) > 90 ? 1 : 0, x: this.a.x, y: this.a.y, dir: P.aim }; this.path = null; return; }
-    this.cq = null; if (type === 'clear') { const op = ClearOp.make(this.g, x, y, by); if (op) { this.order = { type: 'clear', op, t0: this.g.time }; op.join(this); this.path = null; this.repathT = 0; this.leaderA = by || this.leaderA; return; } const R = clearRoute(this.g, x, y, P.x, P.y); if (!R) return; this.order = { type: 'clear', pts: R.pts, i: 0, t0: this.g.time + this.idx * 1.1, pt: this.g.time }; this.path = null; this.repathT = 0; this.leaderA = by || this.leaderA; return; }
+    this.post = null; this.cq = null; if (type === 'clear') { const op = ClearOp.make(this.g, x, y, by); if (op) { this.order = { type: 'clear', op, t0: this.g.time }; op.join(this); this.path = null; this.repathT = 0; this.leaderA = by || this.leaderA; return; } const R = clearRoute(this.g, x, y, P.x, P.y); if (!R) return; this.order = { type: 'clear', pts: R.pts, i: 0, t0: this.g.time + this.idx * 1.1, pt: this.g.time }; this.path = null; this.repathT = 0; this.leaderA = by || this.leaderA; return; }
     this.order = { type: type === 'regroup' ? 'follow' : type, fast: type === 'regroup' }; this.path = null; this.repathT = 0;
   }
   // puesto de defensa: a cubierto, a pocos metros del centro y mirando hacia fuera en la dirección que le toca
@@ -792,7 +808,7 @@ export class FriendlyAI extends AI {
   // puesto en la formación alcanzable EN LÍNEA RECTA desde el operador (misma estancia): si la cuña
   // cae al otro lado de una pared, se acorta o se prueba otro lado; nunca un punto que obligue a rodear el edificio
   slot() {
-    const P = this.L, W = this.g.world, mv = Math.hypot(P.vx, P.vy) > 0.6 ? Math.atan2(P.vy, P.vx) : P.aim, c = Math.cos(mv), s = Math.sin(mv), o = SLOTS[this.idx % SLOTS.length];
+    const P = this.L, W = this.g.world, mv = Math.hypot(P.vx, P.vy) > 0.6 ? Math.atan2(P.vy, P.vx) : P.aim, c = Math.cos(mv), s = Math.sin(mv), o0 = SLOTS[this.idx % SLOTS.length], wide = this.freed || a0(W, P) || a0(W, this.a) ? 1 : 1.75, o = [o0[0] * wide, o0[1] * wide];
     const pc = W.nearestNav(P.x, P.y, 3); if (pc < 0) return [this.a.x, this.a.y];
     const reach = (ox, oy) => { for (const f of [1, 0.72, 0.48, 0.3]) { const x = P.x + (ox * c - oy * s) * f, y = P.y + (ox * s + oy * c) * f, n = W.navCell(x, y);
       if (W.nav[n] && W.navLine(pc, n) && W.los(P.x, P.y, 0.7, x, y, 0.7)) return [x, y]; } return null; };
@@ -833,8 +849,8 @@ export class FriendlyAI extends AI {
     const a = this.a, g = this.g, O = this.order, k = this.know, P = this.L, hot = t - (this.fireT ?? -99) < 3.5 || a.supp > 0.3, sees = this.visible && this.tgt && this.tgt.alive; if (sees && this.roe === 'free') this.engageT = t;
     if (O.type === 'suppress' || O.type === 'clear' || O.type === 'out' || !k || !(hot || t - this.engageT < 4) || (t - k.t > 9 && !hot)) { this.cov = null; this.peekT = 0; return false; }
     // hasta dónde puede apartarse: del jefe si le sigue, del puesto si lo tiene; en marcha, de donde esté
-    const go = O.type === 'move' && dist(a.x, a.y, O.x, O.y) > 1.5, [cx, cy, R] = O.type === 'follow' ? [P.x, P.y, 9] : go || O.type === 'route' || O.type === 'mount' || O.x === undefined ? [a.x, a.y, 7] : [O.x, O.y, O.def ? 4.5 : 7];
-    if (O.type === 'follow' && (O.fast || dist(a.x, a.y, P.x, P.y) > 13 || (dist(a.x, a.y, P.x, P.y) > (P.speed > 2 ? 5 : 6.5) && !hot))) { this.cov = null; return false; }
+    const go = O.type === 'move' && dist(a.x, a.y, O.x, O.y) > 1.5, [cx, cy, R] = O.type === 'follow' ? [P.x, P.y, a0(g.world, P) ? 9 : 16] : go || O.type === 'route' || O.type === 'mount' || O.x === undefined ? [a.x, a.y, 7] : [O.x, O.y, O.def ? 4.5 : 7];
+    if (O.type === 'follow' && (O.fast || dist(a.x, a.y, P.x, P.y) > LEASH || (dist(a.x, a.y, P.x, P.y) > (this.freed ? 6 : P.speed > 2 ? 11 : 17) && !hot))) { this.cov = null; return false; }
     // con un sitio al que ir, se avanza a saltos: mientras unos corren, otros tiran
     if (g.lead && g.lead.a === a && t < g.lead.push && O.type === 'move' && !O.def) { this.cov = null; return false; } // al mando y rompiendo el contacto: corre, no se queda clavado
     if ((go || O.type === 'route') && a.supp < 0.6 && (((t / 3.5) | 0) + this.idx) % 2 === 0) { this.cov = null; return false; }
@@ -934,6 +950,8 @@ export class FriendlyAI extends AI {
     if (g.vehicles.list.length && this.ride(t)) return;
     if (this.order.type === 'mortar' && this.mortarThink(t)) return;
     if (a.tubes > 0 && !a.veh && this.atThink(t)) return;
+    // el supresor, como el jefe
+    { const G = a.primary, Q = P.primary; if (G && Q && CAN.has(G.id) && CAN.has(Q.id) && !!G.sil !== !!Q.sil && !this.visible && t - this.engageT > 6 && !this.path && !a.mount && a.gun === G && t > 2 + this.idx * 0.7) a.startCan(); }
     if (g.night && !a.nvg && a.goggles && !a.act && t > 1.5 + this.idx * 0.8) a.toggleNvg(true); else if (!g.night && a.nvg && !a.act && g.clock) a.toggleNvg(false);
     // un herido grave del equipo pasa por delante del combate si nadie apunta al médico. También lo busca en pleno tiroteo
     if (this.role === 'medic' && !this.medTarget && !this.visible && a.supp < 0.4 && !a.veh && t - (this.medScanT || -9) > 1) { this.medScanT = t; const o = this.findPatient(); if (o && (o.downed || o.health.bleeds.some((b) => b.heavy))) { this.medTarget = o; this.callout(`Voy a por ${this.nameOf(o)}.`, 'medic_go'); } }
@@ -960,13 +978,15 @@ export class FriendlyAI extends AI {
         if (along > 0.4 && along < 24 && Math.abs(perp) < 1.1 && (P.ads || t - (P.lastShot ?? -9) < 2.5)) { const sd = perp >= 0 ? 1 : -1, n = g.world.nearestNav(a.x - s * sd * 1.8, a.y + c * sd * 1.8, 3);
           if (n >= 0) { inLine = true; [sx, sy] = g.world.navXY(n); if (!this.fireLineT || t - this.fireLineT > 4) { this.fireLineT = t; this.repathT = 0; } } } }
       const dS = dist(a.x, a.y, sx, sy); this.slotD = dS;
-      if (engaged && dP < 7) { this.state = 'combat'; this.status = 'En contacto'; if (this.path && dist(this.path[this.path.length - 1][0], this.path[this.path.length - 1][1], sx, sy) > 3) this.path = null;
+      const Q = !this.freed && !O.fast && !engaged && !inLine ? followPost(this, t) : null;
+      if (Q) { const d = dist(a.x, a.y, Q.x, Q.y); this.slotD = d; this.coverOK = false; if (d > 0.7 && !Q.ok) { this.state = 'reposition'; this.status = 'Tomando posición'; if (!this.path || this.repathT <= t) { if (!this.goto(Q.x, Q.y) || !this.sane(Q.x, Q.y)) { this.path = null; Q.x = a.x; Q.y = a.y; Q.ok = 1; Q.low = false; } this.repathT = t + 2; } } else { Q.ok = 1; this.path = null; this.state = 'follow'; this.status = 'Cubriendo'; } }
+      else if (engaged && dP < 16) { this.state = 'combat'; this.status = 'En contacto'; if (this.path && dist(this.path[this.path.length - 1][0], this.path[this.path.length - 1][1], sx, sy) > 3) this.path = null;
         // en contacto se cubre enseguida (no espera a estar suprimido): la cobertura más cercana a su puesto
         if (!this.path && (a.supp > 0.2 || !this.coverOK) && this.repathT <= t) { this.coverOK = true; const c = this.findCover(this.know, 'hold', 3.5, [sx, sy]); if (c && dist(c.x, c.y, a.x, a.y) > 1) this.goto(c.x, c.y); this.repathT = t + 3; } }
-      else { this.coverOK = false; this.state = dP > 7 || O.fast ? 'reposition' : 'follow'; this.status = O.fast ? 'Reagrupando' : 'Siguiendo';
+      else { this.coverOK = false; this.state = dP > 12 || O.fast ? 'reposition' : 'follow'; this.status = O.fast ? 'Reagrupando' : 'Siguiendo'; const wide = !this.freed && !a0(g.world, P) && !O.fast;
         // cerca del operador y en la misma estancia: no se mueve por un cambio pequeño de la cuña
-        const near = !inLine && dP < 3.6 && g.world.los(a.x, a.y, 0.7, P.x, P.y, 0.7) && P.speed < 0.6;
-        if ((dS > 1.6 || (inLine && dS > 0.4)) && !near && (this.repathT <= t || !this.path)) { this.goto(sx, sy); this.repathT = t + (dS > 6 ? 0.6 : 1.1); if (!this.sane(sx, sy) && dP < 10 && g.world.los(a.x, a.y, 0.7, P.x, P.y, 0.7)) { this.goto(P.x, P.y); if (!this.sane(P.x, P.y)) this.path = null; } }
+        const near = !inLine && dP < (wide ? 9 : 4.5) && dP > 1.1 && g.world.los(a.x, a.y, 0.7, P.x, P.y, 0.7) && P.speed < 0.6;
+        if ((dS > (wide ? 3 : 1.6) || (inLine && dS > 0.4)) && !near && (this.repathT <= t || !this.path)) { this.goto(sx, sy); this.repathT = t + (dS > 6 ? 0.8 : wide ? 1.6 : 1.1); if (!this.sane(sx, sy) && dP < 10 && g.world.los(a.x, a.y, 0.7, P.x, P.y, 0.7)) { this.goto(P.x, P.y); if (!this.sane(P.x, P.y)) this.path = null; } }
         else if (dS < 0.9 || near) this.path = null;
         if (O.fast && dP < 3) this.order = { type: 'follow' }; }
     } else if (O.type === 'route') {
@@ -1021,7 +1041,7 @@ export class FriendlyAI extends AI {
   // granadas: devuelve true si acaba de lanzar una de mano. Entre todo el equipo, una cada 25 s como mucho
   lob(t) {
     const a = this.a, g = this.g, k = this.know; if (t - this.engageT > 6) this.engageStart = undefined; else if (this.engageStart === undefined) this.engageStart = t; if (t - (this.lobT ?? -9) < 0.5 || t - (g.sqNadeT ?? -99) < 25) return false; this.lobT = t; const d = dist(a.x, a.y, k.x, k.y);
-    if (d > 10 && d < 26 && !this.visible && a.grenadeCount > 0 && !a.busy && !this.path && a.supp < 0.6 && g.world.los(a.x, a.y, 2.0, k.x, k.y, 1.1) && this.nadeSpot(k, t, 10)) { const an = rnd(0, 6.283); if (a.throwGrenade(k.x + Math.cos(an) * 0.6, k.y + Math.sin(an) * 0.6)) { g.sqNadeT = this.grenT = t; this.callout('¡Granada fuera!', 'grenade_out'); return true; } }
+    if (d > 10 && d < 26 && !this.visible && a.grenadeCount > 0 && !a.busy && !this.path && a.supp < 0.6 && g.world.los(a.x, a.y, 2.0, k.x, k.y, 1.1) && this.nadeSpot(k, t, 10)) { const an = rnd(0, 6.283); if (a.throwGrenade(k.x + Math.cos(an) * 0.6, k.y + Math.sin(an) * 0.6, a.inv ? 'frag' : undefined)) { g.sqNadeT = this.grenT = t; this.callout('¡Granada fuera!', 'grenade_out'); return true; } }
     if (this.role === 'gren' && !this.glShot && d > 30 && d < 170 && !a.busy) { const G = a.primary && a.primary.gl; if (G && G.mag + G.chamber + G.mags.length > 0 && this.nadeSpot(k, t, 14) && g.world.los(a.x, a.y, 1.5, a.x + (k.x - a.x) * 0.85, a.y + (k.y - a.y) * 0.85, 1.2)) { this.glShot = { x: k.x, y: k.y }; this.glT = g.sqNadeT = t; } }
     return false;
   }
@@ -1097,7 +1117,7 @@ export class FriendlyAI extends AI {
     let sp;
     if (O.type === 'follow' && !O.fast && (st === 'follow' || st === 'reposition')) {
       const dS = this.slotD ?? 0, lead = this.lsp > 0.35 ? clamp(this.lsp, 1.1, 5.1) : (P.crouch ? 1.3 : 1.7);
-      sp = lead * (1 + clamp((dS - 1.5) / 3.5, 0, 1.1)); if (P.crouch && dS < 9) sp = Math.min(sp, 2.7); if (dS > 9) sp = Math.max(sp, 4.4); sp = Math.min(sp, 5.1);
+      sp = this.post ? 2.4 : lead * (1 + clamp((dS - 1.5) / 3.5, 0, 1.1)); if (P.crouch && dS < 9) sp = Math.min(sp, 2.7); if (dS > 9) sp = Math.max(sp, 4.4); sp = Math.min(sp, 5.1);
     } else if (this.cq) sp = this.cq.sp;
     else if (O.type === 'clear' && st === 'reposition') { const W = this.g.world, i = W.idx(a.x, a.y); sp = i >= 0 && W.bid[i] ? 1.9 : 3.6; // dentro del edificio, paso de limpieza
     } else if (this.cov && st === 'reposition') sp = 4.9; // a la cobertura, corriendo
@@ -1120,8 +1140,8 @@ export class FriendlyAI extends AI {
       if (face !== null && O.type === 'follow' && sp <= 2.8 && !P.sprint) face = null;
       if (a.mount && !a.mount.v) face = a.mount.dir + Math.sin(g.time * 0.35 + this.idx) * 0.45; // en un trípode, barre su sector
       if (face === null) { // vigilancia: cada uno cubre un sector distinto
-        const base = O.type === 'hold' && O.dir !== undefined ? O.dir : P.aim, sect = [0.9, -0.9, Math.PI, 0.3, 2.2, -2.2][this.idx % 6];
-        this.lookT -= dt; if (this.lookT <= 0) { this.lookT = rnd(1.5, 3.5); this.lookAng = base + (O.def ? 0 : sect) + rnd(-0.5, 0.5); }
+        const base = this.post && O.type === 'follow' ? this.post.dir : O.type === 'hold' && O.dir !== undefined ? O.dir : P.aim, sect = [0.9, -0.9, Math.PI, 0.3, 2.2, -2.2][this.idx % 6];
+        this.lookT -= dt; if (this.lookT <= 0) { this.lookT = rnd(1.5, 3.5); this.lookAng = base + (O.def || (this.post && O.type === 'follow') ? 0 : sect) + rnd(-0.5, 0.5); }
         face = this.lookAng;
       }
       this.aimTurn(dt, face, false);
@@ -1130,7 +1150,7 @@ export class FriendlyAI extends AI {
     if (st === 'combat' && !this.path && this.know && !this.a.veh && this.peekable(g.time)) {
       this.peekT = (this.peekT || 0) - dt; if (this.peekT <= 0) { this.up = !this.up; this.peekT = this.up ? rnd(2.2, 3.8) : rnd(0.4, 0.8) + a.supp * 1.1; } a.crouch = !this.up || a.gun.reload >= 0 || a.supp > 0.85; return;
     }
-    if (this.cq) { a.crouch = false; return; } a.crouch = st === 'wounded' || ((st === 'combat' || st === 'hold') && !this.path) || (P.crouch && (st === 'follow' || (st === 'reposition' && sp < 3)));
+    if (this.cq) { a.crouch = false; return; } if (this.post && this.post.ok && this.post.low && O.type === 'follow' && st === 'follow') { a.crouch = true; return; } a.crouch = st === 'wounded' || ((st === 'combat' || st === 'hold') && !this.path) || (P.crouch && (st === 'follow' || (st === 'reposition' && sp < 3)));
   }
   // ¿lo que tiene delante le tapa agachado y le deja tirar de pie?
   peekable(t) { if (t - (this.pkT ?? -9) > 0.4) { this.pkT = t; const k = this.know, a = this.a, W = this.g.world; this.pk = this.covered(k) && W.los(a.x, a.y, 1.5, k.x, k.y, 1.2); } return this.pk; }

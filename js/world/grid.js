@@ -337,7 +337,7 @@ export class World {
   // ruta, no lo que el mapa
   search(s, t) {
     const K = this._bk, need = K * 16; if (!this._g || this._g.length < need) { const N = Math.max(65536, Math.ceil(need * 1.5)); this._g = new Float32Array(N); this._p = new Int32Array(N); this._st = new Uint32Array(N); this._cl = new Uint32Array(N); this._hp = new Int32Array(N * 2); this._hf = new Float32Array(N * 2); this._bx = new Int32Array(N / 16 + 1); this._by = new Int32Array(N / 16 + 1); }
-    const nav = this.nav, LF = this.leafN, door = this.navDoor, cor = this._cor, num = this._num, rem = this._rem, g = this._g, par = this._p, st = this._st, cl = this._cl, hp = this._hp, hf = this._hf, stamp = this._stamp, L = this._bn, BX = this._bx, BY = this._by;
+    const dk = this.doorCost || 1.5, nav = this.nav, LF = this.leafN, door = this.navDoor, cor = this._cor, num = this._num, rem = this._rem, g = this._g, par = this._p, st = this._st, cl = this._cl, hp = this._hp, hf = this._hf, stamp = this._stamp, L = this._bn, BX = this._bx, BY = this._by;
     for (let k = 0; k < K; k++) { BX[k] = this.blkX(L[k]) * 4; BY[k] = this.blkY(L[k]) * 4; }
     const loc = (n, x, y) => num[this.blk(n)] * 16 + (y & 3) * 4 + (x & 3), txc = this.nx(t), tyc = this.ny(t);
     const H = (x, y, b) => { const dx = Math.abs(x - txc), dy = Math.abs(y - tyc); return Math.max((dx + dy + (1.4142 - 2) * Math.min(dx, dy)) * 1.15, rem[b] * 4.6); };
@@ -354,7 +354,7 @@ export class World {
         const x = cx + DX[k], y = cy + DY[k], n = this.nat(x, y); if (n < 0 || !nav[n]) continue; const b = this.blk(n); if (cor[b] !== stamp) continue;
         const q = num[b] * 16 + (y & 3) * 4 + (x & 3); if (cl[q] === stamp) continue;
         if (k >= 4) { const h = this.nat(x, cy), v = this.nat(cx, y); if (h < 0 || v < 0 || !nav[h] || !nav[v]) continue; }
-        const ng = g[c] + DC[k] + (door[n] ? 1.5 : 0) + (LF && LF[n] ? 10 : 0);
+        const ng = g[c] + DC[k] + (door[n] ? dk : 0) + (LF && LF[n] ? 10 : 0);
         if (st[q] !== stamp || ng < g[q]) { st[q] = stamp; g[q] = ng; par[q] = c; push(q, ng + H(x, y, b)); }
       }
     }

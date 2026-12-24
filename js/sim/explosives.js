@@ -4,6 +4,7 @@
 // aplica onda expansiva con línea de visión, rompe cristales, revienta puertas y deja humo y quemado.
 import { clamp, srnd as rnd, dist } from '../core/util.js';
 import { F_WIN, F_GLASS } from '../world/grid.js';
+import { stunBlast, FUSE } from './stun.js';
 import { exposed } from './turret.js';
 const G = 9.81;
 
@@ -39,10 +40,10 @@ export class Explosives {
     this.g = g; this.list = []; // cada proyectil es solo datos; render/views.js lo dibuja
   }
   // ------------------------------------------------ lanzamientos
-  throwGrenade(owner, tx, ty) {
+  throwGrenade(owner, tx, ty, kind = 'frag') {
     const a = owner, d = clamp(dist(a.x, a.y, tx, ty), 2, 32), ang = Math.atan2(ty - a.y, tx - a.x);
     const z0 = a.crouch ? 1.15 : 1.65, T = 0.42 + d / 17, vh = d / T, vz = (0.5 * G * T * T - z0) / T;
-    this.add({ kind: 'frag', x: a.x + Math.cos(ang) * 0.35, y: a.y + Math.sin(ang) * 0.35, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz, fuse: 3.9 + rnd(0, 0.5), owner });
+    this.add({ kind, x: a.x + Math.cos(ang) * 0.35, y: a.y + Math.sin(ang) * 0.35, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz, fuse: kind === 'stun' ? Math.max(FUSE, T + 0.35) : 3.9 + rnd(0, 0.5), owner });
     this.g.noise(a.x, a.y, 10, 'step', a);
   }
   launch(owner, ang, distT, z0) {
@@ -114,7 +115,7 @@ export class Explosives {
         const gz = 0.04; if (nz <= gz) { if (o.vz < -1.2) { hit = true; } o.z = gz; o.vz = Math.abs(o.vz) > 1.2 ? -o.vz * 0.28 : 0; const f = Math.exp(-h * (o.vz === 0 ? 4.5 : 18)); o.vx *= f; o.vy *= f; } else o.z = nz;
         if (hit && Math.hypot(o.vx, o.vy, o.vz) > 1.4 && o.t - (o.lastB || 0) > 0.08) { o.lastB = o.t; this.g.audio?.play('gren_bounce', o.x, o.y, { gain: 0.7, wet: 0.3, z: o.z }); this.g.noise(o.x, o.y, 9, 'impact', null); }
       }
-      o.fuse -= dt; if (o.fuse <= 0) { if (o.vis) { if (o.fuse < -3) this.remove(o); continue; } this.remove(o); this.explode(o.x, o.y, Math.max(0.1, o.z), o.owner, 'frag', o.nid); }
+      o.fuse -= dt; if (o.fuse <= 0) { if (o.vis) { if (o.fuse < -3) this.remove(o); continue; } this.remove(o); this.explode(o.x, o.y, Math.max(0.1, o.z), o.owner, o.kind, o.nid); }
     }
     this.warn();
   }
@@ -154,8 +155,9 @@ export class Explosives {
   }
   // ------------------------------------------------ explosión
   // explosión que llega del anfitrión: se quita el proyectil visual y se reproducen los efectos
-  remoteBoom(m, o) { if (o) this.remove(o); this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am); }
+  remoteBoom(m, o) { if (o) this.remove(o); if (m.k === 'stun') { stunBlast(this.g, m.x, m.y, m.z, null, true); return; } this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am); }
   explode(x, y, z, owner, kind, nid, am) {
+    if (kind === 'stun') { const g = this.g; if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, o: owner ? owner.id : 0 }); stunBlast(g, x, y, z, owner); g.noise(x, y, 110, 'shot', owner); this.panes(x, y, z, 2.6); return; }
     const g = this.g, W = g.world, shut = kind === 'rpg' && W.indoor(x, y), big = power(kind, am), RR = (kind === 'rpg' ? rock(am).R : REACH[kind] || 4.2) * (shut ? 1.3 : 1); // dentro de una habitación la onda rebota y se refuerza
     if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, am, o: owner ? owner.id : 0 });
     this.blastFx(x, y, z, owner, kind, false, am);

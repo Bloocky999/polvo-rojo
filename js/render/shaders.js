@@ -69,17 +69,19 @@ void main(){ vW=aUv; gl_Position=vec4((projectionMatrix*translationMatrix*vec3(a
 
 export const BAKE_FS = HEAD + COMMON + `
 in vec2 vW; out vec4 O;
-uniform vec3 uSun; uniform int uQ;
-float sunVis(vec3 p){
-  int J = uQ>=2 ? 4 : (uQ==1 ? 2 : 1); float acc=0.;
+uniform vec3 uSun; uniform int uQ; uniform float uTx; // lado de un téxel, en metros
+// cuánto sol llega, repartido por el téxel: varias muestras en sitios fijos dentro de él, así que el borde de una sombra guarda por dónde pasa. Antes
+// era una sola al azar por téxel, y los bordes salían a mordiscos
+float sunVis(vec3 p0){
+  const int J = 4; float acc=0.;
   for(int j=0;j<4;j++){ if(j>=J) break;
-    vec2 jit=(vec2(h21(p.xy*97.3+float(j)*1.7),h21(p.xy*61.1+float(j)*3.1))-.5)*0.026;
-    vec3 d=normalize(uSun+vec3(jit,0.)); float hz=max(length(d.xy),1e-3); float tanE=d.z/hz; vec2 dir=d.xy/hz;
-    float t=0.05+h21(p.xy*13.7+float(j))*0.05, tr=1.;
+    vec2 o= j==0 ? vec2(-.25,-.25) : j==1 ? vec2(.25,.25) : j==2 ? vec2(.25,-.25) : vec2(-.25,.25); vec3 p=vec3(p0.xy+o*uTx,p0.z);
+    vec3 d=normalize(uSun+vec3(o.yx*0.036,0.)); float hz=max(length(d.xy),1e-3); float tanE=d.z/hz; vec2 dir=d.xy/hz;
+    float t=0.05, tr=1.;
     for(int i=0;i<260;i++){
       vec2 q=p.xy+dir*t; float z=p.z+t*tanE; if(z>7.2 || !inW(q)) break;
       tr*=colTrans(col(cellOf(q)),z); if(tr<0.02) break;
-      t+=(uQ>=1?0.055:0.09)+t*0.011;
+      t+=(uQ>=1?0.055:0.075)+t*0.009;
     }
     acc+=tr;
   }
@@ -319,6 +321,15 @@ vec2 litAt(vec2 wp, float lvl, vec2 fb){
   float w4=0.; acc+=litTap(wp-vec2(-.02,.07),lvl,ts,bs,w4); w+=w4;
   return w>0. ? acc/w : fb;
 }
+// lo mismo con el borde de la sombra reconstruido: curva suave (B-spline de 3 × 3 téxeles de la misma altura) y luego afilada entre el más claro y el
+// más oscuro de los que toca. Así una sombra en diagonal es una línea, no una escalera. Donde el cambio es suave (penumbra) no se afila
+vec2 litSm(vec2 wp, float lvl, vec2 fb){
+  vec2 ts=vec2(textureSize(uLight,0)); float bs=ts.x/uGS.x; vec2 g=wp*8.*bs, b=floor(g), f=g-b-.5; vec2 acc=vec2(0.); float w=0., lo=1., hi=0.; ivec2 its=ivec2(ts);
+  vec3 wx=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x)), wy=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y));
+  for(int j=0;j<3;j++) for(int i=0;i<3;i++){ vec2 t=b+vec2(float(i)-1.,float(j)-1.); if(!inW((t+.5)/(8.*bs))) continue; Col q=col(cellOf((t+.5)/(8.*bs))); bool gp=q.hi>q.lo+0.01; float lb= gp ? (q.lo<0.05 ? 0. : q.lo) : q.top; ivec2 it=ivec2(t); it=(it%its+its)%its;
+    vec2 v; if(abs(q.top-lvl)<0.3) v=texelFetch(uLight,it,0).rb; else if(gp && abs(lb-lvl)<0.3) v=texelFetch(uLight,it,0).ga; else continue; float k=wx[i]*wy[j]; acc+=v*k; w+=k; lo=min(lo,v.x); hi=max(hi,v.x); }
+  if(w<.02) return litAt(wp,lvl,fb); acc/=w; float r=hi-lo; if(r>.02){ float n=(acc.x-lo)/r; acc.x=mix(acc.x,lo+r*smoothstep(.2,.8,n),smoothstep(.3,.75,r)); } return acc;
+}
 float surfH(ivec2 c){ Col k=col(c); bool fg = k.hi>k.lo && k.lo<0.05; return fg ? 0. : (k.hi>k.lo ? k.lo : k.top); }
 float roofH(ivec2 c, int bid){ vec4 m=texelFetch(uMat,WR(c),0); int b=int(m.b*255.+.5); if(b!=bid) return 0.; return col(c).top; }
 // bisel en los cantos superiores: normal inclinada cerca de los bordes con un vecino más bajo
@@ -433,7 +444,7 @@ void main(){
   vec2 gm2=vec2(dFdx(hL),dFdy(hL))/max(mpp,1e-5)*0.0035; vec3 nL=normalize(vec3(-gm2+nMac.xy*1.5,1.)*vec3(1,1,1));
   if(!structTop) nL= (gm==14 && !k.win) ? normalize(vec3(nMac.xy*1.1-gm2,nMac.z)) : normalize(vec3(-gm2,1.));
   float lvl = (structTop || k.win) ? k.top : (hasGap ? (floorGap ? 0. : k.lo) : k.top);
-  vec2 SL = inside ? litAt(wp, lvl, (structTop || k.win || !hasGap) ? Lb.rb : Lb.ga) : vec2(1.);
+  vec2 SL = inside ? litSm(wp, lvl, (structTop || k.win || !hasGap) ? Lb.rb : Lb.ga) : vec2(1.);
   float sunL=SL.x, skyL=SL.y;
   // el suelo bajo el borde de un objeto toma la luz de la celda libre más cercana (si no, el contorno escalonado
   // de la celda brillaría como la parte de arriba del objeto); el propio objeto sigue con la luz de su altura
@@ -541,7 +552,7 @@ void main(){
   if(uNV>0.){ vec3 hb=texture(uBloom,uv).rgb; float m=dot(c,vec3(.36,.5,.14))+dot(hb,vec3(.22)); vec2 q=dc*vec2(uRes.x/uRes.y,1.); float tl=min(length(q-vec2(.3,0.)),length(q+vec2(.3,0.))), n1=fract(sin(dot(floor(uv*uRes*.5)+fract(uT*7.3)*317.,vec2(12.9898,78.233)))*43758.5453), n2=fract(sin(dot(floor(uv*uRes*.5)+fract(uT*3.1)*911.,vec2(39.346,11.135)))*24634.6345);
     m=clamp(m,0.,1.4); tl*=uNVN.y; vec3 g=mix(uNVC[0],uNVC[1],pow(m,.92)); g=mix(g,uNVC[2],smoothstep(.78,1.25,m)); g+=uNVC[3]*uNVN.x*((n1-.5)*.085+step(.9985,n2)*.4*(1.-m)); g*=1.-.93*smoothstep(.56,.74,tl)-.18*smoothstep(.3,.56,tl); c=mix(c,g,uNV); }
   c*=clamp(1.-r2*(0.62+uFX.x*1.6+uFX.y*0.9),0.,1.);
-  c=mix(c,c*vec3(1.35,0.62,0.58),uFX.w*clamp(r2*2.4,0.,1.));
+  c=mix(c,c*vec3(1.35,0.62,0.58),uFX.w*clamp(r2*2.4,0.,1.)); c=mix(c,vec3(1.,.99,.96),clamp(uFX2.z*(1.35-r2*.35),0.,1.));
   float g=fract(sin(dot(uv*uRes+fract(uT)*91.7,vec2(12.9898,78.233)))*43758.5453); c+=(g-.5)*uGrain;
   O=vec4(c,1.);
 }`;

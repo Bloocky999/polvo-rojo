@@ -59,7 +59,7 @@ export class ActorView {
   render(dt, alpha, V) {
     const a = this.a, off = V && (a.x < V.x0 - 4 || a.x > V.x0 + V.vw + 4 || a.y < V.y0 - 4 || a.y > V.y0 + V.vh + 4); this.rig.root.renderable = this.rig.shadow.renderable = !off;
     if (off) { this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; }
-    const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look);
+    const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look); this.rig.setSil(a.primary && a.primary.sil && !a.mount && GUNS[look]);
     let x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha); const gun = a.gun, car = a.veh || (a.trans && a.trans.v), Q = car && !car.asleep ? poseOf(this.g, car, alpha) : null, B = this.aboard(dt, Q);
     // a bordo se dibuja sujeto al vehículo, con la misma posición y el mismo giro que la carrocería en este fotograma
     if (Q) { const T = a.trans, S = car.def.seats[T ? 0 : a.seat];
@@ -85,7 +85,7 @@ export class ActorView {
 const tex = (draw, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return PX.Texture.from(c); };
 // de qué pierna cojea: -1 izquierda, 1 derecha, 0 ninguna (o las dos)
 function limpOf(a) { const H = a.health; if (!H || !H.p || H.painkT > 0) return 0; const bad = (k) => (H.frac.has(k) || H.p[k] < H.max[k] * 0.45 ? 1 : 0); return bad('legR') - bad('legL'); }
-const PROJ_K = { gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
+const PROJ_K = { stun: 0.13 / 30, gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
 
 function drawPKMt(g) {
   g.clear();
@@ -163,6 +163,7 @@ export class Views {
   constructor(game) {
     this.g = game; this.actors = []; this.doors = []; this.emps = []; this.proj = new Map(); this.piles = new Map();
     this.T = {
+      stun: tex((x) => { const gr = x.createLinearGradient(0, 10, 0, 22); gr.addColorStop(0, '#9aa09a'); gr.addColorStop(1, '#3a3e3c'); x.fillStyle = gr; x.fillRect(5, 10, 20, 12); x.fillStyle = '#15171a'; for (const q of [8, 13, 18]) x.fillRect(q, 12, 2.4, 8); x.fillStyle = '#b8b8ae'; x.fillRect(25, 12, 5, 8); }, 32, 32),
       frag: tex((x) => { const gr = x.createRadialGradient(13, 13, 2, 16, 16, 15); gr.addColorStop(0, '#7d8560'); gr.addColorStop(1, '#2e3322'); x.fillStyle = gr; x.beginPath(); x.arc(16, 16, 13, 0, 6.3); x.fill(); x.fillStyle = '#9a9a8c'; x.fillRect(22, 10, 8, 4); }, 32, 32),
       at4: tex((x) => { x.fillStyle = '#2c2e26'; x.fillRect(4, 10, 22, 4); x.fillStyle = '#5a5f42'; x.beginPath(); x.moveTo(24, 6); x.lineTo(38, 6); x.lineTo(47, 12); x.lineTo(38, 18); x.lineTo(24, 18); x.fill(); x.fillStyle = '#c9a03c'; x.fillRect(28, 6, 3, 12); x.fillStyle = '#1c1c1a'; x.fillRect(0, 5, 5, 2); x.fillRect(0, 17, 5, 2); x.fillRect(0, 11, 5, 2); }, 48, 24),
       rpg: tex((x) => { x.fillStyle = '#4a5236'; x.fillRect(0, 9, 26, 6); x.fillStyle = '#3a3f2a'; x.beginPath(); x.moveTo(26, 4); x.lineTo(40, 9); x.lineTo(46, 12); x.lineTo(40, 15); x.lineTo(26, 20); x.fill(); x.fillStyle = '#2a2a2a'; x.fillRect(0, 6, 4, 12); }, 48, 24),

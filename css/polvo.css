@@ -280,3 +280,15 @@ body.touch #wArt,body.touch #weapon .wTop{display:none}
 #carBox{width:auto;right:1.25rem;bottom:1rem;padding:0;border:0;background:none;gap:.2rem}#carBox .vh:not(:has(span:not(:empty))){display:none}#carBox .vm{gap:.7rem;justify-content:end;grid-template-columns:auto auto}#carBox .vm>div{display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:.3rem}#carBox .vp{width:4.1rem;height:6.15rem}
 #carBox .vw{display:flex;flex-direction:column;align-items:flex-end;color:var(--wa);font:600 var(--f1)/1.25 var(--hd)}#carBox .vw:empty{display:none}#carBox .spd{align-items:baseline}#carBox .spd b{font-size:2.5rem}#carBox .spd i{min-width:1.1rem;padding:.05rem .3rem;text-align:center;font:600 var(--f2)/1.1 var(--hd);font-style:normal;color:var(--ac-ink);background:var(--ac);text-shadow:none}
 #carBox .gz{grid-template-columns:.9rem 5rem}#carBox .gz[hidden],#carBox .lamps span[hidden]{display:none}#carBox .lamps{margin:0}#carBox .arc{width:4.6rem;height:4.6rem}#carBox.gun,#carBox.pas{bottom:8.4rem}
+
+/* mover objetos en el equipo, antes de la partida */
+.kGh{position:fixed;z-index:90;pointer-events:none;opacity:.92;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}.kGh canvas{display:block}.kHl{position:absolute;pointer-events:none;background:rgba(150,190,130,.22);box-shadow:inset 0 0 0 1px rgba(170,210,150,.8)}.kHl.bad{background:rgba(220,90,64,.24);box-shadow:inset 0 0 0 1px var(--no)}
+.grid .kI{cursor:grab;touch-action:none}.grid .kI:hover{background:rgba(205,185,140,.22);box-shadow:inset 0 0 0 1px var(--ac)}body.kDrag,body.kDrag *{cursor:grabbing!important;user-select:none}
+.kQs{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}.kQs h6{margin:0 var(--s2) 0 0}.kQ{display:flex;align-items:center;gap:.4rem;padding:.2rem .5rem;background:var(--c0);border:1px solid var(--ln2);font-size:var(--f1);color:var(--t2)}.kQ i{font:600 var(--f2) var(--hd);font-style:normal;color:var(--t1)}body.kDrag .kQ{border-color:var(--ac)}
+
+/* minimapa: arriba a la derecha, sin marco, deshecho por el borde */
+#mini{right:1rem;top:1rem;width:13rem;height:13rem;opacity:calc(var(--ho,1)*.88);transform-origin:100% 0;transform:scale(var(--mz,1))}#mini canvas{display:block;width:100%;height:100%;border-radius:50%;-webkit-mask-image:radial-gradient(circle,#000 80%,rgba(0,0,0,.72) 92%,rgba(0,0,0,.55) 99%,transparent 100%);mask-image:radial-gradient(circle,#000 80%,rgba(0,0,0,.72) 92%,rgba(0,0,0,.55) 99%,transparent 100%)}
+#mini span{position:absolute;right:.35rem;bottom:-.35rem;font:600 .72rem/1 var(--hd);color:var(--t2);padding-bottom:3px}#mini span::after{content:'';position:absolute;right:0;bottom:-2px;height:3px;width:var(--w,46px);border:1px solid rgba(235,235,225,.75);border-top:0;filter:drop-shadow(0 1px 1px #000)}
+body.mapa #mini,body.touch #mini{display:none}
+
+.kQs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.kQs h6{grid-column:1/-1;margin:0}.kQ{min-width:0;height:46px;padding:0 10px;gap:8px;overflow:hidden}.kQ canvas{width:34px!important;height:34px!important;flex:none}.kQ span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -47,7 +47,7 @@ export class Renderer {
     this.win = new Float32Array(big ? [0, 0, 0, 0] : [0, 0, wm, hm]); const common = { uHgt: this.texHgt, uGS: [gw, gh], uWin: this.win };
     // territorio: qué trozo hay en cada una de las 4 × 4 casillas de la ventana, y las marcas que hay que reponer al volver
     this.cells = big ? new Array(16).fill(null) : null; this.marks = new Map(); this.stage = null;
-    this.bakeShader = PX.Shader.from(BAKE_VS, cfg(BAKE_FS), Object.assign({ uSun: [0, 0, 1], uQ: 2 }, common));
+    this.bakeShader = PX.Shader.from(BAKE_VS, cfg(BAKE_FS), Object.assign({ uSun: [0, 0, 1], uQ: 2, uTx: 0.125 / this.bs }, common));
     this.polarShader = PX.Shader.from(VS, cfg(POLAR_FS), Object.assign({ uLeaf: new Float32Array(32 * 4), uLeafH: new Float32Array(32), uNLf: 0, uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024, uNear: (this.texNear = dataTex((this.nearA = new Uint8Array(4096).fill(255)), 1024, 1)), uNearOn: 0 }, common));
     this.polarMesh = quad(1024, this.polarRows, this.polarShader);
     this.compShader = PX.Shader.from(VS, cfg(COMP_FS), Object.assign({

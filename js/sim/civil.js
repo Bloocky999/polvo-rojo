@@ -6,6 +6,7 @@
 //   soldados: si les apuntan levantan las manos; si entran en su casa se quedan quietos y agachados con las manos a la vista
 //   trato: cada pueblo tiene una opinión de nosotros. Con buen trato cuentan lo que han visto (gente armada, minas); con malo callan o avisan a la milicia
 // El anfitrión los simula; en un invitado son marionetas como las demás.
+import { stunned } from './stun.js';
 import { AI, Squad, pathsLeft } from './ai.js';
 import { Actor } from './actors.js';
 import { roomsOf, bestCell, bidAt } from './rooms.js';
@@ -34,6 +35,7 @@ export class CivilAI extends AI {
     const a = this.a, g = this.g; if (!a.alive) return; a.health.update(dt, a.speed > 2 ? 1.2 : 0.9); if (a.health.dead) { a.die(a.lastHitFrom ? Math.atan2(a.y - a.lastHitFrom[1], a.x - a.lastHitFrom[0]) : a.aim, a.lastBy || null); return; }
     if (!a.downed && (a.health.blood < 3500 || a.health.legFactor() < 0.6 || a.health.p.thorax < 24)) { a.downed = true; a.crouch = true; this.state = 'hurt'; this.path = null; a.act = null; } else if (a.downed && this.state === 'hurt' && a.health.blood > 3500 && !a.health.bleeds.some((b) => b.heavy) && a.health.legFactor() > 0.5 && a.health.p.thorax > 20) a.downed = false; if (this.state === 'hurt' && !a.downed) { this.state = 'hide'; this.spot = null; }
     if (this.arm) { a.updateAct(dt); a.move(dt, 0, 0, 10, 16); if (this.look !== undefined) this.aimTurn(dt, this.look, true); if (g.time >= this.arm) g.lib.join(this); return; }
+    if (a.stunT && !a.remote) { if (stunned(this, dt)) { a.updateAct(dt); return; } a.stunT = 0; this.scare(1, null, true); }
     this.stateT += dt; this.fear = Math.max(0, this.fear - dt * 0.012); a.supp = 0; a.updateAct(dt); this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = rnd(0.18, 0.26); this.think(); } if (a.downed) { a.move(dt, 0, 0); if (RG.next() < dt * 0.12) this.cry('pain'); return; } this.act(dt);
   }
   run() { return this.state === 'flee' || (this.state === 'aside' && this.fast); }

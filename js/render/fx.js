@@ -100,7 +100,9 @@ export class FX {
     this.R.stampDecal(st); for (const c of st.children.slice()) c.destroy(); st.removeChildren();
   }
   // ---------------------------------------------------------- disparos
-  muzzle(x, y, ang, kind) {
+  // sil: con supresor no hay fogonazo, solo un hilo de humo
+  muzzle(x, y, ang, kind, sil) {
+    if (sil) { this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, vx: Math.cos(ang) * 1.6, vy: Math.sin(ang) * 1.6, s0: 0.08, s1: 0.4, a0: 0.2, a1: 0, life: rnd(0.5, 1), drag: 0.02, tint: 0xd8d4cc, wind: 1.3 }); return; }
     const W = WEAPONS[kind] || WEAPONS.m4, F = W.fl || [0.8, 0.6, 1, 0], nt = this.g.night, heavy = F[0] >= 1, c = Math.cos(ang), s = Math.sin(ang), small = kind === 'g19';
     // los apagallamas del M4 o la M249 esconden parte de los fogonazos de día
     const L = F[0] * rnd(0.8, 1.2) * (nt ? 1.2 : 1), jet = (a, l, w) => { const p = this.spawn('fx', this.T.flash[(Math.random() * 3) | 0], { x: x + Math.cos(a) * l * 0.42, y: y + Math.sin(a) * l * 0.42, s0: l, s1: l * 1.12, a0: 1, a1: 0.35, life: heavy ? 0.055 : 0.042, rot: a }); p.sy = w * rnd(0.8, 1.15); this._apply(p); };
@@ -219,6 +221,12 @@ export class FX {
   // luz, fuego, humo, cascotes y quemado de una explosión
   // el tamaño va con la carga: una 40 mm es menos que una granada de mano, y un HEDP de 84 mm, mucho más. El polvo choca con los
   // muros, así que dentro de una casa sale por puertas, ventanas y huecos
+  // aturdidora: un destello blanco muy corto, chispas y una bola de humo claro
+  flashbang(x, y, z) {
+    this.light(x, y, Math.max(0.8, z), 26, [1, 0.98, 0.94], 20, 0.13, 10); this.light(x, y, 1, 10, [1, 0.95, 0.85], 3, 0.4, 8); this.spawn('fx', this.T.soft, { x, y, z: 0.6, s0: 3.2, s1: 6.5, a0: 1, a1: 0, life: 0.14, tint: 0xffffff });
+    for (let k = 0; k < 26; k++) { const a = rnd(0, 6.28), v = rnd(6, 20); this.spawn('fx', this.T.spark, { x, y, z: 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.05, s0: 0.045, life: rnd(0.12, 0.4), stretch: 0.025, a0: 1, a1: 0, add: true, tint: 0xffffff, solid: 0.3 }); }
+    for (let k = 0; k < 12; k++) { const a = rnd(0, 6.28), v = rnd(0.6, 3); this.spawn('low', this.T.puff[k % 3], { x, y, z: 0.8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.1, s0: 0.5, s1: rnd(1.6, 2.6), a0: 0.55, a1: 0, life: rnd(1.6, 3.4), tint: 0xe4e2dc, wind: 0.8, vr: rnd(-1, 1), solid: 0.3 }); } this.decal(this.T.scorch, x, y, 0.7, rnd(0, 6.28), 0x000000, 0.5);
+  }
   blast(x, y, z, kind, am) {
     const fx = this, S = kind === 'rpg' ? { at4hedp: 1.75, at4heat: 1.35, at4cs: 1.4 }[am] || 1.25 : kind === 'gl' ? 0.9 : kind === 'mort' ? 1.42 : kind === 'mine' ? 1.95 : 1, N = (n) => Math.round(n * (S > 1 ? S * S * 0.85 : 1)), big = S > 1.2;
     fx.light(x, y, Math.max(0.6, z), 16 * S, [1.0, 0.72, 0.42], 7 * S, 0.16 * S, 9);
