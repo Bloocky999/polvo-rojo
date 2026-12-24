@@ -27,6 +27,7 @@ import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRout
 import { AudioEngine } from './audio/engine.js';
 import { ENV } from './world/env.js';
 import { envAt, H0 } from './sim/clock.js';
+import { Eye } from './render/eye.js';
 import { setVet, gain, rankIx, rankOf } from './sim/vet.js';
 import { ZeusUI } from './ui/zeus.js';
 import { OrderMenu } from './ui/orders.js';
@@ -432,18 +433,20 @@ function frame(now) {
   if (game.bolts) { game.bolts = game.bolts.filter((b) => (b.t += rt) < 0.45); for (const b of game.bolts) { const k = b.t < 0.06 || (b.t > 0.12 && b.t < 0.2) ? 1 : 1 - b.t / 0.45; for (const [w, c, a] of [[0.55, 0x7f9cff, 0.22], [0.2, 0xb9ccff, 0.6], [0.07, 0xffffff, 1]]) for (const L of b.L) { tr.lineStyle(w * L.w, c, a * k); L.p.forEach((q, i) => (i ? tr.lineTo(...q) : tr.moveTo(...q))); } game.fx.light(b.x, b.y, 3, 30, [0.7, 0.8, 1], 7 * k, 0.03, 5); } }
   // luces del fotograma
   const lights = game.lights.concat(game.fx.lights); game.views.lamps(lights);
-  const torch = (a, int) => lights.push({ x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 22, color: [1, 0.97, 0.9], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.985, 0.9], prio: 4 });
-  for (const h of game.humans) if (h.flashlight && h.alive && !h.gone) torch(h, game.night ? 2.4 : 1.3);
-  for (const h of game.hostiles) if (h.a._torchOn && !h.a.asleep && h.a.rig && h.a.rig.root.alpha > 0.05) torch(h.a, 1.7);
+  const torch = (a, int) => lights.push({ own: a === pa, beam: 1, x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 34, color: [1, 0.96, 0.88], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.992, 0.87], prio: 4 });
+  for (const h of game.humans) if (h.flashlight && h.alive && !h.gone) torch(h, game.night ? 0.95 : 0.6);
+  for (const h of game.hostiles) if (h.a._torchOn && !h.a.asleep && h.a.rig && h.a.rig.root.alpha > 0.05) torch(h.a, 0.75);
   // post
   const H = me.health, hitF = pc.hitDirs.length ? Math.max(...pc.hitDirs.map((h) => h.t)) / 1.6 : 0;
-  const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), clamp((4200 - H.blood) / 1400, 0, 1), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6, 0, 1), 0, 0], grain: game.night ? 0.045 : 0.026 };
+  const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), clamp((4200 - H.blood) / 1400, 0, 1), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6, 0, 1), 0, 0], grain: game.night ? 0.05 : 0.026 };
   if (!me.alive) post.fx = pa === me ? [0.4, 0, 1, 0] : [0, 0, 0.25, 0];
   if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0]; if (Z) { post.fx = [0, 0, 0, 0]; post.fx2 = [0, 0, 0, 0]; }
   // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra
-  if ((game.terr || game.zeus.env === 'noon') && (game.clock ? game.env.dark < 1 : !game.night)) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); R.compShader.uniforms.uExpo = game.env.expo * (game.adE + (1 - game.adE) * (game.env.dark || 0)) * (Z ? 0.82 : 1); }
+  if ((game.terr || game.zeus.env === 'noon') && (game.clock ? game.env.dark < 1 : !game.night)) { game.adT = (game.adT || 0) - rt; if (game.adT <= 0) { game.adT = 0.25; let b = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const q = W.idx(cam.x + i * 4.5, cam.y + j * 4.5); if (q < 0) continue; n++; const m = W.gmat[q]; b += W.bid[q] ? 0.15 : W.top[q] > 1 ? 0.3 : m === 0 ? 1 : m === 1 || m === 9 || m === 2 ? 0.85 : 0.35; } game.adG = 1 - 0.5 * clamp(((n ? b / n : 0.5) - 0.42) / 0.45, 0, 1); } game.adE = (game.adE ?? game.adG) + (game.adG - (game.adE ?? game.adG)) * Math.min(1, rt * 1.6); game.adX = game.adE + (1 - game.adE) * (game.env.dark || 0); } else game.adX = 1;
   // visor nocturno: tarda un instante en encenderse; de día solo se ve un resplandor
   { const w = Z ? (zeus.nv ? 1 : 0) : pa.alive && pa.nvg ? 1 : 0; game.nvK = (game.nvK || 0) + (w - (game.nvK || 0)) * Math.min(1, rt * (w ? 7 : 12)); if (Math.abs(game.nvK - w) < 0.01) game.nvK = w; }
+  // el ojo: adaptación a la oscuridad y al deslumbramiento
+  { const dk = game.env.dark ?? (game.night ? 1 : 0), eye = game.eyeA || (game.eyeA = new Eye()), k = eye.update(rt, { dark: dk, nv: game.nvK, nvK: { amber: 0.55, white: 0.38 }[opts.nvg] || 0.3, indoor: W.indoor(pa.x, pa.y), own: pa.flashlight, x: pa.lx, y: pa.ly, lights, los: (x, y) => W.los(pa.lx, pa.ly, 1.5, x, y, 1.4) }); R.compShader.uniforms.uExpo = game.env.expo * game.adX * (Z ? (dk > 0.5 ? 1.7 : 0.82) : pa.alive ? k : lerp(1, 0.8, dk)); }
   R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
   R.adaptive(dtMs);
   game.audio.update(rt, { listener: Z ? { x: cam.x, y: cam.y } : { x: pa.x, y: pa.y }, indoor: !Z && W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });

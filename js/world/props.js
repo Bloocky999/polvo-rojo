@@ -100,6 +100,8 @@ export const CAT = {
   fuel_tank: { w: 6.2, d: 6.2, h: 5.6, mat: SM.STEEL, circle: 1 },
   haybale: { w: 1.2, d: 0.9, h: 0.9, mat: SM.FABRIC },
   rocks: { w: 1.6, d: 1.2, h: 0.6, mat: SM.STONE, mound: 0.95 },
+  // enseres planos (dress.js): solo dibujo
+  deco: { w: 1, d: 1, h: 0, mat: 0 }, roofkit: { w: 1, d: 1, h: 0, mat: 0 },
 };
 
 // Escribe un objeto en el mundo físico y devuelve las celdas que ocupa (para destruirlo después)

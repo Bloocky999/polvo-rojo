@@ -15,10 +15,10 @@ export class Scenery {
   prop(p, low, high, key) {
     const R = this.g.renderer, W = this.g.world, big = key !== undefined; if (!p.def) p.def = CAT[p.type];
     // la vegetación repetida comparte textura (6 variantes por tipo) y cada instancia gira distinta; en el territorio la comparten todos los iguales
-    const share = big ? JSON.stringify([p.type, p.v % 6, Math.round((p.scale || 1) * 5), p.w, p.d, p.color, p.col, p.crashed, p.cable]) : (p.type === 'palm' || p.type === 'shrub') && !p.scale ? p.type + (p.v % 6) : null; let art = share ? this.art.get(share) : null;
-    if (!art) { art = paintProp(share ? Object.assign({}, p, { v: p.v % 6 }) : p); if (share) { art._tex = { low: art.low && PX.Texture.from(art.low), high: art.high && PX.Texture.from(art.high) }; art.n = 0; this.art.set(share, art); } } if (big) { art.n++; art.used = performance.now(); p._art = art; }
+    const share = big && !p.deco ? JSON.stringify([p.type, p.v % 6, Math.round((p.scale || 1) * 5), p.w, p.d, p.color, p.col, p.crashed, p.cable]) : p.deco ? p.type + p.k + p.v : (p.type === 'palm' || p.type === 'shrub') && !p.scale ? p.type + (p.v % 6) : null; let art = share ? this.art.get(share) : null;
+    if (!art) { art = paintProp(share ? Object.assign({}, p, { v: p.deco ? p.v : p.v % 6 }) : p); if (share) { art._tex = { low: art.low && PX.Texture.from(art.low), high: art.high && PX.Texture.from(art.high) }; art.n = 0; this.art.set(share, art); } } if (big) { art.n++; art.used = performance.now(); p._art = art; }
     const put = (cv, tex, to) => { const s = new PX.Sprite(tex || PX.Texture.from(cv)); s.anchor.set(0.5); s.scale.set(1 / TPPM); s.position.set(p.x, p.y); s.rotation = p.rot; to.addChild(s); R.addStatic(s, p.x, p.y, Math.hypot(s.width, s.height) / 2, key); return s; };
-    if (art.low) { const s = (p.sprite = put(art.low, art._tex && art._tex.low, low)); if (p.type === 'rug') { low.removeChild(s); low.addChildAt(s, 0); } }
+    if (art.low) { const s = (p.sprite = put(art.low, art._tex && art._tex.low, low)); if (p.type === 'rug' || p.deco) { low.removeChild(s); const n = low._nf || 0; low.addChildAt(s, p.deco ? n : 0); low._nf = n + 1; } /* alfombras y enseres, por debajo de los muebles */ }
     if (art.high) { const bid = W.bid[W.idx(p.x, p.y)]; let to = high; if (art.highRoof && bid) { to = this.g.roofProps[bid]; if (!to || to.destroyed) { to = this.g.roofProps[bid] = new PX.Container(); high.addChild(to); } } p.hsprite = put(art.high, art._tex && art._tex.high, to); } if (p.broken) this.crush(p);
   }
   // objetos que pone Zeus: van aparte de los del mapa, con su propia clave, y se quitan de uno en uno

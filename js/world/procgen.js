@@ -8,6 +8,7 @@
 import { GM, SM } from './materials.js';
 import { placeProp, CAT } from './props.js';
 import { RNG, fbm } from '../core/util.js';
+import { dress } from './dress.js';
 
 const T = 0.25;
 const sn = (v, s = 0.5) => Math.round(v / s) * s;
@@ -120,7 +121,10 @@ export function buildProcedural(world, seed, opt = {}) {
       const F = front === 's' ? [r[0], r[3] - sd, r[2], r[3]] : front === 'n' ? [r[0], r[1], r[2], r[1] + sd] : front === 'w' ? [r[0], r[1], r[0] + sd, r[3]] : [r[2] - sd, r[1], r[2], r[3]];
       const Bk = front === 's' ? [r[0], r[1], r[2], r[3] - sd] : front === 'n' ? [r[0], r[1] + sd, r[2], r[3]] : front === 'w' ? [r[0] + sd, r[1], r[2], r[3]] : [r[0], r[1], r[2] - sd, r[3]];
       rooms.push({ r: F, type: kind }); ent = 0; const q = []; bsp(Bk, 2.8, 5.2, q); for (const x of q) rooms.push({ r: x });
-    } else { const q = []; bsp(r, kind === 'guard' ? 9 : 2.9, kind === 'villa' ? 7 : kind === 'barracks' ? 6.5 : 5.8, q); for (const x of q) rooms.push({ r: x }); }
+    } else if (kind === 'court' && D >= 10 && Lw >= 10.5) { // casa con patio: las habitaciones lo rodean y dan todas a él
+      const a0 = vertF ? r[0] : r[1], a1 = vertF ? r[2] : r[3], b0 = vertF ? r[1] : r[0], b1 = vertF ? r[3] : r[2], M = (p, q, s, t) => (vertF ? [p, q, s, t] : [q, p, t, s]), e0 = sn(R.range(3.1, 3.7)), e1 = sn(R.range(3.0, 3.6)), s0 = sn(R.range(3.0, 3.8)), two = Lw >= 12.5 && R.chance(0.7), s1 = two ? sn(R.range(3.0, 3.6)) : 0, p0 = b0 + e0, p1 = b1 - e1;
+      rooms.push({ r: M(a0 + s0, p0, a1 - s1, p1), type: 'patio' }); hall = 0; for (const q of [M(a0, b0, a1, p0), M(a0, p1, a1, b1)]) for (const x of strip(q, vertF, 3.4, 6.2)) rooms.push({ r: x }); rooms.push({ r: M(a0, p0, a0 + s0, p1) }); if (two) rooms.push({ r: M(a1 - s1, p0, a1, p1) });
+    } else { const q = []; bsp(r, kind === 'guard' ? 9 : TOWN ? 2.9 : R.pick([2.9, 3.2, 3.6]), kind === 'villa' ? 7 : kind === 'barracks' ? 6.5 : TOWN ? 5.8 : R.pick([5.2, 6.2, 7.4]), q); for (const x of q) rooms.push({ r: x }); }
     const area = (rm) => (rm.r[2] - rm.r[0]) * (rm.r[3] - rm.r[1]);
     if (ent < 0) { let best = -1; rooms.forEach((rm, i) => { if (onSide(rm.r, r, front) && area(rm) > best) { best = area(rm); ent = i; } }); }
     // puertas interiores: árbol aleatorio desde la entrada y algún paso extra para flanquear
@@ -136,7 +140,7 @@ export function buildProcedural(world, seed, opt = {}) {
     // tipos de habitación
     const rest = rooms.map((rm, i) => i).filter((i) => i !== ent && i !== hall).sort((a, b) => area(rooms[b]) - area(rooms[a]));
     if (rooms[ent] && !rooms[ent].type) rooms[ent].type = kind === 'shop' ? 'shop' : kind === 'garage' ? 'garage' : kind === 'barracks' ? 'bunk' : kind === 'farm' ? 'stable' : kind === 'office' || kind === 'guard' ? 'office' : 'living';
-    const order = { house: ['kitchen', 'bedroom', 'bedroom', 'storage', 'bedroom'], apt: ['living', 'kitchen', 'bedroom', 'bedroom', 'storage', 'living', 'bedroom', 'kitchen'], shop: ['storage', 'office', 'bedroom'], villa: ['command', 'bedroom', 'kitchen', 'militia', 'bedroom', 'storage'], barracks: ['command', 'storage', 'bunk'], farm: ['living', 'bedroom', 'storage'], office: ['storage', 'office'], garage: ['office', 'storage'], guard: ['office'] }[kind] || ['storage'];
+    const order = { house: ['kitchen', 'bedroom', 'bedroom', 'storage', 'bedroom'], court: ['living', 'kitchen', 'bedroom', 'bedroom', 'storage', 'bedroom', 'storage'], apt: ['living', 'kitchen', 'bedroom', 'bedroom', 'storage', 'living', 'bedroom', 'kitchen'], shop: ['storage', 'office', 'bedroom'], villa: ['command', 'bedroom', 'kitchen', 'militia', 'bedroom', 'storage'], barracks: ['command', 'storage', 'bunk'], farm: ['living', 'bedroom', 'storage'], office: ['storage', 'office'], garage: ['office', 'storage'], guard: ['office'] }[kind] || ['storage'];
     rest.forEach((i, k) => { const a = area(rooms[i]); let t = order[k % order.length]; if (a < 7.5 && t !== 'kitchen') t = 'storage'; if (t === 'kitchen' && a < 6) t = 'storage'; rooms[i].type = t; });
     // puertas exteriores: la principal a la calle y, a veces, otra trasera
     // puerta exterior: primero en la habitación preferida y, si no cabe, en otra de esa fachada o más estrecha
@@ -165,12 +169,12 @@ export function buildProcedural(world, seed, opt = {}) {
     return { r, front, kind, rooms, doors, wins };
   }
 
-  const FLOOR = { garage: [GM.GARAGE], living: [GM.TERRAZZO, GM.TILE], bedroom: [GM.TILE, GM.WOODF], kitchen: [GM.TILE], storage: [GM.TILE, GM.SLAB], hall: [GM.TERRAZZO], shop: [GM.TERRAZZO, GM.TILE], command: [GM.TILE, GM.TERRAZZO], militia: [GM.TILE], bunk: [GM.TILE], office: [GM.TILE], stable: [GM.DIRT] };
+  const FLOOR = { garage: [GM.GARAGE], living: [GM.TERRAZZO, GM.TILE], bedroom: [GM.TILE, GM.WOODF], kitchen: [GM.TILE], storage: [GM.TILE, GM.SLAB], hall: [GM.TERRAZZO], shop: [GM.TERRAZZO, GM.TILE], command: [GM.TILE, GM.TERRAZZO], militia: [GM.TILE], bunk: [GM.TILE], office: [GM.TILE], stable: [GM.DIRT], patio: [GM.TILE, GM.DIRT, GM.SLAB] };
   let bCount = 0; const PLANS = [];
   // construye la planta: suelos, muros, huecos, puertas, techo y mobiliario
   function raise(pl, st = {}) {
     const wh = st.wallH || 3.0, mat = st.mat || SM.PLASTER, pal = st.pal ?? 0;
-    for (const rm of pl.rooms) { const f = FLOOR[rm.type] || [GM.TILE]; rm.gm = st.floor ?? R.pick(f); W.ground(rm.r[0], rm.r[1], rm.r[2], rm.r[3], rm.gm, R.int(0, 3)); }
+    for (const rm of pl.rooms) { const f = FLOOR[rm.type] || [GM.TILE]; rm.gm = rm.type === 'patio' ? R.pick(f) : st.floor ?? R.pick(f); W.ground(rm.r[0], rm.r[1], rm.r[2], rm.r[3], rm.gm, R.int(0, 3)); }
     for (const rm of pl.rooms) { const r = rm.r; wallSeg(r[0] - T / 2, r[1] - T / 2, r[2] + T / 2, r[1] + T / 2, wh, mat, pal); wallSeg(r[0] - T / 2, r[3] - T / 2, r[2] + T / 2, r[3] + T / 2, wh, mat, pal); wallSeg(r[0] - T / 2, r[1] - T / 2, r[0] + T / 2, r[3] + T / 2, wh, mat, pal); wallSeg(r[2] - T / 2, r[1] - T / 2, r[2] + T / 2, r[3] + T / 2, wh, mat, pal); }
     for (const w of pl.wins) { if (w.o === 'h') W.window(w.x - w.w / 2, w.y - T / 2, w.x + w.w / 2, w.y + T / 2, w.sill, w.head); else W.window(w.x - T / 2, w.y - w.w / 2, w.x + T / 2, w.y + w.w / 2, w.sill, w.head); keepWin(w.x, w.y, w.o, w.w); }
     for (const d of pl.doors) {
@@ -180,11 +184,11 @@ export function buildProcedural(world, seed, opt = {}) {
     let bid = 0;
     if (!st.noRoof && bCount < 230) {
       bid = W.addBuilding({ roof: st.roof ?? 0, tint: st.tint ?? R.int(0, 2), name: st.name || 'Edificio' }); bCount++;
-      for (const rm of pl.rooms) W.roof(bid, rm.r[0] - T / 2, rm.r[1] - T / 2, rm.r[2] + T / 2, rm.r[3] + T / 2, st.h || 3.2, 0);
-      parapets(bid, st.h || 3.2, st.parapet ?? 0.35);
+      for (const rm of pl.rooms) if (rm.type !== 'patio') W.roof(bid, rm.r[0] - T / 2, rm.r[1] - T / 2, rm.r[2] + T / 2, rm.r[3] + T / 2, st.h || 3.2, 0);
+      parapets(bid, st.h || 3.2, st.parapet ?? 0.35); { const pt = pl.rooms.filter((rm) => rm.type === 'patio').map((rm) => rm.r); if (pt.length) W.bld[bid].patios = pt; } /* sin techo, pero se cruza y se limpia como las demás */
     }
     pl.bid = bid; pl.posts = []; PLANS.push(pl);
-    for (const rm of pl.rooms) furnish(pl, rm, st);
+    for (const rm of pl.rooms) { if (rm.type !== 'patio') { furnish(pl, rm, st); continue; } const q = grow(rm.r, -0.5), cx = (q[0] + q[2]) / 2, cy = (q[1] + q[3]) / 2; if (R.chance(0.65)) tryP(R.pick(['olive', 'olive', 'palm']), cx + R.range(-0.5, 0.5), cy + R.range(-0.4, 0.4), R.range(0, 6), { scale: R.range(0.6, 0.85) }); for (const t of shuffle(['water_tank', 'chair_p', 'crate_s', 'gascyl', 'barrel']).slice(0, 2)) scatter(q, t, 1); if (R.chance(0.5)) P('laundry', cx, cy, rm.r[2] - rm.r[0] > rm.r[3] - rm.r[1] ? 0 : Math.PI / 2, { w: Math.max(2, Math.max(q[2] - q[0], q[3] - q[1]) - 0.6) }); L(cx, cy, 2.8, 7, [1.0, 0.8, 0.52], 0.7, { night: 1, kind: 'bulb' }); pl.posts.push({ x: cx + 0.9, y: cy + 0.9, dir: R.range(-3, 3), kind: 'room', room: rm }); }
     return pl;
   }
 
@@ -269,6 +273,16 @@ export function buildProcedural(world, seed, opt = {}) {
       case 'garage': if (w > 5.4 && h > 4) center(R.chance(0.5) ? 'car_sedan' : 'lift', { color: R.int(0, 6), hood: 1 }, w >= h ? 0 : Math.PI / 2, 0.15); wall('workbench', {}, 'wall', 0.7, null, [1.4, 3.0]); wall('toolchest', {}, 'wall', 0.5); wall('tires'); wall('tires'); wall('barrel'); loose('engine_block', 1); break;
       case 'stable': loose('haybale', 3); wall('crate'); wall('bags'); wall('gascyl'); break;
     }
+    // barrios sueltos: habitaciones más llenas, sin perder el paso (lo comprueba ok, que quita lo que sobre)
+    if (!TOWN) { const A = w * h; switch (rm.type) {
+      case 'living': if (R.chance(0.6)) wall('shelf', {}, 'wall', 0.4); if (A > 16) { wall('armchair'); wall('low_table', { w: 0.7, d: 0.5 }, 'wall', 0.3); } if (A > 20 && R.chance(0.6)) wall('cabinet', {}, 'wall', 0.4); break;
+      case 'bedroom': wall('crate_s', {}, 'wall'); if (A > 12) wall('shelf', { w: 0.8 }, 'wall', 0.4); if (A > 16 && R.chance(0.7)) wall('mattress', {}, 'head', 0.15); if (R.chance(0.4)) wall('bags'); break;
+      case 'kitchen': if (R.chance(0.6)) wall('crate_s'); if (A > 10) wall('boxes', { w: 0.8, d: 0.6 }); if (R.chance(0.5)) wall('gascyl'); break;
+      case 'storage': for (let k = 0; k < Math.min(5, A / 5); k++) wall(R.pick(['bags', 'boxes', 'crate', 'shelf', 'barrel', 'crate_s', 'gascyl'])); if (A > 14) loose(R.pick(['pallet', 'boxes', 'bags']), 1); break;
+      case 'shop': if (A > 20) { const n = A > 34 ? 2 : 1; for (let k = 0; k < n; k++) center('shop_shelf', { w: sn(Math.min(3.2, Math.max(w, h) - 3.4), 0.2) }, w >= h ? 0 : Math.PI / 2, 1.5); } loose(R.pick(['crate_s', 'bags', 'boxes']), 2); wall('crate'); break;
+      case 'office': if (A > 10) wall('cabinet', {}, 'wall', 0.5); if (R.chance(0.6)) wall('chair'); break;
+      case 'militia': wall('crate'); if (R.chance(0.5)) wall('radio_desk', {}, 'wall', 0.5); break;
+      case 'command': if (A > 14) wall('mattress', {}, 'head', 0.15); wall('crate'); break; } }
     // comprobación de paso: rejilla de 25 cm con los objetos engordados por el radio de una persona
     const ok = () => {
       if (doorPts.length < 1) return true;
@@ -431,15 +445,15 @@ export function buildProcedural(world, seed, opt = {}) {
     const res = []; let u = 0.5, prevAbut = false; const Lr = fr.L - 0.5;
     while (Lr - u >= 6) {
       let lw = sn(R.range(opt.minW || 8, opt.maxW || 13)); if (Lr - u - lw < 6) lw = sn(Lr - u, 0.5); if (lw < 6) break;
-      const alley = Lr - u - lw > 9 && R.chance(opt.alley ?? 0.35) ? 2.5 : 0, rowD = v1 - v0;
+      const alley = Lr - u - lw > 9 && R.chance(opt.alley ?? (TOWN ? 0.35 : 0.5)) ? (TOWN ? 2.5 : R.pick([2, 2.5, 3.5])) : 0, rowD = v1 - v0;
       const blind = []; if (prevAbut) blind.push(fr.l); if (!alley && Lr - u - lw >= 6) blind.push(fr.r);
-      const kind = R.pick(kinds), vacant = !opt.noVacant && R.chance(0.08);
+      const kind = R.pick(TOWN || opt.noVacant ? kinds : kinds.concat('court', 'court', 'court')), vacant = !opt.noVacant && R.chance(TOWN ? 0.08 : 0.13); if (kind === 'court' && lw < 11 && Lr - u >= 17.5) lw = sn(R.range(11, 13.5));
       if (vacant) { const rc = fr.rect(u, v0, u + lw, v1); W.ground(rc[0], rc[1], rc[2], rc[3], GM.SAND, 0); scatter(grow(rc, -0.5), R.pick(['rubble', 'trash', 'car_wreck', 'tires']), R.int(1, 3)); prevAbut = false; u += lw + alley; continue; }
-      const bd = sn(Math.min(rowD - 0.5, kind === 'shop' ? R.range(8.5, 11) : R.range(7.5, 11.5))), setb = sn(Math.min(R.range(0.5, 1.5), rowD - bd - 0.5 > 0 ? rowD - bd : 0.5));
+      const bd = sn(Math.min(rowD - 0.5, kind === 'shop' ? R.range(8.5, 11) : kind === 'court' ? R.range(10.5, 13) : R.range(TOWN ? 7.5 : 7, 11.5))), setb = sn(Math.min(R.range(0.5, TOWN || kind === 'shop' ? 1.5 : 3), rowD - bd - 0.5 > 0 ? rowD - bd : 0.5));
       const yard = rowD - setb - bd >= 4;
       const brc = fr.rect(u, v0 + setb, u + lw, v0 + setb + bd);
       const pl = plan(brc, fr.F, kind, blind.map((s) => s));
-      const ruin = kind === 'house' && R.chance(opt.ruin ?? 0.1);
+      const ruin = kind === 'house' && R.chance(opt.ruin ?? (TOWN ? 0.1 : 0.15));
       if (yard && !pl.doors.some((d) => d.ext === fr.B)) { const bd2 = (() => { const cands = pl.rooms.filter((rm) => onSide(rm.r, brc, fr.B)); for (const rm of shuffle(cands)) { const g = seg(rm.r, fr.B), d = doorOn({ o: g.o, c: g.c, lo: g.a, hi: g.b }, 1.0, fr.B); if (d) { d.mat = SM.DOOR_WOOD; return d; } } return null; })(); if (bd2) { pl.doors.push(bd2); pl.wins = pl.wins.filter((wn) => !(wn.o === bd2.o && Math.abs((wn.o === 'h' ? wn.y : wn.x) - (bd2.o === 'h' ? bd2.y : bd2.x)) < 0.01 && Math.abs((wn.o === 'h' ? wn.x : wn.y) - (bd2.o === 'h' ? bd2.x : bd2.y)) < (wn.w + bd2.w) / 2 + 0.35)); } }
       const st = Object.assign(STYLE(), { name: opt.name || 'Casa', ruin, noRoof: ruin, mil: opt.mil && R.chance(0.5) });
       raise(pl, st); if (ruin) ruinate(pl);
@@ -470,7 +484,7 @@ export function buildProcedural(world, seed, opt = {}) {
       const fb = frame(b.r, OPP[f]); row2 = lotRow(Object.assign({}, fb, { rect: (u0, v0, u1, v1) => fb.rect(u0, v0, u1, v1), pt: fb.pt }), 0, fr.D - d1 - 4, ['house', 'house', 'apt'], { mil: true, frontAt: f }); void fa; }
     const all = row1.concat(row2);
     // calle del mercado: puestos frente a las casas que dan al callejón
-    const ls = SIDES.find((s) => b.sides[s] === 'lane'); if (ls && b.lane && b.lane.market) { const g = seg(b.r, ls), [nx, ny] = NRM[ls]; for (let p = g.a + 3; p < g.b - 3; p += R.range(3.2, 5.5)) tryP('stall', g.o === 'h' ? p : g.c + nx * 1.4, g.o === 'h' ? g.c + ny * 1.4 : p, ls === 'n' ? Math.PI : ls === 's' ? 0 : ls === 'w' ? Math.PI / 2 : -Math.PI / 2, { col: R.int(0, 3), goods: R.int(0, 3) }); E('flap', (g.o === 'h' ? (g.a + g.b) / 2 : g.c), g.o === 'h' ? g.c : (g.a + g.b) / 2, 0.6); }
+    const ls = SIDES.find((s) => b.sides[s] === 'lane'); if (ls && b.lane && b.lane.market) { const g = seg(b.r, ls), [nx, ny] = NRM[ls]; for (let p = g.a + 3; p < g.b - 3; p += R.range(TOWN ? 3.2 : 2.7, TOWN ? 5.5 : 6)) tryP('stall', g.o === 'h' ? p : g.c + nx * (TOWN ? 1.4 : R.range(1.3, 2.3)), g.o === 'h' ? g.c + ny * (TOWN ? 1.4 : R.range(1.3, 2.3)) : p, (TOWN ? 0 : R.range(-0.13, 0.13)) + (ls === 'n' ? Math.PI : ls === 's' ? 0 : ls === 'w' ? Math.PI / 2 : -Math.PI / 2), { col: R.int(0, 3), goods: R.int(0, 3) }); E('flap', (g.o === 'h' ? (g.a + g.b) / 2 : g.c), g.o === 'h' ? g.c : (g.a + g.b) / 2, 0.6); }
     zone(b, ls && b.lane && b.lane.market ? 'MERCADO' : 'VIVIENDAS');
     cells.push({ pri: 2, n: Math.min(6, 3 + Math.floor(all.length / 3)), fill: (n) => garrison(sq, shuffle(all).slice(0, 4), n, f) });
   }
@@ -724,6 +738,6 @@ export function buildProcedural(world, seed, opt = {}) {
   out.spawns = out.spawns.filter((s) => { const d = Math.hypot(s.x - st0.x, s.y - st0.y); return (TOWN || (d >= 55 && !(d < 115 && W.los(s.x, s.y, 1.5, st0.x, st0.y, 1.5)))) && (s.mount !== undefined || reach(s.x, s.y, 8)); });
   out.blocks = blocks.map((b) => ({ r: b.r, theme: b.theme })); out.plans = PLANS;
   out.keep = KEEP;
-  W.dirtRoads(out.marks);
+  W.dirtRoads(out.marks); dress(W, out, seed);
   return out;
 }

@@ -1,6 +1,7 @@
 // Arte procedural de objetos (vista cenital, 100 px/m). Cada tipo se dibuja en metros,
 // centrado, con el eje local +x hacia delante. La luz y las sombras las pone el shader.
 import { RNG } from '../core/util.js';
+import { makeDeco } from './deco.js';
 export const TPPM = 100;
 
 // ---------- utilidades de color y trazado ----------
@@ -261,12 +262,16 @@ function poleTop(x, o) { x.fillStyle = '#5a4630'; rr(x, 0, 0, 0.12, 1.8, 0.03); 
 function stall(x, o, rng) { const { w, d } = o; planksTop(x, w, d, rng, '#8a6a44', 3);
   const goods = [['#e07a1e', '#c4561a'], ['#c0281e', '#8a1a14'], ['#6a8a2a', '#4a6a1a'], ['#d8b870', '#b89448']][o.goods % 4];
   for (let k = 0; k < 4; k++) { const cx = -w / 2 + 0.3 + k * 0.48, cy = rng.range(-0.15, 0.15); box(x, cx, cy, 0.42, 0.34, 0.02, '#7a5a3a', { edge: 0.02 }); for (let j = 0; j < 14; j++) { x.fillStyle = rg(x, cx + rng.range(-0.15, 0.15), cy + rng.range(-0.11, 0.11), 0, 0.05, [[0, goods[0]], [1, goods[1]]]); x.beginPath(); x.arc(cx + rng.range(-0.15, 0.15), cy + rng.range(-0.11, 0.11), 0.045, 0, 6.3); x.fill(); } } }
-const AWN = [['#86493a', '#c6bca9'], ['#4a6450', '#c2baa6'], ['#485c72', '#c6bdac'], ['#94784a', '#c2b698']];
-function awning(x, o, rng) { const w = o.ow || o.w, d = o.od || o.d, cols = AWN[o.col % 4];
-  for (let k = 0; k * 0.4 < w; k++) { x.fillStyle = k % 2 ? cols[1] : cols[0]; x.fillRect(-w / 2 + k * 0.4, -d / 2, 0.41, d); }
-  x.fillStyle = lg(x, 0, -d / 2, 0, d / 2, [[0, 'rgba(0,0,0,0.25)'], [0.3, 'rgba(255,255,255,0.08)'], [0.7, 'rgba(0,0,0,0.05)'], [1, 'rgba(0,0,0,0.3)']]); x.fillRect(-w / 2, -d / 2, w, d);
-  blotch(x, w, d, rng, 12, '120,100,70', 0.25, 0.6); grit(x, w, d, rng, 400, 0.2, '0,0,0', 0.03);
-  x.fillStyle = cols[0]; for (let k = 0; k * 0.2 < w; k++) { x.beginPath(); x.moveTo(-w / 2 + k * 0.2, d / 2); x.lineTo(-w / 2 + k * 0.2 + 0.1, d / 2 + 0.08); x.lineTo(-w / 2 + k * 0.2 + 0.2, d / 2); x.fill(); }
+const AWN = [['#7d5247', '#a89d88'], ['#56665a', '#a69e8a'], ['#5a6876', '#a8a090'], ['#8a7850', '#aaa084']];
+// toldo: lona gastada por el sol, arpillera remendada, lona de plástico o chapa ondulada. Las rayas, solo de vez en cuando y muy lavadas
+function awning(x, o, rng) { const w = o.ow || o.w, d = o.od || o.d, cols = AWN[o.col % 4], m = ['lona', 'saco', 'lona', 'chapa', 'plas', 'raya', 'saco', 'lona'][Math.abs((o.v || 0) * 5 + (o.col || 0)) % 8], sag = m === 'chapa' ? 0 : 0.07;
+  const base = m === 'saco' ? '#93815f' : m === 'plas' ? '#4f6579' : m === 'chapa' ? '#7d7b74' : m === 'raya' ? cols[1] : cols[0], P = () => { x.beginPath(); x.moveTo(-w / 2, -d / 2); x.quadraticCurveTo(0, -d / 2 + sag, w / 2, -d / 2); x.quadraticCurveTo(w / 2 - sag, 0, w / 2, d / 2 - sag); for (let k = 0, n = Math.ceil(w / 0.5); k <= n; k++) x.lineTo(w / 2 - k * w / n, d / 2 - sag + (m === 'chapa' ? 0 : rng.range(-0.03, 0.05))); x.quadraticCurveTo(-w / 2 + sag, 0, -w / 2, -d / 2); x.closePath(); };
+  P(); x.fillStyle = base; x.fill(); x.save(); P(); x.clip(); if (m === 'raya') for (let k = 0; k * 0.42 < w; k += 2) { x.fillStyle = cols[0]; x.globalAlpha = 0.75; x.fillRect(-w / 2 + k * 0.42, -d / 2, 0.42, d); x.globalAlpha = 1; }
+  if (m === 'chapa') { for (let k = -w / 2; k < w / 2; k += 0.076) { x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(k, -d / 2, 0.034, d); } for (let k = -w / 2 + 0.9; k < w / 2; k += 0.9) { x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(k, -d / 2, 0.02, d); } blotch(x, w, d, rng, 12, '112,58,26', 0.5, 0.5); }
+  else { if (m === 'saco') { x.lineWidth = 0.01; for (let k = 0; k < w * 24; k++) { x.strokeStyle = `rgba(${k % 2 ? '40,28,10' : '230,214,170'},.10)`; const X = -w / 2 + k / 24; x.beginPath(); x.moveTo(X, -d / 2); x.lineTo(X, d / 2); x.stroke(); } }
+    for (let k = 0; k < 2 + w * 0.6; k++) if (rng.chance(0.55)) { const X = rng.range(-w / 2, w / 2 - 0.4), Y = rng.range(-d / 2, d / 2 - 0.3), a = rng.range(0.25, 0.7), b = rng.range(0.2, 0.5); x.fillStyle = rng.pick(['rgba(120,104,74,.6)', 'rgba(70,84,96,.55)', 'rgba(150,134,102,.6)', 'rgba(96,60,48,.5)']); x.fillRect(X, Y, a, b); x.strokeStyle = 'rgba(30,22,12,.45)'; x.lineWidth = 0.012; x.setLineDash([0.05, 0.04]); x.strokeRect(X + 0.02, Y + 0.02, a - 0.04, b - 0.04); x.setLineDash([]); }
+    for (let k = 0; k < w * 2.4; k++) { const X = rng.range(-w / 2, w / 2); x.strokeStyle = k % 2 ? 'rgba(0,0,0,.13)' : 'rgba(255,250,230,.13)'; x.lineWidth = rng.range(0.02, 0.09); x.beginPath(); x.moveTo(X, -d / 2); x.quadraticCurveTo(X + rng.range(-0.15, 0.15), 0, X + rng.range(-0.2, 0.2), d / 2); x.stroke(); } if (rng.chance(0.3)) { x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.ellipse(rng.range(-w * 0.3, w * 0.3), rng.range(-d * 0.2, d * 0.2), 0.14, 0.09, rng.range(0, 3), 0, 6.3); x.fill(); x.globalCompositeOperation = 'source-over'; } }
+  x.fillStyle = lg(x, 0, -d / 2, 0, d / 2, [[0, 'rgba(0,0,0,0.3)'], [0.3, 'rgba(255,255,255,0.05)'], [0.75, 'rgba(0,0,0,0.05)'], [1, 'rgba(0,0,0,0.28)']]); x.fillRect(-w / 2, -d / 2, w, d); blotch(x, w, d, rng, 14, '150,132,100', 0.3, 0.6); blotch(x, w, d, rng, 5, '40,32,22', 0.2, 0.4); grit(x, w, d, rng, 400, 0.2, '0,0,0', 0.03); x.restore();
 }
 function chairP(x, o, rng) { const col = rng.pick(['#e8e6e0', '#3e6a3a', '#2e4a7a']); box(x, 0, 0, 0.44, 0.44, 0.08, col, { edge: 0.03 }); x.fillStyle = tone(col, 0.85); rr(x, -0.2, 0, 0.1, 0.46, 0.05); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.2)'; x.lineWidth = 0.01; for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(-0.12, k * 0.06); x.lineTo(0.15, k * 0.06); x.stroke(); } }
 function tableP(x, o, rng) { x.fillStyle = rg(x, -0.1, -0.1, 0, 0.45, [[0, '#f0eee8'], [1, '#c8c6be']]); x.beginPath(); x.arc(0, 0, 0.45, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.25)'; x.lineWidth = 0.015; x.beginPath(); x.arc(0, 0, 0.43, 0, 6.3); x.stroke(); x.fillStyle = '#d8c8a0'; x.beginPath(); x.arc(0.1, -0.08, 0.05, 0, 6.3); x.fill(); x.fillStyle = 'rgba(160,60,30,0.7)'; x.beginPath(); x.arc(-0.12, 0.1, 0.035, 0, 6.3); x.fill(); }
@@ -347,6 +352,7 @@ export function paintDoor(kind, mat, w) {
 
 export { box, rr, lg, rg, mk, blotch, clipBox, grit, glassPane };
 // ---------- registro ----------
+const DK = makeDeco({ tone, box, rr, blotch, grit });
 const VEH = { car_sedan: {}, car_suv: { roofBack: -0.38, cab: 0.17, rack: 1 }, car_pickup: { bed: 1, roofBack: -0.06, cab: 0.2, cargo: 1 }, car_van: { roofBack: -0.47, cab: 0.4 }, car_wreck: { wreck: 1 }, technical: { bed: 1, roofBack: -0.06, cab: 0.2, mg: 1 } };
 export function paintProp(inst) {
   const d = inst.def, type = inst.type, rng = new RNG((inst.v || 1) * 7919 + type.length * 131);
@@ -439,6 +445,8 @@ export function paintProp(inst) {
     case 'fuel_tank': L((x) => fuelTank(x, o, rng), w, dd, 0.05); break;
     case 'haybale': L((x) => haybale(x, o, rng)); break;
     case 'rocks': L((x) => rocks(x, o, rng)); break;
+    case 'deco': L((x) => DK.floor[inst.k](x, w, dd, new RNG(inst.v * 977 + inst.k.length * 31 + 7)), w, dd, 0.14); break;
+    case 'roofkit': H((x) => DK.roof[inst.k](x, w, dd, new RNG(inst.v * 977 + inst.k.length * 31 + 7)), w, dd, 0.42); res.highRoof = true; break;
     default: L((x) => box(x, 0, 0, w, dd, 0.03, '#888', {}));
   }
   return res;

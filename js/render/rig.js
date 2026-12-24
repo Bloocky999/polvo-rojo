@@ -4,6 +4,7 @@
 import { DRAW, KNEEL, CIVIL } from './gestures.js';
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
 import { lying, STAND, SEAT } from './downed.js';
+import { spring, nudge, foot, cycle, reachOf, HEFT } from './motion.js';
 import { reloadPose, BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
@@ -178,19 +179,23 @@ function drawLean(g, k) {
   g.beginFill(shade(k.pants, 0.72)).drawEllipse(9, -9.5, 13, 7.4).endFill().beginFill(shade(k.pants, 1.02)).drawEllipse(9, -9.5, 11.6, 6.2).endFill().beginFill(shade(k.pants, 1.2), 0.6).drawEllipse(15, -10, 5, 4.2).endFill();
   if (k.thobe) g.beginFill(shade(k.uni, 0.88)).drawEllipse(1, 0, 15, 18).endFill();
 }
-function drawLegs(g, k, ph, amp, crouch, kick = 0, ln = null, limp = 0) {
+function drawLegs(g, k, ph, amp, crouch, kick = 0, ln = null, limp = 0, run = 0, dir = 0) {
   if (ln && Math.abs(ln[0]) + Math.abs(ln[1]) > 0.02) { // peso cargado sobre la pierna del lado al que se inclina; la otra, estirada
     g.clear(); const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11.5, hx = ln[0] * 5.9, hy = ln[1] * 5.9;
     for (const sd of [-1, 1]) { const w = clamp(sd * ln[1] - sd * ln[0] * 0.8, -1, 1), o = w * 7 + 1, q = Math.hypot(ln[0], ln[1]), fx = 5 + sd * -s + kx + ln[0] * o, fy = sd * (sp + 2.5 * q) + ln[1] * o;
       g.lineStyle({ width: 13, color: shade(k.pants, 0.72), cap: 'round' }).moveTo(hx - 2, hy + sd * 7).lineTo(fx - 7, fy).lineStyle({ width: 10.5, color: shade(k.pants, 0.88), cap: 'round' }).moveTo(hx - 2, hy + sd * 7).lineTo(fx - 7, fy).lineStyle(0);
       g.beginFill(k.boot).drawEllipse(fx, fy, 12.5, 5.6).endFill(); g.beginFill(0xffffff, 0.07).drawEllipse(fx + 3, fy - 1.5, 6, 2).endFill(); }
     return; }
-  g.clear(); const s0 = Math.sin(ph) * amp, s = limp < 0 ? s0 * 0.35 : s0, s2 = limp > 0 ? s0 * 0.35 : s0, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11, kk = Math.sin(Math.min(1, kick) * Math.PI) * 34; // cojo: la pierna mala apenas adelanta
-  g.beginFill(shade(k.pants, 0.85)).drawEllipse(-2 + s * 0.55 + kx * 0.5, -sp, 11, 7.2).drawEllipse(-2 - s2 * 0.55 + kx * 0.5 + kk * 0.5, sp, 11 + kk * 0.2, 7.2).endFill();
-  g.beginFill(k.boot).drawEllipse(6 + s + kx, -sp, 13.5, 5.8).drawEllipse(6 - s2 + kx + kk, sp, 13.5, 5.8).endFill();
-  g.beginFill(0xffffff, 0.07).drawEllipse(9 + s + kx, -sp - 1.5, 6, 2).drawEllipse(9 - s2 + kx + kk, sp - 1.5, 6, 2).endFill();
-  if (k.thobe) { g.beginFill(shade(k.uni, 0.88)).drawEllipse(-2 + kx * 0.3, 0, 15 + Math.abs(s) * 0.2, 19).endFill(); g.lineStyle(1, shade(k.uni, 0.75), 0.7).moveTo(-2, -12).lineTo(-2, 12).lineStyle(0); }
-  else g.beginFill(shade(k.pants, 0.95)).drawEllipse(-3, 0, 12, 17).endFill();
+  g.clear(); const u = ph / 6.28318, kx = crouch ? 9 : 0, sp = crouch ? 13 : 10.5, kk = Math.sin(Math.min(1, kick) * Math.PI) * 34, moving = clamp(amp / 14, 0, 1); // cojo: la pierna mala apenas adelanta
+  // cada pierna va de la cadera al pie, con la rodilla por delante cuando la lleva en el aire; la que queda atrás, más oscura
+  const D = [], cd = Math.cos(dir), sdr = Math.sin(dir); for (const sd of [-1, 1]) { const [q, up] = foot(u + (sd > 0 ? 0.5 : 0), run), A = amp * ((sd < 0 ? limp < 0 : limp > 0) ? 0.4 : 1), ox = q * A * cd, oy = q * A * sdr * 0.72, fx = 5 + ox + kx + (sd > 0 ? kk : 0), lift = up * moving, fy = sd * (sp - lift * 2.2 - moving * 1.2 + Math.abs(sdr) * 2) + oy, hx = -3, hy = sd * 6.5, knx = (hx + fx) / 2 + 4 * lift + (crouch ? 7 : 1.5), kny = (hy + fy) / 2 + sd * (crouch ? 4 : 1); D.push({ fx, fy, hx, hy, knx, kny, lift, back: clamp(-q, 0, 1) * moving, sd }); }
+  D.sort((p, q) => p.lift - q.lift); for (const L of D) {
+    const c = shade(k.pants, 0.86 - 0.16 * L.back + 0.08 * L.lift), dk = shade(k.pants, 0.62 - 0.08 * L.back), heel = L.back * (1 - L.lift) * 0.5 + L.lift * 0.25;
+    g.beginFill(k.boot).drawEllipse(L.fx + 2.5, L.fy, 12.6 * (1 - heel * 0.55), 5.6).endFill(); g.beginFill(0xffffff, 0.07 + 0.05 * L.lift).drawEllipse(L.fx + 5, L.fy - 1.4, 5.5 * (1 - heel * 0.6), 1.9).endFill();
+    g.lineStyle({ width: 13.6, color: dk, cap: 'round', join: 'round' }).moveTo(L.hx, L.hy).lineTo(L.knx, L.kny).lineTo(L.fx - 3, L.fy); g.lineStyle({ width: 11.2, color: c, cap: 'round', join: 'round' }).moveTo(L.hx, L.hy).lineTo(L.knx, L.kny).lineTo(L.fx - 3.4, L.fy).lineStyle(0);
+    if (L.lift > 0.15 || crouch) g.beginFill(shade(k.pants, 1.12), 0.35 + 0.3 * L.lift).drawEllipse(L.knx + 1, L.kny, 5, 4.2).endFill(); }
+  if (k.thobe) { const s = D[0].fx - D[1].fx; g.beginFill(shade(k.uni, 0.88)).drawEllipse(-2 + kx * 0.3, 0, 15 + Math.abs(s) * 0.12, 19).endFill(); g.lineStyle(1, shade(k.uni, 0.75), 0.7).moveTo(-2, -12).lineTo(-2, 12).moveTo(-12, -6).quadraticCurveTo(0, -4 + s * 0.06, 11, -8).lineStyle(0); }
+  else g.beginFill(shade(k.pants, 0.95)).drawEllipse(-3, 0, 11.5, 16).endFill();
 }
 // posición de cada zona herida en coordenadas del tronco (cm; x adelante, y a la derecha)
 const WOUND = { armL: [14, -25], armR: [14, 25], legL: [24, -12], legR: [24, 12], thorax: [7, -3], stomach: [2, 5], head: [8, 0] };
@@ -207,7 +212,7 @@ export class Rig {
   // mortero a la espalda
   load(v) { if ((this.k.mort || 0) === v) return; this.k.mort = v; drawTorso(this.torso, this.k, this.gunId); }
   constructor(kit, gunId) {
-    this.lowT = 0; this.emberT = 0;
+    this.lowT = 0; this.emberT = 0; this.S = {}; this.twist = 0;
     this.k = kit; this.gunId = gunId;
     this.root = new PX.Container(); this.root.scale.set(0.01);
     this.shadow = new PX.Graphics(); // silueta en el suelo (shade.js), en metros
@@ -237,25 +242,30 @@ export class Rig {
     this.root.position.set(a.x, a.y);
     if (a.dead) return this.updateDead(a);
     const sp = Math.hypot(a.vx, a.vy); if (a.down || this.dnT > 0) { this.updateDown(a, sp); if (this.dnT > 0) return; }
-    this.ads = lerp(this.ads, a.ads ? 1 : 0, Math.min(1, dt * 10)); this.sprint = lerp(this.sprint, a.sprint ? 1 : 0, Math.min(1, dt * 8)); this.crouch = lerp(this.crouch, a.crouch || (act && KNEEL.test(act.type)) ? 1 : 0, Math.min(1, dt * 10));
+    const heft = HEFT[this.gunId] || 22; this.ads = clamp(spring(this.S, 'ads', a.ads ? 1 : 0, heft * 0.62, 0.78, dt), -0.05, 1.08); this.sprint = clamp(spring(this.S, 'spr', a.sprint ? 1 : 0, heft * 0.5, 0.8, dt), 0, 1.06); this.crouch = clamp(spring(this.S, 'cr', a.crouch || (act && KNEEL.test(act.type)) ? 1 : 0, 13, 0.8, dt), 0, 1.08);
     const wantLow = (a.low || (act && (act.type === 'smoke' || act.type === 'chat' || act.type === 'drag'))) && !a.ads ? 1 : 0;
     this.lowT = lerp(this.lowT, a.stow ? 0 : wantLow, Math.min(1, dt * 6)); this.stow = lerp(this.stow || 0, a.stow ? 1 : 0, Math.min(1, dt * 9)); this.look = lerp(this.look || 0, a.look || 0, Math.min(1, dt * 9));
     const moveAng = sp > 0.15 ? Math.atan2(a.vy, a.vx) : a.aim;
-    let la = moveAng; if (Math.abs(angDiff(moveAng, a.aim)) > 2.0) la = moveAng + Math.PI; // retroceder sin girar las piernas
+    let la = moveAng; const rev = Math.abs(angDiff(moveAng, a.aim)) > 2.0 ? -1 : 1; if (rev < 0) la = moveAng + Math.PI; // retroceder sin girar las piernas
     // inclinado y quieto, los pies no giran con la mirada: aguantan hasta que la cintura no da más y entonces dan un paso
     const lnx = (a.leanX || 0) * 100, lny = (a.leanY || 0) * 100, ln = Math.hypot(lnx, lny); let step = 0;
     if (ln > 3 && sp < 0.15) { const df = Math.abs(angDiff(a.aim, this.legAng)); if (df > 0.95) this.turnT = true; else if (df < 0.2) this.turnT = false; if (this.turnT) { this.legAng += clamp(angDiff(a.aim, this.legAng), -dt * 5.5, dt * 5.5); this.ph += dt * 11; step = 5; } }
-    else { this.turnT = false; this.legAng += angDiff(la, this.legAng) * Math.min(1, dt * 10); }
+    else { this.turnT = false; const to = a.aim + clamp(angDiff(la, a.aim), -0.85, 0.85); this.legAng += angDiff(sp > 0.15 ? to : la, this.legAng) * (1 - Math.exp(-dt * 11)); } /* la cadera no gira más de unos 50° respecto al pecho: de lado se camina cruzando los pies */
+    this.stepDir = sp > 0.15 ? angDiff(la, this.legAng) : (this.stepDir || 0) * Math.exp(-dt * 8);
     const lc = Math.cos(this.legAng), ls = Math.sin(this.legAng), lnl = [(lnx * lc + lny * ls) / 42, (-lnx * ls + lny * lc) / 42];
-    this.ph += sp * dt * (this.crouch > 0.5 ? 5.5 : 3.9);
-    const kick = act && act.type === 'kick' ? act.t : 0; this.stride = Math.sin(this.ph) * Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)) * 1.6;
-    this.seat = a.sit ? 1 : 0; if (this.seat) { this.legAng = a.sit.look; this.legs.rotation = this.legAng; drawSeat(this.legs, k); } else if (a.back && act && act.type === 'smoke') { this.legAng = a.aim; this.legs.rotation = a.aim; drawLean(this.legs, k); } else this.legs.rotation = this.legAng, drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick || (a.board ? a.board.step : 0), lnl, a.limp || 0);
+    const low = this.crouch > 0.5, run = a.sprint ? 1 : 0; this.run = lerp(this.run || 0, run, Math.min(1, dt * 6)); this.ph += rev * sp * dt * 6.28318 / cycle(sp, low, run); const amp = Math.max(step, spring(this.S, 'amp', reachOf(sp, low, run), 16, 1, dt));
+    const kick = act && act.type === 'kick' ? act.t : 0; this.stride = foot(this.ph / 6.28318, this.run)[0] * amp;
+    this.seat = a.sit ? 1 : 0; if (this.seat) { this.legAng = a.sit.look; this.legs.rotation = this.legAng; drawSeat(this.legs, k); } else if (a.back && act && act.type === 'smoke') { this.legAng = a.aim; this.legs.rotation = a.aim; drawLean(this.legs, k); } else this.legs.rotation = this.legAng, drawLegs(this.legs, k, this.ph, amp, low, kick || (a.board ? a.board.step : 0), lnl, a.limp || 0, this.run, this.stepDir);
     { const z = a.board ? 1 + Math.min(1.6, a.board.lift) * 0.05 : 1, b = this.bkT = lerp(this.bkT || 0, a.back || 0, Math.min(1, dt * 4)); this.root.scale.set(0.01 * z); this.legs.position.set(0, 0); } // subido a algo se ve un poco mayor; recostado, los pies por delante
-    this.flinch *= Math.max(0, 1 - dt * 5.5);
-    const sway = Math.sin(this.ph) * 0.05 * clamp(sp / 3, 0, 1);
-    this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * Math.sin(this.ph) * 0.07 + this.flinch * 0.5 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
+    const S = this.S; this.flinch = spring(S, 'fl', 0, 15, 0.42, dt);
+    // el arma va donde se apunta; los hombros llegan un poco después y la cabeza, un poco antes. Al girar deprisa el tronco se retuerce
+    const wv = this.aimP === undefined || dt < 1e-4 ? 0 : clamp(angDiff(a.aim, this.aimP) / dt, -14, 14); this.aimP = a.aim; const turn = spring(S, 'tw', clamp(wv * 0.052, -0.34, 0.34), 13, 0.72, dt), gait = clamp(sp / 2.6, 0, 1.25);
+    // cadera y hombros giran al contrario en cada paso; al arrancar el cuerpo se vence hacia delante y al frenar, hacia atrás
+    const sway = -Math.cos(this.ph) * (0.055 + this.sprint * 0.085) * gait * (1 - this.ads * 0.75), vx0 = this.vxP ?? a.vx, vy0 = this.vyP ?? a.vy; this.vxP = a.vx; this.vyP = a.vy; const inv = dt > 1e-4 ? 1 / dt : 0, leanX = spring(S, 'lx', clamp((a.vx - vx0) * inv * 0.42 + a.vx * 0.85, -8, 8), 9, 0.62, dt), leanY = spring(S, 'ly', clamp((a.vy - vy0) * inv * 0.42 + a.vy * 0.85, -8, 8), 9, 0.62, dt);
+    this.twist = clamp(turn - sway * 0.9, -0.42, 0.42); this.idT = (this.idT || Math.random() * 50) + dt;
+    this.upper.rotation = a.aim + sway * 0.35 + this.flinch * 0.5 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
     this.upper.scale.set(1 - this.crouch * 0.07);
-    this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0); if (this.fdir !== undefined && Math.abs(this.flinch) > 0.02) { const q = Math.abs(this.flinch) * 9; this.upper.position.x += Math.cos(this.fdir) * q; this.upper.position.y += Math.sin(this.fdir) * q; } if (this.bkT > 0.01) { this.upper.position.x -= Math.cos(a.aim) * 5 * this.bkT; this.upper.position.y -= Math.sin(a.aim) * 5 * this.bkT; } if (this.seat) { this.upper.position.set(-Math.cos(a.sit.look) * 8, -Math.sin(a.sit.look) * 8); this.upper.scale.set(0.9); } // la espalda contra la pared
+    { const still = 1 - Math.min(1, gait * 3), t = this.idT, side = Math.sin(this.ph) * 1.5 * gait, ix = (Math.sin(t * 0.61) + 0.6 * Math.sin(t * 0.37 + 2)) * 0.55 * still, iy = (Math.sin(t * 0.47 + 1) + 0.5 * Math.sin(t * 0.83)) * 0.7 * still; this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0) + leanX - ls * side + ix, leanY + lc * side + iy); } if (this.bkT > 0.01) { this.upper.position.x -= Math.cos(a.aim) * 5 * this.bkT; this.upper.position.y -= Math.sin(a.aim) * 5 * this.bkT; } if (this.seat) { this.upper.position.set(-Math.cos(a.sit.look) * 8, -Math.sin(a.sit.look) * 8); this.upper.scale.set(0.9); } // la espalda contra la pared
     if (a.board) { this.upper.position.x += Math.cos(a.aim) * a.board.lean; this.upper.position.y += Math.sin(a.aim) * a.board.lean; }
     // inclinado: pies plantados, la cadera cede un poco y el tronco se vuelca desde ella. Desde arriba se ve el costado:
     // una sola silueta de la cadera a las costillas; la cadera mira a donde los pies y los hombros a donde el arma
@@ -363,7 +373,8 @@ export class Rig {
       else if (A.pack) { const w = Math.sin(t * 34) * 3, q = Math.sin(Math.min(1, t * 5) * Math.PI / 2); freeL = lerp2([20, -14], [top[0] * 0.9 + w, top[1] - 9], q); freeR = lerp2([20, 14], [top[0] * 0.8 - w, top[1] + 9], q); head[0] += 5 * q; }
       else { const out = clamp((t - 0.58) / 0.1, 0, 1) * (1 - clamp((t - 0.88) / 0.12, 0, 1)), up = clamp(t / 0.18, 0, 1), to = ease(clamp((t - 0.24) / 0.2, 0, 1)), P = lerp2(lerp2([19, 15], box, ease(up)), top, to); freeR = out ? lerp2(top, [9, 11], out) : P; freeL = out ? lerp2([top[0], top[1] - 5], [9, -11], out) : lerp2([20, -14], [top[0] - 1, top[1] - 6], to); if (t > 0.16 && t < 0.56) { const an = lerp(0.5, Math.PI, to); drawShell(fx, freeR[0] + 2, freeR[1] - (1 - to) * 4, an, A.sh, 1 - 0.45 * to, A.ch || 0); } head[0] += 3 - out * 7; headRot = 0.2 * (1 - out) - out * 0.35; this.upper.position.x -= Math.cos(ur) * 9 * out; this.upper.position.y -= Math.sin(ur) * 9 * out; } }
     const mode = a.mountHands ? 1 : 0; if (mode !== this.mode) { this.h0 = this.mode === undefined || !this.hands ? null : this.hands; this.mode = mode; this.handT = 0; } this.handT = Math.min(1, this.handT + dt * 4.5);
-    if (a.slump || a.pulled) { this.limp(a, dt); return; } if (this.limpT) this.limp(null);
+    if (a.slump || a.pulled) { this.twist = 0; this.torso.rotation = 0; this.limp(a, dt); return; } if (this.limpT) this.limp(null);
+    if (a.mountHands || a.slump || a.pulled) { this.twist = 0; this.torso.rotation = 0; }
     if (a.mountHands) { // manos en las empuñaduras del arma montada (mundo → local del tronco, en cm)
       const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), L = (p) => { const dx = (p[0] - a.x) * 100 - this.upper.x, dy = (p[1] - a.y) * 100 - this.upper.y; return [dx * c0 - dy * s0, dx * s0 + dy * c0]; };
       const [h1, h2] = a.mountHands; const lean = this.mLean = lerp(this.mLean || 0, a.mountLean || 0, Math.min(1, dt * 7)); if (lean > 0.01) { this.upper.position.x += Math.cos(ur) * 14 * lean; this.upper.position.y += Math.sin(ur) * 14 * lean; } this.head.position.set(2 + lean * 3, 0); this.head.rotation = this.look; this.gun.position.set(gx, gy); this.gun.rotation = gr; { let o = 0, ox = 0, oy = 0; for (const [p, s] of [[L(h1), SH[0]], [L(h2), SH[1]]]) { const x = p[0] - s[0], y = p[1] - s[1], d = Math.hypot(x, y); if (d - REACH > o) { o = d - REACH; ox = x / d; oy = y / d; } } if (o > 0) { const m = Math.min(o, 24), c = Math.cos(ur), s = Math.sin(ur); this.upper.position.x += (ox * c - oy * s) * m; this.upper.position.y += (ox * s + oy * c) * m; } } // no llega: se inclina hacia el arma
@@ -372,6 +383,8 @@ export class Rig {
     if (this.upperTwist) this.upper.rotation += this.upperTwist;
     // por una tronera: el cañón pasa siempre por ella y es el arma la que gira; el tronco se queda quieto y los brazos la siguen
     if (a.port) { const P = this.toLocal(a, a.port.p), k = a.port.k, r = angDiff(a.port.aim, this.upper.rotation), d = 61 + rec * 4.5; gx = lerp(gx, P[0] - Math.cos(r) * d, k); gy = lerp(gy, P[1] - Math.sin(r) * d, k); gr = lerp(gr, r, k); this.gun.scale.x = lerp(this.gun.scale.x, 1, k); head[0] += 2 * k; head[1] += clamp(gy, -9, 9) * 0.5 * k; }
+    // el arma pesa: sigue a las manos con algo de retraso, se pasa un poco y se asienta, y al andar se balancea con el paso
+    { const r1 = rec * 4.5, z = act || a.reload >= 0 ? 0.86 : 0.7; if (a.port && a.port.k > 0.02) { S.gx = S.gy = S.gr = null; } else { const g1 = gait * (1 - this.ads * 0.7), wb = Math.sin(this.ph * 2) * 0.7 * g1, wl = Math.sin(this.ph) * 1.1 * g1, id = 1 - Math.min(1, gait * 2); gx = spring(S, 'gx', gx + r1 + wb, heft, z, dt) - r1; gy = spring(S, 'gy', gy + wl + Math.sin(this.idT * 0.9) * 0.25 * id, heft, z, dt); gr = spring(S, 'gr', gr - turn * 0.16 + wl * 0.012 + Math.sin(this.idT * 0.7 + 1) * 0.008 * id * (1 - this.ads), heft, z, dt); } this.gun.scale.x = spring(S, 'gs', this.gun.scale.x, 20, 1, dt); }
     gx += glx; gy += gly; this.gun.position.set(gx, gy); this.gun.rotation = gr;
     const sx = this.gun.scale.x, cs = Math.cos(gr), sn = Math.sin(gr), T = (p) => [gx + p[0] * sx * cs - p[1] * sn, gy + p[0] * sx * sn + p[1] * cs];
     { // nadie tiene el brazo más largo que su brazo: al recargar se acerca el arma al cuerpo; si solo se sujeta, la mano se agarra más atrás
@@ -385,7 +398,8 @@ export class Rig {
     else { if (freeL) hl = freeL; if (freeR) hr = freeR; }
     if (a.board) { // subiendo o bajando: las manos van a la puerta, al marco o al borde de la caja
       const B = a.board; if (B.wound) { const q = WOUND[B.wound] || WOUND.thorax; hl = [q[0] + 1, q[1] - 2]; } if (B.air) { hl = lerp2(hl, [14, -34], B.air); hr = lerp2(hr, [14, 34], B.air); } if (B.L && B.wl > 0) hl = lerp2(hl, this.toLocal(a, B.L), B.wl); if (B.R && B.wr > 0) hr = lerp2(hr, this.toLocal(a, B.R), B.wr); }
-    this.head.position.set(head[0] + hlx, head[1] + hly); this.head.rotation = headRot - this.sprint * angDiff(this.upper.rotation, a.aim) + this.look; // corriendo, la cabeza fija en el ratón
+    this.head.position.set(spring(S, 'hx', head[0], 17, 0.75, dt) + hlx, spring(S, 'hy', head[1], 17, 0.75, dt) + hly); this.head.rotation = spring(S, 'hd', headRot + this.look + turn * 0.22, 17, 0.62, dt) - angDiff(this.upper.rotation, a.aim); this.torso.rotation = -this.twist; // corriendo, la cabeza fija en el ratón
+    { const key = (act ? act.type : '') + (a.reload >= 0 ? 'r' : '') + (freeL ? 'l' : '') + (freeR ? 'd' : '') + (a.gl ? 'g' : '') + this.gunId; if (key !== this.hk) { if (this.hk !== undefined && this.hands && !(this.handT < 0.3 && this.h0)) { this.h0 = this.hands; this.handT = 0; } this.hk = key; } }
     this.reach(hr, hl);
   }
   // manos de quien no lleva arma: sueltas y con vaivén al andar, en alto, sobre la cabeza, en las rodillas, con la escoba o con la compra
@@ -411,7 +425,7 @@ export class Rig {
   // un punto del mundo en el espacio del tronco (cm)
   toLocal(a, p) { const ur = this.upper.rotation, c = Math.cos(ur), s = Math.sin(ur), z = this.root.scale.x, dx = (p[0] - a.x) / z - this.upper.x, dy = (p[1] - a.y) / z - this.upper.y; return [dx * c + dy * s, -dx * s + dy * c]; }
   // lleva las manos a su sitio; al coger o soltar un volante o una ametralladora van hasta allí en vez de saltar
-  reach(hr, hl) { const t = this.handT, e = t * t * (3 - 2 * t); if (this.h0 && t < 1) { hr = lerp2(this.h0[0], hr, e); hl = lerp2(this.h0[1], hl, e); } this.hands = [hr, hl]; this.drawArms([4, 18], hr, 1, [4, -18], hl, -1); }
+  reach(hr, hl) { const t = this.handT, e = t * t * (3 - 2 * t); if (this.h0 && t < 1) { hr = lerp2(this.h0[0], hr, e); hl = lerp2(this.h0[1], hl, e); } this.hands = [hr, hl]; const c = Math.cos(this.twist || 0), s = -Math.sin(this.twist || 0); this.drawArms([4 * c - 18 * s, 4 * s + 18 * c], hr, 1, [4 * c + 18 * s, 4 * s - 18 * c], hl, -1); }
   drawArms(sR, hR, sideR, sL, hL, sideL) {
     const g = this.arms, k = this.k; g.clear();
     for (let [s, h, side] of [[sL, hL, sideL], [sR, hR, sideR]]) {
@@ -442,7 +456,7 @@ export class Rig {
     const f = this.dfx; f.clear(); if (a.hurt && cr < 0.6) { const H = WD[a.hurt] || WD.thorax, x = (H[0] * cF - H[1] * sF) * 100 * LIE, y = (H[0] * sF + H[1] * cF) * 100 * LIE, q = e * (1 - cr / 0.6); f.beginFill(0x5a0f0b, 0.55 * q).drawEllipse(x + 4, y + 5, 7, 6).endFill(); if (act) f.beginFill(0xe8e4da, 0.8 * q * clamp(a.act.t * 1.2, 0, 1)).drawCircle(x, y, 5).endFill(); }
   }
   // el tronco gira y se vence hacia donde empuja la bala; si solo da en la placa, menos
-  hit(dir, aim = 0, pen = true) { const s = Math.sin(dir - aim); this.flinch = (Math.abs(s) < 0.15 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(s)) * (pen ? 1 : 0.55); this.fdir = dir; }
+  hit(dir, aim = 0, pen = true) { const s = Math.sin(dir - aim); this.flinch = (Math.abs(s) < 0.15 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(s)) * (pen ? 1 : 0.55); this.fdir = dir; const v = this.flinch; if (this.S.fl) { this.S.fl[0] = v * 0.35; this.S.fl[1] += v * 9; } nudge(this.S, 'lx', Math.cos(dir) * (pen ? 130 : 70)); nudge(this.S, 'ly', Math.sin(dir) * (pen ? 130 : 70)); nudge(this.S, 'hd', v * 5); nudge(this.S, 'gr', v * 3.4); }
   // ---------------------------------------------------------------- muerte: ragdoll procedural
   // o = { ang (dirección de la bala), aim, part, E, vx, vy, crouch, world, x, y }
   die(o) {

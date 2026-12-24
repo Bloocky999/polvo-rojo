@@ -49,7 +49,8 @@ export class ClearOp {
     switch (this.ph) {
       case 'pick': { const q = this.pick(); if (!q) { this.finish(); return; } if (!this.plan(q)) { this.fail.set(q.D.id + ':' + q.from, 9); return; } this.set('stack'); break; }
       case 'stack': { // pegados a la pared. Nadie abre hasta que el segundo le toca el hombro al primero
-        const in2 = P.who.slice(0, Math.max(1, P.ent)), ok = in2.every((m) => this.at(m)); if (this.L.some((m) => this.contact(m)) && !ok) { this.pt = Math.max(this.pt, t - 8); }
+        // si alguno no puede llegar (se ha quedado al otro lado de una puerta con llave), a los pocos segundos entran los que estén
+        if (dt > 8 && !P.cut) { const Y = P.who.filter((m) => this.at(m)), N = P.who.filter((m) => !this.at(m)); if (N.length && Y.length >= Math.min(2, L.length)) { P.cut = 1; P.who = Y.concat(N); P.ent = Math.min(P.ent, Y.length); } } const in2 = P.who.slice(0, Math.max(1, P.ent)), ok = in2.every((m) => this.at(m)); if (this.L.some((m) => this.contact(m)) && !ok) { this.pt = Math.max(this.pt, t - 8); }
         if (ok) { P.rd = P.rd || t; if (t - P.rd > (P.who.length > 1 ? 0.7 : 0.3)) { const d = P.D.d !== null && g.doors.get(P.D.d); if (!P.said) { P.said = 1; if (P.who.length > 1) P.who[1].a.gesture('stap'); if (P.who.length > 1) this.say(P.who[Math.min(1, P.who.length - 1)], d && !d.open ? '¡Listo! Abre.' : '¡Listo!', 'ack_move'); } this.set('open'); } } else { P.rd = 0; if (dt > 16) { this.fail.set(P.D.id + ':' + P.from, (this.fail.get(P.D.id + ':' + P.from) || 0) + 1); this.set('pick'); } }
         break; }
       case 'open': { const d = P.D.d !== null && g.doors.get(P.D.d); if (d && !d.open) { if (dt > 0.35 && !d.busy && t > (P.kt || 0)) { const m = P.two ? P.who[0] : P.who[0]; if (dist(m.a.x, m.a.y, d.cx, d.cy) < 1.9) { g.doors.toggle(d, m.a, d.locked); P.kt = t + 0.85; } if (dt > 12) { this.fail.set(P.D.id + ':' + P.from, 9); this.set('pick'); } } break; }

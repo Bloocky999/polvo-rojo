@@ -1,49 +1,49 @@
 {
  "mapas": {
   "77": {
-   "celdas": "17174005f4598ca6",
-   "nav": "3d956057b237f596",
-   "tex": "0af769327ff9b9cf",
-   "contenido": "a8cb594e677c32b6",
-   "props": 938,
-   "puertas": 242,
-   "enemigos": 44
+   "celdas": "376dced8e29205d7",
+   "nav": "3d2060f36f665be4",
+   "tex": "88636019920fd9d4",
+   "contenido": "ced60bb3d0d46498",
+   "props": 3404,
+   "puertas": 196,
+   "enemigos": 46
   },
   "4242": {
-   "celdas": "dbb0d1837c11d55b",
-   "nav": "006a81f75831c79c",
-   "tex": "5d0f782203b73888",
-   "contenido": "3ac441d58ec7ea8a",
-   "props": 1047,
-   "puertas": 286,
+   "celdas": "13a71b0248644dbd",
+   "nav": "681eb4163b3a2abf",
+   "tex": "8f439acb5fcf03d0",
+   "contenido": "0934e479fca3a7db",
+   "props": 3918,
+   "puertas": 235,
    "enemigos": 48
   },
   "5150": {
-   "celdas": "68f853907d567b24",
-   "nav": "010660321609a944",
-   "tex": "c8ed284b33636d2a",
-   "contenido": "4085b56895218cfb",
-   "props": 1000,
-   "puertas": 253,
-   "enemigos": 47
+   "celdas": "edf9342868d84b61",
+   "nav": "d3c55c0ccbaf117d",
+   "tex": "2f00ee281270e061",
+   "contenido": "d2d8f1f1f642004b",
+   "props": 3934,
+   "puertas": 241,
+   "enemigos": 46
   },
   "31337": {
-   "celdas": "d69f5ae52accc22a",
-   "nav": "dce487ac08a2c91e",
-   "tex": "d95048ae1500074d",
-   "contenido": "6efe4a9ed33157ba",
-   "props": 1061,
-   "puertas": 297,
-   "enemigos": 48
+   "celdas": "921a4362e01d1c56",
+   "nav": "99481954b2094fdb",
+   "tex": "7e68ca62984661ab",
+   "contenido": "15f719448119d0ce",
+   "props": 4090,
+   "puertas": 253,
+   "enemigos": 49
   },
   "1234567": {
-   "celdas": "ca82c6f9c4618ca9",
-   "nav": "1df2c49d9d5dcd82",
-   "tex": "434a011d4c7241f3",
-   "contenido": "438abf9236e36aff",
-   "props": 1104,
-   "puertas": 312,
-   "enemigos": 44
+   "celdas": "9a93d530ddb0fa5d",
+   "nav": "b95e34499329f875",
+   "tex": "8bff6d2d12ad9994",
+   "contenido": "82fadc081e04766a",
+   "props": 4163,
+   "puertas": 261,
+   "enemigos": 43
   },
   "bravo": {
    "celdas": "204b0c9888ec6803",
@@ -57,49 +57,49 @@
  },
  "vision": {
   "n": 6000,
-  "libres": 866,
-  "hash": "ad9b2ac3dc1f9756"
+  "libres": 937,
+  "hash": "8936208c22efe4e5"
  },
  "transmision": {
-  "hash": "93e3375a643bb88a"
+  "hash": "1080b6782f500832"
  },
  "penetracion": {
   "m4/m855": {
-   "hash": "76dd13e37dc761f3",
-   "alcance": -174.4
+   "hash": "37aa0feff436c2eb",
+   "alcance": -77
   },
   "m4/m995": {
-   "hash": "a79b14d800bf6a62",
-   "alcance": 40.4
+   "hash": "367538b64459d8d8",
+   "alcance": 129.9
   },
   "akm/ps": {
-   "hash": "6dab3d159566da6d",
-   "alcance": -146.6
+   "hash": "bb3d21b290e23c4f",
+   "alcance": -37.2
   },
   "pkm/lps": {
-   "hash": "de867b62d9b2d75a",
-   "alcance": 81.7
+   "hash": "a03fc158a403d8c3",
+   "alcance": 271.8
   },
   "g19/fmj9": {
-   "hash": "51a8b26cca47c058",
-   "alcance": -335.9
+   "hash": "116867a991bc4f3a",
+   "alcance": -315.7
   },
   "mk14/m993": {
-   "hash": "3ef1038a14cddcb6",
-   "alcance": 453
+   "hash": "bf14ba904822d2b7",
+   "alcance": 591.2
   },
   "m1014/slug": {
-   "hash": "b54811c3fbec5a1e",
-   "alcance": 70.5
+   "hash": "5f1408e40e6316ec",
+   "alcance": 183.3
   },
   "dshk/null": {
-   "hash": "1a00c60508801e76",
-   "alcance": 5878.5
+   "hash": "f4b565b9201bdb28",
+   "alcance": 6194.5
   }
  },
  "campo": {
-  "100,64": "7342e4b14f823c8e",
-  "20,20": "029bdf3af7f60f37",
-  "180,46": "e7407eca7cdcf9ef"
+  "100,64": "c23192ddbc847aa9",
+  "20,20": "ddba91ca0e96fc3d",
+  "180,46": "fb4dfd5fc4e24224"
  }
 }
