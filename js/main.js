@@ -419,6 +419,7 @@ function frame(now) {
   // techos: se ocultan en el edificio donde está el operador
   if (game.stream) game.scenery.update();
   for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = Z ? zeus.inner : B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt * 7); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
+  game.scenery.veil(Z ? null : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.eyeZ : 0.5, r: game.eyeR || 66 }, rt);
   // los hostiles aparecen y desaparecen poco a poco según se les vea (a._vis lo calcula la simulación)
   for (const ai of game.hostiles.concat(game.civs || [])) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = Z || a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * Math.min(1, rt * 9); a.rig.root.visible = a.rig.root.alpha > 0.02; }
   // con el control de un miliciano, a quien hay que descubrir es a los nuestros

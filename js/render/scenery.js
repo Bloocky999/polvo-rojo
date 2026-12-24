@@ -24,11 +24,20 @@ export class Scenery {
   // objetos que pone Zeus: van aparte de los del mapa, con su propia clave, y se quitan de uno en uno
   zeus(p) { const R = this.g.renderer; if (!R) return; if (!this.zl) { this.zl = new PX.Container(); this.zh = new PX.Container(); R.lowProps.addChild(this.zl); R.highStatic.addChild(this.zh); } this.prop(p, this.zl, this.zh, 'z' + p.id); R._cull = null; }
   unzeus(p) { const R = this.g.renderer; if (!R) return; if (p._art) p._art.n--; for (const s of [p.sprite, p.hsprite]) if (s && !s.destroyed) s.destroy(); p.sprite = p.hsprite = null; R.statics = (R.statics || []).filter((q) => q.key !== 'z' + p.id); R._cull = null; }
-  crush(p) { if (p.hsprite && p.type === 'mast') { p.hsprite.rotation = 0.5; p.hsprite.alpha = 0.55; p.hsprite.tint = 0x4a4640; p.hsprite.x += 1.6 * (p.hsprite.parent ? 1 : 0); } if (p.sprite) { p.sprite.tint = 0x555046; p.sprite.alpha = 0.6; p.sprite.scale.set(p.sprite.scale.x * 0.92); } }
+  crush(p) { if (p.hsprite && p.type === 'mast') { p.hsprite.rotation = 0.5; p.hsprite.alpha = p.hsprite._a1 = 0.55; p.hsprite.tint = 0x4a4640; p.hsprite.x += 1.6 * (p.hsprite.parent ? 1 : 0); } if (p.sprite) { p.sprite.tint = 0x555046; p.sprite.alpha = 0.6; p.sprite.scale.set(p.sprite.scale.x * 0.92); } }
   all(list) { const R = this.g.renderer, game = this.g; for (const p of list) this.prop(p, R.lowProps, R.highStatic);
     const poles = list.filter((p) => p.type === 'pole').sort((a, b) => a.x - b.x), g = new PX.Graphics(), sh = new PX.Graphics();
     for (let k = 0; k + 1 < poles.length; k++) { const a = poles[k], b = poles[k + 1]; if (b.x - a.x > 18) continue; for (const o of [-0.75, -0.25, 0.25, 0.75]) { g.lineStyle({ width: 0.025, color: 0x151515, alpha: 0.9, native: true }); g.moveTo(a.x, a.y + o); g.bezierCurveTo(a.x + 3, a.y + o + 0.35, b.x - 3, b.y + o + 0.35, b.x, b.y + o); const sd = game.sunShadow || [1, 0]; sh.lineStyle({ width: 0.03, color: 0x000000, alpha: 0.18, native: true }); sh.moveTo(a.x + sd[0] * 7, a.y + o + sd[1] * 7); sh.bezierCurveTo(a.x + 3 + sd[0] * 6.5, a.y + o + sd[1] * 6.5 + 0.35, b.x - 3 + sd[0] * 6.5, b.y + o + sd[1] * 6.5 + 0.35, b.x + sd[0] * 7, b.y + o + sd[1] * 7); } }
     R.highStatic.addChild(g); R.lowProps.addChild(sh); game.cableShadow = sh;
+  }
+  // lo que hay en la azotea se quita, entero, donde el operador está viendo el interior de debajo. eye: { x, y, z, r } o null (Zeus)
+  veil(eye, dt) {
+    const W = this.g.world, n = (this.vn = ((this.vn || 0) + 1) % 8), k = Math.min(1, dt * 9); let j = 0;
+    for (const b in this.g.roofProps) { const c = this.g.roofProps[b], id = +b; if (!c || c.destroyed || c.alpha < 0.02) continue;
+      for (const s of c.children) { if (!s.renderable) continue; if (!eye) s._hid = false; else if (j++ % 8 === n || s._hid === undefined) {
+        s._hid = false; if (!s._sz) { const q = s.rotation, C = Math.cos(q), S = Math.sin(q), w = s.width * 0.42, h = s.height * 0.42; s._sz = []; for (const u of [0, -1, 1]) for (const v of [0, -1, 1]) s._sz.push([s.x + u * w * C - v * h * S, s.y + u * w * S + v * h * C]); }
+        for (const [x, y] of s._sz) { const i = W.idx(x, y); if (i < 0 || W.bid[i] !== id || !(W.hi[i] > W.lo[i] && W.lo[i] < 0.05) || Math.hypot(x - eye.x, y - eye.y) > eye.r || !W.los(eye.x, eye.y, eye.z, x, y, eye.z)) continue; s._hid = true; break; } }
+        s.alpha += ((s._hid ? 0 : s._a1 || 1) - s.alpha) * k; } }
   }
   // ---------- territorio
   add(p) {

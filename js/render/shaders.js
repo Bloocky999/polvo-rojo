@@ -278,12 +278,9 @@ void roofMat(vec2 p,int type,int tint,out vec3 c,out float h,out float spec){
     c=vec3(0.86,0.86,0.83)*(0.92+0.08*vn(p*30.)); c*=1.-0.15*smoothstep(.5,.85,fbm(p*0.6,3)); c=mix(c,vec3(0.55),j*0.5); h=-j*0.5; spec=0.25; return; }
   vec3 b= tint==1 ? vec3(0.73,0.71,0.66) : tint==2 ? vec3(0.66,0.6,0.5) : tint==3 ? vec3(0.6,0.59,0.57) : vec3(0.71,0.67,0.6);
   vec3 cc=mix(b,b*0.86,fbm(p*0.28,4)); cc*=0.9+0.13*vn(p*55.);
-  // reparaciones de tela asfáltica: parches rectangulares y cordones sobre fisuras
-  vec2 pg=p/vec2(2.6,2.1); vec2 pid=floor(pg), pf=fract(pg); float ph=h21(pid+float(tint)*7.);
-  vec2 ps=vec2(0.18+0.25*h21(pid+3.),0.18+0.25*h21(pid+9.)); vec2 pq=abs(pf-.5-0.2*(vec2(h21(pid+1.),h21(pid+2.))-.5))-ps;
-  float rpatch=step(0.93,ph)*(1.-smoothstep(-0.01,0.01+AA,max(pq.x,pq.y)));
+  // cordones de tela asfáltica sobre las fisuras
   float cord=(1.-smoothstep(.014,.022+AA*.5,creek(p+float(tint)*5.,4.6,1.)))*smoothstep(.47,.54,fbm(p*0.2+2.,2));
-  float bit=max(rpatch,cord*0.6); cc=mix(cc,vec3(0.25,0.24,0.23)*(0.88+0.2*vn(p*30.)),bit*0.5);
+  float bit=cord*0.6; cc=mix(cc,vec3(0.25,0.24,0.23)*(0.88+0.2*vn(p*30.)),bit*0.5);
   float seam=(1.-smoothstep(0.,.02+AA,abs(fract(p.x*0.25+float(tint)*0.3)-.5)*4.-1.9))*0.0; cc*=1.-seam;
   cc*=1.-0.08*smoothstep(.5,.9,fbm(p*1.6+9.,3)); float dust=smoothstep(.55,.9,fbm(p*0.35+3.,3)); cc=mix(cc,sandCol(p),dust*0.35);
   c=cc; h=bit*0.4+vn(p*55.)*0.25; spec=bit*0.15;
@@ -470,29 +467,32 @@ void main(){
   vec3 outc=colL;
   // ---- techo: donde el operador ve de verdad el interior (por una ventana o una puerta abierta), el techo se aparta;
   // lo que no está en su línea de vista sigue tapado. Las paredes de fachada no cuentan (sesgo negativo)
-  if(uAll<.5 && roofA>0.003 && !(k.win||k.door) && !structTop){ float vin=polar(0,uEye.xy,uEye.w,wp,-0.3); roofA*=1.-smoothstep(0.2,0.75,vin); }
+  float seen=0.;
+  if(uAll<.5 && roofA>0.003 && !(k.win||k.door) && !structTop){ float vin=polar(0,uEye.xy,uEye.w,wp,-0.3); seen=smoothstep(0.2,0.75,vin); roofA*=1.-seen; }
   // ---- techo
   if(roofA>0.003){
-    vec3 ra; float rh, rs; roofMat(wp,rtype,rtint,ra,rh,rs); if(rtype==0){ float hb=h21(vec2(float(bid),3.)), hc2=h21(vec2(float(bid),9.)); ra*=mix(vec3(.74,.70,.64),vec3(1.0,.985,.955),hb); ra=mix(ra,ra*vec3(1.04,.90,.76),hc2*.7); ra*=.84+.24*fbm(wp*.5+float(bid)*7.,4); ra=mix(ra,ra*.72,smoothstep(.56,.74,fbm(wp*vec2(1.3,.5)+float(bid),4))*.55); float ed=1.; for(int i=0;i<4;i++){ ivec2 dd=ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0); if(col(c+dd*3).top>k.top+.12) ed=min(ed,.80); if(col(c+dd*2).top>k.top+.12) ed=min(ed,.68); } ra*=ed; }
+    vec3 ra; float rh, rs; roofMat(wp,rtype,rtint,ra,rh,rs); if(rtype==0){ float hb=h21(vec2(float(bid),3.)), hc2=h21(vec2(float(bid),9.)); ra*=mix(vec3(.74,.70,.64),vec3(1.0,.985,.955),hb); ra=mix(ra,ra*vec3(1.04,.90,.76),hc2*.7); ra*=.84+.24*fbm(wp*.5+float(bid)*7.,4); ra=mix(ra,ra*.72,smoothstep(.56,.74,fbm(wp*vec2(1.3,.5)+float(bid),4))*.55); float ed=1.; vec2 fe=fract(wp*8.); for(int i=0;i<4;i++){ ivec2 dd=ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0); float w0= i==0?1.-fe.x:i==1?fe.x:i==2?1.-fe.y:fe.y; for(int q=1;q<=4;q++) if(col(c+dd*q).top>k.top+.12){ ed=min(ed,mix(.62,1.,smoothstep(0.,.42,(float(q-1)+w0)*.125))); break; } } ra*=ed; }
     float hc=k.top; vec3 nr=bevel(wp,hc,roofH(cl1,bid),roofH(cr1,bid),roofH(cu1,bid),roofH(cd1,bid));
     vec2 g2=vec2(dFdx(rh),dFdy(rh))/max(mpp,1e-5)*0.003; nr=normalize(vec3(nr.xy*1.4-g2,1.));
-    // ventanas y puertas de fachada marcadas en el borde del techo, para leerlas desde fuera
-    { int ow=0; // 1 ventana con cristal, 2 puerta cerrada, 3 ventana sin cristal (rota), 4 puerta abierta
-      for(int i=-2;i<=2;i++){ Col q1=col(c+ivec2(i,0)), q2=col(c+ivec2(0,i));
-        if(q1.door||q2.door){ bool op = q1.door ? q1.hi>q1.lo+0.1 : q2.hi>q2.lo+0.1; ow = op ? 4 : 2; }
-        else if(ow!=2 && ow!=4 && (q1.win||q2.win)){ bool gl = q1.win ? q1.glass : q2.glass; if(!gl) ow=3; else if(ow==0) ow=1; } }
-      if(ow>0){ int ext=0; for(int i=0;i<4;i++){ ivec2 d=ivec2(i==0?5:i==1?-5:0, i==2?5:i==3?-5:0); if(int(texelFetch(uMat,WR(c+d),0).b*255.+.5)!=bid) ext=1; }
-        if(ext==1){ vec3 mk= ow==1 ? vec3(0.44,0.53,0.56) : ow==2 ? vec3(0.30,0.18,0.09) : ow==3 ? vec3(0.07,0.075,0.085) : vec3(0.03,0.025,0.02);
-          // cristal roto: hueco oscuro con esquirlas claras; puerta abierta: hueco negro con el marco de madera
-          if(ow==3){ float sh=step(0.72,fbm(wp*30.,2)); mk=mix(mk,vec3(0.62,0.74,0.8),sh*0.8); }
-          float edge = (k.win||k.door) ? 1. : 0.7; ra=mix(ra,mk,0.88*edge); rh=0.; } } }
+    // huecos de fachada, para leerlos desde fuera. Ventana: cristal fino con marco claro y parteluces, dentro del grueso del muro.
+    // Puerta: hoja oscura de tablas o de chapa, con un cerco de madera que sobresale; abierta, un hueco negro con el mismo cerco
+    { bool dr=k.door, lip=false; if(!k.win&&!dr) for(int i=1;i<=2;i++){ if(col(c+ivec2(i,0)).door||col(c-ivec2(i,0)).door||col(c+ivec2(0,i)).door||col(c-ivec2(0,i)).door) lip=true; }
+      if(k.win||dr||lip){ int ext=0; for(int i=0;i<4;i++){ ivec2 d=ivec2(i==0?5:i==1?-5:0, i==2?5:i==3?-5:0); if(int(texelFetch(uMat,WR(c+d),0).b*255.+.5)==0) ext=1; }
+        if(ext==1 && lip){ ra=vec3(.29,.215,.145)*(.85+.3*vn(wp*vec2(31.,37.))); rh=0.; rs=0.; nr=vec3(0,0,1); }
+        else if(ext==1){ ivec4 n=ivec4(0); for(int q=0;q<4;q++){ ivec2 d=ivec2(q==0?-1:q==1?1:0, q==2?-1:q==3?1:0); for(int i=1;i<=24;i++){ Col w=col(c+d*i); if(!(dr?w.door:w.win)) break; n[q]=i; } }
+          vec2 ff=fract(wp*8.); bool hz=n.x+n.y>=n.z+n.w; vec2 e0=vec2(float(n.x)+ff.x,float(n.z)+ff.y)*.125, e1=vec2(float(n.y)+1.-ff.x,float(n.w)+1.-ff.y)*.125; float a0= hz?e0.x:e0.y, a1= hz?e1.x:e1.y, b0= hz?e0.y:e0.x, b1= hz?e1.y:e1.x, LL=a0+a1, aw=mpp*.8;
+          if(dr){ bool op=k.hi>k.lo+.1; float hb=h21(vec2(float(bid),21.)); vec3 lf= k.sm==9 ? (hb<.5?vec3(.40,.15,.11):vec3(.19,.31,.20)) : mix(vec3(.43,.27,.14),vec3(.33,.19,.10),hb); float st= k.sm==9 ? .5 : .17; float ln=1.-smoothstep(.008,.014+aw,abs(fract(a0/st+.5)-.5)*st);
+            lf*=(.88+.2*vn(vec2(a0*9.,b0*60.)))*(1.-.5*ln); float jb=1.-smoothstep(.06,.06+aw,min(a0,a1)); ra= op ? vec3(.022,.018,.014) : lf; ra=mix(ra,vec3(.29,.215,.145),jb); if(!op) ra=mix(ra,vec3(.80,.72,.50),1.-smoothstep(.03,.03+aw,length(vec2(a1-.16,b0-(b0+b1)*.5)))); rs=0.; }
+          else { float nn=max(1.,floor(LL/.62+.5)), mu=abs(fract(a0/LL*nn+.5)-.5)*LL/nn, fr=1.-smoothstep(.035,.035+aw,min(min(b0,b1),min(mu,min(a0,a1)))); vec3 gl=mix(vec3(.20,.36,.44),vec3(.62,.80,.88),smoothstep(.35,.75,fract((a0+b0*1.6)*1.1)));
+            if(!k.glass){ float sh=step(.66,fbm(wp*30.,2)); gl=mix(vec3(.03,.032,.038),vec3(.62,.76,.82),sh*.8); } ra=mix(gl,vec3(.90,.88,.82),fr); rs= k.glass ? .7*(1.-fr) : 0.; }
+          rh=0.; nr=vec3(0,0,1); } } }
     ra*=1.-0.3*(1.-nr.z); ra=toLin(ra);
     vec3 cr=shade(ra,nr,vec3(wp,hc+0.02),Lb.r,Lb.b,cl,rs);
     cr=mix(cr*mix(uFogDark,1.,0.55),cr,max(vis,0.55));
     outc=mix(outc,cr,roofA);
   }
   // ---- capa alta (copas, toldos, cables, equipos de azotea)
-  if(high.a>0.01){ vec3 a=toLin(unpm(high)); vec3 ch=shade(a,vec3(0,0,1),vec3(wp,5.5),1.,0.9,cl,0.); ch=mix(ch*mix(uFogDark,1.,0.6),ch,max(vis,0.6)); outc=mix(outc,ch,high.a); }
+  if(high.a>0.01){ vec3 a=toLin(unpm(high)); vec3 ch=shade(a,vec3(0,0,1),vec3(wp,5.5),1.,0.9,cl,0.); ch=mix(ch*mix(uFogDark,1.,0.6),ch,max(vis,0.6)); outc=mix(outc,ch,high.a*(1.-seen)); }
   // ---- emisivos (fogonazos, trazadoras, fuego, chispas)
   outc+=toLin(fx.rgb)*2.2;
   if(!inside) outc*=mix(1.,0.45,smoothstep(0.,30.,outD));
