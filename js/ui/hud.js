@@ -119,7 +119,7 @@ export class HUD {
       if (!pr.length && a.alive && pc.overHint) pr = pc.overHint > 0 ? (a.overT ? [] : [['mantén Espacio', 'Disparar por encima, a ciegas']]) : a.overT ? [['', 'Demasiado alto para pasar el arma por encima']] : [];
       if (pc.gHold) pr = [['suelta G', 'Lanzar'], ['clic izq.+der.', 'Cancelar']];
       { const near = g.explosives && g.explosives.list.find((o) => o.kind === 'frag' && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', '¡Granada cerca!']]; alert = true; } }
-      if (pc.actN && a.alive && !alert && pc.actN.id.startsWith('rec')) { if (pc.recOK) pr = [['mantén F', pc.actN.l]]; } else if (pc.actN && pc.actN.id === 'radio' && a.alive) { if (pc.recOK) pr = [['F', pc.actN.l]]; } else if (pc.actN && a.alive && !alert) { const q = ['mantén O', pc.actN.l]; pr = a.veh ? [q, ...pr.slice(0, 2)] : [q]; }
+      if (pc.actN && pc.actN.id === 'radio' && a.alive) { if (pc.recOK) pr = [['F', pc.actN.l]]; } else if (pc.actN && a.alive && !alert && pc.recOK) { const q = ['mantén F', pc.actN.l]; pr = a.veh ? [q, ...pr.filter(([k]) => k !== 'F').slice(0, 2)] : [q, ...pr.filter(([k]) => k === 'F').slice(0, 1)]; }
       const key = alert + JSON.stringify(pr); if (key !== this.prKey) { this.prKey = key; $('prompt').className = 'hud' + (alert ? ' alert' : ''); $('prompt').innerHTML = pr.map(([k2, t2]) => `<span>${k2 ? `<kbd>${k2}</kbd>` : ''}${t2}</span>`).join(''); }
       // las órdenes del equipo se enseñan al principio y cuando se usan; luego se apartan
       this.ordT = (this.ordT ?? 9) - 0.08; $('orders').classList.toggle('fade', !ui.orders || this.ordT <= 0 || !!g.mapOpen); this.field.watch(); if (a.nvg !== this.nvT) { this.nvT = a.nvg; document.body.classList.toggle('nvg', !!a.nvg); }

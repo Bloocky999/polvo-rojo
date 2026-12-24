@@ -70,7 +70,7 @@ export class Rescue {
   }
   // si le dan por el camino, hay que atenderlo antes de seguir
   care() { const a = this.a; if (this.ph < 1 || this.lost) return; if (a.downed && !this.hurt) { this.hurt = 1; this.say(`¡Le han dado a ${this.who}! Hay que atender${this.lo} o arrastrar${this.lo}.`.replace('a el ', 'al '), 'mal'); } else if (!a.downed) this.hurt = 0; }
-  // ---------------------------------------------------------------- acciones (mantener O)
+  // ---------------------------------------------------------------- acciones (mantener F)
   acts() {
     const L = [], a = this.a; if (this.done || !a) return L; if (this.ph === 0 && a.alive) L.push({ id: 'soltar', x: a.x, y: a.y, r: 1.9, l: `Soltar a ${this.who}`.replace('a el ', 'al '), d: 3 });
     if (this.ph === 2 && this.car1) { const v = this.car, p = v && !v.dead && dist(v.x, v.y, this.ext.x, this.ext.y) < 26 ? v : this.ext; L.push({ id: 'salir', x: p.x, y: p.y, r: 13, l: 'Subir y salir', d: 2.5 }); } return L;

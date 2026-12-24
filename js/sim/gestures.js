@@ -28,5 +28,5 @@ export const endGesture = (a, ...types) => { if (a.act && a.act.soft && (!types.
 const hash = (i, k) => { const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return q - Math.floor(q); };
 // un rato tranquilo: qué hace. at: cuándo toca el siguiente (lo guarda quien llama)
 export function restless(o, a, t, L, every = 14) { if (o.gsT === undefined) { o.gsT = t + 4 + hash(a.id, 1) * every; o.gsN = 0; } if (t < o.gsT) return false; const n = ++o.gsN; o.gsT = t + every * (0.7 + hash(a.id, n) * 1.1); return gesture(a, L[Math.floor(hash(a.id, n + 0.5) * L.length)]); }
-// el gesto que corresponde a cada acción de la tecla O
+// el gesto que corresponde a cada acción de la tecla F
 export function actGesture(q) { const l = q.l; if (q.id.startsWith('mina')) return 'disarm'; if (q.id.startsWith('rec')) return 'shake'; if (q.id === 'salir') return ''; if (/^Hablar/.test(l)) return 'talk'; if (/^Vendar/.test(l)) return 'mend'; if (/^Soltar/.test(l)) return 'untie'; if (/^Detener/.test(l)) return 'cuff'; if (/^(Recoger|Sacar)/.test(l)) return 'grab'; return 'plant'; }
