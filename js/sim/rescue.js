@@ -7,7 +7,7 @@ import { FriendlyAI } from './ai.js';
 const NUM = ['Uno', 'Dos', 'Tres'], HOMES = ['house', 'villa', 'apt', 'court', 'farm', 'guard', 'barracks'];
 // lo que cambia con la dificultad: milicia repartida por el barrio, guardias de la casa buena y de las otras, segundos desde que salta la alarma,
 // hombres por oleada y segundos de espera del Humvee
-const LV = { recluta: { rest: 7, real: 3, dec: 1, fuse: 330, wave: 3, wait: 60, n: 2 }, veterano: { rest: 11, real: 4, dec: 2, fuse: 240, wave: 4, wait: 80, n: 3 }, elite: { rest: 15, real: 5, dec: 3, fuse: 180, wave: 5, wait: 100, n: 4 } };
+const LV = { recluta: { rest: 7, real: 3, dec: 1, fuse: 330, wave: 3, wait: 60, n: 2, mg: 1 }, veterano: { rest: 11, real: 4, dec: 2, fuse: 240, wave: 4, wait: 80, n: 3, mg: 2 }, elite: { rest: 15, real: 5, dec: 3, fuse: 180, wave: 5, wait: 100, n: 4, mg: 3 } };
 const lv = (g) => LV[g.diff] || LV.veterano, cen = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], area = (r) => (r[2] - r[0]) * (r[3] - r[1]), inR = (r, x, y, m = 0) => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1), dirOf = (dx, dy) => ['al este', 'al sureste', 'al sur', 'al suroeste', 'al oeste', 'al noroeste', 'al norte', 'al noreste'][Math.round(((Math.atan2(dy, dx) + 6.2832) % 6.2832) / 0.7854) % 8];
 // punto libre de una habitación, el más cercano a (x, y)
@@ -32,6 +32,23 @@ export function shape(g, players = 1) {
   for (const s of keep) if (s.mount !== undefined) { s.mount = undefined; s.crouch = 0; } D.spawns = keep.concat(spec); return (g.homes = { list: homes, at, room: RM.r });
 }
 
+// ---------------------------------------------------------------- ametralladoras de la milicia
+// Dónde poner n nidos: cada barrio, en sitios distintos. Vale un sitio a cielo abierto que bata de lejos el camino a alguna casa o la vuelta, con sitio
+// para pasar por al lado, lejos de vuestra entrada y sin vista de la zona de espera. Suma tener una pared detrás o estar en un nido que ya hay hecho
+export function nests(g, n, ext) {
+  const W = g.world, st = g.D.start, H = g.homes.list, R = new RNG((g.seed ^ 0x3c6ef35) >>> 0 || 9), ray = (x, y, a, max) => { let d = 0.6; for (; d < max; d += 0.35) { const i = W.idx(x + Math.cos(a) * d, y + Math.sin(a) * d); if (i < 0 || W.top[i] > 0.95) return d; } return max; };
+  const clear = (x, y, r) => { let ok = x > 5 && y > 5 && x < W.wm - 5 && y < W.hm - 5; W.rect(x - r, y - r, x + r, y + r, (i) => { if (ok && (W.bid[i] || W.top[i] > 0.05 || W.flag[i] & 4 || W.gmat[i] === 3 || (W.gmat[i] === 1 && W.gvar[i] & 8) /* la calzada, libre */)) ok = false; }); return ok && !g.doors.list.some((d) => dist(d.cx, d.cy, x, y) < 3.4); };
+  // el camino a cada casa, cada tres metros: es lo que hay que batir
+  const way = H.map((h) => { const c = W.nearestNav(h.door[0], h.door[1], 5), p = c >= 0 ? W.findPath(st.x, st.y, ...W.navXY(c), 400000) : null, L = []; if (p) { let q = [st.x, st.y], d = 0; for (const e of p) { const l = dist(q[0], q[1], e[0], e[1]); for (let k = 3 - d; k <= l; k += 3) L.push([q[0] + (e[0] - q[0]) * k / l, q[1] + (e[1] - q[1]) * k / l, (e[0] - q[0]) / l, (e[1] - q[1]) / l]); d = (d + l) % 3; q = e; } } return L; });
+  const rate = (x0, y0, dir, made) => {
+    const x = made ? x0 : x0 + Math.cos(dir) * 0.75, y = made ? y0 : y0 + Math.sin(dir) * 0.75; // el arma va adelantada, contra los sacos
+    if (dist(x, y, st.x, st.y) < 62 || dist(x, y, ext.x, ext.y) < 48 || W.los(x, y, 1.1, ext.x, ext.y, 1.4) || (dist(x, y, st.x, st.y) < 120 && W.los(x, y, 1.1, st.x, st.y, 1.5))) return null; const len = [-0.7, -0.35, 0, 0.35, 0.7].map((o) => ray(x, y, dir + o, 55)), mid = len[2], avg = len.reduce((p, q) => p + q, 0) / 5; if (mid < 24 || avg < 15) return null;
+    if (!made && Math.max(ray(x, y, dir + 1.57, 9), ray(x, y, dir - 1.57, 9)) < 4.4) return null; let cov = 0; for (const L of way) cov = Math.max(cov, L.filter(([a, b, ux, uy]) => { const d = dist(a, b, x, y); return d > 11 && d < 55 && ((x - a) * ux + (y - b) * uy) / d > -0.25 && /* de frente o de lado, no por la espalda */ Math.abs(((Math.atan2(b - y, a - x) - dir + 9.4248) % 6.2832) - 3.1416) < 1 && W.los(x, y, 1.1, a, b, 1.2); }).length); if (cov < 3) return null;
+    return Math.min(cov, 11) * 1.1 + Math.min(avg, 34) * 0.12 + (ray(x, y, dir + Math.PI, 7) < 5.5 ? 2.5 : 0) + (made ? 2 : 0) + R.range(0, 4); };
+  const C = []; for (const e of g.D.emplacements || []) { const q = rate(e.x, e.y, e.dir, e); if (q) C.push({ x: e.x, y: e.y, dir: e.dir, q, kind: e.kind, made: e }); }
+  for (let k = 0; k < 420; k++) { const h = R.pick(H), a = R.range(0, 6.283), d = R.range(9, 38), c = W.nearestNav(h.c[0] + Math.cos(a) * d, h.c[1] + Math.sin(a) * d, 2); if (c < 0) continue; const [x, y] = W.navXY(c); if (W.indoor(x, y) || !clear(x, y, 2.1)) continue; let b = null; const o = R.range(0, 0.39); for (let i = 0; i < 16; i++) { const q = rate(x, y, o + i * 0.3927); if (q && (!b || q > b.q)) b = { x, y, dir: o + i * 0.3927, q, kind: 'pkm' }; } if (b) C.push(b); }
+  C.sort((a, b) => b.q - a.q); const L = []; for (const c of C) if (L.length < n && L.every((q) => dist(q.x, q.y, c.x, c.y) > 34)) L.push(c); return L;
+}
 // ---------------------------------------------------------------- la misión
 export class Rescue {
   constructor(g, players = 1) {
@@ -44,9 +61,14 @@ export class Rescue {
   get team() { return [...this.H, ...this.g.squad.map((m) => m.a).filter((a) => a.alive)]; }
   get guards() { const r = this.real.r; return this.g.hostiles.filter((h) => h.a.alive && !h.a.downed && !h.a.asleep && inR(r, h.a.x, h.a.y, 0.5)); }
   begin() {
-    const g = this.g, [x, y] = this.P.at, seed = (g.seed % 9973) + 11, a = new Actor(g, { team: 0, x, y, dir: S.next() * 6, guns: ['g19'], kit: 'civil', seed, role: null, armor: { plate: 0, helmet: 0 }, mags: 0, bandages: 0 }); a.guns[0].mag = a.guns[0].chamber = 0; a.guns[0].mags = []; a.crouch = true; a.captive = true; a.hostage = 1; a.owner = 0; a.sp = { sq: 'Rehén', tm: 0, cap: 2, reb: seed }; this.a = a; g.addActor(a);
+    const g = this.g, [x, y] = this.P.at, seed = (g.seed % 9973) + 11, a = new Actor(g, { team: 0, x, y, dir: S.next() * 6, guns: ['g19'], kit: 'civil', seed, role: null, armor: { plate: 0, helmet: 0 }, mags: 0, bandages: 0 }); a.guns[0].mag = a.guns[0].chamber = 0; a.guns[0].mags = []; a.crouch = true; a.captive = true; a.hostage = 1; a.owner = 0; a.sp = { sq: 'Rehén', tm: 0, cap: 2, reb: seed }; this.a = a; g.addActor(a); this.guns();
     const w = !!a.kit.woman; this.w = w; this.who = w ? ['la doctora Haddad', 'la maestra Samira', 'la enfermera Nasrin'][g.seed % 3] : ['el doctor Nasser', 'el ingeniero Rahmani', 'el maestro Idris'][g.seed % 3]; this.lo = w ? 'la' : 'lo';
     this.say(`La milicia retiene a ${this.who}.`.replace('a el ', 'al ') + ` Está en una de estas tres casas y no sabemos en cuál. Los vecinos quizá sí.`); g.later(7, () => !this.done && this.say(`Si os oyen, avisarán a quien ${this.lo} vigila y tendréis poco tiempo. Id sin ruido mientras podáis.`));
+  }
+  // los nidos, con su tirador y, menos en recluta, alguien que le cubre
+  guns() {
+    const g = this.g, Z = g.zeus, W = g.world, rk = g.diff === 'recluta'; Z.free = 1; this.mgs = nests(g, this.L.mg + (this.players > 2 ? 1 : 0), this.ext); this.mgs.forEach((c, i) => { let id = null; if (c.made) { const q = Z.put('e:' + c.kind, c.x, c.y, c.dir); id = q && q.id; } else { const q = Z.compose('k_nest', c.x, c.y, c.dir); id = q && (q.find((e) => e.k === 'e') || {}).id; } if (id === null || id === undefined) return; c.id = id; const M = g.emp(id), sq = 'Nido ' + (i + 1), [x, y] = M.seatRest; g.spawnHostile({ sq, x, y, dir: c.dir, wpn: 'akm', st: 'idle', mount: id });
+      if (!rk) { const n = W.nearestNav(c.x - Math.cos(c.dir) * 3 + Math.sin(c.dir) * 1.2, c.y - Math.sin(c.dir) * 3 - Math.cos(c.dir) * 1.2, 4); if (n >= 0) { const [a, b] = W.navXY(n); g.spawnHostile({ sq, x: a, y: b, dir: c.dir + 0.6, wpn: 'ak74', st: 'idle', role: 'leader' }); } } });
   }
   // lo que cuenta un vecino: descarta una casa
   tip(a) { if (this.ph || this.found || this.done) return ''; const L = this.homes.filter((h) => !h.real && !h.s); if (!L.length || this.tips >= 2) return ''; const h = L.sort((p, q) => dist(...p.c, a.x, a.y) - dist(...q.c, a.x, a.y))[0]; this.tips++; h.s = 1; this.dirty = 1; return `En la casa que queda ${dirOf(h.c[0] - a.x, h.c[1] - a.y)} solo duermen ellos, allí no tienen a nadie. (${h.n}, descartada)`; }

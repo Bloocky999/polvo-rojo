@@ -5,7 +5,7 @@ const C = (s) => parseInt(s.slice(1), 16);
 const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return (r << 16) | (g << 8) | b; };
 
 export function makeKit(type, seed, role) {
-  if (type === 'operator') return Object.assign({ role }, { uni: C('#706b5b'), vest: C('#43463a'), pouch: C('#535648'), pack: C('#4b4d40'), helm: C('#525445'), head: 'helmet', headset: 1, glove: C('#2b2a27'), pants: C('#625f50'), boot: C('#3a3026'), skin: C('#a37c5c'), camo: 1 }, role === 'medic' ? { pack: C('#6b6f5a'), medpack: 1 } : role === 'mg' ? { pack: C('#7d6c48'), ammopack: 1 } : role === 'gren' ? { bando: 1 } : role === 'at' ? { pack: C('#4c4a38'), tubes: 3 } : {});
+  if (type === 'operator') return Object.assign({ role }, { uni: C('#706b5b'), vest: C('#43463a'), pouch: C('#535648'), pack: C('#4b4d40'), helm: C('#525445'), head: 'helmet', headset: 1, glove: C('#2b2a27'), pants: C('#625f50'), boot: C('#3a3026'), skin: C('#a37c5c'), camo: 1 }, role === 'medic' ? { pack: C('#6b6f5a'), medpack: 1 } : role === 'mg' ? { pack: C('#7d6c48'), ammopack: 1 } : role === 'gren' ? { bando: 1 } : role === 'at' ? { pack: C('#4c4a38'), tubes: 3 } : role === 'rpg' ? { pack: C('#4c4a38'), tubes: 1 } : {});
   const r = new RNG(seed * 977 + 13); if (type === 'civil') return civil(r); if (type === 'rebel') return Object.assign(civil(r), { civ: 0, bag: 0 }); // un vecino que ha cogido un arma: la misma ropa
   const shirts = ['#5a5a3e', '#2b2b2b', '#857655', '#4e5640', '#2c3a56', '#6a4a34', '#3e4a3a'];
   const vests = ['#4a4a32', '#262626', '#7a6a4c', '#3a3e2c'];

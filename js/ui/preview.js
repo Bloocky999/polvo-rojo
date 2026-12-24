@@ -2,7 +2,7 @@
 import { h, add, icon, canvas, col } from './kit.js';
 import { portrait, later } from '../render/portrait.js';
 import { UNITS, GROUPS, VEHS, PROPS, COMPS, TOOLS, SIDES } from '../sim/zeusCat.js';
-import { WEAPONS } from '../sim/weapons.js';
+import { WEAPONS, AMMO } from '../sim/weapons.js';
 import { VEHICLES as DEFS } from '../sim/vehicleDefs.js';
 import { EMPK } from '../sim/emplacements.js';
 import { CAT } from '../world/props.js';
@@ -15,9 +15,9 @@ export function thumb(g, t, k, w = 46, hh = 30) { const c = h('canvas.zTh'); c.w
 const tally = (L) => { const m = new Map(); for (const k of L) m.set(k, (m.get(k) || 0) + 1); return [...m]; };
 // qué hay que saber de ello: [[dato, valor]]
 function facts(t, k) {
-  if (t === 'unit') { const U = UNITS[k]; if (U.side === 2) return [['Lleva', 'Nada'], ['Hace', 'Vida de pueblo, y huye de los tiros']]; return [['Arma', wn(U.w)], U.x ? ['Además', 'RPG-7 con dos cohetes'] : null, ['Papel', { leader: 'Manda a su grupo', gunner: 'Fuego de apoyo', dm: 'Tiro de precisión', rpg: 'Contra vehículos' }[U.r] || 'Fusilero']]; }
+  if (t === 'unit') { const U = UNITS[k]; if (U.side === 2) return [['Lleva', 'Nada'], ['Hace', 'Vida de pueblo, y huye de los tiros']]; return [['Arma', wn(U.w)], U.am ? ['Munición', AMMO[U.am].name] : null, U.x ? ['Además', U.x === 'at4' ? `Un tubo ${AMMO[U.xa || 'at4heat'].name}` : 'RPG-7 con dos cohetes'] : null, U.gr ? ['Granadas', String(U.gr)] : null, U.lamp ? ['De noche', 'Hace la ronda con la linterna encendida'] : null, ['Papel', { leader: 'Manda a su grupo', gunner: 'Fuego de apoyo', dm: 'Tiro de precisión', rpg: U.xa ? 'Contra gente a cubierto' : 'Contra vehículos' }[U.r] || (U.w === 'm1014' ? 'Entrar en casas' : 'Fusilero')]]; }
   if (t === 'veh') { const D = DEFS[k]; return [['Plazas', String(D.seats.length)], ['Armas', D.guns.length ? D.guns.map((q) => (q.coax ? 'Cañón de 73 mm y PKT' : wn(q.w))).join(', ') : 'Ninguna'], ['Protección', D.body.ifv ? 'Blindado, para la M2 de frente' : D.body.armor ? 'Blindado contra fusil' : 'Chapa: no para balas'], ['Peso', `${num(D.mass / 1000)} t`]]; }
-  if (t === 'group') { const G = GROUPS[k]; return [G.v ? ['Vehículo', VEHS[G.v]] : null, ...tally(G.u).map(([u, n]) => [`${n} ×`, UNITS[u].n])]; }
+  if (t === 'group') { const G = GROUPS[k]; return [G.v ? ['Vehículo', VEHS[G.v]] : null, ...tally((G.e || []).map((q) => q[0])).map(([q, n]) => [`${n} ×`, EMPK[q].n]), ...tally(G.u).map(([u, n]) => [`${n} ×`, UNITS[u].n])]; }
   if (t === 'comp') return tally(COMPS[k].L.map((q) => q[0])).map(([q, n]) => [`${n} ×`, PN[q] || (EMPK[q.slice(2)] || {}).n || q]);
   if (t === 'tool') return [TOOLS[k].r ? ['Alcance', `${num(TOOLS[k].r)} m alrededor`] : null];
   if (k.startsWith('e:')) { const E = EMPK[k.slice(2)]; return [['Uso', 'F para servirla'], ['Gira', '63° a cada lado'], ['Se recoge', E.port ? 'Sí, manteniendo F' : 'No']]; } if (k === 't:mort') return [['Granadas', '16 explosivas, 8 de humo, 6 de luz'], ['Uso', 'F, y apuntar en el mapa']]; if (k === 'n:mine') return [['Salta con', 'Vehículos'], ['Se ve', 'Solo si alguien la localiza']];
@@ -27,7 +27,7 @@ export class Preview {
   constructor(g) { this.g = g; this.el = h('aside#zPrev', { hidden: true }); document.getElementById('zPrev')?.remove(); document.body.append(this.el); }
   hide() { this.el.hidden = true; this.key = ''; }
   show(t, k, row, side) {
-    const key = t + k, E = this.el; if (key !== this.key) { this.key = key; const W = 300, H = 188, F = facts(t, k).filter(Boolean), sd = t === 'unit' ? UNITS[k].side : t === 'group' ? GROUPS[k].side : t === 'veh' ? side : -1; E.textContent = ''; const guns = t === 'unit' && UNITS[k].side < 2 ? [UNITS[k].w, UNITS[k].x && 'rpg'].filter(Boolean) : [];
+    const key = t + k, E = this.el; if (key !== this.key) { this.key = key; const W = 300, H = 188, F = facts(t, k).filter(Boolean), sd = t === 'unit' ? UNITS[k].side : t === 'group' ? GROUPS[k].side : t === 'veh' ? side : -1; E.textContent = ''; const guns = t === 'unit' && UNITS[k].side < 2 ? [UNITS[k].w, UNITS[k].x && (GUN[UNITS[k].x] || UNITS[k].x)].filter(Boolean) : [];
       const pic = t === 'tool' ? this.tool(k, W, H) : canvas(W, H, (x) => { const p = portrait(this.g, t, k, W * 2, H * 2), m = p.z / 2; ground(x, W, H, m); x.drawImage(p, 0, 0, W, H); rule(x, W, H, m); });
       add(E, h('div.pvPic', pic), h('header', h('b', nameOf(t, k)), sd >= 0 ? h('span.s' + sd, SIDES[sd]) : null), t === 'tool' ? h('p', TOOLS[k].s) : null, guns.length ? h('div.pvG', guns.map((id) => canvas(guns.length > 1 ? 128 : 190, 40, (x) => drawGunIcon(x, id, guns.length > 1 ? 128 : 190, 40, 0.01, (guns.length > 1 ? 128 : 190) / 1060)))) : null, h('dl', F.map(([a, b]) => [h('dt', a), h('dd', b)])));
     }

@@ -65,10 +65,26 @@ const isEnemy = (a, b) => !!b && b.team !== undefined && a.team !== undefined &&
 export const litFor = (g, T) => litOf(g, T);
 function litOf(g, T) {
   const dk = g.env && g.env.dark !== undefined ? g.env.dark : g.night ? 1 : 0, day = dk < 1 ? (T.indoor ? 0.55 : 0.72 + 0.28 * (T.sunlit ?? 1)) : 0; if (!dk) return day; // al amanecer y al anochecer, entre lo uno y lo otro
-  const n = clamp(0.18 + (g.fires && g.fires.flares.length && !T.indoor ? g.fires.lit(T.x, T.y) * 0.95 : 0) + (T.flashlight || T._torchOn ? 0.95 : 0) + (T.litT > 0 ? 1 : 0) + (T.lampLight || 0), 0, 1.2);
+  const n = clamp(0.18 + (g.fires && g.fires.flares.length && !T.indoor ? g.fires.lit(T.x, T.y) * 0.95 : 0) + (T.flashlight || T._torchOn ? 0.95 : 0) + (T.litT > 0 ? 1 : 0) + (T.lampLight || 0) + (T.beamL || 0), 0, 1.2);
   return dk >= 1 ? n : day + (n - day) * dk;
 }
 
+// De noche y sin visor. A oscuras solo se distingue a alguien que está al lado; más lejos hace falta que algo lo ilumine (una farola, una bengala, unos
+// faros o la linterna de cualquiera de ellos), que lleve la suya encendida o el fogonazo de su arma. Devuelve [hasta qué distancia, cuánta luz]
+export function darkSee(ai, T, x = ai.a.x, y = ai.a.y) {
+  const g = ai.g, a = ai.a, L = (g.fires && g.fires.flares.length && !T.indoor ? g.fires.lit(T.x, T.y) * 0.95 : 0) + (T.lampLight || 0) + (T.beamL || 0);
+  // a oscuras: 11 m andando de pie, 17 si corre, unos 5 agachado y quieto. Quien lleva la linterna encendida o acaba de disparar tiene el ojo hecho a la luz
+  let R = Math.max(4.5, 11 * (T.downed ? 0.5 : T.crouch ? 0.65 : 1) * (T.speed > 3 ? 1.5 : T.speed > 0.5 ? 1 : 0.75) * (a._torchOn || g.time - (a.lastShot ?? -99) < 4 ? 0.7 : 1)), l = 0.26;
+  if (T.veh) R = Math.max(R, 16 + 16 * clamp(T.veh.speed / 8, 0, 1));
+  if (L > 0.1) { R = Math.max(R, 12 + 60 * Math.min(1, L)); l = Math.max(l, Math.min(1.2, L)); }
+  if (T.flashlight || T._torchOn) { const front = Math.abs(angDiff(Math.atan2(y - T.y, x - T.x), T.aim)) < 0.9; R = Math.max(R, front ? 82 : 42); l = Math.max(l, front ? 0.95 : 0.5); } // de cara deslumbra; por detrás solo se ve el haz
+  if (T.litT > 0) { R = 82; l = Math.max(l, 1); }
+  return [R, l];
+}
+// la linterna de la milicia: cuánto ilumina a T la que mejor le da de lleno. Alcanza 32 m y pierde fuerza hacia los bordes del haz
+export function beamOn(g, T) {
+  let b = 0; for (const h of g.hostiles) { const a = h.a; if (!a._torchOn || a.asleep || a.team === T.team) continue; const d = dist(a.x, a.y, T.x, T.y); if (d > 32) continue; const o = Math.abs(angDiff(Math.atan2(T.y - a.y, T.x - a.x), a.aim)); if (o > 0.42 && d > 1.5) continue; const l = (1.1 - d / 34) * (o < 0.16 ? 1 : 0.55); if (l > b && g.world.los(a.lx, a.ly, a.muzzleZ || 1.3, T.x, T.y, T.torsoZ)) b = l; } return b;
+}
 // ======================================================================================
 // Célula: miembros, jefe, contacto, bajas, retirada y peticiones de refuerzo
 export class Squad {
@@ -179,7 +195,7 @@ export class AI {
     for (const T of this.enemies()) {
       if (!T.alive || T.captive || T.hostage || T.ghost || (this.friendly && T.downed && g.time - T.lastShot > 3)) continue; // caído en este mismo paso, o un rehén
       let det = this.dets.get(T) || 0;
-      const d = dist(a.x, a.y, T.x, T.y), lit = clamp(litOf(g, T) * (night ? 1 + (this.nightEyes - 1) * night : 1), 0, 1.3), rn = 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T) : 0;
+      const d = dist(a.x, a.y, T.x, T.y), dk = night > 0 && a.team === 1 && !a.nvg ? darkSee(this, T, ex, ey) : null, lit = dk ? clamp(litOf(g, T) * (1 - night) + dk[1] * night, 0, 1.3) : clamp(litOf(g, T) * (night ? 1 + (this.nightEyes - 1) * night : 1), 0, 1.3), rn = dk ? dk[0] : 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T) : 0;
       const maxR = (night >= 1 ? rn : rd + (rn - rd) * night) * (1 - 0.74 * (g.dust || 0));
       let seenNow = false;
       if (d <= maxR) {
@@ -205,7 +221,7 @@ export class AI {
           }
         }
       }
-      if (!seenNow) det = Math.max(0, det - dt * (this.state === 'combat' ? 0.08 : 0.25));
+      if (!seenNow) det = Math.max(0, det - dt * (dk && dk[1] < 0.4 ? 0.45 * night : 0) - dt * (this.state === 'combat' ? 0.08 : 0.25)); // a oscuras se le pierde enseguida
       if (det > 0) this.dets.set(T, det); else this.dets.delete(T);
     }
     for (const T of this.dets.keys()) if (!T.alive) this.dets.delete(T);
@@ -447,7 +463,7 @@ export class AI {
     // vendarse si sangra y nadie le ve
     if (a.health.bleedRate() > 3 && !this.visible && since > 2 && a.bandages > 0 && !this.path) { a.startBandage(); return; }
     // lanzacohetes: contra el enemigo conocido entre 15 y 180 m, mejor si está parapetado o en grupo
-    if (this.role === 'rpg' && !this.rpgShot && t - (this.rpgT || -99) > 12 && since < 5) { const ri = a.guns.findIndex((q) => q.w.rocket), d = dist(a.x, a.y, k.x, k.y);
+    if (this.role === 'rpg' && !this.rpgShot && t - (this.rpgT || -99) > 12 && since < 5) { const ri = a.guns.findIndex((q) => q.w.rocket && (q.id !== 'at4' || q.ammo === 'at4hedp' || q.ammo === 'at4cs' || (this.tgt && this.tgt.veh))) /* el tubo de carga hueca se guarda para los vehículos */, d = dist(a.x, a.y, k.x, k.y);
       if (ri >= 0 && (a.guns[ri].mag + a.guns[ri].chamber + a.guns[ri].mags.length) > 0 && d > 15 && d < 180 && !g.actors.some((o) => o.alive && o.team === a.team && o !== a && dist(o.x, o.y, k.x, k.y) < 10)
         && g.world.los(a.x, a.y, 1.5, k.x, k.y, this.tgt && this.tgt.veh ? 1.6 : 1.0)) { this.rpgShot = { x: k.x, y: k.y, gi: ri, t0: t }; this.rpgT = t; this.voiceT = 0; this.say('rpg_out', 1); return; } }
     // rescate: un compañero herido cerca y sin enemigo a la vista
@@ -551,7 +567,7 @@ export class AI {
       if (S.v) { const t = dist(a.x, a.y, S.v.x, S.v.y) / a.w.v0; S.x = S.v.x + S.v.vx * t; S.y = S.v.y + S.v.vy * t; } else if (this.visible && this.tgt) { S.x = this.tgt.x; S.y = this.tgt.y; }
       const ang = Math.atan2(S.y - a.y, S.x - a.x); this.aimTurn(dt, ang, true);
       if (a.gun.mag + a.gun.chamber === 0) { if (a.gun.reload < 0 && !a.startReload()) { a.switchGun(0); this.rpgShot = null; } return; }
-      if (Math.abs(angDiff(ang, a.aim)) < 0.03 && g.time - S.t0 > 1.6 && a.canFire()) { if (a.fire(a.w.ads * 1.5 + this.aimErr * 0.4, 1.0, dist(a.x, a.y, S.x, S.y))) { this.rpgShot = null; if (a.gun.id !== 'at4') this.g.later(1.2, () => { if (a.alive && a.gun.w.rocket) { if (!a.startReload()) a.switchGun(0); this.g.later(6, () => a.alive && a.gun.w.rocket && a.gun.reload < 0 && a.switchGun(0)); } }); } }
+      if (Math.abs(angDiff(ang, a.aim)) < 0.03 && g.time - S.t0 > 1.6 && a.canFire()) { if (a.fire(a.w.ads * 1.5 + this.aimErr * 0.4, 1.0, dist(a.x, a.y, S.x, S.y))) { this.rpgShot = null; if (a.gun.id === 'at4') { if (!this.friendly) this.g.later(1.2, () => a.alive && a.gun.id === 'at4' && a.switchGun(0)); } else this.g.later(1.2, () => { if (a.alive && a.gun.w.rocket) { if (!a.startReload()) a.switchGun(0); this.g.later(6, () => a.alive && a.gun.w.rocket && a.gun.reload < 0 && a.switchGun(0)); } }); } }
   }
   // puesto de marcha: de paseo, columna abierta a los dos lados del camino; si van a buscar a alguien, cuña. Donde no cabe, se cierra
   rank(L) {
@@ -583,6 +599,7 @@ export class AI {
     }
     // emboscada: con el enemigo a la vista pero aún lejos, apunta y espera
     if (st === 'alert' && tgtVisible && !a.busy) { this.aimTurn(dt, Math.atan2(P.y - a.y, P.x - a.x), true); this.fireLogic(dt, P.x, P.y, true); face = null; }
+    if (a._torchOn && !a.mount && !a.busy && !tgtVisible) face = this.sweep(face);
     if (face !== null && !a.busy) this.aimTurn(dt, face, false);
     // postura
     a.low = !!CALM[st] && !a.mount;
@@ -595,6 +612,12 @@ export class AI {
     else if (st !== 'combat') a.crouch = !!this.sp.crouch && !this.path;
     this.peek -= dt;
     a.ads = (st === 'combat' || st === 'alert' || a.seated) && tgtVisible && !a.blind;
+  }
+  // con la linterna encendida, alumbra hacia donde cree que está el enemigo (por lo que ha visto, oído o le han dicho, no por dónde está de verdad) y
+  // barre a los lados. Andando no aparta la luz del camino más de lo que da el cuello
+  sweep(face) {
+    const a = this.a, st = this.state, t = this.g.time; if (st !== 'suspicious' && st !== 'investigate' && st !== 'search' && st !== 'alert' && st !== 'reinforce') return face; const k = this.know && t - this.know.t < 45 ? this.know : null, q = st === 'suspicious' || st === 'investigate' ? this.stim || k : k || this.alertGoal || this.defend || this.stim; if (!q || !Number.isFinite(q.x)) return face;
+    const d = dist(a.x, a.y, q.x, q.y), w = d < 5 ? 1.3 : 0.45, s = Math.sin(t * 1.1 + a.id * 1.7) * w + Math.sin(t * 0.43 + a.id) * w * 0.5, h = d < 1.5 ? this.lookAng : Math.atan2(q.y - a.y, q.x - a.x); if (this.path && face !== null) return face + clamp(angDiff(h, face), -1, 1) + s * 0.5; return h + s;
   }
   aimTurn(dt, face, fast) {
     const a = this.a;

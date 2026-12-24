@@ -11134,7 +11134,7 @@ void main(void)\r
     return r << 16 | g << 8 | b;
   };
   function makeKit(type, seed, role) {
-    if (type === "operator") return Object.assign({ role }, { uni: C("#706b5b"), vest: C("#43463a"), pouch: C("#535648"), pack: C("#4b4d40"), helm: C("#525445"), head: "helmet", headset: 1, glove: C("#2b2a27"), pants: C("#625f50"), boot: C("#3a3026"), skin: C("#a37c5c"), camo: 1 }, role === "medic" ? { pack: C("#6b6f5a"), medpack: 1 } : role === "mg" ? { pack: C("#7d6c48"), ammopack: 1 } : role === "gren" ? { bando: 1 } : role === "at" ? { pack: C("#4c4a38"), tubes: 3 } : {});
+    if (type === "operator") return Object.assign({ role }, { uni: C("#706b5b"), vest: C("#43463a"), pouch: C("#535648"), pack: C("#4b4d40"), helm: C("#525445"), head: "helmet", headset: 1, glove: C("#2b2a27"), pants: C("#625f50"), boot: C("#3a3026"), skin: C("#a37c5c"), camo: 1 }, role === "medic" ? { pack: C("#6b6f5a"), medpack: 1 } : role === "mg" ? { pack: C("#7d6c48"), ammopack: 1 } : role === "gren" ? { bando: 1 } : role === "at" ? { pack: C("#4c4a38"), tubes: 3 } : role === "rpg" ? { pack: C("#4c4a38"), tubes: 1 } : {});
     const r = new RNG(seed * 977 + 13);
     if (type === "civil") return civil(r);
     if (type === "rebel") return Object.assign(civil(r), { civ: 0, bag: 0 });
@@ -14357,8 +14357,41 @@ void main(void)\r
   function litOf(g, T5) {
     const dk = g.env && g.env.dark !== void 0 ? g.env.dark : g.night ? 1 : 0, day = dk < 1 ? T5.indoor ? 0.55 : 0.72 + 0.28 * (T5.sunlit ?? 1) : 0;
     if (!dk) return day;
-    const n = clamp(0.18 + (g.fires && g.fires.flares.length && !T5.indoor ? g.fires.lit(T5.x, T5.y) * 0.95 : 0) + (T5.flashlight || T5._torchOn ? 0.95 : 0) + (T5.litT > 0 ? 1 : 0) + (T5.lampLight || 0), 0, 1.2);
+    const n = clamp(0.18 + (g.fires && g.fires.flares.length && !T5.indoor ? g.fires.lit(T5.x, T5.y) * 0.95 : 0) + (T5.flashlight || T5._torchOn ? 0.95 : 0) + (T5.litT > 0 ? 1 : 0) + (T5.lampLight || 0) + (T5.beamL || 0), 0, 1.2);
     return dk >= 1 ? n : day + (n - day) * dk;
+  }
+  function darkSee(ai, T5, x = ai.a.x, y2 = ai.a.y) {
+    const g = ai.g, a = ai.a, L2 = (g.fires && g.fires.flares.length && !T5.indoor ? g.fires.lit(T5.x, T5.y) * 0.95 : 0) + (T5.lampLight || 0) + (T5.beamL || 0);
+    let R3 = Math.max(4.5, 11 * (T5.downed ? 0.5 : T5.crouch ? 0.65 : 1) * (T5.speed > 3 ? 1.5 : T5.speed > 0.5 ? 1 : 0.75) * (a._torchOn || g.time - (a.lastShot ?? -99) < 4 ? 0.7 : 1)), l = 0.26;
+    if (T5.veh) R3 = Math.max(R3, 16 + 16 * clamp(T5.veh.speed / 8, 0, 1));
+    if (L2 > 0.1) {
+      R3 = Math.max(R3, 12 + 60 * Math.min(1, L2));
+      l = Math.max(l, Math.min(1.2, L2));
+    }
+    if (T5.flashlight || T5._torchOn) {
+      const front = Math.abs(angDiff(Math.atan2(y2 - T5.y, x - T5.x), T5.aim)) < 0.9;
+      R3 = Math.max(R3, front ? 82 : 42);
+      l = Math.max(l, front ? 0.95 : 0.5);
+    }
+    if (T5.litT > 0) {
+      R3 = 82;
+      l = Math.max(l, 1);
+    }
+    return [R3, l];
+  }
+  function beamOn(g, T5) {
+    let b = 0;
+    for (const h3 of g.hostiles) {
+      const a = h3.a;
+      if (!a._torchOn || a.asleep || a.team === T5.team) continue;
+      const d = dist(a.x, a.y, T5.x, T5.y);
+      if (d > 32) continue;
+      const o = Math.abs(angDiff(Math.atan2(T5.y - a.y, T5.x - a.x), a.aim));
+      if (o > 0.42 && d > 1.5) continue;
+      const l = (1.1 - d / 34) * (o < 0.16 ? 1 : 0.55);
+      if (l > b && g.world.los(a.lx, a.ly, a.muzzleZ || 1.3, T5.x, T5.y, T5.torsoZ)) b = l;
+    }
+    return b;
   }
   var Squad = class {
     constructor(g, name) {
@@ -14578,7 +14611,7 @@ void main(void)\r
       for (const T5 of this.enemies()) {
         if (!T5.alive || T5.captive || T5.hostage || T5.ghost || this.friendly && T5.downed && g.time - T5.lastShot > 3) continue;
         let det = this.dets.get(T5) || 0;
-        const d = dist(a.x, a.y, T5.x, T5.y), lit = clamp(litOf(g, T5) * (night ? 1 + (this.nightEyes - 1) * night : 1), 0, 1.3), rn = 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T5) : 0;
+        const d = dist(a.x, a.y, T5.x, T5.y), dk = night > 0 && a.team === 1 && !a.nvg ? darkSee(this, T5, ex, ey) : null, lit = dk ? clamp(litOf(g, T5) * (1 - night) + dk[1] * night, 0, 1.3) : clamp(litOf(g, T5) * (night ? 1 + (this.nightEyes - 1) * night : 1), 0, 1.3), rn = dk ? dk[0] : 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T5) : 0;
         const maxR = (night >= 1 ? rn : rd + (rn - rd) * night) * (1 - 0.74 * (g.dust || 0));
         let seenNow = false;
         if (d <= maxR) {
@@ -14605,7 +14638,7 @@ void main(void)\r
             }
           }
         }
-        if (!seenNow) det = Math.max(0, det - dt * (this.state === "combat" ? 0.08 : 0.25));
+        if (!seenNow) det = Math.max(0, det - dt * (dk && dk[1] < 0.4 ? 0.45 * night : 0) - dt * (this.state === "combat" ? 0.08 : 0.25));
         if (det > 0) this.dets.set(T5, det);
         else this.dets.delete(T5);
       }
@@ -15366,7 +15399,7 @@ void main(void)\r
         return;
       }
       if (this.role === "rpg" && !this.rpgShot && t - (this.rpgT || -99) > 12 && since < 5) {
-        const ri = a.guns.findIndex((q) => q.w.rocket), d = dist(a.x, a.y, k.x, k.y);
+        const ri = a.guns.findIndex((q) => q.w.rocket && (q.id !== "at4" || q.ammo === "at4hedp" || q.ammo === "at4cs" || this.tgt && this.tgt.veh)), d = dist(a.x, a.y, k.x, k.y);
         if (ri >= 0 && a.guns[ri].mag + a.guns[ri].chamber + a.guns[ri].mags.length > 0 && d > 15 && d < 180 && !g.actors.some((o) => o.alive && o.team === a.team && o !== a && dist(o.x, o.y, k.x, k.y) < 10) && g.world.los(a.x, a.y, 1.5, k.x, k.y, this.tgt && this.tgt.veh ? 1.6 : 1)) {
           this.rpgShot = { x: k.x, y: k.y, gi: ri, t0: t };
           this.rpgT = t;
@@ -15682,7 +15715,9 @@ void main(void)\r
       if (Math.abs(angDiff(ang, a.aim)) < 0.03 && g.time - S6.t0 > 1.6 && a.canFire()) {
         if (a.fire(a.w.ads * 1.5 + this.aimErr * 0.4, 1, dist(a.x, a.y, S6.x, S6.y))) {
           this.rpgShot = null;
-          if (a.gun.id !== "at4") this.g.later(1.2, () => {
+          if (a.gun.id === "at4") {
+            if (!this.friendly) this.g.later(1.2, () => a.alive && a.gun.id === "at4" && a.switchGun(0));
+          } else this.g.later(1.2, () => {
             if (a.alive && a.gun.w.rocket) {
               if (!a.startReload()) a.switchGun(0);
               this.g.later(6, () => a.alive && a.gun.w.rocket && a.gun.reload < 0 && a.switchGun(0));
@@ -15758,6 +15793,7 @@ void main(void)\r
         this.fireLogic(dt, P4.x, P4.y, true);
         face = null;
       }
+      if (a._torchOn && !a.mount && !a.busy && !tgtVisible) face = this.sweep(face);
       if (face !== null && !a.busy) this.aimTurn(dt, face, false);
       a.low = !!CALM[st] && !a.mount;
       a.blind = this.blindT > 0 && this.coverLow && !a.mount && st === "combat";
@@ -15770,6 +15806,17 @@ void main(void)\r
       else if (st !== "combat") a.crouch = !!this.sp.crouch && !this.path;
       this.peek -= dt;
       a.ads = (st === "combat" || st === "alert" || a.seated) && tgtVisible && !a.blind;
+    }
+    // con la linterna encendida, alumbra hacia donde cree que está el enemigo (por lo que ha visto, oído o le han dicho, no por dónde está de verdad) y
+    // barre a los lados. Andando no aparta la luz del camino más de lo que da el cuello
+    sweep(face) {
+      const a = this.a, st = this.state, t = this.g.time;
+      if (st !== "suspicious" && st !== "investigate" && st !== "search" && st !== "alert" && st !== "reinforce") return face;
+      const k = this.know && t - this.know.t < 45 ? this.know : null, q = st === "suspicious" || st === "investigate" ? this.stim || k : k || this.alertGoal || this.defend || this.stim;
+      if (!q || !Number.isFinite(q.x)) return face;
+      const d = dist(a.x, a.y, q.x, q.y), w = d < 5 ? 1.3 : 0.45, s = Math.sin(t * 1.1 + a.id * 1.7) * w + Math.sin(t * 0.43 + a.id) * w * 0.5, h3 = d < 1.5 ? this.lookAng : Math.atan2(q.y - a.y, q.x - a.x);
+      if (this.path && face !== null) return face + clamp(angDiff(h3, face), -1, 1) + s * 0.5;
+      return h3 + s;
     }
     aimTurn(dt, face, fast) {
       const a = this.a;
@@ -17521,6 +17568,10 @@ void main(void)\r
     s_mg: { n: "Ametrallador M249", side: 0, w: "m249", r: "gunner" },
     s_dm: { n: "Tirador Mk 14", side: 0, w: "mk14", r: "dm" },
     s_med: { n: "M\xE9dico", side: 0, w: "m4", r: "medic" },
+    s_cqb: { n: "Asaltante M1014", side: 0, w: "m1014", gr: 3 },
+    s_at: { n: "Antitanque AT4 HEAT", side: 0, w: "m4", x: "at4", r: "rpg" },
+    s_bunk: { n: "Antitanque AT4 HEDP", side: 0, w: "m4", x: "at4", xa: "at4hedp", r: "rpg" },
+    s_ap: { n: "Fusilero con perforante", side: 0, w: "m4", am: "m995" },
     m_akm: { n: "Fusilero AKM", side: 1, w: "akm" },
     m_ak74: { n: "Fusilero AK-74", side: 1, w: "ak74" },
     m_lead: { n: "Jefe de c\xE9lula", side: 1, w: "akm", r: "leader" },
@@ -17529,12 +17580,22 @@ void main(void)\r
     m_svd: { n: "Tirador SVD", side: 1, w: "svd", r: "dm" },
     m_rpg: { n: "Lanzador RPG-7", side: 1, w: "akm", x: "rpg7", r: "rpg" },
     m_med: { n: "Sanitario", side: 1, w: "akm", r: "medic" },
+    m_vet: { n: "Veterano AKM", side: 1, w: "akm", am: "bp", sk: 1.15, gr: 1 },
+    m_gren: { n: "Granadero", side: 1, w: "ak74", gr: 4 },
+    m_sent: { n: "Centinela con linterna", side: 1, w: "ak74", lamp: 1 },
     civ: { n: "Vecino", side: 2 }
   };
   var GROUPS = {
     g_fire: { n: "Equipo de fuego", side: 0, u: ["s_lead", "s_mg", "s_gren", "s_med"] },
     g_squad: { n: "Escuadra", side: 0, u: ["s_lead", "s_mg", "s_gren", "s_med", "s_rifle", "s_mg", "s_dm", "s_rifle"] },
     g_recon: { n: "Equipo de reconocimiento", side: 0, u: ["s_dm", "s_lead", "s_med"] },
+    g_at: { n: "Equipo antitanque", side: 0, u: ["s_lead", "s_at", "s_at", "s_mg", "s_med"] },
+    g_mg: { n: "Equipo de ametralladora", side: 0, u: ["s_lead", "s_mg", "s_mg", "s_med"] },
+    g_cqb: { n: "Equipo de asalto", side: 0, u: ["s_lead", "s_cqb", "s_cqb", "s_bunk", "s_med"] },
+    g_dm: { n: "Pareja de tiradores", side: 0, u: ["s_dm", "s_rifle"] },
+    g_pair: { n: "Pareja de guardia", side: 0, u: ["s_rifle", "s_rifle"] },
+    // e: armas fijas que traen, servidas por los primeros de la lista: [tipo, metros al frente, metros al lado, giro]
+    g_base: { n: "Base de fuego", side: 0, e: [["m2t", 2.4, -2.6, -0.12], ["m240", 2.4, 2.6, 0.12]], u: ["s_rifle", "s_rifle", "s_lead", "s_dm", "s_med"] },
     g_hmg: { n: "Humvee artillado con dotaci\xF3n", side: 0, v: "humvee_gun", u: ["s_rifle", "s_mg", "s_lead", "s_med"] },
     g_harm: { n: "Humvee blindado con dotaci\xF3n", side: 0, v: "humvee_armor", u: ["s_rifle", "s_mg", "s_lead", "s_med"] },
     g_lift: { n: "Humvee con equipo de fuego", side: 0, v: "humvee_cargo", u: ["s_rifle", "s_lead", "s_mg", "s_gren", "s_med"] },
@@ -17547,6 +17608,11 @@ void main(void)\r
     c_at: { n: "Equipo contracarro", side: 1, u: ["m_rpg", "m_rpg", "m_lead", "m_med"] },
     c_mg: { n: "Equipo de ametralladora", side: 1, u: ["m_pkm", "m_lead", "m_med"] },
     c_snipe: { n: "Pareja de tiradores", side: 1, u: ["m_svd", "m_ak74"] },
+    c_aslt: { n: "Grupo de asalto", side: 1, u: ["m_lead", "m_vet", "m_gren", "m_rpk", "m_vet", "m_med"] },
+    c_amb: { n: "Emboscada contracarro", side: 1, u: ["m_lead", "m_rpg", "m_pkm", "m_rpg", "m_akm", "m_med"] },
+    c_sent: { n: "Ronda con linternas", side: 1, u: ["m_sent", "m_sent"] },
+    c_base: { n: "Base de fuego", side: 1, e: [["pkm", 2.4, -2.6, -0.12], ["pkm", 2.4, 2.6, 0.12]], u: ["m_akm", "m_akm", "m_lead", "m_svd", "m_rpg", "m_med"] },
+    c_dshk: { n: "Puesto de DShK", side: 1, e: [["dshk", 2.2, 0, 0]], u: ["m_akm", "m_lead", "m_ak74"] },
     c_tech: { n: "Technical con dotaci\xF3n", side: 1, v: "technical", u: ["m_akm", "m_akm", "m_lead", "m_med"] },
     c_truck: { n: "Cami\xF3n con pelot\xF3n", side: 1, v: "truck", u: ["m_akm", "m_lead", "m_pkm", "m_rpg", "m_med", "m_akm", "m_ak74", "m_rpk"] },
     c_bmp: { n: "BMP-1 con escuadra", side: 1, v: "bmp1", u: ["m_akm", "m_akm", "m_lead", "m_rpk", "m_med", "m_rpg", "m_akm"] },
@@ -31509,6 +31575,7 @@ void main(void)\r
           man(S6, G7.u[i], a * c - b * s, a * s + b * c, TURN + 1.05, i * 13 + 5);
         }
       } else {
+        (G7.e || []).forEach(([e], i) => thing(S6, "e:" + e, i * 2.6, -1.7, -0.5, i));
         const q = n > 2 ? Math.ceil(n / 2) : n;
         G7.u.forEach((u, i) => man(S6, u, i % q * 1.25 + Math.floor(i / q) * 0.35, Math.floor(i / q) * 1.15, 0.55, i * 13 + 5));
       }
@@ -32092,7 +32159,7 @@ void main(void)\r
     if (t === "unit") {
       const U = UNITS2[k];
       if (U.side === 2) return [["Lleva", "Nada"], ["Hace", "Vida de pueblo, y huye de los tiros"]];
-      return [["Arma", wn(U.w)], U.x ? ["Adem\xE1s", "RPG-7 con dos cohetes"] : null, ["Papel", { leader: "Manda a su grupo", gunner: "Fuego de apoyo", dm: "Tiro de precisi\xF3n", rpg: "Contra veh\xEDculos" }[U.r] || "Fusilero"]];
+      return [["Arma", wn(U.w)], U.am ? ["Munici\xF3n", AMMO[U.am].name] : null, U.x ? ["Adem\xE1s", U.x === "at4" ? `Un tubo ${AMMO[U.xa || "at4heat"].name}` : "RPG-7 con dos cohetes"] : null, U.gr ? ["Granadas", String(U.gr)] : null, U.lamp ? ["De noche", "Hace la ronda con la linterna encendida"] : null, ["Papel", { leader: "Manda a su grupo", gunner: "Fuego de apoyo", dm: "Tiro de precisi\xF3n", rpg: U.xa ? "Contra gente a cubierto" : "Contra veh\xEDculos" }[U.r] || (U.w === "m1014" ? "Entrar en casas" : "Fusilero")]];
     }
     if (t === "veh") {
       const D5 = VEHICLES[k];
@@ -32100,7 +32167,7 @@ void main(void)\r
     }
     if (t === "group") {
       const G7 = GROUPS[k];
-      return [G7.v ? ["Veh\xEDculo", VEHS[G7.v]] : null, ...tally(G7.u).map(([u, n]) => [`${n} \xD7`, UNITS2[u].n])];
+      return [G7.v ? ["Veh\xEDculo", VEHS[G7.v]] : null, ...tally((G7.e || []).map((q) => q[0])).map(([q, n]) => [`${n} \xD7`, EMPK[q].n]), ...tally(G7.u).map(([u, n]) => [`${n} \xD7`, UNITS2[u].n])];
     }
     if (t === "comp") return tally(COMPS[k].L.map((q) => q[0])).map(([q, n]) => [`${n} \xD7`, PN[q] || (EMPK[q.slice(2)] || {}).n || q]);
     if (t === "tool") return [TOOLS[k].r ? ["Alcance", `${num(TOOLS[k].r)} m alrededor`] : null];
@@ -32130,7 +32197,7 @@ void main(void)\r
         this.key = key;
         const W = 300, H6 = 188, F4 = facts(t, k).filter(Boolean), sd = t === "unit" ? UNITS2[k].side : t === "group" ? GROUPS[k].side : t === "veh" ? side : -1;
         E.textContent = "";
-        const guns = t === "unit" && UNITS2[k].side < 2 ? [UNITS2[k].w, UNITS2[k].x && "rpg"].filter(Boolean) : [];
+        const guns = t === "unit" && UNITS2[k].side < 2 ? [UNITS2[k].w, UNITS2[k].x && (GUN[UNITS2[k].x] || UNITS2[k].x)].filter(Boolean) : [];
         const pic2 = t === "tool" ? this.tool(k, W, H6) : canvas(W, H6, (x) => {
           const p = portrait(this.g, t, k, W * 2, H6 * 2), m = p.z / 2;
           ground(x, W, H6, m);
@@ -45151,7 +45218,7 @@ void main(){
       const sp = { sq: G7.name, x: p[0], y: p[1], dir, wpn: U.w, extra: U.x, role: U.r, st: "idle", tm: U.side };
       if (U.side) ai = g.spawnHostile(sp);
       else {
-        const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir, guns: [U.w], kit: "operator", role: U.r || null, armor: { plate: 2, helmet: 1 }, mags: 6, bandages: 2 });
+        const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir, guns: U.x ? [U.w, U.x] : [U.w], kit: "operator", role: U.r || null, armor: { plate: 2, helmet: 1 }, mags: 6, bandages: 2 });
         a.sp = sp;
         a.indoor = g.world.indoor(p[0], p[1]);
         a.owner = 0;
@@ -45160,6 +45227,24 @@ void main(){
         (g.troops || (g.troops = [])).push(ai);
         g.addActor(a);
         g.ai.push(ai);
+      }
+      {
+        const a = ai.a;
+        a.zk = k;
+        if (U.am) {
+          for (const q of a.guns) if (q.id === U.w) q.ammo = U.am;
+        }
+        if (U.gr) a.grenades = U.gr;
+        if (U.sk) ai.skill = U.sk;
+        if (U.lamp) a.torch = a.watch = true;
+        if (!U.side && U.x) {
+          for (const q of a.guns) if (q.w.rocket) {
+            q.mag = 0;
+            q.chamber = 1;
+            q.mags = [];
+            if (U.xa) q.ammo = U.xa;
+          }
+        }
       }
       ai.a.zeus = 1;
       G7.add(ai);
@@ -45175,7 +45260,7 @@ void main(){
     // un grupo del catálogo, a pie o en su vehículo
     squad(k, x, y2, dir = 0) {
       const C6 = GROUPS[k];
-      if (!C6 || !this.room("ai", C6.u.length)) return null;
+      if (!C6 || !this.room("ai", C6.u.length) || C6.e && !this.room("sys", C6.e.length)) return null;
       if (C6.side === 2) return C6.u.map((u, i) => this.unit(u, x + Math.cos(i * 2.1) * 1.2, y2 + Math.sin(i * 2.1) * 1.2, i * 2.1));
       let v = null;
       if (C6.v) {
@@ -45194,6 +45279,22 @@ void main(){
         }
       });
       if (v) v.dirty = true;
+      if (C6.e) {
+        const g = this.g;
+        G7.kit = [];
+        C6.e.forEach(([t, f, l, a], i) => {
+          const p = this.spot(x + c * f - s * l, y2 + s * f + c * l), e = p && this.put("e:" + t, p[0], p[1], dir + a);
+          if (!e) return;
+          G7.kit.push(e);
+          const M2 = g.emp(e.id), q = G7.ais[i];
+          if (!q) return;
+          const [sx, sy] = M2.seatRest;
+          q.a.x = q.a.px = sx;
+          q.a.y = q.a.py = sy;
+          if (M2.mount(q.a)) q.a.aim = M2.dir;
+          q.home = { x: sx, y: sy, dir: M2.dir };
+        });
+      }
       return G7;
     }
     // convierte en grupo de Zeus a gente que ya estaba (una célula de la milicia, una unidad de la guerra…)
@@ -47393,7 +47494,7 @@ void main(){
   // js/sim/rescue.js
   var NUM = ["Uno", "Dos", "Tres"];
   var HOMES = ["house", "villa", "apt", "court", "farm", "guard", "barracks"];
-  var LV2 = { recluta: { rest: 7, real: 3, dec: 1, fuse: 330, wave: 3, wait: 60, n: 2 }, veterano: { rest: 11, real: 4, dec: 2, fuse: 240, wave: 4, wait: 80, n: 3 }, elite: { rest: 15, real: 5, dec: 3, fuse: 180, wave: 5, wait: 100, n: 4 } };
+  var LV2 = { recluta: { rest: 7, real: 3, dec: 1, fuse: 330, wave: 3, wait: 60, n: 2, mg: 1 }, veterano: { rest: 11, real: 4, dec: 2, fuse: 240, wave: 4, wait: 80, n: 3, mg: 2 }, elite: { rest: 15, real: 5, dec: 3, fuse: 180, wave: 5, wait: 100, n: 4, mg: 3 } };
   var lv = (g) => LV2[g.diff] || LV2.veterano;
   var cen = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
   var area = (r) => (r[2] - r[0]) * (r[3] - r[1]);
@@ -47472,6 +47573,73 @@ void main(){
     D5.spawns = keep2.concat(spec);
     return g.homes = { list: homes, at, room: RM.r };
   }
+  function nests(g, n, ext) {
+    const W = g.world, st = g.D.start, H5 = g.homes.list, R3 = new RNG((g.seed ^ 63369013) >>> 0 || 9), ray = (x, y2, a, max) => {
+      let d = 0.6;
+      for (; d < max; d += 0.35) {
+        const i = W.idx(x + Math.cos(a) * d, y2 + Math.sin(a) * d);
+        if (i < 0 || W.top[i] > 0.95) return d;
+      }
+      return max;
+    };
+    const clear2 = (x, y2, r) => {
+      let ok = x > 5 && y2 > 5 && x < W.wm - 5 && y2 < W.hm - 5;
+      W.rect(x - r, y2 - r, x + r, y2 + r, (i) => {
+        if (ok && (W.bid[i] || W.top[i] > 0.05 || W.flag[i] & 4 || W.gmat[i] === 3 || W.gmat[i] === 1 && W.gvar[i] & 8)) ok = false;
+      });
+      return ok && !g.doors.list.some((d) => dist(d.cx, d.cy, x, y2) < 3.4);
+    };
+    const way2 = H5.map((h3) => {
+      const c = W.nearestNav(h3.door[0], h3.door[1], 5), p = c >= 0 ? W.findPath(st.x, st.y, ...W.navXY(c), 4e5) : null, L4 = [];
+      if (p) {
+        let q = [st.x, st.y], d = 0;
+        for (const e of p) {
+          const l = dist(q[0], q[1], e[0], e[1]);
+          for (let k = 3 - d; k <= l; k += 3) L4.push([q[0] + (e[0] - q[0]) * k / l, q[1] + (e[1] - q[1]) * k / l, (e[0] - q[0]) / l, (e[1] - q[1]) / l]);
+          d = (d + l) % 3;
+          q = e;
+        }
+      }
+      return L4;
+    });
+    const rate2 = (x0, y0, dir, made) => {
+      const x = made ? x0 : x0 + Math.cos(dir) * 0.75, y2 = made ? y0 : y0 + Math.sin(dir) * 0.75;
+      if (dist(x, y2, st.x, st.y) < 62 || dist(x, y2, ext.x, ext.y) < 48 || W.los(x, y2, 1.1, ext.x, ext.y, 1.4) || dist(x, y2, st.x, st.y) < 120 && W.los(x, y2, 1.1, st.x, st.y, 1.5)) return null;
+      const len3 = [-0.7, -0.35, 0, 0.35, 0.7].map((o) => ray(x, y2, dir + o, 55)), mid = len3[2], avg = len3.reduce((p, q) => p + q, 0) / 5;
+      if (mid < 24 || avg < 15) return null;
+      if (!made && Math.max(ray(x, y2, dir + 1.57, 9), ray(x, y2, dir - 1.57, 9)) < 4.4) return null;
+      let cov = 0;
+      for (const L4 of way2) cov = Math.max(cov, L4.filter(([a, b, ux, uy]) => {
+        const d = dist(a, b, x, y2);
+        return d > 11 && d < 55 && ((x - a) * ux + (y2 - b) * uy) / d > -0.25 && /* de frente o de lado, no por la espalda */
+        Math.abs((Math.atan2(b - y2, a - x) - dir + 9.4248) % 6.2832 - 3.1416) < 1 && W.los(x, y2, 1.1, a, b, 1.2);
+      }).length);
+      if (cov < 3) return null;
+      return Math.min(cov, 11) * 1.1 + Math.min(avg, 34) * 0.12 + (ray(x, y2, dir + Math.PI, 7) < 5.5 ? 2.5 : 0) + (made ? 2 : 0) + R3.range(0, 4);
+    };
+    const C6 = [];
+    for (const e of g.D.emplacements || []) {
+      const q = rate2(e.x, e.y, e.dir, e);
+      if (q) C6.push({ x: e.x, y: e.y, dir: e.dir, q, kind: e.kind, made: e });
+    }
+    for (let k = 0; k < 420; k++) {
+      const h3 = R3.pick(H5), a = R3.range(0, 6.283), d = R3.range(9, 38), c = W.nearestNav(h3.c[0] + Math.cos(a) * d, h3.c[1] + Math.sin(a) * d, 2);
+      if (c < 0) continue;
+      const [x, y2] = W.navXY(c);
+      if (W.indoor(x, y2) || !clear2(x, y2, 2.1)) continue;
+      let b = null;
+      const o = R3.range(0, 0.39);
+      for (let i = 0; i < 16; i++) {
+        const q = rate2(x, y2, o + i * 0.3927);
+        if (q && (!b || q > b.q)) b = { x, y: y2, dir: o + i * 0.3927, q, kind: "pkm" };
+      }
+      if (b) C6.push(b);
+    }
+    C6.sort((a, b) => b.q - a.q);
+    const L2 = [];
+    for (const c of C6) if (L2.length < n && L2.every((q) => dist(q.x, q.y, c.x, c.y) > 34)) L2.push(c);
+    return L2;
+  }
   var Rescue = class {
     constructor(g, players = 1) {
       this.g = g;
@@ -47532,12 +47700,40 @@ void main(){
       a.sp = { sq: "Reh\xE9n", tm: 0, cap: 2, reb: seed };
       this.a = a;
       g.addActor(a);
+      this.guns();
       const w = !!a.kit.woman;
       this.w = w;
       this.who = w ? ["la doctora Haddad", "la maestra Samira", "la enfermera Nasrin"][g.seed % 3] : ["el doctor Nasser", "el ingeniero Rahmani", "el maestro Idris"][g.seed % 3];
       this.lo = w ? "la" : "lo";
       this.say(`La milicia retiene a ${this.who}.`.replace("a el ", "al ") + ` Est\xE1 en una de estas tres casas y no sabemos en cu\xE1l. Los vecinos quiz\xE1 s\xED.`);
       g.later(7, () => !this.done && this.say(`Si os oyen, avisar\xE1n a quien ${this.lo} vigila y tendr\xE9is poco tiempo. Id sin ruido mientras pod\xE1is.`));
+    }
+    // los nidos, con su tirador y, menos en recluta, alguien que le cubre
+    guns() {
+      const g = this.g, Z3 = g.zeus, W = g.world, rk = g.diff === "recluta";
+      Z3.free = 1;
+      this.mgs = nests(g, this.L.mg + (this.players > 2 ? 1 : 0), this.ext);
+      this.mgs.forEach((c, i) => {
+        let id = null;
+        if (c.made) {
+          const q = Z3.put("e:" + c.kind, c.x, c.y, c.dir);
+          id = q && q.id;
+        } else {
+          const q = Z3.compose("k_nest", c.x, c.y, c.dir);
+          id = q && (q.find((e) => e.k === "e") || {}).id;
+        }
+        if (id === null || id === void 0) return;
+        c.id = id;
+        const M2 = g.emp(id), sq = "Nido " + (i + 1), [x, y2] = M2.seatRest;
+        g.spawnHostile({ sq, x, y: y2, dir: c.dir, wpn: "akm", st: "idle", mount: id });
+        if (!rk) {
+          const n = W.nearestNav(c.x - Math.cos(c.dir) * 3 + Math.sin(c.dir) * 1.2, c.y - Math.sin(c.dir) * 3 - Math.cos(c.dir) * 1.2, 4);
+          if (n >= 0) {
+            const [a, b] = W.navXY(n);
+            g.spawnHostile({ sq, x: a, y: b, dir: c.dir + 0.6, wpn: "ak74", st: "idle", role: "leader" });
+          }
+        }
+      });
     }
     // lo que cuenta un vecino: descarta una casa
     tip(a) {
@@ -48601,9 +48797,10 @@ void main(){
       const me = g.player.a;
       light(g, me, 1.2);
       for (const a of g.actors) if (a !== me && S.next() < 0.3) light(g, a, 1);
+      for (const a of g.actors) if (a.team === 0) a.beamL = g.night && a.alive ? beamOn(g, a) : 0;
     }
     const client = g.net && !g.net.isHost;
-    if (!client) for (const h3 of g.hostiles) h3.a._torchOn = h3.a.alive && h3.a.torch && h3.state !== "idle" && h3.state !== "patrol";
+    if (!client) for (const h3 of g.hostiles) h3.a._torchOn = h3.a.alive && h3.a.torch && (h3.a.watch ? g.night : h3.state !== "idle" && h3.state !== "patrol");
     else for (const h3 of g.hostiles) if (!h3.a.alive) h3.a._torchOn = false;
   }
   function stepWorld(g, dt, inp2) {
@@ -51718,7 +51915,8 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     }
     // ---------------------------------------------------------------- nombres
     unitKey(a) {
-      const L2 = Object.entries(UNITS2).filter(([, U]) => U.side === a.team), id = a.guns && a.guns[0] && a.guns[0].id, two = (U) => U.x ? a.guns.some((G7) => G7.id === U.x) : !a.guns.some((G7) => G7.id === "rpg7");
+      if (a.zk && UNITS2[a.zk]) return a.zk;
+      const L2 = Object.entries(UNITS2).filter(([, U]) => U.side === a.team), id = a.guns && a.guns[0] && a.guns[0].id, two = (U) => U.x ? a.guns.some((G7) => G7.id === U.x) : !a.guns.some((G7) => G7.w.rocket);
       if (a.team === 2) return "civ";
       const M2 = L2.filter(([, U]) => U.w === id && two(U)), r = a.ai && a.ai.role;
       return (M2.find(([, U]) => (U.r || null) === (r || null)) || M2[0] || L2[0])[0];
@@ -52083,6 +52281,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         if (q) L2 = q.ais ? q.ais.map(A4) : q.filter(Boolean).map(A4);
         const v = q && q.ais && q.ais[0] && q.ais[0].a.veh;
         if (v) L2.push({ k: "v", id: v.id });
+        if (q && q.kit) L2.push(...q.kit);
       } else if (P4.t === "veh") {
         need = "veh";
         const v = Z3.vehicle(P4.k, x, y2, r, this.crewOn && P4.side < 2 ? P4.side : null);

@@ -21,7 +21,7 @@ import { Explosives } from './explosives.js';
 import { Doors } from './doors.js';
 import { Emplacement } from './emplacements.js';
 import { PlayerCtl } from './player.js';
-import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute } from './ai.js';
+import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute, beamOn } from './ai.js';
 import { buildLoadout, ROLES, uidSpace, SQUAD_MAX, squadRoles as roles0 } from './items.js';
 import { ActorIndex, near } from './spatial.js';
 import { Loot } from './loot.js';
@@ -120,7 +120,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
   g.events.on('hit', (a, shooter) => { if (shooter === g.player.a) g.stats.hits++; });
   g.events.on('death', (a, killer) => (client ? onDeathClient : onDeath)(g, a, killer)); if (!client) g.events.on('impact', (x, y, m, b) => propHit(g, x, y, b));
   if (g.mode === 'rescate' && !client && !g.stream) new Rescue(g, roster.length);
-  g.index.rebuild(g.actors); if (!bare) { g.fires.setup(); g.trips.setup(); } /* en el rescate no hay mortero ni ametralladoras fijas */
+  g.index.rebuild(g.actors); if (!bare) { g.fires.setup(); g.trips.setup(); } /* en el rescate no hay armas fijas nuestras; las de la milicia las coloca la misión */
 }
 
 const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W.navXY(n) : [x, y]; };
@@ -291,8 +291,8 @@ function perceive(g, dt) {
   if (g.visT <= 0) { g.visT = 0.05; for (const h of g.civs && g.civs.length ? g.hostiles.concat(g.civs) : g.hostiles) { const a = h.a; if (a.asleep) continue; a._vis = V.alive && V.team === 1 ? a.team === 1 || g.seeAll : V.alive && dist(a.x, a.y, V.x, V.y) < sight(g, V) && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
   if (g.vehicles.list.length && g.visT === 0.05) for (const v of g.vehicles.list) { if (v.asleep) { v._vis = false; continue; } const d = dist(v.x, v.y, V.x, V.y); v._vis = d < Math.max(90, sight(g, V) + 14) && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => { const [x, y] = v.toWorld(a, b); return W.los(V.lx, V.ly, V.eyeZ, x, y, v.def.H + 0.05); })); }
   if (V.team === 1 && g.visT === 0.05) for (const a of g.actors) if (a.team === 0) a._visM = dist(a.x, a.y, V.x, V.y) < sight(g, V) && W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.height - 0.15));
-  g.lightT = (g.lightT || 0) - dt; if (g.lightT <= 0) { g.lightT = 0.22; const me = g.player.a; light(g, me, 1.2); for (const a of g.actors) if (a !== me && S.next() < 0.3) light(g, a, 1.0); }
-  const client = g.net && !g.net.isHost; if (!client) for (const h of g.hostiles) h.a._torchOn = h.a.alive && h.a.torch && h.state !== 'idle' && h.state !== 'patrol'; else for (const h of g.hostiles) if (!h.a.alive) h.a._torchOn = false;
+  g.lightT = (g.lightT || 0) - dt; if (g.lightT <= 0) { g.lightT = 0.22; const me = g.player.a; light(g, me, 1.2); for (const a of g.actors) if (a !== me && S.next() < 0.3) light(g, a, 1.0); for (const a of g.actors) if (a.team === 0) a.beamL = g.night && a.alive ? beamOn(g, a) : 0; }
+  const client = g.net && !g.net.isHost; if (!client) for (const h of g.hostiles) h.a._torchOn = h.a.alive && h.a.torch && (h.a.watch ? g.night : h.state !== 'idle' && h.state !== 'patrol'); else for (const h of g.hostiles) if (!h.a.alive) h.a._torchOn = false;
 }
 
 // ---------------------------------------------------------------- un paso (1/60 s)

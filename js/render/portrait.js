@@ -37,7 +37,7 @@ function build(S, t, k) {
   else if (t === 'veh') car(S, k, 0, 0, TURN);
   else if (t === 'prop') thing(S, k, 0, 0, k[1] === ':' ? -0.5 : 0);
   else if (t === 'comp') COMPS[k].L.forEach(([q, x, y, r], i) => thing(S, q, x, y, r || 0, i));
-  else if (t === 'group') { const G = GROUPS[k], n = G.u.length; if (G.v) { car(S, G.v, 0, 0, TURN); const m = Math.min(n, 9), c = Math.cos(TURN), s = Math.sin(TURN), y0 = G.v === 'bmp1' ? 2.6 : 2.1; for (let i = 0; i < m; i++) { const a = (i - (m - 1) / 2) * 0.95, b = y0; man(S, G.u[i], a * c - b * s, a * s + b * c, TURN + 1.05, i * 13 + 5); } } else { const q = n > 2 ? Math.ceil(n / 2) : n; G.u.forEach((u, i) => man(S, u, (i % q) * 1.25 + Math.floor(i / q) * 0.35, Math.floor(i / q) * 1.15, 0.55, i * 13 + 5)); } }
+  else if (t === 'group') { const G = GROUPS[k], n = G.u.length; if (G.v) { car(S, G.v, 0, 0, TURN); const m = Math.min(n, 9), c = Math.cos(TURN), s = Math.sin(TURN), y0 = G.v === 'bmp1' ? 2.6 : 2.1; for (let i = 0; i < m; i++) { const a = (i - (m - 1) / 2) * 0.95, b = y0; man(S, G.u[i], a * c - b * s, a * s + b * c, TURN + 1.05, i * 13 + 5); } } else { (G.e || []).forEach(([e], i) => thing(S, 'e:' + e, i * 2.6, -1.7, -0.5, i)); const q = n > 2 ? Math.ceil(n / 2) : n; G.u.forEach((u, i) => man(S, u, (i % q) * 1.25 + Math.floor(i / q) * 0.35, Math.floor(i / q) * 1.15, 0.55, i * 13 + 5)); } }
 }
 // lienzo de w × h píxeles con el retrato encajado; m: metros que abarca de ancho (para la regla)
 export function portrait(g, t, k, w, h) {
