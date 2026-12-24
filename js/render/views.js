@@ -174,7 +174,7 @@ export class Views {
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
     game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team && a.alive) a.rig.root.alpha = 0; else if (!a.team) a.rig.root.alpha = 1; });
     this.fires = new FiresView(game); this.sky = new SkyView(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
-    game.events.on('flinch', (a, ang) => a.rig && a.rig.hit(ang));
+    game.events.on('flinch', (a, ang, pen) => a.rig && a.rig.hit(ang, a.aim, pen));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
     game.events.on('boxGone', (b) => { const s = this.piles.get(b); if (s) { s.destroy(); this.piles.delete(b); } });

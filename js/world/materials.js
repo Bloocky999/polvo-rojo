@@ -55,3 +55,5 @@ SMP[SM.BGLASS] = T(70000, 0.35, 'glass', 'glass', 0, 0.3, 1, 0xbfd4d8);
 export const isStructTop = (m) => m >= 1 && m <= 6;
 // Paletas de enlucido para muros (también usadas en el shader con el mismo índice)
 export const WALL_PAL = 8;
+// Calle de tierra apisonada: GM.DIRT con la variante TRACK + ángulo de la calle (de 0 a 63, media vuelta), que es hacia donde van las rodadas
+export const TRACK = 8, trackOf = (a) => TRACK + (((Math.round((a / Math.PI) * 64) % 64) + 64) % 64);

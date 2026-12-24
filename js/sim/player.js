@@ -3,7 +3,7 @@
 import { clamp, lerp, noise1, angDiff, S as rg } from '../core/util.js';
 import { GEST, endGesture, restless, actGesture } from './gestures.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
-import { AMMO } from './weapons.js';
+import { AMMO, pullOf } from './weapons.js';
 import { near } from './spatial.js';
 import { SM } from '../world/materials.js';
 import { VKEYS } from './vehicles.js';
@@ -68,7 +68,7 @@ export class PlayerCtl {
         this.spread = (a.ads ? w2.ads : w2.hip) + gun2.bloom + a.supp * 0.006 + (a.health.armFactor() - 1) * 0.006;
         if (inp.mouseL && a.canFire()) {
           const dist2 = Math.hypot(inp.wx - M.x, inp.wy - M.y), tgtA = this.targetUnder(inp.wx, inp.wy);
-          if (a.fire(this.spread, tgtA ? tgtA.aimZFrom(a) : 1.1, dist2, !tgtA)) { this.shots++; this.recoilV += (rg.next() - 0.5) * w2.kick * 30; g.fx.shake(w2.kick * 3); g.fx.kick(w2.kick * 4); }
+          if (a.fire(this.spread, tgtA ? tgtA.aimZFrom(a) : 1.1, dist2, !tgtA)) { this.shots++; this.recoilV += (rg.next() - 0.5) * w2.kick * 30; g.fx.shake(w2.kick * 3); g.fx.kick(w2.cam); }
         }
         if (inp.pressed('KeyR')) { if (gun2.jam) a.startClear(); else if (gun2.heat > 0.3 && gun2.w.barrel) { if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } else if (!a.startReload() && !gun2.mags.length) g.hud?.toast('Sin cintas'); }
         this.warnGun(gun2, inp);
@@ -139,8 +139,8 @@ export class PlayerCtl {
       // a quemarropa (menos de 5 m) el disparo va al torso del enemigo que tienes delante, aunque el cursor no esté encima
       if (!w.launcher && !a.mount && a.overK < 0.5) { const cq = this.closeTarget(); if (cq && !(a.pv && a.veh)) { a.aim = cq.ang; sol = { z: cq.o.aimZFrom(a), d: Math.max(1, cq.d) }; } }
       if (a.fire(this.spread, sol.z, sol.d)) {
-        this.shots++; this.recoilV += (rg.next() - 0.45) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1) * (a.overK > 0.5 ? 1.7 : 1);
-        g.fx.shake(w.kick * 4.5); g.fx.kick(w.kick * 6);
+        this.shots++; this.burst = g.time - (this.shotT ?? -9) < 0.32 ? (this.burst || 0) + 1 : 0; this.shotT = g.time; this.recoilV += pullOf(w, this.burst, rg.next()) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1) * (a.overK > 0.5 ? 1.7 : 1);
+        g.fx.shake(w.kick * 3.4); g.fx.kick(w.cam);
       } else this.trigLatch = true;
     }
     if (inp.mouseL && a.sprint) a.sprint = false;

@@ -724,5 +724,6 @@ export function buildProcedural(world, seed, opt = {}) {
   out.spawns = out.spawns.filter((s) => { const d = Math.hypot(s.x - st0.x, s.y - st0.y); return (TOWN || (d >= 55 && !(d < 115 && W.los(s.x, s.y, 1.5, st0.x, st0.y, 1.5)))) && (s.mount !== undefined || reach(s.x, s.y, 8)); });
   out.blocks = blocks.map((b) => ({ r: b.r, theme: b.theme })); out.plans = PLANS;
   out.keep = KEEP;
+  W.dirtRoads(out.marks);
   return out;
 }

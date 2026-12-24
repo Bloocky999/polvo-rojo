@@ -325,7 +325,7 @@ export class NetGame {
     if (m.prot === 'plate') { g.audio?.impact('plate', a.x, a.y, 1.2, false); g.fx.impact(a.x - m.dx * 0.2, a.y - m.dy * 0.2, 1.2, 'metal', 0x888888, -m.dx, -m.dy, false); }
     else if (m.prot === 'helmet') { g.audio?.impact('helmet', a.x, a.y, 1.7, false); g.fx.impact(a.x - m.dx * 0.15, a.y - m.dy * 0.15, 1.7, 'metal', 0x888888, -m.dx, -m.dy, true); }
     else { g.fx.blood(a.x, a.y, m.dx, m.dy, m.part === 'head' ? 1.3 : 1); g.audio?.impact('flesh', a.x, a.y, 1.2, false); }
-    g.events.emit('flinch', a, Math.atan2(m.dy, m.dx)); a.hitDirT = 1; a.lastHit = { part: m.part, E: 1000, dx: m.dx, dy: m.dy, pen: !m.prot };
+    g.events.emit('flinch', a, Math.atan2(m.dy, m.dx), !m.prot); a.hitDirT = 1; a.lastHit = { part: m.part, E: 1000, dx: m.dx, dy: m.dy, pen: !m.prot };
     if (m.s && m.s === g.player.a.id) g.stats.hits++;
   }
   // el anfitrión hiere a un jugador remoto: efectos aquí, y el daño se aplica en su máquina (su chaleco, su sangre)

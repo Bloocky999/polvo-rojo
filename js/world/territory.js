@@ -2,7 +2,7 @@
 // semilla y ocupa unos KB, mida lo que mida el mapa. La parte pesada (las celdas) sale de genChunk(), trozo a trozo y en
 // cualquier orden: el resultado de un trozo depende solo de la semilla y de su sitio, así que las fronteras casan solas.
 import { World, F_PROP } from './grid.js';
-import { GM, SM } from './materials.js';
+import { GM, SM, trackOf } from './materials.js';
 import { CAT, placeProp, removeProp } from './props.js';
 import { buildProcedural, sectorName } from './procgen.js';
 import { RNG, fbm, vnoise, clamp, hash2 } from '../core/util.js';
@@ -145,8 +145,8 @@ function wild(T, X, Y) {
     const w = wd[k] + h * 0.7, dry = !Q; if (Q) { const sl = Q.s[k], z = clamp(Math.round(Q.z[k] * 127 + h * 2), 0, 127); if (sl + h * 0.03 > 0.105) { g = GM.SLOPE; v = z; dust = 0; } if (w < 0) { g = GM.WATER; v = clamp(Math.round(-w * 14), 0, 127); dust = 0; } else if (w < 3.4 + b * 5) { g = w < 1.4 + b * 2 ? GM.GRAVEL : a > 0.5 ? GM.GRASS : GM.DIRT; v = 0; dust = 20; } else if (w < 60 && b > 0.34 + w * 0.0052 && g !== GM.SLOPE) { g = GM.GRASS; dust = 20; } } if (dry && w < 0) { g = b > 0.58 ? GM.GRAVEL : GM.SAND; dust = 90 + 60 * b; } else if (dry && w < 1.6) { g = GM.GRAVEL; dust = 60; }
     for (const f of F) if (x > f.r[0] && x < f.r[2] && y > f.r[1] && y < f.r[3]) { const row = f.v === 1 ? x : y; g = ((row * 0.9) % 1 + 1) % 1 < (f.v === 2 ? 0.35 : 0.5) + h * 0.25 ? GM.GRASS : GM.DIRT; dust = 35; }
     if (Q) for (const p of T.pads) { const e = padD(p, x, y); if (e < h * 0.3) { g = GM.SLAB; v = 0; dust = 30 + 70 * b; } else if (e < 2.4 + b * 2) { g = GM.GRAVEL; v = 0; dust = 60; } }
-    let d = 1e9, cls = null; for (const s of segs) { const q = segD(s, x, y) - s.hw; if (q < d - (cls === 'road' && s.cls !== 'road' ? 0.8 : 0)) { d = q; cls = s.cls; } }
-    if (cls === 'road') { if (d < (b - 0.5) * 0.35) { g = GM.ASPHALT; v = 0; dust = 25 + 60 * b; } else if (d < 1.3 + h * 0.8 + b) { g = GM.GRAVEL; dust = 70; } } else if (cls && d < h * 0.9 + (b - 0.5)) { g = GM.DIRT; v = 1; dust = 60 + 80 * b; } else if (cls && d < 0.7 + b + h * 0.6) { g = GM.GRAVEL; dust = 60; }
+    let d = 1e9, cls = null, seg = null; for (const s of segs) { const q = segD(s, x, y) - s.hw; if (q < d - (cls === 'road' && s.cls !== 'road' ? 0.8 : 0)) { d = q; cls = s.cls; seg = s; } }
+    if (cls === 'road' && T.kz) { if (d < (b - 0.5) * 1.5) { g = GM.ASPHALT; v = 0; dust = 70 + 110 * b; } else if (d < 1.3 + h * 0.8 + b) { g = GM.GRAVEL; dust = 70; } } else if (cls && d < h * 0.9 + (b - 0.5)) { g = GM.DIRT; v = trackOf(Math.atan2(seg.by - seg.ay, seg.bx - seg.ax)); dust = 20 + 40 * b; } else if (cls && d < 0.7 + b + h * 0.6) { g = GM.GRAVEL; dust = 60; }
     W.gmat[i] = g; W.gvar[i] = v; W.dust[i] = clamp(dust, 0, 255);
     // pretil de los puentes, y la roca, que además de verse tapa y no se puede cruzar
     if (Q) { if (cls === 'road' && w < 1.5 && d > -0.3 && d < 0.12) { W._solid(i, 0.95, SM.CONCRETE, 0); W.gmat[i] = GM.SLAB; W.dust[i] = 0; } else if (Q.any && d > 1.6) { const r = Q.r[k]; if (r > 0) { const fx = (cx & 3) / 4, fy = (cy & 3) / 4, q = (r * (1 - fx) + Q.r[k + 1] * fx) * (1 - fy) + (Q.r[k + N] * (1 - fx) + Q.r[k + N + 1] * fx) * fy + h * 0.14; if (q > 0.3) { W._solid(i, q, SM.STONE, clamp(Math.round(Q.z[k] * 127), 0, 127)); W.gmat[i] = GM.ROCK; W.dust[i] = 0; } } } }
@@ -156,7 +156,7 @@ function wild(T, X, Y) {
   // objetos: cada trozo sortea los suyos y pinta también las celdas de los del vecino que se meten en él
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const Q = loose(T, X + dx, Y + dy); Q.forEach((p, n) => { const q = Object.assign({}, p, { x: p.x - ox, y: p.y - oy }), far = 7; if (q.x < -far || q.y < -far || q.x > CH_M + far || q.y > CH_M + far) return; placeProp(W, q); q.gid = p.gid; if (dx || dy) q.foreign = true; D.props.push(q); }); }
   // carretera: línea discontinua y manchas
-  for (const s of segs) if (s.cls === 'road') { const n = Math.floor(s.L / 6), an = Math.atan2(s.by - s.ay, s.bx - s.ax); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = s.ax + (s.bx - s.ax) * t - ox, y = s.ay + (s.by - s.ay) * t - oy; if (x >= 0 && y >= 0 && x < CH_M && y < CH_M) D.marks.push({ type: 'dash', x, y, w: 3, h: 0.15, rot: an }); } if (R.chance(0.5)) { const t = R.next(), x = s.ax + (s.bx - s.ax) * t - ox, y = s.ay + (s.by - s.ay) * t - oy; if (x >= 0 && y >= 0 && x < CH_M && y < CH_M) D.marks.push({ type: R.pick(['oil', 'tire']), x, y, w: R.range(1, 5), h: 0.4, rot: an }); } }
+  for (const s of segs) if (s.cls === 'road') { const n = Math.floor(s.L / 6), an = Math.atan2(s.by - s.ay, s.bx - s.ax); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = s.ax + (s.bx - s.ax) * t - ox, y = s.ay + (s.by - s.ay) * t - oy; if (T.kz && R.chance(0.35) && x >= 0 && y >= 0 && x < CH_M && y < CH_M) D.marks.push({ type: 'dash', x, y, w: R.range(0.8, 2.6), h: 0.13, rot: an }); } /* solo queda pintura a trozos */ if (R.chance(0.5)) { const t = R.next(), x = s.ax + (s.bx - s.ax) * t - ox, y = s.ay + (s.by - s.ay) * t - oy; if (x >= 0 && y >= 0 && x < CH_M && y < CH_M) D.marks.push({ type: R.pick(['oil', 'tire']), x, y, w: R.range(1, 5), h: 0.4, rot: an }); } }
   const P = T.posts.find((p) => p.key === key); if (P) post(D, P, ox, oy, R);
   W.computeBlock(); W.buildNav(); return { W, D };
 }

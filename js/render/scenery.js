@@ -47,7 +47,7 @@ export class Scenery {
     const game = this.g, R = game.renderer, W = game.world, st = new PX.Container(), g = new PX.Graphics(), fx = game.fx, { mh, dr } = this; st.addChild(g);
     for (const m of marks) {
       if (m.type === 'manhole' || m.type === 'drain') { const s = new PX.Sprite(m.type === 'manhole' ? mh : dr); s.anchor.set(0.5); s.width = m.w; s.height = m.h; s.position.set(m.x, m.y); st.addChild(s); continue; }
-      if (m.type === 'oil' || m.type === 'stain' || m.type === 'tire') { const s = new PX.Sprite(fx.T.soft); s.anchor.set(0.5); s.width = m.w; s.height = m.h; s.rotation = m.rot; s.position.set(m.x, m.y); s.tint = m.type === 'stain' ? 0x3a2c1e : 0x0c0b0a; s.alpha = m.type === 'oil' ? 0.45 : m.type === 'tire' ? 0.22 : 0.25; st.addChild(s); continue; }
+      if (m.type === 'oil' || m.type === 'stain' || m.type === 'tire') { const s = new PX.Sprite(m.type === 'tire' ? fx.T.soft : fx.T.stain[Math.abs(Math.round(m.x * 7 + m.y * 13)) % 3]); s.anchor.set(0.5); s.width = m.w; s.height = m.h; s.rotation = m.rot; s.position.set(m.x, m.y); s.tint = m.type === 'stain' ? 0x3a2c1e : 0x0c0b0a; s.alpha = m.type === 'oil' ? 0.5 : m.type === 'tire' ? 0.16 : 0.3; st.addChild(s); continue; }
       if (m.rot && big) { const c = Math.cos(m.rot) / 2, s = Math.sin(m.rot) / 2, a = m.w, b = m.h; g.beginFill(0xe2ddd0, 0.9); g.drawPolygon([m.x - c * a + s * b, m.y - s * a - c * b, m.x + c * a + s * b, m.y + s * a - c * b, m.x + c * a - s * b, m.y + s * a + c * b, m.x - c * a - s * b, m.y - s * a + c * b]); g.endFill(); continue; }
       g.beginFill(m.type === 'bay' ? 0xd8d4c8 : 0xe2ddd0, 0.9); g.drawRect(m.x - m.w / 2, m.y - m.h / 2, m.w, m.h); g.endFill();
     }

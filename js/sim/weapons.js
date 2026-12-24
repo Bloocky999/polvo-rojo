@@ -34,6 +34,18 @@ export function coolGun(gun, dt) { if (gun.heat > 0) gun.heat = Math.max(0, gun.
 const MT = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' };
 for (const k in WEAPONS) { WEAPONS[k].id = k; WEAPONS[k].magType = MT[k] || null; WEAPONS[k].heat = HEAT[k] ?? 1 / 150; WEAPONS[k].barrel = k === 'm249' || k === 'pkm' || k === 'pkm_t' || k === 'm240_t'; } export const HEAVY73 = { pg15v: { name: 'PG-15V', full: 'PG-15V de carga hueca', short: 'HEAT' }, og15v: { name: 'OG-15V', full: 'OG-15V de fragmentación', short: 'HE' } };
 
+// cómo se nota cada arma en las manos. cam: cuánto empuja la vista hacia atrás cada disparo (m) · pull: hacia dónde se va el cañón en una ráfaga
+// (positivo, a la derecha; hay que corregirlo con el ratón) · wob: cuánto cabecea de lado a lado · fl: fogonazo [largo en m, ancho, probabilidad
+// de verse de día, chorros laterales del freno de boca]
+const FEEL = {
+  m4: [0.034, 0.14, 0, [0.5, 0.62, 0.65, 0]], m249: [0.04, 0.24, 0.12, [0.62, 0.7, 0.8, 0]], g19: [0.05, 0.12, 0, [0.4, 0.6, 0.8, 0]], akm: [0.062, 0.44, 0, [0.85, 0.62, 1, 0]], ak74: [0.034, 0.2, 0, [0.5, 0.6, 0.85, 0.45]], rpk: [0.052, 0.34, 0.1, [0.85, 0.6, 1, 0]],
+  pkm: [0.066, 0.22, 0.3, [1.05, 0.6, 1, 0]], mk14: [0.105, 0.22, 0, [0.8, 0.55, 1, 0.4]], svd: [0.135, 0.28, 0, [0.85, 0.5, 1, 0]], m1014: [0.175, 0.34, 0, [1.0, 0.85, 1, 0]], pkm_t: [0.03, 0.05, 0.2, [1.05, 0.6, 1, 0]], m240_t: [0.03, 0.05, 0.2, [1.0, 0.6, 1, 0]], pkt: [0.012, 0, 0.1, [1.0, 0.6, 1, 0]],
+  dshk: [0.075, 0.06, 0.25, [1.5, 0.6, 1, 0.8]], m2: [0.07, 0.05, 0.22, [1.6, 0.55, 1, 0]], m203: [0.09, 0, 0, null], rpg7: [0.14, 0, 0, null], at4: [0.12, 0, 0, null], grom: [0.2, 0, 0, null], m4gl: [0.034, 0.14, 0, [0.5, 0.62, 0.65, 0]],
+};
+for (const k in WEAPONS) { const [cam, pull, wob, fl] = FEEL[k] || FEEL.m4; Object.assign(WEAPONS[k], { cam, pull, wob, fl }); }
+// empuje lateral del disparo n de una ráfaga, de −1 a 1: los primeros van casi rectos y a partir de ahí el arma tira hacia su lado
+export function pullOf(w, n, r) { const k = Math.min(1, n / 7); return (r - 0.5) * 0.75 + w.pull * (0.2 + 0.8 * k) + w.wob * Math.sin(n * 0.62) * k; }
+
 // Estado de un arma concreta: cargadores con su número real de balas y bala en recámara
 export function makeGun(id, magsOverride) {
   const w = WEAPONS[id], n = magsOverride ?? w.mags;

@@ -98,7 +98,7 @@ function drawHead(g, k) {
   g.clear(); const t = k.head;
   if (t === 'helmet') {
     g.beginFill(shade(k.helm, 0.75)).drawCircle(0, 0, 13.2).endFill(); g.beginFill(k.helm).drawCircle(-0.8, -0.6, 12.2).endFill();
-    if (k.camo) { const r = new RNG(5); for (let i = 0; i < 18; i++) g.beginFill(r.pick([0x5e5440, 0x988a66, 0x4a4434]), 0.55).drawEllipse(r.range(-9, 9), r.range(-9, 9), r.range(1.5, 3.5), r.range(1, 2.2)).endFill(); }
+    if (k.camo) { const r = new RNG(5); for (let i = 0; i < 7; i++) g.beginFill(shade(k.helm, r.pick([0.78, 1.22])), 0.5).drawEllipse(r.range(-7.5, 7.5), r.range(-7.5, 7.5), r.range(2.6, 4.4), r.range(1.6, 2.8)).endFill(); }
     g.beginFill(0xffffff, 0.12).drawEllipse(-3, -4, 6, 4).endFill();
     g.lineStyle(1.2, 0x2a2622, 0.7).moveTo(-10, -6).lineTo(10, -6).moveTo(-10, 6).lineTo(10, 6).lineStyle(0);
     g.beginFill(0x161616).drawRoundedRect(10, -3.2, 4.5, 6.4, 1.2).endFill();
@@ -134,7 +134,7 @@ export const MORT = { he: [0x4d5638, 0xd9a93a], smk: [0x8fa695, 0xd9c14a], ill: 
 export function drawShell(g, x, y, a, sh = 'he', s = 1, ch = 0) { const [c, b] = MORT[sh] || MORT.he, q = Math.cos(a), n = Math.sin(a), P = (L) => L.flatMap(([u, v]) => [x + (u * q - v * n) * s, y + (u * n + v * q) * s]); g.beginFill(0x24261f).drawPolygon(P([[-15, -2.7], [-10, -2.7], [-10, 2.7], [-15, 2.7]])).endFill(); g.beginFill(0x3a3c34).drawPolygon(P([[-11, -1.1], [-4, -1.4], [-4, 1.4], [-11, 1.1]])).endFill(); g.beginFill(c).drawPolygon(P([[-5, -1.8], [-1, -3], [6, -3], [10, -1.9], [10, 1.9], [6, 3], [-1, 3], [-5, 1.8]])).endFill(); g.beginFill(0xffffff, 0.14).drawPolygon(P([[-3, -2.2], [6, -2.5], [8, -1.6], [-3, -1.2]])).endFill(); g.beginFill(b).drawPolygon(P([[4.6, -3], [6, -3], [6, 3], [4.6, 3]])).endFill(); g.beginFill(0xb9b6a8).drawPolygon(P([[10, -1.7], [14, -0.5], [14, 0.5], [10, 1.7]])).endFill(); for (let k = 0; k < ch; k++) g.beginFill(0x6b6248).drawPolygon(P([[-9.9 + k, -2.5], [-9 + k, -2.5], [-9 + k, 2.5], [-9.9 + k, 2.5]])).endFill().beginFill(0xe9ddb4).drawPolygon(P([[-9.8 + k, -2.2], [-9.2 + k, -2.2], [-9.2 + k, 2.2], [-9.8 + k, 2.2]])).endFill(); } // anillos de pólvora en la cola
 function drawTorso(g, k, gunId) {
   g.clear();
-  if (k.medpack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-27, -16, 20, 32, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-26, -14.5, 17, 29, 4).endFill(); g.beginFill(0xd8d4c8, 0.9).drawRect(-22, -14.5, 3, 29).endFill(); g.lineStyle(1.3, shade(k.pack, 0.6)).moveTo(-14, -12).lineTo(-14, 12).lineStyle(0); }
+  if (k.medpack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-27, -16, 20, 32, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-26, -14.5, 17, 29, 4).endFill(); g.beginFill(0xe6e2d6).drawRoundedRect(-24.6, -7.4, 14.2, 14.8, 2).endFill(); g.beginFill(0xb3261e).drawRect(-19.4, -5.6, 3.8, 11.2).drawRect(-23.1, -1.9, 11.2, 3.8).endFill(); }
   if (k.ammopack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-26, -15, 18, 30, 4).endFill(); g.beginFill(k.pack).drawRoundedRect(-25, -13.5, 15, 27, 3).endFill(); for (const y of [-9, 0, 9]) g.beginFill(shade(k.pack, 0.7)).drawRect(-24, y - 3, 13, 5).endFill(); }
   if (k.pack && !k.medpack && !k.ammopack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-24, -14, 16, 28, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-23, -12.5, 13, 25, 4).endFill(); g.lineStyle(1.3, shade(k.pack, 0.6)).moveTo(-20, -11).lineTo(-20, 11).moveTo(-14, -11).lineTo(-14, 11).lineStyle(0); }
   if (k.tubesN ?? k.tubes) { // tubos AT4 cruzados sobre la mochila, tantos como le queden
@@ -251,11 +251,11 @@ export class Rig {
     const kick = act && act.type === 'kick' ? act.t : 0; this.stride = Math.sin(this.ph) * Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)) * 1.6;
     this.seat = a.sit ? 1 : 0; if (this.seat) { this.legAng = a.sit.look; this.legs.rotation = this.legAng; drawSeat(this.legs, k); } else if (a.back && act && act.type === 'smoke') { this.legAng = a.aim; this.legs.rotation = a.aim; drawLean(this.legs, k); } else this.legs.rotation = this.legAng, drawLegs(this.legs, k, this.ph, Math.max(step, clamp(sp / 2.2, 0, 1) * (this.crouch > 0.5 ? 9 : 13)), this.crouch > 0.5, kick || (a.board ? a.board.step : 0), lnl, a.limp || 0);
     { const z = a.board ? 1 + Math.min(1.6, a.board.lift) * 0.05 : 1, b = this.bkT = lerp(this.bkT || 0, a.back || 0, Math.min(1, dt * 4)); this.root.scale.set(0.01 * z); this.legs.position.set(0, 0); } // subido a algo se ve un poco mayor; recostado, los pies por delante
-    this.flinch *= Math.max(0, 1 - dt * 7);
+    this.flinch *= Math.max(0, 1 - dt * 5.5);
     const sway = Math.sin(this.ph) * 0.05 * clamp(sp / 3, 0, 1);
-    this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * Math.sin(this.ph) * 0.07 + this.flinch * 0.6 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
+    this.upper.rotation = a.aim + sway * (1 - this.ads) + this.sprint * Math.sin(this.ph) * 0.07 + this.flinch * 0.5 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
     this.upper.scale.set(1 - this.crouch * 0.07);
-    this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0); if (this.bkT > 0.01) { this.upper.position.x -= Math.cos(a.aim) * 5 * this.bkT; this.upper.position.y -= Math.sin(a.aim) * 5 * this.bkT; } if (this.seat) { this.upper.position.set(-Math.cos(a.sit.look) * 8, -Math.sin(a.sit.look) * 8); this.upper.scale.set(0.9); } // la espalda contra la pared
+    this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0), 0); if (this.fdir !== undefined && Math.abs(this.flinch) > 0.02) { const q = Math.abs(this.flinch) * 9; this.upper.position.x += Math.cos(this.fdir) * q; this.upper.position.y += Math.sin(this.fdir) * q; } if (this.bkT > 0.01) { this.upper.position.x -= Math.cos(a.aim) * 5 * this.bkT; this.upper.position.y -= Math.sin(a.aim) * 5 * this.bkT; } if (this.seat) { this.upper.position.set(-Math.cos(a.sit.look) * 8, -Math.sin(a.sit.look) * 8); this.upper.scale.set(0.9); } // la espalda contra la pared
     if (a.board) { this.upper.position.x += Math.cos(a.aim) * a.board.lean; this.upper.position.y += Math.sin(a.aim) * a.board.lean; }
     // inclinado: pies plantados, la cadera cede un poco y el tronco se vuelca desde ella. Desde arriba se ve el costado:
     // una sola silueta de la cadera a las costillas; la cadera mira a donde los pies y los hombros a donde el arma
@@ -441,7 +441,8 @@ export class Rig {
     this.dgun.position.set((gx * cF - gy * sF) * 100 * LIE * e, (gx * sF + gy * cF) * 100 * LIE * e); this.dgun.rotation = lerp(this.dA, gz, e); this.dgun.scale.set(0.96); { const top = cr > 0.55 || on2 > 0.5, i = this.root.getChildIndex(this.dgun), j = this.root.getChildIndex(this.dg); if (top !== i > j) this.root.setChildIndex(this.dgun, j); }
     const f = this.dfx; f.clear(); if (a.hurt && cr < 0.6) { const H = WD[a.hurt] || WD.thorax, x = (H[0] * cF - H[1] * sF) * 100 * LIE, y = (H[0] * sF + H[1] * cF) * 100 * LIE, q = e * (1 - cr / 0.6); f.beginFill(0x5a0f0b, 0.55 * q).drawEllipse(x + 4, y + 5, 7, 6).endFill(); if (act) f.beginFill(0xe8e4da, 0.8 * q * clamp(a.act.t * 1.2, 0, 1)).drawCircle(x, y, 5).endFill(); }
   }
-  hit(dir) { this.flinch = (Math.random() < 0.5 ? -1 : 1) * 0.5; }
+  // el tronco gira y se vence hacia donde empuja la bala; si solo da en la placa, menos
+  hit(dir, aim = 0, pen = true) { const s = Math.sin(dir - aim); this.flinch = (Math.abs(s) < 0.15 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(s)) * (pen ? 1 : 0.55); this.fdir = dir; }
   // ---------------------------------------------------------------- muerte: ragdoll procedural
   // o = { ang (dirección de la bala), aim, part, E, vx, vy, crouch, world, x, y }
   die(o) {

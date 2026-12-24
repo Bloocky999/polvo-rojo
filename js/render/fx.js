@@ -3,6 +3,7 @@
 import { Casings } from './casings.js';
 import { RNG, rnd, clamp, lerp, TAU } from '../core/util.js';
 import { SMP } from '../world/materials.js';
+import { WEAPONS } from '../sim/weapons.js';
 const PX = window.PIXI;
 
 function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); fn(x, w, h); return PX.Texture.from(c); }
@@ -14,6 +15,8 @@ export class FX {
     this.g = game; const R = game.renderer; this.R = R;
     this.T = {
       puff: [puffTex(1), puffTex(2), puffTex(3)],
+      // charco seco: borde nítido e irregular, más oscuro en el cerco, con goterones sueltos alrededor
+      stain: [3, 8, 21].map((s) => canvasTex(128, 128, (x) => { const r = new RNG(s), P = []; for (let k = 0; k < 30; k++) P.push(30 + r.gauss() * 5 + Math.sin(k * 0.21 * 3 + s) * 7); for (const [q, a] of [[1, 0.55], [0.86, 0.25], [0.5, 0.2]]) { x.fillStyle = `rgba(255,255,255,${a})`; x.beginPath(); for (let k = 0; k <= 30; k++) { const d = P[k % 30] * q, t = (k / 30) * TAU; x.lineTo(64 + Math.cos(t) * d, 64 + Math.sin(t) * d); } x.fill(); } for (let k = 0; k < 16; k++) { const t = r.next() * TAU, d = r.range(34, 58); x.globalAlpha = r.range(0.3, 0.8); x.beginPath(); x.arc(64 + Math.cos(t) * d, 64 + Math.sin(t) * d, r.range(0.6, 2.6), 0, TAU); x.fill(); } })),
       soft: radial([[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,0.5)'], [1, 'rgba(255,255,255,0)']]),
       spark: canvasTex(32, 8, (x) => { const g = x.createLinearGradient(0, 0, 32, 0); g.addColorStop(0, 'rgba(255,200,120,0)'); g.addColorStop(0.7, 'rgba(255,230,170,0.9)'); g.addColorStop(1, 'rgba(255,255,230,1)'); x.fillStyle = g; x.fillRect(0, 2, 32, 4); }),
       chip: canvasTex(16, 16, (x) => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(2, 5); x.lineTo(9, 1); x.lineTo(15, 7); x.lineTo(11, 15); x.lineTo(3, 12); x.closePath(); x.fill(); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(8, 8, 7, 7); }),
@@ -98,11 +101,15 @@ export class FX {
   }
   // ---------------------------------------------------------- disparos
   muzzle(x, y, ang, kind) {
-    const tex = this.T.flash[(Math.random() * 3) | 0], L = kind === 'pkm' ? 1.0 : kind === 'g19' ? 0.45 : 0.8;
-    const p = this.spawn('fx', tex, { x: x + Math.cos(ang) * L * 0.42, y: y + Math.sin(ang) * L * 0.42, s0: L, s1: L * 1.1, a0: 1, a1: 0.4, life: 0.045, rot: ang }); p.sy = 0.6; this._apply(p);
-    this.spawn('fx', this.T.soft, { x, y, s0: 0.5, s1: 0.8, a0: 0.8, a1: 0, life: 0.05, tint: 0xffc070 });
-    const nt = this.g.night; this.light(x, y, 1.35, (kind === 'g19' ? 5 : 7) * (nt ? 1.4 : 1), [1.0, 0.72, 0.38], (kind === 'g19' ? 1.6 : 2.2) * (nt ? 2.6 : 1), 0.05, 5);
-    for (let k = 0; k < 2; k++) this.spawn('low', this.T.puff[k % 3], { x: x + Math.cos(ang) * 0.4, y: y + Math.sin(ang) * 0.4, vx: Math.cos(ang) * rnd(0.6, 2.2) + rnd(-0.3, 0.3), vy: Math.sin(ang) * rnd(0.6, 2.2) + rnd(-0.3, 0.3), s0: 0.25, s1: rnd(0.9, 1.5), a0: 0.22, a1: 0, life: rnd(0.8, 1.6), drag: 0.25, tint: 0xd8d4cc, wind: 1.2, vr: rnd(-1, 1) });
+    const W = WEAPONS[kind] || WEAPONS.m4, F = W.fl || [0.8, 0.6, 1, 0], nt = this.g.night, heavy = F[0] >= 1, c = Math.cos(ang), s = Math.sin(ang), small = kind === 'g19';
+    // los apagallamas del M4 o la M249 esconden parte de los fogonazos de día
+    const L = F[0] * rnd(0.8, 1.2) * (nt ? 1.2 : 1), jet = (a, l, w) => { const p = this.spawn('fx', this.T.flash[(Math.random() * 3) | 0], { x: x + Math.cos(a) * l * 0.42, y: y + Math.sin(a) * l * 0.42, s0: l, s1: l * 1.12, a0: 1, a1: 0.35, life: heavy ? 0.055 : 0.042, rot: a }); p.sy = w * rnd(0.8, 1.15); this._apply(p); };
+    if (nt || Math.random() < F[2]) { jet(ang, L, F[1]); if (F[3]) for (const q of [-1, 1]) jet(ang + q * 1.15, L * F[3] * rnd(0.8, 1.1), F[1]); this.spawn('fx', this.T.soft, { x, y, s0: L * 0.55, s1: L * 0.95, a0: 0.8, a1: 0, life: 0.05, tint: 0xffc070 }); } else this.spawn('fx', this.T.soft, { x, y, s0: 0.2, s1: 0.32, a0: 0.7, a1: 0, life: 0.04, tint: 0xffb060 });
+    this.light(x, y, 1.35, (small ? 5 : 5.5 + L * 2.4) * (nt ? 1.4 : 1), [1.0, 0.72, 0.38], (small ? 1.6 : 1.5 + L * 1.1) * (nt ? 2.6 : 1), 0.05, 5);
+    // humo: sale rápido, se frena en seco y se lo lleva el viento
+    const n = heavy ? 4 : small ? 1 : 2; for (let k = 0; k < n; k++) { const v = rnd(1.5, 5) * (0.6 + L); this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + c * 0.25, y: y + s * 0.25, vx: c * v + rnd(-0.35, 0.35), vy: s * v + rnd(-0.35, 0.35), s0: 0.14, s1: rnd(0.55, 0.95) * (0.7 + L * 0.7), a0: heavy ? 0.34 : 0.26, a1: 0, life: rnd(0.7, 1.7), drag: 0.02, tint: 0xd8d4cc, wind: 1.3, vr: rnd(-1, 1) }); }
+    // la onda de boca de lo gordo levanta el polvo del suelo por delante
+    if (heavy || kind === 'm1014') for (let k = 0; k < 2; k++) { const a = ang + rnd(-0.6, 0.6), d = rnd(0.4, 1.3); this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, z: 0.05, vx: Math.cos(a) * rnd(0.5, 1.8), vy: Math.sin(a) * rnd(0.5, 1.8), s0: 0.25, s1: rnd(0.7, 1.3), a0: 0.2, a1: 0, life: rnd(0.6, 1.3), drag: 0.08, tint: 0xbfae90, wind: 0.7, solid: 0.1 }); }
   }
   casing(x, y, ang, gun, onLand) { this.cases.eject(x + Math.cos(ang) * 0.12, y + Math.sin(ang) * 0.12, ang, gun, onLand); }
   magDrop(x, y, ang) { this.spawn('low', this.T.mag, { x, y, z: 1.0, vx: Math.cos(ang) * 0.6 + rnd(-0.3, 0.3), vy: Math.sin(ang) * 0.6 + rnd(-0.3, 0.3), vz: 0.2, grav: 9.8, bounce: 0.2, s0: 0.2, life: 3, vr: rnd(-6, 6), drag: 0.4, land: (p, f) => { if (f) { this.decal(this.T.mag, p.x, p.y, 0.2, p.rot, 0xffffff, 1); this.g.audio?.oneShot('magdrop', p.x, p.y, 0.8); } } }); }
@@ -178,7 +185,8 @@ export class FX {
   dustStep(x, y, tint) { this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, s0: 0.15, s1: 0.5, a0: 0.18, a1: 0, life: 0.9, drag: 0.4, tint, wind: 0.8 }); }
   // ---------------------------------------------------------- avisos de la simulación (ver sim/ports.js)
   shake(v) { const c = this.R.cam; c.shake = Math.max(c.shake, v); }
-  kick(v) { this.R.cam.kick = v; }
+  // v en metros; en ráfaga se acumula un poco
+  kick(v) { const c = this.R.cam; c.kick = Math.min(v * 1.7, v + (c.kick || 0) * 0.45); }
   // humo del cañón caliente
   barrelSmoke(a, heat, dt) {
     const M = a.mount, L = M ? M.len : 0.85, ox = M ? M.x : a.x, oy = M ? M.y : a.y; if (Math.random() >= (heat - 0.45) * dt * 9) return;

@@ -20,6 +20,8 @@ function quad(w, h, shader, uv) {
 const dataTex = (arr, w, h, linear = false) => PX.Texture.fromBuffer(arr, w, h, { format: PX.FORMATS.RGBA, type: PX.TYPES.UNSIGNED_BYTE, scaleMode: linear ? PX.SCALE_MODES.LINEAR : PX.SCALE_MODES.NEAREST, mipmap: PX.MIPMAP_MODES.OFF, alphaMode: PX.ALPHA_MODES.NPM });
 const rt = (w, h, linear = true) => PX.RenderTexture.create({ width: Math.max(1, w | 0), height: Math.max(1, h | 0), resolution: 1, scaleMode: linear ? PX.SCALE_MODES.LINEAR : PX.SCALE_MODES.NEAREST });
 
+// metros de terreno que caben a lo ancho con el zoom normal
+export const SPAN = 23.5;
 export class Renderer {
   constructor(game, quality = 'alta') {
     this.g = game; const W = game.world, big = (this.big = !!W.chunked), gw = big ? 2048 : W.gw, gh = big ? 2048 : W.gh, wm = gw / 8, hm = gh / 8, cfg = (s) => (big ? s.replace('#version 300 es', '#version 300 es\n#define CHUNKED') : s); this.tw = gw; this.th = gh;
@@ -68,7 +70,7 @@ export class Renderer {
     let rs = this.q.rs * this.adapt; if (sw * rs > this.q.max) rs = this.q.max / sw;
     this.rs = rs; const iw = Math.round(sw * rs), ih = Math.round(sh * rs); this.iw = iw; this.ih = ih;
     for (const k of ['rtLow', 'rtAct', 'rtShd', 'rtHigh', 'rtFx', 'rtLit', 'rtB1', 'rtB2']) if (this[k]) this[k].destroy(true);
-    this.shK = this.qName === 'baja' ? 0.5 : 1; this.rtAct = rt(iw, ih); this.rtShd = rt(Math.ceil(iw * this.shK), Math.ceil(ih * this.shK)); this.rtLow = rt(iw, ih); this.rtHigh = rt(iw, ih); this.rtFx = rt(iw, ih); this.rtLit = rt(iw, ih);
+    this.shK = this.qName === 'baja' ? 0.5 : 1; this.rtAct = PX.RenderTexture.create({ width: iw, height: ih, resolution: 1, multisample: this.qName === 'baja' ? 2 : 4 }); /* bordes suavizados: a unos 50 px por metro, sin esto un soldado sale a cuadros */ this.rtShd = rt(Math.ceil(iw * this.shK), Math.ceil(ih * this.shK)); this.rtLow = rt(iw, ih); this.rtHigh = rt(iw, ih); this.rtFx = rt(iw, ih); this.rtLit = rt(iw, ih);
     const bw = Math.max(64, Math.round(iw * this.q.bloom)), bh = Math.max(64, Math.round(ih * this.q.bloom));
     this.rtB1 = rt(bw, bh); this.rtB2 = rt(bw, bh);
     this.compMesh = quad(iw, ih, this.compShader); this.brightMesh = quad(bw, bh, this.brightShader); this.postMesh = quad(sw, sh, this.postShader);
@@ -188,14 +190,14 @@ export class Renderer {
   }
   frame(st) {
     const g = this.g, R = this.R, cam = this.cam, t = st.time;
-    const ppm = (this.sw / 27) * cam.zoom, ppmA = ppm * this.rs;
+    const ppm = (this.sw / SPAN) * cam.zoom, ppmA = ppm * this.rs;
     const vw = this.sw / ppm, vh = this.sh / ppm;
     const sx = cam.shake > 0 ? (noise1(t * 37, 1) * cam.shake) : 0, sy = cam.shake > 0 ? (noise1(t * 41, 2) * cam.shake) : 0;
     const x0 = cam.x - vw / 2 + sx + cam.kx, y0 = cam.y - vh / 2 + sy + cam.ky;
     this.view0 = { x0, y0, vw, vh, ppm }; this.cull(x0, y0, x0 + vw, y0 + vh);
     for (const L of [this.low, this.act, this.high, this.fx]) { L.scale.set(ppmA); L.position.set(-x0 * ppmA, -y0 * ppmA); } { const p = ppmA * this.shK; this.lowShadow.scale.set(p); this.lowShadow.position.set(-x0 * p, -y0 * p); }
     this.syncWorld(); this.actorShadow.visible = this.actorShadow.children.some((c) => c.visible && c.renderable);
-    R.render(this.low, { renderTexture: this.rtLow, clear: true }); R.render(this.act, { renderTexture: this.rtAct, clear: true }); R.render(this.lowShadow, { renderTexture: this.rtShd, clear: true });
+    R.render(this.low, { renderTexture: this.rtLow, clear: true }); R.render(this.act, { renderTexture: this.rtAct, clear: true, blit: true }); R.render(this.lowShadow, { renderTexture: this.rtShd, clear: true });
     R.render(this.high, { renderTexture: this.rtHigh, clear: true });
     R.render(this.fx, { renderTexture: this.rtFx, clear: true });
     // luces

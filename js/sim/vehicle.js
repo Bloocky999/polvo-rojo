@@ -8,7 +8,8 @@ const G = 9.81, sgn = Math.sign;
 // agarre, resistencia a rodar y cuánto se entierra una rueda que patina, por tipo de suelo (orden de GM)
 //                arena        tierra      grava       asfalto     adoquín     bordillo    losa        baldosa     madera      hierba      escombro    garaje      terrazo     umbral
 export const SURF = [[0.46, 0.085, 1], [0.6, 0.04, 0.25], [0.56, 0.035, 0.08], [0.88, 0.014, 0], [0.78, 0.02, 0], [0.75, 0.05, 0], [0.8, 0.015, 0], [0.6, 0.015, 0], [0.5, 0.02, 0], [0.52, 0.055, 0.35], [0.48, 0.13, 0.1], [0.8, 0.015, 0], [0.62, 0.015, 0], [0.75, 0.02, 0]];
-export const SNAME = ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'concrete', 'concrete', 'tile', 'wood', 'dirt', 'gravel', 'concrete', 'tile', 'concrete'];
+const PACKED = 17; SURF[PACKED] = [0.7, 0.022, 0.04]; // tierra apisonada de las calles
+export const SNAME = ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'concrete', 'concrete', 'tile', 'wood', 'dirt', 'gravel', 'concrete', 'tile', 'concrete']; SNAME[PACKED] = 'dirt';
 
 export class Vehicle {
   constructor(g, o) {
@@ -42,7 +43,7 @@ export class Vehicle {
     for (const [i, d] of this.doors.entries()) { const t = d.open ? 1 : 0; if (d.ang !== t) { const q = d.ang; d.ang = clamp(d.ang + clamp(t - d.ang, -dt * 3.2, dt * 3.2), 0, 1); if (d.ang === 0 && q > 0) this.g.audio?.vehicle?.shot(this, 'close', i); } if (d.auto > 0 && (d.auto -= dt) <= 0) { d.auto = 0; if (d.open && !d.jam) { d.open = false; this.dirty = true; } } }
   }
   // ---------------- conducción
-  ground(lx, ly) { const W = this.g.world, [x, y] = this.toWorld(lx, ly), i = W.idx(x, y); return i < 0 ? 0 : W.gmat[i]; }
+  ground(lx, ly) { const W = this.g.world, [x, y] = this.toWorld(lx, ly), i = W.idx(x, y); return i < 0 ? 0 : W.gmat[i] === 1 && (W.gvar[i] & 127) >= 8 ? PACKED : W.gmat[i]; }
   drive(dt) {
     const D = this.def, K = D.drive, C = this.ctl, m = D.mass, c = Math.cos(this.h), s = Math.sin(this.h); let vf = this.vx * c + this.vy * s, vl = -this.vx * s + this.vy * c;
     // suelo bajo cada rueda (o tramo de oruga)

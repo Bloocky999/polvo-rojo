@@ -20,14 +20,13 @@ uniform sampler2D uHgt; uniform vec2 uGS;
 const float HQ = 7.96875;
 uniform vec4 uWin; // terreno que hay en las texturas, en metros
 #ifdef CHUNKED
-// territorio: las texturas son una ventana de 2048 × 2048 celdas que da la vuelta sobre sí misma, y el azar usa los bits
-// exactos de la coordenada (con la fórmula de abajo el dibujo se rompe en franjas a partir de unos cientos de metros)
+// territorio: las texturas son una ventana de 2048 × 2048 celdas que da la vuelta sobre sí misma. El azar usa los bits exactos
+// de la coordenada: con fract() salía una trama de puntos y, lejos del origen, franjas
 #define WR(c) ((c)&ivec2(2047))
-float h21(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(0.)); uint h=q.x*0x9E3779B1u^(q.y*0x85EBCA77u+0x165667B1u); h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; h^=h>>15; return float(h>>8)/16777216.; }
 #else
 #define WR(c) (c)
-float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 #endif
+float h21(vec2 p){ uvec2 q=floatBitsToUint(p+vec2(0.)); uint h=q.x*0x9E3779B1u^(q.y*0x85EBCA77u+0x165667B1u); h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; h^=h>>15; return float(h>>8)/16777216.; }
 vec2 h22(vec2 p){ float n=h21(p); return vec2(n,h21(p+n+17.31)); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),u.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x),u.y); }
@@ -124,8 +123,13 @@ void main(){
 const MATS = `
 uniform sampler2D uMat; uniform sampler2D uBld; uniform float uT;
 float AA=0.01;
+// distancia en metros al borde de una celda de Voronói deformada: grietas que serpentean, no polígonos de regla. s: tamaño de la celda
+float creek(vec2 p,float s,float k){ vec2 q=p+(vec2(vn(p*2.6/s),vn(p*2.6/s+31.))-.5)*s*.55+(vec2(vn(p*9./s),vn(p*9./s+13.))-.5)*s*.16; return voro(q/s+k).y*s*.5; }
 vec3 sandCol(vec2 p){ float lf=fbm(p*0.06,4), mf=fbm(p*0.7,3);
-  vec3 c=mix(vec3(0.70,0.55,0.37),vec3(0.80,0.66,0.47),lf); c=mix(c,vec3(0.86,0.75,0.57),smoothstep(.55,.85,mf)*.45); return c; }
+  vec3 c=mix(vec3(0.555,0.485,0.39),vec3(0.655,0.585,0.48),lf); c=mix(c,vec3(0.72,0.655,0.55),smoothstep(.55,.85,mf)*.4); return c; }
+// lo que hay encima de la tierra suelta: cantos con su sombra, en corros, y zonas pisadas más oscuras y lisas
+void loose(vec2 p,inout vec3 c,inout float h){ float z=fbm(p*.33+50.,3), tr=smoothstep(.50,.60,fbm(p*.17+80.,3)); c*=1.-.17*tr;
+  vec2 q=p*4.3; vec3 v=voro(q); float on=step(1.-.20*smoothstep(.48,.72,z),v.z), r=.07+.17*fract(v.z*37.)*(.7+.6*vn(p*19.)), st=(1.-smoothstep(r-.05,r,v.x))*on, sh=(1.-smoothstep(r,r+.09,v.x))*on; c*=1.-.16*sh; c=mix(c,mix(vec3(.43,.40,.36),vec3(.66,.62,.55),fract(v.z*91.))*(.8+.3*vn(p*34.)),st); h+=st*1.1; }
 void gSand(vec2 p,out vec3 c,out float h){
   c=sandCol(p); vec2 wd=vec2(0.857,0.515);
   float warp=fbm(p*0.55,3)*7.+vn(p*1.7)*1.6; float rip=sin(dot(p,wd)*8.5+warp); float rA=smoothstep(.38,.72,fbm(p*0.13+3.,3));
@@ -133,30 +137,40 @@ void gSand(vec2 p,out vec3 c,out float h){
   vec3 v=voro(p*5.5); float peb=(1.-smoothstep(.07,.13,v.x))*step(.86,v.z);
   c=mix(c,vec3(0.52,0.45,0.37)*(0.75+0.5*h21(v.zz)),peb);
   float tuft=(1.-smoothstep(0.,.3,voro(p*1.3+9.).x))*step(.93,voro(p*1.3+9.).z); c=mix(c,vec3(0.55,0.52,0.3),tuft*0.6*vn(p*40.));
-  h=rip*rA*0.45+g*0.25+peb*0.8;
+  h=rip*rA*0.45+g*0.25+peb*0.8; loose(p,c,h);
 }
 void gDirt(vec2 p,int v,out vec3 c,out float h){
-  c=mix(vec3(0.53,0.42,0.30),vec3(0.66,0.53,0.39),fbm(p*0.11,4)); float g=vn(p*28.)*vn(p*70.); c*=0.84+0.45*g;
+  c=mix(vec3(0.47,0.395,0.31),vec3(0.60,0.52,0.42),fbm(p*0.11,4)); float g=vn(p*28.)*vn(p*70.); c*=0.84+0.45*g;
   vec3 vo=voro(p*8.); float st=(1.-smoothstep(.06,.12,vo.x))*step(.66,vo.z); c=mix(c,vec3(0.47,0.42,0.36)*(0.75+0.5*vo.z),st*0.85);
-  float cr=(1.-smoothstep(0.,.028,voro(p*1.5+vec2(fbm(p*2.,2))*0.6).y))*smoothstep(.48,.7,fbm(p*0.25,2)); c*=1.-0.38*cr;
-  if(v==1){ float rut=smoothstep(0.35,0.05,abs(abs(fract(p.x*0.42)-0.5)-0.22)); c*=1.-0.08*rut; }
+  float cr=(1.-smoothstep(.002,.009+AA*.5,creek(p,.42,3.)))*smoothstep(.58,.72,fbm(p*0.25,2)); c*=1.-0.3*cr;
   h=st*0.7-cr*0.6+g*0.4;
+  if(v>=8){ // calle apisonada: pares de rodadas que siguen la calle y se cruzan, con la tierra suelta echada a los lados y en medio
+    float an=float(v-8)*.04908739; vec2 e=vec2(cos(an),sin(an)); float al=dot(p,e), t=dot(p,vec2(-e.y,e.x)), rut=0., lip=0.;
+    for(int k=0;k<3;k++){ float fk=float(k), w=t+fk*1.37+(fbm(vec2(al*.045+fk*9.,fk*3.+1.),2)-.5)*3.4, y=abs(abs(fract(w/3.7)-.5)*3.7-.74), m=smoothstep(.40,.58,fbm(vec2(al*.06+fk*17.,floor(w/3.7)*5.+fk),2)); y+=(vn(p*7.)-.5)*.035; rut=max(rut,(1.-smoothstep(.10,.15,y))*m); lip=max(lip,(smoothstep(.12,.16,y)-smoothstep(.18,.32,y))*m); }
+    c=mix(c,vec3(.585,.52,.43)*(.9+.2*fbm(p*.5,3))*(.92+.16*g),.62); vec3 c2=c; float h2=h; loose(p+7.,c2,h2); c=mix(c2,c,max(rut,.35)); h=mix(h2,h*.5,rut);
+    c*=1.-.17*rut*(.7+.3*step(.5,fract(al*5.5+t*2.)))+.0; c*=1.+.10*lip; h+=lip*.55-rut*.75; }
+  else loose(p+7.,c,h);
 }
-void gGravel(vec2 p,out vec3 c,out float h){ vec3 v=voro(p*14.), v2=voro(p*31.+4.);
-  vec3 s=mix(vec3(0.5,0.47,0.42),vec3(0.72,0.68,0.6),v.z); c=s*(0.55+0.45*smoothstep(0.,.25,v.y))*(0.9+0.15*vn(p*90.)); c=mix(c,vec3(0.45,0.38,0.3),smoothstep(.6,1.,v2.x)*0.4); h=(1.-v.x)*0.8+v2.y*0.3; }
+void gGravel(vec2 p,out vec3 c,out float h){ // zahorra: piedra suelta de varios tamaños medio hundida en tierra
+  vec2 q=p+(vec2(vn(p*3.),vn(p*3.+9.))-.5)*.12; vec3 v=voro(q*9.), v2=voro(q*21.+4.); float n=fbm(p*.7,3); vec3 e=mix(vec3(.47,.41,.33),vec3(.585,.52,.43),n)*(.86+.2*vn(p*45.));
+  float r=.16+.22*fract(v.z*53.), a=(1.-smoothstep(r-.07,r,v.x))*step(.42,v.z), a2=(1.-smoothstep(.20,.30,v2.x))*step(.30,v2.z), s=(1.-smoothstep(r,r+.12,v.x))*step(.42,v.z);
+  c=mix(e,mix(vec3(.45,.42,.37),vec3(.64,.60,.53),fract(v2.z*17.)),a2*.7); c*=1.-.2*s; c=mix(c,mix(vec3(.43,.405,.365),vec3(.66,.625,.56),fract(v.z*29.))*(.86+.2*vn(p*60.)),a); h=max(a*(1.-v.x)*1.1,a2*.45); }
 void gAsphalt(vec2 p,int v,out vec3 c,out float h){
-  float lf=fbm(p*0.045,3), mf=fbm(p*0.38,3);
-  vec3 base= v==1 ? mix(vec3(0.17,0.17,0.175),vec3(0.24,0.235,0.23),lf*0.8+mf*0.3) : mix(vec3(0.20,0.195,0.19),vec3(0.31,0.30,0.285),lf*0.8+mf*0.3);
-  float ag=vn(p*95.), ag2=vn(p*47.+7.); c=base*(0.82+0.34*ag); c=mix(c,vec3(0.52,0.5,0.46),smoothstep(.8,.94,ag2)*0.55);
-  vec2 q=p*0.5+vec2(fbm(p*0.65,3),fbm(p*0.65+5.,3))*1.3; vec3 vo=voro(q); float crack=(1.-smoothstep(0.,.03,vo.y))*smoothstep(.42,.68,fbm(p*0.11+2.,3));
-  // remiendos: cada uno con su tamaño, su giro y el borde irregular
-  vec2 ps=vec2(6.3,5.1), pc=floor(p/ps); float ph=h21(pc+31.+float(v)*7.);
-  if(ph>0.7){ float r1=h21(pc+5.), r2=h21(pc+17.); vec2 q2=(fract(p/ps)-.5-vec2(r1-.5,r2-.5)*.3)*ps; float an=(r2-.5)*.7, ca=cos(an), sa=sin(an); q2=vec2(q2.x*ca+q2.y*sa,q2.y*ca-q2.x*sa)+(vec2(vn(p*2.1),vn(p*2.1+8.))-.5)*.3; vec2 hs=vec2(.6+r1*.9,.5+r2*.6), b2=abs(q2)-hs; float e=-(length(max(b2,0.))+min(max(b2.x,b2.y),0.)-.12); float in2=smoothstep(0.,.05,e); c=mix(c,vec3(0.135,0.133,0.13)*(0.85+0.3*ag)*(0.9+.25*fbm(p*.9,2)),in2*.72); crack*=1.-in2; c*=1.-.3*(1.-smoothstep(0.,.05,abs(e))); }
-  float oil=smoothstep(.6,.82,fbm(p*0.55+11.,4))*step(.52,fbm(p*0.07+4.,2)); c*=1.-0.32*oil;
-  float tar=(1.-smoothstep(0.,.05,voro(p*0.32+40.).y))*step(.62,fbm(p*0.19,2)); c=mix(c,vec3(0.07),tar*0.75);
-  c=mix(c,vec3(0.045),crack*0.85);
-  float wear=smoothstep(0.3,0.0,abs(fract(p.y*0.2222+0.3)-0.5)-0.3)*0.0; c*=1.+wear;
-  h=ag*0.35+ag2*0.2-crack*0.9-tar*0.2;
+  float lf=fbm(p*0.05,3), mf=fbm(p*0.6,3);
+  vec3 base= v==1 ? vec3(0.225,0.225,0.228) : vec3(0.315,0.308,0.295); base*=.88+.16*lf+.1*mf;
+  // árido: piedra clara y oscura del tamaño que se ve a esta distancia, y huecos donde ha saltado
+  float ag=vn(p*41.), ag2=vn(p*23.+7.), ag3=vn(p*78.+3.); c=base*(.86+.17*ag+.12*ag3); c=mix(c,vec3(.50,.485,.455),smoothstep(.80,.93,ag)*.5); c*=1.-.22*smoothstep(.76,.92,ag2);
+  float zone=fbm(p*.13+2.,3), w=.004+.011*vn(p*1.9), aw=AA*.55;
+  float cr=(1.-smoothstep(w,w+.007+aw,creek(p,2.7,0.)))*smoothstep(.40,.52,zone)*step(.22,vn(p*1.1+9.))*min(1.,(w+.005)/max(aw,.001)*1.4);
+  // piel de cocodrilo: solo donde el firme está vencido
+  float al=smoothstep(.70,.76,fbm(p*.24+40.,3)); if(al>0.) cr=max(cr,al*.5*(1.-smoothstep(.002,.007+aw,creek(p,.21,5.))));
+  // cordones de sellado: finos y curvos
+  float seal=(1.-smoothstep(.022,.030+aw,creek(p+31.,7.5,2.)))*smoothstep(.50,.55,fbm(p*.11+60.,2)); c=mix(c,vec3(.105)*(.9+.2*ag),seal*.55); cr*=1.-seal;
+  // remiendos de zanja: rectos, con la junta sellada
+  vec2 ps=vec2(11.3,8.7), pc=floor(p/ps); float ph=h21(pc+31.+float(v)*7.);
+  if(ph>0.76){ float r1=h21(pc+5.), r2=h21(pc+17.); vec2 q2=abs((fract(p/ps)-.5-vec2(r1-.5,r2-.5)*.4)*ps)-vec2(.45+r1*1.3,.4+r2*.5); float e=-max(q2.x,q2.y)+(vn(p*6.)-.5)*.03, in2=smoothstep(0.,.02,e); c=mix(c,vec3(.235,.23,.222)*(.86+.24*ag),in2*.8); cr*=1.-in2; c*=1.-.45*(1.-smoothstep(.012,.03,abs(e))); }
+  c=mix(c,vec3(0.075,.07,.062),cr*0.68);
+  h=ag*0.3+ag3*.16-cr*0.9-seal*0.15;
 }
 void gPaver(vec2 p,int v,out vec3 c,out float h){
   vec2 s= v==1 ? vec2(0.22,0.11) : vec2(0.4,0.4); vec2 g=p/s; if(v==1) g.x+=step(1.,mod(floor(g.y),2.))*0.5;
@@ -171,7 +185,7 @@ void gPaver(vec2 p,int v,out vec3 c,out float h){
 void gCurb(vec2 p,int v,out vec3 c,out float h){
   vec3 col=vec3(0.70,0.68,0.63)*(0.84+0.22*vn(p*32.))*(0.9+0.12*fbm(p*0.8,3));
   if(v>0){ float st=step(.5,fract((p.x+p.y)*0.9)); vec3 pc= v==1 ? mix(vec3(0.07),vec3(0.86,0.85,0.8),st) : mix(vec3(0.62,0.12,0.09),vec3(0.86,0.85,0.8),st);
-    col=mix(col,pc,0.88*smoothstep(.3,.6,fbm(p*3.1,3))); }
+    col=mix(col,pc,0.86*smoothstep(.36,.44,fbm(p*6.5,4))); }
   c=col; h=0.4+0.25*vn(p*32.);
 }
 void gSlab(vec2 p,int v,out vec3 c,out float h){
@@ -268,8 +282,8 @@ void roofMat(vec2 p,int type,int tint,out vec3 c,out float h,out float spec){
   vec2 pg=p/vec2(2.6,2.1); vec2 pid=floor(pg), pf=fract(pg); float ph=h21(pid+float(tint)*7.);
   vec2 ps=vec2(0.18+0.25*h21(pid+3.),0.18+0.25*h21(pid+9.)); vec2 pq=abs(pf-.5-0.2*(vec2(h21(pid+1.),h21(pid+2.))-.5))-ps;
   float rpatch=step(0.84,ph)*(1.-smoothstep(-0.01,0.01+AA,max(pq.x,pq.y)));
-  float crack=abs(fbm(p*0.55+float(tint)*5.,3)-0.5); float cord=(1.-smoothstep(.006,.012+AA,crack))*smoothstep(.45,.7,fbm(p*0.2+2.,2));
-  float bit=max(rpatch,cord*0.9); cc=mix(cc,vec3(0.25,0.24,0.23)*(0.88+0.2*vn(p*30.)),bit*0.85);
+  float cord=(1.-smoothstep(.014,.022+AA*.5,creek(p+float(tint)*5.,4.6,1.)))*smoothstep(.47,.54,fbm(p*0.2+2.,2));
+  float bit=max(rpatch,cord*0.6); cc=mix(cc,vec3(0.25,0.24,0.23)*(0.88+0.2*vn(p*30.)),bit*0.85);
   float seam=(1.-smoothstep(0.,.02+AA,abs(fract(p.x*0.25+float(tint)*0.3)-.5)*4.-1.9))*0.0; cc*=1.-seam;
   cc*=1.-0.08*smoothstep(.5,.9,fbm(p*1.6+9.,3)); float dust=smoothstep(.55,.9,fbm(p*0.35+3.,3)); cc=mix(cc,sandCol(p),dust*0.35);
   c=cc; h=bit*0.4+vn(p*55.)*0.25; spec=bit*0.15;
@@ -362,6 +376,9 @@ vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.);
 void main(){
   vec2 wp=uCam.xy+vUv*uCam.zw; float mpp=uCam.z/uRes.x;
   vec4 low=texture(uLow,vUv), act=texture(uAct,vUv), sh4=texture(uShd,vUv), high=texture(uHigh,vUv), fx=texture(uFx,vUv);
+  // volumen y contacto de personajes y vehículos: con la silueta de alrededor se saca hacia dónde cae cada borde (la luz lo modela) y
+  // cuánto tapa el cielo al suelo de al lado, que es lo que los separa del terreno
+  vec2 aG=vec2(0.); float aO=0.; { vec2 r1=.055/uCam.zw, r2=.13/uCam.zw; for(int i=0;i<8;i++){ float an=float(i)*.7853982+.39; vec2 d=vec2(cos(an),sin(an)); aG+=d*smoothstep(.6,.97,texture(uAct,vUv+d*r1).a); if(uQ>0) aO+=smoothstep(.6,.97,texture(uAct,vUv+d*r2).a); } aG*=.125; aO=uQ>0 ? aO*.125 : min(1.,length(aG)*2.); }
   low=act+low*(1.-act.a); // los personajes van por encima de los objetos y no se oscurecen con su propia sombra
   // sombras que se mueven: quitan sol, no pintan negro. Donde ya no llega el sol no queda nada que quitar, y se funden con las del mapa
   float shS=min(1.,max(sh4.r,max(0.,sh4.a-max(sh4.r,sh4.b))*2.4)), shC=sh4.b;
@@ -373,10 +390,8 @@ void main(){
   AA=mpp;
   float outD = inside ? 0. : length(max(max(uWin.xy-wp, wp-uWin.zw),0.));
   if(!inside){ gm=0; bid=0; k.top=0.; k.lo=0.; k.hi=0.; k.sm=0; k.win=false; k.door=false; dust=0.;
-#ifdef CHUNKED
     // más allá del borde sigue el mismo terreno (y la carretera): el límite del mapa no se ve como un corte
-    vec4 me=texelFetch(uMat,WR(cellOf(clamp(wp+(vec2(vn(wp*2.3),vn(wp*2.3+17.))-.5)*.6,uWin.xy+.2,uWin.zw-.2))),0); int ge=int(me.r*255.+.5); if(ge<=3 && int(me.b*255.+.5)==0){ gm=ge; gv=int(me.g*255.+.5)&127; dust=me.a; } else { gm=0; gv=0; }
-#endif
+    vec4 me=texelFetch(uMat,WR(cellOf(clamp(wp+(vec2(vn(wp*2.3),vn(wp*2.3+17.))-.5)*.6,uWin.xy+.2,uWin.zw-.2))),0); int ge=int(me.r*255.+.5); float far=outD*.16+(fbm(wp*.7,3)-.5)*1.1; if((ge<=3 || (ge<=6 && far<.55)) && int(me.b*255.+.5)==0 && far<1.5){ gm=ge; gv=int(me.g*255.+.5)&127; dust=max(me.a,smoothstep(-.1,1.3,far)); } else { gm=0; gv=0; }
   }
   vec4 bl= bid>0 ? texelFetch(uBld,ivec2(bid,0),0) : vec4(0);
   float roofA=bl.r; int rtype=int(bl.g*255.+.5), rtint=int(bl.b*255.+.5);
@@ -404,12 +419,10 @@ void main(){
     nMac=bevel(wp,k.top,col(cl1).top,col(cr1).top,col(cu1).top,col(cd1).top);
     albL*=1.-0.35*(1.-nMac.z);
   } else {
-#ifdef CHUNKED
     // campo abierto: el borde de la carretera y las manchas de tierra no siguen la cuadrícula
     if(inside && bid==0 && !propC && gm!=4 && softG(gm)){ vec2 wq=wp+(vec2(vn(wp*2.3),vn(wp*2.3+17.))-.5)*.62+(vec2(vn(wp*8.),vn(wp*8.+5.))-.5)*.24; ivec2 c3=cellOf(wq); vec4 m3=texelFetch(uMat,WR(c3),0); int g3=int(m3.r*255.+.5), v3=int(m3.g*255.+.5); if(inW(wq) && softG(g3) && v3<128 && int(m3.b*255.+.5)==0 && col(c3).top<0.1){ gm=g3; gv=v3; vec2 fq=wq*8.-.5, ff=fract(fq); ivec2 b0=ivec2(floor(fq)); dust=mix(mix(texelFetch(uMat,WR(b0),0).a,texelFetch(uMat,WR(b0+ivec2(1,0)),0).a,ff.x),mix(texelFetch(uMat,WR(b0+ivec2(0,1)),0).a,texelFetch(uMat,WR(b0+ivec2(1,1)),0).a,ff.x),ff.y); } }
-#endif
     groundMat(wp,gm,gv,albL,hL,rough);
-    if(dust>0.){ float dm=clamp(dust*1.6*smoothstep(.25,.75,fbm(wp*1.1,3)+dust*0.6),0.,1.); vec3 sc; float sh2; gSand(wp,sc,sh2); albL=mix(albL,sc,dm); hL=mix(hL,sh2,dm); }
+    if(dust>0.){ vec2 wd=vec2(wp.x*.857+wp.y*.515,wp.y*.857-wp.x*.515); float tr=fbm(vec2(wd.x*.35,wd.y*1.5),3), gr=vn(wp*37.)*.6+vn(wp*71.)*.4; float dm=clamp(dust*.62*(.55+.9*tr)+smoothstep(.56,.80,tr*.62+gr*.38+dust*.16)*dust*.75,0.,.92)*(.74+.26*gr); vec3 sc; float sh2; gSand(wp,sc,sh2); albL=mix(albL,sc*.93,dm); hL=mix(hL,sh2,dm); }
     zL= floorGap ? 0. : (hasGap ? k.lo : k.top);
     if(propC) zL=0.;
     if(gm==5) zL=0.15;
@@ -447,7 +460,9 @@ void main(){
         for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; vec4 mq=texelFetch(uMat,WR(cc),0); if(int(mq.g*255.+.5)<128) continue; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01;
           vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SO=litAt(wq, hg ? kk.lo : kk.top, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
     SO.x*=1.-shS*(1.-act.a);
-    vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); vec3 cs=shade(a,vec3(0.,0.,1.),Pp,SO.x,max(SO.y,0.12),cl,0.); colL=mix(colL,cs,low.a); }
+    vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); float wa=act.a/max(low.a,.01); vec3 nA=normalize(vec3(-aG*2.3*wa,1.)); if(wa<.5) a*=.90+.20*fbm(wp*5.,3)-.10*step(.80,vn(wp*31.));
+    vec3 cs=shade(a,nA,Pp,SO.x,max(SO.y,0.12),cl,0.)+a*uSkyC*.22*wa; colL=mix(colL,cs,low.a); }
+  colL*=1.-.62*aO*(1.-act.a);
   // ---- niebla de visión (lo que el operador no puede ver queda oscuro y desaturado)
   float vis = polar(0,uEye.xy,uEye.w,wp,0.28)*(1.-smoothstep(uEye.w*0.93,uEye.w,distance(wp,uEye.xy))); vis=max(vis,uAll);
   float lum=dot(colL,vec3(0.3,0.59,0.11));
@@ -467,7 +482,7 @@ void main(){
         if(q1.door||q2.door){ bool op = q1.door ? q1.hi>q1.lo+0.1 : q2.hi>q2.lo+0.1; ow = op ? 4 : 2; }
         else if(ow!=2 && ow!=4 && (q1.win||q2.win)){ bool gl = q1.win ? q1.glass : q2.glass; if(!gl) ow=3; else if(ow==0) ow=1; } }
       if(ow>0){ int ext=0; for(int i=0;i<4;i++){ ivec2 d=ivec2(i==0?5:i==1?-5:0, i==2?5:i==3?-5:0); if(int(texelFetch(uMat,WR(c+d),0).b*255.+.5)!=bid) ext=1; }
-        if(ext==1){ vec3 mk= ow==1 ? vec3(0.50,0.66,0.74) : ow==2 ? vec3(0.30,0.18,0.09) : ow==3 ? vec3(0.07,0.075,0.085) : vec3(0.03,0.025,0.02);
+        if(ext==1){ vec3 mk= ow==1 ? vec3(0.44,0.53,0.56) : ow==2 ? vec3(0.30,0.18,0.09) : ow==3 ? vec3(0.07,0.075,0.085) : vec3(0.03,0.025,0.02);
           // cristal roto: hueco oscuro con esquirlas claras; puerta abierta: hueco negro con el marco de madera
           if(ow==3){ float sh=step(0.72,fbm(wp*30.,2)); mk=mix(mk,vec3(0.62,0.74,0.8),sh*0.8); }
           float edge = (k.win||k.door) ? 1. : 0.7; ra=mix(ra,mk,0.88*edge); rh=0.; } } }
@@ -508,7 +523,7 @@ void main(){
   c+=texture(uBloom,uv).rgb*0.45;
   float l=dot(c,vec3(.299,.587,.114));
   c=mix(vec3(l),c,1.06-uFX.z*0.85-uFX.x*0.2);
-  vec3 sh=mix(vec3(0.95,1.0,1.05),vec3(0.88,0.96,1.14),uNight); vec3 hl=mix(vec3(1.05,1.0,0.93),vec3(1.0,0.99,0.97),uNight);
+  vec3 sh=mix(vec3(0.95,1.0,1.05),vec3(0.88,0.96,1.14),uNight); vec3 hl=mix(vec3(1.03,1.0,0.955),vec3(1.0,0.99,0.97),uNight);
   c*=mix(sh,hl,smoothstep(.15,.8,l));
   c=mix(c,smoothstep(0.,1.,c),0.25);
   // imagen del visor: el color del fósforo elegido, halo en las luces, centelleo de los tubos y el borde redondo de las dos lentes

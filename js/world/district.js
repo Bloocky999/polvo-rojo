@@ -482,5 +482,6 @@ export function buildDistrict(world) {
   S('Q', 166.0, 104.5, Math.PI / 2, 'akm', 'idle', null);
   S('Q', 112.5, 113.0, 0, 'ak74', 'idle', null, { crouch: 1 });
 
+  W.dirtRoads(out.marks);
   return out;
 }

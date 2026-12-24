@@ -99,3 +99,6 @@ Un cohete de carga hueca (PG-7V, AT4, PG-15V) en un vehículo sin coraza revient
 motor y mandos y suele dejarlo inservible. En pruebas, un impacto deja fuera de combate más del 80 % de los Humvee y las camionetas. El camión
 aguanta algo mejor por tamaño. En el BMP-1, si perfora, las esquirlas alcanzan a todo el compartimento y la munición salta en la mitad de los
 casos. La granada de 40 mm también hiere a los de dentro, pero no destruye el vehículo de un tiro.
+
+Las calles de los barrios y los caminos son de tierra apisonada (`GM.DIRT` con la variante `TRACK` + ángulo, en `materials.js`): agarran menos
+que el asfalto y más que la tierra suelta. En Karzhán solo la carretera principal conserva asfalto, viejo y comido por el polvo.

@@ -342,7 +342,7 @@ export class Actor {
       }
     }
   }
-  canFire() { const gun = this.gun; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.lying && (this.overK === 0 || this.overK > 0.85) && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
+  canFire() { const gun = this.gun; if (this.stagT > this.g.time) return false; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.lying && (this.overK === 0 || this.overK > 0.85) && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
   // encasquillamiento: tirar del cerrojo, sacar el cartucho atascado y volver a alimentar
   startClear() {
     const gun = this.gun; if (!gun.jam || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel')) || this.busy) return false;
@@ -362,7 +362,7 @@ export class Actor {
   // dispara una bala; spread en radianes; aimZ = altura objetivo; aimDist = distancia al punto apuntado
   // free: apunta a un sitio, no a alguien
   fire(spread, aimZ, aimDist, free = false) {
-    const gun = this.gun, w = gun.w, g = this.g; if (this.downed && !this.seated) return false; if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
+    const gun = this.gun, w = gun.w, g = this.g; if ((this.downed && !this.seated) || this.stagT > g.time) return false; if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
     if (gun.jam || gun.hot) { if (gun.cd <= 0) { g.audio?.foley('dryfire', this.x, this.y, 0.7); gun.cd = 0.35; } if (!this.isPlayer) { if (gun.jam) this.startClear(); else if (w.barrel && gun.heat > 0.85) this.startBarrel(); } return false; }
     if (this.act && this.act.soft) this.act = null; // disparar está por delante de cualquier gesto
     if (gun.chamber === 0) { g.audio?.foley('dryfire', this.x, this.y, 0.8); gun.cd = 0.25; return false; }
@@ -413,7 +413,9 @@ export class Actor {
     if (res.prot === 'plate') { g.audio?.impact('plate', this.x, this.y, 1.2, false); g.fx.impact(this.x - dx * 0.2, this.y - dy * 0.2, 1.2, 'metal', 0x888888, -dx, -dy, false); }
     else if (res.prot === 'helmet') { g.audio?.impact('helmet', this.x, this.y, 1.7, false); g.fx.impact(this.x - dx * 0.15, this.y - dy * 0.15, 1.7, 'metal', 0x888888, -dx, -dy, true); }
     else { g.fx.blood(this.x, this.y, dx, dy, part === 'head' ? 1.3 : 1); g.audio?.impact('flesh', this.x, this.y, 1.2, false); }
-    g.events.emit('flinch', this, Math.atan2(dy, dx)); this.hitDirT = 1;
+    g.events.emit('flinch', this, Math.atan2(dy, dx), res.pen); this.hitDirT = 1;
+    // el golpe lo descoloca: da un paso hacia donde lo empuja la bala y durante un momento no puede disparar. Al jugador no se le quita el arma
+    if (!this.isPlayer && !this.remote && !this.mount && !this.veh && !this.downed) { const k = (res.pen ? 1.25 : 0.8) * (this.crouch ? 0.5 : 1); this.vx += dx * k; this.vy += dy * k; this.stagT = g.time + (res.pen ? 0.55 : 0.28); }
     this.lastHitFrom = shooter ? [shooter.x, shooter.y] : null; this.lastHit = { part, E, dx, dy, pen: res.pen };
     if (this.remote) { this.health.dead = false; if (g.net?.isHost) g.net.remoteHit(this, part, dmg, E, dx, dy, shooter, res); return res; }
     if (this.health.dead) this.die(Math.atan2(dy, dx), shooter);

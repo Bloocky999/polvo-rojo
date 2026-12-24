@@ -1,7 +1,7 @@
 // Mundo físico: rejilla de 12,5 cm con columnas verticales que admiten un hueco
 // (ventanas, puertas, espacio bajo techos y toldos). Todas las consultas físicas
 // (colisión, visión, balística, sonido) y las texturas de la GPU salen de aquí.
-import { SM, SMP, GM } from './materials.js';
+import { SM, SMP, GM, trackOf } from './materials.js';
 import { clamp } from '../core/util.js';
 import { fieldKernel } from './field.js';
 
@@ -61,6 +61,11 @@ export class World {
   // ---------- construcción ----------
   ground(x0, y0, x1, y1, gm, gv = 0) { this.rect(x0, y0, x1, y1, (i) => { this.gmat[i] = gm; this.gvar[i] = gv; }); }
   solid(x0, y0, x1, y1, h, mat, gv) { this.rect(x0, y0, x1, y1, (i) => this._solid(i, h, mat, gv)); }
+  // las calles de un barrio, de tierra: fuera el asfalto, la pintura del suelo, las rejillas y los bordillos a rayas. marks: marcas del mapa
+  dirtRoads(marks) {
+    const up = trackOf(Math.PI / 2), along = trackOf(0); for (let i = 0; i < this.n; i++) { const g = this.gmat[i]; if (g !== GM.ASPHALT && g !== GM.CURB) continue; const free = this.top[i] <= 0.2 || (this.flag[i] & F_PROP); if (g === GM.CURB) { if (free) this.gvar[i] = 0; continue; } this.gmat[i] = GM.DIRT; if (free) { const v = this.gvar[i]; this.gvar[i] = v === 0 ? along : v === 2 ? up : 1; } }
+    const out = { dash: 1, line: 1, zebra: 1, stop: 1, drain: 1, manhole: 1, bay: 1 }; for (let k = marks.length - 1; k >= 0; k--) if (out[marks[k].type]) marks.splice(k, 1);
+  }
   _solid(i, h, mat, gv) { this.top[i] = h; this.lo[i] = 0; this.hi[i] = 0; this.smat[i] = mat; this.lmat[i] = mat; this.flag[i] = 0; if (gv !== undefined) this.gvar[i] = gv; }
   _prop(i, h, mat) {
     if (this.hi[i] > this.lo[i]) { if (h > this.lo[i] && !(this.flag[i] & (F_DOOR | F_WIN))) { this.lo[i] = Math.min(h, this.hi[i] - 0.05); this.lmat[i] = mat; } }
@@ -201,7 +206,7 @@ export class World {
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
       const i = y * gw + x, g = this.gmat[i], nz = fbm(x * 0.03, y * 0.03, 4, 7), nz2 = fbm(x * 0.11, y * 0.11, 3, 3);
       let d = (base[g] || 0) * (0.4 + nz * 1.2) + S[i] * 0.9 * (0.35 + nz2);
-      if (this.bid[i] && this.hi[i] > this.lo[i]) d *= 0.35;
+      if (this.bid[i] && this.hi[i] > this.lo[i]) d *= 0.35; if (g === GM.DIRT && this.gvar[i] >= 8) d *= 0.35; /* por donde pasan los coches no se posa */
       this.dust[i] = clamp(Math.round(d * 255), 0, 255);
     }
   }
