@@ -54791,6 +54791,15 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         o.el.remove();
       }
     }
+    // recorre el inventario: dos veces por segundo basta
+    isLow(a) {
+      const t = this.g.time;
+      if (!(Math.abs(t - (this.lowT ?? -9)) < 0.5)) {
+        this.lowT = t;
+        this.lowV = lowAmmo(a);
+      }
+      return this.lowV;
+    }
     mateName(o) {
       if (!o) return "";
       if (o === this.g.player.a) return "ti";
@@ -54841,7 +54850,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         if (H5.painkT > 0) tags.push(`<span class="tag">Analg\xE9sico ${Math.ceil(H5.painkT)} s</span>`);
         if (H5.tq.size) tags.push('<span class="tag">Torniquete</span>');
         if (a.supp > 0.35) tags.push('<span class="tag warn">Bajo fuego</span>');
-        if (!a.act && !a.mount && !a.veh && a.role !== "ammo" && a.alive && !a.downed && !pc.treated && lowAmmo(a) && (g.squad.some((m) => m.a.alive) || g.humans.length > 1 || (g.troops || []).some((q) => q.a.alive))) tags.push('<span class="tag warn">Te queda poca munici\xF3n. K: pedirla</span>');
+        if (!a.act && !a.mount && !a.veh && a.role !== "ammo" && a.alive && !a.downed && !pc.treated && this.isLow(a) && (g.squad.some((m) => m.a.alive) || g.humans.length > 1 || (g.troops || []).some((q) => q.a.alive))) tags.push('<span class="tag warn">Te queda poca munici\xF3n. K: pedirla</span>');
         if (a.act?.supply) tags.push(`<span class="tag">Pasando munici\xF3n a ${this.mateName(a.act.target)}</span>`);
         else if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === "aid" ? "Atendiendo a " + this.mateName(a.act.target) : "Trat\xE1ndote"}</span>`);
         if (pc.treated) {

@@ -31,6 +31,8 @@ export class HUD {
     const el = document.createElement('div'); el.innerHTML = `<b>${esc(name)}</b>${text}`; if (name === 'Mando') el.className = 'mando'; $('radio').appendChild(el); const m = { el, t: 5 }; this.msgs.push(m);
     while (this.msgs.length > 4) { const o = this.msgs.shift(); o.el.remove(); }
   }
+  // recorre el inventario: dos veces por segundo basta
+  isLow(a) { const t = this.g.time; if (!(Math.abs(t - (this.lowT ?? -9)) < 0.5)) { this.lowT = t; this.lowV = lowAmmo(a); } return this.lowV; }
   mateName(o) { if (!o) return ''; if (o === this.g.player.a) return 'ti'; const m = (this.g.mates || this.g.squad || []).find((q) => q.a === o); return m ? m.name : o.hostage ? 'el rehén' : 'compañero'; }
   showOrders() { this.ordT = 4; }
   orderMark(x, y, type) { this.mark = { x, y, type, t: 1.6 }; this.showOrders(); }
@@ -56,7 +58,7 @@ export class HUD {
       if (br > 0) tags.push(`<span class="tag bad">${br > 9 ? 'Hemorragia grave' : 'Hemorragia'} ${Math.round(br * 60)} ml/min</span>`);
       if (a.downed) tags.push('<span class="tag bad">Caído</span>');
       if (H.painEff > 0.45) tags.push('<span class="tag warn">Dolor</span>'); if (H.frac.size) tags.push(`<span class="tag warn">Fractura${H.frac.size > 1 ? 's' : ''}</span>`); if (H.painkT > 0) tags.push(`<span class="tag">Analgésico ${Math.ceil(H.painkT)} s</span>`); if (H.tq.size) tags.push('<span class="tag">Torniquete</span>'); if (a.supp > 0.35) tags.push('<span class="tag warn">Bajo fuego</span>');
-      if (!a.act && !a.mount && !a.veh && a.role !== 'ammo' && a.alive && !a.downed && !pc.treated && lowAmmo(a) && (g.squad.some((m) => m.a.alive) || g.humans.length > 1 || (g.troops || []).some((q) => q.a.alive))) tags.push('<span class="tag warn">Te queda poca munición. K: pedirla</span>');
+      if (!a.act && !a.mount && !a.veh && a.role !== 'ammo' && a.alive && !a.downed && !pc.treated && this.isLow(a) && (g.squad.some((m) => m.a.alive) || g.humans.length > 1 || (g.troops || []).some((q) => q.a.alive))) tags.push('<span class="tag warn">Te queda poca munición. K: pedirla</span>');
       if (a.act?.supply) tags.push(`<span class="tag">Pasando munición a ${this.mateName(a.act.target)}</span>`); else if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === 'aid' ? 'Atendiendo a ' + this.mateName(a.act.target) : 'Tratándote'}</span>`);
       if (pc.treated) { const who = g.actors.find((o) => o.act && o.act.type === 'aid' && o.act.target === a); tags.push(`<span class="tag warn">${who && who.act.supply ? 'Te pasan munición' : 'Te están curando'}: quieto</span>`); } if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
       $('tags').innerHTML = tags.join('');
