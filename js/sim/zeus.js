@@ -6,6 +6,7 @@ import { Squad } from './ai.js';
 import { TroopAI } from '../war/front.js';
 import { Emplacement } from './emplacements.js';
 import { Group } from './zeusGroup.js';
+import { BAG } from './resupply.js';
 import { UNITS, GROUPS, VEHS, SEATS, PROPS, COMPS, LIMITS, TASKS } from './zeusCat.js';
 import { CAT, placeProp } from '../world/props.js';
 import { ENV } from '../world/env.js';
@@ -37,7 +38,7 @@ export class Zeus {
     if (U.side === 2) { ai = g.civil.spawn(p[0], p[1], dir); if (ai) ai.a.zeus = 1; return ai; }
     if (!G) G = this.group(U.side); const sp = { sq: G.name, x: p[0], y: p[1], dir, wpn: U.w, extra: U.x, role: U.r, st: 'idle', tm: U.side };
     if (U.side) ai = g.spawnHostile(sp); else { const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir, guns: U.x ? [U.w, U.x] : [U.w], kit: 'operator', role: U.r || null, armor: { plate: 2, helmet: 1 }, mags: 6, bandages: 2 }); a.sp = sp; a.indoor = g.world.indoor(p[0], p[1]); a.owner = 0; a.grenades = 1; ai = new TroopAI(g, a, sp, g.squads[G.name]); (g.troops || (g.troops = [])).push(ai); g.addActor(a); g.ai.push(ai); }
-    { const a = ai.a; a.zk = k; if (U.am) for (const q of a.guns) if (q.id === U.w) q.ammo = U.am; if (U.gr) a.grenades = U.gr; if (U.sk) ai.skill = U.sk; if (U.lamp) a.torch = a.watch = true; if (!U.side && U.x) for (const q of a.guns) if (q.w.rocket) { q.mag = 0; q.chamber = 1; q.mags = []; if (U.xa) q.ammo = U.xa; } }
+    { const a = ai.a; a.zk = k; if (U.r === 'ammo') a.ammoBag = BAG; if (U.am) for (const q of a.guns) if (q.id === U.w) q.ammo = U.am; if (U.gr) a.grenades = U.gr; if (U.sk) ai.skill = U.sk; if (U.lamp) a.torch = a.watch = true; if (!U.side && U.x) for (const q of a.guns) if (q.w.rocket) { q.mag = 0; q.chamber = 1; q.mags = []; if (U.xa) q.ammo = U.xa; } }
     ai.a.zeus = 1; G.add(ai); return ai;
   }
   group(side, name) { const g = this.g, id = this.gid++, base = name || (side ? 'Célula Z' : 'Equipo Z'), n = g.squads[base] || !name ? `${base}-${id}` : base; g.squads[n] = new Squad(g, n); const G = new Group(this, id, n, side); this.groups.push(G); return G; }
@@ -125,7 +126,7 @@ export class Zeus {
   fresh(a) { const H0 = a.health, H = new Health({}); H.plate = H0.plateClass || a.inv ? Math.max(H0.plate || 0, a.team === 0 ? 100 : H0.plate || 0) : H0.plate; H.plateClass = H0.plateClass; H.helmet = H0.helmet; a.health = H; a.downed = false; a.supp = 0; a.bandages = Math.max(a.bandages || 0, 2); }
   heal(e) { const q = this.get(e); if (!q) return; if (e.k === 'a') { if (!q.alive) return; if (q.remote) { this.toOwner(q, { k: 'heal' }); return; } this.fresh(q); const a = q.ai; if (a && (a.state === 'wounded' || a.state === 'hurt')) { a.state = a.friendly ? 'follow' : a.civ ? 'life' : 'idle'; a.stateT = 0; } } else if (e.k === 'v') { const v = q; for (const k in v.hp) v.hp[k] = 1; v.wear = v.wear.map(() => 0); v.dents = []; v.holes = []; v.leak = 0; v.fire = 0; v.dead = false; v.blown = 0; v.toss = null; if (v.over) { v.over = 0; v.roll = 0; } v.fuel = v.def.fuel; v.dirty = true; this.send({ k: 'vnew', id: v.id }); this.g.events.emit('vehicleFixed', v); } }
   // munición y material
-  supply(a) { if (!a.alive) return; if (a.remote) { this.toOwner(a, { k: 'sup' }); return; } if (a.inv && a.role && ROLES[a.role]) { a.setInventory(buildLoadout(a.role)); } else for (const G of a.guns) { const n = makeGun(G.id, 6); G.mag = n.mag; G.chamber = n.chamber; G.mags = n.mags; G.heat = 0; G.jam = false; } a.grenades = Math.max(a.grenades || 0, 1); if (a === this.g.player.a) this.g.hud?.invChanged?.(); }
+  supply(a) { if (!a.alive) return; if (a.remote) { this.toOwner(a, { k: 'sup' }); return; } if (a.inv && a.role && ROLES[a.role]) { a.setInventory(buildLoadout(a.role)); } else for (const G of a.guns) { const n = makeGun(G.id, 6); G.mag = n.mag; G.chamber = n.chamber; G.mags = n.mags; G.heat = 0; G.jam = false; } if (a.ammoBag !== undefined) a.ammoBag = BAG; a.grenades = Math.max(a.grenades || 0, 1); if (a === this.g.player.a) this.g.hud?.invChanged?.(); }
   // un jugador caído vuelve a la partida, entero y con su equipo
   revive(a, x, y, net) {
     const g = this.g; if (a.alive) return; g.vehicles.remove(a); if (a.mount) a.mount.dismount(); if (a.mort) g.fires.leave(a); for (const v of g.vehicles.list) v.seats.forEach((o, i) => { if (o === a) v.seats[i] = null; }); a.trans = a.pull = null; for (const b of g.loot.list.slice()) if (b.actor === a || b.a === a) g.loot.remove(b); g.events.emit('leave', a); a.view = a.rig = null; a.alive = true; a.gone = false; a.fall = null; a.lastHit = null; a.lastHitFrom = null; a._netDie = false; a.act = null; a.downed = false; a._bc = null; a.deathT = undefined; a.health = new Health({ plate: 3, helmet: 1 }); if (a.role) a.setInventory(buildLoadout(a.role)); a.x = a.px = x; a.y = a.py = y; a.vx = a.vy = 0; a.nb = []; a.veh = null; a.zs = null; a.mount = null; a.crouch = false; g.events.emit('back', a); if (!g.actors.includes(a)) g.actors.push(a); g.overT = false; if (!net) this.send({ k: 'rev', id: a.id, x: r2(x), y: r2(y) }); if (a === g.player.a) { g.player.trigLatch = true; g.hud?.toast('Vuelves a estar en pie'); }

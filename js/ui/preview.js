@@ -2,6 +2,7 @@
 import { h, add, icon, canvas, col } from './kit.js';
 import { portrait, later } from '../render/portrait.js';
 import { UNITS, GROUPS, VEHS, PROPS, COMPS, TOOLS, SIDES } from '../sim/zeusCat.js';
+import { BAG } from '../sim/resupply.js';
 import { WEAPONS, AMMO } from '../sim/weapons.js';
 import { VEHICLES as DEFS } from '../sim/vehicleDefs.js';
 import { EMPK } from '../sim/emplacements.js';
@@ -15,7 +16,7 @@ export function thumb(g, t, k, w = 46, hh = 30) { const c = h('canvas.zTh'); c.w
 const tally = (L) => { const m = new Map(); for (const k of L) m.set(k, (m.get(k) || 0) + 1); return [...m]; };
 // qué hay que saber de ello: [[dato, valor]]
 function facts(t, k) {
-  if (t === 'unit') { const U = UNITS[k]; if (U.side === 2) return [['Lleva', 'Nada'], ['Hace', 'Vida de pueblo, y huye de los tiros']]; return [['Arma', wn(U.w)], U.am ? ['Munición', AMMO[U.am].name] : null, U.x ? ['Además', U.x === 'at4' ? `Un tubo ${AMMO[U.xa || 'at4heat'].name}` : 'RPG-7 con dos cohetes'] : null, U.gr ? ['Granadas', String(U.gr)] : null, U.lamp ? ['De noche', 'Hace la ronda con la linterna encendida'] : null, ['Papel', { leader: 'Manda a su grupo', gunner: 'Fuego de apoyo', dm: 'Tiro de precisión', rpg: U.xa ? 'Contra gente a cubierto' : 'Contra vehículos' }[U.r] || (U.w === 'm1014' ? 'Entrar en casas' : 'Fusilero')]]; }
+  if (t === 'unit') { const U = UNITS[k]; if (U.side === 2) return [['Lleva', 'Nada'], ['Hace', 'Vida de pueblo, y huye de los tiros']]; return [['Arma', wn(U.w)], U.am ? ['Munición', AMMO[U.am].name] : null, U.x ? ['Además', U.x === 'at4' ? `Un tubo ${AMMO[U.xa || 'at4heat'].name}` : 'RPG-7 con dos cohetes'] : null, U.r === 'ammo' ? ['Reparte', `${BAG} cargadores o cintas`] : null, U.gr ? ['Granadas', String(U.gr)] : null, U.lamp ? ['De noche', 'Hace la ronda con la linterna encendida'] : null, ['Papel', { leader: 'Manda a su grupo', gunner: 'Fuego de apoyo', dm: 'Tiro de precisión', ammo: 'Reabastece a los suyos', rpg: U.xa ? 'Contra gente a cubierto' : 'Contra vehículos' }[U.r] || (U.w === 'm1014' ? 'Entrar en casas' : 'Fusilero')]]; }
   if (t === 'veh') { const D = DEFS[k]; return [['Plazas', String(D.seats.length)], ['Armas', D.guns.length ? D.guns.map((q) => (q.coax ? 'Cañón de 73 mm y PKT' : wn(q.w))).join(', ') : 'Ninguna'], ['Protección', D.body.ifv ? 'Blindado, para la M2 de frente' : D.body.armor ? 'Blindado contra fusil' : 'Chapa: no para balas'], ['Peso', `${num(D.mass / 1000)} t`]]; }
   if (t === 'group') { const G = GROUPS[k]; return [G.v ? ['Vehículo', VEHS[G.v]] : null, ...tally((G.e || []).map((q) => q[0])).map(([q, n]) => [`${n} ×`, EMPK[q].n]), ...tally(G.u).map(([u, n]) => [`${n} ×`, UNITS[u].n])]; }
   if (t === 'comp') return tally(COMPS[k].L.map((q) => q[0])).map(([q, n]) => [`${n} ×`, PN[q] || (EMPK[q.slice(2)] || {}).n || q]);

@@ -2,7 +2,8 @@
 // puede mandar ahí y ahora, a todo el equipo o a quien se elija. Las órdenes salen por game.giveOrder, igual que las de una tecla.
 import { h, add, icon } from './kit.js';
 import { clearRoute } from '../sim/ai.js';
-import { ROLES } from '../sim/items.js';
+import { ROLES, lowAmmo } from '../sim/items.js';
+import { askAmmo } from '../sim/resupply.js';
 import { store } from '../core/util.js';
 import { carOK, carFor, gunsFor } from '../sim/game.js';
 import { gunName } from '../sim/emplacements.js';
@@ -20,6 +21,7 @@ export function ordersAt(g, x, y, car, sq) {
   if (g.terr && v && drv) here.push({ t: 'drive', n: 'Conducid hasta aquí', s: nm, i: 'convoy', v: v.id });
   here.push({ t: 'move', n: up.length && drv && g.terr ? 'Moveos hasta aquí' : 'Id a pie hasta aquí', i: 'ruta', out: up.length > 0 }); here.push({ t: 'defend', n: 'Defended esta posición', i: 'defensa' });
   if (Math.hypot(x - P.x, y - P.y) < 260) here.push({ t: 'suppress', n: 'Suprimid este punto', i: 'destruir' }); if (W.loadedAt(x, y) && clearRoute(g, x, y, P.x, P.y)) here.push({ t: 'clear', n: 'Limpiad este edificio', i: 'recon' });
+  { const o = [...g.squad.map((m) => m.a), ...g.humans].filter((q) => q !== P && q.alive && !q.gone && !q.veh).map((q) => [q, Math.hypot(q.x - x, q.y - y)]).filter((q) => q[1] < 1.6).sort((p, q) => p[1] - q[1])[0]; if (o) { const n = g.hud.mateName(o[0]); here.push({ t: 'ammo', n: `Llevad munición a ${n}`, c: `Munición a ${n}`, i: 'kit', v: o[0].id }); } if (!P.veh) (lowAmmo(P) ? here : team).push({ t: 'ammo', n: 'Pedir munición', c: 'Pedir munición', s: lowAmmo(P) ? 'vas corto' : '', i: 'kit' }); }
   if (ops) here.push({ t: 'support', n: 'Pedir refuerzos aquí', i: 'info' });
   team.push({ t: 'follow', n: 'Seguidme', i: 'route' }); if (g.terr && v && drv && P.veh !== v) team.push({ t: 'convoy', n: 'Seguidme con el vehículo', s: nm, i: 'convoy', v: v.id }); team.push({ t: 'hold', n: up.length ? 'Alto ahí' : 'Mantened la posición', i: 'stop' }); if (up.length) team.push({ t: 'dismount', n: 'Bajad del vehículo', i: 'dep' });
   { const M = g.fires && g.fires.tubes.filter((q) => !q.dead && !q.side && (!q.user || !q.user.alive)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (M && sq.some((m) => !m.a.downed)) team.push({ t: 'mortar', n: 'Que uno sirva el mortero', s: metros(Math.hypot(M.x - P.x, M.y - P.y)), i: 'mortero', v: M.id }); }
@@ -34,7 +36,7 @@ export function ordersAt(g, x, y, car, sq) {
 // Primer nivel, ocho sectores que no cambian de sitio: arriba lo que pide lo que se señala, abajo «Más». En los demás niveles, el resto. Se usa
 // de dos maneras: tocar º y pulsar, o mantener º, llevar el ratón hacia la orden y soltar. En el centro se lee la orden entera
 const CORTO = { at: 'AT4', mount: 'Subid', drive: 'Conducid', move: 'Id ahí', defend: 'Defended', suppress: 'Suprimid', clear: 'Limpiad', support: 'Refuerzos', follow: 'Seguidme', convoy: 'Seguidme, vehículo', hold: 'Alto', dismount: 'Bajad', mortar: 'Mortero', gun: 'Ametralladora', route: 'Por la ruta', patrol: 'Patrullad', ceder: 'Ceder el mando' };
-const APUNTA = ['at', 'mount', 'gun', 'rec', 'clear'], TAU = Math.PI * 2, NS = 'http://www.w3.org/2000/svg', usos = () => store.get('ordN', {});
+const APUNTA = ['ammo', 'at', 'mount', 'gun', 'rec', 'clear'], TAU = Math.PI * 2, NS = 'http://www.w3.org/2000/svg', usos = () => store.get('ordN', {});
 const parte = (L, n = 8) => (L.length <= n ? L : [...L.slice(0, n - 1), { t: 'mas', n: 'Más órdenes', c: 'Más', i: 'plus', sub: { n: 'Más órdenes', L: parte(L.slice(n - 1), n) } }]);
 export function ringOf(here, team, extra) {
   const all = [...here, ...team], took = new Set(), take = (f) => { const o = all.find((q) => !took.has(q) && f(q)); if (o) took.add(o); return o || null; }, by = (t) => take((q) => q.t === t && !q.at), U = usos(); let top = null; for (const t of APUNTA) { top = take((q) => q.t === t && (here.includes(q) || t === 'rec')); if (top) break; }
@@ -68,7 +70,7 @@ export class OrderMenu {
   // qué hay en la rueda, según a quién se manda. El primer nivel se rehace al cambiar quién recibe la orden
   render() {
     const g = this.g, P = g.player.a, Q = g.lead, U = this.units(), all = this.squad(); this.chips = null; let root;
-    if (!Q.can(P)) { const L = Q.npc ? [{ t: 'lead', id: P.id, n: 'Tomar el mando', c: 'Tomar el mando', i: 'defensa' }, ...this.heirs()] : []; root = { n: `Manda ${Q.name()}`, s: L.length ? Q.txt : 'Solo él puede ceder el mando', L: parte(L) }; }
+    if (!Q.can(P)) { const L = Q.npc ? [{ t: 'lead', id: P.id, n: 'Tomar el mando', c: 'Tomar el mando', i: 'defensa' }, ...this.heirs()] : []; root = { n: `Manda ${Q.name()}`, s: L.length ? Q.txt : 'Solo él puede ceder el mando', L: parte([...L, ...(P.veh ? [] : [{ t: 'ammo', n: 'Pedir munición', c: 'Pedir munición', i: 'kit' }])]) }; }
     else if (this.unit && U.some((q) => q.id === this.unit)) { const u = U.find((q) => q.id === this.unit); this.chips = [this.who0(all, false), this.tabs(U)]; root = { n: u.n, s: `${u.c} ${u.c === 1 ? 'hombre' : 'hombres'}${u.v ? ', en vehículos' : ', a pie'}${u.f ? ', os sigue' : u.g === 'fight' ? ', en combate' : ''}`, L: [u.f ? { t: 'u', o: 'libre', n: 'Volved a lo vuestro', c: 'A lo vuestro', i: 'undo' } : { t: 'u', o: 'seguir', n: 'Seguidnos', c: 'Seguidnos', s: 'a ' + metros(Math.hypot(u.x - P.x, u.y - P.y)), i: 'route' }, { t: 'u', o: 'ir', n: 'Id a este punto y mantenedlo', c: 'Id ahí', i: 'ruta' }, { t: 'u', o: 'asaltar', n: 'Asaltad este punto', c: 'Asaltad', i: 'destruir' }] }; }
     else { this.unit = 0; const sq = all.filter((m) => this.who.has(m.a.id)), every = sq.length === all.length, { here, team } = ordersAt(g, this.at.x, this.at.y, this.car, sq), R = this.recruits(), X = []; const F = this.fires(); if (F) X.push(F); X.push(...R); if (sq.length === 1 && sq[0].a.rec) X.push({ t: 'fuera', id: sq[0].a.id, n: `Vuelve con ${sq[0].a.rec.un}`, c: 'Que se vaya', i: 'undo' }); this.chips = [this.who0(all, every), this.tabs(U)];
       for (const o of team) if (o.t === 'ceder') o.sub = { n: 'Ceder el mando a', s: 'lo recuperas aquí', L: parte(this.heirs()) }; for (const o of [...here, ...team]) if (o.t === 'move' && o.at) o.c = 'A la extracción'; else if (o.t === 'drive' && o.at) o.c = 'A la extracción'; else if (o.t === 'roe') o.c = o.n; else if (o.t === 'gun') o.c = o.n.replace(/^Que \S+ use la /, '').replace(/ (en trípode|del .*)$/, '');
@@ -95,7 +97,7 @@ export class OrderMenu {
   mark(k) { if (k === this.sel) return; const T = this.stack[this.stack.length - 1]; this.sel = k; this.arcs.forEach((p, i) => p.classList.toggle('on', i === k)); this.el.querySelectorAll('.oI').forEach((b) => b.classList.toggle('on', !!this.list[k] && b.ariaLabel === this.list[k].n)); const o = this.list[k]; this.hub.innerHTML = ''; add(this.hub, o ? [h('b', o.n), o.s ? h('small', o.s) : null] : [h('b', T.n), T.s ? h('small', T.s) : null, h('i', this.stack.length > 1 ? 'Clic: volver' : '')]); }
   pick(k) { const o = this.list[k]; if (!o || o.no) return; if (o.sub) { this.stack.push(o.sub); this.arm = null; this.draw(); return; } this.give(o); }
   give(o) {
-    const g = this.g, [x, y] = o.at || [this.at.x, this.at.y], all = this.squad(), who = this.who.size < all.length ? [...this.who] : undefined; if (o.t === 'lead') g.askLead(o.id); else if (o.t === 'fuego') g.askFire(x, y, o.k); else if (o.t === 'u') ask(g, { k: 'u', id: this.unit, o: o.o, x: Math.round(x), y: Math.round(y) }); else if (o.t === 'rec') ask(g, { k: 'rec', id: o.id }); else if (o.t === 'fuera') ask(g, { k: 'fuera', id: o.id }); else if (o.t === 'support') g.askSupport(x, y); else if (!g.giveOrder(o.t, x, y, { v: o.v, who, map: !!this.map })) return;
+    const g = this.g, [x, y] = o.at || [this.at.x, this.at.y], all = this.squad(), who = this.who.size < all.length ? [...this.who] : undefined; if (o.t === 'lead') g.askLead(o.id); else if (o.t === 'fuego') g.askFire(x, y, o.k); else if (o.t === 'u') ask(g, { k: 'u', id: this.unit, o: o.o, x: Math.round(x), y: Math.round(y) }); else if (o.t === 'rec') ask(g, { k: 'rec', id: o.id }); else if (o.t === 'fuera') ask(g, { k: 'fuera', id: o.id }); else if (o.t === 'support') g.askSupport(x, y); else if (o.t === 'ammo') askAmmo(g, o.v); else if (!g.giveOrder(o.t, x, y, { v: o.v, who, map: !!this.map })) return;
     if (!['lead', 'fuera', 'rec', 'u'].includes(o.t)) { const U = usos(); U[o.t] = (U[o.t] || 0) + 1; store.set('ordN', U); } this.hide();
   }
 }

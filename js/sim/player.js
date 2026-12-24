@@ -2,6 +2,7 @@
 // retroceso, apuntado con mira, linterna, vendajes, puertas (abrir/patear) y arma secundaria.
 import { clamp, lerp, noise1, angDiff, S as rg } from '../core/util.js';
 import { GEST, endGesture, restless, actGesture } from './gestures.js';
+import { askAmmo } from './resupply.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
 import { AMMO, pullOf } from './weapons.js';
 import { near } from './spatial.js';
@@ -165,8 +166,9 @@ export class PlayerCtl {
     if (inp.pressed('KeyJ') && a.inv && !a.mount && !a.gun.w.launcher) { const G = a.gun, L = a.inv.ammoTypes(G.w); const cur = G.prefAmmo || G.ammo;
       if (L.length < 2) g.hud?.toast(L.length ? 'Solo llevas ' + (AMMO[L[0]]?.name || L[0]) : 'No llevas munición de recambio para esta arma');
       else { const nx = L[(L.indexOf(cur) + 1) % L.length]; G.prefAmmo = nx; g.audio?.foley('switch', a.x, a.y, 0.4); g.hud?.toast((G.w.tube ? 'Próximos cartuchos: ' : 'Próxima recarga: ') + (AMMO[nx]?.name || nx)); } }
-    // K: el municionero pasa munición al compañero de al lado (primero al que va más corto)
-    if (inp.pressed('KeyK') && a.role === 'ammo' && !a.busy && !a.mount) { const T = this.supplyTarget();
+    // K: el municionero pasa munición al compañero de al lado (primero al que va más corto); los demás la piden
+    if (inp.pressed('KeyK') && (a.role !== 'ammo' || (lowAmmo(a) && !this.supplyTarget())) && g.squad.length + g.humans.length + (g.troops || []).length > 1) askAmmo(g);
+    else if (inp.pressed('KeyK') && a.role === 'ammo' && !a.busy && !a.mount) { const T = this.supplyTarget();
       if (!T) g.hud?.toast('Nadie a tu lado necesita munición que lleves');
       else { const nm = g.hud?.mateName(T.o) || 'compañero'; a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: T.o, done: () => { if (!T.o.alive || !a.alive) return; const n = supply(g, a, T.o); g.audio?.foley('rl_draw', a.x, a.y, 0.8); g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'} a ${nm}` : `A ${nm} no le cabe nada más`); const m = !T.o.remote && g.squad.find((q) => q.a === T.o); if (n && m) g.later(0.4, () => m.a.alive && m.callout('¡Gracias, munición!')); } }; g.audio?.foley('gear', a.x, a.y, 0.6); } }
     if (inp.pressed('KeyV')) { const P = a.primary;

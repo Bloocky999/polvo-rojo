@@ -184,19 +184,30 @@ const needsOf = (a) => { if (a.remote) return a.netAmmo && WEAPONS[a.netAmmo.w] 
 export const ammoState = (a) => { const q = needsOf(a); return q && { w: q.w.id, gl: q.gl ? 1 : 0, n: q.n }; };
 // munición de recambio que le queda a alguien para su arma principal
 export function spareAmmo(a) { const q = needsOf(a); return q ? q.n : 99; }
-export function lowAmmo(a) { return a.alive && spareAmmo(a) <= 1; }
+// con by, un municionero de los que llevan los cargadores contados: también ve lo que le queda a quien no tiene inventario o sirve un arma en trípode
+export function lowAmmo(a, by) { if (by && by.ammoBag > 0) { const q = wantOf(a); return a.alive && !!q && q.n <= 1; } return a.alive && spareAmmo(a) <= 1; }
+function wantOf(a) { const T = a.mount && !a.mount.v && a.mount.gun; if (T) return { w: T.w, n: T.mags.length, G: T }; const q = needsOf(a); if (q || a.remote) return q; const G = a.guns && a.guns[0]; return G ? { w: G.w, n: G.mags.length, G } : null; }
+// los objetos que salen de una bolsa contada, a la medida de quien los recibe
+const OF = {}; const magFor = (w) => (w.tube ? 'ammo_buck' : OF[w.magType] || (OF[w.magType] = Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].magType === w.magType && ITEMS[k].cap === w.mag) || Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].magType === w.magType)));
+function fromBag(g, giver, recv) {
+  const q = wantOf(recv); if (!q) return 0; const n = Math.min(3, giver.ammoBag); if (q.G) { for (let k = 0; k < n; k++) q.G.mags.push(q.w.mag); giver.ammoBag -= n; return n; }
+  const id = magFor(q.w); if (!id) return 0; const items = Array.from({ length: n }, () => mkItem(id)); giver.ammoBag -= n; if (recv.remote) { recv.netAmmo.n += n; g.net.sendSupply(giver, recv, items); return n; } const left = receiveItems(recv, items).length; giver.ammoBag += left; return n - left;
+}
 const isMain = (it, w) => (w.tube ? it.def.kind === 'ammo' && it.def.cal === '12g' : it.def.magType === w.magType && it.count > 0);
 // ¿le sirve este objeto a quien lo recibe? (cargador de su tipo, caja de su calibre, o 40 mm si lleva lanzagranadas)
 export function suits(it, recv) { const q = needsOf(recv); return !!q && (isMain(it, q.w) || (q.gl && it.def.magType === '40mm')); }
 // lo que el municionero puede pasar para el arma de otro: hasta 3 cargadores (o cajas) y 2 granadas de 40 mm
 function suppliesFor(giver, recv) { const q = needsOf(recv); if (!q || !giver.inv) return []; const all = giver.inv.all();
   return all.filter((it) => isMain(it, q.w)).slice(0, 3).concat(q.gl ? all.filter((it) => it.def.magType === '40mm').slice(0, 2) : []); }
-export function canSupply(giver, recv) { return giver !== recv && giver.role === 'ammo' && suppliesFor(giver, recv).length > 0; }
+// share: se lo han pedido a uno que no es municionero, y le sobra
+export function canSupply(giver, recv, share) { if (giver === recv) return false; if (giver.ammoBag > 0) { const q = wantOf(recv); return !!q && (!!q.G || !!magFor(q.w)); } return giver.role === 'ammo' ? suppliesFor(giver, recv).length > 0 : !!share && spares(giver, recv).length > 0; }
+// lo que puede ceder un compañero cualquiera: un cargador, o dos si va sobrado, sin quedarse con menos de tres
+function spares(giver, recv) { const q = needsOf(recv); if (!q || !giver.inv) return []; const L = giver.inv.all().filter((it) => isMain(it, q.w)), n = q.w.tube ? L.length - 1 : L.length - 3; return n > 0 ? L.slice(-Math.min(2, n)) : []; }
 // mete los objetos en el inventario de alguien de esta máquina; devuelve los que no caben
 export function receiveItems(recv, items) { const left = items.filter((it) => !recv.inv.add(it)); recv.syncMags?.(); return left; }
 // el municionero suelta los objetos y los recibe el otro, aquí o en su máquina. Devuelve cuántos cambian de manos
 export function supply(g, giver, recv) {
-  const items = suppliesFor(giver, recv).filter((it) => it.parent); if (!items.length) return 0; for (const it of items) it.parent.remove(it);
+  if (giver.ammoBag > 0) return fromBag(g, giver, recv); const items = (giver.role === 'ammo' ? suppliesFor(giver, recv) : spares(giver, recv)).filter((it) => it.parent); if (!items.length) return 0; for (const it of items) it.parent.remove(it);
   if (recv.remote) { recv.netAmmo.n += items.length; g.net.sendSupply(giver, recv, items); giver.syncMags?.(); return items.length; }
   const left = receiveItems(recv, items); for (const it of left) giver.inv.add(it); giver.syncMags?.(); return items.length - left.length;
 }

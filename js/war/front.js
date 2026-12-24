@@ -11,6 +11,7 @@ import { clamp, dist, angDiff, S, srnd as rnd } from '../core/util.js';
 
 const IN = 128, OUT = 150; // m a un jugador: a menos de IN la unidad pasa a detalle; a más de OUT, si nadie la ve, deja de estarlo
 const LVL2 = 420, SEAT0 = { bmp1: [0, 2, 1, 3, 7, 4, 8, 5, 9, 6, 10], technical: [0, 2, 1, 3, 4], truck: [0, 1, 5, 9, 4, 8, 3, 7, 2, 6], humvee_gun: [0, 4, 1, 3, 2], humvee_armor: [0, 4, 1, 3, 2], humvee_cargo: [0, 1, 4, 7, 3, 6, 2, 5] };
+import { BAG } from '../sim/resupply.js';
 const SAY = { spot: 'contact', alarm: 'contact', underfire: 'contact', man_down: 'man_down', reload: 'reload', pain: 'pain', downed: 'downed', grenade_in: 'grenade_in', rpg_out: 'grenade_out', grenade_out: 'grenade_out' };
 // tropa propia que no es del equipo Halcón: la misma IA que la milicia, en el otro bando y con otra voz
 export class TroopAI extends AI {
@@ -40,9 +41,9 @@ export class Front {
     m.a = a.id; ai.man = m; ai.wu = u; this.men.set(m.id, ai); this.push(m, a, u); return ai;
   }
   // ficha → personaje
-  push(m, a, u) { const H = a.health; if (m.H) { Object.assign(H.p, m.H.p); H.blood = m.H.b; H.plate = m.H.pl ?? H.plate; } else if (m.hp < 1) { for (const k in H.p) H.p[k] *= 0.4 + 0.6 * m.hp; H.blood *= 0.75 + 0.25 * m.hp; } const G = a.guns[0]; if (m.am !== undefined) { G.mags = m.am.slice(1); G.mag = m.am[0]; G.chamber = m.am[0] > 0 ? 1 : 0; } else if (u.ammo < 0.95) G.mags = G.mags.slice(0, Math.max(0, Math.round(G.mags.length * u.ammo))); }
+  push(m, a, u) { const H = a.health; if (m.H) { Object.assign(H.p, m.H.p); H.blood = m.H.b; H.plate = m.H.pl ?? H.plate; } else if (m.hp < 1) { for (const k in H.p) H.p[k] *= 0.4 + 0.6 * m.hp; H.blood *= 0.75 + 0.25 * m.hp; } const G = a.guns[0]; if (m.am !== undefined) { G.mags = m.am.slice(1); G.mag = m.am[0]; G.chamber = m.am[0] > 0 ? 1 : 0; } else if (u.ammo < 0.95) G.mags = G.mags.slice(0, Math.max(0, Math.round(G.mags.length * u.ammo))); if (m.r === 'ammo') a.ammoBag = m.bag ?? BAG; }
   // personaje → ficha
-  pull(ai) { const m = ai.man, a = ai.a, H = a.health; if (!a.alive) { if (m.st < 2) m.st = 2; m.hp = 0; return; } m.H = { p: Object.assign({}, H.p), b: H.blood, pl: H.plate }; let q = 0, n = 0; for (const k in H.p) { q += Math.max(0, H.p[k]) / H.max[k]; n++; } m.hp = clamp(q / n * clamp((H.blood - 2500) / 2500, 0.1, 1), 0.05, 1); m.st = a.downed ? 1 : 0; const G = a.guns[0]; m.am = [G.mag + G.chamber, ...G.mags]; }
+  pull(ai) { const m = ai.man, a = ai.a, H = a.health; if (!a.alive) { if (m.st < 2) m.st = 2; m.hp = 0; return; } m.H = { p: Object.assign({}, H.p), b: H.blood, pl: H.plate }; let q = 0, n = 0; for (const k in H.p) { q += Math.max(0, H.p[k]) / H.max[k]; n++; } m.hp = clamp(q / n * clamp((H.blood - 2500) / 2500, 0.1, 1), 0.05, 1); m.st = a.downed ? 1 : 0; const G = a.guns[0]; m.am = [G.mag + G.chamber, ...G.mags]; if (a.ammoBag !== undefined) m.bag = a.ammoBag; }
   // al alejarse, la munición media de la unidad pasa a su ficha
   tally(u) { let q = 0, n = 0; for (const m of u.men) { const ai = this.men.get(m.id); if (!ai) continue; this.pull(ai); if (m.st === 0 && m.am) { const G = ai.a.guns[0], full = G.w.mag * (G.w.id === 'pkm' ? 4 : 5) || 1; q += clamp(m.am.reduce((s, v) => s + v, 0) / full, 0, 1); n++; } } if (n) u.ammo = q / n; for (const id of u.vehs) { const r = this.w.veh(id); if (r) this.pullCar(r); } }
   // lo que la unidad ha gastado o ha perdido mientras era solo una ficha

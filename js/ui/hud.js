@@ -8,7 +8,7 @@ import { VehHud } from './vehhud.js';
 import { MortarPanel } from './mortar.js';
 import { ui, onUi, col as C, icon, esc } from './kit.js';
 import { rock } from '../sim/explosives.js';
-import { ROLES, ITEMS } from '../sim/items.js';
+import { ROLES, ITEMS, lowAmmo } from '../sim/items.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
 import { drawGunVector, hasArt } from './guns.js';
@@ -56,6 +56,7 @@ export class HUD {
       if (br > 0) tags.push(`<span class="tag bad">${br > 9 ? 'Hemorragia grave' : 'Hemorragia'} ${Math.round(br * 60)} ml/min</span>`);
       if (a.downed) tags.push('<span class="tag bad">Caído</span>');
       if (H.painEff > 0.45) tags.push('<span class="tag warn">Dolor</span>'); if (H.frac.size) tags.push(`<span class="tag warn">Fractura${H.frac.size > 1 ? 's' : ''}</span>`); if (H.painkT > 0) tags.push(`<span class="tag">Analgésico ${Math.ceil(H.painkT)} s</span>`); if (H.tq.size) tags.push('<span class="tag">Torniquete</span>'); if (a.supp > 0.35) tags.push('<span class="tag warn">Bajo fuego</span>');
+      if (!a.act && !a.mount && !a.veh && a.role !== 'ammo' && a.alive && !a.downed && !pc.treated && lowAmmo(a) && (g.squad.some((m) => m.a.alive) || g.humans.length > 1 || (g.troops || []).some((q) => q.a.alive))) tags.push('<span class="tag warn">Te queda poca munición. K: pedirla</span>');
       if (a.act?.supply) tags.push(`<span class="tag">Pasando munición a ${this.mateName(a.act.target)}</span>`); else if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === 'aid' ? 'Atendiendo a ' + this.mateName(a.act.target) : 'Tratándote'}</span>`);
       if (pc.treated) { const who = g.actors.find((o) => o.act && o.act.type === 'aid' && o.act.target === a); tags.push(`<span class="tag warn">${who && who.act.supply ? 'Te pasan munición' : 'Te están curando'}: quieto</span>`); } if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
       $('tags').innerHTML = tags.join('');

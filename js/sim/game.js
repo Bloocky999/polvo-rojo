@@ -22,6 +22,7 @@ import { Doors } from './doors.js';
 import { Emplacement } from './emplacements.js';
 import { PlayerCtl } from './player.js';
 import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute, beamOn } from './ai.js';
+import { requestAmmo, BAG } from './resupply.js';
 import { buildLoadout, ROLES, uidSpace, SQUAD_MAX, squadRoles as roles0 } from './items.js';
 import { ActorIndex, near } from './spatial.js';
 import { Loot } from './loot.js';
@@ -137,6 +138,7 @@ function spawnHostile(g, s, asleep) {
   // munición: los jefes llevan a veces perforante; las ametralladoras, una trazadora de cada cuatro (ya en el arma)
   if (s.role === 'leader' && a.guns[0].id === 'akm' && S.next() < 0.45) a.guns[0].ammo = 'bp';
   for (const q of a.guns) if (q.w.rocket) { q.mag = 0; q.chamber = 1; q.mags = [1, 1]; }
+  if (s.role === 'ammo' && !client) a.ammoBag = BAG;
   a.grenades = s.role === 'leader' ? 2 : s.mount === undefined && s.wpn !== 'pkm' && S.next() < 0.35 ? 1 : 0; return ai;
 }
 // un invitado crea la marioneta de un soldado propio que no es del equipo, o del rehén
@@ -243,6 +245,7 @@ export const gunFree = (g, M) => !M.off && !(M.user && M.user.alive) && (M.v ? !
 export function gunsFor(g, x, y, car, sq) { const P = g.player.a, L = sq.some((m) => !m.a.downed) ? g.emplacements.filter((M) => gunFree(g, M)).map((M) => ({ M, d: dist(M.x, M.y, P.x, P.y), at: M.v ? M.v === car : dist(M.x, M.y, x, y) < 2.4 })) : []; return { here: L.filter((q) => q.at), near: L.filter((q) => !q.at && q.d < 90).sort((a, b) => a.d - b.d).slice(0, 2) }; }
 // o: { who: ids de quienes la reciben (todos si falta), v: id del vehículo }
 export function issueOrder(g, type, wx, wy, by, o = {}) {
+  if (type === 'ammo') { if (by) requestAmmo(g, by, o.v ? g.actors.find((a) => a.id === o.v) : by); return; } // pedir munición puede cualquiera
   if (by && by.human && g.lead && !g.lead.can(by)) return; // el mando lo tiene otro
   // destruir un vehículo: solo quien lleve tubos; los demás siguen con lo suyo
   if (type === 'at') { const v = g.vehicles.get(o.v), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), m = L.filter((q) => q.a.tubes > 0).sort((p, q) => (v ? dist(p.a.x, p.a.y, v.x, v.y) - dist(q.a.x, q.a.y, v.x, v.y) : 0))[0], q = m || L[0]; if (q) { if (m && v && !v.dead) { m.atV = v.id; m.atT = g.time + 75; } g.later(0.75, () => q.a.alive && q.callout(m ? (v && !v.dead ? ORDER_ACK.at : 'Ya está destruido.') : 'Nadie lleva un AT4.', m ? 'ack_move' : undefined)); } return; }
