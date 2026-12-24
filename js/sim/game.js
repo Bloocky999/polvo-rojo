@@ -41,6 +41,7 @@ import { Civil } from './civil.js';
 import { War } from '../war/war.js';
 import { Front } from '../war/front.js';
 import { Lib } from '../war/lib.js';
+import { shape, Rescue } from './rescue.js';
 import { worldLoad, wear } from '../war/return.js';
 export { clearRoute };
 export const MAP_W = 200, MAP_H = 128;
@@ -112,12 +113,13 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
     if (client) g.squad.push({ a, name: nm, idx: k, status: '', roe: 'free', order: { type: 'follow' }, visible: false, tgt: null, callout() {}, command() {} });
     else { const ai = new FriendlyAI(g, a, { dir: st.dir, role }, fsq, k, nm); setVet(ai, crew ? crew[k].xp : vets ? vets[nm] : 0); g.ai.push(ai); g.squad.push(ai); }
   });
-  if (g.stream) g.stream.begin(); else { planHostiles(g); for (const s of D.spawns) spawnHostile(g, s); }
+  if (g.stream) g.stream.begin(); else { planHostiles(g); if (g.mode === 'rescate' && !shape(g, roster.length)) g.mode = ''; for (const s of D.spawns) spawnHostile(g, s); }
   // comprobación del despliegue: ningún hostil a menos de 50 m de la entrada ni con línea de visión hacia ella
   g.startCheck = g.hostiles.filter((h) => !h.a.asleep).map((h) => ({ sq: h.squad.name, x: +h.a.x.toFixed(1), y: +h.a.y.toFixed(1), d: +dist(h.a.x, h.a.y, st.x, st.y).toFixed(1), los: W.los(h.a.x, h.a.y, 1.5, st.x, st.y, 1.5) })).filter((c) => c.d < 50 || (c.los && c.d < 110));
   if (g.net) g.mates = [...g.squad, ...g.humans.filter((h) => h.owner !== me).map((h) => ({ a: h, name: roster[h.owner].name, status: ROLES[roster[h.owner].role]?.name || 'Jugador', order: { type: 'none' }, human: true, roe: 'free' }))];
   g.events.on('hit', (a, shooter) => { if (shooter === g.player.a) g.stats.hits++; });
   g.events.on('death', (a, killer) => (client ? onDeathClient : onDeath)(g, a, killer)); if (!client) g.events.on('impact', (x, y, m, b) => propHit(g, x, y, b));
+  if (g.mode === 'rescate' && !client && !g.stream) new Rescue(g, roster.length);
   g.index.rebuild(g.actors); g.fires.setup(); g.trips.setup();
 }
 
@@ -138,7 +140,7 @@ function spawnHostile(g, s, asleep) {
   a.grenades = s.role === 'leader' ? 2 : s.mount === undefined && s.wpn !== 'pkm' && S.next() < 0.35 ? 1 : 0; return ai;
 }
 // un invitado crea la marioneta de un soldado propio que no es del equipo, o del rehén
-function spawnAlly(g, s) { const a = new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: 'operator', role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap; g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
+function spawnAlly(g, s) { const a = new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? 'civil' : 'operator', seed: s.reb, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap; a.hostage = s.cap === 2 ? 1 : 0; g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
 // reparto de la milicia: cuántos quedan según la dificultad, patrullas móviles y armas de apoyo
 function planHostiles(g) {
   const W = g.world, D = g.D;
@@ -203,7 +205,7 @@ function breakGlass(g, ci, fromNet, quiet) {
 // ---------------------------------------------------------------- bajas y final
 // el final se anuncia con el evento 'over' (ganada, motivo): quién lo muestra no es cosa de la simulación
 function over(g, delay, win, why) { if (g.overT || (g.zeus && g.zeus.noEnd)) return; g.overT = true; g.later(delay, () => g.events.emit('over', win, why)); }
-const fallen = (g, why) => { if ((g.zeus && g.zeus.noEnd) || g.lib || (g.warView && g.warView.lib)) return; if (g.front && g.front.ops) { g.overT = true; if (g.front.ops.relieve()) return; g.later(3.2, () => g.front.ops.end('caidos')); } else over(g, 3.2, false, why); };
+const fallen = (g, why) => { if ((g.zeus && g.zeus.noEnd) || g.lib || (g.warView && g.warView.lib)) return; if (g.front && g.front.ops) { g.overT = true; if (g.front.ops.relieve()) return; g.later(3.2, () => g.front.ops.end('caidos')); } else if (g.mission) { g.overT = true; g.later(3.2, () => g.mission.end('caidos')); } else over(g, 3.2, false, why); };
 export function checkEnd(g) { if (g.net && g.net.isHost && !g.overT && g.humans.every((h) => !h.alive || h.gone)) fallen(g, 'Han caído todos los operadores.'); }
 function onDeath(g, a, killer) {
   if (a.team === 2) { g.civil.onDeath(a, killer); return; }
@@ -219,7 +221,7 @@ function onDeath(g, a, killer) {
   { const by = g.hostiles.filter((h) => h.a.alive && h.a !== a && !h.a.downed && dist(h.a.x, h.a.y, a.x, a.y) < 18 && g.world.los(h.a.x, h.a.y, 1.5, a.x, a.y, 0.6)); const w = by[(S.next() * by.length) | 0]; if (w) g.later(srnd(0.4, 1.2), () => { if (w.a.alive) { w.voiceT = 0; w.say('man_down', 0.75); } }); }
   { const sm = g.squad.find((q) => q.a === killer); if (sm && S.next() < 0.55) { const txt = ['¡Abatido!', 'Uno menos.', 'Lo tengo.'][(S.next() * 3) | 0]; g.later(srnd(0.5, 1.2), () => sm.a.alive && sm.callout(txt, 'target_down')); } }
   for (const ai of g.hostiles) if (ai.a.alive && dist(ai.a.x, ai.a.y, a.x, a.y) < 22) { ai.morale -= 0.18; if (ai.state === 'idle' || ai.state === 'patrol') { ai.set('alert'); ai.alertGoal = { x: a.x, y: a.y }; } }
-  if (!g.front && !g.lib && g.hostiles.every((x) => !x.a.alive) && !(g.stream && g.stream.left())) over(g, 2.6, true);
+  if (!g.front && !g.lib && !g.mission && g.hostiles.every((x) => !x.a.alive) && !(g.stream && g.stream.left())) over(g, 2.6, true);
 }
 // en un invitado solo se anotan las bajas propias y el aviso de compañero caído
 function onDeathClient(g, a, killer) {
@@ -297,7 +299,7 @@ function perceive(g, dt) {
 // inp: mandos del operador, ya en coordenadas del mundo (wx, wy). g.onInput(): órdenes de la interfaz, tras mover al jugador
 export function stepWorld(g, dt, inp) {
   g.time += dt; resetPathBudget(); g.index?.rebuild(g.actors);
-  if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt); if (g.lib) g.lib.update(dt); if (g.clock) g.clock.update(dt);
+  if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt); if (g.lib) g.lib.update(dt); if (g.mission) g.mission.update(dt); if (g.clock) g.clock.update(dt);
   g.player.update(dt, inp); g.vehicles.update(dt);
   if (g.net) { g.net.update(dt); g.index?.rebuild(g.actors); }
   g.onInput?.(); updateMark(g);

@@ -280,6 +280,22 @@ body.zbody #orders,body.zfoe #squad,body.zfoe #obj{display:none!important}
 #zPrev{position:fixed;z-index:8;width:300px;background:var(--c1);border:1px solid var(--ln3);pointer-events:none}#zPrev[hidden]{display:none}#zPrev::after{content:'';position:absolute;right:-7px;top:calc(var(--at,50%) - 7px);width:12px;height:12px;background:var(--c1);border:1px solid var(--ln3);border-width:1px 1px 0 0;transform:rotate(45deg)}#zPrev .pvPic canvas{display:block;width:100%;height:auto}#zPrev header{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);padding:var(--s3) var(--s3) 0}#zPrev header b{font:600 var(--f3)/1.1 var(--hd)}#zPrev header span{font-size:var(--f0);color:var(--t2)}#zPrev .s0{color:var(--own)!important}#zPrev .s1{color:var(--foe)!important}#zPrev p{margin:0;padding:var(--s2) var(--s3) 0;color:var(--t2);font-size:var(--f1)}.pvG{display:flex;gap:var(--s2);padding:var(--s2) var(--s3) 0}.pvG canvas{height:40px;width:auto}#zPrev dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem var(--s3);margin:0;padding:var(--s2) var(--s3) var(--s3);font-size:var(--f1)}#zPrev dt{color:var(--t2)}#zPrev dd{margin:0}
 .pvT{position:relative;display:grid;place-items:center;overflow:hidden;background:#1b1c17}.pvT .ico{width:4rem;height:4rem;color:var(--ac);z-index:1}.pvT i{position:absolute;width:12rem;height:12rem;border:2px solid var(--ac);border-radius:50%;animation:pvP 2.4s linear infinite}.pvT i:nth-child(2){animation-delay:-.8s}.pvT i:nth-child(3){animation-delay:-1.6s}@keyframes pvP{from{transform:scale(.2);opacity:.9}to{transform:scale(1.2);opacity:0}}
 body:has(#radU:not([hidden])) #toast{z-index:12}
+#objL .cd{font-weight:600;color:var(--wa);font-variant-numeric:tabular-nums}#objL .cd.hot{color:var(--no)}
+/* ================================================================ HUD ligero: sin cajas, cada cosa en su esquina y solo lo que hace falta */
+#obj,#squad,#radio div,.vRow:not(.fade),#weapon{background:none;border:0;padding:0}#shade{background:radial-gradient(ellipse 25rem 21rem at 0 0,rgba(6,7,7,.62),rgba(6,7,7,.4) 45%,rgba(6,7,7,0)),radial-gradient(ellipse 24rem 13rem at 100% 100%,rgba(6,7,7,.72),rgba(6,7,7,.42) 45%,rgba(6,7,7,0)),radial-gradient(ellipse 20rem 10rem at 0 100%,rgba(6,7,7,.55),rgba(6,7,7,0)),radial-gradient(ellipse 17rem 4rem at 50% 0,rgba(6,7,7,.5),rgba(6,7,7,0))}
+.hud{text-shadow:0 0 3px rgba(0,0,0,.95),0 1px 3px rgba(0,0,0,.85)}
+#obj{left:1.25rem;top:1rem;width:16rem}#obj .oT{margin:0;font-size:1.05rem}#obj .oSec{order:2;margin-top:.1rem}#objL{margin-top:.25rem}#objL li{padding:.08rem 0 .08rem 1rem;font-size:var(--f1);line-height:1.22}#objL li::before{top:.42em;width:.36rem;height:.36rem}#objL li.act{font-weight:600}#objL .sec{font-size:var(--f0)}#obj.ops .oSec{display:none}
+#squad{left:1.25rem;width:16rem}#squad .hd{display:none}#squad .hd:has(.roe.hold){display:flex}#squad .row{grid-template-columns:2px 1fr auto;gap:.5rem;padding:.06rem 0}#squad .bar3{height:.95rem}#squad .row>span:nth-child(2){display:flex;align-items:baseline;gap:.45rem;min-width:0}#squad .nm{font-size:1rem;white-space:nowrap}#squad .nm small{margin-left:.3rem}#squad .st{max-width:8rem}#squad .med{margin:0;white-space:nowrap}#squad .ldr{padding:0;border:0;margin-bottom:.15rem}
+#radio{left:1.25rem;width:18rem;gap:.2rem}#radio div{font-size:var(--f1);line-height:1.25}
+#compass{background:none;top:.5rem}#compass canvas{width:24rem;height:2.05rem}
+#status{left:1.25rem;bottom:1rem}
+body:not(.touch) #quick{display:none}
+#weapon{right:1.25rem;bottom:1rem;display:flex;flex-direction:column;align-items:flex-end;gap:.25rem}#wArt{display:block;width:9.4rem;height:2.95rem;filter:grayscale(.35) brightness(1.18) drop-shadow(0 1px 2px rgba(0,0,0,.8))}#wArt[hidden]{display:none}
+#weapon .ammo{align-items:flex-end;gap:.8rem;margin:0}#weapon .wInfo{display:flex;flex-direction:column;align-items:flex-end;gap:.35rem;padding-bottom:.1rem}#weapon .wTop{gap:.5rem;font-size:var(--f1)}#weapon .nm{font:600 1rem/1 var(--hd);color:var(--t1)}#weapon .cal{margin:0;font:500 var(--f1)/1 var(--hd);color:var(--t2)}#weapon .wNum{display:flex;flex-direction:column;align-items:center;gap:.28rem;min-width:3.1rem}#weapon .rnd{font-size:3.3rem;line-height:.78;font-variant-numeric:tabular-nums}#weapon .wMode{font-size:var(--f1);letter-spacing:0}
+#weapon .mags{height:1.15rem;gap:4px}#weapon .mags span{width:.5rem;height:1.15rem;background:rgba(233,231,221,.16);box-shadow:inset 0 0 0 1px rgba(233,231,221,.5);border-radius:1px 1px 2px 2px;transform:skewX(-7deg);overflow:hidden}#weapon .mags em{font-size:var(--f1)}#weapon .heat{height:auto}#weapon .heat.fade{display:none}#weapon .stance:empty{display:none}
+#orders{background:none;text-shadow:0 0 3px #000,0 1px 3px rgba(0,0,0,.9)}#prompt:not(:empty){padding:.4rem .7rem}
+body.touch #wArt,body.touch #weapon .wTop{display:none}
+#weapon.dim{opacity:calc(var(--ho,1)*.68)}
 </style>
 </head>
 <body>
@@ -297,7 +313,7 @@ body:has(#radU:not([hidden])) #toast{z-index:12}
     <div class="vRow fade" id="vStam"><span id="icStam"></span><i><u id="stam"></u></i><b></b></div>
     <div class="vRow fade" id="vPlate"><span id="icPlate"></span><i><u id="plate"></u></i><b id="plateV"></b></div></div>
 </div>
-<div id="weapon" class="hud" hidden><div class="wTop"><span class="nm" id="wName"></span><span class="wMode" id="wMode"></span></div><div class="ammo"><div class="mags" id="mags"></div><div class="rnd" id="rnd"></div></div><div class="cal" id="wCal"></div><div class="heat fade" id="wHeatRow"><b id="wState"></b><i><u id="wHeat"></u></i></div><div class="stance" id="wStance"></div></div>
+<div id="weapon" class="hud" hidden><div class="stance" id="wStance"></div><div class="heat fade" id="wHeatRow"><b id="wState"></b><i><u id="wHeat"></u></i></div><canvas id="wArt" width="420" height="132"></canvas><div class="ammo"><div class="wInfo"><div class="mags" id="mags"></div><div class="wTop"><span class="nm" id="wName"></span><span class="cal" id="wCal"></span></div></div><div class="wNum"><div class="rnd" id="rnd"></div><span class="wMode" id="wMode"></span></div></div></div>
 <div id="carBox" class="hud" hidden></div>
 <div id="prompt" class="hud" hidden></div>
 <div id="quick" class="hud" hidden></div>
@@ -334,7 +350,7 @@ body:has(#radU:not([hidden])) #toast{z-index:12}
       </aside>
       <aside class="fl flR" data-pad="r"><section class="pnl grow"><div class="pb flush">
         <div id="planSec" hidden><div id="plan" class="plInfo"></div></div><div id="cityInfo" class="plInfo"></div><div id="depL"></div>
-        <div class="noCamp hostOnly"><div class="pr1"><span>Hora</span><div class="seg" id="optTime"><button data-v="dusk">Atardecer</button><button data-v="night">Noche</button></div></div>
+        <div class="noCamp hostOnly"><div class="pr1" id="rMode"><span>Misión</span><div class="seg" id="optMode"><button data-v="rescate" data-tip="Encuentra a quien retiene la milicia, sácalo y aguanta hasta que llegue el Humvee. Unos 10 o 15 minutos">Rescate</button><button data-v="limpiar" data-tip="Acaba con todos los hostiles del barrio">Limpieza</button></div></div><div class="pr1"><span>Hora</span><div class="seg" id="optTime"><button data-v="dusk">Atardecer</button><button data-v="night">Noche</button></div></div>
           <details class="pr" id="rTeam" name="plan"><summary><span>Equipo</span><b id="vTeam"></b></summary><div id="mTeam" class="mTeam"></div></details></div>
         <div id="depCrew" class="campOnly"></div><ul class="req" id="depReq"></ul></div></section>
         <button class="myKit" id="myKit" data-go="kit" data-tip="Rol, armas, munición, granadas, material médico y mochila"><span><b id="vRole"></b><small id="vKit"></small></span><i id="vGun"></i><em>Modificar equipo</em></button></aside>
@@ -351,10 +367,10 @@ body:has(#radU:not([hidden])) #toast{z-index:12}
   <footer class="dock"><div class="dockCtx"><b id="mCtx"></b><div id="mSum" class="mSum"></div></div><div class="mProg" id="mProgBox" hidden><i class="bar"><u id="prog" style="width:0"></u></i><div id="loadTxt"></div></div><button class="btn pri mGo" id="go">Desplegar</button></footer>
 </section>
 <section id="scrPause" class="screen" hidden><nav class="pzL"><h2>Pausa</h2><p class="brief" id="pauseInfo"></p><button class="btn pri" id="resume">Continuar</button><button class="btn gho" id="pzZeus">Dirigir con Zeus</button><button class="btn gho" id="pzSet">Ajustes</button><button class="btn gho" id="restart">Reiniciar</button><button class="btn gho bad" id="quit">Abandonar</button></nav><div class="pzR" id="setBox2" hidden></div></section>
-<section id="scrEnd" class="screen" hidden><div class="endC"><div><h2 id="endT"></h2><p id="endS"></p><div id="endOps"></div><button class="btn pri" id="again" style="margin-top:var(--s5)">Volver al menú</button></div><div><div class="sh">Balance</div><div class="stats" id="endStats"></div></div></div></section>
+<section id="scrEnd" class="screen" hidden><div class="endC"><div><h2 id="endT"></h2><p id="endS"></p><div id="endOps"></div><button class="btn pri" id="againQ" hidden style="margin:var(--s5) var(--s2) 0 0">Repetir la misión</button><button class="btn pri" id="again" style="margin-top:var(--s5)">Volver al menú</button></div><div><div class="sh">Balance</div><div class="stats" id="endStats"></div></div></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
-<script>window.__genWorkerURL = "build/trozos.e0664a00f1.js";</script>
-<script src="build/polvo-rojo.1b134f7ec5.js"></script>
+<script>window.__genWorkerURL = "build/trozos.1c6fa97942.js";</script>
+<script src="build/polvo-rojo.9bf91fc6bc.js"></script>
 </body>
 </html>

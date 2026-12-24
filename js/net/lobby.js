@@ -68,7 +68,7 @@ export class Lobby {
   sendLobby() {
     if (this.state !== 'host') return; this.players[0].name = this.name; this.players[0].role = this.opts.role; this.players[0].ammo = this.myAmmo(); this.players[0].gun = this.myGun();
     const list = this.players.map((p) => ({ idx: p.idx, name: p.name, role: p.role, gun: p.gun, rdy: p.rdy ? 1 : 0, ms: p.L && p.L.rtt ? Math.round(p.L.rtt) : 0, rl: p.L && p.L.relay ? 1 : 0 }));
-    for (const p of this.players) if (p.L) p.L.send({ t: 'lobby', players: list, you: p.idx, time: this.opts.time, map: this.mapAt ? this.mapAt() : this.opts.map, seed: this.opts.seed, plan: this.plan ? this.plan() : null });
+    for (const p of this.players) if (p.L) p.L.send({ t: 'lobby', players: list, you: p.idx, time: this.opts.time, mode: this.opts.mode, map: this.mapAt ? this.mapAt() : this.opts.map, seed: this.opts.seed, plan: this.plan ? this.plan() : null });
     this.render();
   }
   // ---------------------------------------------------------------- invitado
@@ -104,8 +104,8 @@ export class Lobby {
     let roster = ps.map((p) => ({ name: p.name, role: p.role, ammo: p.ammo || 'mix', char: p.L ? p.char : this.myKit?.()?.char })), camp = null, time = this.opts.time, map = this.opts.map, seed = this.opts.seed; const squad = this.opts.squad;
     if (this.equip) { try { const e = await this.equip(roster); if (e) { roster = e.roster; camp = e.camp; time = e.time; map = 'terr'; seed = e.seed; } } catch (e) { this.going = false; this.msg('No se puede salir: ' + (e.message || e), true); return false; } } this.going = false;
     this.state = 'started'; this.T.started = true; this.T.peer?.disconnect(); // la sala ya no admite a nadie más
-    for (const p of ps) if (p.L) sendBig(p.L, { t: 'start', roster, you: p.idx, time, squad, diff: this.opts.diff, map, seed, start: this.startAt && this.startAt(), camp });
-    this.onStart({ roster, me: 0, time, squad, diff: this.opts.diff, map, seed, camp }, this.T); return true;
+    for (const p of ps) if (p.L) sendBig(p.L, { t: 'start', roster, you: p.idx, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, seed, start: this.startAt && this.startAt(), camp });
+    this.onStart({ roster, me: 0, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, seed, camp }, this.T); return true;
   }
   leave() { this.T?.destroy(); this.reset(); this.msg(''); }
   reset() { this.rdy = false; this.T?.destroy(); this.T = null; this.state = 'idle'; this.players = []; this.render(); }

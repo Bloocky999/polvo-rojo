@@ -28,6 +28,8 @@ export const rock = (am) => ROCK[am] || ROCK.pg7v;
 const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : kind === 'mort' ? 1.65 : kind === 'mine' ? 2.6 : 1);
 // granada de mortero de 60 mm (M720): cuerpo de acero que se parte en trozos grandes; mina TM-62M: siete kilos y medio de trotilo y casi nada de metralla
 export const FRAG60 = Object.assign({}, FRAG_W, { E0: 540, dmg: 54, k: 0.044 });
+// hasta dónde revienta cristales la onda, en metros. Van mucho más lejos que las heridas
+const PANE = { frag: 7, gl: 8.5, mort: 13, mine: 15 };
 const REACH = { gl: 5.8, mort: 7, mine: 7.6 }, NFRAG = { gl: 240, mort: 320, mine: 70 };
 
 // 40 mm: fragmentos prefabricados, más y con más pegada que los de una carga hueca
@@ -137,6 +139,8 @@ export class Explosives {
     const vv = Math.hypot(o.vx, o.vy) || 1, ux = o.vx / vv, uy = o.vy / vv;
     if (K && (K.delay || K.hole) && !hit.veh && !hit.actor && hz > 0.1) { // pared: al otro lado, si no es más gruesa de lo que puede
       let e = 0.05; const W1 = this.g.world, max = K.hole ? 0.9 : 0.65; for (; e < max; e += 0.06) { const i = W1.idx(hx + ux * e, hy + uy * e); if (i < 0) break; if (e > 0.1 && !W1.solidAt(i, hz)) break; } if (K.hole) this.g.breach(hx + ux * Math.min(e, 0.6) / 2, hy + uy * Math.min(e, 0.6) / 2, K.hole); if (e < max) { const i = W1.idx(hx + ux * (e + 0.7), hy + uy * (e + 0.7)), q = i >= 0 && !W1.solidAt(i, hz) ? e + 0.7 : e + 0.1; this.explode(hx + ux * q, hy + uy * q, Math.max(0.5, hz), o.owner, o.kind, o.nid, o.am); return; } }
+    // por una ventana: revienta el paño y estalla ya dentro de la habitación, que es donde hace daño
+    if (!hit.veh && !hit.actor) { const i = W.idx(hx + ux * 0.1, hy + uy * 0.1); if (i >= 0 && W.flag[i] & F_WIN) { if (W.flag[i] & F_GLASS) this.g.breakGlassCell?.(i); for (let e = 0.3; e < 0.95; e += 0.1) { const q = W.idx(hx + ux * e, hy + uy * e); if (q < 0) break; if (W.flag[q] & F_WIN || W.solidAt(q, hz)) continue; this.explode(hx + ux * (e + 0.1), hy + uy * (e + 0.1), hz, o.owner, o.kind, o.nid, o.am); return; } } }
     this.explode(hx - (o.vx / vv) * 0.15, hy - (o.vy / vv) * 0.15, hz, o.owner, o.kind, o.nid, o.am);
   }
   // aviso de granada: la IA corre y el jugador ve el indicador
@@ -166,8 +170,13 @@ export class Explosives {
     }
     this.g.vehicles.blast(x, y, z, big, owner); g.mines?.near(x, y, kind === 'mine' ? 2.6 : 0.5 + big * 0.7); if (kind !== 'mort') g.fires?.hitTubes(x, y, 0.9 + big * 0.6);
     // cristales y puertas
-    const gr = kind === 'rpg' || RR > 6 ? Math.round(RR + 2) : 5; for (let yy = -gr; yy <= gr; yy += 0.5) for (let xx = -gr; xx <= gr; xx += 0.5) { if (xx * xx + yy * yy > gr * gr) continue; const ci = W.idx(x + xx, y + yy); if (ci >= 0 && (W.flag[ci] & F_WIN) && (W.flag[ci] & F_GLASS) && W.losHard(x, y, Math.max(z, 0.5), x + xx, y + yy, 1.4)) g.breakGlassCell?.(ci); }
+    this.panes(x, y, z, kind === 'rpg' ? RR + 6 : PANE[kind] || 7);
     for (const d of g.doors.list) if (!d.open && d.kind === 'door' && dist(d.cx, d.cy, x, y) < (kind === 'rpg' ? RR * 0.6 : 3)) g.doors.toggle(d, null, true);
+  }
+  // rompe todos los paños de cristal que la onda alcanza sin un muro por medio. Se miran todas las celdas: una ventana solo tiene dos de grosor
+  panes(x, y, z, r) {
+    const g = this.g, W = g.world, L = []; W.rect(x - r, y - r, x + r, y + r, (i) => { if (W.flag[i] & F_GLASS && W.flag[i] & F_WIN) { const cx = (W.cellX(i) + 0.5) / 8, cy = (W.cellY(i) + 0.5) / 8, d = dist(cx, cy, x, y); if (d < r) L.push([d, i, cx, cy]); } });
+    L.sort((a, b) => a[0] - b[0] || a[1] - b[1]); for (const [d, i, cx, cy] of L) if (W.flag[i] & F_GLASS && (d < 0.7 || W.losHard(x, y, Math.max(z, 0.5), cx, cy, 1.5))) g.breakGlassCell?.(i);
   }
   // sonido, metralla, luz, fuego, humo, cascotes y quemado; en un invitado (vis), sacudida y destello del jugador local
   blastFx(x, y, z, owner, kind, vis, am) {

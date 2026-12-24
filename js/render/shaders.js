@@ -474,17 +474,26 @@ void main(){
     vec3 ra; float rh, rs; roofMat(wp,rtype,rtint,ra,rh,rs); if(rtype==0){ float hb=h21(vec2(float(bid),3.)), hc2=h21(vec2(float(bid),9.)); ra*=mix(vec3(.74,.70,.64),vec3(1.0,.985,.955),hb); ra=mix(ra,ra*vec3(1.04,.90,.76),hc2*.7); ra*=.84+.24*fbm(wp*.5+float(bid)*7.,4); ra=mix(ra,ra*.72,smoothstep(.56,.74,fbm(wp*vec2(1.3,.5)+float(bid),4))*.55); float ed=1.; vec2 fe=fract(wp*8.); for(int i=0;i<4;i++){ ivec2 dd=ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0); float w0= i==0?1.-fe.x:i==1?fe.x:i==2?1.-fe.y:fe.y; for(int q=1;q<=4;q++) if(col(c+dd*q).top>k.top+.12){ ed=min(ed,mix(.62,1.,smoothstep(0.,.42,(float(q-1)+w0)*.125))); break; } } ra*=ed; }
     float hc=k.top; vec3 nr=bevel(wp,hc,roofH(cl1,bid),roofH(cr1,bid),roofH(cu1,bid),roofH(cd1,bid));
     vec2 g2=vec2(dFdx(rh),dFdy(rh))/max(mpp,1e-5)*0.003; nr=normalize(vec3(nr.xy*1.4-g2,1.));
-    // huecos de fachada, para leerlos desde fuera. Ventana: cristal fino con marco claro y parteluces, dentro del grueso del muro.
-    // Puerta: hoja oscura de tablas o de chapa, con un cerco de madera que sobresale; abierta, un hueco negro con el mismo cerco
-    { bool dr=k.door, lip=false; if(!k.win&&!dr) for(int i=1;i<=2;i++){ if(col(c+ivec2(i,0)).door||col(c-ivec2(i,0)).door||col(c+ivec2(0,i)).door||col(c-ivec2(0,i)).door) lip=true; }
+    // huecos de fachada, para leerlos desde fuera. Ventana: alféizar de piedra, carpintería gastada y cristal oscuro que refleja el cielo, hundido en el
+    // muro. Puerta: hoja vieja de tablas o de chapa pintada, umbral de piedra y un remate fino alrededor; abierta, el hueco en sombra
+    { bool dr=k.door; float ld=9.; if(!k.win&&!dr){ vec2 fe=fract(wp*8.)*.125; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) if((x!=0||y!=0) && col(c+ivec2(x,y)).door){ vec2 q=vec2(x<0?fe.x:x>0?.125-fe.x:0., y<0?fe.y:y>0?.125-fe.y:0.); ld=min(ld,length(q)); } }
+      bool lip=ld<.12;
       if(k.win||dr||lip){ int ext=0; for(int i=0;i<4;i++){ ivec2 d=ivec2(i==0?5:i==1?-5:0, i==2?5:i==3?-5:0); if(int(texelFetch(uMat,WR(c+d),0).b*255.+.5)==0) ext=1; }
-        if(ext==1 && lip){ ra=vec3(.29,.215,.145)*(.85+.3*vn(wp*vec2(31.,37.))); rh=0.; rs=0.; nr=vec3(0,0,1); }
+        float hb=h21(vec2(float(bid),21.)), hg=h21(vec2(float(bid),33.)), aw=mpp*.8, gr=.84+.2*vn(wp*46.)+.12*fbm(wp*5.,3); vec3 stone=vec3(.66,.61,.52)*gr;
+        if(ext==1 && lip){ float t=1.-smoothstep(.065,.065+aw,ld); ra=mix(ra*(1.-.34*(1.-smoothstep(.065,.12,ld))),stone*(1.-.22*smoothstep(.045,.065,ld)),t); rh*=1.-t; }
         else if(ext==1){ ivec4 n=ivec4(0); for(int q=0;q<4;q++){ ivec2 d=ivec2(q==0?-1:q==1?1:0, q==2?-1:q==3?1:0); for(int i=1;i<=24;i++){ Col w=col(c+d*i); if(!(dr?w.door:w.win)) break; n[q]=i; } }
-          vec2 ff=fract(wp*8.); bool hz=n.x+n.y>=n.z+n.w; vec2 e0=vec2(float(n.x)+ff.x,float(n.z)+ff.y)*.125, e1=vec2(float(n.y)+1.-ff.x,float(n.w)+1.-ff.y)*.125; float a0= hz?e0.x:e0.y, a1= hz?e1.x:e1.y, b0= hz?e0.y:e0.x, b1= hz?e1.y:e1.x, LL=a0+a1, aw=mpp*.8;
-          if(dr){ bool op=k.hi>k.lo+.1; float hb=h21(vec2(float(bid),21.)); vec3 lf= k.sm==9 ? (hb<.5?vec3(.40,.15,.11):vec3(.19,.31,.20)) : mix(vec3(.43,.27,.14),vec3(.33,.19,.10),hb); float st= k.sm==9 ? .5 : .17; float ln=1.-smoothstep(.008,.014+aw,abs(fract(a0/st+.5)-.5)*st);
-            lf*=(.88+.2*vn(vec2(a0*9.,b0*60.)))*(1.-.5*ln); float jb=1.-smoothstep(.06,.06+aw,min(a0,a1)); ra= op ? vec3(.022,.018,.014) : lf; ra=mix(ra,vec3(.29,.215,.145),jb); if(!op) ra=mix(ra,vec3(.80,.72,.50),1.-smoothstep(.03,.03+aw,length(vec2(a1-.16,b0-(b0+b1)*.5)))); rs=0.; }
-          else { float nn=max(1.,floor(LL/.62+.5)), mu=abs(fract(a0/LL*nn+.5)-.5)*LL/nn, fr=1.-smoothstep(.035,.035+aw,min(min(b0,b1),min(mu,min(a0,a1)))); vec3 gl=mix(vec3(.20,.36,.44),vec3(.62,.80,.88),smoothstep(.35,.75,fract((a0+b0*1.6)*1.1)));
-            if(!k.glass){ float sh=step(.66,fbm(wp*30.,2)); gl=mix(vec3(.03,.032,.038),vec3(.62,.76,.82),sh*.8); } ra=mix(gl,vec3(.90,.88,.82),fr); rs= k.glass ? .7*(1.-fr) : 0.; }
+          vec2 ff=fract(wp*8.); bool hz=n.x+n.y>=n.z+n.w; vec2 e0=vec2(float(n.x)+ff.x,float(n.z)+ff.y)*.125, e1=vec2(float(n.y)+1.-ff.x,float(n.w)+1.-ff.y)*.125; float a0= hz?e0.x:e0.y, a1= hz?e1.x:e1.y, b0= hz?e0.y:e0.x, b1= hz?e1.y:e1.x, LL=a0+a1, TT=b0+b1, en=min(a0,a1);
+          bool far=int(texelFetch(uMat,WR(c+(hz?ivec2(0,n.w+3):ivec2(n.y+3,0))),0).b*255.+.5)==0; float o=(far?b1:b0)/max(TT,.01); // 0 en la cara de la calle, 1 en la de dentro
+          #define BAND(a,b) (smoothstep((a)-aw/TT,(a)+aw/TT,o)*(1.-smoothstep((b)-aw/TT,(b)+aw/TT,o)))
+          float deep=1.-.42*smoothstep(.16,.0,en)*smoothstep(.1,.5,o); // sombra de las jambas
+          if(dr){ bool op=k.hi>k.lo+.1, me=k.sm==9; vec3 paint= hb<.3?vec3(.34,.42,.43):hb<.55?vec3(.40,.43,.35):hb<.8?vec3(.47,.37,.29):vec3(.44,.42,.38), wood=mix(vec3(.45,.34,.23),vec3(.36,.27,.19),hg);
+            float st= me ? .48 : .125, sq=abs(fract(a0/st+.5)-.5)*st; vec3 lf=(me?paint:wood)*(.80+.3*vn(vec2(a0*(me?7.:26.),o*(me?9.:3.)+hb*40.)))*(.9+.16*vn(wp*52.)); lf*=1.-(me?.3:.42)*(1.-smoothstep(.006,.012+aw,sq)); if(me) lf=mix(lf,vec3(.40,.27,.18)*gr,smoothstep(.58,.78,fbm(wp*6.+hb*9.,3))*.55);
+            vec3 inr=vec3(.055,.048,.040); ra=mix(stone*.96,op?inr:lf*.86,smoothstep(.20,.26,o)); if(!op){ ra=mix(ra,vec3(.10,.085,.07),smoothstep(.84,.90,o)); ra*=1.-.38*BAND(.22,.36); ra=mix(ra,vec3(.52,.47,.36),1.-smoothstep(.018,.018+aw,length(vec2(a1-.13,(o-.55)*TT)))); }
+            else ra=mix(ra,inr*.5,smoothstep(.45,1.,o)); ra=mix(ra,stone*.82,1.-smoothstep(.05,.05+aw,en)); ra*=deep; rs=0.; }
+          else { vec3 fc= hg<.4?vec3(.60,.56,.48):hg<.7?vec3(.38,.46,.45):vec3(.45,.35,.25); fc*=gr; float nn=max(1.,floor(LL/.7+.5)), mu=abs(fract(a0/LL*nn+.5)-.5)*LL/nn;
+            float sky=fbm(vec2(a0*1.6+float(bid)*3.1,o*.7+a0*.5),3); vec3 gl=mix(vec3(.115,.150,.160),vec3(.40,.475,.50),smoothstep(.40,.72,sky)*.8); gl*=.72+.4*smoothstep(.34,.85,o); rs=0.;
+            if(k.glass) rs=.10; else { float sh=step(.70,fbm(wp*30.,2)); gl=mix(vec3(.045,.042,.040),vec3(.42,.48,.49),sh*.7); }
+            float pane=BAND(.38,.86), fr=max(max(1.-smoothstep(.030,.030+aw,en-.02),1.-smoothstep(.014,.014+aw,mu)),max(BAND(.33,.42),BAND(.82,.92))); ra=mix(vec3(.13,.115,.095),stone*1.06,BAND(-1.,.31)); ra=mix(ra,gl,pane*(1.-BAND(-1.,.35))); if(!k.glass) fr*=.85; ra=mix(ra,fc,fr*smoothstep(.29,.35,o)); ra*=1.-.4*BAND(.30,.38); ra*=deep; rs*=pane*(1.-fr); }
           rh=0.; nr=vec3(0,0,1); } } }
     ra*=1.-0.3*(1.-nr.z); ra=toLin(ra);
     vec3 cr=shade(ra,nr,vec3(wp,hc+0.02),Lb.r,Lb.b,cl,rs);

@@ -148,7 +148,7 @@ export class NetGame {
   }
   // territorio: un miliciano, tal como lo describe el anfitrión, y su marioneta
   toReady(m) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) L.send(m); }
-  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, reb: s.reb, cap: a.captive ? 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
+  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, reb: s.reb, cap: a.captive ? s.cap || 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
   // campaña: el invitado manda cada pocos segundos lo que lleva y cómo está, para que el anfitrión pueda guardarlo aunque se vaya
   sendBag() { const a = this.g.player && this.g.player.a; if (!this.isHost && this.camp && a && a.alive && a.inv && this.T.list()[0]) sendBig(this.T.list()[0], { t: 'bag', by: a.id, inv: packInv(a.inv), H: healthOf(a) }); }
   sendWar(v) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) sendBig(L, { t: 'war', v }); }
@@ -239,7 +239,7 @@ export class NetGame {
       case 'blunt': if (!H) { const me = g.player.a; if (me.alive) g.vehicles.hurt(me, m.part, m.dmg, me.veh, actor(m.s), m.c); if (m.c === 'atropello' && m.dmg > 8 && !me.veh) me.fallT = Math.max(me.fallT || 0, g.time + 1.6); } return;
       case 'spawn': if (!H) this.spawn(m); return;
       case 'war': if (!H) { g.warView = m.v; g.events.emit('war', m.v); } return;
-      case 'opact': { const by = H && actor(m.by); if (!by || by.owner !== from) return; if (String(m.id).startsWith('mina')) g.mines.disarm(m.id, by); else if (String(m.id).startsWith('civ')) { const t = g.civil.act(+String(m.id).slice(3), by); if (t) L.send({ t: 'optoast', x: t }); } else if (g.front && g.front.ops) g.front.ops.act(m.id, by); return; }
+      case 'opact': { const by = H && actor(m.by); if (!by || by.owner !== from) return; if (String(m.id).startsWith('mina')) g.mines.disarm(m.id, by); else if (String(m.id).startsWith('civ')) { const t = g.civil.act(+String(m.id).slice(3), by); if (t) L.send({ t: 'optoast', x: t }); } else if (g.mission) { const t = g.mission.act(String(m.id), by); if (t) L.send({ t: 'optoast', x: t }); } else if (g.front && g.front.ops) g.front.ops.act(m.id, by); return; }
       // morteros, granadas en vuelo, minas y peticiones de fuego
       case 'mort': if (!H) g.fires.apply(m); return;
       case 'trip': if (!H) g.trips.apply(m); return;

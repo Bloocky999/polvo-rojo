@@ -7,6 +7,7 @@ const BR = ['#927130', '#bd9849', '#dcbd74'];
 const ROUND = { stanag: [66, 6, 112, 19, -0.04], m14m: [84, 14, 138, 24, -0.13], g19m: [40, 4, 58, 19, -0.12], akmm: [54, 10, 108, 22, 0.1], ak74m: [66, 14, 112, 20, 0.22], rpkm: [70, 26, 108, 22, 0.62], svdm: [100, 10, 150, 24, 0.02] };
 const art = (id) => ART[ALIAS[id] || id] || ART.m4, P = new Map();
 const paths = (A) => { let L = P.get(A); if (!L) P.set(A, (L = A.L.map(([c, d]) => [typeof c === 'number' ? PAL[c] : c, new Path2D(d)]))); return L; };
+export const hasArt = (id) => !!ART[ALIAS[id] || id];
 // medidas reales en milímetros
 export const sizeOf = (id) => { const A = art(id); return [A.w / 2, A.h / 2]; };
 // dibuja la pieza centrada en W×H. o.px: píxeles por milímetro (si no cabe, se ajusta); o.band: color de la banda del AT4;

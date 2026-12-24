@@ -38,12 +38,12 @@ export class MedicalUI {
     addEventListener('keydown', (e) => { if (this.open && e.code === 'Space') { e.preventDefault(); this.auto(); } });
     this.logLines = []; this.queue = [];
   }
-  patients() { const a = this.g.player.a, L = [a]; for (const m of this.g.mates || this.g.squad) if (m.a.alive && Math.hypot(m.a.x - a.x, m.a.y - a.y) < 2.4) L.push(m.a); return L; }
+  patients() { const a = this.g.player.a, L = [a]; for (const m of this.g.mates || this.g.squad) if (m.a.alive && Math.hypot(m.a.x - a.x, m.a.y - a.y) < 2.4) L.push(m.a); if (this.g.warView && this.g.warView.city) for (const o of this.g.actors) if (o.hostage && o.alive && !o.captive && Math.hypot(o.x - a.x, o.y - a.y) < 2.4) L.push(o); return L; }
   // gravedad para decidir a quién se atiende primero: caído > hemorragia grave > hemorragia > fractura o daño
   static sev(o) { const H = o.health; return !o.alive ? 0 : o.downed ? 4 : H.bleeds.some((b) => b.heavy) ? 3 : H.bleeds.length ? 2 : H.frac.size ? 1 : Object.keys(H.p).some((k) => H.p[k] < H.max[k] * 0.6) ? 0.5 : 0; }
   // el compañero cercano que más lo necesita; tú primero solo si lo tuyo es al menos igual de grave
   bestPatient() { const a = this.g.player.a, me = MedicalUI.sev(a); let best = null, bs = 0; for (const o of this.patients()) { if (o === a) continue; const s2 = MedicalUI.sev(o); if (s2 > bs) { bs = s2; best = o; } } return best && bs > me ? best : a; }
-  nameOf(o) { if (o === this.g.player.a) return 'Tú'; const m = (this.g.mates || this.g.squad).find((q) => q.a === o); return m ? m.name : '—'; }
+  nameOf(o) { if (o === this.g.player.a) return 'Tú'; const m = (this.g.mates || this.g.squad).find((q) => q.a === o); return m ? m.name : o.hostage ? 'El rehén' : '—'; }
   show(pref, who) { this.open = true; this.root.hidden = false; document.body.classList.add('ui-open'); this.patient = who || this.bestPatient(); const pl = treatPlan(this.patient.health, this.g.player.a.inv, { down: this.patient.downed }); this.zone = pl ? pl.part : this.zone || 'thorax'; this.pref = pref || null; this.render(); }
   hide() { this.queue.length = 0; this.chain = false; this.open = false; this.root.hidden = true; document.body.classList.remove('ui-open'); this.dragMed = null; $('medGhost')?.remove(); }
   log(t) { this.logLines.unshift(t); this.logLines.length = Math.min(this.logLines.length, 4); }

@@ -688,8 +688,8 @@ export function buildProcedural(world, seed, opt = {}) {
     for (let y = 30.5; y < 37; y += 1.05) P('hesco', 181.5, y + 0.52 + dy, Math.PI / 2); for (let y = 51; y < 58; y += 1.05) P('hesco', 181.5, y + 0.52 + dy, Math.PI / 2);
     for (let x = 182; x < 199; x += 1.05) { P('hesco', x + 0.52, 30.3 + dy, 0); P('hesco', x + 0.52, 58.4 + dy, 0); }
     for (let y = 45.6; y < 51.4; y += 1.05) P('hesco', 186.0, y + 0.52 + dy, Math.PI / 2);
-    P('car_suv', 189.0, 41.4 + dy, Math.PI, { color: 7 }); P('car_suv', 192.6, 47.8 + dy, Math.PI + 0.05, { color: 7 }); P('car_pickup', 195.0, 54.0 + dy, -Math.PI / 2, { color: 7 });
-    P('sandbags', 183.0, 42.0 + dy, Math.PI / 2); P('sandbags', 183.0, 43.2 + dy, Math.PI / 2); P('sandbags', 183.0, 46.4 + dy, Math.PI / 2); P('crate', 196.5, 35.0 + dy); P('ammo', 197.4, 35.6 + dy); P('ammo', 196.2, 36.2 + dy); P('generator', 197.5, 56.0 + dy, 0);
+    P('car_suv', 189.0, 40.8 + dy, Math.PI, { color: 7 }); P('car_suv', 192.6, 47.8 + dy, Math.PI + 0.05, { color: 7 }); P('car_pickup', 195.0, 54.0 + dy, -Math.PI / 2, { color: 7 });
+    P('sandbags', 183.0, 40.3 + dy, Math.PI / 2); P('sandbags', 183.0, 41.55 + dy, Math.PI / 2); /* entre los sacos cabe un vehículo */ P('sandbags', 183.0, 46.4 + dy, Math.PI / 2); P('crate', 196.5, 35.0 + dy); P('ammo', 197.4, 35.6 + dy); P('ammo', 196.2, 36.2 + dy); P('generator', 197.5, 56.0 + dy, 0);
     for (const [x, y] of [[186, 33], [196, 33], [186, 56]]) P('palm', x, y + dy, R.range(0, 6));
     out.labels.push(['DESPLIEGUE', 184, 29 + dy]); out.labels.push(['AVENIDA', 20, AY + 1]);
     out.start = { x: 195.4, y: AY + 0.6, dir: Math.PI };
