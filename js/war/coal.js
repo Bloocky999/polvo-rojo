@@ -3,7 +3,7 @@
 // pequeños, defienden y apoyan; las capitales, no: eso es cosa de Falcon. Solo piensa en el anfitrión.
 import { dist, clamp, srnd as rnd } from '../core/util.js';
 import { VEHICLES } from '../sim/vehicleDefs.js';
-const FULL = 8, PACE = 9, NEAR = 330, FAR = 620, DUR = { torre: 230, pueblo: 320, fabrica: 300, base: 460 }, HARD = { torre: 0.55, pueblo: 0.9, fabrica: 1, base: 1.7 };
+const FULL = 8, PACE = 9, NEAR = 300, FAR = 90, DUR = { torre: 230, pueblo: 320, fabrica: 300, base: 460 }, HARD = { torre: 0.55, pueblo: 0.9, fabrica: 1, base: 1.7 };
 export const CO = ['Outlaw', 'Bulldog'];
 const CLAIM = 95, RIDE = 14, MAXV = 3, seats = (v) => v.def.seats.length, armed = (v) => (v.def.guns.length ? 1 : 0); // a qué distancia cogen vehículos · velocidad con ellos, lejos de todos
 const len = (R) => R.reduce((s, p, i) => (i ? s + dist(p[0], p[1], R[i - 1][0], R[i - 1][1]) : 0), 0), along = (R, d) => { for (let i = 1; i < R.length; i++) { const L = dist(R[i][0], R[i][1], R[i - 1][0], R[i - 1][1]); if (d <= L || i === R.length - 1) { const u = clamp(d / (L || 1), 0, 1); return [R[i - 1][0] + (R[i][0] - R[i - 1][0]) * u, R[i - 1][1] + (R[i][1] - R[i - 1][1]) * u]; } d -= L; } return [R[0][0], R[0][1]]; };
@@ -39,7 +39,7 @@ export class Companies {
   // ---------------------------------------------------------------- cada medio segundo
   update(dt) {
     const L = this.L, s = L.s; if (L.over) return; for (const c of s.co) {
-      const G = this.G.get(c), S = c.id ? L.sec(c.id) : null; if (G) { this.real(dt, c, G, S); continue; } const d = L.near(c.x, c.y); if (c.st === 'base' && c.cars.length) this.park(c); if (c.st !== 'base' && c.men > 0 && d < NEAR && L.g.world.loadedAt(c.x, c.y)) { if (this.spawn(c)) continue; } if (c.take) { const near = d < NEAR; for (const v of this.taken(c)) if (near) this.let(v); else this.store(c, v); }
+      const G = this.G.get(c), S = c.id ? L.sec(c.id) : null; if (G) { this.real(dt, c, G, S); continue; } const d = L.near(c.x, c.y); if (c.st === 'base' && c.cars.length) this.park(c); if (c.st !== 'base' && c.men > 0 && L.vis(c.x, c.y) < 0 && L.g.world.loadedAt(c.x, c.y)) { if (this.spawn(c)) continue; } if (c.take) { const near = d < NEAR; for (const v of this.taken(c)) if (near) this.let(v); else this.store(c, v); }
       if (c.st === 'base') { c.rest -= dt; if (c.men < FULL) { c.w = (c.w || 0) + dt; if (c.w > 38) { c.w = 0; c.men++; } } if (c.k === 'auto' && c.rest <= 0 && c.men >= FULL - 1) this.choose(c); else if (c.rest <= 0 && !['auto', 'base'].includes(c.k) && c.men >= FULL - 1 && c.id && !(c.k === 'atk' && L.mine(c.id))) { this.claim(c); this.go(c); } else if (c.rest <= 0 && c.k === 'atk' && L.mine(c.id)) c.k = 'auto'; continue; }
       if (c.st === 'marcha') { if (!c.R) this.go(c); c.d += (c.cars.length ? RIDE : PACE) * dt; [c.x, c.y] = along(c.R, c.d); if (c.d >= c.l) this.arrive(c, S); continue; }
       if (c.st === 'puesto') { if (c.k === 'auto') { c.rest -= dt; if (c.rest <= 0) this.off(c); } else if (c.k === 'cap' && L.mine(c.id)) this.off(c); else if (c.k === 'def' && !L.mine(c.id)) { c.k = 'atk'; c.st = 'combate'; c.p = 0; } continue; }
@@ -75,7 +75,7 @@ export class Companies {
     { const A = l.a.veh; if (A && A.pilot && G.vs.length > 1) { let gap = 0; for (const v of G.vs) if (v !== A && v.driver && v.driver.alive && !v.asleep) gap = Math.max(gap, dist(v.x, v.y, A.x, A.y)); A.pilot.max = gap > 90 ? 1.5 : gap > 50 ? 6 : 15; } }
     // si se quedan parados a medio camino, se les vuelve a mandar; a la tercera, a pie
     if (c.st === 'marcha' && !G.run) { G.idle = (G.idle || 0) + dt; if (G.idle > 12) { G.lost = (G.lost || 0) + 1; if (G.lost > 2) { for (const v of G.vs || []) this.let(v); G.vs = []; G.unload(true); } this.tell(c, G); } }
-    if (L.near(c.x, c.y) > FAR) { this.fold(c, G); if (c.st === 'marcha') this.go(c); else if (c.st === 'combate' && S) { const M = L.men.get(S.id); c.p = M && M.n ? clamp(1 - L.alive(S.id).length / M.n, 0, 0.9) : c.p || 0; } }
+    if (L.vis(c.x, c.y) > FAR) { this.fold(c, G); if (c.st === 'marcha') this.go(c); else if (c.st === 'combate' && S) { const M = L.men.get(S.id); c.p = M && M.n ? clamp(1 - L.alive(S.id).length / M.n, 0, 0.9) : c.p || 0; } }
   }
   fold(c, G) { this.G.delete(c); for (const q of G.ais.slice()) if (!q.a.human) this.g.zeus.gone(q.a); for (const v of G.vs || []) if (this.L.near(v.x, v.y) < NEAR || v.seats.some((o) => o && o.alive)) this.let(v); else this.store(c, v); G.vs = []; }
   // gente de una compañía en un sector: cuenta para tomarlo y para sostenerlo

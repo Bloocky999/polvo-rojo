@@ -58,7 +58,7 @@ export class ActorView {
   // fuera de la pantalla (con 4 m de margen) no se dibuja ni se anima; un cuerpo cayendo sí se sigue calculando
   render(dt, alpha, V) {
     const a = this.a, off = V && (a.x < V.x0 - 4 || a.x > V.x0 + V.vw + 4 || a.y < V.y0 - 4 || a.y > V.y0 + V.vh + 4); this.rig.root.renderable = this.rig.shadow.renderable = !off;
-    if (off) { this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; }
+    if (off) { this.rig.root.visible = this.rig.shadow.visible = false; this.away = 1; this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; } else if (this.away) { this.away = 0; this.rig.root.visible = this.rig.root.alpha > 0.02; }
     const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look); this.rig.setSil(a.primary && a.primary.sil && !a.mount && GUNS[look]);
     let x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha); const gun = a.gun, car = a.veh || (a.trans && a.trans.v), Q = car && !car.asleep ? poseOf(this.g, car, alpha) : null, B = this.aboard(dt, Q);
     // a bordo se dibuja sujeto al vehículo, con la misma posición y el mismo giro que la carrocería en este fotograma
@@ -190,8 +190,10 @@ export class Views {
   render(dt, alpha) {
     const V = this.g.renderer.view0; for (const v of this.actors) if (!v.a.gone && !v.a.asleep) v.render(dt, alpha, V);
     for (const c of this.cars) c.render(dt, alpha);
-    for (const v of this.doors) v.render();
-    for (const v of this.emps) v.render();
+    // puertas y armas fijas: solo las que entran en pantalla (en una ciudad hay cientos de puertas cargadas)
+    const inn = (x, y, m) => !V || (x > V.x0 - m && x < V.x0 + V.vw + m && y > V.y0 - m && y < V.y0 + V.vh + m);
+    for (const v of this.doors) { const h = v.d.hinge, on = inn(h[0], h[1], v.d.w + 1); if (v.sp.visible !== on) v.sp.visible = on; if (on) v.render(); }
+    for (const v of this.emps) { const on = inn(v.M.x, v.M.y, 4); if (v.body.visible !== on) v.body.visible = v.base.visible = on; if (on) v.render(); }
     this.renderProjectiles(); this.fires.render(dt); this.sky.render();
   }
   // montones de objetos en el suelo

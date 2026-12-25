@@ -44,7 +44,7 @@ Pruebas: `node tests/run.mjs karzhan` y `node tests/run.mjs capital`
 
 ## El parque de la milicia
 
-`js/war/pool.js`, en `s.pool`. Cada vehículo suyo está aparcado desde el principio en un pueblo, fábrica, base o capital, siempre en el mismo sitio. Todo lo que mandan (`launch`) coge uno de esos (`send`), con gente de allí, y hace el camino entero por carretera (`step`): lejos se calcula y a menos de 360 m es de verdad. Con jugadores al lado, son los hombres del sitio los que corren y suben (`crew`). Al terminar vuelven a casa. Si se destruyen o los cogemos, dejan de tenerlos; bases y capitales reponen uno cada 7 minutos como mucho, lejos de todos. Sin vehículos vienen a pie desde menos de 1,7 km.
+`js/war/pool.js`, en `s.pool`. Cada vehículo suyo está aparcado desde el principio en un pueblo, fábrica, base o capital, siempre en el mismo sitio. Todo lo que mandan (`launch`) coge uno de esos (`send`), con gente de allí, y hace el camino entero por carretera (`step`): lejos se calcula y, al alcance de la vista de algún jugador (`Lib.vis`: 215 m a pie, 270 con óptica, 300 en un arma montada), es de verdad. Lo mismo vale para las compañías y los camiones. Con jugadores al lado, son los hombres del sitio los que corren y suben (`crew`). Al terminar vuelven a casa. Si se destruyen o los cogemos, dejan de tenerlos; bases y capitales reponen uno cada 7 minutos como mucho, lejos de todos. Sin vehículos vienen a pie desde menos de 1,7 km.
 
 El contraataque de una capital sale de los sectores de alrededor: tomarlos antes, o destruir sus vehículos, lo deja en menos.
 

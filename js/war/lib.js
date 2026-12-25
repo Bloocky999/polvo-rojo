@@ -54,6 +54,10 @@ export class Lib {
   get auth() { return !this.g.net || this.g.net.isHost; }
   sec(id) { return this.T.secs[id - 1]; } mine(id) { return !!this.s.own[id]; }
   get humans() { return this.g.humans.filter((h) => h.alive && !h.gone); }
+  // hasta dónde hace falta que lo de lejos sea de verdad: lo que alcanza a ver cada jugador, según lo que lleve, y algo más; nunca más de 300 m.
+  // Más allá, todo se calcula sin soldados, vehículos ni terreno. Negativo: hay alguien a esa distancia
+  sight(h) { return h.mount || (h.veh && h.veh.def.guns.length) ? 300 : h.guns && h.guns.some((q) => q && q.w && (q.w.scope || q.w.rocket)) ? 270 : 215; }
+  vis(x, y) { let d = 1e9; for (const h of this.humans) d = Math.min(d, dist(h.x, h.y, x, y) - this.sight(h)); return d; }
   near(x, y) { let d = 1e9; for (const h of this.humans) d = Math.min(d, dist(h.x, h.y, x, y)); return d; }
   bases() { return this.T.secs.filter((q) => q.t === 'base' && this.mine(q.id)).length; }
   say(t, k = 'info') { const L = this.s.msg, D = this.s.log || (this.s.log = []); L.push({ t, k }); if (L.length > 6) L.shift(); D.push([+(this.s.h ?? 7).toFixed(2), t, k]); if (D.length > 80) D.shift(); this.s.mn++; this.g.audio?.radio?.(this.g.player.a.x, this.g.player.a.y); this.push = 1; }
@@ -182,7 +186,7 @@ export class Lib {
   launch(k, tx, ty, o = {}) { return this.pool.send(k, tx, ty, o); }
   gate(tx, ty, r0, r1) { const L = this.T.V.filter((v) => { if (v.adj.length < 2) return false; const d = dist(v.x, v.y, tx, ty); return d > r0 && d < r1 && this.near(v.x, v.y) > 230 && !this.fob(v.x, v.y, 260); }), F = this.src ? L.filter((v) => ctrl(this.src, v.x, v.y) < 0) : L; if (F.length) L.splice(0, L.length, ...F); return L.length ? L[(this.R() * L.length) | 0] : null; }
   radio(x, y, m = 3.4) { return this.s.fobs.find((f) => { const [a, b] = radioAt(f); return dist(a, b, x, y) < m; }) || null; }
-  focus() { const L = this.relay ? this.relay.focus() : []; for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.near(w.x, w.y) < 390)) L.push([w.x, w.y, 58]); return L; }
+  focus() { const L = this.relay ? this.relay.focus() : []; for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.vis(w.x, w.y) < 25)) L.push([w.x, w.y, w.col ? 44 : 58]); return L; }
   march() {
     const g = this.g, Z = g.zeus; for (const w of this.waves.slice()) {
       if (w.over) { this.waves.splice(this.waves.indexOf(w), 1); continue; } if (w.col) { this.pool.step(w); continue; }
@@ -230,7 +234,7 @@ export class Lib {
       else if (q.k === 'hvt') { if (!v && d < 230 && g.world.loadedAt(q.x, q.y)) { const G = Z.squad('c_squad', q.x, q.y, 0); if (G && G.order) { G.order({ k: 'defend', x: q.x, y: q.y }); this.live[q.id] = { a: G.ais[0].a }; Z.vehicle('technical', q.x + 5, q.y + 4, 0); } } else if (v && !v.a.alive) { this.alarm(-14); s.intel += 6; end(q, 1, 'El jefe ha caído. Tardarán en reorganizarse'); } else if (v) { q.x = Math.round(v.a.x); q.y = Math.round(v.a.y); } }
       else if (q.k === 'scout') { if (this.humans.some((h) => dist(h.x, h.y, q.x, q.y) < 260 + 60)) q.p = Math.min(100, (q.p || 0) + dt * 5); if (q.p >= 100) { if (!s.kn.includes(q.id0 ?? q.sid)) s.kn.push(q.sid); s.intel += 6; const S0 = this.sec(q.sid); this.s.seen = Object.assign(this.s.seen || {}, { [q.sid]: 1 }); end(q, 1, `Reconocido: ${S0.n}. Ya se ve en el mapa cuántos son`); } }
       else if (q.k === 'convoy') { if (s.t < q.at) continue; if (!q.R && this.near(this.sec(q.a).x, this.sec(q.a).y) < 450) { q.at = Math.round(s.t + 30); continue; } if (!q.R) { const A = this.sec(q.a), B = this.sec(q.b); q.R = (this.T.route(A.x, A.y, B.x, B.y, 'wheels') || []).map((p) => [Math.round(p[0]), Math.round(p[1])]); q.u = 0; this.say(`El convoy ha salido de ${A.n}`); if (q.R.length < 3) { end(q, 0, 'El convoy se ha cancelado'); continue; } }
-        if (!v) { q.u = Math.min(q.R.length - 1, q.u + dt * 9 / 24); const p = q.R[q.u | 0]; q.x = p[0]; q.y = p[1]; if (q.u >= q.R.length - 1) { this.alarm(5); end(q, 0, 'El convoy ha llegado a su destino'); continue; } if (this.near(p[0], p[1]) < 420) { const e = q.R[q.R.length - 1], n = q.R[Math.min(q.R.length - 1, (q.u | 0) + 1)], W = { n: 0 }; this.live[q.id] = W; for (const [k, b] of [['c_truck', 0], ['c_tech', 1]]) { const r = q.R[Math.max(0, (q.u | 0) - b)]; this.waves.push({ k, tx: e[0], ty: e[1], x: r[0], y: r[1], dir: Math.atan2(n[1] - p[1], n[0] - p[0]), t: g.time, wp: 'calm', keep: 1, made: (w) => { if (!b) W.w = w; } }); } } }
+        if (!v) { q.u = Math.min(q.R.length - 1, q.u + dt * 9 / 24); const p = q.R[q.u | 0]; q.x = p[0]; q.y = p[1]; if (q.u >= q.R.length - 1) { this.alarm(5); end(q, 0, 'El convoy ha llegado a su destino'); continue; } if (this.vis(p[0], p[1]) < 60) { const e = q.R[q.R.length - 1], n = q.R[Math.min(q.R.length - 1, (q.u | 0) + 1)], W = { n: 0 }; this.live[q.id] = W; for (const [k, b] of [['c_truck', 0], ['c_tech', 1]]) { const r = q.R[Math.max(0, (q.u | 0) - b)]; this.waves.push({ k, tx: e[0], ty: e[1], x: r[0], y: r[1], dir: Math.atan2(n[1] - p[1], n[0] - p[0]), t: g.time, wp: 'calm', keep: 1, made: (w) => { if (!b) W.w = w; } }); } } }
         else if (v.w) { const w = v.w, tr = w.G && w.G.cars[0]; q.x = Math.round(w.x); q.y = Math.round(w.y); if (tr) v.v = tr; if ((v.v && (v.v.dead || v.v.over || !v.v.driver || !v.v.driver.alive)) || w.over) { s.res[2] += 60; s.res[0] += 60; s.intel += 4; this.alarm(3); end(q, 1, 'Convoy destruido. Recuperamos suministros y combustible'); } else if (dist(w.x, w.y, w.tx, w.ty) < 60) { w.keep = 0; end(q, 0, 'El convoy ha llegado a su destino'); } } }
     }
   }

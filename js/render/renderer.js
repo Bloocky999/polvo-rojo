@@ -167,6 +167,8 @@ export class Renderer {
   // sprites fijos (objetos, copas, sombras): solo se dibujan los que tocan la pantalla. r: alcance del dibujo desde su centro
   addStatic(s, x, y, r, key) { (this.statics || (this.statics = [])).push({ s, x, y, r, key }); }
   cull(x0, y0, x1, y1) {
+    // los trozos de mapa que no tocan la pantalla se saltan enteros, con todo lo que llevan dentro
+    if (this.g.scenery && this.g.scenery.chunks) this.g.scenery.show(x0, y0, x1, y1);
     const c = this._cull; if (c && Math.abs(c[0] - x0) < 1 && Math.abs(c[1] - y0) < 1 && Math.abs(c[2] - x1) < 1 && Math.abs(c[3] - y1) < 1 && this._culN === (this.statics || []).length) return; this._cull = [x0, y0, x1, y1]; this._culN = (this.statics || []).length;
     let n = 0; for (const q of this.statics || []) { const v = q.x + q.r > x0 - 1.5 && q.x - q.r < x1 + 1.5 && q.y + q.r > y0 - 1.5 && q.y - q.r < y1 + 1.5; q.s.renderable = v; if (v) n++; } this.nDrawn = n;
   }

@@ -20517,8 +20517,8 @@ void main(void)\r
   };
 
   // js/war/pool.js
-  var REAL = 360;
-  var FAR3 = 620;
+  var REAL = 300;
+  var FAR3 = 90;
   var SEE = 1900;
   var HOMEFOOT = 1700;
   var REACH2 = 6500;
@@ -20819,7 +20819,7 @@ void main(void)\r
         }
         this.spot(w, w.l - w.d);
         const n = L2.near(w.x, w.y);
-        if (n < REAL && n >= 110 && g.world.loadedAt(w.x, w.y)) this.show(w);
+        if (L2.vis(w.x, w.y) < 0 && n >= 110 && g.world.loadedAt(w.x, w.y)) this.show(w);
         return;
       }
       const G7 = w.G, l = G7.lead, v = this.car(w);
@@ -20860,7 +20860,7 @@ void main(void)\r
           this.orders(w);
         }
       } else w.idle = 0;
-      if (L2.near(w.x, w.y) > FAR3 && (!v || L2.near(v.x, v.y) > REAL)) this.fold(w, q, v);
+      if (L2.vis(w.x, w.y) > FAR3 && (!v || L2.vis(v.x, v.y) > 0)) this.fold(w, q, v);
     }
     // lo suyo ha terminado: el ataque se ha resuelto, el sitio es nuestro, o llevan un buen rato allí
     done(w) {
@@ -21311,8 +21311,8 @@ void main(void)\r
   // js/war/coal.js
   var FULL = 8;
   var PACE3 = 9;
-  var NEAR5 = 330;
-  var FAR4 = 620;
+  var NEAR5 = 300;
+  var FAR4 = 90;
   var DUR = { torre: 230, pueblo: 320, fabrica: 300, base: 460 };
   var HARD = { torre: 0.55, pueblo: 0.9, fabrica: 1, base: 1.7 };
   var CO = ["Outlaw", "Bulldog"];
@@ -21513,7 +21513,7 @@ void main(void)\r
         }
         const d = L2.near(c.x, c.y);
         if (c.st === "base" && c.cars.length) this.park(c);
-        if (c.st !== "base" && c.men > 0 && d < NEAR5 && L2.g.world.loadedAt(c.x, c.y)) {
+        if (c.st !== "base" && c.men > 0 && L2.vis(c.x, c.y) < 0 && L2.g.world.loadedAt(c.x, c.y)) {
           if (this.spawn(c)) continue;
         }
         if (c.take) {
@@ -21785,7 +21785,7 @@ void main(void)\r
           this.tell(c, G7);
         }
       }
-      if (L2.near(c.x, c.y) > FAR4) {
+      if (L2.vis(c.x, c.y) > FAR4) {
         this.fold(c, G7);
         if (c.st === "marcha") this.go(c);
         else if (c.st === "combate" && S8) {
@@ -22081,8 +22081,7 @@ void main(void)\r
 
   // js/war/haul.js
   var PACE4 = 9;
-  var NEAR6 = 300;
-  var FAR5 = 600;
+  var FAR5 = 90;
   var LOADT = 25;
   var HELP2 = 330;
   var LINES = 3;
@@ -22254,7 +22253,7 @@ void main(void)\r
           continue;
         }
         const p = along4(R3, l.d);
-        if (L2.near(p[0], p[1]) < NEAR6 && L2.near(p[0], p[1]) > 60 && l.d > 30 && l.d < x.l - 30 && this.g.world.loadedAt(p[0], p[1])) {
+        if (L2.vis(p[0], p[1]) < 0 && L2.near(p[0], p[1]) > 60 && l.d > 30 && l.d < x.l - 30 && this.g.world.loadedAt(p[0], p[1])) {
           this.spawn(l, x, p, f, S8);
           continue;
         }
@@ -22330,7 +22329,7 @@ void main(void)\r
         }
         return;
       }
-      if (L2.near(v.x, v.y) > FAR5) this.fold(l, x);
+      if (L2.vis(v.x, v.y) > FAR5) this.fold(l, x);
     }
     fold(l, x) {
       const L2 = this.L;
@@ -22520,6 +22519,16 @@ void main(void)\r
     }
     get humans() {
       return this.g.humans.filter((h3) => h3.alive && !h3.gone);
+    }
+    // hasta dónde hace falta que lo de lejos sea de verdad: lo que alcanza a ver cada jugador, según lo que lleve, y algo más; nunca más de 300 m.
+    // Más allá, todo se calcula sin soldados, vehículos ni terreno. Negativo: hay alguien a esa distancia
+    sight(h3) {
+      return h3.mount || h3.veh && h3.veh.def.guns.length ? 300 : h3.guns && h3.guns.some((q) => q && q.w && (q.w.scope || q.w.rocket)) ? 270 : 215;
+    }
+    vis(x, y2) {
+      let d = 1e9;
+      for (const h3 of this.humans) d = Math.min(d, dist(h3.x, h3.y, x, y2) - this.sight(h3));
+      return d;
     }
     near(x, y2) {
       let d = 1e9;
@@ -23137,7 +23146,7 @@ void main(void)\r
     }
     focus() {
       const L2 = this.relay ? this.relay.focus() : [];
-      for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.near(w.x, w.y) < 390)) L2.push([w.x, w.y, 58]);
+      for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.vis(w.x, w.y) < 25)) L2.push([w.x, w.y, w.col ? 44 : 58]);
       return L2;
     }
     march() {
@@ -23432,7 +23441,7 @@ void main(void)\r
               end2(q, 0, "El convoy ha llegado a su destino");
               continue;
             }
-            if (this.near(p[0], p[1]) < 420) {
+            if (this.vis(p[0], p[1]) < 60) {
               const e = q.R[q.R.length - 1], n = q.R[Math.min(q.R.length - 1, (q.u | 0) + 1)], W2 = { n: 0 };
               this.live[q.id] = W2;
               for (const [k, b] of [["c_truck", 0], ["c_tech", 1]]) {
@@ -34973,6 +34982,7 @@ void main(){
       (this.statics || (this.statics = [])).push({ s, x, y: y2, r, key });
     }
     cull(x0, y0, x1, y1) {
+      if (this.g.scenery && this.g.scenery.chunks) this.g.scenery.show(x0, y0, x1, y1);
       const c = this._cull;
       if (c && Math.abs(c[0] - x0) < 1 && Math.abs(c[1] - y0) < 1 && Math.abs(c[2] - x1) < 1 && Math.abs(c[3] - y1) < 1 && this._culN === (this.statics || []).length) return;
       this._cull = [x0, y0, x1, y1];
@@ -38655,6 +38665,15 @@ void main(){
       }
     }
     // ---------- territorio
+    show(x0, y0, x1, y1) {
+      const T5 = this.g.terr;
+      if (!T5) return;
+      const C6 = T5.C, m = 14;
+      for (const [k, c] of this.chunks) {
+        const x = k % C6 * CH_M, y2 = (k / C6 | 0) * CH_M, on = x + CH_M + m > x0 && x - m < x1 && y2 + CH_M + m > y0 && y2 - m < y1;
+        if (c.low.visible !== on) c.low.visible = c.high.visible = on;
+      }
+    }
     add(p) {
       const R3 = this.g.renderer;
       if (!R3) return;
@@ -45222,8 +45241,13 @@ void main(){
       const a = this.a, off = V && (a.x < V.x0 - 4 || a.x > V.x0 + V.vw + 4 || a.y < V.y0 - 4 || a.y > V.y0 + V.vh + 4);
       this.rig.root.renderable = this.rig.shadow.renderable = !off;
       if (off) {
+        this.rig.root.visible = this.rig.shadow.visible = false;
+        this.away = 1;
         this.offT = a.alive ? 1 : (this.offT || 0) + dt;
         if (a.alive || this.offT > 6) return;
+      } else if (this.away) {
+        this.away = 0;
+        this.rig.root.visible = this.rig.root.alpha > 0.02;
       }
       const look = gunLook(a);
       if (look !== this.rig.gunId) this.rig.setGun(look);
@@ -45618,8 +45642,17 @@ void main(){
       const V = this.g.renderer.view0;
       for (const v of this.actors) if (!v.a.gone && !v.a.asleep) v.render(dt, alpha, V);
       for (const c of this.cars) c.render(dt, alpha);
-      for (const v of this.doors) v.render();
-      for (const v of this.emps) v.render();
+      const inn = (x, y2, m) => !V || x > V.x0 - m && x < V.x0 + V.vw + m && y2 > V.y0 - m && y2 < V.y0 + V.vh + m;
+      for (const v of this.doors) {
+        const h3 = v.d.hinge, on = inn(h3[0], h3[1], v.d.w + 1);
+        if (v.sp.visible !== on) v.sp.visible = on;
+        if (on) v.render();
+      }
+      for (const v of this.emps) {
+        const on = inn(v.M.x, v.M.y, 4);
+        if (v.body.visible !== on) v.body.visible = v.base.visible = on;
+        if (on) v.render();
+      }
       this.renderProjectiles();
       this.fires.render(dt);
       this.sky.render();
@@ -64726,7 +64759,7 @@ void main(){
   var DELAY = 0.075;
   var now = () => performance.now() / 1e3;
   var F3 = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192, over: 16384, sit: 32768 };
-  var NEAR7 = 130;
+  var NEAR6 = 130;
   var FAR_N = 8;
   var REACH9 = 4;
   var lerpA = (a, b, t) => {
@@ -65062,7 +65095,7 @@ void main(){
         return s;
       };
       const close = (m, x, y2) => {
-        const n = NEAR7 + extra(g, m, x, y2);
+        const n = NEAR6 + extra(g, m, x, y2);
         return Math.abs(m.x - x) < n && Math.abs(m.y - y2) < n;
       };
       for (const G7 of this.T.binGroups()) {
@@ -65074,7 +65107,7 @@ void main(){
           G7.send(b);
           this.stats.tx += b.byteLength;
         }
-        const vs = g.vehicles.list.filter((v) => !v.asleep && (far2 || v.rest < 0.5) && !(own && own.veh === v && own.seat === 0) && (far2 || me.some((m) => !m || Math.abs(m.x - v.x) < NEAR7 * 1.6 + extra(g, m, v.x, v.y) && Math.abs(m.y - v.y) < NEAR7 * 1.6 + extra(g, m, v.x, v.y))));
+        const vs = g.vehicles.list.filter((v) => !v.asleep && (far2 || v.rest < 0.5) && !(own && own.veh === v && own.seat === 0) && (far2 || me.some((m) => !m || Math.abs(m.x - v.x) < NEAR6 * 1.6 + extra(g, m, v.x, v.y) && Math.abs(m.y - v.y) < NEAR6 * 1.6 + extra(g, m, v.x, v.y))));
         if (vs.length) for (const b of encodeVeh(g.time, vs)) {
           G7.send(b);
           this.stats.tx += b.byteLength;

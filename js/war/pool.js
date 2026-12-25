@@ -1,14 +1,14 @@
 // El parque móvil de la milicia. Cada vehículo suyo existe desde el principio en un sitio concreto: aparcado en un pueblo, una fábrica, una base o
 // una capital. Cuando mandan ayuda, atacan o patrullan, sale uno de esos, con gente de allí, y hace todo el camino por carretera.
 //   parado     se ve aparcado al acercarse, siempre en el mismo sitio. Si se destruye o alguien se lo lleva, ya no lo tienen
-//   de camino  lejos de los jugadores se calcula por la carretera; a menos de 360 m es un vehículo de verdad que sigue por donde iba
+//   de camino  lejos de los jugadores se calcula por la carretera; al alcance de la vista (`vis`, 300 m como mucho) es un vehículo de verdad que sigue por donde iba
 //   salir      si hay alguien cerca, son los propios hombres del sitio los que corren hasta el vehículo, suben y arrancan
 //   volver     terminado lo suyo, vuelven a casa y lo aparcan. Si su sitio ha caído, van al más cercano que les quede
 // Sin vehículos vienen a pie, y solo desde cerca. Las bases y capitales reponen uno de vez en cuando, nunca con jugadores alrededor.
 // Solo piensa en el anfitrión; se guarda en L.s.pool: { id, t: tipo, s: sector, x, y, h, o: 1 si está fuera }
 import { dist, clamp, srnd as rnd, RNG } from '../core/util.js';
 import { SIZE } from './capital.js';
-const REAL = 360, FAR = 620, SEE = 1900, HOMEFOOT = 1700, REACH = 6500, REST = 420, PACE = { technical: 13, truck: 12, bmp1: 9, pie: 3.4 };
+const REAL = 300, FAR = 90, SEE = 1900, HOMEFOOT = 1700, REACH = 6500, REST = 420, PACE = { technical: 13, truck: 12, bmp1: 9, pie: 3.4 };
 const STOCK = { capital: ['technical', 'truck', 'technical', 'bmp1'], base: ['truck', 'technical', 'bmp1'], fabrica: ['truck'], pueblo: ['technical'] };
 const CAR = { c_tech: 'technical', c_truck: 'truck', c_bmp: 'bmp1' }, KIND = { technical: 'c_tech', truck: 'c_truck', bmp1: 'c_bmp' }, NEXT = { bmp1: ['bmp1', 'technical', 'truck'], truck: ['truck', 'technical'], technical: ['technical', 'truck'] };
 const len = (R) => R.reduce((s, p, i) => (i ? s + dist(p[0], p[1], R[i - 1][0], R[i - 1][1]) : 0), 0);
@@ -77,14 +77,14 @@ export class Pool {
     const L = this.L, g = this.g, q = w.q ? this.get(w.q) : null; if (w.q && !q) w.q = 0; if (!w.back && this.done(w)) { this.turn(w); if (w.over) return; }
     if (!w.G) {
       if (!w.arr) { w.d += (PACE[w.pace] || 10) * 0.5; const p = along(w.R, w.d), n = L.near(p[0], p[1]); if (n < 130 && n < L.near(w.x, w.y)) w.d = Math.max(0, w.d - PACE[w.pace] * 0.5); else { w.x = p[0]; w.y = p[1]; w.dir = p[2]; } if (w.d >= w.l) { if (w.back) { this.home(w); return; } w.arr = g.time; } }
-      this.spot(w, w.l - w.d); const n = L.near(w.x, w.y); if (n < REAL && n >= 110 && g.world.loadedAt(w.x, w.y)) this.show(w); return;
+      this.spot(w, w.l - w.d); const n = L.near(w.x, w.y); if (L.vis(w.x, w.y) < 0 && n >= 110 && g.world.loadedAt(w.x, w.y)) this.show(w); return;
     }
     const G = w.G, l = G.lead, v = this.car(w); if (!l) { if (q) { if (v) this.lost(q); else { const i = this.all.indexOf(q); if (i >= 0) this.all.splice(i, 1); } } w.over = 1; w.dead?.(w); return; }
     w.x = l.a.x; w.y = l.a.y; w.men = G.up.length; const D = dist(w.x, w.y, w.tx, w.ty); w.here = D < 120; if (w.here && !w.arr) w.arr = g.time; this.spot(w, D); this.seen(w);
     if (w.back && D < 26) { this.home(w); return; }
     // si se atascan se les vuelve a mandar; a la cuarta, se quedan donde están
     if (!G.run && !w.here) { w.idle = (w.idle || 0) + 0.5; if (w.idle > 12) { w.idle = 0; if ((w.tries = (w.tries || 0) + 1) > 3) { for (const m of G.ais) m.home = { x: m.a.x, y: m.a.y, dir: m.a.aim }; if (q && v) this.lost(q); w.over = 1; return; } this.orders(w); } } else w.idle = 0;
-    if (L.near(w.x, w.y) > FAR && (!v || L.near(v.x, v.y) > REAL)) this.fold(w, q, v);
+    if (L.vis(w.x, w.y) > FAR && (!v || L.vis(v.x, v.y) > 0)) this.fold(w, q, v);
   }
   // lo suyo ha terminado: el ataque se ha resuelto, el sitio es nuestro, o llevan un buen rato allí
   done(w) { const L = this.L, t = this.g.time; if (w.gone) return false; if (w.atk) return !L.s.atk.includes(w.atk); if (w.cap) { const S = L.sec(w.cap); return L.mine(w.cap) || (w.pl && L.cap.st(w.cap).ph !== 3 && L.cap.st(w.cap).ph !== 2 && t - w.t > 60) || !S; } if (w.sec && L.mine(w.sec)) return true; return !!w.arr && t - w.arr > (w.pat ? 25 : w.sec ? 200 : 260) && !(w.G && w.G.up.some((m) => m.visible)); }

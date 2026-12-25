@@ -4,6 +4,7 @@ import { paintProp, TPPM } from './paint.js';
 import { CAT } from '../world/props.js';
 import { fbm, clamp, RNG } from '../core/util.js';
 const PX = window.PIXI, BUDGET = 3; // ms por fotograma
+import { CH_M } from '../world/chunks.js';
 export class Scenery {
   constructor(game) {
     this.g = game; this.chunks = new Map(); this.queue = []; this.art = new Map(); game.roofProps = {}; const c = (w, h, f) => { const q = document.createElement('canvas'); q.width = w; q.height = h; f(q.getContext('2d')); return PX.Texture.from(q); };
@@ -40,6 +41,7 @@ export class Scenery {
         s.alpha += ((s._hid ? 0 : s._a1 || 1) - s.alpha) * k; } }
   }
   // ---------- territorio
+  show(x0, y0, x1, y1) { const T = this.g.terr; if (!T) return; const C = T.C, m = 14; for (const [k, c] of this.chunks) { const x = (k % C) * CH_M, y = ((k / C) | 0) * CH_M, on = x + CH_M + m > x0 && x - m < x1 && y + CH_M + m > y0 && y - m < y1; if (c.low.visible !== on) c.low.visible = c.high.visible = on; } }
   add(p) {
     const R = this.g.renderer; if (!R) return; const c = { low: new PX.Container(), high: new PX.Container(), todo: p.props.slice(), props: p.props, key: p.key }; R.lowProps.addChildAt(c.low, 0); R.highStatic.addChild(c.high); this.chunks.set(p.key, c); this.queue.push(c); R.setBase(p.key, () => this.marks(p.marks, true, p.key)); R.pend = true;
   }

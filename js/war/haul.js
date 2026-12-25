@@ -4,7 +4,7 @@
 // Solo piensa en el anfitrión; se guarda en L.s.lines
 import { dist, clamp, srnd as rnd } from '../core/util.js';
 import { ctrl } from './line.js';
-const PACE = 9, NEAR = 300, FAR = 600, LOADT = 25, HELP = 330; export const LINES = 3, TRUCK = [40, 0, 20], CAPA = 4;
+const PACE = 9, FAR = 90, LOADT = 25, HELP = 330; export const LINES = 3, TRUCK = [40, 0, 20], CAPA = 4;
 const len = (R) => R.reduce((s, p, i) => (i ? s + dist(p[0], p[1], R[i - 1][0], R[i - 1][1]) : 0), 0);
 const along = (R, d) => { for (let i = 1; i < R.length; i++) { const L = dist(R[i][0], R[i][1], R[i - 1][0], R[i - 1][1]); if (d <= L || i === R.length - 1) { const u = clamp(d / (L || 1), 0, 1); return [R[i - 1][0] + (R[i][0] - R[i - 1][0]) * u, R[i - 1][1] + (R[i][1] - R[i - 1][1]) * u, Math.atan2(R[i][1] - R[i - 1][1], R[i][0] - R[i - 1][0])]; } d -= L; } return [R[0][0], R[0][1], 0]; };
 const back = (R, x, y) => { let b = [1e9, 0], s = 0; for (let i = 1; i < R.length; i++) { const L = dist(R[i][0], R[i][1], R[i - 1][0], R[i - 1][1]), n = Math.max(1, Math.ceil(L / 25)); for (let k = 0; k <= n; k++) { const u = k / n, d = dist(R[i - 1][0] + (R[i][0] - R[i - 1][0]) * u, R[i - 1][1] + (R[i][1] - R[i - 1][1]) * u, x, y); if (d < b[0]) b = [d, s + L * u]; } s += L; } return b[1]; };
@@ -31,7 +31,7 @@ export class Hauls {
       if (x.w) { this.real(l, x, S, f); continue; }
       if (l.st === 'carga') { l.t += dt; const K = L.s.stock[S.id]; if (l.t < LOADT || !K || !sum(K)) continue; let r = CAPA; l.c = [0, 0, 0]; for (let i = 0; i < 3; i++) while (r > 0 && K[i] > 0) { K[i]--; l.c[i]++; r--; } l.st = 'viene'; l.t = 0; l.d = 0; const [p, d] = this.risk(l), on = L.s.gar.includes('s' + S.id) ? 0.7 : 1; l.trap = !l.safe && L.R() < clamp(0.03 + p * 0.75 + L.s.alert / 700, 0, 0.7) * on && x.l > 700 ? Math.round(d) : 0; l.safe = 0; L.push = 1; continue; }
       if (l.st === 'baja') { l.t += dt; if (l.t > 18) { l.st = 'va'; l.t = 0; } continue; }
-      const p = along(R, l.d); if (L.near(p[0], p[1]) < NEAR && L.near(p[0], p[1]) > 60 && l.d > 30 && l.d < x.l - 30 && this.g.world.loadedAt(p[0], p[1])) { this.spawn(l, x, p, f, S); continue; }
+      const p = along(R, l.d); if (L.vis(p[0], p[1]) < 0 && L.near(p[0], p[1]) > 60 && l.d > 30 && l.d < x.l - 30 && this.g.world.loadedAt(p[0], p[1])) { this.spawn(l, x, p, f, S); continue; }
       l.d += PACE * dt * (l.st === 'viene' ? 1 : -1); if (l.st === 'viene' && l.trap && l.d >= l.trap) { if (L.near(p[0], p[1]) > 260) { this.stop(l, x, p, S, f); continue; } l.trap = 0; } if (l.st === 'viene' && l.d >= x.l) this.unload(l, f); else if (l.st === 'va' && l.d <= 0) { l.d = 0; l.st = 'carga'; l.t = 0; }
     }
   }
@@ -41,7 +41,7 @@ export class Hauls {
   real(l, x, S, f) {
     const L = this.L, w = x.w, v = x.v; if (!x.G) { if (w.over || this.g.time - x.t0 > 40) { w.over = 1; x.w = null; l.d += l.st === 'viene' ? 60 : -60; } return; }
     if (!v || v.dead || v.over || !x.G.up.length) { L.say(`Hemos perdido el camión de ${S.n}${sum(l.c) ? ` con ${sum(l.c)} cajas` : ''}`, 'mal'); w.over = 1; if (v) v.dlv = 0; this.drop(l); return; } const R = x.R, e = l.st === 'viene' ? R[R.length - 1] : R[0], d = dist(v.x, v.y, e[0], e[1]);
-    if (d < 30 || (d < 60 && v.speed < 0.6 && !v.pilot)) { this.fold(l, x); if (l.st === 'viene') { l.d = x.l; this.unload(l, f); } else { l.d = 0; l.st = 'carga'; l.t = 0; } return; } if (L.near(v.x, v.y) > FAR) this.fold(l, x);
+    if (d < 30 || (d < 60 && v.speed < 0.6 && !v.pilot)) { this.fold(l, x); if (l.st === 'viene') { l.d = x.l; this.unload(l, f); } else { l.d = 0; l.st = 'carga'; l.t = 0; } return; } if (L.vis(v.x, v.y) > FAR) this.fold(l, x);
   }
   fold(l, x) { const L = this.L; if (x.v) { l.d = back(x.R, x.v.x, x.v.y); x.v.dlv = 0; } if (x.w) { if (x.w.G) L.drop(x.w); x.w.over = 1; } x.w = x.G = x.v = null; }
   // ---------------------------------------------------------------- lo han parado
