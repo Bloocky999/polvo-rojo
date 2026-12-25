@@ -1,6 +1,6 @@
 // Táctica de una célula, por encima de cada hombre: quién fija y quién se mueve, cuándo rodear, cuándo romper el contacto y volver a
 // aparecer por otro lado, y dónde esperar escondidos. Se decide dos veces por segundo con lo que la célula sabe, nunca con lo que no ha
-// visto. La usan la milicia y la tropa propia que no es Halcón; la guerrilla (golpear y desaparecer) es solo de la milicia.
+// visto. La usan la milicia y la tropa propia que no es Falcon; la guerrilla (golpear y desaparecer) es solo de la milicia.
 //   fuego y movimiento: las ametralladoras (PKM, RPK) clavan al enemigo con ráfagas largas sobre donde lo vieron, y solo entonces rodean dos
 //   maniobra (sq.mv): los que rodean van por donde no se les ve (sneak) mientras la base tira; al llegar tiran de costado, y si el enemigo
 //   sigue clavado se le echan encima de uno en uno, cubriéndose. Si él se mueve de allí, se deja y se vuelve a empezar

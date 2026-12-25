@@ -1,7 +1,7 @@
 // HUD: estado físico por zonas, sangre/resistencia/placas, arma y cargadores reales,
 // brújula, objetivo, retícula que refleja la dispersión real y avisos de dirección de impacto.
 import { EMPK } from '../sim/emplacements.js';
-import { clamp, TAU } from '../core/util.js';
+import { clamp, TAU, store } from '../core/util.js';
 import { ammoIn, HEAVY73 } from '../sim/weapons.js';
 import { FieldMap } from './fieldmap.js';
 import { VehHud } from './vehhud.js';
@@ -17,6 +17,7 @@ import { drawBuilt } from './bench.js';
 import { rankIx, rankOf } from '../sim/vet.js';
 const $ = (id) => document.getElementById(id), h2 = (gun) => (gun.heat || 0) > 0.6;
 
+const COMMON = new Set(['Abrir', 'Cerrar', 'Bajar persiana', 'Subir persiana', 'Saltar', 'Entrar por la ventana', 'Registrar el cuerpo', 'Recoger del suelo']);
 export class HUD {
   constructor(game) {
     this.g = game; this.ov = $('ov'); this.ox = this.ov.getContext('2d'); this.cmp = $('cmp').getContext('2d');
@@ -27,6 +28,20 @@ export class HUD {
   show(v) { for (const id of this.ids) $(id).hidden = !v; document.body.classList.toggle('playing', v); if (!v) this.ox.clearRect(0, 0, innerWidth, innerHeight); }
   // dato que se enseña un rato cuando cambia: k, su nombre; v, lo que se vigila; s, cuántos segundos aguanta
   fresh(k, v, s) { const o = this.on[k] || (this.on[k] = { v, t: 0 }); if (o.v !== v) { o.v = v; o.t = this.g.time + s; } return ui.hud === 'fijo' || this.g.time < o.t || (o.t === 0 && this.g.time < s + 4) || this.g.mapOpen; }
+  // ---------------------------------------------------------------- aviso de acción: una tecla pequeña junto a lo que se puede usar. El texto sale un
+  // momento y se pliega; el de las acciones de siempre deja de salir cuando ya se ha visto unas cuantas veces. En Ajustes, HUD «Siempre» lo deja entero
+  prompt(pr, alert, a, pc, d) {
+    const el = $('prompt'), touch = document.body.classList.contains('touch'), t = performance.now() / 1000, full = touch || ui.hud === 'fijo', key = alert + JSON.stringify(pr);
+    if (key !== this.prKey) {
+      this.prKey = key; const act = pr.length && pr[0][0], id = pr.map((q) => q[1]).join(), S = this.seen || (this.seen = store.get('seen', {})); this.prKnown = !!act && COMMON.has(pr[0][1]) && (S[id] || 0) >= 4; if (act && COMMON.has(pr[0][1]) && t - (this.seenT || 0) > 1.5) { this.seenT = t; if ((S[id] || 0) < 4) { S[id] = (S[id] || 0) + 1; store.set('seen', S); } } this.prT = t;
+      if (touch) el.innerHTML = pr.map(([k, x]) => `<span>${k ? `<kbd>${k}</kbd>` : ''}${x}</span>`).join(''); else el.innerHTML = (alert || a.veh ? pr : pr.slice(0, 2)).map(([k, x]) => { const m = /^mantén /.test(k), K = k.replace(/^mantén /, ''); return `<span>${k ? `<kbd${m ? ' class="hold"' : ''}>${K}</kbd>` : ''}<i>${x}${m ? ', manteniendo' : ''}</i></span>`; }).join('');
+    }
+    const key0 = pr.length && pr[0][0], min = !full && !alert && !!key0 && !/^suelta/.test(key0) && (this.prKnown || t - this.prT > 2.6);
+    // a qué se refiere, para ponerlo al lado
+    const o = touch || alert || a.veh || a.trans || a.act || a.carry || pc.gHold || !key0 || (pc.actN && pc.recOK) ? null : pc.cas ? pc.cas.o : pc.drg ? pc.drg : pc.car ? pc.car.v : pc.emp ? pc.emp : pc.tube ? pc.tube : d ? { x: d.cx, y: d.cy } : null; this.prO = o; const c = 'hud' + (alert ? ' alert' : '') + (min ? (a.veh && key0 !== 'R' ? ' off' : ' min') : '') + (o ? ' at' : ''); if (el.className !== c) { el.className = c; if (!o) el.style.transform = ''; }
+  }
+  // las teclas de cada plaza, solo las tres primeras veces que se ocupa
+  carKeys(a, Q) { const k = 'plaza' + (a.seat === 0 ? 0 : a.mount ? 1 : 2) + (Q.def.body.ifv ? 'b' : ''), id = Q.id + ':' + a.seat, S = this.seen || (this.seen = store.get('seen', {})); if (id !== this.ckId) { this.ckId = id; this.ckT = (S[k] || 0) < 3 ? this.g.time + 6 : 0; if (this.ckT) { S[k] = (S[k] || 0) + 1; store.set('seen', S); } } return this.g.time < this.ckT || ui.hud === 'fijo'; }
   toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; this.toastT = 2.2; }
   // mensajes de radio del equipo (los tres últimos, se desvanecen)
   squadMsg(name, text) {
@@ -101,7 +116,7 @@ export class HUD {
       const d = pc.door; let pr = [], alert = false;
       if (d && a.alive && d.locked && !d.open) pr = [['mantén F', 'Patada'], ['', 'Cerrada con llave']];
       else if (d && a.alive) pr = d.kind === 'shutter' ? [['F', d.open ? 'Bajar persiana' : 'Subir persiana']] : d.open ? [['F', 'Cerrar']] : d.kind === 'door' ? [['F', 'Abrir'], ['mantén F', 'Patada']] : [['F', 'Abrir']];
-      const Q = a.veh, S0 = Q && Q.def.seats[a.seat]; if (Q && !this.fresh('seat', Q.id + ':' + a.seat + ':' + !!Q.engine, 9) && a.seat >= 0) pr = Q.engine || a.seat ? [] : [['R', 'Arrancar']]; else if (Q) { const fire = S0.fire ? [['Clic', S0.port ? 'Disparar por la tronera' : 'Disparar']] : []; pr = a.seat === 0 ? [['WASD', 'Conducir'], ['Espacio', 'Freno'], ['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza'], ['R', Q.engine ? 'Parar motor' : 'Arrancar'], ['L', 'Luces'], ...(Q.def.body.ifv ? [['C', 'Escotilla'], ['G', 'Humo']] : [])] : a.mount && a.mount.list ? [['Clic', 'Disparar'], ['V', a.mount.sel ? 'Al cañón' : 'A la coaxial'], a.mount.sel ? ['R', 'Cambiar cinta'] : ['J', 'Tipo de proyectil'], ['C', 'Escotilla'], ['E', 'Bajar']] : a.mount ? [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza']] : fire.concat(S0.hatch ? [['C', 'Escotilla']] : [], [['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza'], ['F', 'Puerta']]); }
+      const Q = a.veh, S0 = Q && Q.def.seats[a.seat]; if (Q && a.seat >= 0 && !this.carKeys(a, Q)) pr = Q.engine || a.seat ? [] : [['R', 'Arrancar']]; else if (Q) { const fire = S0.fire ? [['Clic', S0.port ? 'Disparar por la tronera' : 'Disparar']] : []; pr = a.seat === 0 ? (Q.engine ? [['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza'], ['L', 'Luces'], ...(Q.def.body.ifv ? [['C', 'Escotilla'], ['G', 'Humo']] : [])] : [['R', 'Arrancar']]) : a.mount && a.mount.list ? [['Clic', 'Disparar'], ['V', a.mount.sel ? 'Al cañón' : 'A la coaxial'], a.mount.sel ? ['R', 'Cambiar cinta'] : ['J', 'Tipo de proyectil'], ['C', 'Escotilla'], ['E', 'Bajar']] : a.mount ? [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza']] : fire.concat(S0.hatch ? [['C', 'Escotilla']] : [], [['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza'], ['F', 'Puerta']]); }
       else if (a.trans) pr = [['', a.trans.d < 0 ? 'Bajando' : a.trans.d ? 'Subiendo' : 'Cambiando de plaza']];
       else if (a.act && a.act.type === 'extract') pr = [['E', 'Soltarlo']];
       else if (pc.cas && a.alive && !a.mount) { const o = pc.cas.o, R = pc.car; pr = [['E', `Sacar a ${o.team === a.team ? this.mateName(o) : 'un miliciano'}, ${o.alive ? 'malherido' : 'muerto'}`]]; if (R && R.seat >= 0) pr.push(['Mayús+E', 'Subir']); if (R && R.A.door !== undefined) pr.push(['F', R.v.doors[R.A.door].open ? 'Cerrar puerta' : 'Abrir puerta']); }
@@ -126,7 +141,7 @@ export class HUD {
       if (pc.gHold) { const L = pc.nades(); pr = [['suelta G', pc.nade === 'stun' ? 'Lanzar aturdidora' : 'Lanzar granada'], ...(L.length > 1 ? [['J', pc.nade === 'stun' ? 'Cambiar a fragmentación' : 'Cambiar a aturdidora']] : []), ['clic izq.+der.', 'Cancelar']]; }
       { const near = g.explosives && g.explosives.list.find((o) => (o.kind === 'frag' || o.kind === 'stun') && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', near.kind === 'stun' ? 'Aturdidora: no la mires' : '¡Granada cerca!']]; alert = true; } }
       if (pc.actN && pc.actN.id === 'radio' && a.alive) { if (pc.recOK) pr = [['F', pc.actN.l]]; } else if (pc.actN && a.alive && !alert && pc.recOK) { const q = ['mantén F', pc.actN.l]; pr = a.veh ? [q, ...pr.filter(([k]) => k !== 'F').slice(0, 2)] : [q, ...pr.filter(([k]) => k === 'F').slice(0, 1)]; }
-      const key = alert + JSON.stringify(pr); if (key !== this.prKey) { this.prKey = key; $('prompt').className = 'hud' + (alert ? ' alert' : ''); $('prompt').innerHTML = pr.map(([k2, t2]) => `<span>${k2 ? `<kbd>${k2}</kbd>` : ''}${t2}</span>`).join(''); }
+      this.prompt(pr, alert, a, pc, d);
       // las órdenes del equipo se enseñan al principio y cuando se usan; luego se apartan
       this.ordT = (this.ordT ?? 9) - 0.08; $('orders').classList.toggle('fade', !ui.orders || this.ordT <= 0 || !!g.mapOpen); this.field.watch(); if (a.nvg !== this.nvT) { this.nvT = a.nvg; document.body.classList.toggle('nvg', !!a.nvg); }
       if (g.showFps) { $('fps').hidden = false; $('fps').textContent = (1000 / g.renderer.frameMs).toFixed(0) + ' FPS, ' + Math.round(g.renderer.iw) + '×' + Math.round(g.renderer.ih); } else $('fps').hidden = true;
@@ -149,6 +164,7 @@ export class HUD {
     const x = this.ox, g = this.g, pc = g.player, a = pc.a, R = g.renderer; x.clearRect(0, 0, innerWidth, innerHeight);
     if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1;
     const [px, py] = R.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
+    if (this.prO) { const o = this.prO, dx = o.x - a.x, dy = o.y - a.y, D = Math.hypot(dx, dy) || 1, k = Math.min(D, 1.7) / D, [sx, sy] = R.toScreen(a.x + dx * k, a.y + dy * k); $('prompt').style.transform = `translate(${Math.round(clamp(sx + 14, 8, innerWidth - 220))}px,${Math.round(clamp(sy + 14, 8, innerHeight - 60))}px)`; }
     const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140), noAim = !!a.mort; if (a.pv && a.veh) this.sector(x, a, R); x.globalAlpha = noAim ? 0 : 1;
     x.lineWidth = 1.5; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.arc(mx, my, rad + 1, 0, TAU); x.stroke();
     x.strokeStyle = a.ads ? 'rgba(235,240,232,0.95)' : 'rgba(225,230,222,0.75)'; x.lineWidth = ui.cross; x.beginPath(); x.arc(mx, my, rad, 0, TAU); x.stroke();

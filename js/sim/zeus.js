@@ -57,7 +57,7 @@ export class Zeus {
   // el grupo de alguien: el suyo de Zeus o, si nunca se le ha mandado nada, toda su célula
   groupOf(ai, make) { if (!ai || ai.friendly || ai.civ) return null; if (ai.zg) return ai.zg; if (!make) return null; const mates = (ai.cmd && ai.cmd.ais ? ai.cmd.ais : ai.squad ? ai.squad.members : [ai]).filter((q) => q.a.alive && !q.zg); return this.adopt(mates.length ? mates.slice() : [ai]); }
   rename(G, n) { n = String(n || '').trim().slice(0, 28); if (!n) return; const g = this.g; if (g.squads[n] && n !== G.name) n += ' ' + G.id; const S0 = g.squads[G.name]; delete g.squads[G.name]; if (S0) { S0.name = n; g.squads[n] = S0; } G.name = n; for (const q of G.ais) q.sp.sq = n; }
-  // Halcón obedece a sus propias órdenes: se le mandan las equivalentes
+  // Falcon obedece a sus propias órdenes: se le mandan las equivalentes
   orders(ais, w, add) {
     const g = this.g, mine = ais.filter((q) => q.friendly), rest = ais.filter((q) => !q.friendly && !q.civ), done = new Set(), out = []; for (const q of rest) { const G = this.groupOf(q, true); if (!G || done.has(G)) continue; done.add(G); out.push(G.order(w, add)); }
     if (mine.length) { const T = { move: 'move', calm: 'move', force: 'move', sad: 'move', attack: 'suppress', defend: 'defend', house: 'clear', getin: 'mount', out: 'dismount' }[w.k]; if (T) mine.forEach((m, k) => m.command(T, w.x, w.y, null, { k, n: mine.length, v: w.v })); }

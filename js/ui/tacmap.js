@@ -8,7 +8,7 @@ import { Frontline, arrow } from './frontline.js';
 import { POST } from '../war/capital.js';
 const TAU = Math.PI * 2, DARK = 'rgba(10,11,11,.82)';
 export const KIND = { capital: 'Capital', town: 'Población', village: 'Aldea', base: 'Base', depot: 'Depósito', comms: 'Comunicaciones', industry: 'Planta', control: 'Control', fort: 'Fortín', obs: 'Observación', trench: 'Trinchera', nest: 'Nido de ametralladora', dugin: 'Blindado enterrado', pit: 'Foso de mortero', redoubt: 'Reducto', block: 'Corte de carretera', fob: 'Base avanzada' };
-export const UNAME = { mec: 'Sección mecanizada', inf: 'Patrulla a pie', recon: 'Reconocimiento', asalto: 'Grupo de asalto', sec: 'Seguridad', apoyo: 'Armas de apoyo', mot: 'Patrulla motorizada', convoy: 'Convoy', qrf: 'Refuerzos', gar: 'Guarnición', halcon: 'Halcón' };
+export const UNAME = { mec: 'Sección mecanizada', inf: 'Patrulla a pie', recon: 'Reconocimiento', asalto: 'Grupo de asalto', sec: 'Seguridad', apoyo: 'Armas de apoyo', mot: 'Patrulla motorizada', convoy: 'Convoy', qrf: 'Refuerzos', gar: 'Guarnición', halcon: 'Falcon' };
 export const LABEL = { visual: 'A la vista', confirmado: 'Confirmado', comunicado: 'Comunicado', estimado: 'Estimado', antiguo: 'Antiguo', posible: 'Sin confirmar' };
 const LOOK = { visual: [1, 1], confirmado: [1, 1], comunicado: [0.9, 0], estimado: [0.75, 0], antiguo: [0.45, 0], posible: [0.6, 0] };
 export const MARKS = [['punto', 'Punto'], ['peligro', 'Peligro'], ['observar', 'Observar'], ['reunir', 'Reunir']];

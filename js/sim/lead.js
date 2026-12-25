@@ -28,7 +28,7 @@ export class Lead {
     const g = this.g, was = this.npc; this.a = a; this.clear(); const m = this.npc, L = a || by || this.humans[0] || g.player.a; for (const q of g.squad) if (q.a.alive && q !== m && q.command) { q.command('follow', L.x, L.y, L); q.leaderA = L; } if (was && was !== m && was.order) was.order = { type: 'follow' };
     if (m) { this.pickT = g.time + 2.5; m.order = { type: 'hold', x: m.a.x, y: m.a.y, dir: m.a.aim }; g.later(0.6, () => m.a.alive && this.a === m.a && m.callout('Tomo el mando. Seguidme.', 'ack_follow')); } else if (!quiet) this.tell(a && g.net ? `${this.name(a)} tiene el mando.` : 'Vuelves a tener el mando.'); if (g.net) g.net.sendTeam();
   }
-  tell(t) { this.g.allies.say({ name: 'Halcón' }, t); }
+  tell(t) { this.g.allies.say({ name: 'Falcon' }, t); }
   // ---------------------------------------------------------------- red
   pack() { return this.a ? [this.a.id, this.txt, this.at ? Math.round(this.at[0]) : null, this.at ? Math.round(this.at[1]) : 0] : 0; }
   apply(q) { const b = q ? this.g.net.byId.get(q[0]) || null : null; this.a = b; this.txt = b ? String(q[1] || '') : ''; this.at = b && q[2] !== null ? [q[2], q[3]] : null; }

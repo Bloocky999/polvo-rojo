@@ -14,7 +14,7 @@ Quien juega solo o es el anfitrión puede crear, mover, editar y borrar lo que q
 
 ## Puntos de ruta
 
-Mover, mover a la fuerza (sin pararse a combatir), mover con calma, buscar y destruir (75 s), defender, ocupar edificio. Al señalar algo salen solos: atacar (un enemigo), subir (un vehículo) y servir el arma (un arma fija). Clic derecho sustituye, Ctrl añade y Alt pone en ciclo. Halcón no usa puntos de ruta: recibe la orden suya que más se parece.
+Mover, mover a la fuerza (sin pararse a combatir), mover con calma, buscar y destruir (75 s), defender, ocupar edificio. Al señalar algo salen solos: atacar (un enemigo), subir (un vehículo) y servir el arma (un arma fija). Clic derecho sustituye, Ctrl añade y Alt pone en ciclo. Falcon no usa puntos de ruta: recibe la orden suya que más se parece.
 
 ## Reglas
 
@@ -31,4 +31,4 @@ Mover, mover a la fuerza (sin pararse a combatir), mover con calma, buscar y des
 
 ## Municioneros
 
-`js/sim/resupply.js`, prueba `municion`. El municionero de Halcón da cargadores de verdad de su mochila; los de las demás unidades (Zeus, guerra y milicia) llevan 16 cargadores o cintas contados y dan del tipo que use el otro, también al que sirve un arma en trípode. Van solos a quien se queda con uno o ninguno, y dejan de ir si tienen al enemigo encima. Se les pide con **K** o desde la rueda de órdenes; si no hay municionero, va un compañero al que le sobren del mismo tipo. En la guerra, las unidades de cinco o más llevan uno y rellena la bolsa en su base.
+`js/sim/resupply.js`, prueba `municion`. El municionero de Falcon da cargadores de verdad de su mochila; los de las demás unidades (Zeus, guerra y milicia) llevan 16 cargadores o cintas contados y dan del tipo que use el otro, también al que sirve un arma en trípode. Van solos a quien se queda con uno o ninguno, y dejan de ir si tienen al enemigo encima. Se les pide con **K** o desde la rueda de órdenes; si no hay municionero, va un compañero al que le sobren del mismo tipo. En la guerra, las unidades de cinco o más llevan uno y rellena la bolsa en su base.

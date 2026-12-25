@@ -189,7 +189,7 @@ export class Vehicles {
     else { a.veh = null; a.seat = -1; a.zs = null; a.vx = v.vx; a.vy = v.vy; a.collide(true); if (this.auth && v.speed > 2) { const k = (v.speed - 1.6) * 6; this.hurt(a, 'legL', k, v); this.hurt(a, 'legR', k * 0.8, v); } }
     v.dirty = true;
   }
-  sit(v, s, a) { v.seats[s] = a; a.veh = v; a.seat = s; const q = v.def.seats[s]; this.level(v, a); a.crouch = false; a.sprint = false; if (q.gun !== undefined) v.guns[q.gun].take(a); this.place(v, a); v.dirty = true; if (s === 0 && a.isPlayer) this.g.hud?.vehicleIn?.(v); }
+  sit(v, s, a) { v.seats[s] = a; a.veh = v; a.seat = s; if (a.human) v.by = a.id; const q = v.def.seats[s]; this.level(v, a); a.crouch = false; a.sprint = false; if (q.gun !== undefined) v.guns[q.gun].take(a); this.place(v, a); v.dirty = true; if (s === 0 && a.isPlayer) this.g.hud?.vehicleIn?.(v); }
   lid(T) { if (T.lid !== undefined && T.v.hatch) { T.v.hatch[T.lid] = 0; T.v.dirty = true; } }
   cut(a) { const T = a.trans, v = T.v; a.trans = null; this.lid(T); if (T.d >= 0) v.res[T.s] = 0; if (a.veh) { this.level(v, a); if (v.def.seats[a.seat].gun !== undefined && a.alive) v.guns[v.def.seats[a.seat].gun].take(a); } else { a.zs = null; if (a.alive) a.collide(true); } v.dirty = true; }
   // ================================================================ sacar a un caído (herido grave o muerto) de su plaza

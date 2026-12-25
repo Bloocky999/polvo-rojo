@@ -93,7 +93,7 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 
 // ---------------------------------------------------------------- despliegue
 // roster: jugadores [{ name, role, ammo }] en orden (0 = anfitrión) · me: cuál es el de esta máquina · client: invitado (no
-// simula IA) · squadRoles: roles del equipo Halcón. El orden de creación, y con él los números, es igual en todas las máquinas
+// simula IA) · squadRoles: roles del equipo Falcon. El orden de creación, y con él los números, es igual en todas las máquinas
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 // vets: experiencia de cada compañero por su nombre, fuera de la campaña
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
@@ -107,8 +107,8 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
     g.humans.push(a); if (k === me) g.player = new PlayerCtl(g, a); g.addActor(a);
   });
   const bare = g.mode === 'rescate'; if (!bare) for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
-  // equipo Halcón: la IA ocupa los puestos que no llevan jugadores (en un invitado son marionetas)
-  const fsq = client ? null : (g.fsq = new Squad(g, 'Halcón')); if (!client) g.command = new Command(g);
+  // equipo Falcon: la IA ocupa los puestos que no llevan jugadores (en un invitado son marionetas)
+  const fsq = client ? null : (g.fsq = new Squad(g, 'Falcon')); if (!client) g.command = new Command(g);
   // los jugadores ocupan los primeros puestos del equipo: con uno solo salen todos los compañeros; con más, los que falten hasta el total
   (crew ? crew.map((m) => m.name) : squadRoles.slice(0, Math.max(0, Math.min(SQUAD_MAX, squadRoles.length + 1) - roster.length)).map((_, k) => POOL[k])).forEach((nm, k) => {
     const [x, y] = spot(roster.length + k), role = crew ? crew[k].role : squadRoles[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ['m4'], kit: 'operator', role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });

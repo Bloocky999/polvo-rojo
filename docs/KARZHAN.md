@@ -26,7 +26,7 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
 - **Frente**: una capital cada vez (`s.fr`) y los sectores que la rodean. Ahí van los ataques de la milicia y las compañías aliadas. Se cambia en el panel o entrando en otra capital.
 - **Sector**: se toma cuando no queda por registrar ninguna parte, quedan como mucho un 14 % de los suyos y alguien aguanta 18 s dentro. Una base enemiga saca un blindado a los 50 s del primer tiro si no se la ha reducido.
 - **Capital**: por fases, guardadas en `s.caps`. Observar (localizar las defensas, polvorín, torre, guía, artillería), cuatro barrios en cualquier orden, un imprevisto al segundo (`twist`: blindado, huida del jefe o vecinos heridos), respiro y contraataque en la plaza. Si caen todos se pierde el último barrio, no la capital. Cada jefe (`CHIEF`) defiende a su manera: minas, blindados, ametralladoras, emboscadas, mortero o tiradores.
-- **Compañías** (Lobo y Oso): ocho hombres cada una. Lejos se calculan; a menos de 330 m son soldados. No toman capitales. Órdenes en la pestaña Frente.
+- **Compañías** (Outlaw y Bulldog): ocho hombres cada una. Si un jugador las manda a un sitio, cogen antes los vehículos libres que tengan a menos de 95 m (`claim`), bajan a las afueras y vuelven en ellos. Lejos se calculan; a menos de 330 m son soldados. No toman capitales. Órdenes en la pestaña Frente.
 - **Traslado**: entre bases, bases tomadas y capitales nuestras. Gasta 6 de combustible, 12 con vehículo.
 - **Base avanzada**: al abrir un frente aparece una a 1 km de la capital, si no hay otra a menos de 1,9 km.
 - **Cuántos sois**: la milicia baja al 60 % con un jugador, 76 % con dos y 90 % con tres (`crowd`).
@@ -50,7 +50,7 @@ Pruebas: `node tests/run.mjs aprende`
 
 ## Gente, heridas y relevos
 
-`js/war/crew.js`, en `s.crew`: hasta diez personas con nombre, papel y herida (`w`, de 0 a 1). A quien cae y levantan le queda una herida: aguanta menos y apunta peor. En la base se cura en unos 9 min y gasta suministros; andando, en 43. En el mapa se arrastra la cara de cada uno entre «Halcón» y «En la base».
+`js/war/crew.js`, en `s.crew`: hasta diez personas con nombre, papel y herida (`w`, de 0 a 1). A quien cae y levantan le queda una herida: aguanta menos y apunta peor. En la base se cura en unos 9 min y gasta suministros; andando, en 43. En el mapa se arrastra la cara de cada uno entre «Falcon» y «En la base».
 
 - Un jugador que cae vuelve a los 7 s si hay alguien libre en la reserva, que queda descansando 5 min y medio. Sin nadie, a los 18 s y pagando material.
 - Los pueblos que nos apoyan mandan voluntarios. Los muertos no vuelven.
@@ -80,14 +80,14 @@ paga al pedir y se puede anular mientras no haya llegado al punto. No se entrega
 
 ## Equipo y sanitarios
 
-Halcón sale con hasta ocho (`SQUAD_MAX`, en `sim/items.js`), contando a los jugadores; reclutando por el camino llega a diez (`TEAM_MAX`). En
-una base, «Operador para Halcón» cubre una baja o añade a uno nuevo; se guardan con la partida. Si no caben en el vehículo del jefe, los que
+Falcon sale con hasta ocho (`SQUAD_MAX`, en `sim/items.js`), contando a los jugadores; reclutando por el camino llega a diez (`TEAM_MAX`). En
+una base, «Operador para Falcon» cubre una baja o añade a uno nuevo; se guardan con la partida. Si no caben en el vehículo del jefe, los que
 sobran suben a otro que haya al lado y van detrás (`FriendlyAI.second`).
 
 Toda unidad de tres o más, de los dos bandos, lleva un sanitario: `War.doc` en las de la guerra, `giveMedic` (`world/milicia.js`) en los puestos y
 `s_med` / `m_med` en los grupos de Zeus y la radio. `sim/medic.js` es su comportamiento: con el enemigo lejos va a por los caídos de su unidad (45 m)
 o de otra (24 m), corta la hemorragia, estabiliza y levanta. El material es limitado; sin él, solo estabiliza a mano. Entre los aliados, si no hay
-un médico libre cerca o tarda más de 10 s, lo intenta otro soldado, más despacio. En Halcón también.
+un médico libre cerca o tarda más de 10 s, lo intenta otro soldado, más despacio. En Falcon también.
 
 Pruebas: `node tests/run.mjs sanitarios`
 
@@ -100,7 +100,7 @@ arco de color de cada pueblo en el mapa y en el aviso al entrar. Por debajo de 0
 
 ## Día y noche
 
-`js/sim/clock.js`. Un día son 48 minutos: 34 de día (05:30 a 19:30) y 14 de noche. Empieza a las 07:00 y la hora se guarda (`lib.s.h`); a los invitados les llega en `h`. Color y fuerza de la luz cambian de continuo; el sol se mueve a saltos de unos 2° y cada salto rehace las sombras por partes (`renderer.sky`). `g.env.dark` va de 0 a 1 y la IA ve según ese valor. De noche los vecinos se recogen, la milicia enciende linternas y faros y Halcón se baja el visor.
+`js/sim/clock.js`. Un día son 48 minutos: 34 de día (05:30 a 19:30) y 14 de noche. Empieza a las 07:00 y la hora se guarda (`lib.s.h`); a los invitados les llega en `h`. Color y fuerza de la luz cambian de continuo; el sol se mueve a saltos de unos 2° y cada salto rehace las sombras por partes (`renderer.sky`). `g.env.dark` va de 0 a 1 y la IA ve según ese valor. De noche los vecinos se recogen, la milicia enciende linternas y faros y Falcon se baja el visor.
 
 ## Experiencia de los compañeros
 

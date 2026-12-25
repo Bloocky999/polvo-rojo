@@ -1,9 +1,9 @@
-// Repartir munición. Tres clases de gente pueden dar: el municionero de Halcón (jugador o PNJ), que lleva los cargadores de verdad en la mochila;
+// Repartir munición. Tres clases de gente pueden dar: el municionero de Falcon (jugador o PNJ), que lleva los cargadores de verdad en la mochila;
 // los municioneros de las demás unidades, de los dos bandos, que llevan un número contado de cargadores o cintas (ammoBag) y dan del tipo que use el
 // otro; y, si se pide y no hay municionero, cualquier compañero al que le sobren del mismo tipo. Todo lo decide el anfitrión.
 import { canSupply, lowAmmo, supply } from './items.js';
 import { dist } from '../core/util.js';
-export const BAG = 16; // cargadores, cintas o cajas con las que sale un municionero que no es de Halcón
+export const BAG = 16; // cargadores, cintas o cajas con las que sale un municionero que no es de Falcon
 const OWN = 45, NEAR = 28, ASK = 45; // m: hasta dónde va a por uno de su unidad, y a por otro · s: cuánto dura una petición
 const say = (g, n, x) => { g.audio?.radio(g.player.a.x, g.player.a.y); g.hud?.squadMsg(n, x); if (g.net && g.net.isHost) g.net.T.broadcast({ t: 'rad', n, x }); };
 const nameOf = (g, o) => { if (o.human) return g.net ? g.net.roster[o.owner]?.name || 'Un jugador' : 'Tú'; const m = g.squad.find((q) => q.a === o); return m ? m.name : o.pn || 'un compañero'; };

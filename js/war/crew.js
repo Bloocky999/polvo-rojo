@@ -1,4 +1,4 @@
-// La gente de Halcón en Karzhán: quién va con los jugadores y quién espera en la base. Cada uno tiene nombre, experiencia y heridas que duran.
+// La gente de Falcon en Karzhán: quién va con los jugadores y quién espera en la base. Cada uno tiene nombre, experiencia y heridas que duran.
 //   heridas    a quien cae y lo levantan le queda una herida: aguanta menos y apunta peor hasta que descansa. En la enfermería de una base se
 //              cura en minutos y gasta suministros; andando con el equipo, muy despacio
 //   relevos    los que esperan en la base ocupan el sitio de los heridos cuando se quiera, y son quienes relevan a un jugador que cae: con uno
@@ -46,7 +46,7 @@ export class Crew {
   // ---------------------------------------------------------------- cambios. Devuelve lo que hay que decir
   // to: 'team' (que venga) o 'base' (que se quede). f: la base donde está quien lo pide
   move(by, id, to, f) {
-    const L = this.L, g = this.g, m = this.all.find((q) => q.id === id); if (!m) return ''; if (!f) return 'Los cambios se hacen en una base'; if (to === 'team') { if (m.t) return ''; if (m.st === 'fuera') return `${m.n} acaba de volver de un relevo y descansa`; if (g.squad.filter((q) => q.a.alive).length + g.humans.length >= SQUAD_MAX) return `Halcón está al completo: ${SQUAD_MAX} como mucho`; const p = g.zeus.spot(f.x + 3, f.y - 2); if (!p) return 'No hay sitio'; m.t = 1; m.st = 'ok'; const dead = g.squad.find((q) => !q.a.alive); if (dead) this.out(dead); L.enlist(m.n, m.r, p); const q = this.ai(m); if (q) this.limit(q, m); L.push = 1; return `${m.n} se une a vosotros${m.w > 0.3 ? ', aunque sigue herido' : ''}`; }
+    const L = this.L, g = this.g, m = this.all.find((q) => q.id === id); if (!m) return ''; if (!f) return 'Los cambios se hacen en una base'; if (to === 'team') { if (m.t) return ''; if (m.st === 'fuera') return `${m.n} acaba de volver de un relevo y descansa`; if (g.squad.filter((q) => q.a.alive).length + g.humans.length >= SQUAD_MAX) return `Falcon está al completo: ${SQUAD_MAX} como mucho`; const p = g.zeus.spot(f.x + 3, f.y - 2); if (!p) return 'No hay sitio'; m.t = 1; m.st = 'ok'; const dead = g.squad.find((q) => !q.a.alive); if (dead) this.out(dead); L.enlist(m.n, m.r, p); const q = this.ai(m); if (q) this.limit(q, m); L.push = 1; return `${m.n} se une a vosotros${m.w > 0.3 ? ', aunque sigue herido' : ''}`; }
     const q = this.ai(m); if (!m.t || !q) return ''; if (q.a.downed) return `Primero hay que levantar a ${m.n}`; if (q.a.veh) return `${m.n} tiene que bajarse del vehículo`; if (dist(q.a.x, q.a.y, f.x, f.y) > 90) return `${m.n} no está en la base`; m.w = clamp(m.w + this.worn(q.a), 0, 1); m.t = 0; m.st = m.w > 0.12 ? 'cama' : 'ok'; m.told = 0; this.out(q); g.zeus.gone(q.a); L.push = 1; L.save?.(); return m.st === 'cama' ? `${m.n} se queda en la enfermería, unos ${this.mins(m)} min` : `${m.n} se queda en la base`;
   }
   // daño que traía sin contar la herida

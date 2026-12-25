@@ -332,3 +332,8 @@ body.mapa #mini,body.touch #mini{display:none}
 #kitR .packT{display:grid;justify-items:center;gap:.15rem;padding:.5rem;background:var(--c2);border:1px solid transparent;text-align:center}#kitR .packT canvas{width:4.6rem;height:4.6rem}#kitR .packT em{margin:0}#kitR .packT.on{background:var(--c3);border-color:var(--ac);color:var(--t1)}
 
 #kitR .packT.on em{color:var(--t2)}#oldWars{display:block;margin:var(--s3) 0 var(--s1);text-align:left}
+
+/* aviso de acción: tecla pequeña, sin caja, al lado de lo que se puede usar */
+body:not(.touch) #prompt:not(.alert){gap:.55rem;bottom:4.4rem;padding:0;background:none;font:600 .82rem/1 var(--hd);text-shadow:0 0 3px #000,0 1px 3px rgba(0,0,0,.95);transition:opacity .25s}body:not(.touch) #prompt.at{left:0;top:0;bottom:auto}
+#prompt kbd{transition:opacity .2s}body:not(.touch) #prompt:not(.alert) kbd{min-width:1.1rem;height:1.1rem;padding:0 .25rem;margin-right:.3rem;font-size:.7rem}#prompt kbd.hold{border-bottom-width:3px}#prompt i{font-style:normal;transition:opacity .25s}#prompt.min{opacity:.62}#prompt.min i,#prompt.min>span:not(:first-child){display:none}
+#prompt.off{opacity:0}

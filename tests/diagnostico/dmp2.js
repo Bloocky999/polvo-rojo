@@ -36,7 +36,7 @@ module.exports = async (A, B, errs, br) => {
   await B.keyboard.press('KeyZ'); await waitGame(A, 1.2); log('   orden Z:', await G(A, () => window.__game.squad.map((m) => m.order.type + '/' + (m.leaderA ? m.leaderA.pname : '-')).join(',')));
   await B.mouse.click(500, 250, { button: 'middle' }); await waitGame(A, 1.2); log('   marca en A:', await G(A, () => JSON.stringify(window.__game.mark && { x: window.__game.mark.x.toFixed(1), y: window.__game.mark.y.toFixed(1) })), '· en B:', await G(B, () => JSON.stringify(window.__game.mark && { x: window.__game.mark.x.toFixed(1), net: window.__game.mark.net })));
   // 7) equipo IA visto por B (marioneta) frente al anfitrión
-  log('7 IA Halcón A vs B:', await G(A, () => window.__game.squad.map((m) => m.a.x.toFixed(1) + ',' + m.a.y.toFixed(1)).join(' ')), '|', await G(B, () => window.__game.squad.map((m) => m.a.x.toFixed(1) + ',' + m.a.y.toFixed(1)).join(' ')), '· estado B:', await G(B, () => window.__game.squad.map((m) => m.status).join(' / ')));
+  log('7 IA Falcon A vs B:', await G(A, () => window.__game.squad.map((m) => m.a.x.toFixed(1) + ',' + m.a.y.toFixed(1)).join(' ')), '|', await G(B, () => window.__game.squad.map((m) => m.a.x.toFixed(1) + ',' + m.a.y.toFixed(1)).join(' ')), '· estado B:', await G(B, () => window.__game.squad.map((m) => m.status).join(' / ')));
   // 8) muerte de B (tiro a la cabeza decidido en A) y espectador
   await G(A, () => { const g = window.__game, b = g.humans[1], h = g.hostiles.find((x) => x.a.alive).a; b.takeHit('head', 200, 5000, 0, 1, h); });
   await waitGame(B, 4);

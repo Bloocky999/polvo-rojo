@@ -286,7 +286,7 @@ function startRunning() {
   $('scrStart').hidden = true; menu.bd?.drop(); game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false;
   const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida'; game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : ''));
   if (game.night && game.player.a.goggles) game.later(4, () => { if (!game.player.a.nvg) game.hud.toast('N baja el visor nocturno'); });
-  if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Halcón listo.' : 'Halcón listo. A tus órdenes.', 'ready'));
+  if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Falcon listo.' : 'Falcon listo. A tus órdenes.', 'ready'));
   if (game.net) game.net.T.grace = performance.now() + 120000; requestAnimationFrame(frame);
 }
 // quien cierra la pestaña se despide, y los demás no esperan a darle por perdido

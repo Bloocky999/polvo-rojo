@@ -49,7 +49,7 @@ export class War {
     const put = (kind, name, x, y, r, o = {}) => { const c = INST[kind].cap, f = () => R.range(0.35, 0.9), i = Object.assign({ id: this.id(), kind, name, side: 1, x, y, r, res: { ammo: Math.round(c.ammo * f()), fuel: Math.round(c.fuel * f()), med: Math.round(c.med * f()), men: 0, parts: 0, build: 0 }, sec: 0, dmg: 0, gar: 0, hold: 0, cap: null, lost: 0, gone: false }, o); this.insts.push(i); return i; };
     for (const s of T.sites) put(s.inst || s.kind, s.name, (s.r[0] + s.r[2]) / 2, s.r[1] + s.ay, s.r.slice(), { site: s.id, gate: this.gates(s) });
     const PN = { control: 'Control', fort: 'Fortín', obs: 'Observación' }; for (const p of T.posts) if (!p.nu) put(p.kind, PN[p.kind] + ' ' + (p.id + 1), p.x, p.y, [p.x - 24, p.y - 24, p.x + 24, p.y + 24], { post: p.id, gate: [[p.x + Math.cos(p.dir) * 26, p.y + Math.sin(p.dir) * 26]] });
-    const e = T.exits.e, fob = put('fob', 'Base avanzada Halcón', e.x - 30, e.y, [e.x - 90, e.y - 40, e.x, e.y + 40], { side: 0, gate: [[e.x - 40, e.y]] }); fob.res = { ammo: 160, fuel: 3200, med: 48, men: 12, parts: 20, build: 20 };
+    const e = T.exits.e, fob = put('fob', 'Base avanzada Falcon', e.x - 30, e.y, [e.x - 90, e.y - 40, e.x, e.y + 40], { side: 0, gate: [[e.x - 40, e.y]] }); fob.res = { ammo: 160, fuel: 3200, med: 48, men: 12, parts: 20, build: 20 };
     const by = (k) => this.insts.filter((i) => i.kind === k && i.side === 1), base = by('base')[0] || by('town').sort((a, b) => a.x - b.x)[0], depot = by('depot')[0] || base, towns = by('town').sort((a, b) => a.x - b.x); this.hq = [fob.id, base.id];
     base.res.men = Math.round(14 * M); depot.res.men = Math.round(8 * M); depot.res.parts = 14; depot.res.build = 20; for (const k of ['ammo', 'fuel', 'med']) depot.res[k] = Math.round(INST[depot.kind].cap[k] * 0.8);
     // guarniciones
@@ -59,7 +59,7 @@ export class War {
     const rep = (n, f) => { for (let k = 0; k < Math.round(n * big); k++) f(k); }, any = (L) => L[R.int(0, L.length - 1)];
     rep(2 + many, (k) => this.raise('inf', 1, towns[k % towns.length] || base, N(4))); rep(1, () => this.raise('recon', 1, any(towns.concat(base)), 2)); rep(1, () => this.raise('apoyo', 1, base, N(4))); rep(1, () => this.raise('sec', 1, depot, N(4)));
     rep(1 + many, (k) => this.raise('mot', 1, k ? towns[0] || base : base, N(6), ['technical', 'technical'])); rep(1, () => this.raise('convoy', 1, depot, N(8), ['technical', 'truck', 'truck', 'technical'])); rep(1, () => this.raise('qrf', 1, base, N(11), ['truck', 'technical'])); rep(1, () => this.raise('asalto', 1, base, N(9)));
-    // fuerzas propias, además de Halcón
+    // fuerzas propias, además de Falcon
     this.raise('mot', 0, fob, 4, ['humvee_gun']); this.raise('inf', 0, fob, 4); this.raise('recon', 0, fob, 2); this.raise('qrf', 0, fob, 7, ['humvee_gun', 'humvee_cargo']);
     for (const t of ['humvee_gun', 'humvee_cargo', 'humvee_armor']) this.vehs.push(this.newVeh(t, 0, fob, { pool: 1 }));
     // lo que ya sabe cada bando: el enemigo conoce lo suyo; los tuyos, el mapa y poco más

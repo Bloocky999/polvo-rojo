@@ -1,5 +1,5 @@
 // Partida en red (cooperativo, 2–4 jugadores). Modelo:
-//  · El ANFITRIÓN simula el mundo: IA (milicia y equipo Halcón), balística con daño, explosivos, puertas,
+//  · El ANFITRIÓN simula el mundo: IA (milicia y equipo Falcon), balística con daño, explosivos, puertas,
 //    cristales y objetos. Es la autoridad sobre el daño a todo el mundo, también a los demás jugadores.
 //  · Cada JUGADOR controla su propio operador en su máquina (movimiento, puntería, inventario, menú
 //    médico, recargas): no hay retraso al moverse. Envía su estado 30 veces por segundo y sus disparos.

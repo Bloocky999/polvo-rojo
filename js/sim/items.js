@@ -213,7 +213,7 @@ export function supply(g, giver, recv) {
   const left = receiveItems(recv, items); for (const it of left) giver.inv.add(it); giver.syncMags?.(); return items.length - left.length;
 }
 // el resto del equipo: complementa el rol del jugador
-export const SQUAD_MAX = 8; // operadores de Halcón que salen de una vez, contando a los jugadores (reclutando por el camino se puede llegar a TEAM_MAX)
+export const SQUAD_MAX = 8; // operadores de Falcon que salen de una vez, contando a los jugadores (reclutando por el camino se puede llegar a TEAM_MAX)
 export function squadRoles(playerRole) { return ['mg', 'medic', 'gren', 'rifle', 'assault', 'dmr'].filter((r) => r !== playerRole).slice(0, 3); }
 
 // tipos de munición que admite el arma principal del rol (el primero es el estándar)

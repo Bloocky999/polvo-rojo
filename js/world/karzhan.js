@@ -14,7 +14,7 @@ const segd = (s, x, y) => { const dx = s[2] - s[0], dy = s[3] - s[1], t = clamp(
 const boxd = (r, x, y) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3]));
 const hits = (a, b, m = 0) => a[0] - m < b[2] && b[0] - m < a[2] && a[1] - m < b[3] && b[1] - m < a[3];
 export class Karzhan extends Territory {
-  constructor() { super(D.seed, D.size); this.kz = true; this.name = D.name; this.start = { x: 3266, y: 1490, dir: 0, n: 'Base Halcón' }; }
+  constructor() { super(D.seed, D.size); this.kz = true; this.name = D.name; this.start = { x: 3266, y: 1490, dir: 0, n: 'Base Falcon' }; }
   // ---------------------------------------------------------------- relieve
   // altura en metros (superficie cúbica: sin escalones entre muestras)
   height(x, y) {

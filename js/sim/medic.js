@@ -1,4 +1,4 @@
-// Curar a los caídos en las unidades que no son Halcón. El sanitario, de los dos bandos: busca a los suyos que han caído o se desangran, va hasta ellos
+// Curar a los caídos en las unidades que no son Falcon. El sanitario, de los dos bandos: busca a los suyos que han caído o se desangran, va hasta ellos
 // cuando no tiene al enemigo encima, corta la hemorragia, los estabiliza y los levanta. Lleva una mochila con material contado; cuando se
 // le acaba, solo puede estabilizar a mano, que es más lento. Entre los
 // aliados también se levanta a un caído sin ser médico, si no hay uno libre cerca: tarda más y solo lleva un torniquete y tres vendas.

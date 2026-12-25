@@ -13,7 +13,7 @@
 // por encima de la cobertura cuando están suprimidos; tiradores con SVD a distancia; se retiran
 // cuando caen la mitad o el jefe; rescatan a sus heridos arrastrándolos a cubierto y los vendan.
 //
-// FriendlyAI (equipo Halcón) hereda la percepción y obedece las órdenes del jugador.
+// FriendlyAI (equipo Falcon) hereda la percepción y obedece las órdenes del jugador.
 import { canStand } from './actors.js';
 import { sight, reach, eyes, zero, zeroK } from './ranges.js';
 import { clamp, angDiff, srnd as rnd, S as RG, dist } from '../core/util.js';
@@ -1067,7 +1067,7 @@ export class FriendlyAI extends AI {
   }
   // el del jefe va lleno: quien se queda fuera coge otro vehículo propio que haya al lado y va detrás hasta que el jefe se baje
   second(v, t) {
-    if (t < (this.secN || 0)) return false; this.secN = t + 1.5; const g = this.g, a = this.a, V = g.vehicles, ours = (o) => !o || !o.alive || o.human || g.squad.some((m) => m.a === o); let b = null; for (const q of V.list) { if (q === v || q.asleep || q.dead || q.over || q.fixed || q.away || q.dlv || q.fire > 0.05 || q.fuel <= 0.5 || q.speed > 1 || !q.seats.every(ours) || q.seats.some((o) => o && o.human)) continue; const d = dist(a.x, a.y, q.x, q.y), n = g.squad.filter((m) => m.a.alive && m.a.veh !== q && m.order && m.order.v === q.id).length; if (d > 38 || q.def.seats.filter((_, s) => V.empty(q, s)).length <= n) continue; if (!b || d < b.d) b = { q, d }; }
+    if (t < (this.secN || 0)) return false; this.secN = t + 1.5; const g = this.g, a = this.a, V = g.vehicles, ours = (o) => !o || !o.alive || o.human || g.squad.some((m) => m.a === o); let b = null; for (const q of V.list) { if (q === v || q.asleep || q.dead || q.over || q.fixed || q.away || q.dlv || q.co || q.fire > 0.05 || q.fuel <= 0.5 || q.speed > 1 || !q.seats.every(ours) || q.seats.some((o) => o && o.human)) continue; const d = dist(a.x, a.y, q.x, q.y), n = g.squad.filter((m) => m.a.alive && m.a.veh !== q && m.order && m.order.v === q.id).length; if (d > 38 || q.def.seats.filter((_, s) => V.empty(q, s)).length <= n) continue; if (!b || d < b.d) b = { q, d }; }
     if (!b) return false; if (!g.squad.some((m) => m.order && m.order.auto && m.order.v === b.q.id)) this.callout('No cabemos todos. Vamos detrás en el otro vehículo.', 'ack_follow'); this.order = { type: 'convoy', v: b.q.id, t0: t, rt: 0, back: 1, auto: 1 }; this.pick = null; return false;
   }
   // con orden de conducir y nadie al volante: pasa delante quien pueda; si ninguna plaza comunica, baja uno y vuelve a subir de conductor
