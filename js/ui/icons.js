@@ -1,4 +1,5 @@
 import { drawGunVector, hasArt } from './guns.js';
+import { drawBuilt } from './parts.js';
 import { AMMO_DEF, CAL } from '../sim/weapons.js';
 // Iconos del inventario. Todo sale de dibujos vectoriales a tamaño real, en milímetros y con los mismos tonos planos: las armas y los cargadores
 // (gunArt.js) y el resto de los objetos (itemArt.js). Aquí se decide qué dibujo toca, a qué escala y con qué color de punta.
@@ -24,6 +25,7 @@ export function drawItem(x, it, W, H, px) {
   if (it.rot) { x.translate(W, 0); x.rotate(Math.PI / 2); [W, H] = [H, W]; }
   const U = Math.min(W / d.w, H / d.h), pg = px || U / MMG;
   if (d.gun === 'at4' || d.id === 'at4t') { TUBE = (it.gun && it.gun.ammo) || it.ammo || 'at4heat'; if (it.gun && !it.gun.chamber) x.globalAlpha = 0.45; drawGunIcon(x, 'at4', W, H, 0.03, pg); TUBE = 'at4heat'; x.restore(); return; }
+  if (it.gun && (it.gun.sil || it.gun.grip)) { drawBuilt(x, d.gun, it.gun, W, H, 0.03, pg); x.restore(); return; }
   if (d.kind === 'weapon' || d.kind === 'heavy') { drawGunIcon(x, d.gun || d.id, W, H, 0.03, pg); x.restore(); return; }
   if (VMAG.has(d.id)) { const a = it.ammo || AMMO_DEF[CAL[d.magType]]; drawGunVector(x, d.id, W, H, 0.03, { px: px || U / MMC, round: d.cap > 1 && it.count !== 0 && [caseOf(a), COPPER, tipOf(a)] }); x.restore(); return; }
   if (d.kind === 'ammo') { const sg = d.cal === '12g'; drawGunVector(x, sg ? 'ammo12' : d.cal === '9' ? 'ammo9' : 'ammo', W, H, 0.05, { px: px || U / SMALL * 0.86, tip: tones(sg ? (d.ammo === 'slug' ? '#3a6a9a' : '#b02a2a') : tipOf(d.ammo) === '#111111' ? '#2b2b2d' : tipOf(d.ammo)), cas: tones(caseOf(d.ammo)) }); x.restore(); return; }

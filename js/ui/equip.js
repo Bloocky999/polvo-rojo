@@ -7,12 +7,13 @@ import { WEAPONS, AMMO, AMMO_DEF, CAL, CAN } from '../sim/weapons.js';
 import { PlayerCtl } from '../sim/player.js';
 import { drawItem, drawGunIcon, MMC } from './icons.js';
 import { sizeOf } from './guns.js';
+import { drawBuilt } from './parts.js';
 import { store } from '../core/util.js';
 import { NVG, sample } from './nvg.js';
 import { Bench } from './bench.js';
 const ROLE_GUN = { rifle: 'm4', mg: 'm249', gren: 'm4gl', medic: 'm4', dmr: 'mk14', assault: 'm1014', at: 'at4', ammo: 'm4' }, OWN = ['w_m4', 'w_m4gl', 'w_m249', 'w_mk14', 'w_m1014'], PACKS = ['pack_assault', 'pack_med', 'pack_mg', 'pack_ammo', 'pack_at'], TUBES = ['at4heat', 'at4hedp', 'at4cs'], MED = ['bandage', 'tourniquet', 'hemostatic', 'ifak', 'splint', 'painkiller', 'plasma', 'surgical'];
 // en una lista, todas las armas a la misma escala: 1.060 mm a lo ancho. Los cargadores, 250 mm a lo alto
-export const gunCv = (id, w, hh) => canvas(w, hh, (x) => drawGunIcon(x, id, w, hh, 0.01, w / 1060)); const itemCv = (id, w, hh) => canvas(w, hh, (x) => drawItem(x, { def: ITEMS[id], rot: false }, w, hh, hh / 250));
+export const gunCv = (id, w, hh, gun) => canvas(w, hh, (x) => (gun && (gun.sil || gun.grip) ? drawBuilt(x, id, gun, w, hh, 0.01, w / 1060) : drawGunIcon(x, id, w, hh, 0.01, w / 1060))); const itemCv = (id, w, hh) => canvas(w, hh, (x) => drawItem(x, { def: ITEMS[id], rot: false }, w, hh, hh / 250));
 const num = (v, d = 0) => v.toFixed(d).replace('.', ',');
 // movilidad que resulta de un peso, con la misma cuenta que usa el jugador
 const mob = (inv) => PlayerCtl.prototype.weightFactor.call({ a: { inv } });
@@ -35,7 +36,7 @@ export class Equip {
   reset() { if (this.man) { const no = this.onCampKit(this.man, null); this.err = no || ''; this.render(); return; } delete this.kits[this.role]; store.set('kits', this.kits); this.render(); this.changed(); }
   setRole(k) { if (this.camp()) { this.onCampRole(k); return; } if (k === this.role) return; this.onRole(k); }
   // resumen para la ficha de la operación: arma, peso y si es la dotación o algo propio
-  brief(gun, txt) { const i = this.inv(), P = i.slots.primary; gun.innerHTML = ''; add(gun, gunCv(i.slots.launcher ? 'at4' : P ? P.def.gun : 'g19', 150, 50)); txt.textContent = `${P ? P.def.name + ', ' : ''}${num(i.weight(), 1)} kg${this.mine ? ', a tu gusto' : ''}`; }
+  brief(gun, txt) { const i = this.inv(), P = i.slots.primary; gun.innerHTML = ''; add(gun, gunCv(i.slots.launcher ? 'at4' : P ? P.def.gun : 'g19', 150, 50, !i.slots.launcher && P && P.gun)); txt.textContent = `${P ? P.def.name + ', ' : ''}${num(i.weight(), 1)} kg${this.mine ? ', a tu gusto' : ''}`; }
   // ---------------------------------------------------------------- pantalla
   roles() { const H = $('mRoles'), c = this.camp(), cur = c && c.me ? c.me.role : this.role; H.innerHTML = ''; for (const k of ROLE_ORDER) { const R = ROLES[k], g = this.own(k); add(H, h('button.li.rr' + (k === cur ? '.on' : ''), { type: 'button', role: 'option', ariaSelected: k === cur, data: { r: k, tip: R.desc }, onclick: () => this.setRole(k) }, gunCv(k === 'at' && (!g || g.slots.launcher) ? 'at4' : g ? g.slots.primary.def.gun : ROLE_GUN[k], 92, 31), h('b', R.name), g && !c ? h('i.own', { data: { tip: 'Configuración propia' } }) : null)); } }
   render() {
@@ -53,7 +54,7 @@ export class Equip {
   // coger algo del estante: se arrastra a una rejilla, a la mesa o a la espalda; con un clic va a donde quepa
   take(e, id, am, o) {
     if (e.button) return; e.preventDefault(); const it = mkItem(id, am ? { ammo: am } : {}), x0 = e.clientX, y0 = e.clientY, gun = it.def.kind === 'weapon', pack = it.def.kind === 'pack', C = Math.round(Math.max(22, Math.min(54, innerHeight / 22, innerWidth / 43))); let G = null, H = null, T = null, rot = false; const size = () => (rot ? [it.def.h, it.def.w] : [it.def.w, it.def.h]);
-    const ghost = () => { const [w, hh] = gun ? [it.def.w, it.def.h] : size(), c = canvas(w * C, hh * C, (x) => (gun ? drawGunIcon(x, it.def.gun, w * C, hh * C) : ((it.rot = rot), drawItem(x, it, w * C, hh * C), (it.rot = false)))); if (!G) { G = h('div.kGh'); document.body.append(G); document.body.classList.add('kDrag'); } G.replaceChildren(c); }, mark = (q) => { for (const z of document.querySelectorAll('.slotB.okT')) z.classList.remove('okT'); q && q.classList.add('okT'); };
+    const ghost = () => { const [w, hh] = gun ? [it.def.w, it.def.h] : size(), c = canvas(w * C, hh * C, (x) => (gun ? drawBuilt(x, it.def.gun, it.gun, w * C, hh * C) : ((it.rot = rot), drawItem(x, it, w * C, hh * C), (it.rot = false)))); if (!G) { G = h('div.kGh'); document.body.append(G); document.body.classList.add('kDrag'); } G.replaceChildren(c); }, mark = (q) => { for (const z of document.querySelectorAll('.slotB.okT')) z.classList.remove('okT'); q && q.classList.add('okT'); };
     const move = (q) => { const X = q.clientX, Y = q.clientY; if (!G) { if (Math.hypot(X - x0, Y - y0) < 6) return; ghost(); } H?.remove(); H = T = null; mark(null); const [w, hh] = gun ? [it.def.w, it.def.h] : size(); G.style.left = X - w * C / 2 + 'px'; G.style.top = Y - hh * C / 2 + 'px'; const u = document.elementFromPoint(X, Y); if (gun || pack) { const m = u && u.closest('#kitB'); if (m) { T = { eq: 1 }; mark(gun ? document.querySelector('.slotB.mesa') : null); } return; } const g = u && u.closest('.grid'); if (g && g._grid) { const b = g.getBoundingClientRect(), x = Math.round((X - b.left) / C - w / 2), y = Math.round((Y - b.top) / C - hh / 2), ok = g._grid.fits(it, x, y, rot); T = { g: g._grid, x, y, ok }; H = h('div.kHl' + (ok ? '' : '.bad'), { style: `left:${x * C}px;top:${y * C}px;width:${w * C}px;height:${hh * C}px` }); g.append(H); } };
     const key = (q) => { if (q.code !== 'KeyR' || !G || gun || pack) return; q.preventDefault(); q.stopPropagation(); rot = !rot; ghost(); }, end = (q) => { removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); removeEventListener('keydown', key, true); H?.remove(); mark(null); document.body.classList.remove('kDrag'); const drag = !!G; G?.remove(); if (q.type === 'pointercancel') return; if (!drag) { o.click(); return; } if (T && T.eq) { o.click(); return; } if (T && T.g && T.ok) { T.g.place(it, T.x, T.y, rot); this.save(o.inv); } };
     addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('keydown', key, true);

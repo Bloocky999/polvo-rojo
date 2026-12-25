@@ -13,7 +13,7 @@ import { ROLES, ITEMS, lowAmmo } from '../sim/items.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
 import { hasArt } from './guns.js';
-import { drawBuilt } from './bench.js';
+import { drawBuilt } from './parts.js';
 import { rankIx, rankOf } from '../sim/vet.js';
 const $ = (id) => document.getElementById(id), h2 = (gun) => (gun.heat || 0) > 0.6;
 
