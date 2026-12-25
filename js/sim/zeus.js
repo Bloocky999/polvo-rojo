@@ -167,7 +167,7 @@ export class Zeus {
   // ---------------------------------------------------------------- paso
   update(dt) {
     const g = this.g; if (!this.auth) return; for (const G of this.groups) G.update(dt); if ((this.tt = (this.tt || 0) - dt) <= 0) { this.tt = 2; for (const G of this.groups) for (const q of G.ais.slice()) if (q.a.gone || !q.a.alive) G.drop(q); this.tidy(); }
-    if (this.body) { const o = this.body.a; if (o.alive) { if (!o.ghost) o.health.update(dt, 1); if (o.health.dead) o.die(o.aim, null); else if (!o.veh && !o.mount) o.move(dt, 0, 0); } } const B = this.body ? this.body.a : g.player.a, safe = this.shield && (this.on || !!this.body); if (B.ghost !== safe) { B.ghost = safe; if (safe) { B.supp = 0; } } if (this.lostT && g.time > this.lostT) { this.lostT = 0; g.events.emit('zlost'); }
+    if (this.body) { const o = this.body.a; if (o.alive) { if (!o.ghost) o.health.update(dt, 1); if (o.health.dead) o.die(o.aim, null); else if (!o.veh && !o.mount) o.move(dt, 0, 0); } } const B = this.body ? this.body.a : g.player.a, safe = this.shield && (this.on || !!this.body), air = !!B.ride || (g.arr && g.time - (g.arr.me ?? -9) < 1.5); if (!air && B.ghost !== safe) { B.ghost = safe; if (safe) { B.supp = 0; } } if (this.lostT && g.time > this.lostT) { this.lostT = 0; g.events.emit('zlost'); }
   }
   // ---------------------------------------------------------------- red: lo que recibe un invitado
   apply(m) {

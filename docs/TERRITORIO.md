@@ -1,5 +1,7 @@
 # Territorio por trozos
 
+> Mapa archivado: no sale en el menú salvo que se active en Ajustes, Interfaz, «Mapas archivados». La base por trozos la sigue usando Karzhán.
+
 Mapas de 1 × 1 km (y hasta 4 × 4 km) sin tener en memoria toda la rejilla. El juego es el mismo: balística, visión, rutas,
 colisiones y sonido son los de `world/grid.js`. Lo único que cambia es dónde está guardada cada celda.
 

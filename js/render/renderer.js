@@ -218,7 +218,7 @@ export class Renderer {
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
     u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = this.rtShd; u.uHigh = this.rtHigh; u.uFx = this.rtFx;
-    u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; u.uDust = g.dust || 0;
+    u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; u.uDust = Math.max(g.dust || 0, g.arr && !g.arr.scene ? g.arr.dust * 0.42 : 0);
     R.render(this.compMesh, { renderTexture: this.rtLit, clear: false });
     // bloom
     this.brightShader.uniforms.uSrc = this.rtLit; R.render(this.brightMesh, { renderTexture: this.rtB1, clear: false });

@@ -101,6 +101,9 @@ export const CAT = {
   fuel_tank: { w: 6.2, d: 6.2, h: 5.6, mat: SM.STEEL, circle: 1 },
   haybale: { w: 1.2, d: 0.9, h: 0.9, mat: SM.FABRIC },
   rocks: { w: 1.6, d: 1.2, h: 0.6, mat: SM.STONE, mound: 0.95 },
+  // las misiones de barrio (sim/tasks.js): un helicóptero en el suelo, artefactos y papeles
+  uh60: { w: 8.6, d: 2.4, h: 2.3, mat: SM.VEHICLE }, uh60_quemado: { w: 8.6, d: 2.4, h: 1.9, mat: SM.VEHICLE }, uh60_cola: { w: 6.1, d: 0.8, h: 1.5, mat: SM.VEHICLE }, uh60_pala: { w: 6.8, d: 0.55, h: 0, mat: 0 },
+  bomba: { w: 0.95, d: 0.6, h: 0, mat: 0 }, bomba_no: { w: 0.95, d: 0.6, h: 0, mat: 0 }, maletin: { w: 0.5, d: 0.36, h: 0, mat: 0 },
   // enseres planos (dress.js): solo dibujo
   deco: { w: 1, d: 1, h: 0, mat: 0 }, roofkit: { w: 1, d: 1, h: 0, mat: 0 },
 };

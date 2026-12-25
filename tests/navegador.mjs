@@ -26,7 +26,7 @@ export async function pagina(br, url, ajustes = {}, etiqueta = '') {
   const pg = await (await br.newContext({ viewport: { width: 1100, height: 650 } })).newPage(), pixi = busca('pixi.js/dist/pixi.min.js'); pg.errores = [];
   pg.on('pageerror', (e) => pg.errores.push(etiqueta + ' ' + (e.stack || e.message).split('\n').slice(0, 4).join(' | '))); pg.on('console', (m) => { if (m.type() === 'error' && !AJENO.test(m.text())) pg.errores.push(etiqueta + ' ' + m.text().slice(0, 300)); });
   await pg.route('**/pixi.min.js', (r) => r.fulfill({ path: pixi, contentType: 'text/javascript' }));
-  const A = Object.assign({ q: 'baja', map: 'proc', seed: 4242, seedLock: true, diff: 'veterano', role: 'rifle' }, ajustes);
+  const A = Object.assign({ q: 'baja', map: 'proc', seed: 4242, seedLock: true, diff: 'veterano', role: 'rifle', arch: true, ent: 'no' }, ajustes);
   await pg.addInitScript((o) => { for (const k in o) localStorage.setItem('uc2.' + k, JSON.stringify(o[k])); }, A);
   await pg.goto(url); await pg.waitForFunction(() => window.__menuGo); await G(pg, () => { document.getElementById('optFs').checked = false; }); return pg;
 }

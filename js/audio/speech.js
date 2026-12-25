@@ -95,6 +95,15 @@ export const LINES = {
     base_no: ['r', ['NEGATIVE', 'FALCON', '.', 'CAN', 'NOT', 'DO', 'THAT', 'NOW', '.']],
     landed: ['n', ['BOOTS', 'ON', 'GROUND', '.', 'WHERE', 'WANT', 'US', '?'], ['WE', 'DOWN', '.', 'READY', 'TO', 'MOVE', '.']],
     driver: ['s', ['THAT', 'YOUR', 'STOP', '.', 'EVERYBODY', 'OUT', '!'], ['END', 'OF', 'LINE', '.', 'GOOD', 'LUCK', '!']],
+    // las llegadas: piloto (air), jefe de salto (jump), conductor (ride) y el mando
+    air_in: ['r', ['FALCON', ',', 'TWO', 'MINUTES', 'OUT', '.'], ['TWO', 'MINUTES', ',', 'FALCON', '!']],
+    air_short: ['s', ['THIRTY', 'SECONDS', '!', 'GET', 'READY', '!'], ['LANDING', 'ZONE', 'IN', 'SIGHT', '!']],
+    air_go: ['s', ['WHEELS', 'DOWN', '!', 'GO', ',', 'GO', ',', 'GO', '!'], ['WERE', 'DOWN', '!', 'EVERYBODY', 'OUT', '!']],
+    air_off: ['r', ['FALCON', 'IS', 'ON', 'THE', 'GROUND', '.', 'LIFTING', 'OFF', '.']],
+    jump_in: ['s', ['STAND', 'UP', '!', 'HOOK', 'UP', '!'], ['ONE', 'MINUTE', '!', 'CHECK', 'YOUR', 'EQUIPMENT', '!']],
+    jump_go: ['s', ['GREEN', 'LIGHT', '!', 'GO', ',', 'GO', ',', 'GO', '!']],
+    ride_in: ['r', ['DROP', 'OFF', 'IN', 'ONE', 'MINUTE', '.'], ['ALMOST', 'THERE', '.', 'EYES', 'ON', 'THE', 'ROOFS', '.']],
+    base_go: ['r', ['FALCON', ',', 'COMMAND', '.', 'YOU', 'ARE', 'CLEAR', 'TO', 'GO', 'IN', '.'], ['FALCON', ',', 'COMMAND', '.', 'WATCH', 'YOUR', 'FIRE', '.']],
   },
 };
 
@@ -106,7 +115,7 @@ export const loadVoices = () => import('./voiceBank.js').then((m) => { BANK = m;
 // voz grabada de una frase: { d: mp3, rate: velocidad }. woman: la de una vecina (si esa frase no la tiene, la de hombre, más aguda)
 export function clip(lang, sit, v, spk, woman) {
   if (!BANK) return null; const VOICES = BANK.VOICES;
-  const en = lang === 'varan', one = en && /^(order|ask|base)_/.test(sit), b = `${en ? 'v' : 'q'}|${sit}|${v}|`, w = woman && VOICES[b + 'w'], q = w || VOICES[b + (one ? 0 : spk % (en ? 5 : 3))]; if (!q) return null;
+  const en = lang === 'varan', one = en && /^(order|ask|base|air|jump|ride)_/.test(sit), b = `${en ? 'v' : 'q'}|${sit}|${v}|`, w = woman && VOICES[b + 'w'], q = w || VOICES[b + (one ? 0 : spk % (en ? 5 : 3))]; if (!q) return null;
   if (!RAW) { const s = atob(BANK.DATA); RAW = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) RAW[i] = s.charCodeAt(i); }
   return { d: RAW.slice(q[0], q[0] + q[1]).buffer, rate: w ? 0.96 + (spk % 4) * 0.03 : woman ? 1.24 + (spk % 3) * 0.04 : one ? 1 : en ? 1 + ((spk * 5) % 4 - 1.5) * 0.012 : RATE[spk % 8] };
 }
@@ -125,5 +134,5 @@ export function radioize(a, seed = 3, sr = VSR) {
 // duración aproximada de una frase (s). La IA la usa para no pisarse al hablar, así que no puede depender de si el sonido
 // ya está sintetizado ni de qué variante ha salido: sale solo del texto
 // cuánto dura de media cada situación (s), medido en las grabaciones: así nadie pisa la frase de otro. Lo saca tools/voces
-const DUR = { varan: { ready: 2.2, ack_follow: 1.43, ack_hold: 1.42, ack_move: 1.15, ack_suppress: 1.41, ack_regroup: 0.96, roe_free: 1.74, roe_hold: 1.23, contact: 1.62, grenade_in: 1.35, grenade_out: 0.97, rpg_in: 1.53, gl_out: 0.94, reload: 1.33, hit: 1.23, plate: 2.1, downed: 1.22, man_down: 1.34, medic_go: 1.45, medic_still: 2.38, treated: 2.43, revived: 1.48, up: 1.87, self_treat: 2.25, target_down: 0.77, jam: 1.36, order_mark: 1.13, ack_mark: 1.02, order_follow: 1.13, order_hold: 0.93, order_move: 1.26, order_suppress: 1.01, order_regroup: 1.19, order_roe_free: 0.9, order_roe_hold: 1.89, pain: 0.53, death: 0.65, ask_drop: 4.49, ask_road: 3.87, base_ok: 4.06, base_air: 4.67, base_road: 3.62, base_no: 3.33, landed: 2.29, driver: 2.44 }, qaliri: { spot: 1.98, suspicious: 1.62, alarm: 2.05, underfire: 1.55, attack: 1.57, reload: 1.21, grenade_out: 1.13, grenade_in: 1.37, downed: 1.25, man_down: 0.99, retreat: 1.76, flee: 1.17, move: 1.4, flank: 1.58, cover: 1.55, mount: 1.38, rescue: 1.9, command: 1.49, ambush_go: 1.17, ambush_wait: 1.25, go_left: 1.96, go_right: 1.97, go_in: 1.88, go_back: 1.39, covering: 1.72, flank_set: 1.99, found_body: 1.75, search: 1.22, taunt: 1.07, radio: 4.0, radio_idle: 2.75, chat: 2.43, pain: 0.73, death: 0.79, rpg_out: 1.29, civ_good: 2.1, civ_bad: 1.75, civ_join: 1.99 } };
+const DUR = { varan: { ready: 2.2, ack_follow: 1.43, ack_hold: 1.42, ack_move: 1.15, ack_suppress: 1.41, ack_regroup: 0.96, roe_free: 1.74, roe_hold: 1.23, contact: 1.62, grenade_in: 1.35, grenade_out: 0.97, rpg_in: 1.53, gl_out: 0.94, reload: 1.33, hit: 1.23, plate: 2.1, downed: 1.22, man_down: 1.34, medic_go: 1.45, medic_still: 2.38, treated: 2.43, revived: 1.48, up: 1.87, self_treat: 2.25, target_down: 0.77, jam: 1.36, order_mark: 1.13, ack_mark: 1.02, order_follow: 1.13, order_hold: 0.93, order_move: 1.26, order_suppress: 1.01, order_regroup: 1.19, order_roe_free: 0.9, order_roe_hold: 1.89, pain: 0.53, death: 0.65, ask_drop: 4.49, ask_road: 3.87, base_ok: 4.06, base_air: 4.67, base_road: 3.62, base_no: 3.33, landed: 2.29, driver: 2.44, air_in: 3.96, air_short: 2.98, air_go: 2.28, air_off: 4.57, jump_in: 2.06, jump_go: 2.17, ride_in: 2.46, base_go: 4.84 }, qaliri: { spot: 1.98, suspicious: 1.62, alarm: 2.05, underfire: 1.55, attack: 1.57, reload: 1.21, grenade_out: 1.13, grenade_in: 1.37, downed: 1.25, man_down: 0.99, retreat: 1.76, flee: 1.17, move: 1.4, flank: 1.58, cover: 1.55, mount: 1.38, rescue: 1.9, command: 1.49, ambush_go: 1.17, ambush_wait: 1.25, go_left: 1.96, go_right: 1.97, go_in: 1.88, go_back: 1.39, covering: 1.72, flank_set: 1.99, found_body: 1.75, search: 1.22, taunt: 1.07, radio: 4.0, radio_idle: 2.75, chat: 2.43, pain: 0.73, death: 0.79, rpg_out: 1.29, civ_good: 2.1, civ_bad: 1.75, civ_join: 1.99 } };
 export function speechDur(lang, sit) { return LINES[lang] && LINES[lang][sit] ? (DUR[lang][sit] || 1) + 0.15 : 0; }

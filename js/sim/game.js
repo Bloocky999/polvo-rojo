@@ -44,7 +44,10 @@ import { Civil } from './civil.js';
 import { War } from '../war/war.js';
 import { Front } from '../war/front.js';
 import { Lib } from '../war/lib.js';
-import { shape, Rescue } from './rescue.js';
+import { shape } from './jobShape.js';
+import { newJob, JOBS } from './jobs.js';
+import { Arrival } from './arrive.js';
+import { entries, pickEntry } from '../world/entries.js';
 import { worldLoad, wear } from '../war/return.js';
 export { clearRoute };
 export const MAP_W = 200, MAP_H = 128;
@@ -72,7 +75,7 @@ export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn, war,
   if (!g.net) uidSpace(0); g.seed = seed >>> 0; seedSim(Math.imul(g.seed ^ 0x9e3779b9, 1597334677) + (DIFF_N[g.diff] || 2)); g.env = env; g.night = !!(env && env.night);
   if (map === 'karz') { g.seed = KZ_SEED; const W = buildTerritory(g, 0, gen, cap, rIn, true); if (start) g.D.start = start; if (!g.net || g.net.isHost) new Lib(g, war && war.v ? war : null); new DayClock(g, g.lib ? g.lib.s.h : undefined); g.stream && g.stream.lights(); return W; }
   if (map === 'terr') { const W = buildTerritory(g, size, gen, cap, rIn); if (start) g.D.start = start; if (changes) { g.worldOld = changes; worldLoad(g, changes); } if (war && (!g.net || g.net.isHost)) new Front(g, war === true ? War.create(g.terr, { diff: g.diff }) : war.tick ? war : War.load(g.terr, war)); return W; }
-  const W = (g.world = new World(MAP_W, MAP_H)), D = (g.D = map === 'bravo' ? buildDistrict(W) : buildProcedural(W, g.seed)); D.name = D.name || 'Sector Bravo';
+  const W = (g.world = new World(MAP_W, MAP_H)), D = (g.D = map === 'bravo' ? buildDistrict(W) : buildProcedural(W, g.seed)); D.name = D.name || 'Sector Bravo'; if (map !== 'bravo') { D.road = Object.assign({}, D.start); if (g.entry) { const e = (D.ent = pickEntry(entries(W, D), g.entry)); if (e.k !== 'pie') D.start = { x: e.x, y: e.y, dir: e.dir, n: e.n }; } }
   // algunas puertas están cerradas con llave (las mismas en todas las máquinas): solo ceden a patadas
   for (const d of D.doors) { if (d.kind !== 'door' || d.startOpen) continue; const h = Math.imul((g.seed + 7) ^ Math.imul(d.id + 1, 2654435761), 1597334677) >>> 0; if (h % 100 < 16) d.locked = true; }
   g.cellProp = new Int32Array(W.n).fill(-1); D.props.forEach((p, k) => { if (p.hp > 0) for (const i of p.cells) g.cellProp[i] = k; });
@@ -106,7 +109,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
     a.setInventory(buildLoadout(p.role, p.ammo)); wear(a, p.char); a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
     g.humans.push(a); if (k === me) g.player = new PlayerCtl(g, a); g.addActor(a);
   });
-  const bare = g.mode === 'rescate'; if (!bare) for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
+  const bare = !!JOBS[g.mode]; if (!bare) for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
   // equipo Falcon: la IA ocupa los puestos que no llevan jugadores (en un invitado son marionetas)
   const fsq = client ? null : (g.fsq = new Squad(g, 'Falcon')); if (!client) g.command = new Command(g);
   // los jugadores ocupan los primeros puestos del equipo: con uno solo salen todos los compañeros; con más, los que falten hasta el total
@@ -116,14 +119,15 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
     if (client) g.squad.push({ a, name: nm, idx: k, status: '', roe: 'free', order: { type: 'follow' }, visible: false, tgt: null, callout() {}, command() {} });
     else { const ai = new FriendlyAI(g, a, { dir: st.dir, role }, fsq, k, nm); setVet(ai, crew ? crew[k].xp : vets ? vets[nm] : 0); g.ai.push(ai); g.squad.push(ai); }
   });
-  if (g.stream) g.stream.begin(); else { planHostiles(g); if (g.mode === 'rescate' && !shape(g, roster.length)) g.mode = ''; for (const s of D.spawns) spawnHostile(g, s); }
+  if (g.stream) g.stream.begin(); else { planHostiles(g); if (JOBS[g.mode] && !shape(g, roster.length, g.mode)) g.mode = ''; for (const s of D.spawns) spawnHostile(g, s); }
   // comprobación del despliegue: ningún hostil a menos de 50 m de la entrada ni con línea de visión hacia ella
   g.startCheck = g.hostiles.filter((h) => !h.a.asleep).map((h) => ({ sq: h.squad.name, x: +h.a.x.toFixed(1), y: +h.a.y.toFixed(1), d: +dist(h.a.x, h.a.y, st.x, st.y).toFixed(1), los: W.los(h.a.x, h.a.y, 1.5, st.x, st.y, 1.5) })).filter((c) => c.d < 50 || (c.los && c.d < 110));
   if (g.net) g.mates = [...g.squad, ...g.humans.filter((h) => h.owner !== me).map((h) => ({ a: h, name: roster[h.owner].name, status: ROLES[roster[h.owner].role]?.name || 'Jugador', order: { type: 'none' }, human: true, roe: 'free' }))];
   g.events.on('hit', (a, shooter) => { if (shooter === g.player.a) g.stats.hits++; });
   g.events.on('death', (a, killer) => (client ? onDeathClient : onDeath)(g, a, killer)); if (!client) g.events.on('impact', (x, y, m, b) => propHit(g, x, y, b));
-  if (g.mode === 'rescate' && !client && !g.stream) new Rescue(g, roster.length);
-  g.index.rebuild(g.actors); if (!bare) { g.fires.setup(); g.trips.setup(); } /* en el rescate no hay armas fijas nuestras; las de la milicia las coloca la misión */
+  if (JOBS[g.mode] && !client && !g.stream) newJob(g, roster.length);
+  g.index.rebuild(g.actors); if (!bare) { g.fires.setup(); g.trips.setup(); } /* en las misiones no hay armas fijas nuestras; las de la milicia las coloca la misión */
+  if (g.entry && D.ent) new Arrival(g, D.ent);
 }
 
 const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W.navXY(n) : [x, y]; };
@@ -149,6 +153,8 @@ function spawnAlly(g, s) { const a = new Actor(g, { id: s.id, team: 0, x: s.x, y
 function planHostiles(g) {
   const W = g.world, D = g.D;
   D.spawns = thin(D.spawns, g.diff);
+  // si no se entra por la avenida, los grupos que harían guardia encima de la entrada están en otra parte
+  if (D.ent && D.ent.k !== 'pie') { const S = D.start, bad = new Set(D.spawns.filter((s) => { const d = dist(s.x, s.y, S.x, S.y); return d < 46 + (D.ent.r || 0) * 0.5 || (d < 90 && W.los(s.x, s.y, 1.5, S.x, S.y, 1.5)); }).map((s) => s.sq)); D.spawns = D.spawns.filter((s) => !bad.has(s.sq)); }
   // patrullas móviles: pocos grupos pequeños que recorren el mapa por la calle; más en dificultades altas.
   // Deterministas (semilla y dificultad del anfitrión): en red salen iguales en todas las máquinas
   { const NP = { recluta: 2, veterano: 3, elite: 4 }[g.diff] ?? 3, SZ = g.diff === 'elite' ? [3, 3] : g.diff === 'recluta' ? [2, 2] : [2, 3];
@@ -305,10 +311,10 @@ function perceive(g, dt) {
 export function stepWorld(g, dt, inp) {
   g.time += dt; resetPathBudget(); g.index?.rebuild(g.actors);
   if (g.stream) g.stream.update(dt); if (g.front) g.front.update(dt); if (g.lib) g.lib.update(dt); if (g.mission) g.mission.update(dt); if (g.clock) g.clock.update(dt);
-  g.player.update(dt, inp); g.vehicles.update(dt);
+  if (g.arr) { g.arr.inp = inp; g.arr.update(dt); } g.player.update(dt, inp); g.vehicles.update(dt);
   if (g.net) { g.net.update(dt); if (g.net.isHost) guests(g); g.index?.rebuild(g.actors); }
   g.onInput?.(); updateMark(g);
-  for (const ai of g.ai) ai.update(dt);
+  for (const ai of g.ai) if (!ai.a.ride) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
   g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.lead.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.trips.update(); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);

@@ -359,6 +359,21 @@ body:not(.touch) #prompt{inset:0;left:0;bottom:0;transform:none;display:block;pa
 .pkW>span,.pkB>span{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 5px 0 4px;white-space:nowrap;background:rgba(12,13,13,.56);border-radius:3px}body:not(.touch) #prompt kbd{display:block;min-width:0;width:auto;height:auto;padding:0;margin:0;font:700 11px/1 var(--hd);color:#fff;background:none;border:0;text-shadow:none}#prompt kbd.hold{text-decoration:underline dotted;text-underline-offset:2px}#prompt i{font-style:normal;color:#dedbce}body:not(.touch) #prompt.alert span{background:none}
 #prompt.off{opacity:0}#prompt.min .pkB{opacity:.45}
 body:not(.touch) #prompt.alert .pkB{bottom:7rem;color:var(--no);font-size:1.5rem;opacity:1}
+/* ================================================================ misiones, entradas y llegada */
+.jobs{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--ln);border-bottom:1px solid var(--ln)}
+.jobs button{display:grid;justify-items:center;gap:.25rem;padding:.6rem .2rem .5rem;border:0;background:var(--c1);color:var(--t2);font:600 var(--f1)/1 var(--hd);cursor:pointer;transition:background var(--q),color var(--q)}
+.jobs button .ico{width:1.55rem;height:1.55rem}.jobs button:hover{background:var(--c3);color:var(--t1)}.jobs button.on{background:var(--ac);color:var(--ac-ink)}
+.entB{display:grid;gap:var(--s2);padding:var(--s2) var(--s3) var(--s3);border-top:1px solid var(--ln)}.entK{display:flex;gap:var(--s2)}.entK button{flex:1;display:grid;place-items:center;height:2.5rem;border:1px solid var(--ln2);background:none;color:var(--ac);cursor:pointer;transition:background var(--q)}
+.entK button .ico{width:1.5rem;height:1.5rem}.entK button:hover:not(:disabled,.on){background:var(--c3)}.entK button.on{background:var(--ac);border-color:var(--ac);color:var(--ac-ink)}.entK button:disabled{opacity:.35;cursor:default}
+.entB p{margin:0;color:var(--t2);font-size:var(--f1);line-height:1.35}.entB p b{display:block;color:var(--t1);font:600 var(--f2)/1.25 var(--hd)}
+body.arriving .hud,body.arriving #ov,body.arriving #prompt,body.arriving #toast{visibility:hidden}
+#arr{position:fixed;inset:0;z-index:30;pointer-events:none;color:#efece1;text-shadow:0 1px 5px rgba(0,0,0,.75)}
+#arr .bar1,#arr .bar2{position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .8s cubic-bezier(.5,0,.2,1)}#arr .bar1{top:0}#arr .bar2{bottom:0}#arr.land .bar1{transform:translateY(-101%)}#arr.land .bar2{transform:translateY(101%)}
+#arrCut{position:absolute;inset:0;background:#000;opacity:1}.arrH{position:absolute;left:4vw;bottom:15vh;opacity:0}.arrH h2{margin:0;font:600 clamp(2.4rem,6.4vh,5rem)/.95 var(--hd)}.arrH p{margin:.3rem 0 0;font:500 var(--f3)/1.2 var(--bd);color:#d8d2c0}
+#arrS{position:absolute;left:50%;bottom:11.2vh;transform:translateX(-50%);max-width:min(46rem,88vw);margin:0;text-align:center;font:500 1.2rem/1.35 var(--bd)}#arrS b{margin-right:.5rem;font:600 1.1rem/1 var(--hd);color:var(--ac)}#arr.land #arrS{bottom:7vh}
+#arrK{--k:0;position:absolute;right:2.2vw;bottom:2.6vh;display:flex;gap:.5rem;align-items:center;font:600 var(--f1)/1 var(--hd);color:#cfcabb}#arrK kbd{position:relative;padding:.28rem .5rem;border:1px solid rgba(239,236,225,.5);border-radius:3px;font:inherit;color:#fff;background:linear-gradient(90deg,rgba(205,185,140,.75) calc(var(--k)*100%),transparent 0)}
+body.touch #arrK{pointer-events:auto}
+.wires{position:fixed;left:50%;bottom:16vh;transform:translateX(-50%);z-index:40;width:min(35rem,94vw);filter:drop-shadow(0 .6rem 1.4rem rgba(0,0,0,.6));animation:wrIn .16s ease-out}.wires canvas{display:block;width:100%;height:auto;touch-action:none}.wires p{margin:.5rem 0 0;text-align:center;font:600 var(--f2)/1.2 var(--hd);color:#efece1;text-shadow:0 1px 4px #000}@keyframes wrIn{from{opacity:0;transform:translate(-50%,.6rem)}}
 </style>
 </head>
 <body>
@@ -406,15 +421,15 @@ body:not(.touch) #prompt.alert .pkB{bottom:7rem;color:var(--no);font-size:1.5rem
           <div id="mpList" class="mpList"></div><p id="mpMsg" class="mNote"></p>
           <div class="join lo"><button class="lnk" id="mpProbe">Probar mi conexión</button><small id="mpN"></small></div><p id="mpProbeOut" class="mNote"></p></div></section>
         <section class="pnl noCamp hostOnly" id="world"><details class="pr" id="rWorld"><summary><span>Mapa</span><b id="vWorld"></b></summary><div>
-          <div class="seg" id="optMap"><button data-v="karz">Karzhán</button><button data-v="terr">Territorio</button><button data-v="proc">Barrio</button><button data-v="bravo">Bravo</button></div>
+          <div class="seg" id="optMap"><button data-v="proc">Barrio</button><button data-v="terr">Territorio</button><button data-v="bravo">Bravo</button><button data-v="karz" hidden>Karzhán</button></div>
           <div class="seg" id="optDiff" data-tip="Cuántos disparan a la vez, cuánto descansan y cuántos refuerzos llegan"><button data-v="recluta">Recluta</button><button data-v="veterano">Veterano</button><button data-v="elite">Élite</button></div>
           <div class="mSeedRow" id="mSeedRow"><label for="mSeedIn">Semilla</label><input id="mSeedIn" class="inp" inputmode="numeric" maxlength="9" autocomplete="off" spellcheck="false"><button class="btn sm" id="mReroll">Otra</button></div>
           <label class="chk" id="mSeedLockRow"><input type="checkbox" id="mSeedLock">Repetirlo la próxima vez</label></div></details></section>
         <section class="pnl grow" id="opBox"><header>Operaciones<small id="opsN"></small></header><div class="pb flush" id="opList"></div></section>
       </aside>
       <aside class="fl flR" data-pad="r"><section class="pnl grow"><div class="pb flush">
-        <div id="planSec" hidden><div id="plan" class="plInfo"></div></div><div id="cityInfo" class="plInfo"></div><div id="depL"></div>
-        <div class="noCamp hostOnly"><div class="pr1" id="rMode"><span>Misión</span><div class="seg" id="optMode"><button data-v="rescate" data-tip="Encuentra a quien retiene la milicia, sácalo y aguanta hasta que llegue el Humvee. Unos 10 o 15 minutos">Rescate</button><button data-v="limpiar" data-tip="Acaba con todos los hostiles del barrio">Limpieza</button></div></div><div class="pr1"><span>Hora</span><div class="seg" id="optTime"><button data-v="dusk">Atardecer</button><button data-v="night">Noche</button></div></div>
+        <div class="noCamp hostOnly" id="rMode"><div id="optMode" class="jobs"></div></div><div id="planSec" hidden><div id="plan" class="plInfo"></div></div><div id="cityInfo" class="plInfo"></div><div id="depL"></div>
+        <div class="noCamp hostOnly"><div class="pr1"><span>Hora</span><div class="seg" id="optTime"><button data-v="dusk">Atardecer</button><button data-v="night">Noche</button></div></div>
           <details class="pr" id="rTeam" name="plan"><summary><span>Equipo</span><b id="vTeam"></b></summary><div id="mTeam" class="mTeam"></div></details></div>
         <div id="depCrew" class="campOnly"></div><ul class="req" id="depReq"></ul></div></section>
         <button class="myKit" id="myKit" data-go="kit" data-tip="Rol, armas, munición, granadas, material médico y mochila"><span><b id="vRole"></b><small id="vKit"></small></span><i id="vGun"></i><em>Modificar equipo</em></button></aside>
@@ -430,11 +445,12 @@ body:not(.touch) #prompt.alert .pkB{bottom:7rem;color:var(--no);font-size:1.5rem
   </main>
   <footer class="dock"><div class="dockCtx"><b id="mCtx"></b><div id="mSum" class="mSum"></div></div><div class="mProg" id="mProgBox" hidden><i class="bar"><u id="prog" style="width:0"></u></i><div id="loadTxt"></div></div><button class="btn pri mGo" id="go">Desplegar</button></footer>
 </section>
+<div id="arr" hidden><i class="bar1"></i><i class="bar2"></i><div class="arrH"><h2 id="arrT"></h2><p id="arrP"></p></div><p id="arrS"></p><div id="arrK"><kbd>Espacio</kbd><span>Saltar</span></div><i id="arrCut"></i></div>
 <section id="scrPause" class="screen" hidden><nav class="pzL"><h2>Pausa</h2><p class="brief" id="pauseInfo"></p><button class="btn pri" id="resume">Continuar</button><button class="btn gho" id="pzZeus">Dirigir con Zeus</button><button class="btn gho" id="pzSet">Ajustes</button><button class="btn gho" id="restart">Reiniciar</button><button class="btn gho bad" id="quit">Abandonar</button></nav><div class="pzR" id="setBox2" hidden></div></section>
 <section id="scrEnd" class="screen" hidden><div class="endC"><div><h2 id="endT"></h2><p id="endS"></p><div id="endOps"></div><button class="btn pri" id="againQ" hidden style="margin:var(--s5) var(--s2) 0 0">Repetir la misión</button><button class="btn pri" id="again" style="margin-top:var(--s5)">Volver al menú</button></div><div><div class="sh">Balance</div><div class="stats" id="endStats"></div></div></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
-<script>window.__genWorkerURL = "build/trozos.3d5139447f.js";</script>
-<script src="build/polvo-rojo.7eae9213e6.js"></script>
+<script>window.__genWorkerURL = "build/trozos.6a10410246.js";</script>
+<script src="build/polvo-rojo.ff5d81dcfe.js"></script>
 </body>
 </html>

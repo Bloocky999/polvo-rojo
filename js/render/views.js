@@ -11,6 +11,7 @@ import { paintDoor, TPPM } from './paint.js';
 import { VehicleView, poseOf } from './vehicles.js';
 import { FiresView, muzzleAt } from './firesView.js';
 import { SkyView } from './skyView.js';
+import { HeliView } from './heliView.js';
 import { boarding } from './boarding.js';
 import { backed } from '../sim/spots.js';
 const PX = window.PIXI;
@@ -59,6 +60,7 @@ export class ActorView {
   render(dt, alpha, V) {
     const a = this.a, off = V && (a.x < V.x0 - 4 || a.x > V.x0 + V.vw + 4 || a.y < V.y0 - 4 || a.y > V.y0 + V.vh + 4); this.rig.root.renderable = this.rig.shadow.renderable = !off;
     if (off) { this.rig.root.visible = this.rig.shadow.visible = false; this.away = 1; this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; } else if (this.away) { this.away = 0; this.rig.root.visible = this.rig.root.alpha > 0.02; }
+    if (a.ride && a.ride.hide) { this.rig.root.visible = this.rig.shadow.visible = false; this.hid = 1; return; } if (this.hid) { this.hid = 0; this.rig.root.visible = true; } // de camino: lo dibuja lo que le lleva
     const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look); this.rig.setSil(a.primary && a.primary.sil && !a.mount && GUNS[look]);
     let x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha); const gun = a.gun, car = a.veh || (a.trans && a.trans.v), Q = car && !car.asleep ? poseOf(this.g, car, alpha) : null, B = this.aboard(dt, Q);
     // a bordo se dibuja sujeto al vehículo, con la misma posición y el mismo giro que la carrocería en este fotograma
@@ -174,7 +176,7 @@ export class Views {
     // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
     game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team && a.alive) a.rig.root.alpha = 0; else if (!a.team) a.rig.root.alpha = 1; });
-    this.fires = new FiresView(game); this.sky = new SkyView(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
+    this.fires = new FiresView(game); this.sky = new SkyView(game); this.heli = new HeliView(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
     game.events.on('flinch', (a, ang, pen) => a.rig && a.rig.hit(ang, a.aim, pen));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
@@ -194,7 +196,7 @@ export class Views {
     const inn = (x, y, m) => !V || (x > V.x0 - m && x < V.x0 + V.vw + m && y > V.y0 - m && y < V.y0 + V.vh + m);
     for (const v of this.doors) { const h = v.d.hinge, on = inn(h[0], h[1], v.d.w + 1); if (v.sp.visible !== on) v.sp.visible = on; if (on) v.render(); }
     for (const v of this.emps) { const on = inn(v.M.x, v.M.y, 4); if (v.body.visible !== on) v.body.visible = v.base.visible = on; if (on) v.render(); }
-    this.renderProjectiles(); this.fires.render(dt); this.sky.render();
+    this.renderProjectiles(); this.fires.render(dt); this.sky.render(); this.heli.render(dt, alpha);
   }
   // montones de objetos en el suelo
   pile(b) {

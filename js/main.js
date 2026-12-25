@@ -13,7 +13,7 @@ import { Saves, openStore } from './core/saves.js';
 import { Equip } from './ui/equip.js';
 import { Settings } from './ui/settings.js';
 import { addRecord } from './ui/record.js';
-import { ui, modal, seg as segEl, add, h } from './ui/kit.js';
+import { ui, modal, seg as segEl, add, h, icon } from './ui/kit.js';
 import { Theatre } from './ui/theatre.js';
 import { Ops } from './war/ops.js';
 import { CampaignUI } from './ui/campaign.js';
@@ -24,6 +24,10 @@ import { WorkerGen } from './worker/gen.js';
 import { FX } from './render/fx.js';
 import { Views } from './render/views.js';
 import { SIGNAL, idleHands } from './sim/gestures.js';
+import { MODES, JOBS, modeOf } from './sim/jobs.js';
+import { entries, pickEntry } from './world/entries.js';
+import { Approach } from './render/approach.js';
+import { Wires } from './ui/wires.js';
 import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H, sight } from './sim/game.js';
 import { AudioEngine } from './audio/engine.js';
 import { ENV } from './world/env.js';
@@ -51,10 +55,10 @@ let mHeld = false, mUp = -1e9;
 const GAME_KEYS = new Set(['KeyO', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyP', 'Digit8', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const zeus = new ZeusUI(inp); // se engancha a la partida al empezar
-const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open);
+const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open) || game.wires.open;
 // mapa abierto: el ratón es del mapa; se puede seguir andando, pero no se apunta ni se dispara
 function openMap(v) { game.orderMenu?.hide(); game.mapOpen = v; inp.mouseL = inp.mouseR = false; game.hud.showMap(v); }
-function closeUI() { game.orderMenu?.hide(); game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
+function closeUI() { game.orderMenu?.hide(); game.wires.hide(); game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.has(e.code) && game.running) e.preventDefault(); if (zeus.on && game.running && !game.menuOpen && !game.paused) return; // el teclado es de Zeus (ui/zeus.js)
   // con un menú abierto (inventario o médico) el juego sigue en tiempo real, pero el operador no se mueve
@@ -111,11 +115,14 @@ opts.nvg = store.get('nvg', 'green'); opts.ammo = store.get('ammo', {}); if (!op
 if (!ROLES[opts.role]) opts.role = 'rifle'; if (!Array.isArray(opts.squad) || !opts.squad.length || opts.squad.length >= SQUAD_MAX || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
 function seg(id, key, cb) { const el = $(id); for (const b of el.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.v === opts[key]); b.onclick = () => { opts[key] = b.dataset.v; store.set(key, opts[key]); for (const c of el.querySelectorAll('button')) c.classList.toggle('on', c === b); cb && cb(opts[key]); }; } }
 // mapa: generado (nueva semilla en cada partida, salvo que se pida repetir) o el sector Bravo
-opts.map = store.get('map', 'proc'); opts.mode = store.get('mode', 'rescate') === 'limpiar' ? 'limpiar' : 'rescate'; opts.seedLock = store.get('seedLock', false); opts.seed = store.get('seed', 0) >>> 0;
+// Bravo y Territorio están archivados: siguen en el código y se juegan igual, pero solo salen en la lista si se piden en Ajustes, Interfaz
+opts.arch = store.get('arch', false); const looseMap = (v) => (v === 'karz' || v === 'proc' || (opts.arch && ['terr', 'bravo'].includes(v)) ? v : 'proc');
+opts.map = looseMap(store.get('map', 'proc')); opts.mode = modeOf(store.get('mode', 'rescate')); opts.ent = store.get('ent', 'helo'); opts.seedLock = store.get('seedLock', false); opts.seed = store.get('seed', 0) >>> 0;
 if (!opts.seed || (!opts.seedLock && opts.seed === store.get('seedUsed', -1) >>> 0)) { opts.seed = (Math.random() * 1e9) >>> 0 || 1; store.set('seed', opts.seed); }
 bindVol(() => opts.vol); hookUi((e) => !e.closest('[data-mute]') && !!e.closest('#scrStart,#scrPause,#scrEnd,.modal'));
+for (const [k, q] of Object.entries(MODES)) $('optMode').append(h('button', { type: 'button', data: { v: k, tip: q.s } }, icon(q.i), h('span', q.n))); $('optMap').hidden = !opts.arch;
 const menu = new Menu(opts); seg('optTime', 'time', () => { menu.summary(); lobby?.roleChanged(); }); seg('optDiff', 'diff', () => { if (opts.map === 'terr') mapPreview(); menu.summary(); }); seg('optMap', 'map', () => { mapPreview(); lobby?.roleChanged(); }); seg('optMode', 'mode', () => { mapPreview(); lobby?.roleChanged(); });
-const setOpts = { opts, volumes: (v) => game.audio?.setVolumes(v), quality: (v) => game.renderer?.setQuality(v), fps: (v) => { game.showFps = v; }, voice: sayVoice }; new Settings($('setBox'), Object.assign({ main: 1 }, setOpts)); new Settings($('setBox2'), setOpts);
+const setOpts = { opts, volumes: (v) => game.audio?.setVolumes(v), quality: (v) => game.renderer?.setQuality(v), fps: (v) => { game.showFps = v; }, voice: sayVoice, arch: (v) => { opts.arch = v; store.set('arch', v); $('optMap').hidden = !v; if (!v && opts.map !== looseMap(opts.map)) $('optMap').querySelector('[data-v=proc]').click(); } }; new Settings($('setBox'), Object.assign({ main: 1 }, setOpts)); new Settings($('setBox2'), setOpts);
 $('resume').onclick = () => { if (game.fsWanted) enterLock(); togglePause(false); }; $('again').onclick = leave;
 // reiniciar y abandonar salen de la partida: se pregunta antes, porque lo que no se haya guardado se pierde
 $('restart').onclick = async () => { if (await modal('Reiniciar', 'Vuelves a la pantalla de despliegue con el mismo mapa, la misma hora y el mismo equipo. Lo que llevas de partida se pierde.', [[1, 'Reiniciar'], [0, 'Seguir jugando']])) { store.set('again', { map: opts.map, seed: opts.seed }); leave(); } };
@@ -124,7 +131,9 @@ const prog = (p, t) => { $('mProgBox').hidden = false; $('prog').style.width = M
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 const game = newGame({ showFps: opts.fps });
-window.__game = game;
+window.__game = game; game.wires = new Wires(game);
+// desactivar un artefacto: se abre de cerca y, cortado el cable, se avisa a quien lleva la misión
+game.puzzle = (q) => { closeUI(); const a = game.player.a; lockUI(); idleHands(a) && a.startAct?.('disarm', 60, { soft: 1 }); game.wires.show(q, (ok) => { closeUI(); if (a.act && a.act.type === 'disarm') a.act = null; const id = q.id + (ok ? '' : '!'); if (game.net && !game.net.isHost) game.net.toHost({ t: 'opact', id, by: a.id }); else game.mission?.act(id, a); }); };
 
 // planificación de la operación (mapa «Territorio»)
 const theatre = (window.__theatre = new Theatre(TERR_SIZE)); menu.map = theatre.pl.map; menu.onSlot = (v) => { theatre.pl.free = v === 'camp'; }; theatre.pl.onSelect = (q) => campUI.show(q); let planT = 0; theatre.onChange = () => { menu.summary?.(); clearTimeout(planT); planT = setTimeout(() => lobby?.roleChanged(), 250); };
@@ -147,8 +156,8 @@ function mapPreview() {
       if (isK) { KZ.open().then(() => { if (opts.map === 'karz') { kzPreview(); menu.team(); menu.summary(); if (menu.cur === 'home') menu.backdrop(); } }); }
       else if (isT) { if (lobby?.state === 'client') return; theatre.fresh(opts.seed, opts.diff); theatre.pl.lock = false; theatre.pl.render(); }
       else {
-        const W = new World(MAP_W, MAP_H), D = proc ? buildProcedural(W, opts.seed) : buildDistrict(W); if (!D.name) D.name = 'Sector Bravo'; const Z = (proc ? [...new Set(D.zones)].map((z) => z.toLowerCase()) : ['viviendas', 'mercado', 'tiendas', 'zona industrial', 'gasolinera', 'complejo', 'palmeral', 'wadi', 'depósito']).join(', ').replace(/^./, (c) => c.toUpperCase());
-        theatre.off(); theatre.pl.lock = lobby?.state === 'client'; theatre.pl.setCity(W, D, (proc ? 'p' : 'b') + opts.seed + opts.mode[0], { name: D.name, zones: Z, guns: D.emplacements.length, goal: proc && opts.mode === 'rescate' ? ['Encontrar a la persona retenida y soltarla', 'Volver con ella a la avenida del este', 'Aguantar hasta que llegue el Humvee'] : null, brief: proc && opts.mode === 'rescate' ? 'La milicia retiene a alguien del pueblo en una de tres casas. No sabemos en cuál. Si os oyen, tendréis unos minutos antes de que sea tarde; y en cuanto salga de allí, vendrán todos a por vosotros.' : proc ? 'Una milicia armada controla un barrio que no has pisado nunca. La planta es todo lo que sabes: dónde están y cuántos son, lo descubrirás dentro.' : 'Una milicia armada controla el sector: viviendas con patio, la calle del mercado, la zona industrial y la gasolinera. Al sur, el cauce seco del wadi separa el barrio del depósito de combustible.' });
+        const W = new World(MAP_W, MAP_H), D = proc ? buildProcedural(W, opts.seed) : buildDistrict(W); if (!D.name) D.name = 'Sector Bravo'; const J = proc ? MODES[opts.mode] : null, E = proc ? entries(W, D) : null, Z = (proc ? [...new Set(D.zones)].map((z) => z.toLowerCase()) : ['viviendas', 'mercado', 'tiendas', 'zona industrial', 'gasolinera', 'complejo', 'palmeral', 'wadi', 'depósito']).join(', ').replace(/^./, (c) => c.toUpperCase());
+        theatre.off(); theatre.pl.lock = lobby?.state === 'client'; theatre.pl.setCity(W, D, (proc ? 'p' : 'b') + opts.seed, { name: D.name, zones: Z, guns: D.emplacements.length, goal: J && [], ents: E, ent: E && pickEntry(E, opts.ent).id, onEnt: (id) => { opts.ent = id; store.set('ent', id); lobby?.roleChanged(); }, brief: J ? J.brief : 'Una milicia armada controla el sector: viviendas con patio, la calle del mercado, la zona industrial y la gasolinera. Al sur, el cauce seco del wadi separa el barrio del depósito de combustible.' });
       }
     } catch (e) { console.error(e); $('cityInfo').textContent = 'No se pudo generar: ' + e.message; }
     menu.team(); menu.summary(); if (menu.cur === 'home') { menu.backdrop(); menu.home(); }
@@ -159,10 +168,10 @@ $('mSeedIn').onchange = () => { const v = parseInt($('mSeedIn').value.replace(/\
 $('mSeedLock').onchange = () => { opts.seedLock = $('mSeedLock').checked; store.set('seedLock', opts.seedLock); };
 // equipamiento, portada y comprobaciones: cada pantalla recibe de aquí lo que necesita
 const equip = (menu.equip = new Equip({ opts, camp: () => (menu.camp && campUI.c) || null, changed: () => { menu.summary(); lobby?.roleChanged(); } })); equip.onRole = (k) => menu.setRole(k); equip.onCampKit = (m, inv) => campUI.kit(m, inv); equip.onCampRole = (k) => { const m = campUI.c && campUI.c.me; if (m) { campUI.role(m, k); equip.render(); } };
-Object.assign(menu, { vets: () => (opts.map === 'karz' ? (KZ.on && KZ.st && KZ.st.vet) || {} : store.get('vets', {})), next: () => theatre.pl.op, name: () => ($('mpName').value || '').trim() || 'Operador', campaign: () => campUI.c, campName: () => campUI.c && campUI.c.name, myRole: () => { const m = menu.camp && campUI.c && campUI.c.me; return ROLES[m ? m.role : opts.role].name; }, listCamps: () => campUI.rows(), karz: () => openKarz(), toLoose: () => { if (opts.map === 'karz') { const v = store.get('loose', 'proc'); $('optMap').querySelector(`[data-v=${['terr', 'proc', 'bravo'].includes(v) ? v : 'proc'}]`).click(); } }, crew: () => { const S = opts.map === 'karz' && !menu.camp && KZ.on && KZ.st, V = (S && S.vet) || {}; return S && S.crew ? S.crew.L.slice().sort((a, b) => b.t - a.t).map((m) => Object.assign({ xp: V[m.n] || 0 }, m)) : null; }, openCamp: async (id) => { if (await campUI.load(id)) { menu.setCamp(true); menu.view('camp'); } else menu.go('camp'); }, base: () => (theatre.T ? terrBase(theatre.T) : theatre.pl.map.base), land: () => (opts.map === 'karz' ? KZ.T : theatre.T || null), plan: () => { const o = theatre.pl.op; return o ? o.name : theatre.pl.city ? theatre.pl.city.name : ''; } });
+Object.assign(menu, { vets: () => (opts.map === 'karz' ? (KZ.on && KZ.st && KZ.st.vet) || {} : store.get('vets', {})), next: () => theatre.pl.op, name: () => ($('mpName').value || '').trim() || 'Operador', campaign: () => campUI.c, campName: () => campUI.c && campUI.c.name, myRole: () => { const m = menu.camp && campUI.c && campUI.c.me; return ROLES[m ? m.role : opts.role].name; }, listCamps: () => campUI.rows(), karz: () => openKarz(), toLoose: () => { if (opts.map === 'karz') { const v = store.get('loose', 'proc'); $('optMap').querySelector(`[data-v=${['terr', 'proc', 'bravo'].includes(looseMap(v)) ? looseMap(v) : 'proc'}]`).click(); } }, crew: () => { const S = opts.map === 'karz' && !menu.camp && KZ.on && KZ.st, V = (S && S.vet) || {}; return S && S.crew ? S.crew.L.slice().sort((a, b) => b.t - a.t).map((m) => Object.assign({ xp: V[m.n] || 0 }, m)) : null; }, openCamp: async (id) => { if (await campUI.load(id)) { menu.setCamp(true); menu.view('camp'); } else menu.go('camp'); }, base: () => (theatre.T ? terrBase(theatre.T) : theatre.pl.map.base), land: () => (opts.map === 'karz' ? KZ.T : theatre.T || null), plan: () => { const o = theatre.pl.op; return o ? o.name : theatre.pl.city ? theatre.pl.city.name : ''; } });
 campUI.karz = () => openKarz(); campUI.mount = () => { if (menu.cur === 'camp') menu.view('camp'); }; campUI.goOps = () => menu.view('ops'); document.querySelector('.dockCtx').onclick = () => menu.go('ops'); campUI.repad = () => { if (menu.cur === 'camp') menu.map.paint(); }; $('pzZeus').onclick = () => { togglePause(false); if (!zeus.on) zeus.open(); }; $('pzSet').onclick = () => { const v = $('setBox2').hidden; $('setBox2').hidden = !v; $('pzSet').classList.toggle('on', v); };
 menu.checks = () => {
-  const c = menu.camp && campUI.c, pl = theatre.pl, o = pl.op, S = pl.sel, inv = equip.inv(), kg = inv.weight(), L = []; if (menu.camp) { const no = campUI.can(); L.push(['Campaña', no || campUI.c.name, no ? 'no' : '']); } L.push(['Operación', o ? o.name : pl.city ? 'Limpieza de un barrio' : 'Sin elegir', o || pl.city ? '' : 'no']);
+  const c = menu.camp && campUI.c, pl = theatre.pl, o = pl.op, S = pl.sel, inv = equip.inv(), kg = inv.weight(), L = []; if (menu.camp) { const no = campUI.can(); L.push(['Campaña', no || campUI.c.name, no ? 'no' : '']); } L.push(['Operación', o ? o.name : pl.city ? MODES[opts.mode].n : 'Sin elegir', o || pl.city ? '' : 'no']);
   if (o) { const n = (id) => (o.ins.concat(o.ext).find((p) => p.id === id) || {}).n || '—'; L.push(['Entrada', n(S.ins)], ['Extracción', n(S.ext)], ['Vehículos', S.veh && S.veh.length ? String(S.veh.length) : 'A pie', S.veh && S.veh.length ? '' : 'wa']); if (o.main.some((q) => q.k === 'demo')) L.push(['Cargas de demolición', 'Incluidas']); if (S.sup && !S.rv) L.push(['Apoyo', 'Falta el punto de reunión', 'wa']); }
   const w = inv.slots.primary && inv.slots.primary.gun.w, mg = w ? (w.tube ? inv.shellCount('12g') : inv.mags(w.magType).length) : 0, m = inv.meds(); L.push(['Munición de recambio', `${mg} ${w && w.tube ? 'cartuchos' : 'cargadores'}`, mg < 2 ? 'wa' : ''], ['Material médico', `${Object.values(m).reduce((q, x) => q + x.n, 0)} usos`, m.bandage || m.ifak ? '' : 'wa'], ['Peso', `${kg.toFixed(1).replace('.', ',')} kg`, kg > 40 ? 'wa' : '']);
   if (c && c.ready.length) { const { L: A, rest } = campUI.crew([{ name: '', role: 'rifle' }]), Q = [...A, ...rest].filter(Boolean); L.push(['Equipo', `${Q.length} de ${c.team.filter((m) => m.st !== 'baja').length}`, Q.length < 4 ? 'wa' : '']); $('depCrew').innerHTML = `<div class="pr1"><span>Salen</span><b>${Q.map((q) => q.name).join(', ')}</b></div>`; }
@@ -178,7 +187,7 @@ menu.campText = () => (campUI.c ? (campUI.can() || (() => { const { L, rest } = 
 menu.onCamp = (v) => { if (v) { $('planSec').hidden = !campUI.c; $('cityInfo').hidden = true; if (!campUI.c) $('opList').innerHTML = $('plan').innerHTML = $('depL').innerHTML = ''; campUI.open().then(() => { if (menu.camp && campUI.c && !theatre.isCamp) campUI.use(true); updateGo(lobby); }); } else { if (theatre.isCamp) theatre.off(); mapPreview(); } updateGo(lobby); };
 menu.onRole = () => lobby.roleChanged();
 // el invitado ve el mapa que ha elegido el anfitrión
-lobby.onHost = (m) => { const mp = ['bravo', 'terr', 'karz'].includes(m.map) ? m.map : 'proc', sd = m.seed >>> 0, md = m.mode === 'rescate' ? 'rescate' : 'limpiar'; if (mp !== opts.map || sd !== opts.seed || md !== opts.mode || (mp !== 'terr' && !theatre.pl.city)) { opts.map = mp; opts.seed = sd; opts.mode = md; mapPreview(); } if (m.plan && mp === 'terr') { theatre.show(m.plan); } }; $('mpName').addEventListener('change', () => { lobby.nameChanged(); menu.summary(); });
+lobby.onHost = (m) => { const mp = ['bravo', 'terr', 'karz'].includes(m.map) ? m.map : 'proc', sd = m.seed >>> 0, md = modeOf(m.mode, 'limpiar'), en = String(m.ent || 'helo'); if (mp !== opts.map || sd !== opts.seed || md !== opts.mode || en !== opts.ent || (mp !== 'terr' && !theatre.pl.city)) { opts.map = mp; opts.seed = sd; opts.mode = md; opts.ent = en; mapPreview(); } if (m.plan && mp === 'terr') { theatre.show(m.plan); } }; $('mpName').addEventListener('change', () => { lobby.nameChanged(); menu.summary(); });
 function updateGo(L) {
   const b = $('go'); document.body.classList.toggle('mpClient', L.state === 'client'); menu.setRoomOpen(L.state !== 'idle'); menu.lobbyState = L.state; menu.summary(); if (game.booting) return;
   if (menu.camp && L.state !== 'client') { const no = campUI.can(); if (no) { b.disabled = true; b.textContent = campUI.c ? 'No se puede salir' : 'Sin campaña'; return; } }
@@ -203,7 +212,7 @@ async function startNet(cfg, T) {
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
   game.booting = true; $('go').disabled = true; $('go').textContent = 'Preparando…'; document.body.classList.add('netGame'); lockMenu();
   $('restart').hidden = true;
-  opts.time = cfg.time; if (cfg.diff) opts.diff = cfg.diff; opts.map = ['proc', 'terr', 'karz'].includes(cfg.map) ? cfg.map : 'bravo'; opts.seed = (cfg.seed >>> 0) || 1; opts.mode = cfg.mode === 'rescate' ? 'rescate' : 'limpiar'; if (Array.isArray(cfg.squad) && cfg.squad.length && cfg.squad.length < SQUAD_MAX) opts.squad = cfg.squad;
+  opts.time = cfg.time; if (cfg.diff) opts.diff = cfg.diff; opts.map = ['proc', 'terr', 'karz'].includes(cfg.map) ? cfg.map : 'bravo'; opts.seed = (cfg.seed >>> 0) || 1; opts.mode = modeOf(cfg.mode, 'limpiar'); opts.ent = String(cfg.ent || 'pie'); if (Array.isArray(cfg.squad) && cfg.squad.length && cfg.squad.length < SQUAD_MAX) opts.squad = cfg.squad;
   game.net = new NetGame(game, T, cfg.roster, cfg.me, NET_HOOKS); game.net.camp = !!cfg.camp;
   try { await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); }
 }
@@ -227,7 +236,7 @@ async function boot(cfg) {
   const mapK = camp ? 'terr' : ['bravo', 'terr', 'karz'].includes(opts.map) ? opts.map : 'proc', kz = mapK === 'karz', terr = mapK === 'terr' || kz, seed = (camp ? cfg.seed : opts.seed) >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
   if (kz && !client) await KZ.open(); if (kzT) env = envAt((KZ.on && !client && KZ.st && KZ.st.h) || H0); const PL = terr && !kz && !client ? (camp ? lobby.held : theatre.deploy()) : null, start = kz ? (client ? cfg.start : KZ.start) : terr ? (PL ? PL.start : cfg.start) : null;
   prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : kz ? 'Trazando Karzhán' : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick();
-  game.mode = mapK === 'proc' && opts.mode === 'rescate' ? 'rescate' : ''; game.drawn = true; const gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null, W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
+  game.mode = mapK === 'proc' && JOBS[opts.mode] ? opts.mode : ''; game.entry = mapK === 'proc' && opts.ent !== 'no' ? opts.ent : ''; /* 'no': sin llegada, ya en el sitio (pruebas) */ game.drawn = true; const gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null, W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
   prog(0.12, 'Inicializando WebGL'); await tick();
   const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env); R.prepare();
   prog(0.18, 'Pintando objetos y vehículos'); await tick();
@@ -284,9 +293,9 @@ function maybeGo(force) {
 function startRunning() {
   if (game.running || game.ended) return;
   $('scrStart').hidden = true; menu.bd?.drop(); game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false;
-  const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida'; game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : ''));
+  const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida', A = game.arr, ready = () => { if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Falcon listo.' : 'Falcon listo. A tus órdenes.', 'ready')); };
+  if (A) { document.body.classList.add('arriving'); const J = MODES[opts.mode]; game.apr = new Approach(game, { title: J.n, place: `${game.D.name}, ${game.env.label || (game.night ? 'de noche' : 'al atardecer')}`, lines: J.ini, nv: nvg(opts.nvg).c[1] }); game.events.on('landed', () => { document.body.classList.remove('arriving'); inp.press.clear(); game.hud.toast(A.k === 'hum' ? 'Entrando en el barrio' : `Al ${A.e.n.split('al ')[1] || 'este'} del barrio`.replace(/^Al este del barrio$/, 'Extremo este de la avenida')); }); game.events.on('arrived', ready); } else { game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : '')); ready(); }
   if (game.night && game.player.a.goggles) game.later(4, () => { if (!game.player.a.nvg) game.hud.toast('N baja el visor nocturno'); });
-  if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Falcon listo.' : 'Falcon listo. A tus órdenes.', 'ready'));
   if (game.net) game.net.T.grace = performance.now() + 120000; requestAnimationFrame(frame);
 }
 // quien cierra la pestaña se despide, y los demás no esperan a darle por perdido
@@ -297,12 +306,12 @@ game.events.on('propBroken', (p) => game.scenery?.crush(p));
 // la interfaz de inventario se repinta si cambia (por otro jugador) lo que está mirando
 game.events.on('boxChanged', (b) => game.invUI?.boxChanged(b));
 function endGame(win, why, done) {
-  if (game.ended) return; game.ended = true; game.running = false; game.hud.show(false); closeUI(); if (game.mapOpen) openMap(false); $('scrPause').hidden = true;
+  if (game.ended) return; game.ended = true; game.running = false; game.apr?.destroy(); game.apr = null; document.body.classList.remove('arriving'); game.hud.show(false); closeUI(); if (game.mapOpen) openMap(false); $('scrPause').hidden = true;
   const pc = game.player; let t = game.time | 0;
   $('endT').textContent = win ? 'Sector despejado' : game.net ? (why && /conexión|anfitrión/.test(why) ? 'Partida interrumpida' : 'Equipo caído') : 'Operador caído';
   $('endS').textContent = win ? 'Todos los hostiles del ' + (game.D?.name || 'Sector Bravo').toLowerCase() + ' han sido neutralizados.' : why ? why : 'Causa: ' + (pc.a.health.cause || 'heridas') + '.';
   $('endOps').innerHTML = ''; $('again').textContent = 'Volver al menú';
-  if (done) { const F = { exito: ['Operación cumplida', 'El equipo cumple los objetivos.'], parcial: ['Resultado parcial', 'Parte de los objetivos se ha cumplido.'], fracaso: ['Operación fallida', 'No se ha cumplido el objetivo.'], fin: ['Equipo extraído', 'El equipo sale del territorio.'] }[done.st]; $('endT').textContent = done.again ? (done.st === 'exito' ? 'Misión cumplida' : 'Misión fallida') : F[0]; if (done.again && !game.net) { $('againQ').hidden = false; $('againQ').onclick = () => { store.set('again', { map: opts.map, seed: opts.seed }); leave(); }; $('again').classList.remove('pri'); } $('endS').textContent = done.txt ? done.txt : `${done.name}. ${F[1]}${game.humans.every((h) => !h.alive || h.gone) ? ' Han caído todos los operadores.' : ''}`; $('endOps').innerHTML = [...done.main, ...done.sec].map(([q, k]) => `<p class="${k === 1 ? 'ok' : k === 2 ? 'no' : ''}">${k === 1 ? 'Cumplido' : k === 2 ? 'Fallido' : 'Sin cumplir'}: ${q}</p>`).join(''); }
+  if (done) { const F = { exito: ['Operación cumplida', 'El equipo cumple los objetivos.'], parcial: ['Resultado parcial', 'Parte de los objetivos se ha cumplido.'], fracaso: ['Operación fallida', 'No se ha cumplido el objetivo.'], fin: ['Equipo extraído', 'El equipo sale del territorio.'] }[done.st]; $('endT').textContent = done.again ? (done.st === 'exito' ? 'Misión cumplida' : done.st === 'parcial' ? 'Misión a medias' : 'Misión fallida') : F[0]; if (done.again && !game.net) { $('againQ').hidden = false; $('againQ').onclick = () => { store.set('again', { map: opts.map, seed: opts.seed }); leave(); }; $('again').classList.remove('pri'); } $('endS').textContent = done.txt ? done.txt : `${done.name}. ${F[1]}${game.humans.every((h) => !h.alive || h.gone) ? ' Han caído todos los operadores.' : ''}`; $('endOps').innerHTML = [...done.main, ...done.sec].map(([q, k]) => `<p class="${k === 1 ? 'ok' : k === 2 ? 'no' : ''}">${k === 1 ? 'Cumplido' : k === 2 ? 'Fallido' : 'Sin cumplir'}: ${q}</p>`).join(''); }
   const acc = pc.shots ? Math.round((game.stats.hits / pc.shots) * 100) : 0;
   $('endStats').innerHTML = [['Tiempo', `${((t = done ? done.t : t) / 60) | 0}:${String(t % 60).padStart(2, '0')}`], ['Disparos', pc.shots], ['Impactos', game.stats.hits], ['Precisión', acc + ' %'], ['Hostiles neutralizados', done ? done.kills : `${game.hostiles.filter((x) => !x.a.alive).length} / ${game.hostiles.length}`], ['Equipo', `${(game.mates || game.squad).filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} / ${(game.mates || game.squad).length + 1} en pie`], ['Bajas propias', pc.kills], ...(game.civil && (done ? done.civ : game.civil.killed[0]) ? [['Civiles muertos por nuestro fuego', done ? done.civ : game.civil.killed[0]]] : []), ['Daño recibido', Math.round(pc.dmgTaken)], ['Sangre', Math.max(0, Math.round(pc.a.health.blood)) + ' ml'], ['Material médico usado', pc.a.medUsed || 0]].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   if (done && done.fx) { $('endOps').insertAdjacentHTML('beforeend', `<h4>Consecuencias</h4>${done.fx.map((q) => `<p>${q}</p>`).join('')}`); $('again').textContent = 'Volver a la campaña'; if (done.saved === false) $('endOps').insertAdjacentHTML('beforeend', '<p class="no">El navegador no ha dejado guardar la campaña.</p>'); }
@@ -398,6 +407,9 @@ function frame(now) {
   const R = game.renderer, W = game.world, pc = game.player, me = pc.a, pa = viewActor();
   if (!game.paused && !game.ended && !zeus.frozen) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) acc = 0; }
   const alpha = clamp(acc / DT, 0, 1), rt = game.paused ? 0 : dt;
+  // de camino: mientras dura la escena no hace falta dibujar la partida
+  if (game.apr) { const A = game.arr; if (game.apr.render(rt, inp)) { game.audio.update(rt, { listener: { x: me.x, y: me.y }, indoor: false, night: game.night, trees: [], player: { breath: 0, heart: 0 } }); R.adaptive(16); game.camCut = 1; return; } if (A.over && A.t > A.S + 4) { game.apr.destroy(); game.apr = null; } }
+  if (game.wires.open && !game.wires.update(rt)) closeUI();
   const Z = zeus.on; // Zeus mira desde arriba: cámara propia y sin niebla de visión
   // cámara
   // la cámara se adelanta hacia donde apuntas; apuntando (clic derecho) mucho más, en proporción a lo que abarca la
@@ -415,12 +427,13 @@ function frame(now) {
   } else { game.far = null; ox = (inp.wx - pa.x) * 0.26; oy = (inp.wy - pa.y) * 0.26; const ol = Math.hypot(ox, oy); if (ol > 9) { ox *= 9 / ol; oy *= 9 / ol; } }
   // en un vehículo la cámara va por delante según la velocidad y se aleja un poco
   const veh = pa.veh, vz = (veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + (pa.mount ? 0.5  : 0.16)) : pa.mount ? 0.8 : 1) * (game.terr ? 0.84 : 1); if (veh && !pa.mount && !pa.ads) { const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22); ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34); oy = clamp(oy * 0.7 + clamp(veh.vy * 0.62, -ly, ly), -vv.vh * 0.32, vv.vh * 0.32); } // sin que el vehículo se salga de la pantalla, por cerca que esté la vista
-  const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); if (Z) zeus.camera(dt, cam); else cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k, cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k, cam.zoom += ((game.zoomT || 1) * (scoped || (pa.ads && pa.gun.w.rocket && !pa.mount) ? 0.8 : 1) * vz - cam.zoom) * Math.min(1, rt * 5);
+  const rz = pa.ride && !zeus.on ? 1 / (1 + Math.max(0, pa.ride.z) * (game.arr.k === 'par' ? 0.0095 : 0.017)) * (game.arr.k === 'helo' ? 0.86 : 1) : 1; if (pa.ride) { ox *= 0.6; oy *= 0.6; } if (game.camCut) { game.camCut = 0; cam.x = pa.x; cam.y = pa.y; cam.zoom = rz * vz; }
+  const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); if (Z) zeus.camera(dt, cam); else cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k, cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k, cam.zoom += ((game.zoomT || 1) * (scoped || (pa.ads && pa.gun.w.rocket && !pa.mount) ? 0.8 : 1) * vz * rz - cam.zoom) * Math.min(1, rt * 5);
   { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   if (cam.shake > ui.shake * 1.2) cam.shake = ui.shake * 1.2; cam.shake *= Math.exp(-rt * 9); const kick = cam.kick || 0, kk = kick * ui.shake; cam.kx = -Math.cos(pa.aim) * kk; cam.ky = -Math.sin(pa.aim) * kk; cam.kick = kick * Math.exp(-rt * 15);
   // techos: se ocultan en el edificio donde está el operador
   if (game.stream) game.scenery.update();
-  for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = Z ? zeus.inner : B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt * 7); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
+  for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = Z ? zeus.inner : !(pa.ride && pa.ride.z > 3) && B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt * 7); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
   game.scenery.veil(Z ? null : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.eyeZ : 0.5, r: game.eyeR || 66 }, rt);
   // los hostiles aparecen y desaparecen poco a poco según se les vea (a._vis lo calcula la simulación)
   for (const ai of game.hostiles.concat(game.civs || [])) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = Z || a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * Math.min(1, rt * 9); a.rig.root.visible = a.rig.root.alpha > 0.02; }
@@ -451,7 +464,7 @@ function frame(now) {
   { const w = Z ? (zeus.nv ? 1 : 0) : pa.alive && pa.nvg ? 1 : 0; game.nvK = (game.nvK || 0) + (w - (game.nvK || 0)) * Math.min(1, rt * (w ? 7 : 12)); if (Math.abs(game.nvK - w) < 0.01) game.nvK = w; }
   // el ojo: adaptación a la oscuridad y al deslumbramiento
   { const dk = game.env.dark ?? (game.night ? 1 : 0), eye = game.eyeA || (game.eyeA = new Eye()), k = eye.update(rt, { dark: dk, nv: game.nvK, nvK: { amber: 0.55, white: 0.38 }[opts.nvg] || 0.3, indoor: W.indoor(pa.x, pa.y), own: pa.flashlight, x: pa.lx, y: pa.ly, lights, los: (x, y) => W.los(pa.lx, pa.ly, 1.5, x, y, 1.4) }); R.compShader.uniforms.uExpo = game.env.expo * game.adX * (Z ? (dk > 0.5 ? 1.7 : 0.82) : pa.alive ? k : lerp(1, 0.8, dk)); }
-  R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
+  R.frame({ time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z || (pa.ride && pa.ride.z > 3) ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
   R.adaptive(dtMs);
   game.audio.update(rt, { listener: Z ? { x: cam.x, y: cam.y } : { x: pa.x, y: pa.y }, indoor: !Z && W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
   if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); game.invUI.update(); game.libUI?.update(); }

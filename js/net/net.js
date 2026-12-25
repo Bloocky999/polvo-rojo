@@ -163,6 +163,7 @@ export class NetGame {
     for (const a of g.actors) {
       if (!a.remote || a.gone) continue;
       if (a.gun.recoil > 0) a.gun.recoil = Math.max(0, a.gun.recoil - dt * 9);
+      if (a.ride && g.arr && g.arr.k !== 'par' && !a.veh) { const q = a.nb && a.nb[a.nb.length - 1]; if (q && a.human) a.aim = lerpA(a.aim, q.aim, Math.min(1, dt * 14)); continue; } // de camino: lo coloca la llegada, igual en todas las máquinas
       if (a.veh || a.trans) { const q = a.nb && a.nb[a.nb.length - 1]; if (q && a.alive) { if (!a.mount) a.aim = lerpA(a.aim, q.aim, Math.min(1, dt * 14)); this.applyDiscrete(a, q); a.crouch = false; } continue; }
       if (a.act && a.act.net) a.act.cyc = (a.act.cyc || 0) + dt;
       const B = a.nb; if (!B || !B.length || !a.alive) { if (g.stream) this.zone(a); continue; }
@@ -259,6 +260,7 @@ export class NetGame {
       case 'fuego': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.fires.request(by, m.x, m.y, m.sh); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'bag': if (H) { const by = actor(m.by); if (by && by.owner === from && m.inv && m.inv.s) by.bag = { inv: m.inv, H: m.H }; } return;
       case 'opsup': if (H && g.front && g.front.ops) { const by = actor(m.by); if (by && by.owner === from) L.send({ t: 'optoast', x: Number.isFinite(m.x) && Number.isFinite(m.y) ? g.front.ops.support(by, m.x, m.y) : g.front.ops.support(by) }); } return;
+      case 'arr': if (H) { const by = actor(m.by); if (by && by.owner === from && g.arr) g.arr.skip(by); } else if (g.arr) g.arr.apply(m); return;
       case 'sky': if (!H && g.sky) g.sky.add(m.o, g.time); return;
       case 'lib': { const by = H && g.lib && actor(m.by); if (by && by.owner === from && by.human && m.o && typeof m.o.a === 'string') { const t = g.lib.req(by, m.o); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'civpin': if (!H && Array.isArray(m.p)) (g.civil.pins = g.civil.pins || []).push(m.p); return;

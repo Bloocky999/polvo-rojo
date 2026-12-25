@@ -45,11 +45,11 @@ export class Vehicles {
   input(v, dt) {
     const d = v.driver, C = v.ctl; if (!d || d.downed || d.trans) { C.thr = C.steer = 0; C.brake = v.speed < 4 && !d ? 0.6 : 0.12; C.hand = v.speed < 0.6 ? 1 : 0; v.pilot = null; return; }
     if (d.isPlayer) return; if (v.rear && v.engine) { // marcha atrás y recto hasta un punto [x, y, m/s]: frena si hay gente nuestra detrás
-      const [tx, ty, max] = v.rear, e = angDiff(Math.atan2(ty - v.y, tx - v.x), v.h + Math.PI), c = v.cos, s = v.sin, bx = v.x - c * (v.def.L / 2 + 1.4), by = v.y - s * (v.def.L / 2 + 1.4), stop = near(this.g, bx, by, 1.5).some((a) => a.alive && a.veh !== v && a.team === d.team); C.hand = 0; C.brake = stop ? 1 : 0; C.thr = stop || v.vf < -max ? 0 : -0.75; C.steer = clamp(-e * 2.6 - v.st * 0.3, -1, 1); return; }
+      const [tx, ty, max] = v.rear, e = angDiff(Math.atan2(ty - v.y, tx - v.x), v.h + Math.PI), c = v.cos, s = v.sin, bx = v.x - c * (v.def.L / 2 + 1.4), by = v.y - s * (v.def.L / 2 + 1.4), stop = near(this.g, bx, by, 1.5).some((a) => a.alive && a.veh !== v && a.team === d.team && dist(a.x, a.y, bx, by) < 1.6); C.hand = 0; C.brake = stop ? 1 : 0; C.thr = stop || v.vf < -max ? 0 : -0.75; C.steer = clamp(-e * 2.6 - v.st * 0.3, -1, 1); return; }
     if (v.pilot) this.steerTo(v, dt); else { C.thr = C.steer = 0; C.brake = 0.5; C.hand = 0; if (v.backT > 0) { v.backT -= dt; v.pilot = null; if (this.backOk(v)) { C.brake = 0; C.thr = -0.75; } } else if (v.turnTo !== undefined && v.def.drive.kind === 'tracks' && v.engine) { const e = angDiff(v.turnTo, v.h); if (Math.abs(e) > 0.09) { C.brake = 0; C.steer = clamp(e * 2.2, -1, 1); } } }
   }
   // marcha atrás a ciegas: solo si detrás hay sitio
-  backOk(v) { this._nb = this.list.filter((u) => u !== v && !u.asleep && dist(u.x, u.y, v.x, v.y) < 14); this._mn = false; const c = v.cos, s = v.sin; for (const e of [0.3, 1.2, 2.2]) if (!this.fits(v, v.x - c * e, v.y - s * e, v.h, 0.1, true)) return false; return !near(this.g, v.x - c * (v.def.L / 2 + 1.5), v.y - s * (v.def.L / 2 + 1.5), 1.6).some((a) => a.alive && a.veh !== v && a.team === (v.driver ? v.driver.team : 1)); }
+  backOk(v) { this._nb = this.list.filter((u) => u !== v && !u.asleep && dist(u.x, u.y, v.x, v.y) < 14); this._mn = false; const c = v.cos, s = v.sin; for (const e of [0.3, 1.2, 2.2]) if (!this.fits(v, v.x - c * e, v.y - s * e, v.h, 0.1, true)) return false; const bx = v.x - c * (v.def.L / 2 + 1.5), by = v.y - s * (v.def.L / 2 + 1.5); return !near(this.g, bx, by, 1.6).some((a) => a.alive && a.veh !== v && dist(a.x, a.y, bx, by) < 1.7 && a.team === (v.driver ? v.driver.team : 1)); }
   // ================================================================ choques con el mundo
   // celdas sólidas a la altura del vehículo que pisa su contorno en esa postura
   probe(v, x, y, h, smash) {
@@ -76,7 +76,7 @@ export class Vehicles {
         for (const e of [0.012, 0.03]) { const t = this.probe(v, v.x + ax * e, v.y + ay * e, v.h); if (t.n <= cur.n) { v.x += ax * e; v.y += ay * e; break; } } continue; } } else v.wasIn = false;
       v.x = nx; v.y = ny; v.h = nh;
     }
-    const W = this.g.world; v.x = clamp(v.x, 1, W.wm + (v.edge ? 25 : -1)); v.y = clamp(v.y, 1, W.hm - 1);
+    const W = this.g.world; const o = v.edge ? 25 : -1; v.x = clamp(v.x, -o, W.wm + o); v.y = clamp(v.y, -o, W.hm + o);
   }
   // choque con algo que no se mueve: devuelve el cambio de velocidad en el punto
   bounce(v, px, py, nx, ny, e, f) {

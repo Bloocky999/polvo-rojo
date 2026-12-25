@@ -15,7 +15,7 @@ import { CAT } from '../world/props.js';
 const PX = window.PIXI, memo = new Map(), SUN = [0.5, -0.3], TURN = -0.42;
 function hull(I) { I.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), out = []; for (let k = 0; k < 2; k++) { const n = out.length; for (const p of k ? I.slice().reverse() : I) { while (out.length >= n + 2 && X(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop(); out.push(p); } out.pop(); } return out.flat(); }
 // un escenario aparte, con las mismas capas que el del juego
-function stage(g) {
+export function stage(g) {
   const L = () => new PX.Container(), R = { lowShadow: L(), actorShadow: L(), lowProps: L(), lowTop: L(), lowActors: L(), highPart: L(), highStatic: L(), view0: null, flat: 1, addStatic() {} }, root = L(), fx = { spawn() {}, light() {}, decal() {}, dustStep() {}, T: g.fx.T }; R.lowActors.sortableChildren = true; R.actorShadow.filters = [new PX.AlphaFilter(0.42)]; root.addChild(R.lowShadow, R.lowProps, R.actorShadow, R.lowTop, R.lowActors, R.highPart, R.highStatic);
   const f = { renderer: R, sunShadow: SUN, night: false, time: 1, fx, audio: null, actors: [], humans: [], player: { a: { x: 1e6, y: 1e6, team: 0 } }, seeAll: true, zeus: null, cargo: null, world: null, emplacements: [], wind: [0, 0] }; return { root, R, f };
 }

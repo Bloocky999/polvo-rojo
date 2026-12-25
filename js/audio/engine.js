@@ -10,6 +10,7 @@ import { clip, radioize, LINES, speechDur, loadVoices } from './speech.js';
 import { clamp, rnd, R, dist } from '../core/util.js';
 import { GM } from '../world/materials.js';
 import { VehicleAudio } from './vehicle.js';
+import { AirSound } from './air.js';
 import { WarSound } from './war.js';
 
 
@@ -38,7 +39,7 @@ export class AudioEngine {
     // viento: un soplo grave y continuo, siempre del banco. Nace callado y solo lo abre update(): en la carga no suena nada
     this.windG = C.createGain(); this.windG.gain.value = 0; this.windLP = C.createBiquadFilter(); this.windLP.type = 'lowpass'; this.windLP.frequency.value = 900; this.windLP.Q.value = 0.3; this.windLP.connect(this.windG); this.windG.connect(this.ambBus);
     const w = C.createBufferSource(); w.buffer = this.buf.get('loop_wind')[0]; w.loop = true; w.connect(this.windLP); w.start(); this.gust = 0.5; this.gustT = 0;
-    this.vehicle = new VehicleAudio(this); this.war = new WarSound(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
+    this.vehicle = new VehicleAudio(this); this.war = new WarSound(this); this.air = new AirSound(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
   }
   async loadManifest() {
     for (const k in MANIFEST) { try { const list = []; for (const url of MANIFEST[k]) { const ab = await (await fetch(url)).arrayBuffer(); list.push(await this.ctx.decodeAudioData(ab)); } if (list.length) this.buf.set(k, list); } catch (e) { /* se mantiene la versión sintetizada */ } }
@@ -178,7 +179,7 @@ export class AudioEngine {
     s.start(C.currentTime + rnd(0, 1)); this.emit.push({ key, x, y, gain, g, f, pn, sd, s, ck });
   }
   update(dt, st) {
-    if (!this.ready) return; if (this.lis) { this.vehicle.update(dt); this.war.update(dt); } const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
+    if (!this.ready) return; if (this.lis) { this.vehicle.update(dt); this.war.update(dt); const A = this.g.arr, me = this.g.player && this.g.player.a.ride; if (A && !A.scene) { if (A.H) this.air.heli(A.H, this.lis, me && me.hide); if (me && A.k === 'par') this.air.set('wind', 0.16 + 0.1 * Math.min(1, me.z / 40), 3200); } this.air.update(); } const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
     this.lis = { x: L.x, y: L.y };
     // campo acústico (en un hilo aparte): solo si el oyente se ha movido o ha cambiado el aire a su alcance
     this._sfT = (this._sfT || 0) - dt; if (this._sfT <= 0) { const F = this.field || (this.field = new FieldRunner(W)); if (F.stale(L.x, L.y)) { F.run(L.x, L.y); this._sfT = 0.25; } }

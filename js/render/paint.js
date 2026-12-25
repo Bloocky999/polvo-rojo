@@ -1,5 +1,6 @@
 // Arte procedural de objetos (vista cenital, 100 px/m). Cada tipo se dibuja en metros,
 // centrado, con el eje local +x hacia delante. La luz y las sombras las pone el shader.
+import { blackHawk, tailWreck, blade } from './heliArt.js';
 import { RNG } from '../core/util.js';
 import { makeDeco } from './deco.js';
 export const TPPM = 100;
@@ -358,6 +359,13 @@ export function paintDoor(kind, mat, w) {
   return c;
 }
 
+// artefacto casero: dos proyectiles de artillería atados, una batería, un reloj y el lío de cables. off: ya cortado
+function bomb(x, rng, off) {
+  x.fillStyle = 'rgba(0,0,0,.35)'; rr(x, 0.02, 0.03, 0.98, 0.6, 0.12); x.fill(); for (const y of [-0.13, 0.12]) { const g = lg(x, 0, y - 0.11, 0, y + 0.11, [[0, '#7d8458'], [0.45, '#5d6440'], [1, '#2f3322']]); x.fillStyle = g; x.beginPath(); x.moveTo(-0.42, y - 0.1); x.lineTo(0.16, y - 0.105); x.quadraticCurveTo(0.36, y - 0.08, 0.44, y); x.quadraticCurveTo(0.36, y + 0.08, 0.16, y + 0.105); x.lineTo(-0.42, y + 0.1); x.closePath(); x.fill(); x.fillStyle = '#b08a3a'; x.fillRect(-0.36, y - 0.105, 0.035, 0.21); x.fillStyle = '#c9b04a'; x.fillRect(0.02, y - 0.104, 0.03, 0.208); }
+  x.fillStyle = '#2b2b28'; for (const k of [-0.24, 0.1]) x.fillRect(k, -0.26, 0.05, 0.52); box(x, -0.08, 0, 0.26, 0.2, 0.02, '#cfc7ae', { edge: 0.015 }); x.fillStyle = off ? '#1a1d17' : '#250806'; x.fillRect(-0.17, -0.05, 0.15, 0.08); if (!off) { x.fillStyle = '#ff3a22'; x.fillRect(-0.155, -0.03, 0.03, 0.04); x.fillRect(-0.11, -0.03, 0.03, 0.04); x.fillRect(-0.065, -0.03, 0.03, 0.04); } box(x, -0.36, 0.02, 0.13, 0.2, 0.01, '#1c1c1e', { edge: 0.01 });
+  x.lineWidth = 0.014; for (const [c, a] of [['#c22a20', 0.09], ['#2c6fc2', -0.02], ['#d8b428', -0.1], ['#3f9a48', 0.03]]) { x.strokeStyle = c; x.beginPath(); x.moveTo(0.03, a * 0.6); x.bezierCurveTo(0.14, a * 3, 0.2, -a * 2.4, 0.3, a * 1.3); x.stroke(); if (off && c === '#c22a20') { x.fillStyle = '#e8dfc8'; x.fillRect(0.14, 0.02, 0.05, 0.05); } }
+}
+function papers(x, w, d) { x.fillStyle = 'rgba(0,0,0,.3)'; rr(x, 0.015, 0.02, w, d, 0.03); x.fill(); box(x, 0, 0, w * 0.92, d * 0.86, 0.02, '#5b4030', { edge: 0.02 }); x.save(); x.rotate(0.22); x.fillStyle = '#e9e2cb'; x.fillRect(-0.12, -0.1, 0.26, 0.19); x.fillStyle = 'rgba(40,40,40,.6)'; for (let k = 0; k < 5; k++) x.fillRect(-0.1, -0.075 + k * 0.032, 0.14 + (k % 3) * 0.03, 0.008); x.restore(); x.fillStyle = '#1a1b1d'; rr(x, 0.13, 0.07, 0.075, 0.14, 0.01); x.fill(); x.fillStyle = '#4c6f86'; x.fillRect(0.103, 0.02, 0.054, 0.1); }
 export { box, rr, lg, rg, mk, blotch, clipBox, grit, glassPane };
 // ---------- registro ----------
 const DK = makeDeco({ tone, box, rr, blotch, grit });
@@ -393,6 +401,12 @@ export function paintProp(inst) {
     case 'gascyl': L((x) => gascyl(x, o, rng)); break;
     case 'mast': L((x) => mastBase(x, rng), 1.2, 1.2); H((x) => mastTop(x), 3.3, 3.3, 0); res.highOffset = 0; break;
     case 'ammo_dump': L((x) => ammoDump(x, w, dd, rng)); break;
+    case 'uh60': L((x) => { x.translate(-0.45, 0); blackHawk(x, { wreck: 1 }); }, w + 1.6, dd + 1); break;
+    case 'uh60_quemado': L((x) => { x.translate(-0.45, 0); blackHawk(x, { wreck: 1, burnt: 1 }); }, w + 1.6, dd + 1); break;
+    case 'uh60_cola': L((x) => { x.translate(6.95, 0); tailWreck(x); }, w + 0.8, 4.8); break;
+    case 'uh60_pala': L((x) => { x.translate(0.2, 0); blade(x, 1); }, w + 0.4, dd + 0.2); break;
+    case 'bomba': case 'bomba_no': L((x) => bomb(x, rng, type === 'bomba_no'), w + 0.2, dd + 0.2); break;
+    case 'maletin': L((x) => papers(x, w, dd)); break;
     case 'genset': L((x) => genset(x, w, dd, rng)); break;
     case 'foco': L((x) => foco(x, w, dd, rng)); H((x) => focoTop(x), 1.9, 1.9, 0); res.highOffset = 0; break;
     case 'generator': L((x) => generator(x, o, rng)); break;
