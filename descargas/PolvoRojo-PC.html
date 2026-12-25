@@ -71635,12 +71635,33 @@ void main(){
     game.leaving = true;
     location.reload();
   }
-  var LOCKED = ["MetaLeft", "MetaRight", "ControlLeft", "ControlRight", "ShiftLeft", "ShiftRight", "Escape", "Tab", "Space", "Enter", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ContextMenu", "CapsLock", "Backquote", "Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote", "Comma", "Period", "Slash", "IntlBackslash", "BrowserBack", "BrowserForward", "BrowserRefresh", "BrowserHome", "BrowserSearch", ...Array.from({ length: 26 }, (_, i) => "Key" + String.fromCharCode(65 + i)), ...Array.from({ length: 10 }, (_, i) => "Digit" + i), ...Array.from({ length: 10 }, (_, i) => "Numpad" + i), ...Array.from({ length: 24 }, (_, i) => "F" + (i + 1))];
+  var LOCKED = ["ControlLeft", "ControlRight", "ShiftLeft", "ShiftRight", "Escape", "Tab", "Space", "Enter", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ContextMenu", "CapsLock", "Backquote", "Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote", "Comma", "Period", "Slash", "IntlBackslash", "BrowserBack", "BrowserForward", "BrowserRefresh", "BrowserHome", "BrowserSearch", ...Array.from({ length: 26 }, (_, i) => "Key" + String.fromCharCode(65 + i)), ...Array.from({ length: 10 }, (_, i) => "Digit" + i), ...Array.from({ length: 10 }, (_, i) => "Numpad" + i), ...Array.from({ length: 24 }, (_, i) => "F" + (i + 1))];
   var typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || "") && !/^(range|checkbox)$/.test(e.target.type || "");
   addEventListener("keydown", (e) => {
     if (!game.running || game.ended || e.altKey && e.code === "Tab") return;
-    if (e.altKey || e.metaKey || /^(F\d+|Meta(Left|Right)|ContextMenu|Browser\w+)$/.test(e.code) || e.ctrlKey && !(typing(e) && /^Key[ACVXZ]$/.test(e.code))) e.preventDefault();
+    if (/^Meta/.test(e.code) || e.metaKey) {
+      try {
+        navigator.keyboard?.unlock();
+      } catch (q) {
+      }
+      if (!zeus.on) e.stopPropagation();
+      return;
+    }
+    if (e.altKey || /^(F\d+|ContextMenu|Browser\w+)$/.test(e.code) || e.ctrlKey && !(typing(e) && /^Key[ACVXZ]$/.test(e.code))) e.preventDefault();
   }, { capture: true });
+  var holdKeys = async () => {
+    try {
+      if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(LOCKED);
+    } catch (e) {
+      console.warn("Bloqueo de teclado no disponible:", e.message);
+    }
+  };
+  addEventListener("keyup", (e) => {
+    if (/^Meta/.test(e.code) && game.running) holdKeys();
+  });
+  addEventListener("focus", () => {
+    if (game.running) holdKeys();
+  });
   async function enterLock() {
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
@@ -71651,11 +71672,7 @@ void main(){
       if (touchCapable() && screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape");
     } catch (e) {
     }
-    try {
-      if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(LOCKED);
-    } catch (e) {
-      console.warn("Bloqueo de teclado no disponible:", e.message);
-    }
+    await holdKeys();
   }
   document.addEventListener("fullscreenchange", () => {
     if (!document.fullscreenElement) {
@@ -71695,7 +71712,8 @@ void main(){
   });
   addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("wheel", (e) => {
-    if (game.running && !inp.locked && !game.mapOpen && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), game.terr ? 0.34 : 0.42, 1.75);
+    const d = e.deltaY || e.deltaX;
+    if (d && game.running && !inp.locked && !game.mapOpen && (!e.ctrlKey || inp.held("ControlLeft") || inp.held("ControlRight"))) game.zoomT = clamp((game.zoomT || 1) * (d > 0 ? 0.9 : 1.11), game.terr ? 0.34 : 0.42, 1.75);
   }, { passive: true });
   var opts = { diff: store.get("diff", "veterano"), time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), role: store.get("role", "rifle"), squad: store.get("squad", null) };
   opts.nvg = store.get("nvg", "green");

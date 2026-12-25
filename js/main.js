@@ -91,16 +91,19 @@ addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && /^(Equal|Mi
 for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, (e) => e.preventDefault(), { passive: false });
 addEventListener('beforeunload', (e) => { if (game.running && !game.ended && !game.leaving) { e.preventDefault(); e.returnValue = ''; return ''; } });
 function leave() { game.leaving = true; location.reload(); }
-// Del sistema, durante la partida solo pasa Alt+Tab. En pantalla completa, Chrome y Edge retienen las teclas de esta lista (también la de
-// Windows y, con Ctrl, el menú de inicio y el administrador de tareas). Alt se queda fuera a propósito: si se retiene, Windows no ve Alt+Tab.
+// Del sistema, durante la partida pasan Alt+Tab y la tecla de Windows, sola o con otra. En pantalla completa, Chrome y Edge retienen las teclas de
+// esta lista (y, con Ctrl, el menú de inicio y el administrador de tareas). Alt y Windows se quedan fuera a propósito: si se retienen, el sistema no
+// las ve. Con Windows pulsada se sueltan también las demás, para que valgan sus combinaciones (Windows+D, Windows+Mayús+S…), y se retienen al volver.
 // Lo demás que se hace con Alt (Alt+F4, Alt+Espacio, Alt+flechas) lo anula el juego. Ctrl+Alt+Supr y Windows+L no los puede retener ninguna web
-const LOCKED = ['MetaLeft', 'MetaRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'Escape', 'Tab', 'Space', 'Enter', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ContextMenu', 'CapsLock', 'Backquote', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'IntlBackslash', 'BrowserBack', 'BrowserForward', 'BrowserRefresh', 'BrowserHome', 'BrowserSearch', ...Array.from({ length: 26 }, (_, i) => 'Key' + String.fromCharCode(65 + i)), ...Array.from({ length: 10 }, (_, i) => 'Digit' + i), ...Array.from({ length: 10 }, (_, i) => 'Numpad' + i), ...Array.from({ length: 24 }, (_, i) => 'F' + (i + 1))];
+const LOCKED = ['ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'Escape', 'Tab', 'Space', 'Enter', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ContextMenu', 'CapsLock', 'Backquote', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'IntlBackslash', 'BrowserBack', 'BrowserForward', 'BrowserRefresh', 'BrowserHome', 'BrowserSearch', ...Array.from({ length: 26 }, (_, i) => 'Key' + String.fromCharCode(65 + i)), ...Array.from({ length: 10 }, (_, i) => 'Digit' + i), ...Array.from({ length: 10 }, (_, i) => 'Numpad' + i), ...Array.from({ length: 24 }, (_, i) => 'F' + (i + 1))];
 const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') && !/^(range|checkbox)$/.test(e.target.type || '');
-addEventListener('keydown', (e) => { if (!game.running || game.ended || (e.altKey && e.code === 'Tab')) return; if (e.altKey || e.metaKey || /^(F\d+|Meta(Left|Right)|ContextMenu|Browser\w+)$/.test(e.code) || (e.ctrlKey && !(typing(e) && /^Key[ACVXZ]$/.test(e.code)))) e.preventDefault(); }, { capture: true });
+addEventListener('keydown', (e) => { if (!game.running || game.ended || (e.altKey && e.code === 'Tab')) return; if (/^Meta/.test(e.code) || e.metaKey) { try { navigator.keyboard?.unlock(); } catch (q) {} if (!zeus.on) e.stopPropagation(); return; } if (e.altKey || /^(F\d+|ContextMenu|Browser\w+)$/.test(e.code) || (e.ctrlKey && !(typing(e) && /^Key[ACVXZ]$/.test(e.code)))) e.preventDefault(); }, { capture: true });
+const holdKeys = async () => { try { if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(LOCKED); } catch (e) { console.warn('Bloqueo de teclado no disponible:', e.message); } };
+addEventListener('keyup', (e) => { if (/^Meta/.test(e.code) && game.running) holdKeys(); }); addEventListener('focus', () => { if (game.running) holdKeys(); });
 async function enterLock() {
   try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { console.warn('Pantalla completa no disponible:', e.message); }
   try { if (touchCapable() && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { /* algunos navegadores no permiten fijar la orientación */ }
-  try { if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(LOCKED); } catch (e) { console.warn('Bloqueo de teclado no disponible:', e.message); }
+  await holdKeys();
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { try { navigator.keyboard?.unlock(); } catch (e) {} if (game.running && !game.ended && !game.paused) togglePause(true); } });
 addEventListener('blur', () => { mHeld = false; inp.keys.clear(); inp.mouseL = inp.mouseR = false; });
@@ -109,7 +112,8 @@ addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') inp.touc
 addEventListener('mousedown', (e) => { game.audio?.resume(); if (inp.locked || (game.mapOpen && game.running)) return; if (e.button === 0) inp.mouseL = true; if (e.button === 2) inp.mouseR = true; if (e.button === 1) { e.preventDefault(); inp.press.add('Mark'); } });
 addEventListener('mouseup', (e) => { if (e.button === 0) inp.mouseL = false; if (e.button === 2) inp.mouseR = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('wheel', (e) => { if (game.running && !inp.locked && !game.mapOpen && !e.ctrlKey) game.zoomT = clamp((game.zoomT || 1) * (e.deltaY > 0 ? 0.9 : 1.11), game.terr ? 0.34 : 0.42, 1.75); }, { passive: true });
+// agachado se lleva Ctrl pulsado, y corriendo Mayús, que convierte la rueda en desplazamiento de lado: el zoom vale igual
+addEventListener('wheel', (e) => { const d = e.deltaY || e.deltaX; if (d && game.running && !inp.locked && !game.mapOpen && (!e.ctrlKey || inp.held('ControlLeft') || inp.held('ControlRight'))) game.zoomT = clamp((game.zoomT || 1) * (d > 0 ? 0.9 : 1.11), game.terr ? 0.34 : 0.42, 1.75); }, { passive: true });
 
 // ---------------------------------------------------------------- opciones y menús
 const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
