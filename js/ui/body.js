@@ -4,7 +4,7 @@
 import { ZONE, VEST, HELM } from './bodyArt.js';
 export const ZN = { head: 'Cabeza', thorax: 'Tórax', stomach: 'Abdomen', armL: 'Brazo izquierdo', armR: 'Brazo derecho', legL: 'Pierna izquierda', legR: 'Pierna derecha' };
 // centro, ancho y giro de cada zona: para poner encima vendas, torniquetes y gotas
-const AT = { head: [100, 34, 36, 0], thorax: [100, 106, 72, 0], stomach: [100, 174, 63, 0], armL: [41, 136, 17, 14], armR: [159, 136, 17, -14], legL: [77.5, 262, 28, 3], legR: [122.5, 262, 28, -3] };
+const AT = { head: [100, 34, 36, 0], thorax: [100, 106, 72, 0], stomach: [100, 174, 63, 0], armL: [38.5, 136, 21, 14], armR: [161.5, 136, 21, -14], legL: [77.5, 262, 28, 3], legR: [122.5, 262, 28, -3] };
 // balazos parados por la placa
 const HIT = [[88, 101], [112, 114], [104, 99], [92, 113.4]].map(([x, y], i) => `<path class="gH" transform="translate(${x} ${y}) rotate(${i * 70})" d="M-3.4-.6L-1.2-1.6-.4-3.6.9-1.7 3.3-1.5 1.7.3 2.6 2.8.3 1.7-1.6 3.2-1.5 1z"/>`).join('');
 const DROP = 'M0-7C3-2 5 1 5 4a5 5 0 0 1-10 0C-5 1-3-2 0-7Z';
