@@ -53,7 +53,7 @@ vehículos que existan.
 - La base avanzada y su guarnición no tienen edificios: es el borde este del mapa.
 - Las defensas mejoradas de una posición cuentan en los combates lejanos; en detalle todavía no añaden sacos ni puestos.
 - No se guardan los cuerpos ni el botín del suelo.
-- Solo hay dos luces (atardecer y noche): de 6 a 20 h se usa la primera.
+- La luz es la de la hora a la que se sale (`envAt`), y no cambia durante la operación.
 - En cooperativo no se puede entrar con la operación empezada; sí en la siguiente, con el mismo nombre y el mismo personaje.
 - Si caen todos los jugadores, la operación no termina: a los 8 s entran otros hombres por el punto de entrada más cercano a la zona que no
   tenga enemigos a 110 m (`Ops.relieve`, `Campaign.relieve`). Salen primero los del equipo que se quedaron en la base y después la reserva de

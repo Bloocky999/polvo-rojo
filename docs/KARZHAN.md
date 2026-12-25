@@ -7,7 +7,13 @@ Región fija e inventada de 12,8 × 12,8 km, con su propio modo de juego. Mapa, 
 | `world/karzhanData.js` | sectores, plantas de las poblaciones, vías, ríos y relieve (256 × 256 alturas). Lo genera `bake.py`; no se toca a mano |
 | `world/karzhan.js` | `Karzhan`: un `Territory` que lee esos datos. Altura, pendiente, roca, huertas y posiciones de la milicia |
 | `war/lib.js` | `Lib`: la campaña. Solo piensa en el anfitrión |
-| `ui/libui.js` | el panel de mando (P) |
+| `war/capital.js` | `Capitals`: el frente y la toma de una capital por fases |
+| `war/coal.js` | `Companies`: las compañías aliadas |
+| `war/line.js` | quién manda en cada punto; la línea del frente |
+| `ui/frontline.js` | esa línea y el territorio, en el mapa y el minimapa |
+| `ui/warmap.js` | el mando, sobre el mapa (M o P): acciones al pulsar un icono, compañías que se arrastran, bandeja de la base |
+| `ui/delivery.js` | los envíos por radio, dibujados en el mapa |
+| `ui/libui.js` | lo que pasa fuera del mapa: avisos, traslados y resumen de una capital |
 
 ## Terreno
 
@@ -17,22 +23,29 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
 
 ## Reconquista
 
-- **Sector**: se toma cuando no queda por registrar ninguna parte, quedan como mucho un 14 % de los suyos y alguien aguanta 18 s dentro.
+- **Frente**: una capital cada vez (`s.fr`) y los sectores que la rodean. Ahí van los ataques de la milicia y las compañías aliadas. Se cambia en el panel o entrando en otra capital.
+- **Sector**: se toma cuando no queda por registrar ninguna parte, quedan como mucho un 14 % de los suyos y alguien aguanta 18 s dentro. Una base enemiga saca un blindado a los 50 s del primer tiro si no se la ha reducido.
+- **Capital**: por fases, guardadas en `s.caps`. Observar (localizar las defensas, polvorín, torre, guía, artillería), cuatro barrios en cualquier orden, un imprevisto al segundo (`twist`: blindado, huida del jefe o vecinos heridos), respiro y contraataque en la plaza. Si caen todos se pierde el último barrio, no la capital. Cada jefe (`CHIEF`) defiende a su manera: minas, blindados, ametralladoras, emboscadas, mortero o tiradores.
+- **Compañías** (Lobo y Oso): ocho hombres cada una. Lejos se calculan; a menos de 330 m son soldados. No toman capitales. Órdenes en la pestaña Frente.
+- **Traslado**: entre bases, bases tomadas y capitales nuestras. Gasta 6 de combustible, 12 con vehículo.
+- **Base avanzada**: al abrir un frente aparece una a 1 km de la capital, si no hay otra a menos de 1,9 km.
+- **Cuántos sois**: la milicia baja al 60 % con un jugador, 76 % con dos y 90 % con tres (`crowd`).
+- **Línea**: cada sitio tira hacia los suyos según su peso y la distancia (`W` en `line.js`). Pisar terreno sin enemigos cerca lo gana (`s.gnd`); lo que nadie pisa se olvida en unos 25 min. Dentro de nuestro terreno no salen patrullas.
 - **Refuerzos**: un sector atacado los pide si hay una torre enemiga a menos de 5,2 km; tardan 55 s más 1 s por cada 30 m. Vienen por carretera desde fuera de la vista.
 - **Alerta** (0 a 100): sube al tomar sectores y baja sola. Decide cuántos refuerzos llegan y si la milicia ataca. Los ataques avisan; sin nadie, se resuelven con la guarnición.
 - **Material**: suministros, munición y combustible. Las fábricas llenan una caja cada 4 min; hay que llevarlas en vehículo a una base.
-- **Bases**: hasta seis, a más de 520 m del enemigo y 900 m de otra. Los caídos vuelven en la más cercana.
+- **Bases**: hasta nueve, a más de 520 m del enemigo y 900 m de otra. Los caídos vuelven en la más cercana.
 - **Población**: matar civiles la pone en contra; liberar y repartir ayuda, a favor. A favor da inteligencia; en contra, más alerta.
 - **Encargos**: alijo, jefe, reconocimiento y convoy. Cuestan inteligencia.
 - **Guardado**: una partida, del anfitrión, cada minuto y tras cada cosa importante. Va en el mismo almacén que las campañas, con el nombre
   `karzhan`: las listas la separan y se abre con `openKarz()` (`main.js`), nunca con `Campaign.load`.
 
-Pruebas: `node tests/run.mjs karzhan`
+Pruebas: `node tests/run.mjs karzhan` y `node tests/run.mjs capital`
 
 ## Radio de la base
 
-El aparato está fijo en cada base, en la mesa junto a la antena (`RAD` en `war/lib.js`), y se usa con F delante de él. `ui/radio.js` es la
-pantalla: se elige una tarjeta y se marca el punto en el mapa, o se arrastra hasta él. `plan()`, en `war/relay.js`, dice si se puede entregar
+El aparato está fijo en cada base, en la mesa junto a la antena (`RAD` en `war/lib.js`); con F delante de él se abre el mapa con los envíos. También se
+puede pedir desde el mapa en cualquier punto de la base. Se arrastra la tarjeta hasta el sitio, o se elige y se pulsa. `plan()`, en `war/relay.js`, dice si se puede entregar
 ahí, por dónde vendrá y cuánto tarda; lo usan igual la pantalla y el anfitrión. `sim/sky.js` calcula las caídas. Hasta tres envíos a la vez; se
 paga al pedir y se puede anular mientras no haya llegado al punto. No se entrega en un sector de la milicia.
 

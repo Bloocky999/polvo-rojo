@@ -1,7 +1,8 @@
 // Minimapa de la esquina: un disco que se deshace por el borde, sin marco. El norte siempre arriba, como en el juego. Abarca más o menos según el
 // tamaño del mapa, si vas a pie o en un vehículo (y a qué velocidad), si apuntas lejos o si estás bajo techo, y pasa de una escala a otra despacio.
 // Enseña lo que ya sabes: terreno, los tuyos, vehículos propios, enemigos que se han visto y objetivos (los que quedan fuera, en el borde).
-import { terrBase } from './tacmap.js';
+import { landLight } from './tacmap.js';
+import { MiniFront } from './frontline.js';
 import { col as C, ui } from './kit.js';
 import { GM } from '../world/materials.js';
 const TAU = Math.PI * 2, CELL = 64, PX_M = 2, OLD = 14; // m por casilla, px por metro en ellas, y s que se recuerda a un enemigo
@@ -26,11 +27,12 @@ export class MiniMap {
   }
   draw(a) {
     const g = this.g, S = 208, x = this.x, R = S / 2, D = Math.min(2, window.devicePixelRatio || 1); if (this.cv.width !== S * D) this.cv.width = this.cv.height = S * D; const cx = a.veh ? a.veh.x : a.x, cy = a.veh ? a.veh.y : a.y, s = (R - 7) / this.r, X = (v) => (v - cx) * s, Y = (v) => (v - cy) * s, t = g.time;
-    x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, S, S); x.translate(R, R); x.save(); x.beginPath(); x.arc(0, 0, R, 0, TAU); x.clip(); x.fillStyle = `rgb(${SAND})`; x.fillRect(-R, -R, S, S); x.imageSmoothingQuality = 'high'; const W = g.world;
-    { const B = g.terr && terrBase(g.terr), r = R / s, k = B && B.g; if (B) { x.drawImage(B.c, (cx - r) * k, (cy - r) * k, 2 * r * k, 2 * r * k, -R, -R, S, S); const n = B.c.width, m = B.c.height, l = X(0), u = Y(0), e = X(W.wm), d = Y(W.hm), H = d - u, w = e - l; // fuera del límite, el borde estirado
-        if (l > -R) x.drawImage(B.c, 0, 0, 2, m, -R, u, l + R + 0.5, H); if (e < R) x.drawImage(B.c, n - 2, 0, 2, m, e - 0.5, u, R - e + 0.5, H); if (u > -R) x.drawImage(B.c, 0, 0, n, 2, l, -R, w, u + R + 0.5); if (d < R) x.drawImage(B.c, 0, m - 2, n, 2, l, d - 0.5, w, R - d + 0.5); } if (!B || this.r < 190) { const i0 = Math.floor((cx - r) / CELL), i1 = Math.floor((cx + r) / CELL), j0 = Math.floor((cy - r) / CELL), j1 = Math.floor((cy + r) / CELL); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = this.tile(i, j); if (c) x.drawImage(c, X(i * CELL), Y(j * CELL), CELL * s + 0.6, CELL * s + 0.6); } } x.globalAlpha = 1; }
+    x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, S, S); x.translate(R, R); x.save(); x.beginPath(); x.arc(0, 0, R, 0, TAU); x.clip(); x.fillStyle = g.terr ? 'rgb(92,86,68)' : `rgb(${SAND})`; x.fillRect(-R, -R, S, S); x.imageSmoothingQuality = 'high'; const W = g.world;
+    { const B = g.terr, r = R / s; if (B) landLight(x, B, s, cx, cy, R); if (!B || this.r < 190) { const i0 = Math.floor((cx - r) / CELL), i1 = Math.floor((cx + r) / CELL), j0 = Math.floor((cy - r) / CELL), j1 = Math.floor((cy + r) / CELL); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = this.tile(i, j); if (c) x.drawImage(c, X(i * CELL), Y(j * CELL), CELL * s + 0.6, CELL * s + 0.6); } } x.globalAlpha = 1; }
     // el límite del mapa: línea roja discontinua que corre despacio
     { const l = X(0), u = Y(0), e = X(W.wm), d = Y(W.hm); if (l > -R || u > -R || e < R || d < R) { const P = (a, b, c, z) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, z); x.stroke(); }, F = 3 * R, l1 = Math.max(l, -F), e1 = Math.min(e, F), u1 = Math.max(u, -F), d1 = Math.min(d, F); x.setLineDash([7, 5]); x.lineWidth = 1.6; x.strokeStyle = 'rgba(226,64,48,.62)'; x.lineDashOffset = -((t * 5) % 12); if (u > -R) P(l1, u, e1, u); if (e < R) P(e, u1, e, d1); if (d < R) P(e1, d, l1, d); if (l > -R) P(l, d1, l, u1); x.setLineDash([]); x.lineDashOffset = 0; } }
+    // Karzhán: la línea del frente, si pasa cerca
+    if (g.warView && g.warView.lib && ui.mini !== 'no') { const F = (this.fl = this.fl || new MiniFront(g.terr)); F.update(g.warView, cx, cy, this.r); F.draw(x, s, cx, cy); }
     // hacia dónde miras
     { const an = a.aim, F = x.createRadialGradient(0, 0, 4, 0, 0, R * 0.8); F.addColorStop(0, 'rgba(240,236,220,.26)'); F.addColorStop(1, 'rgba(240,236,220,0)'); x.fillStyle = F; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R * 0.8, an - 0.52, an + 0.52); x.fill(); }
     const T = g.tac; if (T && T.rt && T.rt.length > 1) { x.strokeStyle = C('ac'); x.lineWidth = 1.8; x.setLineDash([5, 3]); x.beginPath(); T.rt.forEach((p, i) => (i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1])))); x.stroke(); x.setLineDash([]); }

@@ -154,30 +154,26 @@ export class World {
   }
   // vista entre dos puntos: lo que tapan los muros (losHard) y, además, el humo (haze lo pone sim/fires.js)
   los(ax, ay, az, bx, by, bz) { return (!this.haze || !this.haze(ax, ay, bx, by)) && this.losHard(ax, ay, az, bx, by, bz); }
+  // Es lo que más se pregunta en un combate grande (cada cual mira a cada uno), así que lleva su propio recorrido: el de trace(), pero sin llamar
+  // a nadie por celda y saltando de una a la vecina sin volver a buscar el trozo. Da lo mismo que trace() con opaqueSeg().
   losHard(ax, ay, az, bx, by, bz) {
-    const si = this.idx(ax, ay), ei = this.idx(bx, by); let ok = true;
-    this.trace(ax, ay, bx, by, (i, t0, t1) => {
-      if (i < 0) { ok = false; return true; }
-      if (i === si || i === ei) return false;
-      if (this.opaqueSeg(i, az + (bz - az) * t0, az + (bz - az) * t1)) { ok = false; return true; }
-      return false;
-    });
+    const dx = bx - ax, dy = by - ay, dz = bz - az, ex = Math.floor(bx * INV), ey = Math.floor(by * INV), sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, tdx = dx !== 0 ? Math.abs(CELL / dx) : 1e9, tdy = dy !== 0 ? Math.abs(CELL / dy) : 1e9, top = this.top, zl = az < bz ? az : bz, ch = !!this.tab, gw = this.gw, gh = this.gh, w = ch ? 512 : gw;
+    let cx = Math.floor(ax * INV), cy = Math.floor(ay * INV), tx = dx !== 0 ? (sx > 0 ? (cx + 1) * CELL - ax : ax - cx * CELL) / Math.abs(dx) : 1e9, ty = dy !== 0 ? (sy > 0 ? (cy + 1) * CELL - ay : ay - cy * CELL) / Math.abs(dy) : 1e9, t0 = 0, i = this.at(cx, cy); const si = i, ei = this.at(ex, ey), n = Math.abs(ex - cx) + Math.abs(ey - cy) + 2;
+    for (let k = 0; k < n; k++) {
+      if (i < 0) return false; const t1 = tx < ty ? (tx < 1 ? tx : 1) : ty < 1 ? ty : 1; if (top[i] > zl && i !== si && i !== ei && this.opaqueSeg(i, az + dz * t0, az + dz * t1)) return false; if (t1 >= 1) break;
+      if (tx < ty) { const c = cx + sx; i = (ch ? (c ^ cx) >> 9 : c < 0 || c >= gw) ? this.at(c, cy) : i + sx; cx = c; t0 = tx; tx += tdx; } else { const c = cy + sy; i = (ch ? (c ^ cy) >> 9 : c < 0 || c >= gh) ? this.at(cx, c) : i + sy * w; cy = c; t0 = ty; ty += tdy; }
+    }
     // hojas de puerta abiertas (las pone el juego): tapan la vista igual que una pared fina
-    if (ok && this.leafBlock && this.leafBlock(ax, ay, az, bx, by, bz)) ok = false;
-    return ok;
+    return !(this.leafBlock && this.leafBlock(ax, ay, az, bx, by, bz));
   }
   // Número de obstáculos acústicos entre dos puntos y transmisión resultante (a altura de oído)
   transmission(ax, ay, bx, by, z = 1.5) {
-    let tr = 1, walls = 0, last = -1, lastMat = 0;
-    const si = this.idx(ax, ay), ei = this.idx(bx, by);
-    this.trace(ax, ay, bx, by, (i) => {
-      if (i < 0) return true;
-      if (i === si || i === ei) { last = 0; return false; }
-      const m = this.solidAt(i, z);
-      if (m && m !== lastMat) { tr *= SMP[m].tl; walls++; }
-      lastMat = m;
-      return tr < 0.002;
-    });
+    let tr = 1, walls = 0, last = 0; const dx = bx - ax, dy = by - ay, ex = Math.floor(bx * INV), ey = Math.floor(by * INV), sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, tdx = dx !== 0 ? Math.abs(CELL / dx) : 1e9, tdy = dy !== 0 ? Math.abs(CELL / dy) : 1e9, top = this.top, ch = !!this.tab, gw = this.gw, gh = this.gh, w = ch ? 512 : gw;
+    let cx = Math.floor(ax * INV), cy = Math.floor(ay * INV), tx = dx !== 0 ? (sx > 0 ? (cx + 1) * CELL - ax : ax - cx * CELL) / Math.abs(dx) : 1e9, ty = dy !== 0 ? (sy > 0 ? (cy + 1) * CELL - ay : ay - cy * CELL) / Math.abs(dy) : 1e9, i = this.at(cx, cy); const si = i, ei = this.at(ex, ey), n = Math.abs(ex - cx) + Math.abs(ey - cy) + 2;
+    for (let k = 0; k < n && i >= 0; k++) {
+      if (i !== si && i !== ei) { const m = top[i] > z ? this.solidAt(i, z) : 0; if (m && m !== last) { tr *= SMP[m].tl; walls++; } last = m; if (tr < 0.002) break; } if ((tx < ty ? tx : ty) >= 1) break;
+      if (tx < ty) { const c = cx + sx; i = (ch ? (c ^ cx) >> 9 : c < 0 || c >= gw) ? this.at(c, cy) : i + sx; cx = c; tx += tdx; } else { const c = cy + sy; i = (ch ? (c ^ cy) >> 9 : c < 0 || c >= gh) ? this.at(cx, c) : i + sy * w; cy = c; ty += tdy; }
+    }
     return { tr, walls };
   }
   groundAt(x, y) { const i = this.idx(x, y); return i < 0 ? GM.SAND : this.gmat[i]; }

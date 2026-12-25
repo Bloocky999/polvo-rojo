@@ -40,7 +40,7 @@ export function follow(V, v, dt) {
   if (past) { if (last) { M.i++; return true; } C.thr = 0; C.brake = 1; if (Math.abs(v.vf) < 0.25) { M.i++; M.j = 0; M.n = 0; M.set = 0; } return true; }
   C.steer = clamp(Math.atan((2 * ly / Math.max(0.6, l2)) * v.def.wb) / (v.def.drive.steer || 0.55), -1, 1);
   // gente nuestra o vecinos por donde va a pasar: espera a que se aparten
-  { const q = T.d * (v.def.L / 2 + 0.9), c = v.cos, s = v.sin; for (const o of [-0.8, 0, 0.8]) for (const a of near(V.g, v.x + c * q - s * o, v.y + s * q + c * o, 0.9)) if (a.alive && a.veh !== v && !a.trans && (a.team === v.driver.team || a.team === 2)) { C.thr = 0; C.brake = 1; return true; } }
+  { const q = T.d * (v.def.L / 2 + 0.9), c = v.cos, s = v.sin; for (const o of [-0.8, 0, 0.8]) for (const a of near(V.g, v.x + c * q - s * o, v.y + s * q + c * o, 0.9)) if (a.alive && a.veh !== v && !a.trans && (a.team === v.driver.team || a.team === 2)) { C.thr = 0; C.brake = 1; if ((M.ped = (M.ped || 0) + dt) > 5) { P.man = null; P.manN = V.g.time + 6; } return true; } }
   if ((M.set = (M.set || 0) + dt) < 0.35 && Math.abs(v.vf) < 0.4) { C.thr = 0; C.brake = 0.6; return true; } // primero gira el volante
   const want = clamp(0.9 + left * 0.5, last ? 2.2 : 0.9, T.d > 0 ? 5 - 2.9 * Math.abs(C.steer) : 2.4), sp = v.vf * T.d; C.thr = sp < want ? clamp((want - sp) * 0.5, 0.2, 0.75) * T.d : 0; if (sp > want + 0.5) C.brake = 0.4;
   M.rub = Math.max(0, (M.rub || 0) + (v.hitWall ? 0.05 : -dt * 0.25)); if (M.rub > 0.13 && (P.rubs = (P.rubs || 0) + 1) < 7) { P.man = null; P.need = 1; P.manN = V.g.time; C.thr = 0; C.brake = 1; return true; } // roza: otra marcha
