@@ -36,3 +36,18 @@ Sin visor nocturno (`darkSee` y `beamOn` en `js/sim/ai.js`, prueba `noche`):
 - Más lejos tiene que haber luz sobre ti: una farola, una bengala, unos faros o la linterna de cualquiera de ellos, que alcanza 32 m, solo dentro del haz y con línea de visión.
 - Tu linterna se ve a 82 m de cara y a 42 por detrás; el fogonazo, a 82 mientras disparas.
 - Con la linterna encendida alumbran hacia donde creen que estás, por lo que han visto, oído o les han dicho, y barren a los lados.
+
+# Evacuación, rendiciones, tormentas y parte
+
+- `sim/evac.js`, `Evac`: el helicóptero se pide desde la rueda de órdenes sobre un claro de unos 17 m. Fases: de camino, llega, posado (45 s como mucho) y se va. Usa el
+  mismo vuelo que la llegada (`heliIn`, `heliSit`, `heliOut` en `arrive.js`); `g.fly` es el que esté volando. Los heridos vuelven curados; si suben todos, es la extracción.
+  En Karzhán cuesta 20 de combustible y deja a todos junto a la base más cercana. No vuela con tormenta ni dentro de una capital o base enemiga.
+- `sim/yield.js`, `Yields`: quién se rinde y con qué probabilidad. El prisionero es una persona nueva con la misma ropa (`cap` 3 o 4, `pr` 0 a 2). El que finge no suelta el arma.
+- `sim/storm.js`, `Storm`: una banda de polvo que cruza el mapa; `dustAt(g, x, y)` vale en cualquier sitio y lo usan la vista, la IA, el sonido y el sombreador (`uSt`). En las
+  misiones sale un 16 % de las veces; en Karzhán, la primera entre los 18 y los 40 minutos y después cada 45 a 75. Zeus puede traerla o pararla.
+- `sim/traps.js`, `Traps`: bombas de carretera con cable (`m.w` en una mina) y quien las hace saltar. Solo en Karzhán y desde Zeus.
+- `sim/homeward.js`: los vehículos de llegada y de recogida dan la vuelta con `maneuver.js`; si no caben, retroceden 13 m y prueban otra vez, y como último recurso salen marcha atrás.
+- `sim/diary.js` y `ui/report.js`: el parte. Cada máquina apunta lo que ve; sale al acabar, en la pausa y al dejar la Reconquista.
+- Helicóptero derribado: la copiloto está en su asiento; una sola acción de 7 s (menos si ayuda el equipo) la saca.
+
+Pruebas: `tests/evacuacion.mjs` y `tests/rendicion.mjs`.

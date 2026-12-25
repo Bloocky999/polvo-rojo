@@ -59,7 +59,7 @@ export class FiresView {
       hole: tex((x) => { const gr = x.createRadialGradient(40, 40, 6, 40, 40, 36); gr.addColorStop(0, 'rgba(30,22,14,.75)'); gr.addColorStop(0.6, 'rgba(60,46,30,.45)'); gr.addColorStop(1, 'rgba(120,98,66,0)'); x.fillStyle = gr; x.fillRect(0, 0, 80, 80); }, 80, 80),
     };
   }
-  render(dt) { this.doTubes(); this.doShells(); this.doClouds(dt); this.doFlares(); this.doMines(); this.doWreck(); }
+  render(dt) { this.doTubes(); this.doShells(); this.doClouds(dt); this.doFlares(); this.doMines(); this.wires(); this.doWreck(); }
   doTubes() { const F = this.g.fires; if (!F) return; for (const [M, v] of this.tubes) if (!F.tubes.includes(M)) { v.destroy(); this.tubes.delete(M); } for (const M of F.tubes) { let v = this.tubes.get(M); if (!v) this.tubes.set(M, (v = new TubeView(this.g, M))); v.render(); } }
   // en el aire solo se la ve al salir y al caer: arriba no es más que un punto
   doShells() {
@@ -77,9 +77,13 @@ export class FiresView {
   }
   // luces que entran en la composición: posición con el balanceo del paracaídas y brillo
   lamps() { const g = this.g; return g.fires.flares.map((f) => [f.x + Math.sin(f.t * 1.3) * 7, f.y + Math.cos(f.t * 1.05) * 5, f.z * 0.42, g.fires.glow(f) * (g.night ? 0.48 : 0.35) * (0.9 + 0.1 * Math.sin(f.t * 23 + 2 * Math.sin(f.t * 9)))]); }
+  // el cable de una bomba: un hilo fino por el suelo, que solo se distingue de cerca o cuando ya se sabe que está
+  wires() {
+    const g = this.g, L = g.mines.list, a = g.viewer || g.player.a; if (!this.wr) { if (!L.some((m) => m.w)) return; this.wr = new PX.Graphics(); g.renderer.lowProps.addChild(this.wr); } const G = this.wr; G.clear(); for (const m of L) { if (!m.w || (m.st > 1 && !m.off) || Math.hypot(m.x - a.x, m.y - a.y) > 160) continue; const [tx, ty] = m.w, D = Math.hypot(tx - m.x, ty - m.y), n = Math.ceil(D / 1.4), nx = -(ty - m.y) / D, ny = (tx - m.x) / D; let px = m.x, py = m.y; for (let i = 1; i <= n; i++) { const u = i / n, w = Math.sin(u * D * 0.31 + m.id) * 0.35 + Math.sin(u * D * 0.83) * 0.12, e = u > 0.98 ? 0 : 1, x = m.x + (tx - m.x) * u + nx * w * e, y = m.y + (ty - m.y) * u + ny * w * e, d = Math.hypot(x - a.x, y - a.y), k = g.zeus.on ? 0.9 : m.st ? 0.75 : Math.max(0, 1 - d / 13) * 0.85; if (k > 0.03 && i % 9) { G.lineStyle(0.05, 0x120f0a, k * 0.5); G.moveTo(px + 0.03, py + 0.04); G.lineTo(x + 0.03, y + 0.04); G.lineStyle(0.032, 0x3a2418, k); G.moveTo(px, py); G.lineTo(x, y); } px = x; py = y; } }
+  }
   doMines() {
     const g = this.g, R = g.renderer, L = g.mines.list, V = R.view0; if (!L.length || !V) return; for (const m of L) { if (m.x < V.x0 - 3 || m.y < V.y0 - 3 || m.x > V.x0 + V.vw + 3 || m.y > V.y0 + V.vh + 3) continue; let v = this.mines.get(m.id); if (v && v.st === m.st) continue; if (!v) { v = { s: new PX.Container() }; R.lowProps.addChild(v.s); this.mines.set(m.id, v); } v.st = m.st; v.s.removeChildren(); v.s.position.set(m.x, m.y); v.s.rotation = (m.id * 1.7) % 6.28;
-      const put = (t, w, a) => { const q = new PX.Sprite(t); q.anchor.set(0.5); q.scale.set(w / t.width); q.alpha = a; v.s.addChild(q); return q; }; if (m.st < 2) put(this.T.dug, 0.95, m.st ? 1 : 0.75); if (m.st === 1) put(this.T.mine, 0.42, 1); if (m.st === 2 && m.off) put(this.T.hole, 0.7, 0.8); }
+      const put = (t, w, a) => { const q = new PX.Sprite(t); q.anchor.set(0.5); q.scale.set(w / t.width); q.alpha = a; v.s.addChild(q); return q; }; if (m.st < 2) put(this.T.dug, m.w ? 1.25 : 0.95, m.st ? 1 : 0.75); if (m.st === 1) put(this.T.mine, 0.42, 1); if (m.st === 2 && m.off) put(this.T.hole, 0.7, 0.8); }
   }
   // dron caído: ala partida, fuselaje y la zanja que abrió al caer
   doWreck() {

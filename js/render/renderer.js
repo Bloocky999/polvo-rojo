@@ -56,7 +56,7 @@ export class Renderer {
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar, uLamp: this.rtLamp, uLampK: 0,
       uLow: PX.Texture.EMPTY, uAct: PX.Texture.EMPTY, uShd: PX.Texture.EMPTY, uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
       uCam: [0, 0, 1, 1], uRes: [1, 1], uT: 0, uSun: [0, 0, 1], uSunC: [1, 1, 1], uSkyC: [0.3, 0.4, 0.6], uBnc: [0.3, 0.25, 0.2], uCloud: 0, uExpo: 1, uFogDark: 0.3, uNight: 0,
-      uEye: [0, 0, 1.55, 60], uAll: 0, uDust: 0, uFar: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
+      uEye: [0, 0, 1.55, 60], uAll: 0, uDust: 0, uSt: new Float32Array(4), uStL: 0, uFar: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
     }, common));
     this.brightShader = PX.Shader.from(VS, BRIGHT_FS, { uSrc: PX.Texture.EMPTY, uTh: 0.8 });
     this.postShader = PX.Shader.from(VS, POST_FS, { uLit: PX.Texture.EMPTY, uBloom: PX.Texture.EMPTY, uFX: [0, 0, 0, 0], uFX2: [0, 0, 0, 0], uRes: [1, 1], uT: 0, uNight: 0, uGrain: 0.03, uNV: 0, uNVC: new Float32Array(12), uNVN: [1, 1], uHz: [0, 0, 0, 0], uHzK: 0, uHzR: 1 });
@@ -223,7 +223,7 @@ export class Renderer {
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
     u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = shd; u.uLampK = this.lamps.on * 0.62 * (1 - 0.74 * ((st.nv && st.nv[0]) || 0)); /* el visor corta la luz fuerte */ u.uHigh = this.rtHigh; u.uFx = this.rtFx;
-    u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; { const me = g.player && g.player.a, on = me && me.ride && g.arr && !g.arr.scene ? 1 : 0; this.farK = (this.farK || 0) + (on - (this.farK || 0)) * 0.05; if (on && !this.farOn) this.farK = 1; this.farOn = on; u.uFar = this.farK; } u.uDust = Math.max(g.dust || 0, g.arr && !g.arr.scene ? g.arr.dust * 0.42 : 0);
+    u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; { const me = g.player && g.player.a, on = me && me.ride && g.fly && !g.fly.scene ? 1 : 0; this.farK = (this.farK || 0) + (on - (this.farK || 0)) * 0.05; if (on && !this.farOn) this.farK = 1; this.farOn = on; u.uFar = this.farK; } { const S = g.storm && g.storm.S; if (S) { const c = Math.cos(S.dir), s = Math.sin(S.dir); u.uSt = [c, s, g.storm.front() + S.x * c + S.y * s, S.k]; u.uStL = S.L; } else u.uSt = [0, 0, 0, 0]; } u.uDust = Math.max(g.dust || 0, g.fly && !g.fly.scene ? g.fly.dust * 0.42 : 0);
     R.render(this.compMesh, { renderTexture: this.rtLit, clear: false });
     // bloom
     this.brightShader.uniforms.uSrc = this.rtLit; R.render(this.brightMesh, { renderTexture: this.rtB1, clear: false });

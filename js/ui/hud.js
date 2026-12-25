@@ -65,6 +65,11 @@ export class HUD {
   }
   // recorre el inventario: dos veces por segundo basta
   isLow(a) { const t = this.g.time; if (!(Math.abs(t - (this.lowT ?? -9)) < 0.5)) { this.lowT = t; this.lowV = lowAmmo(a); } return this.lowV; }
+  // dónde va a posarse el helicóptero y cuánto le falta; si queda fuera de la pantalla, pegado al borde
+  evacMark(x, R) {
+    const E = this.g.evac, S = E && E.S, a = this.g.player.a; if (!S || S.leg !== 1 || S.ph > 2 || a.ride) return; let [sx, sy] = R.toScreen(S.x, S.y); const m = 46, W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, k = Math.min(1, (W / 2 - m) / Math.max(1, Math.abs(sx - cx)), (H / 2 - m) / Math.max(1, Math.abs(sy - cy))); sx = cx + (sx - cx) * k; sy = cy + (sy - cy) * k; const left = S.ph === 0 ? Math.max(0, S.eta - S.t) + 12.5 : S.ph === 1 ? 12.5 - S.t : Math.max(0, 45 - S.t), t = S.ph === 2 ? `Se va en ${Math.ceil(left)} s` : `${Math.ceil(left)} s`;
+    x.save(); x.lineWidth = 1.6; x.strokeStyle = 'rgba(12,12,12,.8)'; x.fillStyle = 'rgba(146,201,134,.95)'; x.beginPath(); x.arc(sx, sy, 11, 0, 6.3); x.fill(); x.stroke(); x.fillStyle = '#10130f'; x.font = '700 13px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('H', sx, sy + 1); x.font = '600 12px sans-serif'; const tw = x.measureText(t).width; x.fillStyle = 'rgba(12,12,12,.6)'; x.fillRect(sx - tw / 2 - 5, sy + 15, tw + 10, 17); x.fillStyle = '#e8ece4'; x.fillText(t, sx, sy + 24); x.restore();
+  }
   mateName(o) { if (!o) return ''; if (o === this.g.player.a) return 'ti'; const m = (this.g.mates || this.g.squad || []).find((q) => q.a === o); return m ? m.name : o.hostage ? 'el rehén' : 'compañero'; }
   showOrders() { this.ordT = 4; }
   orderMark(x, y, type) { this.mark = { x, y, type, t: 1.6 }; this.showOrders(); }
@@ -237,7 +242,7 @@ export class HUD {
     }
     this.mort.draw(x, R, inp); this.opsMarks(x, a, R);
     // minas localizadas: triángulo de aviso sobre cada una
-    for (const m of g.mines ? g.mines.known() : []) { if (Math.hypot(m.x - a.x, m.y - a.y) > 90) continue; const [sx, sy] = R.toScreen(m.x, m.y); if (sx < -20 || sy < -20 || sx > innerWidth + 20 || sy > innerHeight + 20) continue; const y = sy - 16; x.fillStyle = 'rgba(12,12,12,.75)'; x.strokeStyle = C('wa'); x.lineWidth = 1.8; x.beginPath(); x.moveTo(sx, y - 11); x.lineTo(sx + 10, y + 6); x.lineTo(sx - 10, y + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = C('wa'); x.fillRect(sx - 1, y - 5, 2, 6); x.fillRect(sx - 1, y + 2.4, 2, 2); }
+    this.evacMark(x, R); for (const m of g.mines ? g.mines.known() : []) { if (Math.hypot(m.x - a.x, m.y - a.y) > 90) continue; const [sx, sy] = R.toScreen(m.x, m.y); if (sx < -20 || sy < -20 || sx > innerWidth + 20 || sy > innerHeight + 20) continue; const y = sy - 16; x.fillStyle = 'rgba(12,12,12,.75)'; x.strokeStyle = C('wa'); x.lineWidth = 1.8; x.beginPath(); x.moveTo(sx, y - 11); x.lineTo(sx + 10, y + 6); x.lineTo(sx - 10, y + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = C('wa'); x.fillRect(sx - 1, y - 5, 2, 6); x.fillRect(sx - 1, y + 2.4, 2, 2); }
     // marca del jugador: rombo sobre el hostil (lleno si se le ve, hueco en su última posición conocida)
     if (g.mark) { const M = g.mark, [mx2, my2] = R.toScreen(M.x, M.y), live = M.actor && g.time - M.seen < 0.3, age = g.time - M.seen, al = clamp(1 - age / 30, 0.25, 1), dm = Math.round(Math.hypot(M.x - a.x, M.y - a.y));
       const cx = clamp(mx2, 20, innerWidth - 20), cy = clamp(my2 - (M.actor ? 30 : 0), 20, innerHeight - 20);

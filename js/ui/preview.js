@@ -21,7 +21,7 @@ function facts(t, k) {
   if (t === 'group') { const G = GROUPS[k]; return [G.v ? ['Vehículo', VEHS[G.v]] : null, ...tally((G.e || []).map((q) => q[0])).map(([q, n]) => [`${n} ×`, EMPK[q].n]), ...tally(G.u).map(([u, n]) => [`${n} ×`, UNITS[u].n])]; }
   if (t === 'comp') return tally(COMPS[k].L.map((q) => q[0])).map(([q, n]) => [`${n} ×`, PN[q] || (EMPK[q.slice(2)] || {}).n || q]);
   if (t === 'tool') return [TOOLS[k].r ? ['Alcance', `${num(TOOLS[k].r)} m alrededor`] : null];
-  if (k.startsWith('e:')) { const E = EMPK[k.slice(2)]; return [['Uso', 'F para servirla'], ['Gira', '63° a cada lado'], ['Se recoge', E.port ? 'Sí, manteniendo F' : 'No']]; } if (k === 't:mort') return [['Granadas', '16 explosivas, 8 de humo, 6 de luz'], ['Uso', 'F, y apuntar en el mapa']]; if (k === 'n:mine') return [['Salta con', 'Vehículos'], ['Se ve', 'Solo si alguien la localiza']];
+  if (k.startsWith('e:')) { const E = EMPK[k.slice(2)]; return [['Uso', 'F para servirla'], ['Gira', '63° a cada lado'], ['Se recoge', E.port ? 'Sí, manteniendo F' : 'No']]; } if (k === 't:mort') return [['Granadas', '16 explosivas, 8 de humo, 6 de luz'], ['Uso', 'F, y apuntar en el mapa']]; if (k === 'n:trap') return [['Salta cuando', 'La hace saltar quien espera'], ['Se evita', 'Cortando el cable o con él fuera']]; if (k === 'n:mine') return [['Salta con', 'Vehículos'], ['Se ve', 'Solo si alguien la localiza']];
   const d = CAT[k], m = MAT[d.mat]; return [['Mide', `${num(d.w)} × ${num(d.circle ? d.w : d.d)} m, ${num(d.h)} de alto`], ['Cubre', d.h >= 1.6 ? 'De pie' : d.h >= 0.7 ? 'Agachado' : 'No cubre'], m && m.res ? ['Balas de fusil', m.res * Math.min(d.w, d.circle ? d.w : d.d) > 2100 ? 'Las para' : 'Lo atraviesan'] : null];
 }
 export class Preview {

@@ -13,6 +13,7 @@ import { VehicleView, poseOf } from './vehicles.js';
 import { FiresView, muzzleAt } from './firesView.js';
 import { SkyView } from './skyView.js';
 import { HeliView } from './heliView.js';
+import { StormFx } from './stormFx.js';
 import { boarding } from './boarding.js';
 import { backed } from '../sim/spots.js';
 const PX = window.PIXI;
@@ -82,7 +83,7 @@ export class ActorView {
     const sh = this.rig.shadow; a._bc = a.alive ? null : this.rig.bodyCenter(); sh.visible = !a.veh && !(a.trans && a.trans.v) && this.rig.root.visible && this.rig.root.alpha > 0.05; sh.alpha = this.rig.root.alpha;
     // un cuerpo que ya no se mueve conserva la suya
     if (sh.visible) { const R = this.rig, sun = 1, sd = this.g.sunShadow || [0.5, -0.2], key = R.rag && R.rag.asleep ? 'q' + Math.round(sd[0] * 20) + ',' + Math.round(sd[1] * 20) : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null, this.g.night ? 2.4 : 1); this.shK = key; }
-    if (this.g.renderer.lamps && (this.lampSh || this.g.night)) this.g.renderer.lamps.shade(this, x, y, a.unarmed || this.rig.k.civ ? null : GUNS[this.rig.gunId] || null, sh.visible);
+    if (this.g.renderer.lamps && (this.lampSh || this.g.night)) this.g.renderer.lamps.shade(this, x, y, a.unarmed || this.rig.k.civ || this.rig.k.pris ? null : GUNS[this.rig.gunId] || null, sh.visible);
   }
 }
 
@@ -178,7 +179,7 @@ export class Views {
     // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
     game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team && a.alive) a.rig.root.alpha = 0; else if (!a.team) a.rig.root.alpha = 1; });
-    this.fires = new FiresView(game); this.sky = new SkyView(game); this.heli = new HeliView(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
+    this.fires = new FiresView(game); this.sky = new SkyView(game); this.heli = new HeliView(game); this.storm = new StormFx(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
     game.events.on('flinch', (a, ang, pen) => a.rig && a.rig.hit(ang, a.aim, pen));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
@@ -198,7 +199,7 @@ export class Views {
     const inn = (x, y, m) => !V || (x > V.x0 - m && x < V.x0 + V.vw + m && y > V.y0 - m && y < V.y0 + V.vh + m);
     for (const v of this.doors) { const h = v.d.hinge, on = inn(h[0], h[1], v.d.w + 1); if (v.sp.visible !== on) v.sp.visible = on; if (on) v.render(); }
     for (const v of this.emps) { const on = inn(v.M.x, v.M.y, 4); if (v.body.visible !== on) v.body.visible = v.base.visible = on; if (on) v.render(); }
-    this.renderProjectiles(); this.fires.render(dt); this.sky.render(); this.heli.render(dt, alpha);
+    this.renderProjectiles(); this.fires.render(dt); this.sky.render(); this.storm.render(dt); this.heli.render(dt, alpha);
   }
   // montones de objetos en el suelo
   pile(b) {

@@ -22,7 +22,7 @@ export const VEHS = { humvee_cargo: 'Humvee M998 de carga', humvee_gun: 'Humvee 
 export const SEATS = { bmp1: [0, 2, 1, 3, 7, 4, 8, 5, 9, 6, 10], technical: [0, 2, 1, 3, 4], truck: [0, 1, 5, 9, 4, 8, 3, 7, 2, 6], humvee_gun: [0, 4, 1, 3, 2], humvee_armor: [0, 4, 1, 3, 2], humvee_cargo: [0, 1, 4, 7, 3, 6, 2, 5] };
 export const PROPS = [
   ['Fortificación', [['sandbags', 'Sacos terreros'], ['hesco', 'HESCO'], ['jersey', 'Barrera de hormigón'], ['twall', 'Muro en T'], ['berm', 'Parapeto de tierra'], ['hedgehog', 'Erizo checo'], ['wire', 'Alambrada'], ['camo_net', 'Red de camuflaje']]],
-  ['Armas fijas', [['e:pkm', 'PKM en trípode'], ['e:dshk', 'DShK 12,7'], ['e:m2t', 'M2 en trípode'], ['e:m240', 'M240B en trípode'], ['t:mort', 'Mortero de 60 mm'], ['n:mine', 'Mina contracarro']]],
+  ['Armas fijas', [['e:pkm', 'PKM en trípode'], ['e:dshk', 'DShK 12,7'], ['e:m2t', 'M2 en trípode'], ['e:m240', 'M240B en trípode'], ['t:mort', 'Mortero de 60 mm'], ['n:mine', 'Mina contracarro'], ['n:trap', 'Bomba con cable y emboscada']]],
   ['Obstáculos', [['container', 'Contenedor'], ['car_wreck', 'Coche calcinado'], ['bus_wreck', 'Autobús calcinado'], ['tires', 'Neumáticos'], ['barrel', 'Bidón'], ['crate', 'Caja de madera'], ['pallet', 'Palé'], ['rubble', 'Escombros'], ['rocks', 'Rocas']]],
   ['Vehículos civiles', [['car_sedan', 'Turismo'], ['car_suv', 'Todoterreno'], ['car_pickup', 'Camioneta'], ['car_van', 'Furgoneta']]],
   ['Instalaciones', [['ammo_dump', 'Depósito de munición'], ['mast', 'Antena de radio'], ['genset', 'Grupo electrógeno'], ['foco', 'Foco'], ['fuel_tank', 'Depósito de combustible'], ['ammo', 'Cajas de munición']]],

@@ -138,8 +138,10 @@ export class Lib {
   update(dt) {
     if (!this.auth) return; this.s.t += dt; this.t -= dt; this.t2 -= dt; for (const [a, t] of this.back) if (this.g.time > t) { this.back.delete(a); this.respawn(a); }
     if (this.t <= 0) { this.t = 0.5; this.wits.update(0.5); this.wits.due(); this.zones(0.5); this.pool.update(0.5); this.cap.update(0.5); if (this.co) this.co.update(0.5); this.march(); this.relay.update(0.5); this.hauls(); this.haul.update(0.5); this.crew.track(); if (this.push || this.g.time - this.view0 > 2) { this.view0 = this.g.time; this.push = 0; this.g.warView = this.view(); this.g.events.emit('war', this.g.warView); if (this.g.net) this.g.net.sendWar(this.g.warView); } }
-    if (this.t2 <= 0) { this.t2 = 5; this.slow(5); }
+    if (this.t2 <= 0) { this.t2 = 5; this.slow(5); this.weather(); }
   }
+  // tormentas de arena: la primera, a la media hora larga; después, cada hora más o menos
+  weather() { const s = this.s, T = this.g.storm; if (!s.dust) s.dust = Math.round(s.t + rnd(1100, 2400)); if (T.S || s.t < s.dust) return; if (this.humans.length && T.start()) { s.dust = Math.round(s.t + rnd(2600, 4600)); this.push = 1; } }
   // sectores donde hay alguien: contacto, refuerzos y toma
   zones(dt) {
     const g = this.g, H = this.humans; this.act = null; for (const S0 of this.T.secs) {
@@ -192,7 +194,7 @@ export class Lib {
   launch(k, tx, ty, o = {}) { return this.pool.send(k, tx, ty, o); }
   gate(tx, ty, r0, r1) { const L = this.T.V.filter((v) => { if (v.adj.length < 2) return false; const d = dist(v.x, v.y, tx, ty); return d > r0 && d < r1 && this.near(v.x, v.y) > 230 && !this.fob(v.x, v.y, 260); }), F = this.src ? L.filter((v) => ctrl(this.src, v.x, v.y) < 0) : L; if (F.length) L.splice(0, L.length, ...F); return L.length ? L[(this.R() * L.length) | 0] : null; }
   radio(x, y, m = 3.4) { return this.s.fobs.find((f) => { const [a, b] = radioAt(f); return dist(a, b, x, y) < m; }) || null; }
-  focus() { const L = this.relay ? this.relay.focus() : []; for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.vis(w.x, w.y) < 25)) L.push([w.x, w.y, w.col ? 44 : 58]); return L; }
+  focus() { const L = this.relay ? this.relay.focus() : []; if (this.g.traps) L.push(...this.g.traps.focus()); for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.vis(w.x, w.y) < 25)) L.push([w.x, w.y, w.col ? 44 : 58]); return L; }
   march() {
     const g = this.g, Z = g.zeus; for (const w of this.waves.slice()) {
       if (w.over) { this.waves.splice(this.waves.indexOf(w), 1); continue; } if (w.col) { this.pool.step(w); continue; }

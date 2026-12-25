@@ -45,6 +45,7 @@ export function blackHawk(x, o = {}) {
   for (const s of [-1, 1]) {
     const W = [[3.0, s * 0.09], [4.02, s * 0.07], [4.06, s * 0.36], [3.84, s * 0.7], [3.04, s * 0.88]], sd = [[2.86, s * 0.99], [2.0, s * 1.1], [2.0, s * 1.175], [2.98, s * 1.11], [3.86, s * 0.9], [3.78, s * 0.8]], tp = [[2.16, s * 0.2], [2.8, s * 0.2], [2.8, s * 0.78], [2.16, s * 0.82]];
     for (const [P, c0, c1] of [[W, '#0d1417', '#2b3d45'], [sd, '#0c1113', '#1d2a2f'], [tp, '#16241d', '#2f4a3c']]) { poly(x, P); const g = x.createLinearGradient(P[0][0], -1, P[0][0] + 0.9, 1); g.addColorStop(0, c1); g.addColorStop(1, c0); x.fillStyle = g; x.fill(); }
+    if (o.wreck) { seatOut(x, s, W, sd, o); continue; }
     x.save(); poly(x, W); x.clip(); rect(x, 3.62, s > 0 ? 0.05 : -0.8, 0.4, 0.75, 0.06, '#0a0c0c'); x.fillStyle = '#4b5136'; x.beginPath(); x.ellipse(3.05, s * 0.48, 0.17, 0.25, 0, 0, 6.3); x.fill(); x.fillStyle = '#626948'; x.beginPath(); x.arc(3.13, s * 0.48, 0.14, 0, 6.3); x.fill(); x.fillStyle = '#121517'; x.beginPath(); x.ellipse(3.24, s * 0.48, 0.05, 0.1, 0, 0, 6.3); x.fill(); x.restore();
     poly(x, [[3.42, s * 0.12], [3.66, s * 0.11], [3.5, s * 0.8], [3.28, s * 0.84]]); x.fillStyle = 'rgba(196,220,228,.2)'; x.fill(); poly(x, [[3.76, s * 0.1], [3.82, s * 0.1], [3.66, s * 0.76], [3.6, s * 0.77]]); x.fillStyle = 'rgba(196,220,228,.13)'; x.fill(); poly(x, [[2.26, s * 0.22], [2.42, s * 0.22], [2.34, s * 0.8], [2.2, s * 0.81]]); x.fillStyle = 'rgba(214,236,220,.13)'; x.fill();
     for (const P of [W, tp]) line(x, [...P, P[0], P[1]], '#2a2e23', 0.05); line(x, [...sd, sd[0]], '#23271d', 0.035); line(x, [[3.34, s * 1.03], [3.28, s * 0.9]], '#2a2e23', 0.05); line(x, [[4.04, s * 0.2], [3.5, s * 0.34]], '#0e0f0c', 0.022); line(x, [[3.62, s * 0.29], [3.4, s * 0.4]], '#0e0f0c', 0.035);
@@ -52,6 +53,13 @@ export function blackHawk(x, o = {}) {
   if (o.roof || o.wreck) cowl(x, o); else cabin(x);
   if (o.wreck) { grime(x, H, 260, 5, ['#0b0a08', '#1a1510', '#5a3b22', '#0b0a08'], 0.75); for (const [a, b, r] of [[-2.6, 0.2, 1.3], [0.4, -0.5, 0.9]]) { const g = x.createRadialGradient(a, b, 0, a, b, r); g.addColorStop(0, o.burnt ? 'rgba(4,4,3,.96)' : 'rgba(6,5,4,.85)'); g.addColorStop(1, 'rgba(6,5,4,0)'); x.fillStyle = g; x.save(); poly(x, H); x.clip(); x.fillRect(a - r, b - r, r * 2, r * 2); x.restore(); } if (o.burnt) { x.save(); poly(x, H); x.clip(); x.fillStyle = 'rgba(12,10,8,.72)'; x.fillRect(-6, -2, 12, 4); x.restore(); } for (const s of [-1, 1]) line(x, [[3.2, s * 0.3], [3.5, s * 0.55], [3.4, s * 0.7], [3.9, s * 0.4]], 'rgba(215,228,230,.5)', 0.018); line(x, [[-3.5, -0.5], [-3.85, -0.25], [-3.6, 0.0], [-3.9, 0.3], [-3.6, 0.55]], '#8a8d86', 0.05); }
   else grime(x, H, 520, 3, ['#23261c', '#8a8468', '#1b1d15', '#a39a78'], 0.17);
+}
+// cabina del aparato caído: el cristal ha saltado y la puerta de ese lado está arrancada; se ven el asiento, los arneses y el cuadro
+function seatOut(x, s, W, sd, o) {
+  const P = [[2.3, s * 0.12], [4.02, s * 0.07], [4.06, s * 0.36], [3.84, s * 0.7], [3.3, s * 0.98], [2.4, s * 1.06]]; poly(x, P); const g = x.createLinearGradient(2.3, 0, 4.1, 0); g.addColorStop(0, '#26271f'); g.addColorStop(1, '#0e0f0d'); x.fillStyle = g; x.fill();
+  rect(x, 3.7, s > 0 ? 0.08 : -0.68, 0.26, 0.6, 0.05, '#15171a'); for (const b of [0.2, 0.38, 0.55]) { x.fillStyle = '#3c444a'; x.beginPath(); x.arc(3.76, s * b, 0.055, 0, 6.3); x.fill(); } rect(x, 2.62, s > 0 ? 0.2 : -0.78, 0.2, 0.58, 0.06, '#1b1c17'); rect(x, 2.8, s > 0 ? 0.22 : -0.76, 0.56, 0.54, 0.07, o.burnt ? '#15140f' : '#4a4d38');
+  line(x, [[2.84, s * 0.34], [3.3, s * 0.42]], '#a08f62', 0.035); line(x, [[2.84, s * 0.64], [3.3, s * 0.56]], '#a08f62', 0.035); line(x, [...P, P[0]], '#23271d', 0.045); line(x, [[3.0, s * 0.1], [3.02, s * 0.36]], '#2a2e23', 0.05);
+  for (const [a, b, c, d] of [[3.98, 0.12, 3.7, 0.2], [3.9, 0.55, 3.62, 0.5], [2.45, 0.2, 2.66, 0.3]]) { poly(x, [[a, s * b], [c, s * d], [a - 0.06, s * (b + 0.18)]]); x.fillStyle = 'rgba(196,220,228,.35)'; x.fill(); }
 }
 // la caja de la tropa con el techo quitado: suelo, asientos y los huecos de las puertas correderas, abiertas del todo
 function cabin(x) {

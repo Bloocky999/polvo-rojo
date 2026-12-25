@@ -24,6 +24,8 @@ export class Loot {
     b = this.make(id, { kind: 'body', actor: a, x: a.x, y: a.y, title: m ? 'Equipo de ' + m.name : a.team ? 'Miliciano' : 'Soldado', gun: a.guns[0] && a.guns[0].id, grid: a.inv ? invToGrid(a.inv) : lootOf(a, () => rg.next()) });
     this.stamp(b); this.publish(b); return b;
   }
+  // quien se rinde lo suelta todo a sus pies
+  shed(a) { if (!this.auth) return null; const rg = new RNG(((this.g.seed >>> 0) ^ Math.imul(a.id, 2654435761)) >>> 0), c = Math.cos(a.aim), s = Math.sin(a.aim), b = this.make('p' + ++this.nPile, { x: a.x + c * 0.8, y: a.y + s * 0.8, grid: lootOf(a, () => rg.next()) }); this.stamp(b); this.publish(b); this.g.audio?.foley('weapondrop', b.x, b.y, 1); return b; }
   // lo que hay para registrar junto a un punto: primero el cuerpo más cercano, si no, un montón con algo dentro
   near(me) {
     const C = this.g.cargo; if (me.veh) { const v = C.reach(me); return v ? C.box(v) : null; }

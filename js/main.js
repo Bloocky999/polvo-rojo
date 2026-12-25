@@ -14,6 +14,7 @@ import { LibUI } from './ui/libui.js';
 import { Saves, openStore } from './core/saves.js';
 import { Equip } from './ui/equip.js';
 import { Settings } from './ui/settings.js';
+import { Report, openReport } from './ui/report.js';
 import { addRecord } from './ui/record.js';
 import { ui, modal, seg as segEl, add, h, icon } from './ui/kit.js';
 import { Theatre } from './ui/theatre.js';
@@ -132,7 +133,8 @@ const setOpts = { opts, volumes: (v) => game.audio?.setVolumes(v), quality: (v) 
 $('resume').onclick = () => { if (game.fsWanted) enterLock(); togglePause(false); }; $('again').onclick = leave;
 // reiniciar y abandonar salen de la partida: se pregunta antes, porque lo que no se haya guardado se pierde
 $('restart').onclick = async () => { if (await modal('Reiniciar', 'Vuelves a la pantalla de despliegue con el mismo mapa, la misma hora y el mismo equipo. Lo que llevas de partida se pierde.', [[1, 'Reiniciar'], [0, 'Seguir jugando']])) { store.set('again', { map: opts.map, seed: opts.seed }); leave(); } };
-$('quit').onclick = async () => { const N = game.net; if (await modal('Abandonar la operación', N ? (N.isHost ? 'Eres el anfitrión: la partida termina para todos.' : 'Sales de la partida; los demás siguen.') : menu.camp ? 'La campaña quedará como estaba justo después de salir: la operación no cuenta como hecha.' : 'Se pierde lo que llevas de partida.', [[1, 'Abandonar', 'bad'], [0, 'Seguir jugando']])) leave(); };
+$('pzRep').onclick = () => openReport(game);
+$('quit').onclick = async () => { const N = game.net; if (game.lib && !N) { if (await modal('Dejarlo por hoy', 'La Reconquista queda guardada. Antes de volver al menú verás el parte de la jornada.', [[1, 'Ver el parte y salir'], [0, 'Seguir jugando']])) { game.lib.save?.(); togglePause(false); endGame(true, 'jornada'); } return; } if (await modal('Abandonar la operación', N ? (N.isHost ? 'Eres el anfitrión: la partida termina para todos.' : 'Sales de la partida; los demás siguen.') : menu.camp ? 'La campaña quedará como estaba justo después de salir: la operación no cuenta como hecha.' : 'Se pierde lo que llevas de partida.', [[1, 'Abandonar', 'bad'], [0, 'Seguir jugando']])) leave(); };
 const prog = (p, t) => { $('mProgBox').hidden = false; $('prog').style.width = Math.round(p * 100) + '%'; $('loadTxt').textContent = t; };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -298,9 +300,9 @@ function maybeGo(force) {
 }
 function startRunning() {
   if (game.running || game.ended) return;
-  $('scrStart').hidden = true; menu.bd?.drop(); game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false;
+  $('scrStart').hidden = true; menu.bd?.drop(); game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false; game.storm.chance();
   const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida', A = game.arr, ready = () => { if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Falcon listo.' : 'Falcon listo. A tus órdenes.', 'ready')); };
-  if (A) { document.body.classList.add('arriving'); const J = MODES[opts.mode]; game.apr = new Approach(game, { title: J.n, place: `${game.D.name}, ${game.env.label || (game.night ? 'de noche' : 'al atardecer')}`, lines: J.ini, nv: nvg(opts.nvg).c[1] }); game.events.on('landed', () => { document.body.classList.remove('arriving'); inp.press.clear(); game.hud.toast(A.k === 'hum' ? 'Entrando en el barrio' : `Al ${A.e.n.split('al ')[1] || 'este'} del barrio`.replace(/^Al este del barrio$/, 'Extremo este de la avenida')); }); game.events.on('arrived', ready); } else { game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : '')); ready(); }
+  if (A) { document.body.classList.add('arriving'); const J = MODES[opts.mode]; game.apr = new Approach(game, { title: J.n, place: `${game.D.name}, ${game.env.label || (game.night ? 'de noche' : 'al atardecer')}`, lines: J.ini, nv: nvg(opts.nvg).c[1] }); game.events.on('landed', (q) => { if (q !== A) return; document.body.classList.remove('arriving'); inp.press.clear(); game.hud.toast(A.k === 'hum' ? 'Entrando en el barrio' : `Al ${A.e.n.split('al ')[1] || 'este'} del barrio`.replace(/^Al este del barrio$/, 'Extremo este de la avenida')); }); game.events.on('arrived', ready); } else { game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : '')); ready(); }
   if (game.night && game.player.a.goggles) game.later(4, () => { if (!game.player.a.nvg) game.hud.toast('N baja el visor nocturno'); });
   if (game.net) game.net.T.grace = performance.now() + 120000; requestAnimationFrame(frame);
 }
@@ -316,15 +318,16 @@ function endGame(win, why, done) {
   const pc = game.player; let t = game.time | 0;
   $('endT').textContent = win ? 'Sector despejado' : game.net ? (why && /conexión|anfitrión/.test(why) ? 'Partida interrumpida' : 'Equipo caído') : 'Operador caído';
   $('endS').textContent = win ? 'Todos los hostiles del ' + (game.D?.name || 'Sector Bravo').toLowerCase() + ' han sido neutralizados.' : why ? why : 'Causa: ' + (pc.a.health.cause || 'heridas') + '.';
-  $('endOps').innerHTML = ''; $('again').textContent = 'Volver al menú';
+  $('endOps').innerHTML = ''; $('again').textContent = 'Volver al menú'; if (why === 'jornada') { const V = game.warView || {}; $('endT').textContent = 'Fin de la jornada'; $('endS').textContent = `La Reconquista queda guardada. ${V.own || 0} ${V.own === 1 ? 'sector nuestro' : 'sectores nuestros'}, ${V.nc || 0} de 6 capitales.`; }
+  game.rep?.destroy(); game.rep = game.diary.tr.size && game.diary.length > 5 ? new Report(game) : null; $('endRep').hidden = !game.rep; if (game.rep) $('endRep').replaceChildren(game.rep.el);
   if (done) { const F = { exito: ['Operación cumplida', 'El equipo cumple los objetivos.'], parcial: ['Resultado parcial', 'Parte de los objetivos se ha cumplido.'], fracaso: ['Operación fallida', 'No se ha cumplido el objetivo.'], fin: ['Equipo extraído', 'El equipo sale del territorio.'] }[done.st]; $('endT').textContent = done.again ? (done.st === 'exito' ? 'Misión cumplida' : done.st === 'parcial' ? 'Misión a medias' : 'Misión fallida') : F[0]; if (done.again && !game.net) { $('againQ').hidden = false; $('againQ').onclick = () => { store.set('again', { map: opts.map, seed: opts.seed }); leave(); }; $('again').classList.remove('pri'); } $('endS').textContent = done.txt ? done.txt : `${done.name}. ${F[1]}${game.humans.every((h) => !h.alive || h.gone) ? ' Han caído todos los operadores.' : ''}`; $('endOps').innerHTML = [...done.main, ...done.sec].map(([q, k]) => `<p class="${k === 1 ? 'ok' : k === 2 ? 'no' : ''}">${k === 1 ? 'Cumplido' : k === 2 ? 'Fallido' : 'Sin cumplir'}: ${q}</p>`).join(''); }
   const acc = pc.shots ? Math.round((game.stats.hits / pc.shots) * 100) : 0;
   $('endStats').innerHTML = [['Tiempo', `${((t = done ? done.t : t) / 60) | 0}:${String(t % 60).padStart(2, '0')}`], ['Disparos', pc.shots], ['Impactos', game.stats.hits], ['Precisión', acc + ' %'], ['Hostiles neutralizados', done ? done.kills : `${game.hostiles.filter((x) => !x.a.alive).length} / ${game.hostiles.length}`], ['Equipo', `${(game.mates || game.squad).filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} / ${(game.mates || game.squad).length + 1} en pie`], ['Bajas propias', pc.kills], ...(game.civil && (done ? done.civ : game.civil.killed[0]) ? [['Civiles muertos por nuestro fuego', done ? done.civ : game.civil.killed[0]]] : []), ['Daño recibido', Math.round(pc.dmgTaken)], ['Sangre', Math.max(0, Math.round(pc.a.health.blood)) + ' ml'], ['Material médico usado', pc.a.medUsed || 0]].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   if (done && done.fx) { $('endOps').insertAdjacentHTML('beforeend', `<h4>Consecuencias</h4>${done.fx.map((q) => `<p>${q}</p>`).join('')}`); $('again').textContent = 'Volver a la campaña'; if (done.saved === false) $('endOps').insertAdjacentHTML('beforeend', '<p class="no">El navegador no ha dejado guardar la campaña.</p>'); }
   // partidas sueltas: los compañeros que vuelven ganan experiencia; de quien cae no queda nada
   if (!menu.camp && !game.lib && !(game.net && !game.net.isHost) && game.time > 90 && !/conexión|anfitrión/.test(why || '')) { const V = store.get('vets', {}), up = [], st = done ? done.st : win ? 'exito' : 'fracaso'; for (const m of game.squad) { if (m.a.rec || m.human) continue; if (!m.a.alive) { delete V[m.name]; continue; } const r = rankIx(m.xp); setVet(m, (m.xp || 0) + gain(st, m.a.kc)); V[m.name] = m.xp; if (rankIx(m.xp) > r) up.push(`${m.name} ya es ${rankOf(m.xp)}`); } store.set('vets', V); $('endOps').innerHTML += up.map((q) => `<p class="ok">${q}</p>`).join(''); }
-  if (!/conexión|anfitrión/.test(why || '')) { const MT = game.mates || game.squad; addRecord({ at: Date.now(), n: done ? done.name : `Limpieza de ${game.D.name}`, m: game.net ? 'En red' : '', r: done ? done.st : win ? 'limpio' : 'caido', role: pc.a.role, t, k: pc.kills, sh: pc.shots, hi: game.stats.hits, dead: pc.a.alive ? 0 : 1, eq: `${MT.filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} de ${MT.length + 1}` }); }
-  $('scrEnd').hidden = false; document.body.classList.remove('playing');
+  if (!/conexión|anfitrión/.test(why || '')) { const MT = game.mates || game.squad; addRecord({ at: Date.now(), n: why === 'jornada' ? 'Reconquista de Karzhán' : done ? done.name : `Limpieza de ${game.D.name}`, m: game.net ? 'En red' : '', r: why === 'jornada' ? 'fin' : done ? done.st : win ? 'limpio' : 'caido', role: pc.a.role, t, k: pc.kills, sh: pc.shots, hi: game.stats.hits, dead: pc.a.alive ? 0 : 1, eq: `${MT.filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} de ${MT.length + 1}` }); }
+  $('scrEnd').hidden = false; document.body.classList.remove('playing'); if (game.rep) requestAnimationFrame(() => { game.rep.fit(); game.rep.toggle(true); });
 }
 // botón «atrás» de la app Android: pausa en lugar de salir
 window.__back = () => { if (uiOpen()) closeUI(); else togglePause(); };
@@ -388,6 +391,10 @@ function giveOrder(type, wx, wy, o = {}) {
   return true;
 }
 game.giveOrder = giveOrder;
+// pedir el helicóptero de evacuación a un sitio: lo puede pedir cualquiera, sin que haga falta mandar el equipo
+game.askEvac = (x, y) => { const P = game.player.a, N = game.net, no = N && !N.isHost ? '' : game.evac.no(P, x, y); if (no) { game.hud.toast(no); return; } if (idleHands(P)) P.startAct('radio', 2.4, { soft: 1 }); game.hud.orderMark(x, y, 'move'); if (N && !N.isHost) N.toHost({ t: 'evac', by: P.id, x: +x.toFixed(1), y: +y.toFixed(1) }); else { const t = game.evac.call(P, x, y); if (t) game.hud.toast(t); } };
+// un corte de escena: la pantalla se va a negro un instante
+game.events.on('cut', () => { game.camCut = 1; const e = document.createElement('div'); e.style.cssText = 'position:fixed;inset:0;background:#000;z-index:60;pointer-events:none;transition:opacity 1.1s'; document.body.append(e); setTimeout(() => { e.style.opacity = 0; }, 350); setTimeout(() => e.remove(), 1600); });
 // ceder el mando del equipo, o tomarlo
 game.askLead = (id) => { const by = game.player.a; if (!by.alive) return; if (game.net && !game.net.isHost) { game.net.toHost({ t: 'lead', by: by.id, id }); return; } const e = game.lead.req(id, by); if (e) game.hud.toast(e); };
 // fuego de mortero sobre un punto: explosivas, humo o iluminación
@@ -433,9 +440,9 @@ function frame(now) {
   } else { game.far = null; ox = (inp.wx - pa.x) * 0.26; oy = (inp.wy - pa.y) * 0.26; const ol = Math.hypot(ox, oy); if (ol > 9) { ox *= 9 / ol; oy *= 9 / ol; } }
   // en un vehículo la cámara va por delante según la velocidad y se aleja un poco
   const veh = pa.veh, vz = (veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + (pa.mount ? 0.5  : 0.16)) : pa.mount ? 0.8 : 1) * (game.terr ? 0.84 : 1); if (veh && !pa.mount && !pa.ads) { const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22); ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34); oy = clamp(oy * 0.7 + clamp(veh.vy * 0.62, -ly, ly), -vv.vh * 0.32, vv.vh * 0.32); } // sin que el vehículo se salga de la pantalla, por cerca que esté la vista
-  const rz = pa.ride && !zeus.on ? 1 / (1 + Math.max(0, pa.ride.z) * (game.arr.k === 'par' ? 0.0095 : 0.017)) * (game.arr.k === 'helo' ? 0.86 : 1) : 1; if (pa.ride) { ox *= 0.6; oy *= 0.6; } if (game.camCut) { game.camCut = 0; cam.x = pa.x; cam.y = pa.y; cam.zoom = rz * vz; }
+  const rz = pa.ride && !zeus.on ? 1 / (1 + Math.max(0, pa.ride.z) * (game.fly && game.fly.k === 'par' ? 0.0095 : 0.017)) * (game.fly && game.fly.k === 'helo' ? 0.86 : 1) : 1; if (pa.ride) { ox *= 0.6; oy *= 0.6; } if (game.camCut) { game.camCut = 0; cam.x = pa.x; cam.y = pa.y; cam.zoom = rz * vz; }
   const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); if (Z) zeus.camera(dt, cam); else cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k, cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k, cam.zoom += ((game.zoomT || 1) * (scoped || (pa.ads && pa.gun.w.rocket && !pa.mount) ? 0.8 : 1) * vz * rz - cam.zoom) * Math.min(1, rt * 5);
-  if (!(pa.ride && game.arr && game.arr.k !== 'hum')) { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
+  if (!(pa.ride && game.fly && game.fly.k !== 'hum')) { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   if (cam.shake > ui.shake * 1.2) cam.shake = ui.shake * 1.2; cam.shake *= Math.exp(-rt * 9); const kick = cam.kick || 0, kk = kick * ui.shake; cam.kx = -Math.cos(pa.aim) * kk; cam.ky = -Math.sin(pa.aim) * kk; cam.kick = kick * Math.exp(-rt * 15);
   // techos: se ocultan en el edificio donde está el operador
   if (game.stream) game.scenery.update();

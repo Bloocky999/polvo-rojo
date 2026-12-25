@@ -1,6 +1,11 @@
 // La partida sin pantalla: construye el mundo, despliega a todos, aplica las reglas y avanza paso a paso (60 por segundo).
 // No importa nada de render/, ui/ ni del navegador. main.js la conecta con el dibujo, el sonido y los mandos; las pruebas
 // la usan tal cual. Con la misma semilla, el mismo despliegue y las mismas órdenes, el resultado es idéntico.
+import { Storm, dustAt } from './storm.js';
+import { Diary } from './diary.js';
+import { Evac } from './evac.js';
+import { Traps } from './traps.js';
+import { Yields, captiveLook } from './yield.js';
 import { mateDown } from './drill.js';
 import { sight } from './ranges.js';
 import { POOL } from './names.js';
@@ -58,7 +63,7 @@ export function newGame(o = {}) {
   // acciones diferidas en tiempo de juego (se detienen con la pausa)
   g.later = (d, f) => g.timers.push({ t: g.time + d, f });
   // un ruido llega solo a la IA que está a su alcance (hear() descarta lo que esté más lejos de r)
-  g.noise = (x, y, r, type, src, b) => { for (const a of near(g, x, y, r)) if (a.ai) a.ai.hear(x, y, r, type, src, b); };
+  g.noise = (x, y, r, type, src, b) => { if (g.storm && g.storm.S && r > 12) r *= 1 - 0.5 * dustAt(g, x, y); for (const a of near(g, x, y, r)) if (a.ai) a.ai.hear(x, y, r, type, src, b); };
   g.addActor = (a) => { g.actors.push(a); a.announced = true; g.events.emit('spawn', a); return a; };
   g.emp = (id) => g.emplacements.find((M) => M.id === id) || null; g.spawnHostile = (s, asleep) => spawnHostile(g, s, asleep);
   g.vehicles = new Vehicles(g); g.drag = new Drag(g); g.loot = new Loot(g); g.cargo = new Cargo(g); g.brokenGlass = new Set(); g.brokenProps = []; g.brokenIds = new Set(); g.refs = new Map(); g.propHp = new Map();
@@ -100,7 +105,7 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 // vets: experiencia de cada compañero por su nombre, fuera de la campaña
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
-  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g);
+  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g)];
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -148,7 +153,7 @@ function spawnHostile(g, s, asleep) {
   a.grenades = s.role === 'leader' ? 2 : s.mount === undefined && s.wpn !== 'pkm' && S.next() < 0.35 ? 1 : 0; return ai;
 }
 // un invitado crea la marioneta de un soldado propio que no es del equipo, o del rehén
-function spawnAlly(g, s) { const a = new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? 'civil' : 'operator', seed: s.reb, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap; a.hostage = s.cap === 2 ? 1 : 0; g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
+function spawnAlly(g, s) { const a = new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? 'civil' : s.cap === 3 ? 'militia' : s.cap === 4 ? 'rebel' : 'operator', seed: s.reb, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap && s.pr !== 2; a.hostage = s.cap >= 2 ? 1 : 0; if (s.cap >= 3) { captiveLook(a); a.pr = s.pr || 0; } g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
 // reparto de la milicia: cuántos quedan según la dificultad, patrullas móviles y armas de apoyo
 function planHostiles(g) {
   const W = g.world, D = g.D;
@@ -317,7 +322,7 @@ export function stepWorld(g, dt, inp) {
   for (const ai of g.ai) if (!ai.a.ride) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.lead.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.trips.update(); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.lead.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.storm.update(dt); for (const m of g.field) m.update(dt); g.trips.update(); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);

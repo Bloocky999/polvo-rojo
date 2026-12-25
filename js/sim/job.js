@@ -6,6 +6,7 @@ import { dist, S, srnd as rnd } from '../core/util.js';
 import { Actor } from './actors.js';
 import { Escorted } from './escort.js';
 import { lv, nests, inR } from './jobShape.js';
+import { homeward, stay } from './homeward.js';
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1), dirOf = (dx, dy) => ['al este', 'al sureste', 'al sur', 'al suroeste', 'al oeste', 'al noroeste', 'al norte', 'al noreste'][Math.round(((Math.atan2(dy, dx) + 6.2832) % 6.2832) / 0.7854) % 8];
 export const al = (s) => s.replace(/\ba el /g, 'al ').replace(/\bde el /g, 'del ');
 export class Job {
@@ -76,7 +77,7 @@ export class Job {
     const G = Z.group(1), U = ['m_lead', 'm_akm', 'm_rpk', 'm_ak74', 'm_akm', 'm_akm', 'm_ak74']; for (let i = 0; i < n; i++) Z.unit(U[i % U.length], b.p[0] + (i % 3) * 1.3, b.p[1] + ((i / 3) | 0) * 1.3, 0, G); if (!G.ais.length) return false; this.waves.push({ G, x: a.x, y: a.y, t: 9 }); G.order({ k: 'sad', x: a.x, y: a.y }); return true;
   }
   // ---------------------------------------------------------------- el vehículo: entra por el borde del mapa solo con el conductor, espera a que suban todos y sale por donde
-  // vino, marcha atrás: en la avenida, con coches y barreras, dar la vuelta lo atasca
+  // vino: da la vuelta donde quepa, retrocediendo si hace falta, y sale de frente (homeward.js)
   call() { this.ph = 2; this.wait = this.brief ? 25 : this.L.wait; this.wT = Math.min(this.wT ?? 5, 6); this.big = this.people > 7; this.say(`${this.vn} en camino, ${this.wait} segundos. ${this.brief ? 'Esperad ahí.' : 'Coged posiciones y aguantad.'}`, 'bien'); this.relief(`El ${this.vn.toLowerCase()} trae refuerzo`.replace('humvee', 'Humvee')); }
   get people() { return this.g.humans.filter((h) => !h.gone && !h.left).length + this.g.squad.filter((m) => m.a.alive).length + this.carry.length; }
   get vn() { return this.big ? 'Camión' : 'Humvee'; }
@@ -99,8 +100,8 @@ export class Job {
     const M = this.missing(), H = this.H, up = H.length && H.every((h) => h.veh === v || h.downed), pull = (a) => { if (a.veh === v || a.trans || !a.alive) return; const s = v.def.seats.findIndex((z, i) => i > 0 && V.empty(v, i)); if (s > 0) { if (a.act) a.act = null; V.remove(a); V.sit(v, s, a); if (a.ai) a.ai.path = null; } };
     this.upT = up ? (this.upT || 0) + q : 0; for (const { a } of this.carry) if (a.veh !== v && dist(a.x, a.y, v.x, v.y) < (up ? 14 : 5) && (a.downed || this.upT > 7)) pull(a);
     const left = g.squad.filter((m) => m.a.alive && m.a.veh !== v); if (this.upT > 14) for (const m of left) if (dist(m.a.x, m.a.y, v.x, v.y) < 30) pull(m.a);
-    if (M.length || (left.length && this.upT < 16 && !this.go)) { if (this.go && !(v.driver && v.driver.human)) { this.go = 0; v.rear = null; this.say(`Falta ${M.join(' y ')}`, 'mal'); } return; }
-    if (!this.go) { this.go = this.t; this.say('Estamos todos. ¡Nos vamos!', 'bien'); v.rear = [W.wm + 20, st.y, 6.5]; if (!(v.driver && v.driver.alive)) this.say('No hay conductor. Que alguien coja el volante y salga por el este.', 'mal'); } else if (v.driver && !v.driver.human && !v.engine && !(v.startT > 0)) v.startEngine();
+    if (M.length || (left.length && this.upT < 16 && !this.go)) { if (this.go && !(v.driver && v.driver.human)) { this.go = 0; stay(v); this.say(`Falta ${M.join(' y ')}`, 'mal'); } return; }
+    if (!this.go) { this.go = this.t; this.say('Estamos todos. ¡Nos vamos!', 'bien'); if (!(v.driver && v.driver.alive)) this.say('No hay conductor. Que alguien coja el volante y salga por el este.', 'mal'); } if (v.driver && v.driver.alive && !v.driver.human) homeward(V, v, [[(this.ext.x + st.x) / 2, st.y], [st.x, st.y], [W.wm - 4, st.y], [W.wm + 20, st.y]], q);
   }
   // ---------------------------------------------------------------- lo que se ve
   extGoal() { return { id: 'ext', k: 'ext', t: this.ph === 1 ? `Volver a la ${this.ext.n}` : this.wait > 0 ? `Aguantar hasta que llegue el ${this.vn === 'Camión' ? 'camión' : 'Humvee'}` : this.foot ? 'Salir a pie por el borde este' : !this.car1 ? 'Esperar a que pare' : this.go ? 'Salir del barrio por el este' : 'Subir todos', s: this.out ? 1 : 0, cd: this.ph === 2 && this.wait > 0 ? Math.ceil(this.wait) : undefined }; }

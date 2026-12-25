@@ -1,10 +1,11 @@
 // Alcances. Hasta dónde ve quien maneja a un soldado (según lo que lleve al hombro) y hasta dónde tira con sentido cada arma de la IA.
 // En el territorio los combates llegan a unos 280 m, pero solo con armas para ello: a pie y con fusil siguen siendo cercanos.
 import { angDiff, dist } from '../core/util.js';
+import { dustAt } from './storm.js';
 const FOOT = 125, CAR = 130, GLASS = 200, TUBE = 200, TRI = 270, TOWER = 280, NEAR = 115;
 const tubed = (a) => a.ads && a.gun && a.gun.w.rocket && !a.veh;
 // m que alcanza a ver. En los mapas pequeños apenas cambia: se ve entera la calle
-export const sight = (g, a) => (!g.terr ? (a.mount ? 90 : tubed(a) ? 82 : 62) : a.mount ? (a.veh ? TOWER : TRI) : tubed(a) ? TUBE : a.ads && a.gun && a.gun.w.scope ? GLASS : a.veh ? CAR : FOOT) * (1 - 0.74 * (g.dust || 0));
+export const sight = (g, a) => (!g.terr ? (a.mount ? 90 : tubed(a) ? 82 : 62) : a.mount ? (a.veh ? TOWER : TRI) : tubed(a) ? TUBE : a.ads && a.gun && a.gun.w.scope ? GLASS : a.veh ? CAR : FOOT) * (1 - 0.74 * dustAt(g, a.x, a.y));
 // lo que ve de más hacia donde mira, y solo hacia ahí: el terreno y las unidades se cargan en esa dirección, no en círculo
 export const beyond = (g, a) => (g.terr && a.alive ? Math.max(0, sight(g, a) - NEAR) : 0);
 export const extra = (g, a, x, y) => { const m = beyond(g, a); return m > 12 && Math.abs(angDiff(Math.atan2(y - a.y, x - a.x), a.aim)) < 0.75 ? m : 0; };

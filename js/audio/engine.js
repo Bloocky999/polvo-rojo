@@ -4,6 +4,7 @@
 // - Retardo por la velocidad del sonido (343 m/s): el chasquido llega antes que el disparo
 // - Reverberación por convolución según el espacio de la fuente (habitación, nave, callejón...)
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
+import { dustAt } from '../sim/storm.js';
 import { realBank } from './realBank.js';
 import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
@@ -66,6 +67,7 @@ export class AudioEngine {
     const att = Math.min(1.5, 2.6 / (de + 1.2));
     const pd = Math.hypot(px - L.x, py - L.y), pan = clamp((px - L.x) / Math.max(2.5, pd), -1, 1) * 0.85;
     if (shut) lp = Math.min(lp, 20000 * Math.pow(0.075, shut));
+    if (this.du > 0.05) { gd *= 1 - 0.5 * this.du * clamp(de / 45, 0, 1); lp = Math.min(lp, 20000 / (1 + this.du * de / 14)); } // el viento se come lo que está lejos
     return { g: att * gd * (1 - 0.62 * shut), lp, pan, d: de, delay: de / 343, tr: gd };
   }
   envAt(x, y) {
@@ -187,7 +189,7 @@ export class AudioEngine {
     s.start(C.currentTime + rnd(0, 1)); this.emit.push({ key, x, y, gain, g, f, pn, sd, s, ck });
   }
   update(dt, st) {
-    if (!this.ready) return; if (this.lis) { this.vehicle.update(dt); this.war.update(dt); const A = this.g.arr, me = this.g.player && this.g.player.a.ride; if (A && !A.scene) { if (A.H) this.air.heli(A.H, this.lis, me && me.hide); if (me && A.k === 'par') this.air.set('wind', 0.16 + 0.1 * Math.min(1, me.z / 40), 3200); } this.air.update(); } const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
+    if (!this.ready) return; if (this.lis) { this.vehicle.update(dt); this.war.update(dt); const A = this.g.fly, me = this.g.player && this.g.player.a.ride; if (A && !A.scene) { if (A.H) this.air.heli(A.H, this.lis, me && me.hide); if (me && A.k === 'par') this.air.set('wind', 0.16 + 0.1 * Math.min(1, me.z / 40), 3200); } this.air.update(); } const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
     this.lis = { x: L.x, y: L.y }; this.clothes(dt);
     // campo acústico (en un hilo aparte): solo si el oyente se ha movido o ha cambiado el aire a su alcance
     this._sfT = (this._sfT || 0) - dt; if (this._sfT <= 0) { const F = this.field || (this.field = new FieldRunner(W)); if (F.stale(L.x, L.y)) { F.run(L.x, L.y); this._sfT = 0.25; } }
@@ -196,7 +198,7 @@ export class AudioEngine {
     if (this._emT <= 0) { this._emT = 0.12; for (const e of this.emit) { const d = dist(e.x, e.y, L.x, L.y); if (d > 75) { e.g.gain.setTargetAtTime(0, t, 0.3); continue; } const P = this.prop(e.x, e.y, 1); e.g.gain.setTargetAtTime(P.g * e.gain * 0.55, t, 0.12); e.f.frequency.setTargetAtTime(P.lp, t, 0.12); e.pn.pan.setTargetAtTime(P.pan, t, 0.12); e.sd.gain.setTargetAtTime(Math.sqrt(P.g) * e.gain * 0.12, t, 0.2); } }
     // viento según interior/exterior
     const inside = st.indoor; this.gustT -= dt; if (this.gustT <= 0) { this.gustT = rnd(6, 14); this.gust = rnd(0.6, 1); } // rachas largas y suaves
-    this.windG.gain.setTargetAtTime((inside ? 0.012 : st.night ? 0.035 : 0.05) * this.gust, t, 3); this.windLP.frequency.setTargetAtTime(inside ? 260 : 500 + 500 * this.gust, t, 3);
+    const du = (this.du = L ? dustAt(this.g, L.x, L.y) * (this.g.storm && this.g.storm.S ? 1 : 0.4) : 0); this.windG.gain.setTargetAtTime((inside ? 0.012 : st.night ? 0.035 : 0.05) * this.gust + du * (inside ? 0.045 : 0.2) * (0.75 + 0.35 * this.gust), t, du > 0.05 ? 1.2 : 3); this.windLP.frequency.setTargetAtTime((inside ? 260 : 500 + 500 * this.gust) + du * (inside ? 160 : 1500), t, du > 0.05 ? 1.2 : 3);
     // respiración y latido del operador
     const P = st.player;
     if (P) {
