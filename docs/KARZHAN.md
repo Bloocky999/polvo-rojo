@@ -42,6 +42,25 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
 
 Pruebas: `node tests/run.mjs karzhan` y `node tests/run.mjs capital`
 
+## La milicia aprende
+
+`js/war/wits.js`. El anfitrión apunta en `s.hab` cómo pelean los jugadores: horas de noche y de día, tiempo y bajas en vehículo, bajas con supresor, de lejos y con explosivos, y por qué lado entran. Al abrir un frente, `plan()` elige hasta dos respuestas (`TRICK`) y las guarda en la capital (`q.ans`): focos y bengalas, minas y lanzacohetes, el doble de patrullas, tiradores, gente repartida por las casas o un corte por el lado de siempre. Cuestan gente en otra parte. Se ven en el mapa, sobre la capital, con el motivo y cómo evitarlo. Los sectores pequeños copian solo la primera. Cada capital tomada deja lo aprendido a la mitad (`fade`). Hacen falta 14 bajas o 4 minutos cerca del enemigo para que cuente.
+
+Pruebas: `node tests/run.mjs aprende`
+
+## Gente, heridas y relevos
+
+`js/war/crew.js`, en `s.crew`: hasta diez personas con nombre, papel y herida (`w`, de 0 a 1). A quien cae y levantan le queda una herida: aguanta menos y apunta peor. En la base se cura en unos 9 min y gasta suministros; andando, en 43. En el mapa se arrastra la cara de cada uno entre «Halcón» y «En la base».
+
+- Un jugador que cae vuelve a los 7 s si hay alguien libre en la reserva, que queda descansando 5 min y medio. Sin nadie, a los 18 s y pagando material.
+- Los pueblos que nos apoyan mandan voluntarios. Los muertos no vuelven.
+
+## Camiones
+
+`js/war/haul.js`, en `s.lines`: hasta tres líneas de una fábrica o sector propio a una base, trazadas arrastrando en el mapa. El camión lleva cuatro cajas y va y viene solo. Lejos se calcula; a menos de 300 m de un jugador es un vehículo con dos hombres. Cuanto más terreno enemigo cruza, más fácil es que lo paren: entonces espera en la carretera y hay unos minutos para rescatarlo.
+
+Pruebas de las dos cosas: `node tests/run.mjs equipokz`
+
 ## Radio de la base
 
 El aparato está fijo en cada base, en la mesa junto a la antena (`RAD` en `war/lib.js`); con F delante de él se abre el mapa con los envíos. También se

@@ -96,6 +96,7 @@ export const CAT = {
   // instalaciones: aguantan balas, pero no una carga de demolición (demo)
   mast: { w: 1.1, d: 1.1, h: 9, mat: SM.STEEL, hp: 900, demo: 1 },
   ammo_dump: { w: 3.2, d: 2.2, h: 1.5, mat: SM.WOOD, hp: 900, demo: 1 },
+  foco: { w: 1.1, d: 0.9, h: 1.2, mat: SM.STEEL, hp: 3 },
   genset: { w: 3.0, d: 1.5, h: 1.7, mat: SM.STEEL, hp: 900, demo: 1, emitter: 'generator' },
   fuel_tank: { w: 6.2, d: 6.2, h: 5.6, mat: SM.STEEL, circle: 1 },
   haybale: { w: 1.2, d: 0.9, h: 0.9, mat: SM.FABRIC },

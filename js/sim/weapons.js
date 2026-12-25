@@ -54,6 +54,8 @@ export function makeGun(id, magsOverride) {
 }
 // armas que admiten supresor, y cuánto se oye un disparo (m). Con él, la bala sigue siendo supersónica: chasca al pasar, pero no se sabe bien de dónde sale
 export const CAN = new Set(['m4', 'm4gl', 'mk14', 'g19']);
+// armas con raíl para una empuñadura delantera: sujeta mejor el cañón, así que sube menos y se abre menos en ráfaga. Con el M203 no cabe
+export const GRIP = new Set(['m4', 'mk14']), gripK = (gun) => (gun.grip && GRIP.has(gun.id) ? 0.78 : 1);
 export const loudOf = (gun) => (gun.sil ? Math.round(gun.w.loud * (gun.id === 'g19' ? 0.17 : 0.26)) : gun.w.loud);
 export const ammoIn = (gun) => gun.mag + gun.chamber;
 

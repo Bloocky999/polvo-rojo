@@ -78,7 +78,7 @@ export function mkItem(id, data = {}) {
   return it;
 }
 // objeto ↔ datos sueltos, para enviarlo a otra máquina (con su arma, cargadores y lo que lleve dentro)
-const GUN_KEYS = ['id', 'mag', 'chamber', 'ammo', 'mags', 'mode', 'heat', 'hot', 'jam', 'magDef', 'prefAmmo', 'empty', 'sil'];
+const GUN_KEYS = ['id', 'mag', 'chamber', 'ammo', 'mags', 'mode', 'heat', 'hot', 'jam', 'magDef', 'prefAmmo', 'empty', 'sil', 'grip'];
 const packGun = (g) => { const o = {}; for (const k of GUN_KEYS) if (g[k] !== undefined && g[k] !== null) o[k] = k === 'heat' ? +g[k].toFixed(2) : k === 'mags' ? g[k].slice() : g[k]; return o; };
 const unpackGun = (o) => { const g = makeGun(o.id, 1); for (const k of GUN_KEYS) if (o[k] !== undefined) g[k] = o[k]; return g; };
 export function packItem(it) {
@@ -125,7 +125,7 @@ export class Grid {
   remove(it) { const i = this.items.indexOf(it); if (i >= 0) this.items.splice(i, 1); if (it.parent === this) it.parent = null; }
   weight() { return this.items.reduce((s, it) => s + itemKg(it), 0); }
 }
-export function itemKg(it) { let k = it.def.kg || 0.1; if (it.grid) k += it.grid.weight(); if (it.def.gun === 'at4' && !it.gun.chamber) return 0.1; if (it.def.kind === 'mag') k *= 0.35 + 0.65 * (it.count / it.def.cap); return k; }
+export function itemKg(it) { let k = it.def.kg || 0.1; if (it.gun) k += (it.gun.sil ? 0.45 : 0) + (it.gun.grip ? 0.18 : 0); if (it.grid) k += it.grid.weight(); if (it.def.gun === 'at4' && !it.gun.chamber) return 0.1; if (it.def.kind === 'mag') k *= 0.35 + 0.65 * (it.count / it.def.cap); return k; }
 
 // Inventario de un personaje: ranuras de equipo, portaplacas con portacargadores, bolsillos y mochila
 export class Inventory {

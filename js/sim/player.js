@@ -5,7 +5,7 @@ import { GEST, endGesture, restless, actGesture } from './gestures.js';
 import { findVault, vault, vaultStep } from './vault.js';
 import { askAmmo } from './resupply.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
-import { AMMO, pullOf, CAN } from './weapons.js';
+import { AMMO, pullOf, CAN, gripK } from './weapons.js';
 import { near } from './spatial.js';
 import { SM } from '../world/materials.js';
 import { VKEYS } from './vehicles.js';
@@ -151,8 +151,8 @@ export class PlayerCtl {
       // a quemarropa (menos de 5 m) el disparo va al torso del enemigo que tienes delante, aunque el cursor no esté encima
       if (!w.launcher && !a.mount && a.overK < 0.5) { const cq = this.closeTarget(); if (cq && !(a.pv && a.veh)) { a.aim = cq.ang; sol = { z: cq.o.aimZFrom(a), d: Math.max(1, cq.d) }; } }
       if (a.fire(this.spread, sol.z, sol.d)) {
-        this.shots++; this.burst = g.time - (this.shotT ?? -9) < 0.32 ? (this.burst || 0) + 1 : 0; this.shotT = g.time; this.recoilV += pullOf(w, this.burst, rg.next()) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1) * (a.overK > 0.5 ? 1.7 : 1);
-        g.fx.shake(w.kick * 3.4); g.fx.kick(w.cam);
+        this.shots++; this.burst = g.time - (this.shotT ?? -9) < 0.32 ? (this.burst || 0) + 1 : 0; this.shotT = g.time; this.recoilV += pullOf(w, this.burst, rg.next()) * gripK(a.gun) * w.kick * (a.ads ? 30 : 46) * (a.crouch ? 0.75 : 1) * a.health.armFactor() * (this.rest ? (bip ? 0.35 : 0.55) : 1) * (a.overK > 0.5 ? 1.7 : 1);
+        g.fx.shake(w.kick * 3.4 * gripK(a.gun)); g.fx.kick(w.cam * gripK(a.gun));
       } else this.trigLatch = true;
     }
     if (inp.mouseL && a.sprint) a.sprint = false;

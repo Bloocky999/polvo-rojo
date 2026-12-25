@@ -79,7 +79,10 @@ Cada granada sale con los anillos de pólvora justos para llegar (de cero a seis
 `js/sim/cell.js` decide por la célula; `js/sim/ai.js` por cada hombre. `js/world/milicia.js` junta a los hombres sueltos en células de hasta cinco (todos en 36 m) y les da RPK desde tres y PKM desde cuatro.
 
 - **Fuego de supresión.** PKM y RPK baten el último sitio donde se vio al enemigo aunque ya no lo vean, hasta 16 s, mientras otros se mueven. Los fusileros solo lo hacen si la célula lo pide.
-- **Guerrilla.** Con el enemigo fijado, dos flanquean. Si pierden un tercio y el enemigo es al menos la mitad que ellos, uno cubre y el resto se retira a un punto de reunión. Allí esperan: emboscan si les siguen y, si no, vuelven a hostigar desde otro ángulo. Quien oye combate cerca puede montar una emboscada en el camino en lugar de acudir de frente. El tirador cambia de sitio tras dos disparos.
+- **En grupo.** La base de fuego necesita tener línea de tiro; con ella puesta, otros van por un camino que el enemigo no ve (`sq.mv`: ir, colocarse, asaltar). Los refuerzos llegan por el lado contrario. Cuánto hueco dejan depende de la dificultad (`GAP`).
+- **Avisos.** `js/sim/drill.js`. Quien ve moverse al enemigo dice hacia dónde va (`go_left`, `go_right`, `go_in`, `go_back`); a los demás les llega un segundo después y con error, y el jefe lo pasa por radio a las células de al lado.
+- **Cubrirse.** Quien recarga avisa y otro dispara mientras. A quien le dan se va a otra posición más atrás. Si cae uno, solo van a por él cuando el enemigo no lo ve y quedan otros dos peleando, o tras 12 s de calma.
+- **Guerrilla.** Si pierden al menos cuatro de cada diez, si tras una baja el enemigo ya son tantos como ellos o si llevan 24 s sin poder asomarse, uno cubre y el resto se retira a un punto de reunión. Allí esperan: emboscan si les siguen y, si no, vuelven a hostigar desde otro ángulo. Quien oye combate cerca puede montar una emboscada en el camino en lugar de acudir de frente. El tirador cambia de sitio tras dos disparos.
 
 ## Limpiar un edificio
 

@@ -197,6 +197,14 @@ function genset(x, w, d, rng) {
   box(x, 0, 0, w, d, 0.05, '#77807a', { edge: 0.1 }); for (let k = 0; k < 15; k++) { x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(-w * 0.43 + k * 0.075, -d * 0.36, 0.035, d * 0.72); } box(x, w * 0.16, 0, w * 0.28, d * 0.78, 0.04, '#6a726c', { edge: 0.06 }); x.fillStyle = '#23262a'; x.beginPath(); x.arc(w * 0.16, -d * 0.18, 0.15, 0, 6.3); x.fill(); x.fillStyle = '#0c0d0e'; x.beginPath(); x.arc(w * 0.16, -d * 0.18, 0.09, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 0.02; x.beginPath(); x.arc(w * 0.16, d * 0.18, 0.2, 0, 6.3); x.stroke();
   box(x, w * 0.4, 0, w * 0.16, d * 0.84, 0.03, '#c79a2a', { edge: 0.05 }); x.fillStyle = '#17191b'; x.fillRect(w * 0.36, -d * 0.24, w * 0.08, d * 0.2); x.fillStyle = '#d6553a'; x.beginPath(); x.arc(w * 0.4, d * 0.12, 0.04, 0, 6.3); x.fill(); x.fillStyle = '#7ba05a'; x.beginPath(); x.arc(w * 0.4, d * 0.24, 0.04, 0, 6.3); x.fill(); blotch(x, w, d, rng, 7, '25,18,10', 0.35, 0.35); grit(x, w, d, rng, 130, 0.22);
 }
+// foco de obra: grupo pequeño con ruedas y, en lo alto del mástil, cuatro lámparas
+function foco(x, w, d, rng) {
+  box(x, 0, 0, w, d, 0.05, '#b98a2c', { edge: 0.06 }); x.fillStyle = '#17181a'; for (const e of [-1, 1]) { rr(x, -w * 0.18, e * (d / 2 + 0.02), 0.3, 0.1, 0.03); x.fill(); } for (let k = 0; k < 6; k++) { x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(-w * 0.4 + k * 0.07, -d * 0.3, 0.035, d * 0.6); } x.fillStyle = '#2a2c2e'; x.fillRect(w * 0.14, -d * 0.28, w * 0.28, d * 0.56); x.fillStyle = '#8f959a'; x.beginPath(); x.arc(w * 0.28, 0, 0.07, 0, 6.3); x.fill(); blotch(x, w, d, rng, 4, '40,26,12', 0.35, 0.16);
+}
+function focoTop(x) {
+  x.save(); x.translate(0.3, 0); x.strokeStyle = '#4a4e52'; x.lineWidth = 0.07; x.beginPath(); x.moveTo(0, -0.62); x.lineTo(0, 0.62); x.stroke(); x.lineWidth = 0.03; x.beginPath(); x.moveTo(-0.32, 0); x.lineTo(0.05, 0); x.stroke();
+  for (const y of [-0.5, -0.17, 0.17, 0.5]) { x.fillStyle = '#1d2022'; rr(x, 0, y, 0.26, 0.24, 0.04); x.fill(); x.fillStyle = '#f3f1e2'; rr(x, 0.07, y, 0.09, 0.18, 0.02); x.fill(); } x.restore();
+}
 function generator(x, o, rng) { const { w, d } = o; box(x, 0, 0, w, d, 0.05, '#c79a2a', { edge: 0.06 }); x.strokeStyle = '#2a2a2a'; x.lineWidth = 0.04; x.strokeRect(-w / 2 + 0.02, -d / 2 + 0.02, w - 0.04, d - 0.04); for (let k = 0; k < 9; k++) { x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(-w * 0.35 + k * 0.07, -d * 0.3, 0.035, d * 0.6); } x.fillStyle = '#333'; x.beginPath(); x.arc(w * 0.32, -d * 0.2, 0.06, 0, 6.3); x.fill(); x.fillStyle = '#1a1a1a'; rr(x, w * 0.3, d * 0.2, 0.18, 0.12, 0.02); x.fill(); blotch(x, w, d, rng, 4, '30,25,20', 0.4, 0.3); }
 function acUnit(x, o, rng) { const { w, d } = o; box(x, 0, 0, w, d, 0.03, '#d4d2cb', { edge: 0.03 }); x.fillStyle = '#1e1e1e'; x.beginPath(); x.arc(-w * 0.12, 0, d * 0.38, 0, 6.3); x.fill(); x.strokeStyle = '#6a6a66'; x.lineWidth = 0.008; for (let k = 1; k < 5; k++) { x.beginPath(); x.arc(-w * 0.12, 0, d * 0.38 * k / 5, 0, 6.3); x.stroke(); } for (let k = 0; k < 8; k++) { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(w * 0.15 + k * 0.03, -d * 0.35, 0.012, d * 0.7); } blotch(x, w, d, rng, 3, '120,90,50', 0.3, 0.2); }
 function waterTank(x, o, rng) { const r = 0.55, col = rng.pick(['#1a1a1c', '#2b4b6b', '#d0c8b0']); x.fillStyle = rg(x, -0.12, -0.12, 0, r, [[0, tone(col, 1.4)], [0.7, col], [1, tone(col, 0.6)]]); x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 0.015; for (const k of [0.92, 0.75, 0.55]) { x.beginPath(); x.arc(0, 0, r * k, 0, 6.3); x.stroke(); } x.fillStyle = tone(col, 0.7); x.beginPath(); x.arc(0, 0, 0.17, 0, 6.3); x.fill(); blotch(x, 1.1, 1.1, rng, 4, '190,170,130', 0.35, 0.3); }
@@ -386,6 +394,7 @@ export function paintProp(inst) {
     case 'mast': L((x) => mastBase(x, rng), 1.2, 1.2); H((x) => mastTop(x), 3.3, 3.3, 0); res.highOffset = 0; break;
     case 'ammo_dump': L((x) => ammoDump(x, w, dd, rng)); break;
     case 'genset': L((x) => genset(x, w, dd, rng)); break;
+    case 'foco': L((x) => foco(x, w, dd, rng)); H((x) => focoTop(x), 1.9, 1.9, 0); res.highOffset = 0; break;
     case 'generator': L((x) => generator(x, o, rng)); break;
     case 'ac_unit': L((x) => acUnit(x, o, rng)); break;
     case 'water_tank': L((x) => waterTank(x, o, rng)); break;

@@ -2,7 +2,7 @@
 // manejo del arma (cargadores reales, recámara, recarga táctica o en vacío) y pisadas.
 import { holdover } from './ranges.js';
 import { angDiff, clamp, srnd as rnd, S as RNGG } from '../core/util.js';
-import { WEAPONS, makeGun, coolGun, ammoW, CAN, loudOf } from './weapons.js';
+import { WEAPONS, makeGun, coolGun, ammoW, CAN, GRIP, gripK, loudOf } from './weapons.js';
 import { mkItem, MAGITEM } from './items.js';
 import { makeKit } from './kit.js';
 import { gesture, drop } from './gestures.js';
@@ -101,7 +101,10 @@ export class Health {
 // ¿puede tenerse en pie? Algo más exigente que lo que hace caer (sangre 3500, piernas 0,66, pecho 22), para que no vuelva a caer al momento
 export const canStand = (H) => H.blood > 3650 && !H.bleeds.some((b) => b.heavy) && H.legFactor() > 0.68 && H.p.thorax > 26;
 // aplica un tratamiento a quien lo recibe (en su máquina) y lo levanta si ya puede tenerse en pie
+// _wr: qué se ve puesto en cada zona (1 venda, 4 férula). Solo es dibujo
+const WRAP = { bandage: 1, hemostatic: 1, ifak: 1, splint: 4 };
 export function applyTreat(target, med, part) {
+  if (WRAP[med]) { const W = target._wr || (target._wr = {}); W[part] = (W[part] || 0) | WRAP[med]; }
   const msg = target.health.treat(med, part);
   if (target.downed && canStand(target.health)) { target.downed = false; target.revived = true; }
   return msg;
@@ -269,7 +272,7 @@ export class Actor {
     for (const p in T) H.p[p] -= T[p] * k * (this.downed ? 0.7 : 1);
     if (k > 0.25) { const pt = RNGG.next() < 0.5 ? 'stomach' : RNGG.next() < 0.5 ? 'legL' : 'legR', rate = 5 + 10 * k, ex = H.bleeds.find((b) => b.part === pt); if (ex) { ex.rate = Math.max(ex.rate, rate) + Math.min(ex.rate, rate) * 0.4; ex.heavy = ex.heavy || k > 0.45; } else H.bleeds.push({ part: pt, rate, heavy: k > 0.45, n: 1, age: 0 }); if (RNGG.next() < k) H.frac.add(RNGG.next() < 0.5 ? 'legL' : 'legR'); }
     H.pain = Math.min(1, H.pain + k); this.supp = 1;
-    this.lastHit = { part: 'thorax', E: 3000 * k, dx: dx / d, dy: dy / d, pen: true }; this.lastHitFrom = [sx, sy];
+    this.lastHit = { boom: 1, part: 'thorax', E: 3000 * k, dx: dx / d, dy: dy / d, pen: true }; this.lastHitFrom = [sx, sy];
     if (H.p.head <= 0 || H.p.thorax <= 0) { H.dead = true; H.cause = 'explosión'; }
     if (this.act) this.act = null;
     this.onHit && this.onHit({ pen: true, prot: '', part: 'thorax', dmg: 60 * k }, owner);
@@ -359,6 +362,11 @@ export class Actor {
     const gun = this.gun; if (!CAN.has(gun.id) || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.7);
     this.act = { type: 'barrel', t: 0, dur: gun.id === 'g19' ? 1.6 : 2.2, mid: () => this.g.audio?.foley('selector', this.x, this.y, 0.8), done: () => { gun.sil = gun.sil ? 0 : 1; this.g.audio?.foley('switch', this.x, this.y, 0.5); } }; return true;
   }
+  // montar o quitar la empuñadura delantera, con las manos y sin prisa
+  startGrip() {
+    const gun = this.gun; if (!GRIP.has(gun.id) || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.7);
+    this.act = { type: 'barrel', t: 0, dur: 2.6, mid: () => this.g.audio?.foley('selector', this.x, this.y, 0.8), done: () => { gun.grip = gun.grip ? 0 : 1; this.g.audio?.foley('switch', this.x, this.y, 0.5); } }; return true;
+  }
   startBarrel() {
     const gun = this.gun; if (!gun.w.barrel || gun.w.mounted && !this.mount || gun.heat < 0.3 || this.busy || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel'))) return false;
     if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.9);
@@ -406,7 +414,7 @@ export class Actor {
     if (!w.launcher && !w.rocket && gun.id !== 'pkt') g.fx.casing(ox, oy, this.aim, gun.id, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer, sil);
     g.noise(mx, my, loudOf(gun), 'shot', this);
-    gun.bloom += w.bloom; gun.recoil = 1; this.lastShot = g.time; this.litT = sil ? 0 : 0.15; this.shotQ = sil;
+    gun.bloom += w.bloom * gripK(gun); gun.recoil = 1; this.lastShot = g.time; this.litT = sil ? 0 : 0.15; this.shotQ = sil;
     if (gun.chamber === 0 && gun.mag === 0) g.audio?.foley('lastround', this.x, this.y, 0.6);
     return true;
   }

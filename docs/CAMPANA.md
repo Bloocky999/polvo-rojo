@@ -1,4 +1,6 @@
-# Campaña
+# Guerras anteriores
+
+Desde diciembre de 2026 la campaña del juego es Karzhán (`docs/KARZHAN.md`), que se ha quedado con las heridas, los relevos y los suministros de esta. Ya no se crean guerras nuevas de este tipo desde el menú; las guardadas se abren desde Campaña, «guerras anteriores». `Campaign.create()` sigue ahí para las pruebas.
 
 Una guerra (`docs/GUERRA.md`) que sigue entre operación y operación, con un equipo que se cansa, se hiere y muere.
 

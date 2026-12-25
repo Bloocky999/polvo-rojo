@@ -12,7 +12,8 @@ import { MiniMap } from './minimap.js';
 import { ROLES, ITEMS, lowAmmo } from '../sim/items.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
-import { drawGunVector, hasArt } from './guns.js';
+import { hasArt } from './guns.js';
+import { drawBuilt } from './bench.js';
 import { rankIx, rankOf } from '../sim/vet.js';
 const $ = (id) => document.getElementById(id), h2 = (gun) => (gun.heat || 0) > 0.6;
 
@@ -64,7 +65,7 @@ export class HUD {
       if (pc.treated) { const who = g.actors.find((o) => o.act && o.act.type === 'aid' && o.act.target === a); tags.push(`<span class="tag warn">${who && who.act.supply ? 'Te pasan munición' : 'Te están curando'}: quieto</span>`); } if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
       $('tags').innerHTML = tags.join('');
       // arma
-      $('wName').textContent = a.glMode ? 'M203' : gun.w.name.split(/ · | \+ /)[0] + (gun.sil ? ' SD' : ''); if (this.artK !== gun.id) { this.artK = gun.id; const c = $('wArt'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); c.hidden = !hasArt(gun.id); if (!c.hidden) drawGunVector(x, gun.id, c.width, c.height, 0.01); } const left = ammoIn(gun); $('rnd').textContent = left;
+      $('wName').textContent = a.glMode ? 'M203' : gun.w.name.split(/ · | \+ /)[0] + (gun.sil ? ' SD' : ''); { const ak = gun.id + (gun.sil ? 's' : '') + (gun.grip ? 'g' : ''); if (this.artK !== ak) { this.artK = ak; const c = $('wArt'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); c.hidden = !hasArt(gun.id); if (!c.hidden) drawBuilt(x, gun.id, gun, c.width, c.height, 0.01); } } const left = ammoIn(gun); $('rnd').textContent = left;
       const cnt = gun.mag + gun.chamber; $('rnd').className = 'rnd' + (cnt === 0 ? ' out' : cnt <= Math.ceil(gun.w.mag * 0.2) ? ' low' : '');
       const TW = a.mount && a.mount.list ? a.mount : null, TC = TW && TW.sel === 0; $('mags').innerHTML = TC ? `<em>${HEAVY73.pg15v.short} ${TW.am.pg15v}, ${HEAVY73.og15v.short} ${TW.am.og15v}</em>` : gun.w.tube ? `<em>+${gun.mags[0] || 0} cartuchos</em>` : gun.mags.slice(0, 9).map((m) => `<span><u style="height:${Math.min(100, (m / gun.w.mag) * 100)}%"></u></span>`).join('') + (gun.mags.length > 9 ? `<em>+${gun.mags.length - 9}</em>` : '');
       { const gl = !a.glMode && !a.mount && a.primary && a.primary.gl; $('wCal').textContent = TC ? HEAVY73[TW.main.chamber ? TW.main.ammo : TW.want].name + (TW.main.chamber ? ', en recámara' : ', cargando') : ((gun.ammo && AMMO[gun.ammo] && AMMO[gun.ammo].name.replace(gun.w.cal, '').replace(/^[ ,]+/, '')) || gun.w.cal) + (gun.prefAmmo && gun.prefAmmo !== gun.ammo && AMMO[gun.prefAmmo] ? ' → ' + AMMO[gun.prefAmmo].short : '') + (gl ? `, 40 mm ×${gl.mag + gl.chamber + gl.mags.length}` : a.glMode ? ', V: fusil' : ''); }

@@ -86,7 +86,7 @@ export class Lobby {
     if (m.t === 'lobby') { this.players = m.players; this.me = m.you; this.time = m.time; if (m.map) this.onHost?.(m); this.render(); return; }
     if (m.t === 'part') { const w = joinPart(this.parts || (this.parts = new Map()), m); if (w) this.clientMsg(w); return; }
     if (m.t === 'reject') { this.reset(); this.msg(m.why, true); return; }
-    if (m.t === 'start') { if (this.state === 'started') return; this.state = 'started'; this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff, map: m.map, seed: m.seed, start: m.start, camp: m.camp }, this.T); }
+    if (m.t === 'start') { if (this.state === 'started') return; this.state = 'started'; this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff, map: m.map, seed: m.seed, start: m.start, camp: m.camp, mates: m.mates }, this.T); }
   }
   // cambios hechos en el menú mientras se está en la sala
   myAmmo() { return (this.opts.ammo || {})[this.opts.role] || 'mix'; }
@@ -103,9 +103,9 @@ export class Lobby {
     ps.forEach((p, k) => { p.idx = k; if (p.L) p.L.idx = k; });
     let roster = ps.map((p) => ({ name: p.name, role: p.role, ammo: p.ammo || 'mix', char: p.L ? p.char : this.myKit?.()?.char })), camp = null, time = this.opts.time, map = this.opts.map, seed = this.opts.seed; const squad = this.opts.squad;
     if (this.equip) { try { const e = await this.equip(roster); if (e) { roster = e.roster; camp = e.camp; time = e.time; map = 'terr'; seed = e.seed; } } catch (e) { this.going = false; this.msg('No se puede salir: ' + (e.message || e), true); return false; } } this.going = false;
-    this.state = 'started'; this.T.started = true; this.T.peer?.disconnect(); // la sala ya no admite a nadie más
-    for (const p of ps) if (p.L) sendBig(p.L, { t: 'start', roster, you: p.idx, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, seed, start: this.startAt && this.startAt(), camp });
-    this.onStart({ roster, me: 0, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, seed, camp }, this.T); return true;
+    const mates = this.mates ? this.mates(roster.length) : undefined; this.state = 'started'; this.T.started = true; this.T.peer?.disconnect(); // la sala ya no admite a nadie más
+    for (const p of ps) if (p.L) sendBig(p.L, { t: 'start', roster, you: p.idx, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, seed, start: this.startAt && this.startAt(), camp, mates });
+    this.onStart({ roster, me: 0, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, seed, camp, mates }, this.T); return true;
   }
   leave() { this.T?.destroy(); this.reset(); this.msg(''); }
   reset() { this.rdy = false; this.T?.destroy(); this.T = null; this.state = 'idle'; this.players = []; this.render(); }

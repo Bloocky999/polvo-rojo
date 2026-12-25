@@ -1,6 +1,7 @@
 // La partida sin pantalla: construye el mundo, despliega a todos, aplica las reglas y avanza paso a paso (60 por segundo).
 // No importa nada de render/, ui/ ni del navegador. main.js la conecta con el dibujo, el sonido y los mandos; las pruebas
 // la usan tal cual. Con la misma semilla, el mismo despliegue y las mismas órdenes, el resultado es idéntico.
+import { mateDown } from './drill.js';
 import { sight } from './ranges.js';
 import { POOL } from './names.js';
 import { World, F_GLASS, F_WIN, F_PROP } from '../world/grid.js';
@@ -221,7 +222,7 @@ function onDeath(g, a, killer) {
   if (killer === g.player.a) g.player.kills++; if (killer && killer.team === 0 && !(a.ai && a.ai.man)) killer.kc = (killer.kc || 0) + 1; // las de la guerra las cuenta war/front.js
   // grito de muerte (no en impactos a la cabeza), compañero caído y confirmación de baja del equipo
   if (!(a.lastHit && a.lastHit.part === 'head') && S.next() < 0.75) g.audio?.speak('qaliri', 'death', a.x, a.y, a.id % 8);
-  { const by = g.hostiles.filter((h) => h.a.alive && h.a !== a && !h.a.downed && dist(h.a.x, h.a.y, a.x, a.y) < 18 && g.world.los(h.a.x, h.a.y, 1.5, a.x, a.y, 0.6)); const w = by[(S.next() * by.length) | 0]; if (w) g.later(srnd(0.4, 1.2), () => { if (w.a.alive) { w.voiceT = 0; w.say('man_down', 0.75); } }); }
+  mateDown(g, a); { const by = g.hostiles.filter((h) => h.a.alive && h.a !== a && !h.a.downed && dist(h.a.x, h.a.y, a.x, a.y) < 18 && g.world.los(h.a.x, h.a.y, 1.5, a.x, a.y, 0.6)); const w = by[(S.next() * by.length) | 0]; if (w) g.later(srnd(0.4, 1.2), () => { if (w.a.alive) { w.voiceT = 0; w.say('man_down', 0.75); } }); }
   { const sm = g.squad.find((q) => q.a === killer); if (sm && S.next() < 0.55) { const txt = ['¡Abatido!', 'Uno menos.', 'Lo tengo.'][(S.next() * 3) | 0]; g.later(srnd(0.5, 1.2), () => sm.a.alive && sm.callout(txt, 'target_down')); } }
   for (const ai of g.hostiles) if (ai.a.alive && dist(ai.a.x, ai.a.y, a.x, a.y) < 22) { ai.morale -= 0.18; if (ai.state === 'idle' || ai.state === 'patrol') { ai.set('alert'); ai.alertGoal = { x: a.x, y: a.y }; } }
   if (!g.front && !g.lib && !g.mission && g.hostiles.every((x) => !x.a.alive) && !(g.stream && g.stream.left())) over(g, 2.6, true);

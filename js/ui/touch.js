@@ -92,7 +92,7 @@ export class TouchControls {
     const btn = (head, txt, fn, instant) => { const c = document.createElement('button'); c.className = 'tclose'; c.textContent = txt; let armed = false;
       c.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); armed = true; if (instant) fn(); });
       c.addEventListener('pointerup', (e) => { if (armed && !instant) fn(); armed = false; }); c.addEventListener('pointercancel', () => (armed = false)); head.appendChild(c); };
-    for (const id of ['invUI', 'medUI']) { const el = document.getElementById(id); if (!el) continue; const head = el.querySelector('.uiHead');
+    for (const id of ['invUI']) { const el = document.getElementById(id); if (!el) continue; const head = el.querySelector('.uiHead');
       btn(head, 'Cerrar', () => this.tap(id === 'invUI' ? 'Tab' : 'KeyH'));
       if (id === 'invUI') btn(head, 'Girar', () => this.tap('KeyR'), true);
       if (id === 'medUI') btn(head, 'Tratar todo', () => this.tap('Space')); }

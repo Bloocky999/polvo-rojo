@@ -23,13 +23,15 @@ Una hoja de estilos (`css/polvo.css`), un módulo de piezas (`js/ui/kit.js`) y u
 | `tacmap.js` | Mapa táctico: terreno, símbolos, capas, zoom, rutas, marcadores y mediciones. Es el mismo en el menú y en la partida |
 | `planner.js` | Operaciones y su ficha: filas que enseñan lo elegido y se abren para cambiarlo. El mapa vuela a la zona |
 | `guns.js` | Armas en dibujo vectorial plano, a escala, por trazados SVG |
-| `equip.js` | Equipamiento y arsenal, sobre las rejillas de `sim/items.js` |
+| `bench.js` | El arma montada: cargador, supresor, empuñadura y M203 como piezas que se arrastran. La misma en el menú y en la partida; `drawBuilt()` la dibuja con sus piezas en el rótulo |
+| `equip.js` | Equipamiento y arsenal: la mesa del arma en el centro y un estante del que se arrastra a las bolsas |
 | `campaign.js` | Campaña: situación, fuerzas, logística e historial |
 | `record.js` | Hoja de servicio, en `localStorage` |
 | `settings.js` | Configuración, la misma en el menú y en la pausa |
 | `orders.js` | Menú de órdenes, el mismo en el campo (tecla º) y en el mapa (clic). `ordersAt()` decide qué se puede mandar en un punto; todo sale por `game.giveOrder` |
 | `hud.js`, `vehhud.js`, `fieldmap.js` | Partida: HUD, cuadro del vehículo según la plaza, y mapa (M) |
-| `inventory.js`, `medical.js` | Inventario y atención médica |
+| `inventory.js` | Una sola pantalla con el cuerpo, el arma, las bolsas y lo que se registra. Tab la abre entera; H, con lo médico resaltado |
+| `body.js`, `medical.js` | El cuerpo dibujado con sus heridas, vendas y torniquetes; se suelta el material sobre la zona. Espacio hace lo más urgente |
 
 ## Cómo se decide qué se ve en partida
 

@@ -23,6 +23,7 @@ export class Stream {
   constructor(g, T, W, gen, o = {}) {
     this.g = g; this.T = T; this.W = W; this.gen = gen; this.rIn = o.rIn || R_IN; this.rOut = o.rOut || (this.rIn + R_OUT - R_IN); this.t = 0; this.wait = new Map(); this.ready = []; this.data = new Map(); this.done = new Set(); this.sleeping = []; this.open = false;
     this.glass = new Map(); this.kept = []; this.n = { in: 0, out: 0, ms: [], msOut: [], peak: 0 };
+    for (const e of ['zprop', 'zpropGone', 'propBroken']) g.events.on(e, (p) => { if (p && p.type === 'foco' && this.open !== null) this.lights(); });
   }
   get auth() { return !this.g.net || this.g.net.isHost; }
   // puntos que necesitan detalle: los jugadores (en un invitado, solo él) y lo que enseña la cámara de esta máquina
@@ -62,7 +63,7 @@ export class Stream {
     for (const id of D.doors) g.doors.detach(id); for (const id of D.refs) { const r = g.refs.get(id); if (r && --r.n === 0) { if (r.hp0 !== undefined) g.propHp.set(id, r.hp); g.refs.delete(id); } }
     W.uninstall(k); this.lights(); for (const a of g.actors.slice()) if (a.ai && !a.human && !W.loadedAt(a.x, a.y)) this.sleep(a.ai); for (const M of g.emplacements) M.off = !W.loadedAt(M.x, M.y); this.n.out++; this.n.msOut.push(performance.now() - t0);
   }
-  lights() { const L = []; for (const D of this.data.values()) for (const l of D.lights) if (l.fire || (l.night && this.g.night)) L.push(l); this.g.lights = L; for (const M of this.g.emplacements) M.off = !this.W.loadedAt(M.x, M.y); }
+  lights() { const L = []; for (const D of this.data.values()) for (const l of D.lights) if (l.fire || (l.night && this.g.night)) L.push(l); if (this.g.night && this.g.zeus) for (const p of this.g.zeus.props.values()) if (p.type === 'foco' && !p.broken && this.W.loadedAt(p.x, p.y)) L.push({ x: p.x + Math.cos(p.rot) * 0.4, y: p.y + Math.sin(p.rot) * 0.4, z: 4.2, r: 25, color: [0.86, 0.93, 1], int: 1.75, night: 1, kind: 'foco' }); this.g.lights = L; for (const M of this.g.emplacements) M.off = !this.W.loadedAt(M.x, M.y); }
   // ---------- milicia
   // a partir de aquí cada trozo nuevo trae a los suyos (la primera vez que se carga)
   begin() { this.open = true; this.W.coarse(); // el plano grueso de rutas, durante la carga y no en la primera búsqueda
