@@ -62,7 +62,7 @@ const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medU
 function openMap(v) { game.orderMenu?.hide(); game.mapOpen = v; inp.mouseL = inp.mouseR = false; game.hud.showMap(v); }
 function closeUI() { game.orderMenu?.hide(); game.wires.hide(); game.invUI?.open && game.invUI.hide(); game.medUI?.open && game.medUI.hide(); inp.locked = false; document.body.classList.toggle('playing', game.running && !game.paused); }
 addEventListener('keydown', (e) => {
-  if (GAME_KEYS.has(e.code) && game.running) e.preventDefault(); if (zeus.on && game.running && !game.menuOpen && !game.paused) return; // el teclado es de Zeus (ui/zeus.js)
+  if (GAME_KEYS.has(e.code) && game.running && !(e.target.matches && e.target.matches('input:not([type=range]):not([type=checkbox]),textarea'))) e.preventDefault(); if (zeus.on && game.running && !game.menuOpen && !game.paused) return; // el teclado es de Zeus (ui/zeus.js)
   // con un menú abierto (inventario o médico) el juego sigue en tiempo real, pero el operador no se mueve
   if (game.running && !game.ended && !game.paused && !e.repeat) {
     if (game.menuOpen) { if (e.code === 'Escape') togglePause(false); return; }

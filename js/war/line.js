@@ -5,17 +5,23 @@ const D = Math.hypot, boxd = (r, x, y) => D(Math.max(r[0] - x, 0, x - r[2]), Mat
 // peso y radio blando de cada cosa: con radio pequeño manda mucho de cerca y casi nada de lejos
 const W = { capital: [2.2, 110], base: [1.5, 100], fabrica: [1, 90], pueblo: [1.1, 90], torre: [0.55, 80], fob: [1.5, 110], head: [0.9, 130], post: [0.1, 70], bar: [0.55, 34], gnd: [0.42, 60] };
 export const GND = 240; // lado del trozo de terreno que se gana al pisarlo
+// lo que Zeus ha pintado a mano: una rejilla de 200 m que manda sobre lo demás. Se guarda y se envía como texto, contando casillas iguales seguidas
+export const ZC = 200, ZN = 64;
+const PC = { s: null, F: null }, SG = { '+': 1, '-': -1, '.': 0 };
+export function paintOf(t) { t = t || ''; if (PC.s === t) return PC.F; const F = new Int8Array(ZN * ZN); let k = 0; for (const m of t.matchAll(/(\d+)([+.-])/g)) { const n = +m[1], v = SG[m[2]]; if (v) F.fill(v, k, k + n); k += n; } PC.s = t; return (PC.F = F); }
+export function packPaint(F) { let t = '', i = 0; while (i < F.length) { let j = i; while (j < F.length && F[j] === F[i]) j++; if (j < F.length || F[i]) t += (j - i) + (F[i] > 0 ? '+' : F[i] < 0 ? '-' : '.'); i = j; } return t; }
+function tint(F, x, y) { const u = x / ZC - 0.5, v = y / ZC - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, i0 = i < 0 ? 0 : i, j0 = j < 0 ? 0 : j, i1 = i + 1 > ZN - 1 ? ZN - 1 : i + 1, j1 = j + 1 > ZN - 1 ? ZN - 1 : j + 1; return (F[j0 * ZN + i0] * (1 - a) + F[j0 * ZN + i1] * a) * (1 - b) + (F[j1 * ZN + i0] * (1 - a) + F[j1 * ZN + i1] * a) * b; }
 // fuentes: [x, y, x1, y1, peso con signo (+ nuestro), radio²…] como números sueltos, para que el cálculo sea rápido
 export function sources(V, T) {
   const L = [], add = (r, k, s, w = 1) => { if (s) L.push([r[0], r[1], r[2], r[3], W[k][0] * w * s, W[k][1]]); }, pt = (x, y) => [x, y, x, y], act = V.act || 0, C = V.fr && V.fr.bar && V.fr.bar.length ? V.fr : null;
   for (const p of rear(T)) add(pt(p[0], p[1]), 'head', 1); for (const q of V.i) { if (q.id > 1000) { add(pt(q.x, q.y), 'fob', 1); continue; } const S = T.secs[q.id - 1]; if (C && C.id === q.id && q.s) { for (const b of C.bar) add(b.r, 'bar', b.own ? 1 : -1, b.own ? 1 : 1 - 0.7 * (b.p || 0)); add(S.r, 'capital', -1, 1 - C.bar.filter((b) => b.own).length / C.bar.length * 1.25); continue; } add(S.r, S.t, q.s ? -1 : 1, q.s && act && act[0] === q.id ? 1 - 1.2 * act[1] : 1); }
   const G = new Set(V.gone || []); for (const p of T.posts) if (!p.sec && !G.has(p.id)) add(pt(p.x, p.y), 'post', -1); for (const [x, y, v] of V.gnd || []) add(pt((x + 0.5) * GND, (y + 0.5) * GND), 'gnd', v);
-  return L;
+  if (V.zt) L.P = paintOf(V.zt); return L;
 }
 // la retaguardia: la carretera por la que se entró, del borde oeste a la primera base
 function rear(T) { if (T.rear) return T.rear; const R = T.route(T.exits.w.x, T.exits.w.y, T.start.x, T.start.y, 'wheels') || [], L = [[20, T.exits.w.y]]; let d = 0; for (let i = 1; i < R.length; i++) { d += D(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); if (d > 420) { d = 0; L.push(R[i]); } } return (T.rear = L); }
 // de -1 (suyo) a 1 (nuestro)
-export function ctrl(L, x, y) { let a = 0, b = 0; for (const q of L) { const dx = x < q[0] ? q[0] - x : x > q[2] ? x - q[2] : 0, dy = y < q[1] ? q[1] - y : y > q[3] ? y - q[3] : 0, d = Math.sqrt(dx * dx + dy * dy) + q[5], k = d * d, w = q[4] / (k * k); if (w > 0) a += w; else b -= w; } return (a - b) / (a + b || 1); }
+export function ctrl(L, x, y) { let a = 0, b = 0; for (const q of L) { const dx = x < q[0] ? q[0] - x : x > q[2] ? x - q[2] : 0, dy = y < q[1] ? q[1] - y : y > q[3] ? y - q[3] : 0, d = Math.sqrt(dx * dx + dy * dy) + q[5], k = d * d, w = q[4] / (k * k); if (w > 0) a += w; else b -= w; } const v = (a - b) / (a + b || 1), p = L.P ? tint(L.P, x, y) : 0; return p ? v * (1 - Math.abs(p)) + p : v; }
 // una rejilla del campo sobre un cuadrado del mapa. Se calcula por filas, para no dar tirones, y se mueve poco a poco hacia lo nuevo
 export class Field {
   constructor(x, y, size, n) { this.x = x; this.y = y; this.size = size; this.n = n; this.h = size / (n - 1); this.F = new Float32Array(n * n); this.G = new Float32Array(n * n); this.row = n; this.live = 0; this.L = null; this.ver = 0; }

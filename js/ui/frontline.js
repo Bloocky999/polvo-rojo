@@ -4,7 +4,7 @@ import { sources, Field, pct } from '../war/line.js';
 import { col, ui } from './kit.js';
 const rgb = (c) => { const m = /^#?([0-9a-f]{6})/i.exec(c.trim()); if (!m) return [220, 90, 64]; const v = parseInt(m[1], 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
 // lo que mueve la línea, resumido: mientras no cambie, no hay nada que calcular
-const keyOf = (V) => JSON.stringify([V.i.map((q) => q.s), V.i.length, V.act && [V.act[0], Math.round(V.act[1] * 8)], V.fr && [V.fr.id, V.fr.bar.map((b) => [b.own, Math.round(b.p * 6)])], (V.gone || []).length, (V.gnd || []).map((q) => [q[0], q[1], Math.round(q[2] * 5)])]);
+const keyOf = (V) => JSON.stringify([V.i.map((q) => q.s), V.i.length, V.act && [V.act[0], Math.round(V.act[1] * 8)], V.fr && [V.fr.id, V.fr.bar.map((b) => [b.own, Math.round(b.p * 6)])], (V.gone || []).join(), V.zt || '', (V.gnd || []).map((q) => [q[0], q[1], Math.round(q[2] * 5)])]);
 export class Frontline {
   constructor(T) { this.T = T; this.big = new Field(0, 0, T.size, 200); this.fine = null; this.key = ''; this.t = 0; this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 200; this.cf = document.createElement('canvas'); this.cf.width = this.cf.height = 128; this.vb = this.vf = -1; this.LB = []; this.LF = []; }
   // V: lo que se sabe. now: segundos de reloj real

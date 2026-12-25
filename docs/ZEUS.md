@@ -10,6 +10,8 @@ Quien juega solo o es el anfitrión puede crear, mover, editar y borrar lo que q
 | `js/sim/zeusGroup.js` | Un grupo y sus puntos de ruta. Dice a dónde ir y con qué ánimo; ver, disparar y cubrirse sigue siendo de `sim/ai.js`. |
 | `js/sim/zeusCat.js` | Catálogo: unidades, grupos, vehículos, objetos, construcciones, herramientas y límites. |
 | `js/ui/zeus.js`, `js/ui/zeusPanels.js` | Cámara, ratón y teclado; paneles. |
+| `js/ui/zeusMap.js` | El mapa grande (M): ir a un sitio, buscarlo y cambiarlo. |
+| `js/war/edit.js` | Lo que el mapa cambia de la guerra de Karzhán, y deshacer. |
 | `js/world/env.js` | Las cuatro horas del día. |
 
 ## Puntos de ruta
@@ -21,7 +23,8 @@ Mover, mover a la fuerza (sin pararse a combatir), mover con calma, buscar y des
 - Desde que se abre Zeus la partida no acaba sola, salvo que se marque en Escenario.
 - Mientras se dirige, o se lleva a otro soldado, nadie ve ni hiere al operador del anfitrión (se puede quitar).
 - Límites: 90 personas, 14 vehículos, 200 objetos y 40 sistemas (armas fijas, morteros, minas, objetivos y marcas). Se pueden quitar.
-- Lo creado con Zeus no pertenece a ninguna unidad de la guerra y **no se guarda en la campaña**.
+- Lo creado con Zeus no pertenece a ninguna unidad de la guerra y **no se guarda en la campaña**. Lo que se cambia en el mapa grande (de quién es cada sitio, milicia, vehículos, barrios, polvorines, bases, posiciones, material y territorio pintado) es la propia guerra y **sí se guarda**.
+- El territorio pintado (`s.zt`, casillas de 200 m) manda sobre el calculado hasta que un bando gana de verdad ese terreno.
 - No se puede borrar a un jugador, ni un arma fija que ya venía en el mapa. A un vecino no se le puede llevar.
 - El polvo recorta de verdad lo que se ve: hasta un 74 %, a los jugadores y a la IA.
 
