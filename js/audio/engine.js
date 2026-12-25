@@ -16,7 +16,7 @@ import { WarSound } from './war.js';
 
 
 // energía de cada paso del banco (dB, máximo en 50 ms) → ganancia para llevarlos a −18 dB y luego a su sonoridad relativa
-const STEP_DB = { sand: -11.4, dirt: -11.5, gravel: -13.5, asphalt: -15.1, concrete: -16.5, tile: -15.1, wood: -11.4, glass: -16.7, water: -11 };
+const STEP_DB = { sand: -11.4, dirt: -11.5, gravel: -13.5, asphalt: -15.1, concrete: -17.2, tile: -17.2, wood: -11.4, glass: -15, water: -11 };
 const STEP_REL = { sand: -7, dirt: -5, gravel: -1, asphalt: -1, concrete: 0, tile: 1, wood: 1, glass: 2, water: 2 };
 const STEP_GAIN = Object.fromEntries(Object.keys(STEP_DB).map((k) => [k, Math.pow(10, (-18 - STEP_DB[k] + STEP_REL[k]) / 20)]));
 const LOUD = { g19: 0.5, m4: 0.9, ak74: 0.95, akm: 1.1, pkm: 1.3, m1014: 1.15, dshk: 1.9 }; // cuánto se oye de lejos cada calibre
@@ -125,7 +125,6 @@ export class AudioEngine {
     if (!this.ready) return; const sf = this.buf.has('step_' + surf) ? surf : 'concrete', k = 'step_' + sf;
     const sg = STEP_GAIN[sf] ?? 1, d = this.lis ? Math.hypot(x - this.lis.x, y - this.lis.y) : 0, fall = isPlayer ? 1 : 1 / (1 + d / 10);
     this.play(k, x, y, { gain: loud * sg * fall * (isPlayer ? 0.17 : 0.55), wet: 0.12, z: 0.1 });
-    if (loud > 0.5) this.play('gear', x, y, { gain: loud * fall * (isPlayer ? 0.07 : 0.15), wet: 0.06 });
   }
   // explosión: cercana y lejana mezcladas por distancia, con zumbido de oídos si es muy cerca
   explosion(x, y, z = 0.5, size = 1) {

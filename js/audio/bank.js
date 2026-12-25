@@ -173,19 +173,18 @@ function step0(surf, sr, r) {
     case 'dirt': a = mixAll(n, [thump(320, 0.025, 1), gr(22, 0.08, 1000, 4000, 0.8), thump(500, 0.02, 0.45, toe), gr(10, 0.05, 1500, 4500, 0.5, toe)]); break;
     case 'gravel': a = mixAll(n, [thump(260, 0.025, 0.8), gr(90, 0.14, 800, 6000, 1.4), gr(30, 0.08, 1000, 5000, 1, toe)]); break;
     case 'asphalt': a = mixAll(n, [click(2000, 1.3, 0.006, 0.7), thump(190, 0.02, 0.9), gr(8, 0.03, 3500, 7000, 0.5), click(2300, 1.3, 0.005, 0.35, toe), burst(sr, r, (0.05 * sr) | 0, 'hp', 3000, 0.7, 0.003, 0.012, 0.1, toe)]); break;
-    case 'tile': a = mixAll(n, [click(3500, 2, 0.004, 0.9), [modal(n, sr, rndModes(r, 3, 1800, 3000, 0.02, 0.05, 0.5, 1), r), 0, 0.5], thump(210, 0.018, 0.7), click(3800, 2, 0.003, 0.45, toe)]); break;
+    case 'tile': a = mixAll(n, [click(2700, 0.9, 0.0045, 0.9), thump(230, 0.02, 0.95), thump(620, 0.008, 0.5), click(2900, 0.9, 0.0035, 0.42, toe)]); break;
     case 'wood': { const parts = [burst(sr, r, (0.1 * sr) | 0, 'bp', r.range(200, 300), 4, 0.002, 0.05, 2.2), click(1500, 1.2, 0.004, 0.4), burst(sr, r, (0.08 * sr) | 0, 'bp', r.range(250, 330), 4, 0.002, 0.04, 1.1, toe)];
-      if (r.chance(0.3)) { const c = f32((0.3 * sr) | 0); let ph = 0; const f = r.range(140, 260); for (let i = 0; i < c.length; i++) { ph += f / sr; c[i] = ((ph % 1) * 2 - 1) * (0.5 + 0.5 * Math.sin(i / sr * 2 * Math.PI * 35)); } filt(c, 'bp', 900, 2, sr); env(c, sr, 0.05, 0.12); parts.push([c, 0.08 * sr, 0.25]); }
       a = mixAll(n, parts); break; }
-    case 'glass': a = mixAll(n, [thump(260, 0.02, 0.7), gr(40, 0.1, 3000, 8000, 1), [modal(n, sr, rndModes(r, 8, 4000, 10000, 0.008, 0.03, 0.4, 1), r), 0, 0.8]]); break;
-    default: a = mixAll(n, [click(2800, 1.6, 0.005, 0.8), thump(200, 0.02, 0.9), [modal(n, sr, rndModes(r, 2, 1100, 1600, 0.02, 0.04, 0.5, 1), r), 0, 0.15], click(3000, 1.6, 0.004, 0.4, toe)]);
+    case 'glass': a = mixAll(n, [thump(260, 0.02, 0.7), gr(70, 0.12, 2200, 6500, 1.2), gr(26, 0.07, 2500, 6500, 0.8, toe)]); break;
+    default: a = mixAll(n, [click(2300, 0.9, 0.005, 0.8), thump(200, 0.02, 0.95), thump(560, 0.008, 0.4), click(2500, 0.9, 0.004, 0.38, toe)]);
   }
   return fade(norm(a, 0.9), sr, 0, 0.04);
 }
+// roce de tela y cinchas, sin nada que tintinee
 function gear(sr, r) {
   const n = (0.45 * sr) | 0, a = f32(n);
   const ru = white(n, r); filt(ru, 'bp', r.range(1800, 3200), 0.8, sr); env(ru, sr, 0.04, 0.12); am(ru, sr, r.range(7, 12), 0.7, r); add(a, ru, 0, 0.5);
-  for (let k = 0; k < r.int(0, 3); k++) add(a, modal((0.08 * sr) | 0, sr, rndModes(r, 2, 3000, 7000, 0.01, 0.025, 0.5, 1), r), r.range(0.02, 0.3) * sr, 0.6);
   return fade(norm(a, 0.8), sr, 0.01, 0.05);
 }
 // ------------------------------------------------------------------ foley
