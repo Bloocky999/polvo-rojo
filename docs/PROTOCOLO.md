@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v6
+# Protocolo de red · uc-v7
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -36,7 +36,7 @@ Paquete: `[tipo u8 = 2][hora f32][n u16][n × 29 B][m u8][m × (arma fija u16, �
 | 22 | recarga (255 = no) | u8 |
 | 23 | arma | u8 |
 | 24 | arma fija: su número + 1 (0, ninguna) | u16 |
-| 26 | inclinación pedida | i8 |
+| 26 | bits 0-1: inclinación pedida + 1 · bits 2-3: láser (1) y linterna (2) infrarrojos encendidos · bits 4-7: calor del arma, de 0 a 15 | u8 |
 | 27 | **a quién atiende** (cura o munición) | u16 |
 
 - Cada paquete pesa ≤ 1100 bytes (37 personajes) y se entiende solo. Perder uno no estropea la instantánea entera.

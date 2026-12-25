@@ -559,9 +559,12 @@ void main(){ vec3 c=texture(uSrc,vUv).rgb; float l=max(c.r,max(c.g,c.b)); O=vec4
 // ---------------------------------------------------------------- post-proceso final
 export const POST_FS = HEAD + `
 in vec2 vUv; out vec4 O;
-uniform sampler2D uLit, uBloom; uniform vec4 uFX; uniform vec4 uFX2; uniform vec2 uRes; uniform float uT, uNight, uGrain, uNV; uniform vec3 uNVC[4]; uniform vec2 uNVN;
+uniform sampler2D uLit, uBloom; uniform vec4 uFX; uniform vec4 uFX2; uniform vec2 uRes; uniform float uT, uNight, uGrain, uNV; uniform vec3 uNVC[4]; uniform vec2 uNVN; uniform vec4 uHz; uniform float uHzK, uHzR;
 void main(){
-  vec2 uv=vUv, dc=uv-.5; float r2=dot(dc,dc);
+  vec2 uv=vUv;
+  // el aire caliente sobre el cañón hace temblar lo que hay detrás
+  if(uHzK>0.){ vec2 px=(uv-uHz.xy)*uRes, ba=(uHz.zw-uHz.xy)*uRes; float h=clamp(dot(px,ba)/max(dot(ba,ba),1e-4),0.,1.), d=length(px-ba*h)/uHzR, w=exp(-d*d)*uHzK; if(w>.01){ vec2 q=uv*uRes; uv+=w*vec2(sin(q.y*.13-uT*11.)+.6*sin(q.x*.09+q.y*.06+uT*7.3), .7*sin(q.x*.12-uT*9.1)+.5*sin(q.y*.1-uT*13.))*.85/uRes; } }
+  vec2 dc=uv-.5; float r2=dot(dc,dc);
   float ca=(uFX.x*0.5+uFX.y*0.8+uFX2.x)*0.006;
   vec3 c; c.r=texture(uLit,uv+dc*ca).r; c.g=texture(uLit,uv).g; c.b=texture(uLit,uv-dc*ca).b;
   if(uFX2.y>0.){ vec3 bl=(texture(uLit,uv+vec2(0.003,0.)).rgb+texture(uLit,uv-vec2(0.003,0.)).rgb+texture(uLit,uv+vec2(0.,0.004)).rgb+texture(uLit,uv-vec2(0.,0.004)).rgb)*.25; c=mix(c,bl,uFX2.y*smoothstep(0.02,0.25,r2)); }

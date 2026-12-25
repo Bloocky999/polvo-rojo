@@ -2,7 +2,7 @@
 // brújula, objetivo, retícula que refleja la dispersión real y avisos de dirección de impacto.
 import { EMPK } from '../sim/emplacements.js';
 import { clamp, TAU, store } from '../core/util.js';
-import { ammoIn, HEAVY73 } from '../sim/weapons.js';
+import { ammoIn, HEAVY73, hotOf } from '../sim/weapons.js';
 import { FieldMap } from './fieldmap.js';
 import { VehHud } from './vehhud.js';
 import { MortarPanel } from './mortar.js';
@@ -13,9 +13,9 @@ import { ROLES, ITEMS, lowAmmo } from '../sim/items.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
 import { hasArt } from './guns.js';
-import { drawBuilt } from './parts.js';
+import { drawBuilt, fitKey } from './parts.js';
 import { rankIx, rankOf } from '../sim/vet.js';
-const $ = (id) => document.getElementById(id), h2 = (gun) => (gun.heat || 0) > 0.6;
+const $ = (id) => document.getElementById(id), h2 = (gun) => hotOf(gun) > 0.6;
 
 const g_at = (v) => v.toWorld(...v.def.trunk.at);
 export class HUD {
@@ -95,12 +95,12 @@ export class HUD {
       if (pc.treated) { const who = g.actors.find((o) => o.act && o.act.type === 'aid' && o.act.target === a); tags.push(`<span class="tag warn">${who && who.act.supply ? 'Te pasan munición' : 'Te están curando'}: quieto</span>`); } if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
       $('tags').innerHTML = tags.join('');
       // arma
-      $('wName').textContent = a.glMode ? 'M203' : gun.w.name.split(/ · | \+ /)[0] + (gun.sil ? ' SD' : ''); { const ak = gun.id + (gun.sil ? 's' : '') + (gun.grip ? 'g' : ''); if (this.artK !== ak) { this.artK = ak; const c = $('wArt'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); c.hidden = !hasArt(gun.id); if (!c.hidden) drawBuilt(x, gun.id, gun, c.width, c.height, 0.01); } } const left = ammoIn(gun); $('rnd').textContent = left;
+      $('wName').textContent = a.glMode ? 'M203' : gun.w.name.split(/ · | \+ /)[0] + (gun.sil ? ' SD' : ''); { const ak = gun.id + fitKey(gun); if (this.artK !== ak) { this.artK = ak; const c = $('wArt'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); c.hidden = !hasArt(gun.id); if (!c.hidden) drawBuilt(x, gun.id, gun, c.width, c.height, 0.01); } } const left = ammoIn(gun); $('rnd').textContent = left;
       const cnt = gun.mag + gun.chamber; $('rnd').className = 'rnd' + (cnt === 0 ? ' out' : cnt <= Math.ceil(gun.w.mag * 0.2) ? ' low' : '');
       const TW = a.mount && a.mount.list ? a.mount : null, TC = TW && TW.sel === 0; $('mags').innerHTML = TC ? `<em>${HEAVY73.pg15v.short} ${TW.am.pg15v}, ${HEAVY73.og15v.short} ${TW.am.og15v}</em>` : gun.w.tube ? `<em>+${gun.mags[0] || 0} cartuchos</em>` : gun.mags.slice(0, 9).map((m) => `<span><u style="height:${Math.min(100, (m / gun.w.mag) * 100)}%"></u></span>`).join('') + (gun.mags.length > 9 ? `<em>+${gun.mags.length - 9}</em>` : '');
       { const gl = !a.glMode && !a.mount && a.primary && a.primary.gl; $('wCal').textContent = TC ? HEAVY73[TW.main.chamber ? TW.main.ammo : TW.want].name + (TW.main.chamber ? ', en recámara' : ', cargando') : ((gun.ammo && AMMO[gun.ammo] && AMMO[gun.ammo].name.replace(gun.w.cal, '').replace(/^[ ,]+/, '')) || gun.w.cal) + (gun.prefAmmo && gun.prefAmmo !== gun.ammo && AMMO[gun.prefAmmo] ? ' → ' + AMMO[gun.prefAmmo].short : '') + (gl ? `, 40 mm ×${gl.mag + gl.chamber + gl.mags.length}` : a.glMode ? ', V: fusil' : ''); }
-      { const h = gun.heat || 0; $('wHeat').style.width = h * 100 + '%'; $('wHeat').style.background = h > 0.85 ? C('no') : h > 0.6 ? C('wa') : ''; const A = a.act && a.act.type;
-        const stt = TW && !TW.ok() ? (TW.v.hp[TC ? 'gun' : 'pkt'] <= 0 ? 'Averiada' : 'Cañón obstruido') : TC && TW.ld > 0 ? `Cargando ${Math.round(TW.ld * 100)} %` : A === 'clear' ? 'Desencasquillando' : A === 'barrel' ? 'Cambiando cañón' : gun.jam ? 'Encasquillada: R' : gun.hot ? (gun.w.barrel ? 'Al rojo: mantén R' : 'Sobrecalentada') : h > 0.65 ? 'Caliente' : '';
+      { const h = hotOf(gun), sv = gun.sil && (gun.ch || 0) > (gun.heat || 0), bad = gun.sil && gun.cw >= 1; $('wHeat').style.width = h * 100 + '%'; $('wHeat').style.background = h > 0.85 ? C('no') : h > 0.6 ? C('wa') : ''; const A = a.act && a.act.type;
+        const stt = TW && !TW.ok() ? (TW.v.hp[TC ? 'gun' : 'pkt'] <= 0 ? 'Averiada' : 'Cañón obstruido') : TC && TW.ld > 0 ? `Cargando ${Math.round(TW.ld * 100)} %` : A === 'clear' ? 'Desencasquillando' : A === 'canon' ? 'Enroscando el supresor' : A === 'canoff' ? 'Quitando el supresor' : A === 'barrel' ? (a.act.n || 'Cambiando cañón') : gun.jam ? 'Encasquillada: R' : gun.hot ? (gun.w.barrel ? 'Al rojo: mantén R' : 'Sobrecalentada') : bad ? 'Supresor reventado: O' : sv && h > 0.8 ? 'Supresor al rojo' : gun.sil && gun.cw > 0.4 && h > 0.3 ? 'Supresor quemado' : h > 0.65 ? 'Caliente' : '';
         $('wState').textContent = stt; $('wState').style.color = h > 0.65 && !gun.jam && !gun.hot ? C('wa') : ''; $('wHeatRow').classList.toggle('fade', h < 0.22 && !stt); }
       // barra de atajos 4-7
       if (a.inv) { const key = a.inv.quick.map((id) => id + ':' + (id ? a.inv.count((i) => i.def.id === id) : 0)).join('|'); if (key !== this.qKey) { this.qKey = key; const host = $('quick'); host.innerHTML = '';
@@ -185,7 +185,7 @@ export class HUD {
     x.strokeStyle = a.ads ? 'rgba(235,240,232,0.95)' : 'rgba(225,230,222,0.75)'; x.lineWidth = ui.cross; x.beginPath(); x.arc(mx, my, rad, 0, TAU); x.stroke();
     for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2; x.beginPath(); x.moveTo(mx + Math.cos(an) * (rad + 3), my + Math.sin(an) * (rad + 3)); x.lineTo(mx + Math.cos(an) * (rad + 9), my + Math.sin(an) * (rad + 9)); x.stroke(); }
     x.fillStyle = '#f0f3ee'; x.fillRect(mx - 1, my - 1, 2, 2);
-    x.globalAlpha = 1; const gun = a.gun; const prog = a.act && a.act.type === 'mortar' && a.act.pack ? a.act.t : gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel' || a.act.type === 'extract') ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
+    x.globalAlpha = 1; const gun = a.gun; const prog = a.act && a.act.type === 'mortar' && a.act.pack ? a.act.t : gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel' || a.act.type === 'canon' || a.act.type === 'canoff' || a.act.type === 'extract') ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
     // M203 / RPG: arco (o línea) hasta el punto apuntado, zona de efecto y distancia
     if (gun.w.launcher && a.alive && !g.mapOpen) { const [tx, ty] = R.toScreen(inp.wx, inp.wy), dd = Math.hypot(tx - px, ty - py), dm = Math.hypot(inp.wx - a.x, inp.wy - a.y);
       const K = gun.w.rocket ? rock(gun.ammo) : null, armed = dm >= (K ? K.arm : 14), col = armed ? '214,163,65' : '200,87,75';

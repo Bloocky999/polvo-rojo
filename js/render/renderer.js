@@ -59,7 +59,7 @@ export class Renderer {
       uEye: [0, 0, 1.55, 60], uAll: 0, uDust: 0, uFar: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
     }, common));
     this.brightShader = PX.Shader.from(VS, BRIGHT_FS, { uSrc: PX.Texture.EMPTY, uTh: 0.8 });
-    this.postShader = PX.Shader.from(VS, POST_FS, { uLit: PX.Texture.EMPTY, uBloom: PX.Texture.EMPTY, uFX: [0, 0, 0, 0], uFX2: [0, 0, 0, 0], uRes: [1, 1], uT: 0, uNight: 0, uGrain: 0.03, uNV: 0, uNVC: new Float32Array(12), uNVN: [1, 1] });
+    this.postShader = PX.Shader.from(VS, POST_FS, { uLit: PX.Texture.EMPTY, uBloom: PX.Texture.EMPTY, uFX: [0, 0, 0, 0], uFX2: [0, 0, 0, 0], uRes: [1, 1], uT: 0, uNight: 0, uGrain: 0.03, uNV: 0, uNVC: new Float32Array(12), uNVN: [1, 1], uHz: [0, 0, 0, 0], uHzK: 0, uHzR: 1 });
     this.blur = new PX.BlurFilter(10, 4); this.blur.padding = 0; this.shBlur = new PX.BlurFilter(3, 3); this.shBlur.padding = 0;
     this.cam = { x: 50, y: 40, zoom: 1, shake: 0, kx: 0, ky: 0 };
     this.bldRoofHidden = []; this.frameMs = 16; this.adapt = 1;
@@ -231,6 +231,7 @@ export class Renderer {
     // post
     const p = this.postShader.uniforms; p.uLit = this.rtLit; p.uBloom = this.rtB2; p.uRes = [this.sw, this.sh]; p.uT = t;
     p.uFX = st.post.fx; p.uFX2 = st.post.fx2; p.uGrain = st.post.grain ?? 0.028; p.uNV = st.nv ? st.nv[0] : 0; if (st.nvg && st.nvg !== this.nvg) { this.nvg = st.nvg; p.uNVC.set(st.nvg.c.flat()); p.uNVN = [st.nvg.n, st.nvg.v]; }
+    { const h = st.haze; p.uHzK = h ? h[4] : 0; if (h) { p.uHz = [(h[0] - x0) / vw, (h[1] - y0) / vh, (h[2] - x0) / vw, (h[3] - y0) / vh]; p.uHzR = 0.13 * ppm; } }
     R.render(this.postStage, { clear: true });
   }
   // conversiones pantalla ↔ mundo (píxeles CSS)

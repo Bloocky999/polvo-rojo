@@ -30,7 +30,16 @@ export const WEAPONS = {
 // calor por disparo (fracción del límite del cañón): con fuego continuo un fusil se satura hacia los 130-160
 // disparos, una ametralladora de cinta hacia los 250-350; el ánima se enfría más deprisa cuanto más caliente está
 const HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, at4: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, m240_t: 1 / 340, dshk: 1 / 220, grom: 0, pkt: 1 / 420, m2: 1 / 240 };
-export function coolGun(gun, dt) { if (gun.heat > 0) gun.heat = Math.max(0, gun.heat - dt * (0.006 + 0.03 * gun.heat)); if (gun.hot && gun.heat < 0.8) gun.hot = false; }
+export function coolGun(gun, dt) { if (gun.heat > 0) gun.heat = Math.max(0, gun.heat - dt * (0.006 + 0.03 * gun.heat)); if (gun.hot && gun.heat < 0.8) gun.hot = false; if (gun.ch > 0) gun.ch = Math.max(0, gun.ch - dt * (0.005 + 0.024 * gun.ch)); }
+// el supresor se traga el gas de cada disparo y se calienta antes que el cañón (ch, de 0 a 1). Al rojo, el gas se le va comiendo los tabiques por
+// dentro (cw, de 0 a 1): cada vez calla menos y, a fuerza de insistir, revienta. Frío y a ráfagas cortas no se gasta
+const CANH = { m4: 1 / 95, m4gl: 1 / 95, mk14: 1 / 58, g19: 1 / 85 }, CANLIFE = 45;
+export function canShot(gun) { gun.ch = Math.min(1, (gun.ch || 0) + (CANH[gun.id] || 1 / 90)); const o = gun.cw || 0; if (gun.ch > 0.8 && o < 1) gun.cw = Math.min(1, o + (gun.ch - 0.8) * 5 / CANLIFE); return o < 1 && gun.cw >= 1; }
+export const quiet = (gun) => (gun.sil && !(gun.cw >= 1) ? 1 : 0), hotOf = (gun) => Math.max(gun.heat || 0, gun.sil ? gun.ch || 0 : 0);
+// poner el supresor, de 0 a 1 (quitarlo es lo mismo al revés): sacarlo de la bolsa, llevarlo a la boca del cañón, enroscarlo y comprobar que no se
+// mueve. in: cuánto falta para que llegue al cañón · off: cuánto queda por enroscar · turn: giro
+export const CANT = { arm: 0.13, bag: 0.17, at: 0.31, s0: 0.36, s1: 0.86, end: 0.93 };
+export const canStep = (u) => { const k = Math.max(0, Math.min(1, (u - CANT.s0) / (CANT.s1 - CANT.s0))), n = Math.min(2, Math.floor(k * 3)), q = k * 3 - n, e = q * q * (3 - 2 * q); return { in: Math.max(0, Math.min(1, 1 - (u - CANT.bag) / (CANT.at - CANT.bag))), off: 1 - (n + e) / 3, turn: (n + e) * 4.2, tw: k > 0 && k < 1 ? Math.sin(q * Math.PI) : 0 }; };
 const MT = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' };
 for (const k in WEAPONS) { WEAPONS[k].id = k; WEAPONS[k].magType = MT[k] || null; WEAPONS[k].heat = HEAT[k] ?? 1 / 150; WEAPONS[k].barrel = k === 'm249' || k === 'pkm' || k === 'pkm_t' || k === 'm240_t'; } export const HEAVY73 = { pg15v: { name: 'PG-15V', full: 'PG-15V de carga hueca', short: 'HEAT' }, og15v: { name: 'OG-15V', full: 'OG-15V de fragmentación', short: 'HE' } };
 
@@ -52,11 +61,14 @@ export function makeGun(id, magsOverride) {
   if (w.launcher) return { ammo: ammoOf(w), w, id, mag: 0, chamber: 1, mags: Array(Math.max(0, n - 1)).fill(1), mode: 0, cd: 0, reload: -1, reloadDur: 0, empty: false, bloom: 0, recoil: 0, trig: false, heat: 0, jam: false, hot: false };
   return { ammo: ammoOf(w), w, id, mag: w.mag, chamber: 1, mags: Array(Math.max(0, n - 1)).fill(w.mag), mode: w.modes.length - 1, cd: 0, reload: -1, reloadDur: 0, empty: false, bloom: 0, recoil: 0, trig: false, heat: 0, jam: false, hot: false };
 }
-// armas que admiten supresor, y cuánto se oye un disparo (m). Con él, la bala sigue siendo supersónica: chasca al pasar, pero no se sabe bien de dónde sale
+// armas que admiten supresor, y cuánto se oye un disparo (m)
 export const CAN = new Set(['m4', 'm4gl', 'mk14', 'g19']);
 // armas con raíl para una empuñadura delantera: sujeta mejor el cañón, así que sube menos y se abre menos en ráfaga. Con el M203 no cabe
 export const GRIP = new Set(['m4', 'mk14']), gripK = (gun) => (gun.grip && GRIP.has(gun.id) ? 0.78 : 1);
-export const loudOf = (gun) => (gun.sil ? Math.round(gun.w.loud * (gun.id === 'g19' ? 0.17 : 0.26)) : gun.w.loud);
+// raíl arriba y al costado: láser infrarrojo y linterna infrarroja. Solo se ven con visor nocturno
+export const RAIL = new Set(['m4', 'm4gl', 'mk14', 'm249']), irBits = (gun) => (gun && RAIL.has(gun.id) ? (gun.las ? 1 : 0) | (gun.ilu ? 2 : 0) : 0);
+// sin el estampido todavía queda el chasquido de la bala: se oye a menos de la mitad de distancia, no a unos pocos metros
+export const loudOf = (gun) => { if (!gun.sil) return gun.w.loud; const w = gun.cw || 0, k = gun.id === 'g19' ? 0.28 : 0.42; return Math.round(gun.w.loud * (w >= 1 ? 0.92 : k + (0.75 - k) * w * w)); };
 export const ammoIn = (gun) => gun.mag + gun.chamber;
 
 // ---------------------------------------------------------------- munición

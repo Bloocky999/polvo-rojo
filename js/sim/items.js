@@ -78,8 +78,8 @@ export function mkItem(id, data = {}) {
   return it;
 }
 // objeto ↔ datos sueltos, para enviarlo a otra máquina (con su arma, cargadores y lo que lleve dentro)
-const GUN_KEYS = ['id', 'mag', 'chamber', 'ammo', 'mags', 'mode', 'heat', 'hot', 'jam', 'magDef', 'prefAmmo', 'empty', 'sil', 'grip'];
-const packGun = (g) => { const o = {}; for (const k of GUN_KEYS) if (g[k] !== undefined && g[k] !== null) o[k] = k === 'heat' ? +g[k].toFixed(2) : k === 'mags' ? g[k].slice() : g[k]; return o; };
+const GUN_KEYS = ['id', 'mag', 'chamber', 'ammo', 'mags', 'mode', 'heat', 'hot', 'jam', 'magDef', 'prefAmmo', 'empty', 'sil', 'grip', 'las', 'ilu', 'ch', 'cw'];
+const packGun = (g) => { const o = {}; for (const k of GUN_KEYS) if (g[k] !== undefined && g[k] !== null) o[k] = k === 'heat' || k === 'ch' || k === 'cw' ? +g[k].toFixed(2) : k === 'mags' ? g[k].slice() : g[k]; return o; };
 const unpackGun = (o) => { const g = makeGun(o.id, 1); for (const k of GUN_KEYS) if (o[k] !== undefined) g[k] = o[k]; return g; };
 export function packItem(it) {
   const o = { u: it.uid, i: it.id, x: it.x, y: it.y, r: it.rot ? 1 : 0 }; if (it.count !== undefined) o.c = it.count; if (it.ammo) o.a = it.ammo; if (it.uses !== undefined) o.n = it.uses;
@@ -98,7 +98,7 @@ export function unpackInv(d) { const inv = new Inventory(); for (const k in inv.
 export function topUp(inv, role, ammo, have, kit) {
   const full = kit ? unpackInv(kit) : buildLoadout(role, ammo), cost = { ammo: 0, med: 0, no: 0 }, pay = (k, q) => { if (have[k] - cost[k] < q) { cost.no++; return false; } cost[k] += q; return true; }, med = (d) => d.kind === 'med';
   for (const k in full.slots) if (!inv.slots[k] && full.slots[k] && pay('ammo', k === 'primary' ? 3 : 0.5)) inv.slots[k] = full.slots[k].grid ? mkItem(full.slots[k].id) : full.slots[k];
-  for (const it of inv.all()) if (it.def.cap > 1 && it.count < it.def.cap) { const q = 0.12 * (1 - it.count / it.def.cap); if (pay('ammo', q)) it.count = it.def.cap; } for (const k of ['primary', 'sidearm']) { const G = inv.slots[k] && inv.slots[k].gun; if (G) { G.jam = 0; G.heat = 0; G.hot = false; } }
+  for (const it of inv.all()) if (it.def.cap > 1 && it.count < it.def.cap) { const q = 0.12 * (1 - it.count / it.def.cap); if (pay('ammo', q)) it.count = it.def.cap; } for (const k of ['primary', 'sidearm']) { const G = inv.slots[k] && inv.slots[k].gun; if (G) { G.jam = 0; G.heat = G.ch = G.cw = 0; G.hot = false; } }
   const n = {}, w = {}; for (const it of inv.all()) n[it.id] = (n[it.id] || 0) + 1; for (const it of full.all()) w[it.id] = (w[it.id] || 0) + 1; for (const it of full.all().slice()) { if ((n[it.id] || 0) >= w[it.id]) continue; const m = med(it.def); if (!pay(m ? 'med' : 'ammo', m ? 0.25 : 0.12)) continue; it.parent.remove(it); if (inv.add(it)) n[it.id] = (n[it.id] || 0) + 1; }
   return cost;
 }
@@ -125,7 +125,7 @@ export class Grid {
   remove(it) { const i = this.items.indexOf(it); if (i >= 0) this.items.splice(i, 1); if (it.parent === this) it.parent = null; }
   weight() { return this.items.reduce((s, it) => s + itemKg(it), 0); }
 }
-export function itemKg(it) { let k = it.def.kg || 0.1; if (it.gun) k += (it.gun.sil ? 0.45 : 0) + (it.gun.grip ? 0.18 : 0); if (it.grid) k += it.grid.weight(); if (it.def.gun === 'at4' && !it.gun.chamber) return 0.1; if (it.def.kind === 'mag') k *= 0.35 + 0.65 * (it.count / it.def.cap); return k; }
+export function itemKg(it) { let k = it.def.kg || 0.1; if (it.gun) k += (it.gun.sil ? 0.45 : 0) + (it.gun.grip ? 0.18 : 0) + (it.gun.las ? 0.21 : 0) + (it.gun.ilu ? 0.16 : 0); if (it.grid) k += it.grid.weight(); if (it.def.gun === 'at4' && !it.gun.chamber) return 0.1; if (it.def.kind === 'mag') k *= 0.35 + 0.65 * (it.count / it.def.cap); return k; }
 
 // Inventario de un personaje: ranuras de equipo, portaplacas con portacargadores, bolsillos y mochila
 export class Inventory {

@@ -190,9 +190,15 @@ export class FX {
   // v en metros; en ráfaga se acumula un poco
   kick(v) { const c = this.R.cam; c.kick = Math.min(v * 1.7, v + (c.kick || 0) * 0.45); }
   // humo del cañón caliente
-  barrelSmoke(a, heat, dt) {
-    const M = a.mount, L = M ? M.len : 0.85, ox = M ? M.x : a.x, oy = M ? M.y : a.y; if (Math.random() >= (heat - 0.45) * dt * 9) return;
-    this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: ox + Math.cos(a.aim) * L * rnd(0.65, 1), y: oy + Math.sin(a.aim) * L * rnd(0.65, 1), z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55), a0: 0.12 + heat * 0.22, a1: 0, life: rnd(1, 1.8), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) });
+  // el cañón caliente humea: un hilo mientras se tira y bastante más al parar, cuando nada se lo lleva. q: segundos desde el último disparo
+  barrelSmoke(a, heat, dt, q = 9) {
+    const M = a.mount, L = M ? M.len : a.gun.id === 'g19' ? 0.45 : 0.85 + (a.gun.sil ? 0.14 : 0), ox = M ? M.x : a._dx ?? a.x, oy = M ? M.y : a._dy ?? a.y, k = q > 0.35 && q < 7 ? 1.9 : 1; if (Math.random() >= (heat - 0.4) * dt * 15 * k) return;
+    this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: ox + Math.cos(a.aim) * L * rnd(0.72, 1), y: oy + Math.sin(a.aim) * L * rnd(0.72, 1), z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55) * (0.8 + heat * 0.5), a0: 0.1 + heat * 0.24, a1: 0, life: rnd(1, 2), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) });
+  }
+  // un supresor quemado revienta: llamarada de costado, chispas y trozos de tabique
+  canBlow(x, y, ang) {
+    this.muzzle(x, y, ang, 'mk14'); this.light(x, y, 1.3, 7, [1, 0.6, 0.25], 3, 0.09, 5); for (let k = 0; k < 4; k++) this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, vx: rnd(-1.4, 1.4), vy: rnd(-1.4, 1.4), s0: 0.15, s1: rnd(0.6, 1), a0: 0.4, a1: 0, life: rnd(0.8, 1.7), drag: 0.05, tint: 0x8d8780, wind: 1.2 });
+    for (const s of [-1, 1]) this.impact(x - Math.cos(ang) * 0.1, y - Math.sin(ang) * 0.1, 1.3, 'metal', 0x888888, Math.cos(ang + s * 1.3), Math.sin(ang + s * 1.3), true);
   }
   // salida de una granada de 40 mm o de un cohete (con su chorro trasero)
   launch(kind, ox, oy, ang) {

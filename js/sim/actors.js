@@ -2,7 +2,8 @@
 // manejo del arma (cargadores reales, recámara, recarga táctica o en vacío) y pisadas.
 import { holdover } from './ranges.js';
 import { angDiff, clamp, srnd as rnd, S as RNGG } from '../core/util.js';
-import { WEAPONS, makeGun, coolGun, ammoW, CAN, GRIP, gripK, loudOf } from './weapons.js';
+import { WEAPONS, makeGun, coolGun, ammoW, CAN, GRIP, RAIL, gripK, loudOf, quiet, hotOf, canShot, irBits, CANT } from './weapons.js';
+const FIXING = /^(clear|barrel|canon|canoff)$/; // con el arma a medio montar
 import { mkItem, MAGITEM } from './items.js';
 import { makeKit } from './kit.js';
 import { gesture, drop } from './gestures.js';
@@ -223,6 +224,7 @@ export class Actor {
   updateAct(dt) {
     if (this.act && this.act.soft) drop(this); const A = this.act; if (!A) return;
     A.t += dt / A.dur; if (A.cycle) A.cyc = (A.cyc || 0) + dt / A.cycle;
+    while (A.cues && A.cues.length && A.t >= A.cues[0][0]) { const [, k, v] = A.cues.shift(); this.g.audio?.foley(k, this.x, this.y, v); }
     if (A.mid && A.t >= 0.5) { const f = A.mid; A.mid = null; f(); }
     if (A.t >= 1) { if (A.loop) { A.t = 0; return; } this.act = null; A.done && A.done(); }
   }
@@ -321,7 +323,7 @@ export class Actor {
   updateGun(dt) {
     this.updateAct(dt); this.updateLean(dt); this.updateOver(dt);
     for (const q of this.guns) { coolGun(q, dt); if (q.gl) coolGun(q.gl, dt); } if (this.mount) coolGun(this.mount.gun, dt);
-    if (this.gun.heat > 0.5 && this.alive) this.g.fx.barrelSmoke(this, this.gun.heat, dt);
+    { const G = this.gun, h = hotOf(G), q = this.g.time - this.lastShot; if (h > 0.45 && this.alive) { this.g.fx.barrelSmoke(this, h, dt, q); if (h > 0.5 && q > 1.4 && RNGG.next() < dt * h * 1.5) this.g.audio?.foley('hot_tick', this.x, this.y, 0.25 + h * 0.35); } } // humea y, al enfriarse, el metal chasca
     const gun = this.gun, w = gun.w; gun.cd -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 0.05 - gun.bloom * dt * 3); gun.recoil = Math.max(0, gun.recoil - dt * 9);
     if (gun.reload >= 0) {
       const t0 = gun.reload; gun.reload += dt / gun.reloadDur; const t = gun.reload; playCues(this.g.audio, gun, t0, t, this.x, this.y);
@@ -346,29 +348,34 @@ export class Actor {
       }
     }
   }
-  canFire() { const gun = this.gun; if (this.stagT > this.g.time) return false; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.lying && (this.overK === 0 || this.overK > 0.85) && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (this.act.type === 'clear' || this.act.type === 'barrel' || this.act.type === 'glswap')); }
+  canFire() { const gun = this.gun; if (this.stagT > this.g.time) return false; if ((this.veh || this.trans) && (!this.veh || !this.g.vehicles.canFire(this))) return false; return this.alive && !this.lying && (this.overK === 0 || this.overK > 0.85) && gun.reload < 0 && gun.cd <= 0 && !this.sprint && !(this.act && (FIXING.test(this.act.type) || this.act.type === 'glswap')); }
   // encasquillamiento: tirar del cerrojo, sacar el cartucho atascado y volver a alimentar
   startClear() {
-    const gun = this.gun; if (!gun.jam || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel')) || this.busy) return false;
+    const gun = this.gun; if (!gun.jam || (this.act && FIXING.test(this.act.type)) || this.busy) return false;
     if (gun.reload >= 0) gun.reload = -1; const [bk, go] = boltKeys(gun);
     this.g.audio?.foley(bk, this.x, this.y, 0.9);
     this.act = { type: 'clear', t: 0, dur: (gun.w.barrel ? 2.4 : 1.5) * (this.isPlayer ? 1 : 1.2), mid: () => this.g.audio?.foley(go, this.x, this.y, 0.9),
       done: () => { gun.jam = false; gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; } this.g.fx.casing(this.x, this.y, this.aim, gun.id, null); } };
     return true;
   }
-  // cambio de cañón (ametralladoras de cinta): el de repuesto entra frío
-  // poner o quitar el supresor: hay que soltar el guardamanos un par de segundos
+  // poner o quitar el supresor: el arma se recoge contra el cuerpo, la mano izquierda lo saca de la bolsa y lo enrosca en la boca del cañón. Quitarlo
+  // es lo mismo al revés. Uno reventado se puede quitar, pero no volver a poner
   startCan() {
-    const gun = this.gun; if (!CAN.has(gun.id) || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.7);
-    this.act = { type: 'barrel', t: 0, dur: gun.id === 'g19' ? 1.6 : 2.2, mid: () => this.g.audio?.foley('selector', this.x, this.y, 0.8), done: () => { gun.sil = gun.sil ? 0 : 1; this.g.audio?.foley('switch', this.x, this.y, 0.5); } }; return true;
+    const gun = this.gun, on = gun.sil ? 0 : 1; if (!CAN.has(gun.id) || (on && gun.cw >= 1) || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; if (gun.reload >= 0) gun.reload = -1;
+    const T = CANT, d = (T.s1 - T.s0) / 3, turns = [0, 1, 2].map((k) => [T.s0 + d * k, 'can_turn', 0.8]), cues = on ? [[0.1, 'gear', 0.5], [T.at - 0.01, 'can_tap', 0.8], ...turns, [T.s1, 'can_lock', 1]] : [[1 - T.end, 'can_lock', 0.8], ...turns.map(([, k, v], i) => [1 - T.s1 + d * i, k, v]), [1 - T.s0, 'can_off', 0.8], [0.88, 'gear', 0.45]];
+    this.act = { type: on ? 'canon' : 'canoff', t: 0, dur: (gun.id === 'g19' ? 2.3 : gun.id === 'mk14' ? 2.95 : 2.75) * (on ? 1 : 0.92), cues, done: () => { gun.sil = on; } }; return true;
   }
-  // montar o quitar la empuñadura delantera, con las manos y sin prisa
-  startGrip() {
-    const gun = this.gun; if (!GRIP.has(gun.id) || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.7);
-    this.act = { type: 'barrel', t: 0, dur: 2.6, mid: () => this.g.audio?.foley('selector', this.x, this.y, 0.8), done: () => { gun.grip = gun.grip ? 0 : 1; this.g.audio?.foley('switch', this.x, this.y, 0.5); } }; return true;
+  // montar o quitar la empuñadura (grip), el láser (las) o la linterna infrarroja (ilu), con las manos y sin prisa
+  startFit(p) {
+    const gun = this.gun, on = gun[p] ? 0 : 1; if (!(p === 'grip' ? GRIP : RAIL).has(gun.id) || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; if (gun.reload >= 0) gun.reload = -1;
+    this.act = { type: 'barrel', n: on ? 'Montando' : 'Desmontando', t: 0, dur: 2.2, cues: on ? [[0.1, 'gear', 0.5], [0.45, 'can_turn', 0.6], [0.85, 'clip_on', 0.9]] : [[0.1, 'clip_off', 0.9], [0.4, 'can_turn', 0.6], [0.8, 'gear', 0.5]], done: () => { gun[p] = on; } }; return true;
   }
+  // láser y linterna infrarrojos encendidos ahora mismo (1 láser, 2 linterna, 3 los dos)
+  get irOn() { return this.ir && this.alive && !this.downed && !this.mount && !this.veh && !this.trans && !this.ride ? this.ir & (this.remote ? 3 : irBits(this.primary)) : 0; }
+  cycleIr() { const b = irBits(this.primary), L = [0, 1, 3, 2].filter((v) => v === 0 || (v & b) === v).filter((v) => v !== 2 || !(b & 1)), k = L.indexOf(this.ir || 0); this.ir = L[(k + 1) % L.length]; this.g.audio?.foley('ir_click', this.x, this.y, 0.7); return this.ir; }
+  // cambio de cañón (ametralladoras de cinta): el de repuesto entra frío
   startBarrel() {
-    const gun = this.gun; if (!gun.w.barrel || gun.w.mounted && !this.mount || gun.heat < 0.3 || this.busy || (this.act && (this.act.type === 'clear' || this.act.type === 'barrel'))) return false;
+    const gun = this.gun; if (!gun.w.barrel || gun.w.mounted && !this.mount || gun.heat < 0.3 || this.busy || (this.act && FIXING.test(this.act.type))) return false;
     if (gun.reload >= 0) gun.reload = -1; this.g.audio?.foley('switch', this.x, this.y, 0.9);
     this.act = { type: 'barrel', t: 0, dur: 5.2, mid: () => this.g.audio?.foley('rl_pkm_on', this.x, this.y, 0.8), done: () => { gun.heat = 0.08; gun.hot = false; gun.jam = false; } };
     return true;
@@ -383,7 +390,7 @@ export class Actor {
     gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; }
     gun.cd = 60 / w.rpm;
     // calor del cañón: más dispersión en caliente, riesgo de encasquillamiento y, al límite, el arma deja de disparar
-    gun.heat = Math.min(1, (gun.heat || 0) + w.heat * (gun.sil ? 1.3 : 1)); const sil = gun.sil ? 1 : 0; spread *= 1 + Math.max(0, gun.heat - 0.4) * 1.5;
+    gun.heat = Math.min(1, (gun.heat || 0) + w.heat * (gun.sil ? 1.3 : 1)); const sil = quiet(gun), burst = gun.sil && canShot(gun); spread *= (1 + Math.max(0, gun.heat - 0.4) * 1.5) * (gun.sil && gun.cw >= 1 ? 1.7 : 1);
     if (gun.heat >= 1 && !w.mounted) gun.hot = true;
     if (gun.heat > 0.65 && RNGG.next() < (gun.heat - 0.65) * (w.barrel ? 0.025 : 0.05)) gun.jam = true;
     // error de altura del tirador: crece con la distancia, así que a lo lejos parte de las balas pegan en la cobertura baja
@@ -397,7 +404,7 @@ export class Actor {
       g.fx.dustStep(this.x + Math.cos(this.aim) * 0.9, this.y + Math.sin(this.aim) * 0.9, 0xb0aca4); gun.recoil = 1; this.lastShot = g.time; return true;
     }
     const a = this.aim + (RNGG.gauss() * 0.75) * spread, M = this.mount;
-    const mz = M ? M.z : this.muzzleZ, L = M ? M.len : this.pv && this.veh ? 0.15 : (gun.id === 'pkm' ? 1.2 : gun.id === 'g19' ? 0.45 : 0.9) + sil * 0.16;
+    const mz = M ? M.z : this.muzzleZ, L = M ? M.len : this.pv && this.veh ? 0.15 : (gun.id === 'pkm' ? 1.2 : gun.id === 'g19' ? 0.45 : 0.9) + (gun.sil ? 0.16 : 0);
     const ox = M ? M.x : this.lx, oy = M ? M.y : this.ly;
     const mx = ox + Math.cos(this.aim) * L, my = oy + Math.sin(this.aim) * L;
     // inclinación hacia el punto apuntado; de cerca puede ser mucha (un agachado a un metro está muy por debajo del arma)
@@ -416,6 +423,7 @@ export class Actor {
     g.noise(mx, my, loudOf(gun), 'shot', this);
     gun.bloom += w.bloom * gripK(gun); gun.recoil = 1; this.lastShot = g.time; this.litT = sil ? 0 : 0.15; this.shotQ = sil;
     if (gun.chamber === 0 && gun.mag === 0) g.audio?.foley('lastround', this.x, this.y, 0.6);
+    if (burst) { g.audio?.foley('can_blow', mx, my, 2.4); g.fx.canBlow(mx, my, this.aim); if (this.isPlayer) { g.fx.shake(0.12); g.hud?.toast('El supresor ha reventado: ya no calla y desvía las balas. O para quitarlo'); } }
     return true;
   }
   // ---------------- daño

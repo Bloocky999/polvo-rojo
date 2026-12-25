@@ -30,7 +30,7 @@ import { cellThink, retreat, pincer } from './cell.js';
 import { track, lost, reloading, topUp, giveGround } from './drill.js';
 import { followPost, LEASH } from './post.js';
 import { stunned } from './stun.js';
-import { CAN } from './weapons.js';
+import { CAN, RAIL } from './weapons.js';
 import { carry } from './resupply.js';
 import { medic, taken, fallen } from './medic.js';
 import { gunName } from './emplacements.js';
@@ -202,7 +202,7 @@ export class AI {
     for (const T of this.enemies()) {
       if (!T.alive || T.captive || T.hostage || T.ghost || (this.friendly && T.downed && g.time - T.lastShot > 3)) continue; // caído en este mismo paso, o un rehén
       let det = this.dets.get(T) || 0;
-      const d = dist(a.x, a.y, T.x, T.y), dk = night > 0 && a.team === 1 && !a.nvg ? darkSee(this, T, ex, ey) : null, lit = dk ? clamp(litOf(g, T) * (1 - night) + dk[1] * night, 0, 1.3) : clamp(litOf(g, T) * (night ? 1 + (this.nightEyes - 1) * night : 1), 0, 1.3), rn = dk ? dk[0] : 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T) : 0;
+      const d = dist(a.x, a.y, T.x, T.y), dk = night > 0 && a.team === 1 && !a.nvg ? darkSee(this, T, ex, ey) : null, lit = dk ? clamp(litOf(g, T) * (1 - night) + dk[1] * night, 0, 1.3) : clamp(litOf(g, T) * (night ? 1 + (this.nightEyes - 1) * night : 1) + (a.nvg && night && T.irOn ? 0.7 : 0), 0, 1.3), rn = dk ? dk[0] : 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T) : 0;
       const maxR = (night >= 1 ? rn : rd + (rn - rd) * night) * (1 - 0.74 * (g.dust || 0));
       let seenNow = false;
       if (d <= maxR) {
@@ -961,6 +961,8 @@ export class FriendlyAI extends AI {
     // el supresor, como el jefe
     { const G = a.primary, Q = P.primary; if (G && Q && CAN.has(G.id) && CAN.has(Q.id) && !!G.sil !== !!Q.sil && !this.visible && t - this.engageT > 6 && !this.path && !a.mount && a.gun === G && t > 2 + this.idx * 0.7) a.startCan(); }
     if (g.night && !a.nvg && a.goggles && !a.act && t > 1.5 + this.idx * 0.8) a.toggleNvg(true); else if (!g.night && a.nvg && !a.act && g.clock) a.toggleNvg(false);
+    // el láser infrarrojo, cuando lo lleva encendido el jefe o en cuanto hay algo a lo que apuntar
+    { const G = a.primary; if (a.nvg && G && RAIL.has(G.id)) { if (G.las === undefined) G.las = 1; a.ir = this.visible || (P.irOn & 1) || t - this.engageT < 5 ? 1 : 0; } else a.ir = 0; }
     // un herido grave del equipo pasa por delante del combate si nadie apunta al médico. También lo busca en pleno tiroteo
     if (this.role === 'medic' && !this.medTarget && !this.visible && a.supp < 0.4 && !a.veh && t - (this.medScanT || -9) > 1) { this.medScanT = t; const o = this.findPatient(); if (o && (o.downed || o.health.bleeds.some((b) => b.heavy))) { this.medTarget = o; this.callout(`Voy a por ${this.nameOf(o)}.`, 'medic_go'); } }
     if (!(this.role === 'medic' && this.medTarget && !this.visible && a.supp < 0.4) && this.tactics(t)) { if (this.roe === 'free' && this.know && this.lob(t)) return; if (this.roe === 'hold' && this.status === 'En contacto') this.status = 'Alto el fuego'; if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout(this.tgt && this.tgt.veh && this.tgt.veh.def.body.ifv ? '¡Blindado enemigo, un BMP!' : '¡Contacto!', 'contact'); } return; }

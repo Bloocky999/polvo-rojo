@@ -3,6 +3,7 @@
 // Va por su propio contexto porque el del juego no existe hasta que se despliega. El navegador no deja sonar nada antes del primer clic.
 import { white, pink, filt, env, add, f32, modal, sweep, norm, fade, sat, grain } from './dsp.js';
 import { RNG, store } from '../core/util.js';
+import { make, canWhole } from './fitting.js';
 export const UI_SETS = [['metal', 'Mecanismo', 'Selector, cerrojo y chapa'], ['papel', 'Mapa', 'Papel, lápiz y cartón'], ['radio', 'Radio', 'Portadora, tonos cortos y pulsador'], ['madera', 'Madera', 'Golpes secos y graves']];
 const SR = 44100, len = (s) => f32((s * SR) | 0), cut = (a, g = 1) => { norm(a, 0.9 * g); return fade(a, SR, 0.0004, 0.012); };
 const tick = (r, f, q, tau, dur = 0.05) => { const a = white((dur * SR) | 0, r); filt(a, 'bp', f, q, SR); return env(a, SR, 0.0002, tau); };
@@ -68,3 +69,5 @@ export function hookUi(where) {
   document.addEventListener('change', (e) => { if (where(e.target) && e.target.matches('input[type=checkbox],select')) uiPlay('set'); }, true);
   let n = 0; document.addEventListener('input', (e) => { if (e.target.matches('input[type=range]') && where(e.target) && ++n % 3 === 0) uiPlay('over'); }, true);
 }
+// montar y desmontar piezas en el selector de equipo: el mismo metal que en la partida, con cualquier juego de sonidos
+const FB = new Map(); export function fitSound(k) { wake(); if (!C) return; const g = level(); if (g < 0.005) return; let b = FB.get(k); if (!b) { const a = k === 'can_on' || k === 'can_off' ? canWhole(SR, k === 'can_on') : make(k, SR); b = C.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); FB.set(k, b); } const s = C.createBufferSource(), v = C.createGain(); v.gain.value = g * 0.6; s.buffer = b; s.connect(v); v.connect(C.destination); s.start(); }

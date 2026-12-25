@@ -1,6 +1,7 @@
 // Vistas: el dibujo de lo que la simulación solo guarda como datos. Cada personaje, puerta, arma fija y proyectil existe
 // sin nada de esto; aquí se crea su muñeco o su sprite cuando aparece y se coloca en cada fotograma mirando su estado.
 // La dependencia va en un solo sentido: las vistas leen la simulación, la simulación no sabe que existen.
+import { irBits } from '../sim/weapons.js';
 import { drawM2 } from './vehicleArt.js';
 import { hatchOpen } from '../sim/turret.js';
 import { lerp, rnd, clamp, angDiff } from '../core/util.js';
@@ -61,14 +62,14 @@ export class ActorView {
     const a = this.a, off = V && (a.x < V.x0 - 4 || a.x > V.x0 + V.vw + 4 || a.y < V.y0 - 4 || a.y > V.y0 + V.vh + 4); this.rig.root.renderable = this.rig.shadow.renderable = !off;
     if (off) { this.rig.root.visible = this.rig.shadow.visible = false; for (const s of this.lampSh || []) s.visible = false; this.away = 1; this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; } else if (this.away) { this.away = 0; this.rig.root.visible = this.rig.root.alpha > 0.02; }
     if (a.ride && a.ride.hide) { this.rig.root.visible = this.rig.shadow.visible = false; for (const s of this.lampSh || []) s.visible = false; this.hid = 1; return; } if (this.hid) { this.hid = 0; this.rig.root.visible = true; } // de camino: lo dibuja lo que le lleva
-    const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look); this.rig.setSil(a.primary && a.primary.sil && !a.mount && GUNS[look]);
+    const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look); { const q = a.primary, fix = a.act && /^cano/.test(a.act.type); this.rig.setSil(q && (q.sil || fix) && !a.mount && GUNS[look], q ? q.cw : 0); this.rig.setIr(!a.mount && GUNS[look] && q ? irBits(q) : 0); }
     let x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha); const gun = a.gun, car = a.veh || (a.trans && a.trans.v), Q = car && !car.asleep ? poseOf(this.g, car, alpha) : null, B = this.aboard(dt, Q);
     // a bordo se dibuja sujeto al vehículo, con la misma posición y el mismo giro que la carrocería en este fotograma
     if (Q) { const T = a.trans, S = car.def.seats[T ? 0 : a.seat];
       if (T) { if (T.pos) [x, y] = Q.at(lerp(T.pos0[0], T.pos[0], alpha), lerp(T.pos0[1], T.pos[1], alpha)); }
       else if (a.pull) { x = lerp(a.px, a.x, alpha); y = lerp(a.py, a.y, alpha); } else if (S.gun !== undefined) { const G = car.guns[S.gun], t = Q.aim(G); const e = G.o.side || 0; [x, y] = Q.at(G.o.x, G.o.y); x += Q.ox - Math.cos(t) * G.seatD - Math.sin(t) * e; y += Q.oy - Math.sin(t) * G.seatD + Math.cos(t) * e; } else if (S.port && a.pv && a.portK > 0) { /* cañón en la tronera: el cuerpo sigue de cara a la pared y solo se ladea lo justo para seguir la culata */ const k = a.portK * a.portK * (3 - 2 * a.portK), r = clamp(angDiff(a.aim, Q.h + S.dir), -0.7, 0.7), e = Math.sign(S.y); [x, y] = Q.at(S.x + e * Math.sin(r) * 0.33 * k, S.y + e * 0.05 * k); this.pivot = [...Q.at(S.port[0], S.port[1]), k]; } else { [x, y] = Q.at(S.x, S.y); if (S.open) { x += Q.ox; y += Q.oy; } } }
     a._dx = x; a._dy = y; // dónde queda dibujado: los rótulos de la interfaz van con él
-    let hold = null; if (a.alive && !a.trans) { if (a.mount && Q) { const M = a.mount, t = Q.aim(M) - M.aim, c = Math.cos(t), s = Math.sin(t), [gx, gy] = Q.at(M.o.x, M.o.y); hold = M.hands().map(([X, Y]) => [gx + Q.ox + c * (X - M.x) - s * (Y - M.y), gy + Q.oy + s * (X - M.x) + c * (Y - M.y)]); } else if (a.mount) hold = a.mount.hands(); else if (a.veh && a.seat === 0) hold = wheelHands(car, Q || car); }
+    let hold = null; if (a.alive && !a.trans) { if (a.mount && Q) { const M = a.mount, t = Q.aim(M) - M.aim, c = Math.cos(t), s = Math.sin(t), [gx, gy] = Q.at(M.o.x, M.o.y); a._mnt = [gx + Q.ox, gy + Q.oy, Q.aim(M)]; hold = M.hands().map(([X, Y]) => [gx + Q.ox + c * (X - M.x) - s * (Y - M.y), gy + Q.oy + s * (X - M.x) + c * (Y - M.y)]); } else if (a.mount) { hold = a.mount.hands(); a._mnt = null; } else if (a.veh && a.seat === 0) hold = wheelHands(car, Q || car); }
     // recargando un arma montada, las manos dejan las empuñaduras y trabajan sobre ella
     if (hold && a.mount && a.mount.gun.reload >= 0) { const M = a.mount; let X = M.x, Y = M.y, t = M.aim; if (Q) { const [gx, gy] = Q.at(M.o.x, M.o.y); X = gx + Q.ox; Y = gy + Q.oy; t = Q.aim(M); } hold = mountedHands(M, X, Y, t).reverse(); }
     { const i = a.tube, own = i >= 0; if (own || a.kit.tubes) this.rig.tubes(Math.max(0, (own ? a.tubes : a.remote ? 3 : 0) - (own && a.gi === i && a.guns[i].chamber ? 1 : 0))); }

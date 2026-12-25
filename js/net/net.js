@@ -12,7 +12,7 @@
 import { extra } from '../sim/ranges.js';
 import { seatLook } from '../sim/spots.js';
 import { playCues } from '../sim/reloadCues.js';
-import { WEAPONS, makeGun, ammoW, loudOf } from '../sim/weapons.js';
+import { WEAPONS, makeGun, ammoW, loudOf, hotOf } from '../sim/weapons.js';
 import { FRAG_W } from '../sim/explosives.js';
 import { applyTreat } from '../sim/actors.js';
 import { uidSpace, ROLES, ammoState, packItem, unpackItem, suits, receiveItems } from '../sim/items.js';
@@ -23,7 +23,7 @@ import { packInv } from '../sim/items.js';
 import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
 export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract', 'mortar', 'nvg', 'hands', 'cower', 'sit', 'sweep', 'carry',
-  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea', 'lace', 'watch', 'roll', 'dust', 'salute', 'fist', 'chute', 'wave', 'shoo', 'armup', 'vault', 'daze'];
+  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea', 'lace', 'watch', 'roll', 'dust', 'salute', 'fist', 'chute', 'wave', 'shoo', 'armup', 'vault', 'daze', 'canon', 'canoff'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
 const DELAY = 0.075, now = () => performance.now() / 1000;
@@ -33,13 +33,13 @@ const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 6
 const NEAR = 130, FAR_N = 8, REACH = 4;
 const lerpA = (a, b, t) => { let d = wrapA(b - a); return a + d * t; };
 // sonidos de manejo del arma y del equipo que se replican (los demás salen de la simulación local)
-const FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dryfire|lastround|bandage|flashlight)$/;
+const FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dryfire|lastround|bandage|flashlight|can_\w+|clip_\w+|ir_click)$/;
 
 // ---------------------------------------------------------------- formato binario
 function stateOf(a) {
   const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F.alive : 0) | (a.crouch ? F.crouch : 0) | (a.ads ? F.ads : 0) | (a.sprint ? F.sprint : 0) | (a.downed ? F.downed : 0) | (a.glMode ? F.gl : 0) | (a.flashlight ? F.light : 0) | (a._torchOn ? F.torch : 0) | (a.low ? F.low : 0) | (a.blind ? F.blind : 0) | (a.overT ? F.over : 0) | (a.gun.empty ? F.empty : 0) | (a.act && a.act.supply ? F.supply : 0) | (a.nvg ? F.nvg : 0) | (a.alive && !a.downed && a.lying ? F.fall : 0) | (a.sit ? F.sit : 0);
   const A = a.act, ai = A ? Math.max(0, ACTS.indexOf(A.type)) : 0;
-  return { id: a.id, x: a.x, y: a.y, aim: a.aim, vx: a.vx, vy: a.vy, f, act: ai, at: A ? clamp(A.t, 0, 1) : 0, ap: A && A.part ? Math.max(0, PARTS.indexOf(A.part)) : 0, lean: a.lean || 0, lt: a.leanT || 0,
+  return { id: a.id, x: a.x, y: a.y, aim: a.aim, vx: a.vx, vy: a.vy, f, act: ai, at: A ? clamp(A.t, 0, 1) : 0, ap: A && A.part ? Math.max(0, PARTS.indexOf(A.part)) : 0, lean: a.lean || 0, lt: a.leanT || 0, ir: a.irOn, ht: hotOf(a.gun),
     rl: a.gun.reload < 0 ? -1 : a.gun.reload, gc: Math.max(0, WKEYS.indexOf(gun.id)) + (gun.sil ? 128 : 0), mt: a.mount ? a.mount.id + 1 : 0, tg: A && A.type === 'aid' && A.target ? A.target.id : 0 };
 }
 // salud para el espejo de los demás (panel de equipo, menú médico, decisiones del médico IA)
@@ -186,7 +186,7 @@ export class NetGame {
     a.flashlight = !!(f & F.light); a._torchOn = !!(f & F.torch); a.low = !!(f & F.low); a.blind = !!(f & F.blind); a.overT = !!(f & F.over); a.leanT = s.lt; a.nvg = !!(f & F.nvg); a.fallT = f & F.fall ? this.g.time + 0.3 : 0; if (!(f & F.sit)) a.sit = null; else if (!a.sit) a.sit = { x: a.x, y: a.y, look: seatLook(g, a), t: 0, net: 1 };
     const type = ACTS[s.act] || ''; if (!type) { if (!a.act || a.act.type !== 'extract') a.act = null; } else if (type === 'extract') { if (!a.act || a.act.type !== 'extract') a.act = null; } else if (!a.act || a.act.type !== type) a.act = { type, t: s.at, part: PARTS[s.ap], net: true, cyc: 0 }; else { a.act.t = s.at; a.act.part = PARTS[s.ap]; }
     if (a.act) { a.act.target = s.tg ? this.byId.get(s.tg) || null : null; a.act.supply = !!(f & F.supply); } // a quién atiende: esa persona se queda quieta
-    const id = WKEYS[s.gc & 127]; if (id && a.guns[a.gi] && a.guns[a.gi].id !== id && !a.mount) { const gun = makeGun(id, 1); a.guns = [gun]; a.gi = 0; } if (!a.mount && a.guns[a.gi]) a.guns[a.gi].sil = s.gc & 128 ? 1 : 0;
+    const id = WKEYS[s.gc & 127]; if (id && a.guns[a.gi] && a.guns[a.gi].id !== id && !a.mount) { const gun = makeGun(id, 1); a.guns = [gun]; a.gi = 0; } if (!a.mount && a.guns[a.gi]) a.guns[a.gi].sil = s.gc & 128 ? 1 : 0; a.ir = s.ir; { const q = a.primary; if (q && s.ir) { if (s.ir & 1) q.las = 1; if (s.ir & 2) q.ilu = 1; } if (!a.mount) a.gun.heat = a.gun.ch = s.ht; }
     const gun = a.gun, r0 = gun.reload; gun.reload = s.rl; gun.empty = !!(f & F.empty); if (s.rl > 0 && s.rl > r0) playCues(g.audio, gun, r0 < 0 ? 0 : r0, s.rl, a.x, a.y); // la recarga de los demás también se oye
     if (a.veh || a.trans) return; const M = s.mt && s.mt <= 50000 ? g.emp(s.mt - 1) : null;
     if (M !== (a.mount || null)) { if (a.mount) a.mount.dismount(); if (M) { if (M.user && M.user !== a) M.dismount(); M.mount(a); } }

@@ -1,7 +1,7 @@
-// Formato binario de las instantáneas (protocolo uc-v6; descrito en docs/PROTOCOLO.md). Sin dependencias del juego.
+// Formato binario de las instantáneas (protocolo uc-v7; descrito en docs/PROTOCOLO.md). Sin dependencias del juego.
 //   paquete: [tipo u8 = 2][hora f32][n u16][n × 29 B][m u8][m × (arma fija u16, ángulo i16)]
 //   personaje: id u16 · x, y i32 en milímetros · aim i16 (1e-4 rad) · vx, vy i16 (cm/s) · indicadores u16 · gesto u8 ·
-//   avance del gesto u8 · zona u8 · inclinación i8 · recarga u8 · arma u8 · arma fija u16 (su número + 1; 0, ninguna) · inclinación pedida i8 · a quién atiende u16
+//   avance del gesto u8 · zona u8 · inclinación i8 · recarga u8 · arma u8 · arma fija u16 (su número + 1; 0, ninguna) · inclinación pedida (2 bits), láser y linterna infrarrojos (2 bits) y calor del cañón (4 bits) · a quién atiende u16
 // Cada paquete se entiende solo y cabe en un datagrama (≤ PKT bytes): si se pierde uno, falta como mucho un grupo de
 // personajes durante una instantánea, no la instantánea entera.
 export const KIND = 2, ENT = 29, HEAD = 7, PKT = 1100, PER = Math.floor((PKT - HEAD - 1) / ENT);
@@ -12,12 +12,12 @@ export function putEnt(v, o, s) {
   v.setUint16(o, s.id); v.setInt32(o + 2, Math.round(s.x * 1000)); v.setInt32(o + 6, Math.round(s.y * 1000)); v.setInt16(o + 10, i16(wrapA(s.aim) * 10000));
   v.setInt16(o + 12, i16(s.vx * 100)); v.setInt16(o + 14, i16(s.vy * 100)); v.setUint16(o + 16, s.f); v.setUint8(o + 18, s.act); v.setUint8(o + 19, Math.round(s.at * 255));
   v.setUint8(o + 20, s.ap); v.setInt8(o + 21, Math.round(unit(s.lean) * 100)); v.setUint8(o + 22, s.rl < 0 ? 255 : Math.min(254, Math.round(s.rl * 254)));
-  v.setUint8(o + 23, s.gc); v.setUint16(o + 24, s.mt); v.setInt8(o + 26, Math.sign(s.lt)); v.setUint16(o + 27, s.tg || 0);
+  v.setUint8(o + 23, s.gc); v.setUint16(o + 24, s.mt); v.setUint8(o + 26, (Math.sign(s.lt || 0) + 1) | ((s.ir || 0) & 3) << 2 | Math.round(Math.max(0, Math.min(1, s.ht || 0)) * 15) << 4); v.setUint16(o + 27, s.tg || 0);
 }
 export function getEnt(v, o) {
   const rl = v.getUint8(o + 22);
   return { id: v.getUint16(o), x: v.getInt32(o + 2) / 1000, y: v.getInt32(o + 6) / 1000, aim: v.getInt16(o + 10) / 10000, vx: v.getInt16(o + 12) / 100, vy: v.getInt16(o + 14) / 100, f: v.getUint16(o + 16),
-    act: v.getUint8(o + 18), at: v.getUint8(o + 19) / 255, ap: v.getUint8(o + 20), lean: v.getInt8(o + 21) / 100, rl: rl === 255 ? -1 : rl / 254, gc: v.getUint8(o + 23), mt: v.getUint16(o + 24), lt: v.getInt8(o + 26), tg: v.getUint16(o + 27) };
+    act: v.getUint8(o + 18), at: v.getUint8(o + 19) / 255, ap: v.getUint8(o + 20), lean: v.getInt8(o + 21) / 100, rl: rl === 255 ? -1 : rl / 254, gc: v.getUint8(o + 23), mt: v.getUint16(o + 24), lt: (v.getUint8(o + 26) & 3) - 1, ir: (v.getUint8(o + 26) >> 2) & 3, ht: (v.getUint8(o + 26) >> 4) / 15, tg: v.getUint16(o + 27) };
 }
 // lista de paquetes; las armas fijas van repartidas donde quepan
 export function encode(time, ents, emps) {

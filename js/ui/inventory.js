@@ -43,8 +43,8 @@ export class InventoryUI {
     if (this.at !== this.wasAt) { this.wasAt = this.at; if (this.at) { this.near = g.loot.around(a, this.near); if (!this.near.includes(b)) this.near.unshift(b); } this.render(); }
   }
   // el arma se monta con las manos: la pieza se acerca a su sitio según avanza el operador
-  hands(a) { const B = this.bench; if (!B) return; const A = a.act; if (this.job && A && A.type === 'barrel') { B.work(this.job, Math.min(1, A.t)); return; } if (this.job) { this.job = ''; B.sync(); this.render(); } const r = a.guns[0] && a.guns[0].reload >= 0 ? 1 : 0; if (r && !this.rl) B.swapMag(); this.rl = r; }
-  part(p) { const a = this.g.player.a; if (a.gi !== 0) { a.switchGun(0); this.g.hud?.toast('Primero empuña el arma'); return; } if (p === 'sil' ? a.startCan() : a.startGrip()) this.job = p; }
+  hands(a) { const B = this.bench; if (!B) return; const A = a.act; if (this.job && A && (A.type === 'barrel' || A.type === 'canon' || A.type === 'canoff')) { B.work(this.job, Math.min(1, A.t)); return; } if (this.job) { this.job = ''; B.sync(); this.render(); } const r = a.guns[0] && a.guns[0].reload >= 0 ? 1 : 0; if (r && !this.rl) B.swapMag(); this.rl = r; }
+  part(p) { const a = this.g.player.a; if (a.gi !== 0) { a.switchGun(0); this.g.hud?.toast('Primero empuña el arma'); return; } if (p === 'sil' && !a.gun.sil && a.gun.cw >= 1) { this.g.hud?.toast('Ese supresor está reventado'); this.bench.sync(); return; } if (p === 'sil' ? a.startCan() : a.startFit(p)) this.job = p; }
   lose() { this.near = this.near.filter((q) => q !== this.loot); this.loot = null; this.go(); this.render(); }
   label(b) { return b.kind === 'body' ? b.title + (b.gun && ITEMS['w_' + b.gun] ? ', ' + ITEMS['w_' + b.gun].short : '') : b.title; }
   // lo que hay junto a uno: botones para ir de uno a otro

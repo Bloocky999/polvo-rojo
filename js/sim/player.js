@@ -5,7 +5,7 @@ import { GEST, endGesture, restless, actGesture } from './gestures.js';
 import { findVault, vault, vaultStep } from './vault.js';
 import { askAmmo } from './resupply.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
-import { AMMO, pullOf, CAN, gripK } from './weapons.js';
+import { AMMO, pullOf, CAN, gripK, irBits } from './weapons.js';
 import { near } from './spatial.js';
 import { SM } from '../world/materials.js';
 import { VKEYS } from './vehicles.js';
@@ -142,7 +142,7 @@ export class PlayerCtl {
     a.supp = Math.max(0, a.supp - dt * 0.33);
     // dispersión efectiva (en radianes)
     const moveSpread = clamp(a.speed / 3.5, 0, 1.4) * (a.ads ? 0.012 : 0.03);
-    this.spread = (a.ads ? w.ads : w.hip) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003 + (a.overK > 0.5 ? (w.barrel ? 0.075 : 0.05) * (a.crouch ? 1.15 : 1) * a.health.armFactor() : 0); // a ciegas y con los brazos estirados, la mitad se va
+    this.spread = (a.ads ? w.ads : w.hip * (a.nvg && a.irOn & 1 ? 0.55 : 1)) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003 + (a.overK > 0.5 ? (w.barrel ? 0.075 : 0.05) * (a.crouch ? 1.15 : 1) * a.health.armFactor() : 0); // a ciegas y con los brazos estirados, la mitad se va
     // disparo
     const auto = w.modes[gun.mode] === 'AUTO';
     if (!inp.mouseL) this.trigLatch = false;
@@ -170,7 +170,7 @@ export class PlayerCtl {
     if (inp.pressed('Digit3') && !a.veh && a.tube >= 0) { const i = a.tube; if (a.gi === i) a.switchGun(0); else { a.switchGun(i); const G = a.guns[i]; g.hud?.toast(`${AMMO[G.ammo].name}. J cambia de tubo${G.ammo === 'at4cs' ? '' : '; deja 4 m libres detrás'}`); } }
     else if (inp.pressed('Digit3') && !a.veh) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
     // J: tipo de munición para la próxima recarga (en la escopeta, para los próximos cartuchos que metas)
-    if (inp.pressed('KeyO') && !inp.locked && !a.mount) { if (!CAN.has(a.gun.id)) g.hud?.toast('Esta arma no admite supresor'); else { const on = a.gun.sil; if (a.startCan()) g.hud?.toast(on ? 'Quitando el supresor' : 'Poniendo el supresor'); } }
+    if (inp.pressed('KeyO') && !inp.locked && !a.mount) { if (!CAN.has(a.gun.id)) g.hud?.toast('Esta arma no admite supresor'); else { const on = a.gun.sil; if (!on && a.gun.cw >= 1) g.hud?.toast('Ese supresor está reventado'); else if (a.startCan()) g.hud?.toast(on ? 'Quitando el supresor' : 'Poniendo el supresor'); } }
     if (inp.pressed('KeyJ') && !this.gHold && a.inv && !a.mount && a.gun.id === 'at4') { const G = a.gun, L = [...new Set([G.chamber ? G.ammo : null, ...a.inv.ammoTypes(G.w)].filter(Boolean))].sort(), nx = L[(L.indexOf(G.ammo) + 1) % L.length]; if (L.length < 2) g.hud?.toast('No llevas otro tipo de tubo'); else if (a.swapTube(nx)) g.hud?.toast(`${AMMO[nx].name}: ${{ at4heat: 'contra blindaje', at4hedp: 'estalla al otro lado de la pared', at4cs: 'abre el muro y no tiene rebufo' }[nx]}`); }
     if (inp.pressed('KeyJ') && !this.gHold && a.inv && !a.mount && !a.gun.w.launcher) { const G = a.gun, L = a.inv.ammoTypes(G.w); const cur = G.prefAmmo || G.ammo;
       if (L.length < 2) g.hud?.toast(L.length ? 'Solo llevas ' + (AMMO[L[0]]?.name || L[0]) : 'No llevas munición de recambio para esta arma');
@@ -184,7 +184,8 @@ export class PlayerCtl {
       if (a.glMode) { if (a.toggleGL(false)) P.mode = 0; }
       else if (P && P.gl && P.mode >= P.w.modes.length - 1) a.toggleGL(true);
       else if (P && P.w.modes.length > 1) { P.mode = (P.mode + 1) % P.w.modes.length; g.audio?.foley('selector', a.x, a.y, 0.8); } }
-    if (inp.pressed('KeyL')) { a.flashlight = !a.flashlight; g.audio?.foley('flashlight', a.x, a.y, 0.7); }
+    // con el visor bajado y algo infrarrojo en el raíl, L va pasando: láser, láser y linterna, nada
+    if (inp.pressed('KeyL')) { if (a.nvg && irBits(a.primary) && !a.flashlight) { const k = a.cycleIr(); g.hud?.toast(['Infrarrojos apagados', 'Láser infrarrojo', 'Linterna infrarroja', 'Láser y linterna infrarrojos'][k]); } else { a.flashlight = !a.flashlight; g.audio?.foley('flashlight', a.x, a.y, 0.7); } }
     // atajos rápidos 4-7
     for (let k = 0; k < 4; k++) if (inp.pressed('Digit' + (4 + k)) && !inp.locked && !a.veh) this.useQuick(k, inp);
     // granada de mano: mantener G muestra la trayectoria, soltar la lanza

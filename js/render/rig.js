@@ -1,6 +1,7 @@
 // Personaje articulado (vista cenital, unidades en cm). Piernas que siguen el desplazamiento,
 // torso que sigue al arma, brazos resueltos por cinemática inversa hacia las empuñaduras,
 // animaciones de apuntado, carrera, recarga (cambio de cargador), retroceso, impacto y caída.
+import { canStep, CANT } from '../sim/weapons.js';
 import { DRAW, KNEEL, CIVIL } from './gestures.js';
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
 import { lying, STAND, SEAT } from './downed.js';
@@ -226,8 +227,16 @@ export class Rig {
   }
   // orden del tronco: con el arma en alto, la cabeza queda debajo de ella y de los brazos (ovS: la sombra que el arma les echa)
   layers(up) { this.ovZ = up; this.upper.addChild(...(up ? [this.torso, this.head, this.ovS, this.gun, this.arms, this.fxG] : [this.torso, this.ovS, this.gun, this.arms, this.head, this.fxG])); }
-  // supresor en la boca del cañón
-  setSil(on) { if (!!on === !!this.silOn && this.silId === this.gunId) return; this.silOn = !!on; this.silId = this.gunId; const g = this.silG || (this.silG = new PX.Graphics()); if (!g.parent) this.gun.addChildAt(g, 0); g.clear(); if (!on) return; const G = GUNS[this.gunId], L = G.pistol ? 40 : G.len, n = G.pistol ? 14 : 17, r = G.pistol ? 1.7 : 2; g.beginFill(0x0d0e0f).drawRoundedRect(L - 1.5, -r, n, r * 2, 1).endFill().beginFill(0x2c2e31).drawRoundedRect(L - 0.7, -r + 0.6, n - 1.6, r * 0.9, 0.6).endFill().beginFill(0x050505).drawRect(L + n - 2.2, -0.6, 0.9, 1.2).endFill(); }
+  // supresor en la boca del cañón. Mientras se enrosca se le ve girar por la raya que lleva pintada. wear: lo quemado que está
+  setSil(on, wear = 0) {
+    const key = on ? this.gunId + (wear >= 1 ? 'x' : wear > 0.4 ? 'q' : '') : ''; if (key === this.silK) return; this.silK = key; const g = this.silG || (this.silG = new PX.Graphics()); if (!g.parent) { this.gun.addChildAt(g, 0); this.silM = new PX.Graphics(); g.addChild(this.silM); } g.clear(); this.silM.clear(); this.canAt = null; if (!on) return; const G = GUNS[this.gunId], P = G.pistol, L = P ? 40 : G.len, n = P ? 13 : this.gunId === 'mk14' ? 20 : 17, r = P ? 1.7 : 2.1, c = wear >= 1 ? [0x070606, 0x1c1817, 0x2b2422] : wear > 0.4 ? [0x0c0b0b, 0x2b2320, 0x4a3a30] : [0x0c0d0e, 0x2a2d30, 0x43474b]; this.canAt = { n, r, L };
+    g.beginFill(c[0]).drawRoundedRect(L - 3.5, -r, n + 2, r * 2, 0.9).endFill().beginFill(c[1]).drawRoundedRect(L - 3, -r + 0.45, n + 1.1, r * 2 - 0.9, 0.7).endFill().beginFill(c[2]).drawRect(L - 2.6, -r + 0.8, n, 0.8).endFill(); g.beginFill(c[0]); for (const x of P ? [0.4] : [1.2, 5, 8, 11]) g.drawRect(L + x, -r, 0.45, r * 2); g.drawRect(L + n - 2, -0.7, 0.6, 1.4).endFill(); if (wear >= 1) g.beginFill(0x000000).drawPolygon([L + n * 0.35, -r - 0.2, L + n * 0.5, 0.4, L + n * 0.62, -r - 0.2]).endFill().beginFill(0x6a5c50).drawPolygon([L + n * 0.33, -r - 0.9, L + n * 0.4, -r + 0.2, L + n * 0.44, -r - 0.3]).endFill();
+    this.silM.beginFill(0xd8dcd6, 0.85).drawRect(L + n * 0.2, -0.3, n * 0.5, 0.6).endFill(); this.silM.visible = false;
+  }
+  // láser y linterna infrarrojos en los raíles
+  setIr(b) { const key = b ? this.gunId + b : ''; if (key === this.irK) return; this.irK = key; const g = this.irG || (this.irG = new PX.Graphics()); if (!g.parent) this.gun.addChild(g); g.clear(); if (!b) return; const L = GUNS[this.gunId].len; if (b & 1) g.beginFill(0x1c170e).drawRoundedRect(L * 0.6, -2.1, 11, 4.2, 0.9).endFill().beginFill(0x8a7855).drawRoundedRect(L * 0.6 + 0.4, -1.7, 10.2, 3.4, 0.7).endFill().beginFill(0x1a1b1c).drawCircle(L * 0.6 + 3, 0, 0.9).drawRect(L * 0.6 + 10.2, -1.5, 0.9, 1.3).drawRect(L * 0.6 + 10.2, 0.3, 0.9, 1.1).endFill(); if (b & 2) g.beginFill(0x0b0c0d).drawRoundedRect(L * 0.57, -4.6, 10, 2.3, 0.8).drawRoundedRect(L * 0.57 + 8, -4.95, 4, 3, 0.7).endFill().beginFill(0x33373a).drawRect(L * 0.57 + 1, -4.1, 7, 0.6).endFill(); }
+  // un punto del arma (cm, en su propio dibujo) en el mundo (m)
+  gunPoint(x, y) { const u = this.gun, U = this.upper, z = this.root.scale.x, c = Math.cos(u.rotation), s = Math.sin(u.rotation), X = x * u.scale.x, Y = y * u.scale.y, a = (u.position.x + X * c - Y * s) * U.scale.x, b = (u.position.y + X * s + Y * c) * U.scale.y, C = Math.cos(U.rotation), S = Math.sin(U.rotation); return [this.root.position.x + (U.position.x + a * C - b * S) * z, this.root.position.y + (U.position.y + a * S + b * C) * z]; }
   setGun(id) { if (id !== this.gunId) { this.gunId = id; this.buildGun(id); } }
   // el arma y, aparte, lo que se mueve al recargar: cargador, caja y tapa, cerrojo y tubo del M203
   buildGun(id) {
@@ -309,6 +318,7 @@ export class Rig {
     // con el M203 en uso, la mano de apoyo pasa al gatillo del lanzagranadas (bajo el guardamanos)
     if (a.gl) sup = [50, 4.5]; if (this.ov > 0.01 && !G.pistol) sup = lerp2(sup, [Math.min(sup[0], 41), sup[1]], this.ov); // en alto, la mano de apoyo se acerca
     const head = [2 + this.ads * 1.5, this.ads * 2.2]; let headRot = this.ads * 0.12; if (this.sh > 0) { head[1] += this.sh * (this.ads * 0.6 - 1.4); headRot += this.sh * (0.06 + this.ads * 0.1); } // la mejilla contra el tubo
+    let muz = 0; if (this.silG) { this.silG.position.x = 0; this.silG.visible = true; this.silM.visible = false; if (this.canAt) this.canAt.move = 0; }
     let freeL = null, freeR = null; // manos libres (local del tronco) que sustituyen a las del arma
     if (a.reload >= 0 && !a.mountHands) {
       const t = Math.min(1, a.reload), pouch = [7 - gx, -13 - gy];
@@ -341,6 +351,16 @@ export class Rig {
         freeR = [W[0] + Math.cos(om) * r, W[1] + Math.sin(om) * r]; freeL = [W[0] - 2, W[1] - 7]; head[0] += 4;
         if (t < 0.85) fx.beginFill(0xf2efe8).drawRoundedRect(freeR[0] - 3, freeR[1] - 2.5, 6, 5, 2).endFill();
       } else if (act.type === 'door') { const u = Math.sin(Math.min(1, t * 1.6) * Math.PI); freeL = lerp2(G.sup, [50, -6], u); gr += u * 0.25; gy += u * 3; }
+      else if (act.type === 'canon' || act.type === 'canoff') {
+        // el arma se recoge, con el cañón delante y algo abierto a la derecha, para que el brazo no lo tape; la mano izquierda va a la bolsa del costado, trae el supresor, lo enrosca en tres giros
+        // de muñeca (soltando y volviendo a coger) y tira de él para ver que no se mueve. Quitarlo es la misma película hacia atrás
+        const u = act.type === 'canon' ? t : 1 - t, C = canStep(u), P = G.pistol, L = P ? 40 : G.len, n = this.canAt ? this.canAt.n : 17, q = ease(clamp(u / CANT.arm, 0, 1)) * (1 - ease(clamp((u - CANT.end) / (1 - CANT.end), 0, 1))), pull = u > CANT.s1 && u < CANT.end ? Math.sin((u - CANT.s1) / (CANT.end - CANT.s1) * Math.PI) : 0;
+        gx = lerp(gx, P ? -6 : -19 - (L - 84) * 0.7, q); gy = lerp(gy, P ? 5 : 5, q); gr = lerp(gr, P ? 0.2 : 0.16, q); this.gun.scale.x *= lerp(1, P ? 1 : 0.8, q); muz = 1; head[0] += 1.5 * q; head[1] += 1.5 * q; headRot += 0.16 * q;
+        const sx = this.gun.scale.x, cg = Math.cos(gr), sg = Math.sin(gr), M = (x, y) => [gx + x * sx * cg - y * sg, gy + x * sx * sg + y * cg], bag = [1, -23], up = [7, -28], off = C.off * 4.5 + (u < CANT.s0 ? 1.2 : 0), hand = M(L + off + n * 0.55 - pull * 1.2, C.tw * 2.4 - 0.6); const s = this.silG;
+        if (u < CANT.bag) { freeL = lerp2(M(G.sup[0], G.sup[1]), bag, ease(clamp((u - 0.02) / (CANT.bag - 0.02), 0, 1))); if (s) s.visible = false; }
+        else if (C.in > 0) { const e = ease(1 - C.in), p = lerp2(lerp2(bag, up, Math.sin(Math.min(1, e * 1.6) * Math.PI / 2)), hand, e), r = lerp(-1.5, gr, e), c = Math.cos(r), k = Math.sin(r), h = n * sx * 0.55; freeL = p; if (s) s.visible = false; for (const [w, col, y0] of [[2.1, 0x0c0d0e, 0], [1.5, 0x2a2d30, 0], [0.4, 0x5b6063, -0.8]]) fx.beginFill(col).drawPolygon([p[0] - c * h + k * (w - y0), p[1] - k * h - c * (w - y0), p[0] + c * h + k * (w - y0), p[1] + k * h - c * (w - y0), p[0] + c * h - k * (w + y0), p[1] + k * h + c * (w + y0), p[0] - c * h - k * (w + y0), p[1] - k * h + c * (w + y0)]).endFill(); }
+        else if (u < CANT.end) { freeL = hand; if (s) { s.position.x = off; const m = this.silM; m.position.y = Math.cos(C.turn * 1.5) * 1.6; m.visible = C.off > 0 && Math.sin(C.turn * 1.5) > -0.1; } } else freeL = lerp2(hand, M(G.sup[0], G.sup[1]), ease((u - CANT.end) / (1 - CANT.end))); if (this.canAt) this.canAt.move = 1;
+      }
       else if (act.type === 'glswap') { const u = Math.sin(t * Math.PI); gr += u * 0.12; gy += u * 2.5; }
       else if (act.type === 'switch') { const u = Math.sin(t * Math.PI); gr += u * 1.1; gx -= u * 8; gy += u * 10; this.gun.scale.set(1 - u * 0.45, 1); }
       else if (act.type === 'smoke') {
@@ -391,7 +411,7 @@ export class Rig {
     const sx = this.gun.scale.x, cs = Math.cos(gr), sn = Math.sin(gr), T = (p) => [gx + p[0] * sx * cs - p[1] * sn, gy + p[0] * sx * sn + p[1] * cs];
     { // nadie tiene el brazo más largo que su brazo: al recargar se acerca el arma al cuerpo; si solo se sujeta, la mano se agarra más atrás
       const far = (p, s) => Math.hypot(p[0] - s[0], p[1] - s[1]) - REACH;
-      if (pose) for (const [p, s] of [[sup, SH[1]], [grip, SH[0]]]) { const q = T(p), o = far(q, s); if (o > 0) { gx -= (q[0] - s[0]) / (o + REACH) * o; gy -= (q[1] - s[1]) / (o + REACH) * o; } }
+      if (muz) { /* el arma ya está recogida */ } else if (pose) for (const [p, s] of [[sup, SH[1]], [grip, SH[0]]]) { const q = T(p), o = far(q, s); if (o > 0) { gx -= (q[0] - s[0]) / (o + REACH) * o; gy -= (q[1] - s[1]) / (o + REACH) * o; } }
       else if (far(T(sup), SH[1]) > 0) { let lo = Math.min(sup[0], 26), hi = sup[0]; for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; if (far(T([m, sup[1]]), SH[1]) > 0) hi = m; else lo = m; } sup = [lo, sup[1]]; }
       this.gun.position.set(gx, gy); }
     { const s = this.ovS; s.clear(); if (this.ov > 0.05) { const p = T([-2, 0]), q = T([G.len * 0.96, 0]), o = [-3.5 * this.ov, 6 * this.ov]; s.lineStyle({ width: 6.5, color: 0, alpha: 0.34 * this.ov, cap: 'round' }).moveTo(p[0] + o[0], p[1] + o[1]).lineTo(q[0] + o[0], q[1] + o[1]).lineStyle(0); } }
