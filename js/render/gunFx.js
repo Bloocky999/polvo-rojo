@@ -2,6 +2,7 @@
 // brilla solo. El láser y la linterna infrarrojos únicamente existen para quien lleva el visor bajado.
 import { hotOf } from '../sim/weapons.js';
 import { GUNS } from './rig.js';
+import { angDiff } from '../core/util.js';
 const PX = window.PIXI, cl = (v) => Math.max(0, Math.min(1, v)), mix = (a, b, t) => { const q = (s) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t) << s; return q(16) | q(8) | q(0); };
 // color del acero según lo caliente que esté: rojo apagado, rojo vivo y naranja
 const steel = (k) => (k < 0.5 ? mix(0x5a0c04, 0xd42a08, k * 2) : mix(0xd42a08, 0xff8a30, k * 2 - 1));
@@ -12,9 +13,13 @@ export class GunFx {
   update(P, nv) {
     const g = this.g, H = this.hot, I = this.ir, V = g.renderer.view0, beams = []; H.clear(); I.clear(); this.haze = null; if (!V) return beams; const px = 1 / (V.ppm * Math.min(1, g.renderer.rs || 1)), dark = g.env.dark ?? (g.night ? 1 : 0), t = g.time;
     for (const a of g.actors) {
-      const R = a.rig; if (!R || a.asleep || a.gone || !a.alive || (a.ride && a.ride.hide) || a.x < V.x0 - 40 || a.x > V.x0 + V.vw + 40 || a.y < V.y0 - 40 || a.y > V.y0 + V.vh + 40) continue; const vis = R.root.visible ? R.root.alpha : 0;
-      if (vis > 0.05 && R.root.renderable !== false) this.glow(a, R, H, vis, dark, nv, a === P);
-      if (nv > 0.02 && a.irOn) { const on = a.irOn, L = GUNS[R.gunId] || GUNS.m4, p = R.gunPoint(L.len * 0.66, -1), q = R.gunPoint(L.len * 0.66 + 20, -1), d = Math.atan2(q[1] - p[1], q[0] - p[0]), low = a.sprint || a.low; if (on & 1) this.laser(I, a, p, d, low, nv, px, V, t); if (on & 2 && !low) beams.push({ ir: 1, own: a === P, beam: 1, x: p[0] + Math.cos(d) * 0.4, y: p[1] + Math.sin(d) * 0.4, z: a.muzzleZ, r: 48, color: [1, 1, 1], int: 0.8 * nv, spot: [Math.cos(d), Math.sin(d), 0.995, 0.92], prio: 4 }); }
+      const R = a.rig; if (!R || a.asleep || a.gone || !a.alive || (a.ride && a.ride.hide)) continue; const drawn = R.root.visible && R.root.renderable !== false;
+      if (drawn && R.root.alpha > 0.05) this.glow(a, R, H, R.root.alpha, dark, nv, a === P);
+      const on = nv > 0.02 ? a.irOn : 0; if (!on) continue; const L = GUNS[R.gunId] || GUNS.m4, X = a._dx ?? a.x, Y = a._dy ?? a.y;
+      // la linterna va con la mirada, como la blanca: ni el balanceo de la carrera ni el propio cuerpo la tapan
+      if (on & 2 && a.x > V.x0 - 60 && a.x < V.x0 + V.vw + 60 && a.y > V.y0 - 60 && a.y < V.y0 + V.vh + 60) beams.push({ ir: 1, own: a === P, beam: 1, x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 48, color: [1, 1, 1], int: 0.8 * nv, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.995, 0.92], prio: 4 });
+      if (on & 1) { // sale del arma tal como está dibujada. Si quien lo lleva queda fuera de la pantalla no hay dibujo que seguir: sale de donde está, hacia donde apunta. Apuntando, manda la puntería: a 200 m, un grado son tres metros
+        let p = [X + Math.cos(a.aim) * 0.6, Y + Math.sin(a.aim) * 0.6], d = a.aim; if (drawn) { const q = R.gunPoint(L.len * 0.66, -1), e = R.gunPoint(L.len * 0.66 + 20, -1); p = q; d = a.aim + angDiff(Math.atan2(e[1] - q[1], e[0] - q[0]), a.aim) * (1 - cl(R.ads || 0)); } this.laser(I, a, p, d, a.low && !a.isPlayer && !a.ads, nv, px, V, t); }
     }
     return beams;
   }

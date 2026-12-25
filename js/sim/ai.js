@@ -202,7 +202,7 @@ export class AI {
     for (const T of this.enemies()) {
       if (!T.alive || T.captive || T.hostage || T.ghost || (this.friendly && T.downed && g.time - T.lastShot > 3)) continue; // caído en este mismo paso, o un rehén
       let det = this.dets.get(T) || 0;
-      const d = dist(a.x, a.y, T.x, T.y), dk = night > 0 && a.team === 1 && !a.nvg ? darkSee(this, T, ex, ey) : null, lit = dk ? clamp(litOf(g, T) * (1 - night) + dk[1] * night, 0, 1.3) : clamp(litOf(g, T) * (night ? 1 + (this.nightEyes - 1) * night : 1) + (a.nvg && night && T.irOn ? 0.7 : 0), 0, 1.3), rn = dk ? dk[0] : 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T) : 0;
+      const d = dist(a.x, a.y, T.x, T.y), dk = night > 0 && a.team === 1 && !a.nvg ? darkSee(this, T, ex, ey) : null, lit = dk ? clamp(litOf(g, T) * (1 - night) + dk[1] * night, 0, 1.3) : clamp(litOf(g, T) * (night ? 1 + (this.nightEyes - 1) * night : 1), 0, 1.3), rn = dk ? dk[0] : 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T) : 0;
       const maxR = (night >= 1 ? rn : rd + (rn - rd) * night) * (1 - 0.74 * (g.dust || 0));
       let seenNow = false;
       if (d <= maxR) {

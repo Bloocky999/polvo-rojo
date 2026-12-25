@@ -4,8 +4,7 @@
 // - Retardo por la velocidad del sonido (343 m/s): el chasquido llega antes que el disparo
 // - Reverberación por convolución según el espacio de la fuente (habitación, nave, callejón...)
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
-import { quietBank } from './quiet.js';
-import { fitBank } from './fitting.js';
+import { realBank } from './realBank.js';
 import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
 import { clip, radioize, LINES, speechDur, loadVoices } from './speech.js';
@@ -35,7 +34,7 @@ export class AudioEngine {
     const bank = await buildBank(C.sampleRate, onProgress);
     this.buf = new Map();
     for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
-    for (const B of [quietBank(C.sampleRate), fitBank(C.sampleRate)]) for (const [k, arr] of B) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v, b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
+    for (const [k, L] of await realBank(C)) this.buf.set(k, L); // montar piezas y disparos con supresor: grabaciones
     await this.loadManifest();
     this.rev = {};
     for (const t of ['small', 'medium', 'hall', 'alley', 'street', 'open']) { const cv = C.createConvolver(); cv.normalize = false; cv.buffer = this.buf.get('ir_' + t)[0]; const g = C.createGain(); g.gain.value = 0.85; cv.connect(g); g.connect(comp); this.rev[t] = cv; }
@@ -96,8 +95,8 @@ export class AudioEngine {
   // ------------------------------------------------ eventos del juego
   gunshot(w, x, y, z, isPlayer, sil) {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
-    if (sil) { // con supresor (quiet.js): falta el estampido, pero no el chasquido de la bala, que es fuerte y se oye lejos. Cerca se oye además el arma
-      const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : w === 'pkm' ? 'mk14' : 'm4', k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), c = clamp(1 - (d - 12) / 30, 0, 1); if (c > 0.02) this.play('guns_' + s, x, y, { pr: P, gain: (isPlayer ? 0.42 : 0.75) * c, wet: isPlayer ? 0.6 : 0.5, rate: rnd(0.975, 1.025) }); if (c < 0.98) this.play('gunsf_' + s, x, y, { pr: P, gain: 1.5 * (1 - c) * k * (1 + d / 120), wet: 0.4, rate: rnd(0.96, 1.03) }); return;
+    if (sil) { // con supresor (realBank.js: tomas de verdad): falta el estampido, pero no el chasquido de la bala, que es fuerte y se oye lejos. Cerca se oye además el arma
+      const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : w === 'pkm' ? 'mk14' : 'm4', k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), c = clamp(1 - (d - 12) / 30, 0, 1); if (c > 0.02) this.play('guns_' + s, x, y, { pr: P, gain: (isPlayer ? 0.78 : 1.35) * c, wet: isPlayer ? 0.6 : 0.5, rate: rnd(0.975, 1.025) }); if (c < 0.98) this.play('gunsf_' + s, x, y, { pr: P, gain: 2.4 * (1 - c) * k * (1 + d / 120), wet: 0.4, rate: rnd(0.96, 1.03) }); return;
     }
     // tres versiones del mismo tiro, encadenadas por distancia: cerca, a media distancia y lejos. Lo potente se oye más lejos
     const near = clamp(1 - (d - 30) / 70, 0, 1), far = clamp((d - 170) / 170, 0, 1), mid = clamp((d - 14) / 55, 0, 1) * (1 - far), K = LOUD[w] ?? 1, air = 20000 / (1 + d / 42);

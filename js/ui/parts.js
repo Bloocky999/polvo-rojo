@@ -17,18 +17,17 @@ export const canExt = (id) => { const c = canOf(id); return c.len - c.back + 10;
 const P2 = new Map(), of = (key, A) => { let L = P2.get(key); if (!L) P2.set(key, (L = A.L.map(([c, d]) => [typeof c === 'number' ? PAL[c] : c, new Path2D(d)]))); return L; };
 export const gunPaths = (id) => of(id, ART[id]);
 const part = (x, k, ox, oy) => { x.save(); x.translate(-ox, -oy); for (const [c, d] of of('+' + k, ITEM_ART[k])) { x.fillStyle = c; x.fill(d, 'evenodd'); } x.restore(); };
-// origen en la boca del arma. wear: lo quemado que está, de 0 a 1 (con 1, reventado) · turn: giro, mientras se enrosca
+// origen en la boca del arma. wear: lo quemado que está, de 0 a 1: teñido por el calor y, con 1, rajado y sin tapa · turn: giro, mientras se enrosca
+export const canArt = (wear) => (wear >= 1 ? 'x' : wear > 0.3 ? 'q' : '');
 export function drawCan(x, id, wear = 0, turn) {
-  const c = canOf(id), L = c.len, r = c.r - 1, w = L - 16; part(x, c.k, c.o[0] + c.back, c.o[1]); if (!wear && turn === undefined) return; x.save(); x.translate(-c.back, 0); x.beginPath(); x.roundRect(0, -r + 3, w, r * 2 - 6, 6); x.clip();
-  if (wear > 0.15) { const g = x.createLinearGradient(0, 0, w, 0), k = Math.min(1, wear); for (const [t, q] of [[0, '120,84,40'], [0.28, '150,86,38'], [0.5, '96,58,92'], [0.72, '52,66,96'], [1, '34,28,26']]) g.addColorStop(t, `rgba(${q},${(0.5 * k).toFixed(2)})`); x.fillStyle = g; x.fillRect(0, -r, w, r * 2); }
-  if (turn !== undefined) for (let i = 0; i < 5; i++) { const a = turn + i * 1.257, s = Math.sin(a); if (s <= 0) continue; x.fillStyle = `rgba(${i % 2 ? '12,14,15' : '232,236,228'},${(0.34 * s).toFixed(2)})`; x.fillRect(0, -Math.cos(a) * r - 3 * s, w, 7 * s + 1); }
-  x.restore(); if (wear >= 1) { x.save(); x.translate(-c.back + L * 0.56, 0); const P = (q, col) => { x.fillStyle = col; x.beginPath(); q.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); }; P([[-46, -r - 9], [-30, -r + 7], [-37, 3], [-14, -5], [-3, 21], [9, -7], [33, 4], [24, -r + 9], [42, -r - 8], [17, -r + 3], [2, -r - 14], [-16, -r + 3]], '#14171a'); P([[-37, -r - 4], [-24, -r + 9], [-27, -6], [-11, -11], [-4, 9], [6, -13], [22, -5], [17, -r + 11], [30, -r - 3], [13, -r + 9], [1, -r - 7], [-13, -r + 9]], '#050505'); P([[-46, -r - 9], [-30, -r + 7], [-26, -r + 3], [-38, -r - 7]], '#a98a6a'); P([[42, -r - 8], [24, -r + 9], [20, -r + 4], [33, -r - 6]], '#8d7a68'); x.restore(); }
+  const c = canOf(id), e = canArt(wear || 0), w = c.len - 16, r = c.r - 1; part(x, c.k + e, c.o[0] + c.back, c.o[1] + (e === 'x' ? 8 : 0)); if (turn === undefined) return; x.save(); x.translate(-c.back, 0); x.beginPath(); x.roundRect(0, -r + 3, w, r * 2 - 6, 6); x.clip();
+  for (let i = 0; i < 5; i++) { const a = turn + i * 1.257, s = Math.sin(a); if (s <= 0) continue; x.fillStyle = `rgba(${i % 2 ? '12,14,15' : '232,236,228'},${(0.34 * s).toFixed(2)})`; x.fillRect(0, -Math.cos(a) * r - 3 * s, w, 7 * s + 1); } x.restore();
 }
 // origen en el raíl que toca
 export function drawGrip(x) { part(x, 'grip', 68, 16); }
 export const drawLas = (x) => part(x, 'laser', 128, 92), drawIlu = (x) => part(x, 'luzir', 124, 38);
 // lo que lleva puesto, para saber si hay que volver a dibujarla
-export const fitKey = (g) => (g ? (g.sil ? 's' + ((g.cw || 0) >= 1 ? 3 : (g.cw || 0) > 0.5 ? 2 : (g.cw || 0) > 0.15 ? 1 : 0) : '') + (g.grip ? 'g' : '') + (g.las ? 'l' : '') + (g.ilu ? 'i' : '') : '');
+export const fitKey = (g) => (g ? (g.sil ? 's' + canArt(g.cw || 0) : '') + (g.grip ? 'g' : '') + (g.las ? 'l' : '') + (g.ilu ? 'i' : '') : '');
 // el arma con sus piezas puestas. px: píxeles por milímetro (si no cabe, se ajusta)
 export function drawBuilt(x, id, gun, W, H, pad = 0.03, px) {
   const A = ART[id], s = SOCK[id], ok = gun && s, sil = ok && gun.sil && CAN.has(id), grip = ok && gun.grip && GRIP.has(id), las = ok && gun.las && RAIL.has(id), ilu = ok && gun.ilu && RAIL.has(id); if (!A || !(sil || grip || las || ilu)) { drawGunVector(x, id, W, H, pad, { px }); return; }

@@ -230,7 +230,7 @@ export class Actor {
   }
   get busy() { return !!this.act && (this.act.type === 'bandage' || this.act.type === 'aid' || this.act.type === 'switch' || this.act.type === 'extract' || this.act.type === 'mortar' || this.act.two); }
   // visor nocturno: va en el soporte del casco. Bajarlo o subirlo lleva una mano y algo más de medio segundo
-  get goggles() { return this.team === 0 && !this.captive && this.kit.head === 'helmet' && !!this.kit.headset; }
+  get goggles() { return this.team === 0 && !this.captive && this.kit.head === 'helmet' && !!this.kit.headset && !!this.health.helmet; }
   toggleNvg(on = !this.nvg) { if (!this.goggles || !this.alive || this.downed || on === !!this.nvg || (this.act && !this.act.soft) || this.gun.reload >= 0) return false; this.g.audio?.foley('selector', this.x, this.y, 0.5); this.act = { type: 'nvg', t: 0, dur: 0.75, on, mid: () => { this.nvg = on; this.g.audio?.foley(on ? 'nvg_on' : 'nvg_off', this.x, this.y, 0.9); } }; return true; }
   // vendaje propio o de un compañero tendido; tapona la hemorragia más grave
   startBandage(target = this) {
@@ -297,7 +297,7 @@ export class Actor {
     if (!S.primary || !S.primary.gun.gl) this.glMode = false;
     const cur = this.guns && this.guns[this.gi]; this.guns = list.length ? list : [makeGun('g19', 1)];
     this.gi = Math.max(0, this.guns.indexOf(cur));
-    this.health.helmet = S.helmet ? 1 : 0; if (!S.armor) this.health.plate = 0; else if (!this.health.plate && !this._plateGone) this.health.plate = 100;
+    this.health.helmet = S.helmet ? 1 : 0; this.health.plateClass = S.armor ? 3 : 0; if (!S.armor) this.health.plate = 0; else if (!this.health.plate && !this._plateGone) this.health.plate = 100;
   }
   // tubos AT4: índice del arma, cuántos quedan, y cambiar el que va listo por otro de los que lleva
   get tube() { return this.guns.findIndex((q) => q.id === 'at4'); }
@@ -321,6 +321,7 @@ export class Actor {
     return true;
   }
   updateGun(dt) {
+    if (this.nvg && !this.goggles && !this.remote) this.nvg = false; // sin casco no hay dónde llevar el visor
     this.updateAct(dt); this.updateLean(dt); this.updateOver(dt);
     for (const q of this.guns) { coolGun(q, dt); if (q.gl) coolGun(q.gl, dt); } if (this.mount) coolGun(this.mount.gun, dt);
     { const G = this.gun, h = hotOf(G), q = this.g.time - this.lastShot; if (h > 0.45 && this.alive) { this.g.fx.barrelSmoke(this, h, dt, q); if (h > 0.5 && q > 1.4 && RNGG.next() < dt * h * 1.5) this.g.audio?.foley('hot_tick', this.x, this.y, 0.25 + h * 0.35); } } // humea y, al enfriarse, el metal chasca

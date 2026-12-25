@@ -97,10 +97,10 @@ function drawGun(g, id, keep, bare) {
   }
 }
 function drawHead(g, k) {
-  g.clear(); const t = k.head;
+  g.clear(); const t = k.wearH === undefined ? k.head : k.wearH ? 'helmet' : k.head === 'helmet' ? 'bare' : k.head, helm = k.head === 'helmet' ? k.helm : 0x525445;
   if (t === 'helmet') {
-    g.beginFill(shade(k.helm, 0.75)).drawCircle(0, 0, 13.2).endFill(); g.beginFill(k.helm).drawCircle(-0.8, -0.6, 12.2).endFill();
-    if (k.camo) { const r = new RNG(5); for (let i = 0; i < 7; i++) g.beginFill(shade(k.helm, r.pick([0.78, 1.22])), 0.5).drawEllipse(r.range(-7.5, 7.5), r.range(-7.5, 7.5), r.range(2.6, 4.4), r.range(1.6, 2.8)).endFill(); }
+    g.beginFill(shade(helm, 0.75)).drawCircle(0, 0, 13.2).endFill(); g.beginFill(helm).drawCircle(-0.8, -0.6, 12.2).endFill();
+    if (k.camo || k.civ) { const r = new RNG(5); for (let i = 0; i < 7; i++) g.beginFill(shade(helm, r.pick([0.78, 1.22])), 0.5).drawEllipse(r.range(-7.5, 7.5), r.range(-7.5, 7.5), r.range(2.6, 4.4), r.range(1.6, 2.8)).endFill(); }
     g.beginFill(0xffffff, 0.12).drawEllipse(-3, -4, 6, 4).endFill();
     g.lineStyle(1.2, 0x2a2622, 0.7).moveTo(-10, -6).lineTo(10, -6).moveTo(-10, 6).lineTo(10, 6).lineStyle(0);
     g.beginFill(0x161616).drawRoundedRect(10, -3.2, 4.5, 6.4, 1.2).endFill();
@@ -114,7 +114,7 @@ function drawHead(g, k) {
   } else if (t === 'kufi') {
     g.beginFill(k.skin).drawCircle(0.8, 0, 10.8).endFill(); g.beginFill(k.hair ?? 0x15120e).drawEllipse(-1.6, 0, 9.6, 10.8).endFill(); g.beginFill(0xcfc8b6).drawCircle(-0.8, 0, 8.6).endFill(); g.lineStyle(0.9, 0xa49a84, 0.9).drawCircle(-0.8, 0, 6).lineStyle(0);
   } else if (t === 'bare') {
-    g.beginFill(k.skin).drawCircle(0, 0, 11).endFill(); g.beginFill(k.hair ?? 0x15120e).drawEllipse(-2.5, 0, 9, 10.5).endFill();
+    { const c = k.hair ?? (k.camo ? 0x3b2c20 : 0x15120e); g.beginFill(k.skin).drawCircle(0, 0, 11).endFill(); g.beginFill(c).drawEllipse(-2.5, 0, 9, 10.5).endFill(); if (k.camo) g.beginFill(shade(c, 1.35), 0.7).drawEllipse(-3.4, -1.6, 5.6, 6.6).endFill().beginFill(shade(k.skin, 0.9)).drawEllipse(0.5, -11, 2.4, 1.6).drawEllipse(0.5, 11, 2.4, 1.6).endFill(); }
   } else {
     const sc = k.scarf, ac = k.scarfAcc; g.beginFill(shade(sc, 0.8)).drawPolygon([-6, -4, -19, -2, -20, 3, -6, 5]).endFill();
     g.beginFill(sc).drawCircle(0, 0, 12.6).endFill();
@@ -152,12 +152,14 @@ function drawTorso(g, k, gunId) {
     g.beginFill(shade(k.vest, 0.72)).drawRoundedRect(3, -15, 11, 30, 3).endFill(); g.beginFill(k.vest).drawRoundedRect(3.6, -14.2, 9.6, 28.4, 2.6).endFill();
     for (const y of [-13, -6.4, 0.2, 6.8]) { g.beginFill(shade(k.pouch, 0.7)).drawRoundedRect(6.4, y, 7.4, 6.0, 1.3).endFill(); g.beginFill(shade(k.pouch, 1.05)).drawRect(7.2, y + 0.6, 5.8, 1.6).endFill(); }
     if (k.radio) { g.beginFill(0x1e1e1e).drawRoundedRect(-6, -21, 7, 6, 1.5).endFill(); g.lineStyle(1, 0x111).moveTo(-3, -21).lineTo(-9, -33).lineStyle(0); g.beginFill(0x2a2a2a).drawCircle(-9, -33, 1).endFill(); }
-  } else if (k.civ) { // sin equipo: pliegues, cuello y hombros de la ropa
+  } else if (k.civ && !k.wearV) { // sin equipo: pliegues, cuello y hombros de la ropa
     if (k.thobe) { g.beginFill(shade(k.uni, 0.88)).drawEllipse(-5, 0, 11, 17).endFill(); g.lineStyle(1.1, shade(k.uni, 0.74), 0.8).moveTo(-12, -9).lineTo(4, -12).moveTo(-12, 9).lineTo(4, 12).moveTo(-13, 0).lineTo(-3, 0).lineStyle(0); if (!k.woman) g.beginFill(shade(k.uni, 1.12)).drawEllipse(5, 0, 5, 6.5).endFill(); }
     else { g.beginFill(shade(k.uni, 1.1)).drawEllipse(-3, 0, 9, 18).endFill(); g.lineStyle(1.3, shade(k.uni, 0.68), 0.9).moveTo(4, -7).lineTo(10, 0).lineTo(4, 7).moveTo(9.5, 0).lineTo(13, 0).lineStyle(0); g.lineStyle(1, shade(k.uni, 0.76), 0.7).moveTo(-3, -20).lineTo(-6, -11).moveTo(-3, 20).lineTo(-6, 11).lineStyle(0); }
-  } else if (k.thobe) {
+  } else if (k.wearV === 0) { g.lineStyle(1.3, shade(k.uni, 0.68), 0.9).moveTo(4, -7).lineTo(10, 0).lineTo(4, 7).lineStyle(0).beginFill(shade(k.uni, 1.1), 0.7).drawEllipse(-3, 0, 9, 17).endFill();
+  } else if (k.thobe && !k.wearV) {
     g.lineStyle(1.2, shade(k.uni, 0.8)).moveTo(8, -3).lineTo(13, 0).lineTo(8, 3).lineStyle(0);
   } else {
+    if (k.civ) k = Object.assign({}, k, { vest: 0x43463a, pouch: 0x535648 });
     g.beginFill(shade(k.vest, 0.75)).drawRoundedRect(-12, -15.5, 26, 31, 6).endFill(); g.beginFill(k.vest).drawRoundedRect(-11, -14.5, 24, 29, 5).endFill();
     g.lineStyle(2.4, shade(k.vest, 0.7)).moveTo(-3, -15).lineTo(3, -20).moveTo(-3, 15).lineTo(3, 20).lineStyle(0);
     for (const y of [-10, -3.4, 3.2]) { g.beginFill(shade(k.pouch, 0.75)).drawRoundedRect(6.5, y - 0.4, 7.2, 6.4, 1.4).endFill(); g.beginFill(k.pouch).drawRoundedRect(7, y, 6.2, 5.6, 1.2).endFill(); }
@@ -210,6 +212,8 @@ export const LIE = 0.84;
 export class Rig {
   // tubos AT4 que lleva a la espalda ahora mismo
   tubes(n) { if ((this.k.tubesN ?? this.k.tubes ?? 0) === n) return; this.k.tubesN = n; drawTorso(this.torso, this.k, this.gunId); }
+  // casco y portaplacas que lleva ahora mismo: quien se los quita se queda sin ellos, y a quien se los dan se le ven
+  wear(h, v) { const k = this.k; h = h ? 1 : 0; v = v ? 1 : 0; if ((k.wearH ?? (k.head === 'helmet' ? 1 : 0)) !== h) { k.wearH = h; drawHead(this.head, k); if (this.nv) this.nv.visible = !!h; } if ((k.wearV ?? (k.civ ? 0 : 1)) !== v) { k.wearV = v; drawTorso(this.torso, k, this.gunId); } }
   // mortero a la espalda
   load(v) { if ((this.k.mort || 0) === v) return; this.k.mort = v; drawTorso(this.torso, this.k, this.gunId); }
   constructor(kit, gunId) {
@@ -230,7 +234,7 @@ export class Rig {
   // supresor en la boca del cañón. Mientras se enrosca se le ve girar por la raya que lleva pintada. wear: lo quemado que está
   setSil(on, wear = 0) {
     const key = on ? this.gunId + (wear >= 1 ? 'x' : wear > 0.4 ? 'q' : '') : ''; if (key === this.silK) return; this.silK = key; const g = this.silG || (this.silG = new PX.Graphics()); if (!g.parent) { this.gun.addChildAt(g, 0); this.silM = new PX.Graphics(); g.addChild(this.silM); } g.clear(); this.silM.clear(); this.canAt = null; if (!on) return; const G = GUNS[this.gunId], P = G.pistol, L = P ? 40 : G.len, n = P ? 13 : this.gunId === 'mk14' ? 20 : 17, r = P ? 1.7 : 2.1, c = wear >= 1 ? [0x070606, 0x1c1817, 0x2b2422] : wear > 0.4 ? [0x0c0b0b, 0x2b2320, 0x4a3a30] : [0x0c0d0e, 0x2a2d30, 0x43474b]; this.canAt = { n, r, L };
-    g.beginFill(c[0]).drawRoundedRect(L - 3.5, -r, n + 2, r * 2, 0.9).endFill().beginFill(c[1]).drawRoundedRect(L - 3, -r + 0.45, n + 1.1, r * 2 - 0.9, 0.7).endFill().beginFill(c[2]).drawRect(L - 2.6, -r + 0.8, n, 0.8).endFill(); g.beginFill(c[0]); for (const x of P ? [0.4] : [1.2, 5, 8, 11]) g.drawRect(L + x, -r, 0.45, r * 2); g.drawRect(L + n - 2, -0.7, 0.6, 1.4).endFill(); if (wear >= 1) g.beginFill(0x000000).drawPolygon([L + n * 0.35, -r - 0.2, L + n * 0.5, 0.4, L + n * 0.62, -r - 0.2]).endFill().beginFill(0x6a5c50).drawPolygon([L + n * 0.33, -r - 0.9, L + n * 0.4, -r + 0.2, L + n * 0.44, -r - 0.3]).endFill();
+    g.beginFill(c[0]).drawRoundedRect(L - 3.5, -r, n + 2, r * 2, 0.9).endFill().beginFill(c[1]).drawRoundedRect(L - 3, -r + 0.45, n + 1.1, r * 2 - 0.9, 0.7).endFill().beginFill(c[2]).drawRect(L - 2.6, -r + 0.8, n, 0.8).endFill(); g.beginFill(c[0]); for (const x of P ? [0.4] : [1.2, 5, 8, 11]) g.drawRect(L + x, -r, 0.45, r * 2); g.drawRect(L + n - 2, -0.7, 0.6, 1.4).endFill(); if (wear >= 1) { /* hinchado, teñido por el calor, con la raja a lo largo y la boca desgarrada */ g.clear(); const E = [L - 3.5, -r, L + 1, -r, L + n * 0.33, -r - 0.75, L + n * 0.6, -r - 0.15, L + n - 2, -r + 0.1, L + n - 1.2, -r + 1, L + n - 2.4, 0.2, L + n - 0.9, r - 0.6, L + n - 2.6, r + 0.2, L + n * 0.6, r + 0.2, L + n * 0.33, r + 0.7, L + 1, r, L - 3.5, r]; g.beginFill(0x0a0a0a).drawPolygon(E).endFill(); for (const [a, b, c0] of [[-2.8, 0.06, 0x3a3d40], [0.06, 0.2, 0x5b5548], [0.2, 0.32, 0x50423b], [0.32, 0.55, 0x3f3a46], [0.55, 0.76, 0x35414c], [0.76, 0.88, 0x3a3532]]) { const x0 = a < 0 ? L + a : L + n * a, x1 = L + n * b, m = r - 0.5 + (a > 0.1 && a < 0.5 ? 0.5 : 0); g.beginFill(c0).drawRect(x0, -m, x1 - x0, m * 2).endFill(); } g.beginFill(0x030303).drawPolygon([L + n * 0.16, -0.3, L + n * 0.36, -0.95, L + n * 0.56, -0.5, L + n * 0.82, 0.8, L + n * 0.54, 0.35, L + n * 0.34, 0.5]).endFill(); }
     this.silM.beginFill(0xd8dcd6, 0.85).drawRect(L + n * 0.2, -0.3, n * 0.5, 0.6).endFill(); this.silM.visible = false;
   }
   // láser y linterna infrarrojos en los raíles

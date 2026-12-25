@@ -43,8 +43,8 @@ function stateOf(a) {
     rl: a.gun.reload < 0 ? -1 : a.gun.reload, gc: Math.max(0, WKEYS.indexOf(gun.id)) + (gun.sil ? 128 : 0), mt: a.mount ? a.mount.id + 1 : 0, tg: A && A.type === 'aid' && A.target ? A.target.id : 0 };
 }
 // salud para el espejo de los demás (panel de equipo, menú médico, decisiones del médico IA)
-function packHealth(a) { const H = a.health; return { p: H.p, max: H.max, blood: Math.round(H.blood), bl: H.bleeds.map((b) => [b.part, +b.rate.toFixed(2), b.heavy ? 1 : 0, b.n || 1]), fr: [...H.frac], tq: [...H.tq], pl: Math.round(H.plate), hm: H.helmet, pk: Math.round(H.painkT), pn: +H.pain.toFixed(2), dn: a.downed ? 1 : 0 }; }
-function unpackHealth(a, h) { const H = a.health; Object.assign(H.p, h.p); Object.assign(H.max, h.max); H.blood = h.blood; H.bleeds = h.bl.map(([part, rate, hv, n]) => ({ part, rate, heavy: !!hv, n, age: 0 })); H.frac = new Set(h.fr); H.tq = new Set(h.tq); H.plate = h.pl; H.helmet = h.hm; H.painkT = h.pk; H.pain = h.pn; H.dead = false; if (a.remote) a.downed = !!h.dn; }
+function packHealth(a) { const H = a.health; return { p: H.p, max: H.max, blood: Math.round(H.blood), bl: H.bleeds.map((b) => [b.part, +b.rate.toFixed(2), b.heavy ? 1 : 0, b.n || 1]), fr: [...H.frac], tq: [...H.tq], pl: Math.round(H.plate), pc: H.plateClass, hm: H.helmet, pk: Math.round(H.painkT), pn: +H.pain.toFixed(2), dn: a.downed ? 1 : 0 }; }
+function unpackHealth(a, h) { const H = a.health; Object.assign(H.p, h.p); Object.assign(H.max, h.max); H.blood = h.blood; H.bleeds = h.bl.map(([part, rate, hv, n]) => ({ part, rate, heavy: !!hv, n, age: 0 })); H.frac = new Set(h.fr); H.tq = new Set(h.tq); H.plate = h.pl; if (h.pc !== undefined) H.plateClass = h.pc; H.helmet = h.hm; H.painkT = h.pk; H.pain = h.pn; H.dead = false; if (a.remote) a.downed = !!h.dn; }
 const ammoStr = (a) => { const g = a.gun; return a.alive ? g.mag + g.chamber + '/' + g.mags.length : '—'; };
 
 export class NetGame {

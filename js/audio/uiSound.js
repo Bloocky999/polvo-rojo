@@ -3,7 +3,7 @@
 // Va por su propio contexto porque el del juego no existe hasta que se despliega. El navegador no deja sonar nada antes del primer clic.
 import { white, pink, filt, env, add, f32, modal, sweep, norm, fade, sat, grain } from './dsp.js';
 import { RNG, store } from '../core/util.js';
-import { make, canWhole } from './fitting.js';
+import { realBank } from './realBank.js';
 export const UI_SETS = [['metal', 'Mecanismo', 'Selector, cerrojo y chapa'], ['papel', 'Mapa', 'Papel, lápiz y cartón'], ['radio', 'Radio', 'Portadora, tonos cortos y pulsador'], ['madera', 'Madera', 'Golpes secos y graves']];
 const SR = 44100, len = (s) => f32((s * SR) | 0), cut = (a, g = 1) => { norm(a, 0.9 * g); return fade(a, SR, 0.0004, 0.012); };
 const tick = (r, f, q, tau, dur = 0.05) => { const a = white((dur * SR) | 0, r); filt(a, 'bp', f, q, SR); return env(a, SR, 0.0002, tau); };
@@ -69,5 +69,6 @@ export function hookUi(where) {
   document.addEventListener('change', (e) => { if (where(e.target) && e.target.matches('input[type=checkbox],select')) uiPlay('set'); }, true);
   let n = 0; document.addEventListener('input', (e) => { if (e.target.matches('input[type=range]') && where(e.target) && ++n % 3 === 0) uiPlay('over'); }, true);
 }
-// montar y desmontar piezas en el selector de equipo: el mismo metal que en la partida, con cualquier juego de sonidos
-const FB = new Map(); export function fitSound(k) { wake(); if (!C) return; const g = level(); if (g < 0.005) return; let b = FB.get(k); if (!b) { const a = k === 'can_on' || k === 'can_off' ? canWhole(SR, k === 'can_on') : make(k, SR); b = C.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); FB.set(k, b); } const s = C.createBufferSource(), v = C.createGain(); v.gain.value = g * 0.6; s.buffer = b; s.connect(v); v.connect(C.destination); s.start(); }
+// montar y desmontar piezas en el selector de equipo: las mismas grabaciones que en la partida, con los tiempos de la mesa de montaje (1,25 s)
+const FIT = { can_on: [[0.34, 'can_tap'], [0.45, 'can_turn', 0], [0.66, 'can_turn', 1], [0.87, 'can_turn', 2], [1.07, 'can_lock']], can_off: [[0.04, 'can_lock'], [0.17, 'can_turn', 3], [0.38, 'can_turn', 2], [0.59, 'can_turn', 0], [0.8, 'can_off']], clip_on: [[0, 'clip_on']], clip_off: [[0, 'clip_off']] }; let real = null;
+export async function fitSound(k) { wake(); if (!C) return; const g = level(); if (g < 0.005) return; const B = await (real || (real = realBank(C, ['can_tap', 'can_turn', 'can_lock', 'can_off', 'clip_on', 'clip_off']))), t = C.currentTime + 0.01, v = C.createGain(); v.gain.value = g * 0.55; v.connect(C.destination); for (const [at, n, i] of FIT[k]) { const L = B.get(n), s = C.createBufferSource(); s.buffer = L[i ?? (Math.random() * L.length) | 0]; s.connect(v); s.start(t + at); } }

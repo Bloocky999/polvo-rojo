@@ -48,3 +48,12 @@ situación se ajustan con Praat (`praat-parselmouth`). Se rehacen con `tools/voc
 | Árabe, mujeres | ar_JO-SA_dii-high, de OpenVoiceOS y TigreGotico | CC BY-NC-SA 4.0: solo uso no comercial, citando y con la misma licencia |
 
 El juego es de uso privado. Antes de distribuirlo habría que aclarar la licencia de la voz árabe de hombre y respetar la de mujer.
+
+## Grabaciones reales (CC0, dominio público)
+
+`js/audio/realBank.js`, cortadas y mezcladas con `tools/sonidos/hacer.py`:
+
+- **Free Firearm Sound Library**, de Ben Jaszczak y otros (copia en github.com/buddingmonkey/FreeFirearmsSFXLibrary): manejo de un AR-15 y
+  disparos con supresor de un Savage 10 en .300 Blackout y un SKS.
+- **Paquetes de sonidos de Ben Burnes** (abstractionmusic.com; copia en github.com/lavenderdotpet/CC0-Public-Domain-Sounds): tapas metálicas de
+  rosca, llave de acero, trinquete y linterna.
