@@ -61,3 +61,4 @@ El juego es de uso privado. Antes de distribuirlo habría que aclarar la licenci
   grava, roca, baldosa, madera y agua.
 - **RPG Audio e Impact Sounds, de Kenney** (kenney.nl) y **paquetes CC0 de rubberduck** (opengameart.org), en la misma copia que los de Ben Burnes:
   ropa, cuero y cristales.
+- **Cloth Grabbing, de j1987** (freesound.org/s/237047) y **RPG Sound Pack, de artisticdude** (opengameart.org), ambos CC0: ropa.
