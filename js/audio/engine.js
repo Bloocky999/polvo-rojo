@@ -75,17 +75,18 @@ export class AudioEngine {
     else { const a = clamp((p.encl - 0.55) / 0.3, 0, 1) * clamp((8 - p.med) / 5, 0, 1), st = clamp((p.encl - 0.22) / 0.3, 0, 1) * (1 - a); w = [['alley', a], ['street', st], ['open', clamp(1 - a - st, 0, 1)]]; }
     this.env.set(k, { v: this.g.world.airVersion, w }); return w;
   }
-  pick(key) { const v = this.buf.get(key); if (!v) return null; let i = R.int(0, v.length - 1); if (v.length > 1 && i === this.last[key]) i = (i + 1) % v.length; this.last[key] = i; return v[i]; }
+  pick(key) { const v = this.buf.get(key); if (!v) return null; const n = v.length, L = this.last[key] || (this.last[key] = []); let i = R.int(0, n - 1); for (let k = 0; k < n && L.includes(i); k++) i = (i + 1) % n; L.push(i); while (L.length > Math.floor(n / 2)) L.shift(); return v[i]; } // no se repite ninguna toma hasta que ha pasado la mitad de las demás
   play(key, x, y, o = {}) {
     if (!this.ready) return null; const b = o.buf || this.pick(key); if (!b) return null;
     const P = o.pr || this.prop(x, y, o.z ?? 1.2), lvl = (o.gain ?? 1) * P.g;
     if (lvl < 0.0015) return null; if (this.active > 72 && lvl < 0.06) return null;
     const C = this.ctx, t = C.currentTime + (o.noDelay ? 0 : P.delay) + (o.at || 0);
-    const s = C.createBufferSource(); s.buffer = b; s.playbackRate.value = o.rate ?? 1 + rnd(-0.035, 0.035);
-    const g = C.createGain(); g.gain.value = lvl; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.lp; f.Q.value = 0.5;
+    const s = C.createBufferSource(); s.buffer = b; s.playbackRate.value = o.rate ?? 1 + rnd(-0.05, 0.05);
+    // ningún golpe suena igual que el anterior: cambian un poco el volumen, el tono y qué parte del sonido destaca
+    const vary = !o.noDelay && !o.buf, g = C.createGain(); g.gain.value = lvl * (vary ? Math.pow(10, rnd(-1.4, 1) / 20) : 1); let tone = null; if (vary && lvl > 0.008) { tone = C.createBiquadFilter(); tone.type = 'peaking'; tone.frequency.value = 500 * Math.pow(9, Math.random()); tone.Q.value = 0.6; tone.gain.value = rnd(-3.5, 3); } const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.lp; f.Q.value = 0.5;
     const pn = C.createStereoPanner(); pn.pan.value = P.pan;
-    s.connect(g); g.connect(f); f.connect(pn); pn.connect(o.bus || this.sfx);
-    const wet = o.wet ?? 0.25; const nodes = [s, g, f, pn];
+    s.connect(g); if (tone) { g.connect(tone); tone.connect(f); } else g.connect(f); f.connect(pn); pn.connect(o.bus || this.sfx);
+    const wet = o.wet ?? 0.25; const nodes = [s, g, f, pn]; if (tone) nodes.push(tone);
     if (wet > 0) for (const [type, w] of this.envAt(x, y)) { if (w < 0.06) continue; const sg = C.createGain(); sg.gain.value = (o.gain ?? 1) * wet * w * Math.sqrt(P.g) * Math.sqrt(P.tr) * 0.6; f.connect(sg); sg.connect(this.rev[type]); nodes.push(sg); }
     s.start(t); this.active++; s.onended = () => { this.active--; for (const n of nodes) try { n.disconnect(); } catch (e) {} };
     return s;

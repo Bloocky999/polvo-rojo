@@ -8977,8 +8977,9 @@ void main(void)\r
     for (let k = 0; k < 520; k++) {
       const x = R3.range(2, W3.wm - 2), y2 = R3.range(2, W3.hm - 2), i = W3.idx(x, y2);
       if (inTown(x, y2, 1) || W3.top[i] > 0.05 || W3.flag[i] & F_PROP || onRoad(x, y2)[0] < 0.2) continue;
-      const t = R3.pick(DK2);
-      D8.props.push({ type: "deco", k: t, x: +x.toFixed(3), y: +y2.toFixed(3), rot: +R3.range(0, 6.28).toFixed(3), v: R3.int(0, 7), w: deco[t][0], d: deco[t][1], deco: 1, cells: [], hp: 0 });
+      const t = R3.pick(DK2), rot = +R3.range(0, 6.28).toFixed(3), v = R3.int(0, 7);
+      if (t === "drift") continue;
+      D8.props.push({ type: "deco", k: t, x: +x.toFixed(3), y: +y2.toFixed(3), rot, v, w: deco[t][0], d: deco[t][1], deco: 1, cells: [], hp: 0 });
     }
     D8.start = { x: W3.wm - 7, y: ay + 0.6, dir: Math.PI };
     W3.computeBlock();
@@ -40172,16 +40173,21 @@ void main(){
         }
         x.restore();
       },
+      // arena que ha arrastrado el viento: muchas manchas flojas, más juntas hacia el centro, que se pierden antes de llegar a ningún borde
       drift: (x, w, d, R3) => {
-        for (let k = 0; k < 7; k++) {
-          const X = -w * 0.4 + k * w * 0.13, Y = -d / 2 + 0.1, r = R3.range(0.35, 0.62), g = x.createRadialGradient(X, Y, 0, X, Y, r);
-          g.addColorStop(0, "rgba(186,166,130,.85)");
-          g.addColorStop(0.55, "rgba(180,160,124,.45)");
-          g.addColorStop(1, "rgba(180,160,124,0)");
+        const g1 = () => (R3.next() + R3.next() + R3.next()) / 1.5 - 1;
+        for (let k = 0; k < 34; k++) {
+          const r = R3.range(0.14, 0.3) * Math.min(1, d), X = g1() * (w / 2 - r - 0.04), Y = g1() * (d / 2 - r - 0.04), g = x.createRadialGradient(X, Y, 0, X, Y, r);
+          g.addColorStop(0, "rgba(150,132,102,.13)");
+          g.addColorStop(0.5, "rgba(150,132,102,.06)");
+          g.addColorStop(1, "rgba(150,132,102,0)");
           x.fillStyle = g;
-          x.fillRect(X - r, Math.max(-d / 2, Y - r), r * 2, r * 2);
+          x.fillRect(X - r, Y - r, r * 2, r * 2);
         }
-        grit2(x, w, d * 0.6, R3, 110, 0.25, "90,70,45", 0.014);
+        for (let k = 0; k < 90; k++) {
+          x.fillStyle = k % 3 ? "rgba(84,68,46,.2)" : "rgba(178,160,126,.2)";
+          x.fillRect(g1() * w * 0.42, g1() * d * 0.4, 0.014, 0.014);
+        }
       },
       pottery: (x, w, d, R3) => {
         pot(x, -0.1, 0, 0.17, "#a2623c");
@@ -60459,11 +60465,14 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     pick(key) {
       const v = this.buf.get(key);
       if (!v) return null;
-      let i = R.int(0, v.length - 1);
-      if (v.length > 1 && i === this.last[key]) i = (i + 1) % v.length;
-      this.last[key] = i;
+      const n = v.length, L2 = this.last[key] || (this.last[key] = []);
+      let i = R.int(0, n - 1);
+      for (let k = 0; k < n && L2.includes(i); k++) i = (i + 1) % n;
+      L2.push(i);
+      while (L2.length > Math.floor(n / 2)) L2.shift();
       return v[i];
     }
+    // no se repite ninguna toma hasta que ha pasado la mitad de las demás
     play(key, x, y2, o = {}) {
       if (!this.ready) return null;
       const b = o.buf || this.pick(key);
@@ -60474,9 +60483,17 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       const C8 = this.ctx, t = C8.currentTime + (o.noDelay ? 0 : P4.delay) + (o.at || 0);
       const s = C8.createBufferSource();
       s.buffer = b;
-      s.playbackRate.value = o.rate ?? 1 + rnd(-0.035, 0.035);
-      const g = C8.createGain();
-      g.gain.value = lvl;
+      s.playbackRate.value = o.rate ?? 1 + rnd(-0.05, 0.05);
+      const vary = !o.noDelay && !o.buf, g = C8.createGain();
+      g.gain.value = lvl * (vary ? Math.pow(10, rnd(-1.4, 1) / 20) : 1);
+      let tone3 = null;
+      if (vary && lvl > 8e-3) {
+        tone3 = C8.createBiquadFilter();
+        tone3.type = "peaking";
+        tone3.frequency.value = 500 * Math.pow(9, Math.random());
+        tone3.Q.value = 0.6;
+        tone3.gain.value = rnd(-3.5, 3);
+      }
       const f = C8.createBiquadFilter();
       f.type = "lowpass";
       f.frequency.value = P4.lp;
@@ -60484,11 +60501,15 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       const pn = C8.createStereoPanner();
       pn.pan.value = P4.pan;
       s.connect(g);
-      g.connect(f);
+      if (tone3) {
+        g.connect(tone3);
+        tone3.connect(f);
+      } else g.connect(f);
       f.connect(pn);
       pn.connect(o.bus || this.sfx);
       const wet = o.wet ?? 0.25;
       const nodes = [s, g, f, pn];
+      if (tone3) nodes.push(tone3);
       if (wet > 0) for (const [type, w] of this.envAt(x, y2)) {
         if (w < 0.06) continue;
         const sg = C8.createGain();
