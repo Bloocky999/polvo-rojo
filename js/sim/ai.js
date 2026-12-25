@@ -14,6 +14,8 @@
 // cuando caen la mitad o el jefe; rescatan a sus heridos arrastrándolos a cubierto y los vendan.
 //
 // FriendlyAI (equipo Falcon) hereda la percepción y obedece las órdenes del jugador.
+import { tryHop, hopStep } from './hop.js';
+import { vaultStep } from './vault.js';
 import { canStand } from './actors.js';
 import { sight, reach, eyes, zero, zeroK } from './ranges.js';
 import { clamp, angDiff, srnd as rnd, S as RG, dist } from '../core/util.js';
@@ -772,9 +774,11 @@ export class FriendlyAI extends AI {
   }
   // no se mete por puertas cerradas para colocarse: solo si se lo mandan, si el jefe está dentro o para salir de donde está
   goto(x, y, n) {
-    const W = this.g.world; W.doorCost = 16; const ok = super.goto(x, y, n); W.doorCost = 0; if (!ok || ['move', 'clear', 'route', 'gun', 'mortar'].includes(this.order.type) || this.medTarget || this.supT || this.pullO || a0(W, this.a) || a0(W, this.L)) return ok;
+    const W = this.g.world, H = this.hop; if (H && this.path && dist(H.tx, H.ty, x, y) < 2.5 && this.g.time < H.t) return true; this.hop = null; W.doorCost = 16; let ok = super.goto(x, y, n); W.doorCost = 0; if (this.canHop && tryHop(this, x, y)) return true; if (!ok || ['move', 'clear', 'route', 'gun', 'mortar'].includes(this.order.type) || this.medTarget || this.supT || this.pullO || a0(W, this.a) || a0(W, this.L)) return ok;
     const D = this.g.doors; let px = this.a.x, py = this.a.y; for (const [qx, qy] of this.path) { const l = Math.hypot(qx - px, qy - py), k = Math.max(1, Math.ceil(l / 0.5)); for (let i = 1; i <= k; i++) { const u = px + (qx - px) * i / k, v = py + (qy - py) * i / k, d = D.nearest(u, v, 0.6); if (d && !d.open && d.kind === 'door' && u > d.rect[0] - 0.3 && u < d.rect[2] + 0.3 && v > d.rect[1] - 0.3 && v < d.rect[3] + 0.3) { this.path = null; return false; } } px = qx; py = qy; } return ok;
   }
+  // por la ventana solo quien puede con ello, y nunca mientras limpia una casa en fila (eso va por la puerta)
+  get canHop() { const a = this.a; return !a.downed && !a.hostage && !a.veh && !a.indoorOnly && this.order.type !== 'clear' && this.order.type !== 'gun' && this.order.type !== 'mortar' && a.health.legFactor() > 0.7 && !this.g.drag.of(a) && a.gun.reload < 0; }
   // los aliados no gritan en voz alta (van por radio) y no rompen su orden al entrar en combate
   say(kind, p = 1) { if (RG.next() > p || !this.a.alive) return 0; if (kind === 'pain') { if (this.voiceT > 0) return 0; this.voiceT = 1.5; return this.g.audio?.speak('varan', 'pain', this.a.x, this.a.y, this.idx + 1) || 0; } if (kind === 'downed') { this.callout('¡Estoy caído! ¡Médico!', 'downed'); } return 0; }
   set(st) { if (st === 'wounded') { this.state = st; this.stateT = 0; this.path = null; } }
@@ -1104,6 +1108,7 @@ export class FriendlyAI extends AI {
     const a = this.a, g = this.g, P = this.L, O = this.order, st = this.state;
     if (a.gun.jam && !this.jamCalled) { this.jamCalled = true; this.callout('¡Encasquillada!', 'jam'); } else if (!a.gun.jam) this.jamCalled = false;
     a.low = false; a.blind = false;
+    if (a.act && a.act.type === 'vault') { vaultStep(a, dt); a.ads = false; return; } if (this.hop && hopStep(this, dt)) return;
     if (a.busy) { a.move(dt, 0, 0, 10, 14); a.crouch = true; a.ads = false; return; }
     if (this.rpgShot) { this.rocketShot(dt); return; }
     // alguien le está curando: se queda quieto y agachado, vigilando su sector, hasta que termine

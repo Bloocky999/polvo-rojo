@@ -104,6 +104,7 @@ export class PlayerCtl {
     // (en red, el gesto de quien te cura llega con la persona a la que atiende: ver net/net.js)
     this.treated = g.actors.some((o) => o !== a && o.alive && !o.gone && o.act && o.act.type === 'aid' && o.act.target === a);
     if (this.treated) { mx = my = 0; a.sprint = false; }
+    if (a.act && a.act.type === 'chute') { mx = my = 0; a.sprint = false; a.crouch = true; } // de rodillas, recogiendo la campana: hasta que no acaba, no se mueve
     // Espacio: levantar el arma por encima de la cabeza y disparar a ciegas, por encima de lo que tapa. Cansa, y más con una ametralladora
     // saltar: Espacio yendo hacia algo bajo o una ventana (parado, Espacio dispara a ciegas por encima); o F si no hay nada más que hacer con F
     this.vT = (this.vT || 0) - dt; if (this.vT <= 0) { this.vT = 0.12; const can = !inp.locked && !a.veh && !a.mount && !a.carry && !a.downed && !bandaging && !a.busy && !this.treated && !a.mort; this.vlt = can ? findVault(g, a, ml ? Math.atan2(my, mx) : a.aim) : null; }

@@ -1,0 +1,27 @@
+// Atajos de los compañeros por una ventana o por encima de una tapia. No lo hacen por gusto: solo cuando ir por la puerta es dar un rodeo largo
+// (o no hay por dónde), como al seguiros dentro de una casa, ir a por un herido o tomar un sitio que está al otro lado del muro.
+import { F_WIN, F_DOOR } from '../world/grid.js';
+import { findVault, vault, barred } from './vault.js';
+import { dist } from '../core/util.js';
+const TILE = 8;
+// ventanas de una casilla de 8 × 8 m: centro y normal. Las que tienen el alféizar alto o poco hueco no valen
+function tile(g, X, Y) {
+  const W = g.world, C = g.hopC || (g.hopC = new Map()), k = X * 4096 + Y; const c = C.get(k); if (c && c.v === (W.airVersion || 0)) return c.L; const seen = new Set(), L = []; if (C.size > 600) C.clear();
+  W.rect(X * TILE, Y * TILE, X * TILE + TILE, Y * TILE + TILE, (i, cx, cy) => { if (!(W.flag[i] & F_WIN) || seen.has(i) || W.lo[i] > 1.15 || W.hi[i] - W.lo[i] < 0.8) return; const Q = [[cx, cy]]; seen.add(i); let x0 = cx, x1 = cx, y0 = cy, y1 = cy; while (Q.length) { const [u, v] = Q.pop(); x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = W.at(u + a, v + b); if (j >= 0 && !seen.has(j) && W.flag[j] & F_WIN) { seen.add(j); Q.push([u + a, v + b]); } } }
+    const w = (x1 - x0 + 1) / 8, h = (y1 - y0 + 1) / 8; if (Math.max(w, h) < 0.75) return; const hz = w > h; L.push({ x: (x0 + x1 + 1) / 16, y: (y0 + y1 + 1) / 16, nx: hz ? 0 : 1, ny: hz ? 1 : 0 }); });
+  C.set(k, { v: W.airVersion || 0, L }); return L;
+}
+// una tapia baja justo en la línea recta: dónde hay que ponerse a cada lado
+function low(g, ax, ay, tx, ty) { const W = g.world, l = dist(ax, ay, tx, ty) || 1, c = (tx - ax) / l, s = (ty - ay) / l; let d0 = -1; for (let d = 0.3; d < Math.min(l, 16); d += 0.1) { const i = W.idx(ax + c * d, ay + s * d); if (i < 0) return null; if (W.block[i]) { if (W.flag[i] & (F_WIN | F_DOOR) || W.hi[i] > W.lo[i] || W.top[i] > 1.25) return null; if (d0 < 0) d0 = d; } else if (d0 >= 0) return d - d0 > 0.9 ? null : { x: ax + c * (d0 + d) / 2, y: ay + s * (d0 + d) / 2, nx: c, ny: s, wall: 1 }; } return null; }
+const len = (x, y, p) => { let L = 0; for (const q of p) { L += dist(x, y, q[0], q[1]); [x, y] = q; } return L; };
+// ¿compensa? Si sí, cambia la ruta de ai por la que lleva hasta la ventana y guarda lo que viene después
+export function tryHop(ai, tx, ty) {
+  const a = ai.a, g = ai.g, W = g.world, t = g.time, d = dist(a.x, a.y, tx, ty); if (d > 30 || d < 1.2 || t < (ai.hopT || 0) || a.carry || a.mount || a.inv?.weight?.() > 45) return false; const L0 = ai.path ? len(a.x, a.y, ai.path) : 70; if (L0 < d + 8 || L0 < d * 1.8 || t < (g.hopG || 0)) return false; ai.hopT = t + 2.2; g.hopG = t + 0.12;
+  const S = [], x0 = Math.min(a.x, tx) - 5, x1 = Math.max(a.x, tx) + 5, y0 = Math.min(a.y, ty) - 5, y1 = Math.max(a.y, ty) + 5; for (let X = Math.floor(x0 / TILE); X <= x1 / TILE; X++) for (let Y = Math.floor(y0 / TILE); Y <= y1 / TILE; Y++) if (X >= 0 && Y >= 0) for (const w of tile(g, X, Y)) S.push(w); const l = low(g, a.x, a.y, tx, ty); if (l) S.push(l);
+  const C = S.map((w) => ({ w, s: dist(a.x, a.y, w.x, w.y) + dist(w.x, w.y, tx, ty) })).filter((q) => q.s < L0 - 5 && t > (q.w.no || 0) && !(q.w.wall ? false : (q.w.bar ??= barred(g, q.w.x, q.w.y)))).sort((p, q) => p.s - q.s).slice(0, 3); let b = null; for (const { w } of C) { const e = (a.x - w.x) * w.nx + (a.y - w.y) * w.ny >= 0 ? 1 : -1; let best = null; for (const k of [e, -e]) { const A = [w.x + w.nx * k * 0.62, w.y + w.ny * k * 0.62], B = [w.x - w.nx * k * 0.75, w.y - w.ny * k * 0.75], na = W.nearestNav(A[0], A[1], 0.45), nb = W.nearestNav(B[0], B[1], 0.6); if (na < 0 || nb < 0) continue; const pa = W.navXY(na), pb = W.navXY(nb), go = Math.atan2(-w.ny * k, -w.nx * k), V = findVault(g, { x: pa[0], y: pa[1], r: a.r }, go); if (!V || V.no) continue; const p1 = dist(a.x, a.y, ...pa) < 0.5 ? [pa] : W.findPath(a.x, a.y, pa[0], pa[1], 6000), p2 = p1 && (dist(tx, ty, ...pb) < 0.5 ? [pb] : W.findPath(pb[0], pb[1], tx, ty, 6000)); if (!p1 || !p2) continue; const c = len(a.x, a.y, p1) + len(pb[0], pb[1], p2) + 4; if (c < L0 - 5 && (!best || c < best.c)) best = { c, p1, p2, pa, ang: Math.atan2(-w.ny * k, -w.nx * k), w }; if (best) break; } if (best && (!b || best.c < b.c)) b = best; }
+  if (!b) return false; ai.path = b.p1.slice(); ai.pi = 0; ai.stuckT = 0; ai.hop = { x: b.pa[0], y: b.pa[1], ang: b.ang, rest: b.p2, tx, ty, t: t + 14, w: b.w }; return true;
+}
+// al llegar delante: salta. Devuelve true mientras se ocupa él
+export function hopStep(ai, dt) {
+  const H = ai.hop, a = ai.a, g = ai.g; if (!H) return false; if (g.time > H.t) { ai.hop = null; H.w.no = g.time + 20; ai.path = null; return false; } const e = dist(a.x, a.y, H.x, H.y); if (e > 0.6) return false; H.w0 = (H.w0 || 0) + dt; if (e > 0.09 && H.w0 < 1.1) { const v = Math.min(1.6, e * 9); a.move(dt, (H.x - a.x) / e * v, (H.y - a.y) / e * v, 14, 18); a.aim += Math.atan2(Math.sin(H.ang - a.aim), Math.cos(H.ang - a.aim)) * Math.min(1, dt * 9); return true; } /* se coloca delante */ if (e < 0.12) { a.x = H.x; a.y = H.y; } const V = findVault(g, a, H.ang) || findVault(g, a, H.ang + 0.15) || findVault(g, a, H.ang - 0.15); ai.hop = null; if (!V || V.no || !vault(g, a, V, 1.2)) { H.w.no = g.time + 30; ai.path = null; ai.repathT = 0; return false; } a.aim = H.ang; ai.path = H.rest; ai.pi = 0; ai.repathT = g.time + 2.4; ai.hopped = (ai.hopped || 0) + 1; return true;
+}

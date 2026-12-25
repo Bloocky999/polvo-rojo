@@ -4,14 +4,14 @@
 //   ph 0 lo que hay que hacer · 1 volver a la avenida con quien haya que sacar · 2 el vehículo viene, se sube y se sale
 import { dist, S, srnd as rnd } from '../core/util.js';
 import { Actor } from './actors.js';
-import { FriendlyAI } from './ai.js';
+import { Escorted } from './escort.js';
 import { lv, nests, inR } from './jobShape.js';
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1), dirOf = (dx, dy) => ['al este', 'al sureste', 'al sur', 'al suroeste', 'al oeste', 'al noroeste', 'al norte', 'al noreste'][Math.round(((Math.atan2(dy, dx) + 6.2832) % 6.2832) / 0.7854) % 8];
 export const al = (s) => s.replace(/\ba el /g, 'al ').replace(/\bde el /g, 'del ');
 export class Job {
   constructor(g, players = 1, type = '') {
     this.g = g; g.mission = this; this.type = type; this.L = lv(g); this.P = g.homes; this.homes = this.P.list.map((h) => Object.assign({ s: 0, seen: new Set(), in: 0 }, h)); this.ph = 0; this.t = 0; this.tk = 0; this.msgs = []; this.late = []; this.n = 0; this.done = null; this.waves = []; this.nw = 0; this.players = players; this.tips = 0; this.charges = [];
-    const st = (this.road = g.D.road || g.D.start); let e = null; for (let dx = 22; dx > 6 && !e; dx -= 1.5) { const n = g.world.nearestNav(st.x - dx, st.y, 2); if (n >= 0) e = g.world.navXY(n); } this.ext = { x: e ? e[0] : st.x - 6, y: e ? e[1] : st.y, n: 'avenida del este' }; this.lost = 0; this.fuse = null;
+    const st = (this.road = g.D.gate || g.D.road || g.D.start); let e = null; for (let dx = 22; dx > 6 && !e; dx -= 1.5) { const n = g.world.nearestNav(st.x - dx, st.y, 2); if (n >= 0) e = g.world.navXY(n); } this.ext = { x: e ? e[0] : st.x - 6, y: e ? e[1] : st.y, n: 'avenida del este' }; this.lost = 0; this.fuse = null;
   }
   // mientras se llega (arrive.js) no hay mensajes ni corre el tiempo: lo que se diga entonces se oye después
   get busy() { return !!(this.g.arr && this.g.arr.busy); }
@@ -27,7 +27,7 @@ export class Job {
   // alguien a quien sacar, quieto donde está. cap 2: vecino · 1: de los nuestros
   person(x, y, o) { const g = this.g, own = !!o.own, a = new Actor(g, { team: 0, x, y, dir: o.dir ?? S.next() * 6, guns: ['g19'], kit: own ? 'operator' : 'civil', seed: o.seed, role: null, armor: { plate: own ? 1 : 0, helmet: own ? 1 : 0 }, mags: own ? 2 : 0, bandages: 0 }); if (!own) { a.guns[0].mag = a.guns[0].chamber = 0; a.guns[0].mags = []; } a.crouch = true; a.captive = true; a.hostage = 1; a.owner = 0; a.sp = { sq: o.sq || 'Rehén', tm: 0, cap: own ? 1 : 2, reb: o.seed }; g.addActor(a); return a; }
   // se une al equipo y sigue a quien lo ha soltado, con el chaleco y el casco que le dan
-  take(x, by, who, own) { const g = this.g; x.captive = false; x.crouch = false; if (!own) { x.health.plateClass = 3; x.health.plate = 100; x.health.helmet = 1; } const ai = new FriendlyAI(g, x, { dir: x.aim, role: null }, g.fsq, g.squad.length % 4, cap(who.replace(/^(el|la) /, ''))); ai.leaderA = by; ai.roe = 'hold'; ai.freed = 1; g.ai.push(ai); return ai; }
+  take(x, by, who, own) { const g = this.g; x.captive = false; x.crouch = false; if (!own) { x.health.plateClass = 3; x.health.plate = 100; x.health.helmet = 1; } const ai = new Escorted(g, x, { dir: x.aim, role: null }, g.fsq, g.squad.length % 4, cap(who.replace(/^(el|la) /, ''))); ai.leaderA = by; ai.roe = 'hold'; ai.freed = 1; g.ai.push(ai); return ai; }
   guns() {
     const g = this.g, Z = g.zeus, W = g.world, rk = g.diff === 'recluta'; Z.free = 1; this.mgs = nests(g, this.L.mg + (this.players > 2 ? 1 : 0), this.ext); this.mgs.forEach((c, i) => { let id = null; if (c.made) { const q = Z.put('e:' + c.kind, c.x, c.y, c.dir); id = q && q.id; } else { const q = Z.compose('k_nest', c.x, c.y, c.dir); id = q && (q.find((e) => e.k === 'e') || {}).id; } if (id === null || id === undefined) return; c.id = id; const M = g.emp(id), sq = 'Nido ' + (i + 1), [x, y] = M.seatRest; g.spawnHostile({ sq, x, y, dir: c.dir, wpn: 'akm', st: 'idle', mount: id });
       if (!rk) { const n = W.nearestNav(c.x - Math.cos(c.dir) * 3 + Math.sin(c.dir) * 1.2, c.y - Math.sin(c.dir) * 3 - Math.cos(c.dir) * 1.2, 4); if (n >= 0) { const [a, b] = W.navXY(n); g.spawnHostile({ sq, x: a, y: b, dir: c.dir + 0.6, wpn: 'ak74', st: 'idle', role: 'leader' }); } } });
@@ -46,8 +46,11 @@ export class Job {
   back() { this.ph = 1; this.fuse = null; this.clk = undefined; if (!this.loud) this.loud = this.t; }
   // ---------------------------------------------------------------- acciones (mantener F)
   acts() { return []; }
-  can(id, by) { if (this.done || !by.alive || by.downed) return null; const q = this.acts().find((k) => k.id === id); return !q || dist(by.x, by.y, q.x, q.y) > q.r + 1.2 ? null : q; }
-  act(id, by) { if (!this.can(id, by)) return ''; const t = this.use(id, by) || ''; this.sync(); return t; }
+  // a quien va con vosotros se le puede dejar en un sitio seguro y recogerlo después
+  waits() { if (this.done || this.ph < 1) return []; return this.carry.filter((k) => k.a && k.a.alive && !k.a.downed && !k.a.veh && !k.a.trans && !k.a.captive && k.a.ai && k.a.ai.esc).map((k) => ({ id: 'espera' + k.a.id, x: k.a.x, y: k.a.y, r: 1.5, l: k.a.ai.order.type === 'stay' ? 'Sígueme' : 'Espera aquí', d: 0.35 })); }
+  all() { return this.acts().concat(this.waits()); }
+  can(id, by) { if (this.done || !by.alive || by.downed) return null; const q = this.all().find((k) => k.id === id); return !q || dist(by.x, by.y, q.x, q.y) > q.r + 1.2 ? null : q; }
+  act(id, by) { if (!this.can(id, by)) return ''; if (id.startsWith('espera')) { const k = this.carry.find((q) => 'espera' + q.a.id === id), ai = k.a.ai; if (ai.order.type === 'stay') { ai.order = { type: 'follow' }; ai.trail.length = 0; } else ai.order = { type: 'stay', x: k.a.x, y: k.a.y }; ai.leaderA = by; ai.path = null; ai.repathT = 0; this.sync(); return ''; } const t = this.use(id, by) || ''; this.sync(); return t; }
   // cargas puestas: { t, x, y, by, f: qué se rompe }
   charge(x, y, by, t, f) { this.charges.push({ t, x, y, by, f }); this.g.audio?.play?.('gren_pin', x, y, { gain: 1, wet: 0.2 }); this.say(`Carga puesta: ${t} segundos. ¡Alejaos!`, 'mal'); }
   blows(q) { if (this.charges.length) this.charges = this.charges.filter((c) => { if ((c.t -= q) > 0) return true; this.boom(c.x, c.y, c.by, 4); c.f && c.f(); return false; }); }
@@ -79,7 +82,7 @@ export class Job {
   get vn() { return this.big ? 'Camión' : 'Humvee'; }
   arrive() {
     const g = this.g, V = g.vehicles, y = this.road.y, v = (this.car = V.add({ type: this.big ? 'truck' : 'humvee_cargo', x: g.world.wm + 16, y, h: Math.PI, color: 1 })); v.zeus = 1; v.edge = 1; v.fuel = v.def.fuel; v.dirty = true;
-    const ai = g.zeus.unit('s_rifle', this.road.x, y, Math.PI); if (ai) { V.sit(v, 0, ai.a); ai.seat = [v, 0]; ai.a.dlv = 1; this.drv = ai; } this.carT = this.t; this.drive([[g.world.wm - 4, y], [185, y], [this.ext.x - 2, y]], 9); this.say(`${this.vn} entrando por el este. ¡No le disparéis!`, 'bien');
+    const ai = g.zeus.unit('s_rifle', this.road.x, y, Math.PI); if (ai) { V.sit(v, 0, ai.a); ai.seat = [v, 0]; ai.a.dlv = 1; ai.a.noRec = 1; this.drv = ai; } this.carT = this.t; this.drive([[g.world.wm - 4, y], [this.road.x - 10, y], [this.ext.x - 2, y]], 9); this.say(`${this.vn} entrando por el este. ¡No le disparéis!`, 'bien');
   }
   drive(L, max) { const e = L[L.length - 1], ok = this.car.driver && this.car.driver.alive && !this.car.driver.human; if (ok) this.g.vehicles.driveTo(this.car, e[0], e[1], { L, max }); this.to = ok ? L : null; this.max = max; return ok; }
   // el conductor sigue a lo suyo aunque algo le haya parado
@@ -107,7 +110,7 @@ export class Job {
   get at() { const v = this.car, st = this.road; return this.foot || this.go ? { x: this.g.world.wm - 3, y: st.y } : v && !v.dead && v.x < this.g.world.wm ? v : this.ext; }
   view() {
     if (this.doc && !this.doc.s && !this.docSeen && this.docAct().length) this.docSeen = 1; const r = (v) => (v === undefined || v === null ? undefined : Math.round(v * 10) / 10), f = (o) => ({ id: o.id, k: o.k, t: o.t, s: o.s, x: r(o.x), y: r(o.y), cd: o.cd, p: o.p || 0, at: o.at || 0, n: o.n });
-    return { city: 1, u: [], i: [], c: [], z: [], o: { n: this.title, ty: this.type, m: this.goals().map(f), s: this.marks().concat(this.on ? this.extra() : []).map(f), e: { n: this.ext.n, x: r(this.at.x), y: r(this.at.y) }, a: this.busy ? [] : this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, rv: null, msg: this.msgs.slice(-4), mn: this.n } };
+    return { city: 1, u: [], i: [], c: [], z: [], o: { n: this.title, ty: this.type, m: this.goals().map(f), s: this.marks().concat(this.on ? this.extra() : []).map(f), e: { n: this.ext.n, x: r(this.at.x), y: r(this.at.y) }, a: this.busy ? [] : this.all().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, rv: null, msg: this.msgs.slice(-4), mn: this.n } };
   }
   sync() { const g = this.g, v = this.view(), k = JSON.stringify(v); if (k === this.key) return; this.key = k; g.warView = v; if (g.net && g.net.isHost) g.net.sendWar(v); }
   // ---------------------------------------------------------------- final. how: 'fuera' (se ha salido) o 'caidos'. result() dice qué se ha conseguido: [estado, texto]

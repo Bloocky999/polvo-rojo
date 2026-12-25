@@ -8,9 +8,9 @@ import { SEATS } from './zeusCat.js';
 export const SCENE = { pie: 11, hum: 13.5, helo: 14.5, par: 13.5 }; // segundos de escena
 // plazas del Black Hawk: [x, y, hacia dónde mira]. Los seis primeros van sentados en el borde de las puertas, con las piernas fuera
 export const HSEAT = [[0.62, 1.0, 1], [0.62, -1.0, -1], [-0.1, 1.0, 1], [-0.1, -1.0, -1], [-0.82, 1.0, 1], [-0.82, -1.0, -1], [0.25, 0.28, 1], [-0.55, -0.28, -1]];
-export const FLY = 7.4; // s desde que se ve el helicóptero hasta que toca tierra
+export const FLY = 12.5, HOVER = 0.84, FAR = 165; // s desde que se ve el helicóptero hasta que toca tierra · en qué parte de ese tiempo queda en estacionario sobre el punto · m de aproximación
 const FALL = 5.3, TOP = 112, OPEN = 1.6, GAP = 0.6; // m/s, m, s hasta que se abre, s entre un salto y el siguiente
-const ease = (u) => u * u * (3 - 2 * u);
+const ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 export class Arrival {
   constructor(g, e) {
     this.g = g; g.arr = this; this.e = e; this.k = e.k; this.t = 0; this.S = SCENE[e.k]; this.L = [...g.humans, ...g.squad.map((m) => m.a)]; this.skips = new Set(); this.over = false; this.said = {}; this.syncT = 1; this.H = null; this.dust = 0;
@@ -46,13 +46,19 @@ export class Arrival {
   // ---------------------------------------------------------------- a pie: la escena termina donde empieza la partida
   pie() { for (const a of this.L) if (a.ride) this.free(a, a.x, a.y, this.e.dir); }
   // ---------------------------------------------------------------- Black Hawk
+  // dónde está a cada fracción del vuelo: [x, y, z]. sw: por qué lado viene la curva
+  path(u, sw) { const e = this.e, c = Math.cos(e.dir), s = Math.sin(e.dir), k = clamp(1 - u / HOVER, 0, 1), d = FAR * k * k, w = sw * 78 * k * k * k * (1.6 - 0.6 * k), z = u < HOVER ? 3.4 + 34 * Math.pow(k, 1.25) : 3.4 * (1 - ease((u - HOVER) / (1 - HOVER))); return [e.x - c * d - s * w, e.y - s * d + c * w, z]; }
   // baja de fuera del mapa en una curva suave, se posa, bajan de dos en dos, y se va girando hacia el campo
   helo(T, dt) {
-    const e = this.e, H = this.H || (this.H = { x: 0, y: 0, z: 40, h: e.dir, pit: 0, rol: 0, v: 0, n: 0 }), c = Math.cos(e.dir), s = Math.sin(e.dir), nOut = Math.ceil(this.L.length / 2), off = FLY + 0.9 + nOut * 0.6 + 2.4;
-    if (T < FLY) { const u = clamp(T / FLY, 0, 1), k = Math.pow(1 - u, 2.1), sw = e.y > this.g.world.hm / 2 ? 1 : -1, d = 66 * k, w = 15 * sw * k * u * 2.2, x = e.x - c * d - s * w, y = e.y - s * d + c * w, v = Math.hypot(x - H.x, y - H.y) / dt; H.z = 34 * Math.pow(1 - u, 1.5) + (u > 0.999 ? 0 : 0.25); H.rol = clamp(w * 0.012, -0.16, 0.16); H.pit = T < 0.05 ? 0 : clamp((H.v - v) * 0.4 + 0.1 * (1 - u), -0.1, 0.22); H.v += (v - H.v) * Math.min(1, dt * 3); H.x = x; H.y = y; H.h = e.dir + clamp(-w * 0.011, -0.3, 0.3); }
-    else if (T < off) { H.x = e.x; H.y = e.y; H.z = 0; H.h = e.dir; H.v = 0; H.pit *= Math.exp(-dt * 4); H.rol = 0; if (!H.dn) { H.dn = 1; this.voice('air_go', e.x, e.y, true); this.g.audio?.foley?.('bodyfall', e.x, e.y, 1.4); } }
-    else { if (!H.up) { H.up = 1; H.t0 = T; H.tn = e.y > this.g.world.hm / 2 ? 1 : -1; if (Math.abs(s) > 0.5) H.tn = e.x > this.g.world.wm / 2 ? -1 : 1; this.voice('air_off'); } const q = T - H.t0; H.v = Math.min(34, H.v + dt * 5.5); H.z = Math.min(48, 1.1 * q * q); H.h += H.tn * clamp((q - 1) * 0.3, 0, 0.62) * dt; H.pit = -0.12; H.rol = -H.tn * 0.14 * clamp(q - 1, 0, 1); H.x += Math.cos(H.h) * H.v * dt; H.y += Math.sin(H.h) * H.v * dt; if (q > 13) { this.gone = 1; this.H = null; this.dust = 0; return; } }
-    this.dust = H.z < 16 ? Math.pow(1 - H.z / 16, 1.4) : 0; if (T < off + 4) this.noise(78, dt);
+    const e = this.e, W = this.g.world, H = this.H || (this.H = { x: 0, y: 0, z: 40, h: e.dir, pit: 0, rol: 0, v: 0, n: 0 }), nOut = Math.ceil(this.L.length / 2), off = FLY + 0.9 + nOut * 0.6 + 2.4, sw = Math.abs(Math.sin(e.dir)) > 0.5 ? (e.x > W.wm / 2 ? 1 : -1) * Math.sign(Math.sin(e.dir)) : (e.y > W.hm / 2 ? -1 : 1) * Math.sign(Math.cos(e.dir));
+    if (T < FLY) { // llega en curva desde fuera del mapa, frena con el morro alto, se queda un momento en el aire y baja despacio los últimos metros
+      const u = clamp(T / FLY, 0, 1), P = this.path(u, sw), Q = this.path(Math.max(0, u - 0.01), sw), N = this.path(Math.min(1, u + 0.01), sw), vx = (N[0] - Q[0]) / 0.02 / FLY, vy = (N[1] - Q[1]) / 0.02 / FLY, v = Math.hypot(vx, vy), fly = clamp((v - 2.5) / 6, 0, 1), course = v > 0.5 ? Math.atan2(vy, vx) : e.dir, h0 = H.h, hov = u > HOVER ? 1 : 0;
+      const want = e.dir + angDiff(course, e.dir) * ease(fly) + (1 - fly) * 0.035 * Math.sin(T * 1.3) * (u < 0.985 ? 1 : 0); H.h = T < 0.1 ? want : h0 + clamp(angDiff(want, h0), -dt * 1.1, dt * 1.1); const turn = angDiff(H.h, h0) / dt, sway = (1 - fly) * (1 - ease((u - 0.95) / 0.05));
+      H.x = P[0] + 0.16 * sway * Math.sin(T * 1.7); H.y = P[1] + 0.16 * sway * Math.sin(T * 1.23 + 1); H.z = P[2]; H.v = v; const pit = u < 0.12 ? -0.04 + 0.16 * (u / 0.12) : hov ? 0.05 * (1 - (u - HOVER) / (1 - HOVER)) : 0.12 + 0.13 * ease((u - 0.5) / 0.22) * (1 - ease((u - 0.76) / 0.08)); H.pit += (pit - H.pit) * Math.min(1, dt * 3); H.rol += (clamp(turn * v * 0.02, -0.3, 0.3) + 0.02 * sway * Math.sin(T * 1.9) - H.rol) * Math.min(1, dt * 3);
+    } else if (T < off) { const b = Math.exp(-(T - FLY) * 5); H.x = e.x; H.y = e.y; H.z = 0; H.h = e.dir + angDiff(H.h, e.dir) * Math.exp(-dt * 6); H.v = 0; H.pit = 0.03 * b * Math.cos((T - FLY) * 14); H.rol = 0; if (!H.dn) { H.dn = 1; this.voice('air_go', e.x, e.y, true); this.g.audio?.foley?.('bodyfall', e.x, e.y, 1.4); } }
+    else { // despega recto, gira sobre sí mismo hacia el campo mientras sube, baja el morro y se va
+      if (!H.up) { H.up = 1; H.t0 = T; H.h0 = H.h; H.tn = -sw; this.voice('air_off'); } const q = T - H.t0, tu = ease((q - 1.1) / 4.2), h1 = H.h; H.h = H.h0 + H.tn * 2.5 * tu; H.v = Math.min(36, H.v + dt * 6 * ease((q - 2.2) / 2)); H.z = 2.6 * ease(q / 1.6) + 1.15 * Math.max(0, q - 1.8) ** 1.7; H.z = Math.min(55, H.z); const turn = angDiff(H.h, h1) / dt; H.pit += (-0.2 * ease((q - 1.8) / 1.6) * (1 - 0.6 * ease((q - 6) / 3)) - H.pit) * Math.min(1, dt * 3); H.rol += (clamp(turn * (4 + H.v) * 0.022, -0.36, 0.36) - H.rol) * Math.min(1, dt * 3); H.x += Math.cos(H.h) * H.v * dt; H.y += Math.sin(H.h) * H.v * dt; if (q > 15) { this.gone = 1; this.H = null; this.dust = 0; return; } }
+    this.dust = H.z < 16 ? Math.pow(1 - H.z / 16, 1.4) : 0; if (T > FLY * 0.35 && T < off + 5) this.noise(125, dt);
     const hc = Math.cos(H.h), hs = Math.sin(H.h); for (const a of this.L) { const R = a.ride; if (!R) continue; const S = HSEAT[R.i % 8], q = (T - FLY - 0.55 - 0.6 * (R.i >> 1)) / 0.6, out = clamp(q, 0, 1), lx = S[0] + 0.5 * ease(out), ly = S[1] + S[2] * (2.5 + (R.i >> 1) * 0.5) * ease(out); R.z = H.z; R.hide = q < 0.18 ? 1 : 0; R.q = q; const x = H.x + hc * lx - hs * ly, y = H.y + hs * lx + hc * ly;
       if (q >= 1) { this.free(a, x, y, H.h + S[2] * 1.35); continue; } a.vx = q > 0.15 ? (x - a.x) / dt : 0; a.vy = q > 0.15 ? (y - a.y) / dt : 0; a.px = q > 0 ? a.x : x; a.py = q > 0 ? a.y : y; a.x = x; a.y = y; a.speed = Math.hypot(a.vx, a.vy); a.crouch = q > 0.2; if (!a.isPlayer && !a.human) a.aim = H.h + S[2] * 1.57; }
   }
@@ -60,7 +66,7 @@ export class Arrival {
   load() {
     const g = this.g, e = this.e, V = g.vehicles, n = this.L.length, type = n > 7 ? 'truck' : 'humvee_cargo', v = (this.car = V.add({ type, x: e.from[0], y: e.from[1], h: e.dir, color: 1 })); v.edge = 1; v.zeus = 1; v.fuel = v.def.fuel; v.dirty = true;
     const Q = type === 'truck' ? [5, 9, 4, 8, 3, 7, 2, 6, 1] : [4, 7, 3, 6, 2, 5, 1]; this.L.forEach((a, i) => { V.sit(v, Q[i], a); if (a.ai) a.ai.seat = [v, Q[i]]; });
-    if (this.host) { const ai = g.zeus.unit('s_rifle', e.x, e.y, e.dir); if (ai) { V.sit(v, 0, ai.a); ai.seat = [v, 0]; ai.a.dlv = 1; ai.a.ghost = true; this.drv = ai; } }
+    if (this.host) { const ai = g.zeus.unit('s_rifle', e.x, e.y, e.dir); if (ai) { V.sit(v, 0, ai.a); ai.seat = [v, 0]; ai.a.dlv = 1; ai.a.noRec = 1; ai.a.ghost = true; this.drv = ai; } }
   }
   hum(T, dt) {
     const g = this.g, V = g.vehicles, v = this.car, e = this.e; for (const a of this.L) if (a.ride) { a.ride = null; a.ghost = false; if (a === g.player.a) { this.me = g.time; g.events.emit('landed', this); } } if (this.drv) this.drv.a.ghost = false; if (!this.host) { if (!this.stop && T > 2 && (v.speed < 0.3 && dist(v.x, v.y, e.x, e.y) < 6 || T > 14)) this.stop = 1; if (this.stop && T > 40) this.gone = 1; return; }
@@ -83,7 +89,7 @@ export class Arrival {
         if (R.z < 26) { if ((R.gT = (R.gT || 0) - dt) <= 0) { R.gT = 0.25; R.to = this.spot(a.x + R.vx * 0.6, a.y + R.vy * 0.6); } if (R.to) { const D = dist(R.to[0], R.to[1], a.x, a.y) || 1, m = clamp(1.25 - R.z / 26, 0.25, 1), k = Math.min(1, D / 2); wx = wx * (1 - m) + (R.to[0] - a.x) / D * k * m; wy = wy * (1 - m) + (R.to[1] - a.y) / D * k * m; } }
         const V = 6.4 * fast, w = g.wind || [0, 0], f = Math.min(1, dt * 1.5); R.vx += (wx * V + w[0] * 0.5 - R.vx) * f; R.vy += (wy * V + w[1] * 0.5 - R.vy) * f; a.px = a.x; a.py = a.y; a.x = clamp(a.x + R.vx * dt, 3, W.wm - 3); a.y = clamp(a.y + R.vy * dt, 3, W.hm - 3); a.vx = R.vx; a.vy = R.vy; a.speed = Math.hypot(R.vx, R.vy); if (!a.isPlayer) a.aim += clamp(angDiff(Math.atan2(R.vy, R.vx), a.aim), -dt * 2, dt * 2); }
       c.x = a.x; c.y = a.y; if (!a.remote) c.h = c.h + angDiff(Math.atan2(R.vy, R.vx), c.h) * Math.min(1, dt * 2); a.ghost = true;
-      if (R.z <= 0) { let x = a.x, y = a.y; const p = a.remote ? null : this.spot(x, y); if (p) [x, y] = p; c.st = 2; c.z = 0; c.T = g.time - c.t0; c.hand = 0; this.free(a, x, y); c.x = a.x; c.y = a.y; g.audio?.foley?.('chute_man', c.x, c.y, 1); if (!a.remote) { a.act = null; gesture(a, 'chute', { soft: a.isPlayer ? 1 : 0 }); a.crouch = true; } if (a.isPlayer && g.fx) g.fx.shake?.(0.25); }
+      if (R.z <= 0) { let x = a.x, y = a.y; const p = a.remote ? null : this.spot(x, y); if (p) [x, y] = p; c.st = 2; c.z = 0; c.T = g.time - c.t0; c.hand = 0; this.free(a, x, y); c.x = a.x; c.y = a.y; g.audio?.foley?.('chute_man', c.x, c.y, 1); if (!a.remote) { a.act = null; gesture(a, 'chute', { soft: 0 }); /* recoger la campana no se deja a medias */ a.crouch = true; } if (a.isPlayer && g.fx) g.fx.shake?.(0.25); }
     }
     if (this.over && T > 60) this.gone = 1;
   }

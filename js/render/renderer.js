@@ -4,6 +4,7 @@
 import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS } from './shaders.js';
 import { clamp, lerp, noise1 } from '../core/util.js';
 import { MAXB } from './shade.js';
+import { Lamps, isLamp } from './lamps.js';
 
 const PX = window.PIXI;
 export const QUALITY = {
@@ -33,7 +34,7 @@ export class Renderer {
     this.low = new PX.Container(); this.high = new PX.Container(); this.fx = new PX.Container();
     this.lowProps = new PX.Container(); this.lowShadow = new PX.Container(); this.lowActors = new PX.Container(); this.lowPart = new PX.Container(); this.lowTop = new PX.Container();
     this.lowActors.sortableChildren = true;
-    this.actorShadow = new PX.Container(); this.lowShadow.addChild(this.actorShadow);
+    this.actorShadow = new PX.Container(); this.lowShadow.addChild(this.actorShadow); this.lampShadow = new PX.Container();
     { const gl = this.R.gl; this.R.state.blendModes[MAXB] = gl.MAX ? [gl.ONE, gl.ONE, gl.ONE, gl.ONE, gl.MAX, gl.MAX] : [gl.ONE, gl.ONE_MINUS_SRC_ALPHA]; }
     this.low.addChild(this.lowProps); this.act = new PX.Container(); this.act.addChild(this.lowActors, this.lowPart, this.lowTop); // tres lienzos: objetos, sombras que se mueven y personajes
     this.highStatic = new PX.Container(); this.highPart = new PX.Container(); this.high.addChild(this.highStatic, this.highPart);
@@ -42,23 +43,24 @@ export class Renderer {
     this.texHgt = dataTex(W.texHgt || new Uint8Array(gw * gh * 4), gw, gh); this.texMat = dataTex(W.texMat || new Uint8Array(gw * gh * 4), gw, gh);
     this.bldArr = new Uint8Array(256 * 4); this.texBld = dataTex(this.bldArr, 256, 1);
     this.bs = (QUALITY[quality] || QUALITY.alta).bs; if (big && this.bs > 1 && this.R.gl.getParameter(this.R.gl.MAX_TEXTURE_SIZE) < gw * this.bs) this.bs = 1; this.rtLight = rt(gw * this.bs, gh * this.bs, true);
-    this.decalPPM = Math.min(24, Math.floor(4096 / Math.max(wm, hm))); this.rtDecal = rt(wm * this.decalPPM, hm * this.decalPPM, true); if (big) for (const t of [this.rtLight, this.rtDecal]) t.baseTexture.wrapMode = PX.WRAP_MODES.REPEAT;
+    this.decalPPM = Math.min(24, Math.floor((big ? 4096 : 4800) / Math.max(wm, hm))); this.rtDecal = rt(wm * this.decalPPM, hm * this.decalPPM, true); if (big) for (const t of [this.rtLight, this.rtDecal]) t.baseTexture.wrapMode = PX.WRAP_MODES.REPEAT;
     this.polarRows = 17; this.rtPolar = rt(1024, this.polarRows, false);
     this.win = new Float32Array(big ? [0, 0, 0, 0] : [0, 0, wm, hm]); const common = { uHgt: this.texHgt, uGS: [gw, gh], uWin: this.win };
     // territorio: qué trozo hay en cada una de las 4 × 4 casillas de la ventana, y las marcas que hay que reponer al volver
     this.cells = big ? new Array(16).fill(null) : null; this.marks = new Map(); this.stage = null;
-    this.bakeShader = PX.Shader.from(BAKE_VS, cfg(BAKE_FS), Object.assign({ uSun: [0, 0, 1], uQ: 2, uTx: 0.125 / this.bs }, common));
-    this.polarShader = PX.Shader.from(VS, cfg(POLAR_FS), Object.assign({ uLeaf: new Float32Array(32 * 4), uLeafH: new Float32Array(32), uNLf: 0, uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024, uNear: (this.texNear = dataTex((this.nearA = new Uint8Array(4096).fill(255)), 1024, 1)), uNearOn: 0 }, common));
+    this.bakeShader = PX.Shader.from(BAKE_VS, cfg(BAKE_FS), Object.assign({ uSun: [0, 0, 1], uQ: 2, uTx: 0.125 / this.bs, uSoft: 0 }, common));
+    this.rtLamp = rt(gw, gh, false); if (big) this.rtLamp.baseTexture.wrapMode = PX.WRAP_MODES.REPEAT; this.lamps = new Lamps(this, common, cfg, this.rtLamp);
+    this.polarShader = PX.Shader.from(VS, cfg(POLAR_FS), Object.assign({ uLeaf: new Float32Array(32 * 4), uLeafH: new Float32Array(32), uNLf: 0, uMen: new Float32Array(24 * 4), uNMen: 0, uOrg: new Float32Array(24 * 4), uRows: this.polarRows, uAng: 1024, uNear: (this.texNear = dataTex((this.nearA = new Uint8Array(4096).fill(255)), 1024, 1)), uNearOn: 0 }, common));
     this.polarMesh = quad(1024, this.polarRows, this.polarShader);
     this.compShader = PX.Shader.from(VS, cfg(COMP_FS), Object.assign({
-      uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar,
+      uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar, uLamp: this.rtLamp, uLampK: 0,
       uLow: PX.Texture.EMPTY, uAct: PX.Texture.EMPTY, uShd: PX.Texture.EMPTY, uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
       uCam: [0, 0, 1, 1], uRes: [1, 1], uT: 0, uSun: [0, 0, 1], uSunC: [1, 1, 1], uSkyC: [0.3, 0.4, 0.6], uBnc: [0.3, 0.25, 0.2], uCloud: 0, uExpo: 1, uFogDark: 0.3, uNight: 0,
-      uEye: [0, 0, 1.55, 60], uAll: 0, uDust: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
+      uEye: [0, 0, 1.55, 60], uAll: 0, uDust: 0, uFar: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
     }, common));
     this.brightShader = PX.Shader.from(VS, BRIGHT_FS, { uSrc: PX.Texture.EMPTY, uTh: 0.8 });
     this.postShader = PX.Shader.from(VS, POST_FS, { uLit: PX.Texture.EMPTY, uBloom: PX.Texture.EMPTY, uFX: [0, 0, 0, 0], uFX2: [0, 0, 0, 0], uRes: [1, 1], uT: 0, uNight: 0, uGrain: 0.03, uNV: 0, uNVC: new Float32Array(12), uNVN: [1, 1] });
-    this.blur = new PX.BlurFilter(10, 4); this.blur.padding = 0;
+    this.blur = new PX.BlurFilter(10, 4); this.blur.padding = 0; this.shBlur = new PX.BlurFilter(3, 3); this.shBlur.padding = 0;
     this.cam = { x: 50, y: 40, zoom: 1, shake: 0, kx: 0, ky: 0 };
     this.bldRoofHidden = []; this.frameMs = 16; this.adapt = 1;
     this.setQuality(quality);
@@ -69,8 +71,8 @@ export class Renderer {
     const sw = innerWidth, sh = innerHeight; this.R.resize(sw, sh); this.sw = sw; this.sh = sh;
     let rs = this.q.rs * this.adapt; if (sw * rs > this.q.max) rs = this.q.max / sw;
     this.rs = rs; const iw = Math.round(sw * rs), ih = Math.round(sh * rs); this.iw = iw; this.ih = ih;
-    for (const k of ['rtLow', 'rtAct', 'rtShd', 'rtHigh', 'rtFx', 'rtLit', 'rtB1', 'rtB2']) if (this[k]) this[k].destroy(true);
-    this.shK = this.qName === 'baja' ? 0.5 : 1; this.rtAct = PX.RenderTexture.create({ width: iw, height: ih, resolution: 1, multisample: this.qName === 'baja' ? 2 : 4 }); /* bordes suavizados: a unos 50 px por metro, sin esto un soldado sale a cuadros */ this.rtShd = rt(Math.ceil(iw * this.shK), Math.ceil(ih * this.shK)); this.rtLow = rt(iw, ih); this.rtHigh = rt(iw, ih); this.rtFx = rt(iw, ih); this.rtLit = rt(iw, ih);
+    for (const k of ['rtLow', 'rtAct', 'rtShd', 'rtShN', 'rtHigh', 'rtFx', 'rtLit', 'rtB1', 'rtB2']) if (this[k]) this[k].destroy(true);
+    this.shK = this.qName === 'baja' ? 0.5 : 1; this.rtAct = PX.RenderTexture.create({ width: iw, height: ih, resolution: 1, multisample: this.qName === 'baja' ? 2 : 4 }); /* bordes suavizados: a unos 50 px por metro, sin esto un soldado sale a cuadros */ this.rtShd = rt(Math.ceil(iw * this.shK), Math.ceil(ih * this.shK)); this.rtShN = rt(Math.ceil(iw * this.shK), Math.ceil(ih * this.shK)); this.shSprite = new PX.Sprite(this.rtShd); this.shSprite.filters = [this.shBlur]; this.rtLow = rt(iw, ih); this.rtHigh = rt(iw, ih); this.rtFx = rt(iw, ih); this.rtLit = rt(iw, ih);
     const bw = Math.max(64, Math.round(iw * this.q.bloom)), bh = Math.max(64, Math.round(ih * this.q.bloom));
     this.rtB1 = rt(bw, bh); this.rtB2 = rt(bw, bh);
     this.compMesh = quad(iw, ih, this.compShader); this.brightMesh = quad(bw, bh, this.brightShader); this.postMesh = quad(sw, sh, this.postShader);
@@ -93,13 +95,13 @@ export class Renderer {
   setEnvironment(env) {
     this.env = env; const u = this.compShader.uniforms;
     u.uSun = env.sun; u.uSunC = env.sunC; u.uSkyC = env.sky; u.uBnc = env.bounce; u.uCloud = env.cloud; u.uExpo = env.expo; u.uFogDark = env.fog; u.uNight = this.postShader.uniforms.uNight = env.dark ?? (env.night ? 1 : 0);
-    this.bakeShader.uniforms.uSun = env.sun;
+    this.bakeShader.uniforms.uSun = env.sun; this.bakeShader.uniforms.uSoft = (env.dark ?? (env.night ? 1 : 0)) > 0.5 ? 0.15 : 0;
   }
   // el cielo de un reloj que corre: color e intensidad al momento. move: el sol se ha movido lo bastante y se rehacen las sombras, un poco por
   // fotograma y empezando por lo que se ve, sin volver a subir el terreno. Hasta terminar no se empieza otra vez
   sky(env, move, jump) {
     this.env = env; const u = this.compShader.uniforms; u.uSunC = env.sunC; u.uSkyC = env.sky; u.uBnc = env.bounce; u.uCloud = env.cloud; u.uExpo = env.expo; u.uFogDark = env.fog; u.uNight = this.postShader.uniforms.uNight = env.dark; if (move) this.turn = env.sun; if (jump) this.soft = null; if (!this.turn || (this.soft && this.soft.length)) return;
-    u.uSun = this.bakeShader.uniforms.uSun = this.turn; this.turn = null; const L = (this.soft = []), w = this.win, c = this.cam; if (!this.big) { this.rebake(); return; } for (let y = w[1]; y < w[3]; y += 16) for (let x = w[0]; x < w[2]; x += 32) L.push([x, y, x + 32, y + 16]); const d = (q) => Math.hypot(q[0] + 16 - c.x, q[1] + 8 - c.y); L.sort((a, b) => d(b) - d(a));
+    this.bakeShader.uniforms.uSoft = env.dark > 0.5 ? 0.15 : 0; u.uSun = this.bakeShader.uniforms.uSun = this.turn; this.turn = null; const L = (this.soft = []), w = this.win, c = this.cam; if (!this.big) { this.rebake(); return; } for (let y = w[1]; y < w[3]; y += 16) for (let x = w[0]; x < w[2]; x += 32) L.push([x, y, x + 32, y + 16]); const d = (q) => Math.hypot(q[0] + 16 - c.x, q[1] + 8 - c.y); L.sort((a, b) => d(b) - d(a));
   }
   bakeRegion(x0, y0, x1, y1) {
     const w = this.win; x0 = clamp(Math.floor(x0 * 8), w[0] * 8, w[2] * 8); x1 = clamp(Math.ceil(x1 * 8), w[0] * 8, w[2] * 8); y0 = clamp(Math.floor(y0 * 8), w[1] * 8, w[3] * 8); y1 = clamp(Math.ceil(y1 * 8), w[1] * 8, w[3] * 8);
@@ -109,6 +111,7 @@ export class Renderer {
     m.position.set((this.big ? x0 % 2048 : x0) * bs, (this.big ? y0 % 2048 : y0) * bs);
     this.R.render(m, { renderTexture: this.rtLight, clear: false });
     m.geometry.destroy(); m.destroy();
+    this.lamps.feed(x0 / 8, y0 / 8, x1 / 8, y1 / 8); const q = quad(x1 - x0, y1 - y0, this.lamps.sh, [x0 / 8, y0 / 8, x1 / 8, y0 / 8, x1 / 8, y1 / 8, x0 / 8, y1 / 8]); q.position.set(this.big ? x0 % 2048 : x0, this.big ? y0 % 2048 : y0); this.R.render(q, { renderTexture: this.rtLamp, clear: false }); q.geometry.destroy(); q.destroy();
   }
   // el sol ha cambiado de sitio: se vuelven a hornear las sombras, por partes y empezando por lo que se está viendo
   rebake() { const W = this.g.world; if (this.big) { for (const c of this.cells || []) if (c) c.full = false; this.pend = true; return; } const L = [], c = this.cam; for (let y = 0; y < W.hm; y += 16) for (let x = 0; x < W.wm; x += 16) L.push([x, y, Math.min(W.wm, x + 16), Math.min(W.hm, y + 16)]); L.sort((a, b) => Math.hypot(a[0] + 8 - c.x, a[1] + 8 - c.y) - Math.hypot(b[0] + 8 - c.x, b[1] + 8 - c.y)); W.bakeDirty.push(...L); }
@@ -185,7 +188,7 @@ export class Renderer {
   pickLights(list, cx, cy, viewR) {
     const sel = [];
     for (const L of list) {
-      if (L.off) continue; const d = Math.hypot(L.x - cx, L.y - cy); if (d > viewR + L.r) continue;
+      if (L.off || isLamp(L)) continue; /* las farolas van horneadas */ const d = Math.hypot(L.x - cx, L.y - cy); if (d > viewR + L.r) continue;
       L._s = (L.prio || 0) * 100 + L.int * L.r / (1 + d * 0.05) * (L.beam ? 4 : 1); sel.push(L);
     }
     sel.sort((a, b) => b._s - a._s); return sel.slice(0, 16);
@@ -198,8 +201,10 @@ export class Renderer {
     const x0 = cam.x - vw / 2 + sx + cam.kx, y0 = cam.y - vh / 2 + sy + cam.ky;
     this.view0 = { x0, y0, vw, vh, ppm }; this.cull(x0, y0, x0 + vw, y0 + vh);
     for (const L of [this.low, this.act, this.high, this.fx]) { L.scale.set(ppmA); L.position.set(-x0 * ppmA, -y0 * ppmA); } { const p = ppmA * this.shK; this.lowShadow.scale.set(p); this.lowShadow.position.set(-x0 * p, -y0 * p); }
-    this.syncWorld(); this.actorShadow.visible = this.actorShadow.children.some((c) => c.visible && c.renderable);
+    this.lamps.update(this.view0, g.night); this.syncWorld(); this.actorShadow.visible = this.actorShadow.children.some((c) => c.visible && c.renderable);
     R.render(this.low, { renderTexture: this.rtLow, clear: true }); R.render(this.act, { renderTexture: this.rtAct, clear: true, blit: true }); R.render(this.lowShadow, { renderTexture: this.rtShd, clear: true });
+    // de noche las sombras son difusas; la de una farola va encima, con su propio borde
+    const dark = this.compShader.uniforms.uNight > 0.5; let shd = this.rtShd; if (dark) { shd = this.rtShN; this.shBlur.blur = Math.max(1, 0.055 * ppmA * this.shK); R.render(this.shSprite, { renderTexture: shd, clear: true }); this.lampShadow.scale.copyFrom(this.lowShadow.scale); this.lampShadow.position.copyFrom(this.lowShadow.position); if (this.lamps.list.length) R.render(this.lampShadow, { renderTexture: shd, clear: false }); }
     R.render(this.high, { renderTexture: this.rtHigh, clear: true });
     R.render(this.fx, { renderTexture: this.rtFx, clear: true });
     // luces
@@ -214,11 +219,11 @@ export class Renderer {
       org.set([L.x, L.y, L.z, L.r], (i + 1) * 4);
     });
     u.uNL = lights.length; u.uFl.fill(0); (st.flares || []).slice(0, 3).forEach((q, i) => u.uFl.set(q, i * 4)); u.uNV.set(st.nv || [0, 1, 0, 1]);
-    { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles && g.vehicles.list.length ? [...g.vehicles.blinds(), ...(eye.all ? [] : g.vehicles.bulks(eye, g.viewer || g.player.a))] : []).filter((l) => q(l) < Math.max(70, eye.r)); if (L.length > 32) L = L.sort((a, b) => Math.min(q(a), Math.hypot(a.hx - cam.x, a.hy - cam.y)) - Math.min(q(b), Math.hypot(b.hx - cam.x, b.hy - cam.y))).slice(0, 32); this.nearFog(eye, t); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; }
+    { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles && g.vehicles.list.length ? [...g.vehicles.blinds(), ...(eye.all ? [] : g.vehicles.bulks(eye, g.viewer || g.player.a))] : []).filter((l) => q(l) < Math.max(70, eye.r)); if (L.length > 32) L = L.sort((a, b) => Math.min(q(a), Math.hypot(a.hx - cam.x, a.hy - cam.y)) - Math.min(q(b), Math.hypot(b.hx - cam.x, b.hy - cam.y))).slice(0, 32); this.nearFog(eye, t); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; const M = lights.some((l) => l.z < 2) ? g.actors.filter((a) => !a.asleep && !a.gone && !(a.ride && a.ride.hide) && !a.veh && a.alive && !a.lying && Math.hypot(a.x - cam.x, a.y - cam.y) < 34).slice(0, 24) : []; M.forEach((a, i) => pu.uMen.set([a._dx ?? a.x, a._dy ?? a.y, 0.2, a.crouch ? 1.2 : 1.75], i * 4)); pu.uNMen = M.length; }
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
-    u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = this.rtShd; u.uHigh = this.rtHigh; u.uFx = this.rtFx;
-    u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; u.uDust = Math.max(g.dust || 0, g.arr && !g.arr.scene ? g.arr.dust * 0.42 : 0);
+    u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = shd; u.uLampK = this.lamps.on * 0.62 * (1 - 0.74 * ((st.nv && st.nv[0]) || 0)); /* el visor corta la luz fuerte */ u.uHigh = this.rtHigh; u.uFx = this.rtFx;
+    u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; { const me = g.player && g.player.a, on = me && me.ride && g.arr && !g.arr.scene ? 1 : 0; this.farK = (this.farK || 0) + (on - (this.farK || 0)) * 0.05; if (on && !this.farOn) this.farK = 1; this.farOn = on; u.uFar = this.farK; } u.uDust = Math.max(g.dust || 0, g.arr && !g.arr.scene ? g.arr.dust * 0.42 : 0);
     R.render(this.compMesh, { renderTexture: this.rtLit, clear: false });
     // bloom
     this.brightShader.uniforms.uSrc = this.rtLit; R.render(this.brightMesh, { renderTexture: this.rtB1, clear: false });

@@ -4,6 +4,7 @@
 // - Retardo por la velocidad del sonido (343 m/s): el chasquido llega antes que el disparo
 // - Reverberación por convolución según el espacio de la fuente (habitación, nave, callejón...)
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
+import { quietBank } from './quiet.js';
 import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
 import { clip, radioize, LINES, speechDur, loadVoices } from './speech.js';
@@ -33,6 +34,7 @@ export class AudioEngine {
     const bank = await buildBank(C.sampleRate, onProgress);
     this.buf = new Map();
     for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
+    for (const [k, arr] of quietBank(C.sampleRate)) this.buf.set(k, arr.map((d) => { const b = C.createBuffer(1, d.length, C.sampleRate); b.copyToChannel(d, 0); return b; }));
     await this.loadManifest();
     this.rev = {};
     for (const t of ['small', 'medium', 'hall', 'alley', 'street', 'open']) { const cv = C.createConvolver(); cv.normalize = false; cv.buffer = this.buf.get('ir_' + t)[0]; const g = C.createGain(); g.gain.value = 0.85; cv.connect(g); g.connect(comp); this.rev[t] = cv; }
@@ -45,7 +47,10 @@ export class AudioEngine {
     for (const k in MANIFEST) { try { const list = []; for (const url of MANIFEST[k]) { const ab = await (await fetch(url)).arrayBuffer(); list.push(await this.ctx.decodeAudioData(ab)); } if (list.length) this.buf.set(k, list); } catch (e) { /* se mantiene la versión sintetizada */ } }
   }
   setVolumes(v) { Object.assign(this.vol, v); if (!this.ready) return; const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(this.vol.master, t, 0.05); this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05); this.ambBus.gain.setTargetAtTime(this.vol.amb, t, 0.05); }
-  resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
+  // se acabó la partida: todo lo del mundo se apaga en medio segundo (motores, viento, radios, alarmas, ecos) y no vuelve a sonar nada. Los sonidos
+  // del menú van aparte (uiSound.js)
+  hush() { if (this.over || !this.ctx) return; this.over = true; const C = this.ctx, t = C.currentTime; if (this.master) { this.master.gain.cancelScheduledValues(t); this.master.gain.setValueAtTime(this.master.gain.value, t); this.master.gain.linearRampToValueAtTime(0, t + 0.5); } if (C.state === 'running') setTimeout(() => { try { C.suspend(); } catch (e) { /* ya cerrado */ } }, 650); this.ready = false; }
+  resume() { if (this.over) return; if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
   // ------------------------------------------------ propagación
   prop(x, y, z = 1.2) {
     const L = this.lis; if (!L) return { g: 0, lp: 20000, pan: 0, d: 0, delay: 0, tr: 1 };
@@ -90,8 +95,8 @@ export class AudioEngine {
   // ------------------------------------------------ eventos del juego
   gunshot(w, x, y, z, isPlayer, sil) {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
-    if (sil) { // con supresor: sin estampido ni eco; queda un golpe sordo y el cerrojo
-      if (d > 75) return; const Q = Object.assign({}, P, { lp: Math.min(P.lp, 1500 + 900 * Math.random()) }), k = clamp(1 - d / 75, 0, 1); this.play('gun_' + w, x, y, { pr: Q, gain: (isPlayer ? 0.4 : 0.6) * k, wet: 0.08, rate: 1.16 }); this.play('selector', x, y, { pr: P, gain: 0.34 * k, wet: 0.05, rate: 1.3 }); return;
+    if (sil) { // con supresor (quiet.js): sin estampido. De cerca se oye el arma entera; a partir de unos metros, solo un golpe apagado
+      if (d > 80) return; const s = this.buf.has('guns_' + w) ? w : w === 'm4gl' ? 'm4' : 'm4', k = clamp(1 - d / 80, 0, 1), c = clamp(1 - (d - 6) / 16, 0, 1); if (c > 0.02) this.play('guns_' + s, x, y, { pr: P, gain: (isPlayer ? 0.42 : 0.8) * c, wet: isPlayer ? 0.34 : 0.28, rate: rnd(0.975, 1.025) }); if (c < 0.98) this.play('gunsf_' + s, x, y, { pr: P, gain: 1.15 * (1 - c) * k, wet: 0.3, rate: rnd(0.96, 1.03) }); return;
     }
     // tres versiones del mismo tiro, encadenadas por distancia: cerca, a media distancia y lejos. Lo potente se oye más lejos
     const near = clamp(1 - (d - 30) / 70, 0, 1), far = clamp((d - 170) / 170, 0, 1), mid = clamp((d - 14) / 55, 0, 1) * (1 - far), K = LOUD[w] ?? 1, air = 20000 / (1 + d / 42);

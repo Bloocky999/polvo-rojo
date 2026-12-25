@@ -19,16 +19,18 @@ function stand(R) {
 function hull(P) { const I = []; for (let i = 0; i < P.length; i += 2) I.push([P[i], P[i + 1]]); I.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), out = []; for (let pass = 0; pass < 2; pass++) { const n0 = out.length; for (let k = 0; k < I.length; k++) { const p = I[pass ? I.length - 1 - k : k]; while (out.length >= n0 + 2 && X(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop(); out.push(p); } out.pop(); } return out.flat(); }
 const N = 12, CS = Array.from({ length: N }, (_, i) => [Math.cos(i / N * 6.28319), Math.sin(i / N * 6.28319)]);
 // g: dibujo · R: Rig · sd: desplazamiento por metro de altura · sun: cuánto sol le da (0–1) · gun: medidas del arma (GUNS) o null
-export function bodyShadow(g, R, sd, sun, gun = null) {
+// soft: cuánto se difumina (1 = pleno sol; de noche, más) · col: qué luz quita (SUN, o el verde de las farolas, que no lleva contacto con el suelo)
+export function bodyShadow(g, R, sd, sun, gun = null, soft = 1, col = SUN) {
   g.clear(); const dead = !!R.rag, low = dead || R.dnT > 0, P0 = dead ? R.rag.P : low && R.body && R.body.P ? R.body.P : stand(R), m0 = Math.hypot(sd[0], sd[1]), m = Math.min(1.9, m0), ex = sd[0] / (m0 || 1), ey = sd[1] / (m0 || 1), sx = ex * m, sy = ey * m, st = Math.sqrt(1 + m * m), k = R.k; let P = P0;
   if (low) { P = Q; for (let i = 0; i < 15; i++) set(Q[i], P0[i].x * SC, P0[i].y * SC, P0[i].z * 0.9); }
   // contacto con el suelo, con sol o sin él
-  if (low) g.lineStyle({ width: 0.36, color: AO, alpha: 0.5, cap: 'round' }).moveTo(P[NECK].x, P[NECK].y).lineTo(P[PEL].x, P[PEL].y).lineStyle(0); else { const a = P[13], b = P[14]; g.lineStyle({ width: 0.3, color: AO, alpha: 0.3, cap: 'round' }).moveTo(a.x, a.y).lineTo(b.x + 0.01, b.y).lineStyle(0); }
+  if (col !== SUN) void 0; else if (low) g.lineStyle({ width: 0.36, color: AO, alpha: 0.5, cap: 'round' }).moveTo(P[NECK].x, P[NECK].y).lineTo(P[PEL].x, P[PEL].y).lineStyle(0); else { const a = P[13], b = P[14]; g.lineStyle({ width: 0.3, color: AO, alpha: 0.3, cap: 'round' }).moveTo(a.x, a.y).lineTo(b.x + 0.01, b.y).lineStyle(0); }
   if (sun < 0.04) return; let W = 0, A = 1;
   // un volumen: bolas [punto, radio] envueltas en una sola silueta. La bola de radio r cae como una elipse, más larga cuanto más bajo está el sol
   const blob = (L) => { const O = []; for (const [p, r0] of L) { const r = r0 + W * (0.008 + p.z * 0.013), X = p.x + sx * p.z, Y = p.y + sy * p.z; for (const [c, s] of CS) { const u = c * r * st, v = s * r; O.push(X + u * ex - v * ey, Y + u * ey + v * ex); } } g.drawPolygon(hull(O)); };
-  for (const pass of [0, 1, 2]) {
-    W = [1.5, 0.5, -0.4][pass]; A = [0.24, 0.58, 1][pass]; g.beginFill(SUN, A * sun);
+  const PW = soft > 1 ? [1.5, 1.05, 0.6, 0.15, -0.3].map((w) => w * soft * 1.5) : [1.5, 0.5, -0.4], PA = soft > 1 ? [0.14, 0.34, 0.58, 0.8, 1] : [0.24, 0.58, 1];
+  for (let pass = 0; pass < PW.length; pass++) {
+    W = PW[pass]; A = PA[pass]; g.beginFill(col, A * sun);
     for (const [h, n, f, e] of [[9, 11, 13, -1], [10, 12, 14, 1]]) { blob([[P[h], 0.088], [P[n], 0.062]]); blob([[P[n], 0.06], [P[f], 0.045]]); let fx = P[f].x - P[n].x, fy = P[f].y - P[n].y; if (!low) { fx = Math.cos(R.legAng); fy = Math.sin(R.legAng); } const l = Math.hypot(fx, fy) || 1; void e; blob([[P[f], 0.05], [set(A0, P[f].x + fx / l * 0.13, P[f].y + fy / l * 0.13, 0.04), 0.042]]); }
     blob([[P[3], 0.085], [P[4], 0.085], [P[NECK], 0.09], [P[9], 0.095], [P[10], 0.095]]); blob([[P[NECK], 0.06], [P[HEAD], 0.07]]);
     for (const [a, b, c] of [[3, 5, 7], [4, 6, 8]]) { blob([[P[a], 0.062], [P[b], 0.05]]); blob([[P[b], 0.048], [P[c], 0.044]]); }

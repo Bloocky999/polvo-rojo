@@ -18,6 +18,16 @@ De 1 a 4 jugadores. Pruebas en `tests/misiones.mjs` y `tests/rescate.mjs`.
 - La milicia tiene nidos de PKM con sacos (`nests`): uno en recluta, dos en veterano, tres en élite, y uno más si sois tres o cuatro. Nunca morteros.
 - Los tiempos y las oleadas están puestos a ojo y con partidas simuladas: hay que ajustarlos jugando.
 
+## A quien hay que sacar
+
+`sim/escort.js` (`Escorted`): sigue las huellas de quien lo lleva unos metros por detrás, se aparta si le vienen de frente o lo apuntan, con tiros corre a lo
+que le tape y se agacha, y con F se le dice «Espera aquí» o «Sígueme». Prueba: `escolta`.
+
+## Compañeros y ventanas
+
+`sim/hop.js`: si la puerta supone un rodeo de más de 8 m (y casi el doble de camino), entran por una ventana sin reja o saltan una tapia baja. Nunca
+mientras limpian una casa en fila.
+
 ## La milicia de noche
 
 Sin visor nocturno (`darkSee` y `beamOn` en `js/sim/ai.js`, prueba `noche`):

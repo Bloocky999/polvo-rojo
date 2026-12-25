@@ -266,7 +266,7 @@ function shrub(x, o, rng) { const R = 0.65 * (o.scale || 1); leafCloud(x, R, rng
 function trunk(x, r) { x.fillStyle = rg(x, -r * 0.3, -r * 0.3, 0, r, [[0, '#8a7458'], [1, '#4a3a2a']]); x.beginPath(); x.arc(0, 0, r, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 0.015; x.beginPath(); x.arc(0, 0, r * 0.7, 0, 6.3); x.stroke(); }
 
 // ---------- mobiliario urbano ----------
-function lampHead(x, o) { x.fillStyle = '#3a3c3e'; rr(x, 0.75, 0, 1.5, 0.08, 0.03); x.fill(); box(x, 1.45, 0, 0.55, 0.24, 0.08, '#4a4c4e', { edge: 0.03 }); x.fillStyle = 'rgba(255,240,200,0.5)'; rr(x, 1.48, 0, 0.36, 0.12, 0.04); x.fill(); x.fillStyle = '#2a2c2e'; x.beginPath(); x.arc(0, 0, 0.12, 0, 6.3); x.fill(); }
+function lampHead(x, o) { x.fillStyle = '#3a3c3e'; rr(x, 0.5, 0, 1.0, 0.08, 0.03); x.fill(); box(x, 0.94, 0, 0.55, 0.24, 0.08, '#4a4c4e', { edge: 0.03 }); x.fillStyle = 'rgba(255,240,200,0.5)'; rr(x, 0.95, 0, 0.36, 0.12, 0.04); x.fill(); x.fillStyle = '#2a2c2e'; x.beginPath(); x.arc(0, 0, 0.12, 0, 6.3); x.fill(); }
 function poleTop(x, o) { x.fillStyle = '#5a4630'; rr(x, 0, 0, 0.12, 1.8, 0.03); x.fill(); x.fillStyle = '#d8d0c0'; for (const k of [-0.75, -0.25, 0.25, 0.75]) { x.beginPath(); x.arc(0, k, 0.05, 0, 6.3); x.fill(); } trunk(x, 0.15); }
 function stall(x, o, rng) { const { w, d } = o; planksTop(x, w, d, rng, '#8a6a44', 3);
   const goods = [['#e07a1e', '#c4561a'], ['#c0281e', '#8a1a14'], ['#6a8a2a', '#4a6a1a'], ['#d8b870', '#b89448']][o.goods % 4];

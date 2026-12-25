@@ -6,7 +6,7 @@ import { sight } from './ranges.js';
 import { POOL } from './names.js';
 import { World, F_GLASS, F_WIN, F_PROP } from '../world/grid.js';
 import { buildDistrict } from '../world/district.js';
-import { buildProcedural } from '../world/procgen.js';
+import { buildBarrio, OUT_W, OUT_H } from '../world/outskirts.js';
 import { ChunkWorld } from '../world/chunks.js';
 import { Territory } from '../world/territory.js';
 import { Karzhan, KZ_SEED } from '../world/karzhan.js';
@@ -75,7 +75,7 @@ export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn, war,
   if (!g.net) uidSpace(0); g.seed = seed >>> 0; seedSim(Math.imul(g.seed ^ 0x9e3779b9, 1597334677) + (DIFF_N[g.diff] || 2)); g.env = env; g.night = !!(env && env.night);
   if (map === 'karz') { g.seed = KZ_SEED; const W = buildTerritory(g, 0, gen, cap, rIn, true); if (start) g.D.start = start; if (!g.net || g.net.isHost) new Lib(g, war && war.v ? war : null); new DayClock(g, g.lib ? g.lib.s.h : undefined); g.stream && g.stream.lights(); return W; }
   if (map === 'terr') { const W = buildTerritory(g, size, gen, cap, rIn); if (start) g.D.start = start; if (changes) { g.worldOld = changes; worldLoad(g, changes); } if (war && (!g.net || g.net.isHost)) new Front(g, war === true ? War.create(g.terr, { diff: g.diff }) : war.tick ? war : War.load(g.terr, war)); return W; }
-  const W = (g.world = new World(MAP_W, MAP_H)), D = (g.D = map === 'bravo' ? buildDistrict(W) : buildProcedural(W, g.seed)); D.name = D.name || 'Sector Bravo'; if (map !== 'bravo') { D.road = Object.assign({}, D.start); if (g.entry) { const e = (D.ent = pickEntry(entries(W, D), g.entry)); if (e.k !== 'pie') D.start = { x: e.x, y: e.y, dir: e.dir, n: e.n }; } }
+  const W = (g.world = map === 'bravo' ? new World(MAP_W, MAP_H) : new World(OUT_W, OUT_H)), D = (g.D = map === 'bravo' ? buildDistrict(W) : buildBarrio(W, g.seed)); D.name = D.name || 'Sector Bravo'; if (map !== 'bravo') { D.road = Object.assign({}, D.start); if (g.entry) { const e = (D.ent = pickEntry(entries(W, D), g.entry)); if (e.k !== 'pie') D.start = { x: e.x, y: e.y, dir: e.dir, n: e.n }; } }
   // algunas puertas están cerradas con llave (las mismas en todas las máquinas): solo ceden a patadas
   for (const d of D.doors) { if (d.kind !== 'door' || d.startOpen) continue; const h = Math.imul((g.seed + 7) ^ Math.imul(d.id + 1, 2654435761), 1597334677) >>> 0; if (h % 100 < 16) d.locked = true; }
   g.cellProp = new Int32Array(W.n).fill(-1); D.props.forEach((p, k) => { if (p.hp > 0) for (const i of p.cells) g.cellProp[i] = k; });

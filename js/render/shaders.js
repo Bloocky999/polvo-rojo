@@ -69,14 +69,14 @@ void main(){ vW=aUv; gl_Position=vec4((projectionMatrix*translationMatrix*vec3(a
 
 export const BAKE_FS = HEAD + COMMON + `
 in vec2 vW; out vec4 O;
-uniform vec3 uSun; uniform int uQ; uniform float uTx; // lado de un téxel, en metros
+uniform vec3 uSun; uniform int uQ; uniform float uTx, uSoft; // uTx: lado de un téxel, en metros · uSoft: lo ancha que es la luz (0: el sol; de noche, la luna entre bruma, con sombras de borde difuso)
 // cuánto sol llega, repartido por el téxel: varias muestras en sitios fijos dentro de él, así que el borde de una sombra guarda por dónde pasa. Antes
 // era una sola al azar por téxel, y los bordes salían a mordiscos
 float sunVis(vec3 p0){
-  const int J = 4; float acc=0.;
-  for(int j=0;j<4;j++){ if(j>=J) break;
+  int J = uSoft>0. ? (uQ>=1?14:9) : 4; float acc=0.;
+  for(int j=0;j<14;j++){ if(j>=J) break;
     vec2 o= j==0 ? vec2(-.25,-.25) : j==1 ? vec2(.25,.25) : j==2 ? vec2(.25,-.25) : vec2(-.25,.25); vec3 p=vec3(p0.xy+o*uTx,p0.z);
-    vec3 d=normalize(uSun+vec3(o.yx*0.036,0.)); float hz=max(length(d.xy),1e-3); float tanE=d.z/hz; vec2 dir=d.xy/hz;
+    vec3 d; if(uSoft>0.){ float r=sqrt((float(j)+.5)/float(J)), a=float(j)*2.39996; vec2 e=vec2(cos(a),sin(a))*r; p.xy=p0.xy+e.yx*uTx*.5; d=normalize(uSun+vec3(e*uSoft,0.)); } else d=normalize(uSun+vec3(o.yx*0.036,0.)); float hz=max(length(d.xy),1e-3); float tanE=d.z/hz; vec2 dir=d.xy/hz;
     float t=0.05, tr=1.;
     for(int i=0;i<260;i++){
       vec2 q=p.xy+dir*t; float z=p.z+t*tanE; if(z>7.2 || !inW(q)) break;
@@ -104,11 +104,24 @@ void main(){
   O=vec4(st,sl,kt,kl);
 }`;
 
+// ---------------------------------------------------------------- farolas (render/lamps.js): cuánta luz llega a lo alto y a lo bajo de cada celda
+export const LAMP_FS = HEAD + COMMON + `
+in vec2 vW; out vec4 O; uniform vec4 uLm[24]; uniform int uNLm; uniform int uQ;
+float seen(vec3 p, vec3 l){ vec2 d=l.xy-p.xy; float h=length(d), tz=(l.z-p.z)/max(h,.01); vec2 dir=d/max(h,.01); float t=.06, tr=1.;
+  for(int i=0;i<110;i++){ if(t>=h-.2) break; float z=p.z+t*tz; if(z>7.) break; vec2 q=p.xy+dir*t; if(!inW(q)) break; tr*=colTrans(col(cellOf(q)),z); if(tr<.03) return 0.; t+=.075+t*.022; }
+  return tr; }
+float lit(vec3 p){ float s=0.; int J= uQ>=1 ? 5 : 3;
+  for(int i=0;i<24;i++){ if(i>=uNLm) break; vec4 l=uLm[i]; float h=distance(l.xy,p.xy), dz=l.z-p.z; if(h>19. || dz<.3) continue; float D=h*h+dz*dz, w=1.-pow(h/19.,4.), e=l.w*(l.z*l.z/D)*(dz/sqrt(D))*w*w; if(e<.003) continue;
+    float v=0.; for(int j=0;j<5;j++){ if(j>=J) break; float a=float(j)*2.39996, r=sqrt((float(j)+.3)/float(J)); vec2 o=vec2(cos(a),sin(a))*r; v+=seen(vec3(p.xy+o.yx*.05,p.z),vec3(l.xy+o*.26,l.z)); } s+=e*v/float(J); }
+  return s; }
+void main(){ if(uNLm==0){ O=vec4(0.,0.,0.,1.); return; } ivec2 c=cellOf(vW); Col k=col(c); bool gap=k.hi>k.lo+0.01; float a=lit(vec3(vW,k.top+.03)), b= gap ? lit(vec3(vW,k.lo+.03)) : a; O=vec4(sqrt(clamp(vec2(a,b)/3.,0.,1.)),0.,1.); }`;
+
 // ---------------------------------------------------------------- mapas de sombra polares
 export const POLAR_FS = HEAD + COMMON + `
 in vec2 vUv; out vec4 O;
 uniform sampler2D uNear; uniform float uNearOn; // lo que tapa al operador fuera de la ventana de texturas, cuando mira lejos: lo calcula la CPU (renderer.nearFog)
-uniform vec4 uOrg[24]; uniform float uRows; uniform float uAng; uniform vec4 uLeaf[32]; uniform float uLeafH[32]; uniform int uNLf; // hojas de puerta abiertas: bisagra y canto, y su altura
+uniform vec4 uOrg[24]; uniform float uRows; uniform float uAng; uniform vec4 uLeaf[32]; uniform float uLeafH[32]; uniform int uNLf; uniform vec4 uMen[24]; uniform int uNMen; // personas (x, y, radio, altura): tapan linternas, faros y todo lo que alumbra a su altura
+// hojas de puerta abiertas: bisagra y canto, y su altura
 void main(){
   int row=int(floor(vUv.y*uRows)); float ai=floor(vUv.x*uAng); float a=(ai+.5)/uAng*6.2831853;
   vec4 o=uOrg[row]; if(o.w<=0.){ O=vec4(1.,0.,0.,1.); return; }
@@ -118,6 +131,7 @@ void main(){
   if(row==0 && uNearOn>.5){ vec4 nq=texelFetch(uNear,ivec2(int(ai),0),0); float nd=(nq.r*255.*256.+nq.g*255.)/65535.*512.; if(nd<dist) dist=nd; }
   for(int i=0;i<32;i++){ if(i>=uNLf) break; bool bulk=uLeafH[i]>50.; if(bulk && row>0) continue; if(o.z>=(bulk?uLeafH[i]-100.:uLeafH[i])) continue; vec2 s=uLeaf[i].zw-uLeaf[i].xy, q=uLeaf[i].xy-o.xy; float den=d.x*s.y-d.y*s.x; if(abs(den)<1e-5 || (bulk && den<0.)) continue;
     float t=(q.x*s.y-q.y*s.x)/den, k=(q.x*d.y-q.y*d.x)/den; if(t>0.02 && t<dist && k>=0. && k<=1.) dist=t; }
+  if(row>0) for(int i=0;i<24;i++){ if(i>=uNMen) break; vec4 m=uMen[i]; if(o.z>=m.w) continue; vec2 q=m.xy-o.xy; float t=dot(q,d); if(t<.75 || t>dist) continue; float e=abs(q.x*d.y-q.y*d.x); if(e<m.z) dist=t+.12; }
   float v=clamp(dist/R,0.,1.); float hi=floor(v*255.)/255.; O=vec4(hi,fract(v*255.),0.,1.);
 }`;
 
@@ -293,11 +307,12 @@ void roofMat(vec2 p,int type,int tint,out vec3 c,out float h,out float spec){
 export const COMP_FS = HEAD + COMMON + MATS + `
 const ivec2 D8[8]=ivec2[8](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1),ivec2(1,1),ivec2(-1,1),ivec2(1,-1),ivec2(-1,-1));
 in vec2 vUv; out vec4 O;
-uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar;
+uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar, uLamp; uniform float uLampK; float gLamp=0.; // gLamp: luz de farola en el punto que se está pintando
 uniform vec4 uCam; uniform vec2 uRes;
 uniform vec3 uSun, uSunC, uSkyC, uBnc; uniform float uCloud, uExpo, uFogDark, uNight;
 uniform vec4 uEye; // x, y, z, radio de visión
-uniform float uAll, uDust; // uAll: se ve todo (Zeus) · uDust: polvo en suspensión, 0 a 1
+uniform float uAll, uDust, uFar; // uFar: se llega volando, y fuera del mapa se ve igual
+ // uAll: se ve todo (Zeus) · uDust: polvo en suspensión, 0 a 1
 uniform int uNL; uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform vec4 uLD[16];
 uniform int uQ;
 uniform vec4 uFl[3]; // bengalas: x, y, altura, intensidad
@@ -329,6 +344,13 @@ vec2 litSm(vec2 wp, float lvl, vec2 fb){
   for(int j=0;j<3;j++) for(int i=0;i<3;i++){ vec2 t=b+vec2(float(i)-1.,float(j)-1.); if(!inW((t+.5)/(8.*bs))) continue; Col q=col(cellOf((t+.5)/(8.*bs))); bool gp=q.hi>q.lo+0.01; float lb= gp ? (q.lo<0.05 ? 0. : q.lo) : q.top; ivec2 it=ivec2(t); it=(it%its+its)%its;
     vec2 v; if(abs(q.top-lvl)<0.3) v=texelFetch(uLight,it,0).rb; else if(gp && abs(lb-lvl)<0.3) v=texelFetch(uLight,it,0).ga; else continue; float k=wx[i]*wy[j]; acc+=v*k; w+=k; lo=min(lo,v.x); hi=max(hi,v.x); }
   if(w<.02) return litAt(wp,lvl,fb); acc/=w; float r=hi-lo; if(r>.02){ float n=(acc.x-lo)/r; acc.x=mix(acc.x,lo+r*smoothstep(.2,.8,n),smoothstep(.3,.75,r)); } return acc;
+}
+// luz de las farolas al nivel de una superficie: mezcla las cuatro celdas de alrededor, sin contar las de otra altura
+float lampAt(vec2 wp, float lvl){
+  if(uLampK<=0. || !inW(wp)) return 0.; vec2 q=wp*8.-.5, f=fract(q); ivec2 b=ivec2(floor(q)); float s=0., w=0.;
+  for(int j=0;j<2;j++) for(int i=0;i<2;i++){ ivec2 c=clamp(b+ivec2(i,j),ivec2(uWin.xy*8.),ivec2(uWin.zw*8.)-1); Col k=col(c); bool gp=k.hi>k.lo+.01; vec2 t=texelFetch(uLamp,WR(c),0).rg; float g=(i==0?1.-f.x:f.x)*(j==0?1.-f.y:f.y)+.001, v; if(abs(k.top-lvl)<.3) v=t.r; else if(gp && abs(k.lo-lvl)<.3) v=t.g; else continue; s+=v*v*g; w+=g; }
+  if(w<=0.){ ivec2 c=cellOf(wp); Col k=col(c); vec2 t=texelFetch(uLamp,WR(c),0).rg; float v= (k.hi>k.lo+.01 && lvl<k.hi) ? t.g : t.r; return v*v*3.*uLampK; }
+  return s/w*3.*uLampK;
 }
 float surfH(ivec2 c){ Col k=col(c); bool fg = k.hi>k.lo && k.lo<0.05; return fg ? 0. : (k.hi>k.lo ? k.lo : k.top); }
 float roofH(ivec2 c, int bid){ vec4 m=texelFetch(uMat,WR(c),0); int b=int(m.b*255.+.5); if(b!=bid) return 0.; return col(c).top; }
@@ -375,6 +397,7 @@ vec3 shade(vec3 alb, vec3 n, vec3 P, float sunV, float skyV, float cl, float spe
   float ndl=max(dot(n,uSun),0.); float sv=sunV*(1.-cl);
   float sl=dot(uSkyC,vec3(.3,.5,.2)); vec3 skc=mix(mix(uSkyC,vec3(1.12,1.,.84)*sl,.8),uSkyC,smoothstep(.25,.8,skyV)); vec3 c=alb*(uSunC*ndl*sv + skc*(0.24+0.76*skyV)*(0.55+0.45*n.z) + uBnc*(0.25+0.75*skyV)*0.6 + vec3(0.012,0.012,0.016));
   if(spec>0.){ vec3 hv=normalize(uSun+vec3(0,0,1)); c+=uSunC*pow(max(dot(n,hv),0.),80.)*spec*sv; }
+  if(gLamp>0.) c+=alb*vec3(1.,.67,.34)*gLamp*(.35+.65*max(n.z,0.));
   c+=dynLights(P,n,alb); if(uFl[0].w>0.) c+=flareLight(P,n,alb,skyV);
   return c;
 }
@@ -389,7 +412,7 @@ void main(){
   vec2 aG=vec2(0.); float aO=0.; { vec2 r1=.055/uCam.zw, r2=.13/uCam.zw; for(int i=0;i<8;i++){ float an=float(i)*.7853982+.39; vec2 d=vec2(cos(an),sin(an)); aG+=d*smoothstep(.6,.97,texture(uAct,vUv+d*r1).a); if(uQ>0) aO+=smoothstep(.6,.97,texture(uAct,vUv+d*r2).a); } aG*=.125; aO=uQ>0 ? aO*.125 : min(1.,length(aG)*2.); }
   low=act+low*(1.-act.a); // los personajes van por encima de los objetos y no se oscurecen con su propia sombra
   // sombras que se mueven: quitan sol, no pintan negro. Donde ya no llega el sol no queda nada que quitar, y se funden con las del mapa
-  float shS=min(1.,max(sh4.r,max(0.,sh4.a-max(sh4.r,sh4.b))*2.4)), shC=sh4.b;
+  float shS=min(1.,max(sh4.r,max(0.,sh4.a-max(max(sh4.r,sh4.b),sh4.g))*2.4)), shC=sh4.b;
   bool inside=inW(wp);
   ivec2 c=cellOf(wp); Col k=col(c); vec4 mt=texelFetch(uMat,WR(c),0);
   int gm=int(mt.r*255.+.5), gv=int(mt.g*255.+.5), bid=int(mt.b*255.+.5); float dust=mt.a;
@@ -456,10 +479,12 @@ void main(){
         vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SG=litAt(wq,0.,fg ? Lq.ga : Lq.rb); found=true; break; } }
   }
   { float k1=1.-smoothstep(.9,1.7,lvl); SG.x*=(1.-shS*k1)*(1.-.5*shC*k1); SG.y*=1.-.6*shC*k1; }
+  float gL0=lampAt(wp, propC ? 0. : lvl); gLamp=gL0*(1.-sh4.g*(1.-smoothstep(.9,1.7,lvl)));
   vec3 PL=vec3(wp,zL+0.02);
   vec3 colL=shade(albL,nL,PL,SG.x,SG.y,cl,specL);
   // ---- capa baja (objetos, personajes, partículas): iluminada con la luz de esa celda
-  if(low.a>0.01){
+  gLamp=gL0*1.3;
+  if(low.a>0.01){ if(propC) gLamp=max(gL0,lampAt(wp,k.top));
     // la parte del dibujo de un objeto que sobresale de sus celdas se ilumina como el objeto (no como el suelo de
     // debajo, que está a su sombra): así el borde no sale en escalera
     vec2 SO=vec2(sunL,skyL);
@@ -507,15 +532,15 @@ void main(){
             float pane=BAND(.38,.86), fr=max(max(1.-smoothstep(.030,.030+aw,en-.02),1.-smoothstep(.014,.014+aw,mu)),max(BAND(.33,.42),BAND(.82,.92))); ra=mix(vec3(.13,.115,.095),stone*1.06,BAND(-1.,.31)); ra=mix(ra,gl,pane*(1.-BAND(-1.,.35))); if(!k.glass) fr*=.85; ra=mix(ra,fc,fr*smoothstep(.29,.35,o)); ra*=1.-.4*BAND(.30,.38); ra*=deep; rs*=pane*(1.-fr); }
           rh=0.; nr=vec3(0,0,1); } } }
     ra*=1.-0.3*(1.-nr.z); ra=toLin(ra);
-    vec3 cr=shade(ra,nr,vec3(wp,hc+0.02),Lb.r,Lb.b,cl,rs);
+    gLamp=lampAt(wp,hc); vec3 cr=shade(ra,nr,vec3(wp,hc+0.02),Lb.r,Lb.b,cl,rs);
     cr=mix(cr*mix(uFogDark,1.,0.55),cr,max(vis,0.55));
     outc=mix(outc,cr,roofA);
   }
   // ---- capa alta (copas, toldos, cables, equipos de azotea)
-  if(high.a>0.01){ vec3 a=toLin(unpm(high)); vec3 ch=shade(a,vec3(0,0,1),vec3(wp,5.5),1.,0.9,cl,0.); ch=mix(ch*mix(uFogDark,1.,0.6),ch,max(vis,0.6)); outc=mix(outc,ch,high.a*(1.-seen)); }
+  if(high.a>0.01){ vec3 a=toLin(unpm(high)); gLamp=max(gL0,inside?lampAt(wp,k.top):0.)*.8; vec3 ch=shade(a,vec3(0,0,1),vec3(wp,5.5),1.,0.9,cl,0.); ch=mix(ch*mix(uFogDark,1.,0.6),ch,max(vis,0.6)); outc=mix(outc,ch,high.a*(1.-seen)); }
   // ---- emisivos (fogonazos, trazadoras, fuego, chispas)
   outc+=toLin(fx.rgb)*2.2;
-  if(!inside) outc*=mix(1.,0.45,smoothstep(0.,30.,outD));
+  if(!inside) outc*=mix(1.,0.45,smoothstep(0.,30.,outD)*(1.-uFar));
   outc*=uExpo;
   // visor nocturno: amplifica la luz que hay, pero solo hacia donde se mira; de reojo se sigue a oscuras
   if(uNV.x>0.){ vec2 dv=wp-uEye.xy; float dd=length(dv), cs=dot(dv/max(dd,.01),uNV.yz), cone=max(smoothstep(.18,.56,cs),smoothstep(6.,2.,dd)); float gn=mix(.16,uNV.w,cone), gl=dot(outc,vec3(.36,.5,.14))*gn; gn*=1.3/(1.+gl/.6); outc*=mix(1.,gn,uNV.x); }

@@ -31,6 +31,10 @@ planos y líneas de despiece. Se han quitado correas y fondos, se han plegado lo
 
 Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licencia.
 
+## Granadas, material médico, equipo y cartuchos
+
+`js/ui/itemArt.js` no parte de fotografías: son modelos propios en 3D, con medidas reales, que `tools/objetos/hacer.py` reduce a los mismos tonos planos.
+
 ## Voces
 
 Las frases son texto propio, leído por voces neuronales y guardado en `js/audio/voiceBank.js`. La entonación, las pausas y el esfuerzo de cada

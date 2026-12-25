@@ -59,8 +59,8 @@ export class ActorView {
   // fuera de la pantalla (con 4 m de margen) no se dibuja ni se anima; un cuerpo cayendo sí se sigue calculando
   render(dt, alpha, V) {
     const a = this.a, off = V && (a.x < V.x0 - 4 || a.x > V.x0 + V.vw + 4 || a.y < V.y0 - 4 || a.y > V.y0 + V.vh + 4); this.rig.root.renderable = this.rig.shadow.renderable = !off;
-    if (off) { this.rig.root.visible = this.rig.shadow.visible = false; this.away = 1; this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; } else if (this.away) { this.away = 0; this.rig.root.visible = this.rig.root.alpha > 0.02; }
-    if (a.ride && a.ride.hide) { this.rig.root.visible = this.rig.shadow.visible = false; this.hid = 1; return; } if (this.hid) { this.hid = 0; this.rig.root.visible = true; } // de camino: lo dibuja lo que le lleva
+    if (off) { this.rig.root.visible = this.rig.shadow.visible = false; for (const s of this.lampSh || []) s.visible = false; this.away = 1; this.offT = a.alive ? 1 : (this.offT || 0) + dt; if (a.alive || this.offT > 6) return; } else if (this.away) { this.away = 0; this.rig.root.visible = this.rig.root.alpha > 0.02; }
+    if (a.ride && a.ride.hide) { this.rig.root.visible = this.rig.shadow.visible = false; for (const s of this.lampSh || []) s.visible = false; this.hid = 1; return; } if (this.hid) { this.hid = 0; this.rig.root.visible = true; } // de camino: lo dibuja lo que le lleva
     const look = gunLook(a); if (look !== this.rig.gunId) this.rig.setGun(look); this.rig.setSil(a.primary && a.primary.sil && !a.mount && GUNS[look]);
     let x = lerp(a.px, a.x, alpha), y = lerp(a.py, a.y, alpha); const gun = a.gun, car = a.veh || (a.trans && a.trans.v), Q = car && !car.asleep ? poseOf(this.g, car, alpha) : null, B = this.aboard(dt, Q);
     // a bordo se dibuja sujeto al vehículo, con la misma posición y el mismo giro que la carrocería en este fotograma
@@ -80,7 +80,8 @@ export class ActorView {
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open || hatchOpen(a) : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? (a.mount && a.mount.list ? 28 : 24) : 12) : a.alive ? 10 + y * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over && !(a.pull && a.pull.t > 0.36));
     const sh = this.rig.shadow; a._bc = a.alive ? null : this.rig.bodyCenter(); sh.visible = !a.veh && !(a.trans && a.trans.v) && this.rig.root.visible && this.rig.root.alpha > 0.05; sh.alpha = this.rig.root.alpha;
     // un cuerpo que ya no se mueve conserva la suya
-    if (sh.visible) { const R = this.rig, sun = 1, sd = this.g.sunShadow || [0.5, -0.2], key = R.rag && R.rag.asleep ? 'q' + Math.round(sd[0] * 20) + ',' + Math.round(sd[1] * 20) : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null); this.shK = key; }
+    if (sh.visible) { const R = this.rig, sun = 1, sd = this.g.sunShadow || [0.5, -0.2], key = R.rag && R.rag.asleep ? 'q' + Math.round(sd[0] * 20) + ',' + Math.round(sd[1] * 20) : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null, this.g.night ? 2.4 : 1); this.shK = key; }
+    if (this.g.renderer.lamps && (this.lampSh || this.g.night)) this.g.renderer.lamps.shade(this, x, y, a.unarmed || this.rig.k.civ ? null : GUNS[this.rig.gunId] || null, sh.visible);
   }
 }
 

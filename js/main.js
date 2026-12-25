@@ -3,7 +3,8 @@
 import { nvg } from './ui/nvg.js';
 import { World } from './world/grid.js';
 import { buildDistrict } from './world/district.js';
-import { buildProcedural, sectorName } from './world/procgen.js';
+import { sectorName } from './world/procgen.js';
+import { buildBarrio, OUT_W, OUT_H } from './world/outskirts.js';
 import { terrBase } from './ui/tacmap.js';
 import { Karzhan } from './world/karzhan.js';
 import { team as kzTeam } from './war/crew.js';
@@ -156,7 +157,7 @@ function mapPreview() {
       if (isK) { KZ.open().then(() => { if (opts.map === 'karz') { kzPreview(); menu.team(); menu.summary(); if (menu.cur === 'home') menu.backdrop(); } }); }
       else if (isT) { if (lobby?.state === 'client') return; theatre.fresh(opts.seed, opts.diff); theatre.pl.lock = false; theatre.pl.render(); }
       else {
-        const W = new World(MAP_W, MAP_H), D = proc ? buildProcedural(W, opts.seed) : buildDistrict(W); if (!D.name) D.name = 'Sector Bravo'; const J = proc ? MODES[opts.mode] : null, E = proc ? entries(W, D) : null, Z = (proc ? [...new Set(D.zones)].map((z) => z.toLowerCase()) : ['viviendas', 'mercado', 'tiendas', 'zona industrial', 'gasolinera', 'complejo', 'palmeral', 'wadi', 'depósito']).join(', ').replace(/^./, (c) => c.toUpperCase());
+        const W = proc ? new World(OUT_W, OUT_H) : new World(MAP_W, MAP_H), D = proc ? buildBarrio(W, opts.seed) : buildDistrict(W); if (!D.name) D.name = 'Sector Bravo'; const J = proc ? MODES[opts.mode] : null, E = proc ? entries(W, D) : null, Z = (proc ? [...new Set(D.zones)].map((z) => z.toLowerCase()) : ['viviendas', 'mercado', 'tiendas', 'zona industrial', 'gasolinera', 'complejo', 'palmeral', 'wadi', 'depósito']).join(', ').replace(/^./, (c) => c.toUpperCase());
         theatre.off(); theatre.pl.lock = lobby?.state === 'client'; theatre.pl.setCity(W, D, (proc ? 'p' : 'b') + opts.seed, { name: D.name, zones: Z, guns: D.emplacements.length, goal: J && [], ents: E, ent: E && pickEntry(E, opts.ent).id, onEnt: (id) => { opts.ent = id; store.set('ent', id); lobby?.roleChanged(); }, brief: J ? J.brief : 'Una milicia armada controla el sector: viviendas con patio, la calle del mercado, la zona industrial y la gasolinera. Al sur, el cauce seco del wadi separa el barrio del depósito de combustible.' });
       }
     } catch (e) { console.error(e); $('cityInfo').textContent = 'No se pudo generar: ' + e.message; }
@@ -306,7 +307,7 @@ game.events.on('propBroken', (p) => game.scenery?.crush(p));
 // la interfaz de inventario se repinta si cambia (por otro jugador) lo que está mirando
 game.events.on('boxChanged', (b) => game.invUI?.boxChanged(b));
 function endGame(win, why, done) {
-  if (game.ended) return; game.ended = true; game.running = false; game.apr?.destroy(); game.apr = null; document.body.classList.remove('arriving'); game.hud.show(false); closeUI(); if (game.mapOpen) openMap(false); $('scrPause').hidden = true;
+  if (game.ended) return; game.ended = true; game.running = false; game.audio?.hush(); game.apr?.destroy(); game.apr = null; document.body.classList.remove('arriving'); game.hud.show(false); closeUI(); if (game.mapOpen) openMap(false); $('scrPause').hidden = true;
   const pc = game.player; let t = game.time | 0;
   $('endT').textContent = win ? 'Sector despejado' : game.net ? (why && /conexión|anfitrión/.test(why) ? 'Partida interrumpida' : 'Equipo caído') : 'Operador caído';
   $('endS').textContent = win ? 'Todos los hostiles del ' + (game.D?.name || 'Sector Bravo').toLowerCase() + ' han sido neutralizados.' : why ? why : 'Causa: ' + (pc.a.health.cause || 'heridas') + '.';
@@ -429,7 +430,7 @@ function frame(now) {
   const veh = pa.veh, vz = (veh ? 1 / (1 + clamp(veh.speed / 26, 0, 1) * 0.42 + (pa.mount ? 0.5  : 0.16)) : pa.mount ? 0.8 : 1) * (game.terr ? 0.84 : 1); if (veh && !pa.mount && !pa.ads) { const lx = Math.min(12, vv.vw * 0.24), ly = Math.min(9, vv.vh * 0.22); ox = clamp(ox * 0.7 + clamp(veh.vx * 0.62, -lx, lx), -vv.vw * 0.34, vv.vw * 0.34); oy = clamp(oy * 0.7 + clamp(veh.vy * 0.62, -ly, ly), -vv.vh * 0.32, vv.vh * 0.32); } // sin que el vehículo se salga de la pantalla, por cerca que esté la vista
   const rz = pa.ride && !zeus.on ? 1 / (1 + Math.max(0, pa.ride.z) * (game.arr.k === 'par' ? 0.0095 : 0.017)) * (game.arr.k === 'helo' ? 0.86 : 1) : 1; if (pa.ride) { ox *= 0.6; oy *= 0.6; } if (game.camCut) { game.camCut = 0; cam.x = pa.x; cam.y = pa.y; cam.zoom = rz * vz; }
   const k = Math.min(1, rt * (veh ? 7 + veh.speed * 0.12 : 6)); if (Z) zeus.camera(dt, cam); else cam.x += (lerp(pa.px, pa.x, alpha) + ox - cam.x) * k, cam.y += (lerp(pa.py, pa.y, alpha) + oy - cam.y) * k, cam.zoom += ((game.zoomT || 1) * (scoped || (pa.ads && pa.gun.w.rocket && !pa.mount) ? 0.8 : 1) * vz * rz - cam.zoom) * Math.min(1, rt * 5);
-  { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
+  if (!(pa.ride && game.arr && game.arr.k !== 'hum')) { const v = R.view0 || { vw: 30, vh: 17 }; cam.x = clamp(cam.x, Math.min(W.wm / 2, v.vw / 2 - 5), Math.max(W.wm / 2, W.wm - v.vw / 2 + 5)); cam.y = clamp(cam.y, Math.min(W.hm / 2, v.vh / 2 - 5), Math.max(W.hm / 2, W.hm - v.vh / 2 + 5)); }
   if (cam.shake > ui.shake * 1.2) cam.shake = ui.shake * 1.2; cam.shake *= Math.exp(-rt * 9); const kick = cam.kick || 0, kk = kick * ui.shake; cam.kx = -Math.cos(pa.aim) * kk; cam.ky = -Math.sin(pa.aim) * kk; cam.kick = kick * Math.exp(-rt * 15);
   // techos: se ocultan en el edificio donde está el operador
   if (game.stream) game.scenery.update();
