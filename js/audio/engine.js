@@ -15,10 +15,8 @@ import { AirSound } from './air.js';
 import { WarSound } from './war.js';
 
 
-// energía de cada paso del banco (dB, máximo en 50 ms) → ganancia para llevarlos a −18 dB y luego a su sonoridad relativa
-const STEP_DB = { sand: -11.4, dirt: -11.5, gravel: -13.5, asphalt: -15.1, concrete: -17.2, tile: -17.2, wood: -11.4, glass: -15, water: -11 };
-const STEP_REL = { sand: -7, dirt: -5, gravel: -1, asphalt: -1, concrete: 0, tile: 1, wood: 1, glass: 2, water: 2 };
-const STEP_GAIN = Object.fromEntries(Object.keys(STEP_DB).map((k) => [k, Math.pow(10, (-18 - STEP_DB[k] + STEP_REL[k]) / 20)]));
+// las grabaciones de los pasos (realBank.js) llegan todas con la misma energía: aquí, lo que suena cada suelo respecto a los demás, en dB
+const STEP_DB = -15.5, STEP_GAIN = Object.fromEntries(Object.entries({ sand: -5.5, dirt: -4.5, gravel: -1, asphalt: 0, concrete: 0.5, tile: 1, wood: 1, glass: 2, water: 1 }).map(([k, v]) => [k, Math.pow(10, (-18 - STEP_DB + v) / 20)]));
 const LOUD = { g19: 0.5, m4: 0.9, ak74: 0.95, akm: 1.1, pkm: 1.3, m1014: 1.15, dshk: 1.9 }; // cuánto se oye de lejos cada calibre
 export class AudioEngine {
   constructor(game) { this.g = game; this.ready = false; this.vol = { master: 0.85, sfx: 1, amb: 0.8 }; this.active = 0; this.last = {}; this.lis = null; this.env = new Map(); this.emit = []; this.timers = { birds: 4, crick: 2, battle: 8, boom: 45, heli: 80, dog: 20 }; this.breathT = 0; this.heartT = 0; this.breathIn = true; }
@@ -118,13 +116,18 @@ export class AudioEngine {
     this.play(key, x, y, { gain: snd === 'flesh' ? 1.0 : snd === 'plate' || snd === 'helmet' ? 1.4 : 0.85, wet: 0.35, z });
     if (rico) this.play('ric', x, y, { gain: 0.95, wet: 0.35, z, rate: rnd(0.88, 1.12) });
   }
-  // pasos: cada superficie igualada a la misma energía (medida en el banco) y después a su sonoridad real:
-  // arena y tierra amortiguan, la baldosa y la madera suenan más. Muy por debajo de un disparo y, los ajenos,
-  // se apagan antes con la distancia que un ruido fuerte.
+  // pasos: arena y tierra amortiguan, la baldosa y la madera suenan más; corriendo son otras tomas, con más golpe. Muy por debajo de un disparo y, los
+  // ajenos, se apagan antes con la distancia que un ruido fuerte. Detrás de cada pisada, el roce de la ropa al pasar la pierna
   step(surf, x, y, loud, isPlayer, sprint) {
-    if (!this.ready) return; const sf = this.buf.has('step_' + surf) ? surf : 'concrete', k = 'step_' + sf;
-    const sg = STEP_GAIN[sf] ?? 1, d = this.lis ? Math.hypot(x - this.lis.x, y - this.lis.y) : 0, fall = isPlayer ? 1 : 1 / (1 + d / 10);
-    this.play(k, x, y, { gain: loud * sg * fall * (isPlayer ? 0.17 : 0.55), wet: 0.12, z: 0.1 });
+    if (!this.ready) return; const sf = STEP_GAIN[surf] ? surf : 'concrete', k = 'step_' + sf + (sprint ? '_r' : ''), d = this.lis ? Math.hypot(x - this.lis.x, y - this.lis.y) : 0, fall = isPlayer ? 1 : 1 / (1 + d / 10);
+    this.play(k, x, y, { gain: loud * STEP_GAIN[sf] * fall * (isPlayer ? 0.17 : 0.55), wet: 0.12, z: 0.1, rate: rnd(0.95, 1.05) });
+    if ((isPlayer || d < 13) && Math.random() < 0.85) this.play('cloth_s', x, y, { gain: (0.01 + 0.034 * loud * loud) * fall * fall * (isPlayer ? 1 : 2.2) * rnd(0.6, 1.1), wet: 0.04, z: 0.8, at: sprint ? 0.07 : rnd(0.1, 0.16), rate: rnd(0.9, 1.1) * (sprint ? 1.08 : 1) });
+  }
+  // la ropa de quien está cerca: al agacharse o levantarse, al encarar el arma, al arrancar a correr y al girarse mucho de golpe
+  clothes(dt) {
+    const L = this.lis; if (!L) return; const M = this.wear || (this.wear = new WeakMap()); for (const a of this.g.actors) { if (!a.alive || a.asleep || a.veh || Math.hypot(a.x - L.x, a.y - L.y) > 13) continue; const c = a.crouch ? 1 : 0, w = M.get(a); if (!w) { M.set(a, { c, ads: a.ads, run: a.sprint, aim: a.aim, turn: 0, cd: 0 }); continue; }
+      let d = a.aim - w.aim; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); w.aim = a.aim; w.turn = Math.max(0, w.turn + d - dt * 2.4); w.cd -= dt; const own = a.isPlayer ? 1 : 1.6, rub = (k, g, cd) => { if (w.cd > 0) return; w.cd = cd; w.turn = 0; this.play(k, a.x, a.y, { gain: g * own * rnd(0.8, 1.15), wet: 0.08, z: 1, rate: rnd(0.92, 1.08) }); };
+      if (c !== w.c) { w.c = c; w.cd = 0; rub('cloth', 0.055, 0.35); } else if (a.sprint && !w.run) rub('cloth', 0.04, 0.5); else if (a.ads && !w.ads) rub('cloth_s', 0.03, 0.3); else if (w.turn > 1.7) rub('cloth_s', 0.032, 0.45); w.ads = a.ads; w.run = a.sprint; }
   }
   // explosión: cercana y lejana mezcladas por distancia, con zumbido de oídos si es muy cerca
   explosion(x, y, z = 0.5, size = 1) {
@@ -184,7 +187,7 @@ export class AudioEngine {
   }
   update(dt, st) {
     if (!this.ready) return; if (this.lis) { this.vehicle.update(dt); this.war.update(dt); const A = this.g.arr, me = this.g.player && this.g.player.a.ride; if (A && !A.scene) { if (A.H) this.air.heli(A.H, this.lis, me && me.hide); if (me && A.k === 'par') this.air.set('wind', 0.16 + 0.1 * Math.min(1, me.z / 40), 3200); } this.air.update(); } const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
-    this.lis = { x: L.x, y: L.y };
+    this.lis = { x: L.x, y: L.y }; this.clothes(dt);
     // campo acústico (en un hilo aparte): solo si el oyente se ha movido o ha cambiado el aire a su alcance
     this._sfT = (this._sfT || 0) - dt; if (this._sfT <= 0) { const F = this.field || (this.field = new FieldRunner(W)); if (F.stale(L.x, L.y)) { F.run(L.x, L.y); this._sfT = 0.25; } }
     // emisores

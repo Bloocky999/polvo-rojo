@@ -146,46 +146,9 @@ function impact0(kind, sr, r) {
       a = mixAll(n, [[sweep(n, sr, 130, 80, 0.05, 1), 0, 1], burst(sr, r, (0.06 * sr) | 0, 'lp', 300, 0.8, 0.001, 0.02, 1)]); break;
     case 'cardboard': case 'paper':
       a = mixAll(n, [burst(sr, r, (0.06 * sr) | 0, 'bp', 700, 0.8, 0.0005, 0.03, 1.4), [DEB(sr, r, n, 12, 0.15, 2000, 6000, 0.6), 0, 1]]); break;
-    case 'glass':
-      a = glassBreak(sr, r, 0.4); break;
     default: a = mixAll(n, [crackP(2500, 1), burst(sr, r, (0.05 * sr) | 0, 'bp', 1100, 1, 0.0005, 0.015, 1)]);
   }
   return fade(norm(a, 0.95), sr, 0, 0.06);
-}
-function glassBreak(sr, r, scale = 1) {
-  const n = ((0.5 + scale * 0.7) * sr) | 0, a = f32(n);
-  add(a, burst(sr, r, (0.008 * sr) | 0, 'hp', 2200, 0.7, 0.0001, 0.003, 1)[0]); add(a, burst(sr, r, (0.15 * sr) | 0, 'lp', 220, 0.8, 0.001, 0.05, 0.9 * scale)[0]);
-  const cnt = (40 + 80 * scale) | 0;
-  for (let k = 0; k < cnt; k++) { const t = Math.pow(r.next(), 1.6) * (0.25 + 0.6 * scale), g = (1 - t) * r.range(0.05, 0.35); add(a, modal((0.12 * sr) | 0, sr, rndModes(r, 3, 2500, 9500, 0.01, 0.06, 0.5, 1), r), t * sr, g * 3); }
-  add(a, DEB(sr, r, n, 60, 0.6 * scale, 3000, 9000, 0.6));
-  return a;
-}
-// ------------------------------------------------------------------ pisadas
-// bota: el talón, la suela que se apoya y la puntera que empuja; sin el chasquido agudo de antes
-function step(surf, sr, r) { if (surf === 'water') return splash(sr, r, 0); const a = step0(surf, sr, r), hard = surf === 'glass' || surf === 'tile'; filt(a, 'hs', 4300, 0.7, sr, hard ? -3 : -7); const n = a.length; add(a, sweep(n, sr, r.range(125, 150), 62, 0.022, 0.42, 0.001)); const c = pink((0.16 * sr) | 0, r); filt(c, 'bp', r.range(420, 620), 0.8, sr); env(c, sr, 0.012, 0.035); add(a, c, 0.012 * sr, 0.35); return fade(norm(a, 0.9), sr, 0.0008, 0.05); }
-function step0(surf, sr, r) {
-  const n = (0.38 * sr) | 0, toe = r.range(0.06, 0.11); let a;
-  const click = (f, q, tau, g, at = 0) => burst(sr, r, (0.03 * sr) | 0, 'bp', f * r.range(0.9, 1.1), q, 0.0002, tau, g, at);
-  const thump = (f, tau, g, at = 0) => burst(sr, r, (0.09 * sr) | 0, 'lp', f * r.range(0.9, 1.1), 0.8, 0.002, tau, g, at);
-  const gr = (cnt, t1, f0, f1, amp, at = 0) => { const x = grains(n, sr, r, cnt, at, at + t1, 'u', () => grain(sr, r, r.range(0.001, 0.0035), r.range(f0, f1), r.range(1, 3), r.range(0.04, 0.3) * amp)); return [x, 0, 1]; };
-  switch (surf) {
-    case 'sand': a = mixAll(n, [thump(650, 0.03, 0.7), gr(45, 0.1, 1500, 5000, 0.8), burst(sr, r, (0.12 * sr) | 0, 'hp', 2500, 0.7, 0.01, 0.04, 0.18, toe), gr(16, 0.06, 1800, 6000, 0.5, toe)]); break;
-    case 'dirt': a = mixAll(n, [thump(320, 0.025, 1), gr(22, 0.08, 1000, 4000, 0.8), thump(500, 0.02, 0.45, toe), gr(10, 0.05, 1500, 4500, 0.5, toe)]); break;
-    case 'gravel': a = mixAll(n, [thump(260, 0.025, 0.8), gr(90, 0.14, 800, 6000, 1.4), gr(30, 0.08, 1000, 5000, 1, toe)]); break;
-    case 'asphalt': a = mixAll(n, [click(2000, 1.3, 0.006, 0.7), thump(190, 0.02, 0.9), gr(8, 0.03, 3500, 7000, 0.5), click(2300, 1.3, 0.005, 0.35, toe), burst(sr, r, (0.05 * sr) | 0, 'hp', 3000, 0.7, 0.003, 0.012, 0.1, toe)]); break;
-    case 'tile': a = mixAll(n, [click(2700, 0.9, 0.0045, 0.9), thump(230, 0.02, 0.95), thump(620, 0.008, 0.5), click(2900, 0.9, 0.0035, 0.42, toe)]); break;
-    case 'wood': { const parts = [burst(sr, r, (0.1 * sr) | 0, 'bp', r.range(200, 300), 4, 0.002, 0.05, 2.2), click(1500, 1.2, 0.004, 0.4), burst(sr, r, (0.08 * sr) | 0, 'bp', r.range(250, 330), 4, 0.002, 0.04, 1.1, toe)];
-      a = mixAll(n, parts); break; }
-    case 'glass': a = mixAll(n, [thump(260, 0.02, 0.7), gr(70, 0.12, 2200, 6500, 1.2), gr(26, 0.07, 2500, 6500, 0.8, toe)]); break;
-    default: a = mixAll(n, [click(2300, 0.9, 0.005, 0.8), thump(200, 0.02, 0.95), thump(560, 0.008, 0.4), click(2500, 0.9, 0.004, 0.38, toe)]);
-  }
-  return fade(norm(a, 0.9), sr, 0, 0.04);
-}
-// roce de tela y cinchas, sin nada que tintinee
-function gear(sr, r) {
-  const n = (0.45 * sr) | 0, a = f32(n);
-  const ru = white(n, r); filt(ru, 'bp', r.range(1800, 3200), 0.8, sr); env(ru, sr, 0.04, 0.12); am(ru, sr, r.range(7, 12), 0.7, r); add(a, ru, 0, 0.5);
-  return fade(norm(a, 0.8), sr, 0.01, 0.05);
 }
 // ------------------------------------------------------------------ foley
 function friction(sr, r, dur, f0, f1, q, g = 1) { const n = (dur * sr) | 0, a = white(n, r), bq = new Biquad('bp', f0, q, sr); for (let i = 0; i < n; i++) { if (i % 64 === 0) bq.set('bp', f0 + (f1 - f0) * i / n, q, sr); a[i] = bq.p(a[i]) * Math.sin(Math.PI * i / n) * g; } return a; }
@@ -211,7 +174,6 @@ function foley(key, sr, r) {
     case 'shutter_open': case 'shutter_close': { const n = (1.6 * sr) | 0, a = f32(n); for (let t = 0.02; t < 1.35; t += 1 / r.range(20, 30)) add(a, clk(sr, r, r.range(900, 2200), 0.02, r.range(0.3, 1)), t * sr, 0.6); add(a, friction(sr, r, 1.3, 600, 900, 0.6, 0.5)); return fade(norm(a, 0.9), sr, 0.01, 0.05); }
     case 'shutter_end': return seq(sr, 0.8, [[modal(f32((0.7 * sr) | 0), sr, rndModes(r, 10, 250, 1500, 0.1, 0.35, 0.4, 1), r), 0, 1.5], [thud(220, 0.04, 1), 0, 1]]);
     case 'latch': return seq(sr, 0.2, [[clk(sr, r, 1900, 0.02), 0, 1]]);
-    case 'glass_break': return fade(norm(glassBreak(sr, r, 1), 0.95), sr, 0, 0.1);
     case 'crate_break': return seq(sr, 0.9, [[burst(sr, r, (0.05 * sr) | 0, 'bp', 1200, 1, 0.0002, 0.02, 1.5)[0], 0, 1], [modal(f32((0.4 * sr) | 0), sr, rndModes(r, 8, 150, 900, 0.03, 0.08, 0.5, 1), r), 0, 2], [DEB(sr, r, (0.8 * sr) | 0, 50, 0.6, 900, 3500, 1), 0, 1]]);
     case 'magdrop': return seq(sr, 0.5, [[clk(sr, r, 1200, 0.04), 0, 1], [thud(400, 0.02, 0.8), 0, 1], [clk(sr, r, 1500, 0.03), 0.09, 0.5], [clk(sr, r, 1800, 0.02), 0.15, 0.25]]);
     case 'casing_hard': { const list = []; let t = 0, g = 1; for (let k = 0; k < 4; k++) { list.push([modal(f32((0.2 * sr) | 0), sr, [{ f: r.range(3800, 4700), d: r.range(0.05, 0.12), a: g }, { f: r.range(7000, 8600), d: r.range(0.04, 0.08), a: g * 0.6 }, { f: r.range(10500, 12500), d: 0.03, a: g * 0.3 }], r), t, 1]); t += r.range(0.05, 0.12) * (1 - k * 0.2); g *= r.range(0.35, 0.6); } return seq(sr, 0.6, list); }
@@ -354,7 +316,7 @@ function mineFind(sr, r) { const n = (0.35 * sr) | 0, a = f32(n); for (const t o
 // la campana que se abre: el siseo de la tela al salir, el estirón seco y el temblor mientras se llena
 function chuteOpen(sr, r) { const n = (1.7 * sr) | 0, a = f32(n), h = white((0.5 * sr) | 0, r); filt(h, 'bp', 2100, 0.7, sr); env(h, sr, 0.16, 0.12); add(a, h, 0, 0.4); const at = 0.42, b = pink((0.35 * sr) | 0, r); env(b, sr, 0.002, 0.05); dark(b, sr, 6000, 400, 0.06); add(a, norm(b, 1), at * sr, 0.95); add(a, sweep(n, sr, 120, 55, 0.06, 0.8, at)); const f = pink((1.1 * sr) | 0, r); filt(f, 'bp', 700, 0.6, sr); env(f, sr, 0.02, 0.32); am(f, sr, 21, 0.85, r, 0.4); add(a, norm(f, 1), (at + 0.05) * sr, 0.4); return fade(norm(a, 0.85), sr, 0.01, 0.2); }
 // alguien que llega al suelo: las botas, el cuerpo que rueda, el equipo y la tela que cae detrás
-function chuteMan(sr, r) { const n = (1.6 * sr) | 0, a = f32(n); for (const [t, g] of [[0, 1], [0.05, 0.7], [0.19, 0.55], [0.31, 0.35]]) { add(a, sweep((0.25 * sr) | 0, sr, 130, 55, 0.035, g), t * sr); const b = pink((0.12 * sr) | 0, r); env(b, sr, 0.001, 0.025); filt(b, 'lp', 1200, 0.7, sr); add(a, norm(b, 1), t * sr, g * 0.5); } add(a, gear(sr, r), 0.08 * sr, 0.5); const c = pink((1.1 * sr) | 0, r); filt(c, 'bp', 900, 0.5, sr); env(c, sr, 0.25, 0.3); am(c, sr, 11, 0.7, r, 0.5); add(a, norm(c, 1), 0.35 * sr, 0.22); return fade(norm(a, 0.85), sr, 0.0005, 0.2); }
+function chuteMan(sr, r) { const n = (1.6 * sr) | 0, a = f32(n); for (const [t, g] of [[0, 1], [0.05, 0.7], [0.19, 0.55], [0.31, 0.35]]) { add(a, sweep((0.25 * sr) | 0, sr, 130, 55, 0.035, g), t * sr); const b = pink((0.12 * sr) | 0, r); env(b, sr, 0.001, 0.025); filt(b, 'lp', 1200, 0.7, sr); add(a, norm(b, 1), t * sr, g * 0.5); } add(a, friction(sr, r, 0.4, 700, 1500, 0.6), 0.08 * sr, 0.4); const c = pink((1.1 * sr) | 0, r); filt(c, 'bp', 900, 0.5, sr); env(c, sr, 0.25, 0.3); am(c, sr, 11, 0.7, r, 0.5); add(a, norm(c, 1), 0.35 * sr, 0.22); return fade(norm(a, 0.85), sr, 0.0005, 0.2); }
 // una carga: el palé que se clava, la suspensión o la madera, y lo que lleva dentro
 function chuteBox(sr, r) { const n = (1.5 * sr) | 0, a = f32(n); add(a, sweep(n, sr, 95, 38, 0.13, 1.2)); const b = pink((0.4 * sr) | 0, r); env(b, sr, 0.001, 0.05); dark(b, sr, 5200, 300, 0.07); add(a, norm(b, 1), 0, 0.8); add(a, modal(n, sr, rndModes(r, 9, 120, 900, 0.03, 0.12, 0.4, 1), r), 0, 1.2); add(a, grains(n, sr, r, 22, 0.05, 0.6, 'exp', () => grain(sr, r, r.range(0.004, 0.012), r.range(500, 2600), 3, r.range(0.05, 0.3)))); add(a, sweep((0.4 * sr) | 0, sr, 80, 42, 0.07, 0.4), 0.24 * sr); return fade(norm(a, 0.92), sr, 0.0005, 0.15); }
 // avión de cuatro turbohélices que pasa por encima: el batir de las palas baja de tono al alejarse (Doppler) y el aire se come lo agudo
@@ -384,11 +346,10 @@ export async function buildBank(sr, onProgress) {
   const J = (key, n, fn) => jobs.push([key, n, fn]);
   for (const w in GP) { J('gun_' + w, 5, (r) => gunClose(sr, r, GP[w])); J('gunm_' + w, 3, (r) => gunDistant(sr, r, FARP[w], false)); J('gund_' + w, 3, (r) => gunDistant(sr, r, FARP[w], true)); }
   J('crack', 6, (r) => crack(sr, r)); J('whiz', 4, (r) => whiz(sr, r)); J('ric', 6, (r) => ricochet(sr, r));
-  for (const k of ['concrete', 'plaster', 'brick', 'asphalt', 'adobe', 'sandbag', 'metal', 'metalDoor', 'vehicle', 'fence', 'wood', 'sand', 'dirt', 'tile', 'flesh', 'plate', 'helmet', 'fabric', 'foliage', 'plastic', 'rubber', 'cardboard', 'glass', 'water']) J('imp_' + k, 4, (r) => impact(k, sr, r));
-  for (const s of ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'tile', 'wood', 'glass', 'water']) J('step_' + s, 6, (r) => step(s, sr, r));
-  J('gear', 8, (r) => gear(sr, r)); J('chute_open', 3, (r) => chuteOpen(sr, r)); J('chute_man', 3, (r) => chuteMan(sr, r)); J('chute_box', 2, (r) => chuteBox(sr, r)); J('plane', 1, (r) => planePass(sr, r)); J('squelch', 3, (r) => squelch(sr, r));
+  for (const k of ['concrete', 'plaster', 'brick', 'asphalt', 'adobe', 'sandbag', 'metal', 'metalDoor', 'vehicle', 'fence', 'wood', 'sand', 'dirt', 'tile', 'flesh', 'plate', 'helmet', 'fabric', 'foliage', 'plastic', 'rubber', 'cardboard', 'water']) J('imp_' + k, 4, (r) => impact(k, sr, r));
+  J('chute_open', 3, (r) => chuteOpen(sr, r)); J('chute_man', 3, (r) => chuteMan(sr, r)); J('chute_box', 2, (r) => chuteBox(sr, r)); J('plane', 1, (r) => planePass(sr, r)); J('squelch', 3, (r) => squelch(sr, r));
   for (const k of RELOAD_KEYS) J(k, 2, (r) => reloadSound(k, sr, r));
-  for (const k of ['dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'nvg_on', 'nvg_off', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'glass_break', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, k === 'glass_break' ? 3 : 2, (r) => foley(k, sr, r));
+  for (const k of ['dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'nvg_on', 'nvg_off', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, 2, (r) => foley(k, sr, r));
   J('casing_hard', 6, (r) => foley('casing_hard', sr, r)); J('casing_soft', 4, (r) => foley('casing_soft', sr, r));
   J('breath_in', 6, (r) => foley('breath_in', sr, r)); J('breath_out', 6, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)

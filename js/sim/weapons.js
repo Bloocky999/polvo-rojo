@@ -30,7 +30,7 @@ export const WEAPONS = {
 // calor por disparo (fracción del límite del cañón): con fuego continuo un fusil se satura hacia los 130-160
 // disparos, una ametralladora de cinta hacia los 250-350; el ánima se enfría más deprisa cuanto más caliente está
 const HEAT = { m1014: 1 / 70, rpk: 1 / 200, rpg7: 0, at4: 0, m4: 1 / 150, m4gl: 1 / 150, g19: 1 / 120, akm: 1 / 135, ak74: 1 / 140, pkm: 1 / 300, svd: 1 / 85, m203: 0, m249: 1 / 280, mk14: 1 / 95, pkm_t: 1 / 320, m240_t: 1 / 340, dshk: 1 / 220, grom: 0, pkt: 1 / 420, m2: 1 / 240 };
-export function coolGun(gun, dt) { if (gun.heat > 0) gun.heat = Math.max(0, gun.heat - dt * (0.006 + 0.03 * gun.heat)); if (gun.hot && gun.heat < 0.8) gun.hot = false; if (gun.ch > 0) gun.ch = Math.max(0, gun.ch - dt * (0.005 + 0.024 * gun.ch)); }
+export function coolGun(gun, dt) { if (gun.heat > 0) gun.heat = Math.max(0, gun.heat - dt * (0.004 + 0.019 * gun.heat)); if (gun.hot && gun.heat < 0.8) gun.hot = false; if (gun.ch > 0) gun.ch = Math.max(0, gun.ch - dt * (0.0034 + 0.0155 * gun.ch)); }
 // el supresor se traga el gas de cada disparo y se calienta antes que el cañón (ch, de 0 a 1). Al rojo, el gas se le va comiendo los tabiques por
 // dentro (cw, de 0 a 1): cada vez calla menos y, a fuerza de insistir, revienta. Frío y a ráfagas cortas no se gasta
 const CANH = { m4: 1 / 95, m4gl: 1 / 95, mk14: 1 / 58, g19: 1 / 85 }, CANLIFE = 45;

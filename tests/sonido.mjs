@@ -5,7 +5,8 @@ import { fieldKernel } from '../js/world/field.js';
 import { FieldRunner } from '../js/audio/field.js';
 import { speechDur } from '../js/audio/speech.js';
 import { RNG } from '../js/core/util.js';
-import { loopSound, gunDistant, FARP } from '../js/audio/bank.js';
+import { REAL } from '../js/audio/realBank.js';
+import { buildBank, loopSound, gunDistant, FARP } from '../js/audio/bank.js';
 import { farProp } from '../js/audio/war.js';
 export default async function () {
   const R = informe('Sonido'), [W, D] = mundo(4242), r = new RNG(2);
@@ -22,5 +23,7 @@ export default async function () {
   { const P = [100, 200, 300, 400].map((d) => farProp(d, d, 520)); R.si(P.every((p, i) => !i || (p.g < P[i - 1].g && p.lp < P[i - 1].lp)) && P[3].g > 0.01 && farProp(600, 600, 520).g === 0, 'una columna a 400 m se oye, sorda y floja; a 600 m, no', P.map((p) => `${p.g.toFixed(3)}/${Math.round(p.lp)} Hz`).join(' · ')); }
   { // recargas: cada gesto de cada arma tiene su sonido, sin silencios ni números rotos, y las armas se distinguen
     const { RELOAD_KEYS, reloadSound } = await import('../js/audio/reloadBank.js'), { CUES } = await import('../js/sim/reloadCues.js'), { WEAPONS } = await import('../js/sim/weapons.js'), B = new Map(RELOAD_KEYS.map((k) => [k, reloadSound(k, 44100, new RNG(k.length * 77 + 3))])), mal = [...B].filter(([, a]) => a.some((v) => !isFinite(v)) || Math.max(...a) < 0.2).map(([k]) => k), falta = []; for (const g in CUES) for (const q of ['tac', 'empty']) for (const [, k] of CUES[g][q]) if (!B.has('rl_' + k)) falta.push(k); const sin = Object.keys(WEAPONS).filter((w) => !CUES[w]), c = (k) => { const a = B.get(k); let n = 0, d = 0; for (let i = 1; i < a.length; i++) { n += (a[i] - a[i - 1]) ** 2; d += a[i] ** 2; } return Math.round(Math.sqrt(n / d) * 7018); }; const T = ['rl_g19_go', 'rl_m4_go', 'rl_akm_go', 'rl_m2_go'].map(c); R.si(!mal.length && !falta.length && !sin.length && T[1] > T[2] && T[2] > T[3], 'recargas: un juego de sonidos por arma, del más agudo al más grave', `${B.size} sonidos, ${T.join(' ')} Hz ${mal.concat(falta, sin).join()}`); }
+  { // el banco se construye entero, y con las grabaciones no falta ninguno de los que pide el juego
+    const B = await buildBank(24000, () => {}), hay = (k) => B.has(k) || k in REAL, pide = ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'tile', 'wood', 'glass', 'water'].flatMap((s) => ['step_' + s, 'step_' + s + '_r']).concat(['cloth', 'cloth_s', 'gear', 'glass_break', 'imp_glass', 'imp_sand', 'bodyfall']), no = pide.filter((k) => !hay(k)); R.si(!no.length && [...B.values()].every((L) => L.length && L.every((a) => (a[0].length ? a[0] : a).length)), 'el banco de sonidos sale entero', no.join() || `${B.size + Object.keys(REAL).length} sonidos`); }
   return R.fin();
 }

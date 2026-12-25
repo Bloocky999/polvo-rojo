@@ -56,4 +56,8 @@ El juego es de uso privado. Antes de distribuirlo habría que aclarar la licenci
 - **Free Firearm Sound Library**, de Ben Jaszczak y otros (copia en github.com/buddingmonkey/FreeFirearmsSFXLibrary): manejo de un AR-15 y
   disparos con supresor de un Savage 10 en .300 Blackout y un SKS.
 - **Paquetes de sonidos de Ben Burnes** (abstractionmusic.com; copia en github.com/lavenderdotpet/CC0-Public-Domain-Sounds): tapas metálicas de
-  rosca, llave de acero, trinquete y linterna.
+  rosca, llave de acero, trinquete, linterna y telas.
+- **Footsteps - Essentials, de Nox Sound** (nox-sound-design.itch.io; el autor las publica en CC0): botas andando y corriendo sobre arena, tierra,
+  grava, roca, baldosa, madera y agua.
+- **RPG Audio e Impact Sounds, de Kenney** (kenney.nl) y **paquetes CC0 de rubberduck** (opengameart.org), en la misma copia que los de Ben Burnes:
+  ropa, cuero y cristales.
