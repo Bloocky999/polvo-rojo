@@ -22459,8 +22459,8 @@ void main(void)\r
       if (this.order.type === "mortar" && this.mortarThink(t)) return;
       if (a.tubes > 0 && !a.veh && this.atThink(t)) return;
       {
-        const G7 = a.primary, Q3 = P4.primary;
-        if (G7 && Q3 && CAN.has(G7.id) && CAN.has(Q3.id) && !!G7.sil !== !!Q3.sil && !this.visible && t - this.engageT > 6 && !this.path && !a.mount && a.gun === G7 && t > 2 + this.idx * 0.7) a.startCan();
+        const G7 = a.guns[0], Q3 = P4.guns[0];
+        if (G7 && Q3 && G7.id !== "g19" && Q3.id !== "g19" && CAN.has(G7.id) && CAN.has(Q3.id) && !!G7.sil !== !!Q3.sil && !this.visible && t - this.engageT > 6 && !this.path && !a.mount && a.gun === G7 && t > 2 + this.idx * 0.7) a.startCan();
       }
       if (g.night && !a.nvg && a.goggles && !a.act && t > 1.5 + this.idx * 0.8) a.toggleNvg(true);
       else if (!g.night && a.nvg && !a.act && g.clock) a.toggleNvg(false);

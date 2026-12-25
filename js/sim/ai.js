@@ -958,8 +958,8 @@ export class FriendlyAI extends AI {
     if (g.vehicles.list.length && this.ride(t)) return;
     if (this.order.type === 'mortar' && this.mortarThink(t)) return;
     if (a.tubes > 0 && !a.veh && this.atThink(t)) return;
-    // el supresor, como el jefe
-    { const G = a.primary, Q = P.primary; if (G && Q && CAN.has(G.id) && CAN.has(Q.id) && !!G.sil !== !!Q.sil && !this.visible && t - this.engageT > 6 && !this.path && !a.mount && a.gun === G && t > 2 + this.idx * 0.7) a.startCan(); }
+    // el supresor del fusil, como el del jefe. Cuenta el que lleva puesto su fusil, no el arma que tenga en la mano: sacar la pistola no es una orden
+    { const G = a.guns[0], Q = P.guns[0]; if (G && Q && G.id !== 'g19' && Q.id !== 'g19' && CAN.has(G.id) && CAN.has(Q.id) && !!G.sil !== !!Q.sil && !this.visible && t - this.engageT > 6 && !this.path && !a.mount && a.gun === G && t > 2 + this.idx * 0.7) a.startCan(); }
     if (g.night && !a.nvg && a.goggles && !a.act && t > 1.5 + this.idx * 0.8) a.toggleNvg(true); else if (!g.night && a.nvg && !a.act && g.clock) a.toggleNvg(false);
     // el láser infrarrojo, cuando lo lleva encendido el jefe o en cuanto hay algo a lo que apuntar
     { const G = a.primary; if (a.nvg && G && RAIL.has(G.id)) { if (G.las === undefined) G.las = 1; a.ir = this.visible || (P.irOn & 1) || t - this.engageT < 5 ? 1 : 0; } else a.ir = 0; }
