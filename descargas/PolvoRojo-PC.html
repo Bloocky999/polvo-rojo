@@ -49656,6 +49656,7 @@ void main(){
       this.under = new PX17.Container();
       this.cast = new PX17.Graphics();
       this.cam.addChild(this.under, this.cast);
+      this.cast.filters = [new PX17.BlurFilter(g.night ? 12 : 3, 4)];
       this.cm = new PX17.ColorMatrixFilter();
       this.all.filters = [this.cm];
       this.h = this.A.e.dir;
