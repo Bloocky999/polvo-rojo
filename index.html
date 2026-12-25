@@ -353,10 +353,12 @@ body.mapa #mini,body.touch #mini{display:none}
 
 #kitR .packT.on em{color:var(--t2)}#oldWars{display:block;margin:var(--s3) 0 var(--s1);text-align:left}
 
-/* aviso de acción: tecla pequeña, sin caja, al lado de lo que se puede usar */
-body:not(.touch) #prompt:not(.alert){gap:.55rem;bottom:4.4rem;padding:0;background:none;font:600 .82rem/1 var(--hd);text-shadow:0 0 3px #000,0 1px 3px rgba(0,0,0,.95);transition:opacity .25s}body:not(.touch) #prompt.at{left:0;top:0;bottom:auto}
-#prompt kbd{transition:opacity .2s}body:not(.touch) #prompt:not(.alert) kbd{min-width:1.1rem;height:1.1rem;padding:0 .25rem;margin-right:.3rem;font-size:.7rem}#prompt kbd.hold{border-bottom-width:3px}#prompt i{font-style:normal;transition:opacity .25s}#prompt.min{opacity:.62}#prompt.min i,#prompt.min>span:not(:first-child){display:none}
-#prompt.off{opacity:0}
+/* aviso de acción: tecla y palabra, casi transparentes, sobre lo que se usa; lo demás, abajo */
+body:not(.touch) #prompt{inset:0;left:0;bottom:0;transform:none;display:block;padding:0;background:none;pointer-events:none;font:600 11.5px/1 var(--hd);color:#f1efe6;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 2px rgba(0,0,0,.8)}
+.pkW{position:absolute;left:0;top:0;display:grid;gap:3px;justify-items:start;will-change:transform;opacity:0}.pkB{position:absolute;left:50%;bottom:4.4rem;transform:translateX(-50%);display:flex;gap:.7rem;white-space:nowrap;opacity:.8;transition:opacity .4s}
+.pkW>span,.pkB>span{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 5px 0 4px;white-space:nowrap;background:rgba(12,13,13,.56);border-radius:3px}body:not(.touch) #prompt kbd{display:block;min-width:0;width:auto;height:auto;padding:0;margin:0;font:700 11px/1 var(--hd);color:#fff;background:none;border:0;text-shadow:none}#prompt kbd.hold{text-decoration:underline dotted;text-underline-offset:2px}#prompt i{font-style:normal;color:#dedbce}body:not(.touch) #prompt.alert span{background:none}
+#prompt.off{opacity:0}#prompt.min .pkB{opacity:.45}
+body:not(.touch) #prompt.alert .pkB{bottom:7rem;color:var(--no);font-size:1.5rem;opacity:1}
 </style>
 </head>
 <body>
@@ -433,6 +435,6 @@ body:not(.touch) #prompt:not(.alert){gap:.55rem;bottom:4.4rem;padding:0;backgrou
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
 <script>window.__genWorkerURL = "build/trozos.3d5139447f.js";</script>
-<script src="build/polvo-rojo.8831221702.js"></script>
+<script src="build/polvo-rojo.fefea69ca0.js"></script>
 </body>
 </html>

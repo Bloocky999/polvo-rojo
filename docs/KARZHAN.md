@@ -31,8 +31,8 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
 - **Base avanzada**: al abrir un frente aparece una a 1 km de la capital, si no hay otra a menos de 1,9 km.
 - **Cuántos sois**: la milicia baja al 60 % con un jugador, 76 % con dos y 90 % con tres (`crowd`).
 - **Línea**: cada sitio tira hacia los suyos según su peso y la distancia (`W` en `line.js`). Pisar terreno sin enemigos cerca lo gana (`s.gnd`); lo que nadie pisa se olvida en unos 25 min. Dentro de nuestro terreno no salen patrullas.
-- **Refuerzos**: un sector atacado los pide si hay una torre enemiga a menos de 5,2 km; tardan 55 s más 1 s por cada 30 m. Vienen por carretera desde fuera de la vista.
-- **Alerta** (0 a 100): sube al tomar sectores y baja sola. Decide cuántos refuerzos llegan y si la milicia ataca. Los ataques avisan; sin nadie, se resuelven con la guarnición.
+- **Refuerzos**: un sector atacado los pide si hay una torre enemiga a menos de 5,2 km. Salen de otro sector suyo y tardan lo que el camino. No se anuncian.
+- **Alerta** (0 a 100): sube al tomar sectores y baja sola. Decide cuántos refuerzos llegan y si la milicia ataca. Un ataque a algo nuestro se sabe cuando la columna está a menos de 1,9 km y alguien la ve; sin nadie, se resuelve al llegar, con la guarnición.
 - **Material**: suministros, munición y combustible. Las fábricas llenan una caja cada 4 min; hay que llevarlas en vehículo a una base.
 - **Bases**: hasta nueve, a más de 520 m del enemigo y 900 m de otra. Los caídos vuelven en la más cercana.
 - **Población**: matar civiles la pone en contra; liberar y repartir ayuda, a favor. A favor da inteligencia; en contra, más alerta.
@@ -41,6 +41,14 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
   `karzhan`: las listas la separan y se abre con `openKarz()` (`main.js`), nunca con `Campaign.load`.
 
 Pruebas: `node tests/run.mjs karzhan` y `node tests/run.mjs capital`
+
+## El parque de la milicia
+
+`js/war/pool.js`, en `s.pool`. Cada vehículo suyo está aparcado desde el principio en un pueblo, fábrica, base o capital, siempre en el mismo sitio. Todo lo que mandan (`launch`) coge uno de esos (`send`), con gente de allí, y hace el camino entero por carretera (`step`): lejos se calcula y a menos de 360 m es de verdad. Con jugadores al lado, son los hombres del sitio los que corren y suben (`crew`). Al terminar vuelven a casa. Si se destruyen o los cogemos, dejan de tenerlos; bases y capitales reponen uno cada 7 minutos como mucho, lejos de todos. Sin vehículos vienen a pie desde menos de 1,7 km.
+
+El contraataque de una capital sale de los sectores de alrededor: tomarlos antes, o destruir sus vehículos, lo deja en menos.
+
+Pruebas: `node tests/run.mjs parque`
 
 ## La milicia aprende
 

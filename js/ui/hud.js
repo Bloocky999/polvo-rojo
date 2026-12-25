@@ -17,7 +17,7 @@ import { drawBuilt } from './bench.js';
 import { rankIx, rankOf } from '../sim/vet.js';
 const $ = (id) => document.getElementById(id), h2 = (gun) => (gun.heat || 0) > 0.6;
 
-const COMMON = new Set(['Abrir', 'Cerrar', 'Bajar persiana', 'Subir persiana', 'Saltar', 'Entrar por la ventana', 'Registrar el cuerpo', 'Recoger del suelo']);
+const g_at = (v) => v.toWorld(...v.def.trunk.at);
 export class HUD {
   constructor(game) {
     this.g = game; this.ov = $('ov'); this.ox = this.ov.getContext('2d'); this.cmp = $('cmp').getContext('2d');
@@ -28,18 +28,33 @@ export class HUD {
   show(v) { for (const id of this.ids) $(id).hidden = !v; document.body.classList.toggle('playing', v); if (!v) this.ox.clearRect(0, 0, innerWidth, innerHeight); }
   // dato que se enseña un rato cuando cambia: k, su nombre; v, lo que se vigila; s, cuántos segundos aguanta
   fresh(k, v, s) { const o = this.on[k] || (this.on[k] = { v, t: 0 }); if (o.v !== v) { o.v = v; o.t = this.g.time + s; } return ui.hud === 'fijo' || this.g.time < o.t || (o.t === 0 && this.g.time < s + 4) || this.g.mapOpen; }
-  // ---------------------------------------------------------------- aviso de acción: una tecla pequeña junto a lo que se puede usar. El texto sale un
-  // momento y se pliega; el de las acciones de siempre deja de salir cuando ya se ha visto unas cuantas veces. En Ajustes, HUD «Siempre» lo deja entero
-  prompt(pr, alert, a, pc, d) {
-    const el = $('prompt'), touch = document.body.classList.contains('touch'), t = performance.now() / 1000, full = touch || ui.hud === 'fijo', key = alert + JSON.stringify(pr);
-    if (key !== this.prKey) {
-      this.prKey = key; const act = pr.length && pr[0][0], id = pr.map((q) => q[1]).join(), S = this.seen || (this.seen = store.get('seen', {})); this.prKnown = !!act && COMMON.has(pr[0][1]) && (S[id] || 0) >= 4; if (act && COMMON.has(pr[0][1]) && t - (this.seenT || 0) > 1.5) { this.seenT = t; if ((S[id] || 0) < 4) { S[id] = (S[id] || 0) + 1; store.set('seen', S); } } this.prT = t;
-      if (touch) el.innerHTML = pr.map(([k, x]) => `<span>${k ? `<kbd>${k}</kbd>` : ''}${x}</span>`).join(''); else el.innerHTML = (alert || a.veh ? pr : pr.slice(0, 2)).map(([k, x]) => { const m = /^mantén /.test(k), K = k.replace(/^mantén /, ''); return `<span>${k ? `<kbd${m ? ' class="hold"' : ''}>${K}</kbd>` : ''}<i>${x}${m ? ', manteniendo' : ''}</i></span>`; }).join('');
-    }
-    const key0 = pr.length && pr[0][0], min = !full && !alert && !!key0 && !/^suelta/.test(key0) && (this.prKnown || t - this.prT > 2.6);
-    // a qué se refiere, para ponerlo al lado
-    const o = touch || alert || a.veh || a.trans || a.act || a.carry || pc.gHold || !key0 || (pc.actN && pc.recOK) ? null : pc.cas ? pc.cas.o : pc.drg ? pc.drg : pc.car ? pc.car.v : pc.emp ? pc.emp : pc.tube ? pc.tube : d ? { x: d.cx, y: d.cy } : null; this.prO = o; const c = 'hud' + (alert ? ' alert' : '') + (min ? (a.veh && key0 !== 'R' ? ' off' : ' min') : '') + (o ? ' at' : ''); if (el.className !== c) { el.className = c; if (!o) el.style.transform = ''; }
+  // ---------------------------------------------------------------- aviso de acción: cada tecla va clavada sobre lo que se usa con ella, la F en la puerta
+  // y la E en el asiento o en la ametralladora. Es casi transparente y se aclara la que tiene cerca el
+  // puntero. Lo que no está en ningún sitio concreto (curarse, granadas) sale abajo, en el centro. En Ajustes, HUD «Siempre» las deja opacas
+  spots(pc) {
+    if (this._sp && this._sp.pc === pc) return this._sp; const at = (k, o) => o && { k: k + (o.id ?? ''), f: () => { const c = !o.alive && o._bc; return c ? [c[0], c[1]] : [Math.abs((o._dx ?? 1e9) - o.x) < 3 ? o._dx : o.x, Math.abs((o._dy ?? 1e9) - o.y) < 3 ? o._dy : o.y]; } };
+    return (this._sp = { pc, at, door: { k: 'puerta', f: () => pc.door && [pc.door.cx, pc.door.cy] }, act: { k: 'accion', f: () => pc.actN && [pc.actN.x, pc.actN.y] }, vault: { k: 'salto', f: () => { const q = pc.vlt; return q && [(pc.a.x + q.x) / 2, (pc.a.y + q.y) / 2]; } },
+      seat: (v, s) => { const q = v.def.seats[s], M = q.gun !== undefined && v.guns[q.gun]; return { k: 'plaza' + v.id + s, f: () => (M ? [M.x, M.y] : v.toWorld(q.x, q.y)) }; },
+      vdoor: (v, i) => ({ k: 'vp' + v.id + i, f: () => { const q = v.def.doors[i], a = q.dir + (v.doors[i].open && !q.drop ? q.swing * q.max : 0), x = q.hinge[0] + Math.cos(a) * q.len / 2, y = q.hinge[1] + Math.sin(a) * q.len / 2; return q.drop ? v.toWorld(x - 0.2, y) : v.toWorld(x, y + Math.sign(q.hinge[1]) * 0.06); } }),
+      trunk: (v) => v && { k: 'caja' + v.id, f: () => g_at(v) } });
   }
+  prompt(pr, alert, a) {
+    const el = $('prompt'), touch = document.body.classList.contains('touch'), t = performance.now() / 1000, full = touch || ui.hud === 'fijo', key = alert + JSON.stringify(pr.map((q) => [q[0], q[1], q[2] && q[2].k]));
+    if (key !== this.prKey) {
+      this.prKey = key; this.prT = t; this.pk = [];
+      if (touch) el.innerHTML = pr.map(([k, x]) => `<span>${k ? `<kbd>${k}</kbd>` : ''}${x}</span>`).join('');
+      else {
+        const G = new Map(); for (const q of pr) { const s = q[2] ? q[2].k : ''; if (!G.has(s)) G.set(s, []); G.get(s).push(q); } el.innerHTML = '';
+        for (const [s, L] of G) {
+          const b = document.createElement('div'); b.className = s ? 'pkW' : 'pkB'; b.innerHTML = L.map(([k, x]) => { const m = /^mantén /.test(k); return `<span>${k ? `<kbd${m ? ' class="hold"' : ''}>${k.replace(/^mantén /, '')}</kbd>` : ''}<i>${m ? 'Mantén: ' + x[0].toLowerCase() + x.slice(1) : x}</i></span>`; }).join(''); el.append(b);
+          if (s) this.pk.push({ b, f: L[0][2].f, w: b.querySelector('kbd')?.offsetWidth || 15 });
+        }
+      }
+    }
+    const k0 = pr.length ? pr[0][0] : '', min = !full && !alert && !!k0 && !/^suelta/.test(k0) && t - this.prT > 2.6, c = 'hud' + (alert ? ' alert' : '') + (full ? ' full' : '') + (min ? (a.veh && k0 !== 'R' ? ' off' : ' min') : ''); if (el.className !== c) el.className = c;
+  }
+  // cada fotograma, cada tecla a su sitio. Si dos caen encima, la segunda baja
+  pin(R, inp) { if (!this.pk || !this.pk.length) return; const P = []; for (const q of this.pk) { const p = q.f(); if (!p) { q.b.style.opacity = 0; continue; } let [x, y] = R.toScreen(p[0], p[1]); for (const o of P) if (Math.abs(o[0] - x) < 70 && Math.abs(o[1] - y) < 18) y = o[1] + (y < o[1] ? -19 : 19); P.push([x, y]); const md = Math.hypot(inp.sx - x - 24, inp.sy - y), op = ui.hud === 'fijo' ? 1 : md < 46 ? 1 : md < 150 ? 1 - (md - 46) / 104 * 0.28 : 0.72; q.o = (q.o ?? 0.3) + (op - (q.o ?? 0.3)) * 0.25; q.b.style.opacity = q.o.toFixed(2); q.b.style.transform = `translate(${(x - q.w / 2).toFixed(1)}px,${(y - 7.5).toFixed(1)}px)`; } }
   // las teclas de cada plaza, solo las tres primeras veces que se ocupa
   carKeys(a, Q) { const k = 'plaza' + (a.seat === 0 ? 0 : a.mount ? 1 : 2) + (Q.def.body.ifv ? 'b' : ''), id = Q.id + ':' + a.seat, S = this.seen || (this.seen = store.get('seen', {})); if (id !== this.ckId) { this.ckId = id; this.ckT = (S[k] || 0) < 3 ? this.g.time + 6 : 0; if (this.ckT) { S[k] = (S[k] || 0) + 1; store.set('seen', S); } } return this.g.time < this.ckT || ui.hud === 'fijo'; }
   toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; this.toastT = 2.2; }
@@ -113,34 +128,34 @@ export class HUD {
       }
       for (const m of this.msgs) { m.t -= 0.08; if (m.t < 1) m.el.style.opacity = Math.max(0, m.t); }
       // aviso contextual: tecla + acción
-      const d = pc.door; let pr = [], alert = false;
-      if (d && a.alive && d.locked && !d.open) pr = [['mantén F', 'Patada'], ['', 'Cerrada con llave']];
-      else if (d && a.alive) pr = d.kind === 'shutter' ? [['F', d.open ? 'Bajar persiana' : 'Subir persiana']] : d.open ? [['F', 'Cerrar']] : d.kind === 'door' ? [['F', 'Abrir'], ['mantén F', 'Patada']] : [['F', 'Abrir']];
+      const d = pc.door; let pr = [], alert = false; const A = this.spots(pc);
+      if (d && a.alive && d.locked && !d.open) pr = [['mantén F', 'Patada, está cerrada con llave', A.door]];
+      else if (d && a.alive) pr = d.kind === 'shutter' ? [['F', d.open ? 'Bajar persiana' : 'Subir persiana', A.door]] : d.open ? [['F', 'Cerrar', A.door]] : d.kind === 'door' ? [['F', 'Abrir', A.door], ['mantén F', 'Patada', A.door]] : [['F', 'Abrir', A.door]];
       const Q = a.veh, S0 = Q && Q.def.seats[a.seat]; if (Q && a.seat >= 0 && !this.carKeys(a, Q)) pr = Q.engine || a.seat ? [] : [['R', 'Arrancar']]; else if (Q) { const fire = S0.fire ? [['Clic', S0.port ? 'Disparar por la tronera' : 'Disparar']] : []; pr = a.seat === 0 ? (Q.engine ? [['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza'], ['L', 'Luces'], ...(Q.def.body.ifv ? [['C', 'Escotilla'], ['G', 'Humo']] : [])] : [['R', 'Arrancar']]) : a.mount && a.mount.list ? [['Clic', 'Disparar'], ['V', a.mount.sel ? 'Al cañón' : 'A la coaxial'], a.mount.sel ? ['R', 'Cambiar cinta'] : ['J', 'Tipo de proyectil'], ['C', 'Escotilla'], ['E', 'Bajar']] : a.mount ? [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza']] : fire.concat(S0.hatch ? [['C', 'Escotilla']] : [], [['E', 'Bajar'], ['1–' + Math.min(9, Q.seats.length), 'Plaza'], ['F', 'Puerta']]); }
       else if (a.trans) pr = [['', a.trans.d < 0 ? 'Bajando' : a.trans.d ? 'Subiendo' : 'Cambiando de plaza']];
       else if (a.act && a.act.type === 'extract') pr = [['E', 'Soltarlo']];
-      else if (pc.cas && a.alive && !a.mount) { const o = pc.cas.o, R = pc.car; pr = [['E', `Sacar a ${o.team === a.team ? this.mateName(o) : 'un miliciano'}, ${o.alive ? 'malherido' : 'muerto'}`]]; if (R && R.seat >= 0) pr.push(['Mayús+E', 'Subir']); if (R && R.A.door !== undefined) pr.push(['F', R.v.doors[R.A.door].open ? 'Cerrar puerta' : 'Abrir puerta']); }
-      else if (g.drag.of(a)) pr = [['E', 'Soltarlo'], ...(pc.door ? [['F', pc.door.open ? 'Cerrar' : 'Abrir']] : [])];
-      else if (pc.drg && a.alive && !a.busy) { const n = this.mateName(pc.drg); pr = [['E', `Arrastrar a ${n}`], ['H', 'Atenderlo']]; if (pc.car && pc.car.seat >= 0) pr.push(['Mayús+E', 'Subir']); if (d) pr.push(['F', d.open ? 'Cerrar' : 'Abrir']); }
-      else if (pc.car && a.alive && !a.mount) { const R = pc.car, gs = R.v.def.seats.findIndex((q) => q.gun !== undefined); pr = [R.seat < 0 ? ['', 'Sin plazas libres por este lado'] : ['E', 'Subir: ' + R.v.def.seats[R.seat].name.toLowerCase()]]; if (R.seat >= 0 && gs >= 0 && R.seat !== gs && R.A.seats.includes(gs) && g.vehicles.empty(R.v, gs)) pr.push(['Mayús+E', R.v.def.body.ifv ? 'A la torre' : 'A la ametralladora']); if (R.A.door !== undefined) pr.push(['F', R.v.doors[R.A.door].open ? 'Cerrar puerta' : 'Abrir puerta']); }
+      else if (pc.cas && a.alive && !a.mount) { const o = pc.cas.o, R = pc.car; pr = [['E', `Sacar a ${o.team === a.team ? this.mateName(o) : 'un miliciano'}, ${o.alive ? 'malherido' : 'muerto'}`, A.at('caso', o)]]; if (R && R.seat >= 0) pr.push(['Mayús+E', 'Subir', A.seat(R.v, R.seat)]); if (R && R.A.door !== undefined) pr.push(['F', R.v.doors[R.A.door].open ? 'Cerrar' : 'Abrir', A.vdoor(R.v, R.A.door)]); }
+      else if (g.drag.of(a)) pr = [['E', 'Soltarlo'], ...(pc.door ? [['F', pc.door.open ? 'Cerrar' : 'Abrir', A.door]] : [])];
+      else if (pc.drg && a.alive && !a.busy) { const n = this.mateName(pc.drg); pr = [['E', `Arrastrar a ${n}`, A.at('caido', pc.drg)], ['H', 'Atenderlo', A.at('caido', pc.drg)]]; if (pc.car && pc.car.seat >= 0) pr.push(['Mayús+E', 'Subir', A.seat(pc.car.v, pc.car.seat)]); if (d) pr.push(['F', d.open ? 'Cerrar' : 'Abrir', A.door]); }
+      else if (pc.car && a.alive && !a.mount) { const R = pc.car, gs = R.v.def.seats.findIndex((q) => q.gun !== undefined); pr = [R.seat < 0 ? ['', 'Sin plazas libres por este lado'] : ['E', R.v.def.seats[R.seat].name, A.seat(R.v, R.seat)]]; if (R.seat >= 0 && gs >= 0 && R.seat !== gs && R.A.seats.includes(gs) && g.vehicles.empty(R.v, gs)) pr.push(['Mayús+E', R.v.def.body.ifv ? 'Torre' : 'Ametralladora', A.seat(R.v, gs)]); if (R.A.door !== undefined) pr.push(['F', R.v.doors[R.A.door].open ? 'Cerrar' : 'Abrir', A.vdoor(R.v, R.A.door)]); }
       else if (a.mount) pr = [['Clic', 'Disparar'], ['R', 'Cambiar cinta'], ['F', 'Dejar el arma']];
-      else if (pc.emp && a.alive) pr = [['F', 'Usar ' + (EMPK[pc.emp.kind] || EMPK.pkm).n], ...(pc.emp.port && !a.carry ? [['mantén F', 'Recogerla']] : [])];
-      if (pc.vlt && !pc.vlt.no && a.alive && !a.busy && (!pr.length || pr[0][0] !== 'E')) pr = [...pr, [pr.some((q) => q[0] === 'F') ? 'Espacio' : 'F', pc.vlt.win ? 'Entrar por la ventana' : 'Saltar']];
+      else if (pc.emp && a.alive) pr = [['F', 'Usar ' + (EMPK[pc.emp.kind] || EMPK.pkm).n, A.at('arma', pc.emp)], ...(pc.emp.port && !a.carry ? [['mantén F', 'Recogerla', A.at('arma', pc.emp)]] : [])];
+      if (pc.vlt && !pc.vlt.no && a.alive && !a.busy && (!pr.length || pr[0][0] !== 'E')) pr = [...pr, [pr.some((q) => q[0] === 'F') ? 'Espacio' : 'F', pc.vlt.win ? 'Entrar por la ventana' : 'Saltar', A.vault]];
       if (!pr.length && a.alive && !a.mount && !a.veh) {
         // un compañero herido al lado tiene prioridad sobre registrar cuerpos
         const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null, sup = a.role === 'ammo' && !a.busy ? pc.supplyTarget() : null;
-        if (sup && sup.low) pr = [['K', `Dar munición a ${this.mateName(sup.o)}, va corto`]];
-        else if (pat && pat !== a) pr = [['H', `Atender a ${this.mateName(pat)}${pat.downed ? ', caído' : pat.health.bleeds.some((q) => q.heavy) ? ', sangra mucho' : pat.health.bleeds.length ? ', sangra' : ''}`]];
-        else { let dead = 0, more = 0; for (const o of g.actors) { if (o.alive || o === a || o.human || o.team === 2 || o.veh || o.gone) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d < 1.7) dead++; else if (d < 5.5) more++; } const pile = g.loot.pileAt(a.x, a.y); if (dead) pr = [['Tab', dead + more > 1 ? `Registrar, ${dead + more} cuerpos cerca` : 'Registrar el cuerpo']]; else if (pile) pr = [['Tab', 'Recoger del suelo']]; }
+        if (sup && sup.low) pr = [['K', `Dar munición a ${this.mateName(sup.o)}, va corto`, A.at('sup', sup.o)]];
+        else if (pat && pat !== a) pr = [['H', `Atender a ${this.mateName(pat)}${pat.downed ? ', caído' : pat.health.bleeds.some((q) => q.heavy) ? ', sangra mucho' : pat.health.bleeds.length ? ', sangra' : ''}`, A.at('pat', pat)]];
+        else { let dead = 0, more = 0, body = null, bd = 9; for (const o of g.actors) { if (o.alive || o === a || o.human || o.team === 2 || o.veh || o.gone) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d < 1.7) { dead++; if (d < bd) { bd = d; body = o; } } else if (d < 5.5) more++; } const pile = g.loot.pileAt(a.x, a.y); if (dead) pr = [['Tab', dead + more > 1 ? `Registrar, ${dead + more} cuerpos cerca` : 'Registrar el cuerpo', A.at('muerto', body)]]; else if (pile) pr = [['Tab', 'Recoger del suelo', A.at('suelo', pile)]]; }
       }
       if (!pr.length && a.alive && H.bleeds.length && !a.busy) pr = [['H', 'Curarte'], ['Espacio', 'en el menú: tratar todo']];
-      if (a.alive && !a.trans && !a.mount && !a.mort && g.vehicles.list.length) { const v = g.cargo.reach(a); if (v && (!a.veh || pr.length)) pr = [...pr, ['Tab', v.def.trunk.lid ? 'Maletero' : 'Carga']]; }
-      if (a.mort) pr = []; else if (a.act && a.act.type === 'mortar') pr = [['', a.act.stow ? (a.act.stow === 1 ? 'Guardando ' + (a.carry ? g.cargo.nameOf(a.carry) : '') : 'Sacándola del vehículo') : `${a.carry ? 'Montando' : 'Recogiendo'} ${a.act.trip ? 'la ' + EMPK[a.act.trip].s : 'el mortero'}`]]; else if (pc.tube && a.alive && !a.veh) pr = [['F', `Usar el mortero, ${pc.tube.left} granadas`], ['mantén F', 'Recogerlo']]; else if (a.carry && a.alive && !a.veh && g.cargo.slot(a)) pr = [['mantén F', `Guardar ${g.cargo.nameOf(a.carry)}`]];
+      if (a.alive && !a.trans && !a.mount && !a.mort && g.vehicles.list.length) { const v = g.cargo.reach(a); if (v && (!a.veh || pr.length)) pr = [...pr, ['Tab', v.def.trunk.lid ? 'Maletero' : 'Carga', a.veh ? null : A.trunk(v)]]; }
+      if (a.mort) pr = []; else if (a.act && a.act.type === 'mortar') pr = [['', a.act.stow ? (a.act.stow === 1 ? 'Guardando ' + (a.carry ? g.cargo.nameOf(a.carry) : '') : 'Sacándola del vehículo') : `${a.carry ? 'Montando' : 'Recogiendo'} ${a.act.trip ? 'la ' + EMPK[a.act.trip].s : 'el mortero'}`]]; else if (pc.tube && a.alive && !a.veh) pr = [['F', `Usar el mortero, ${pc.tube.left} granadas`, A.at('tubo', pc.tube)], ['mantén F', 'Recogerlo', A.at('tubo', pc.tube)]]; else if (a.carry && a.alive && !a.veh && g.cargo.slot(a)) pr = [['mantén F', `Guardar ${g.cargo.nameOf(a.carry)}`, A.trunk(g.cargo.slot(a))]];
       else if (a.carry && a.alive && !a.veh && !pr.length) pr = [['mantén F', `Montar ${a.carry.trip ? 'la ' + EMPK[a.carry.kind].s : 'el mortero'}`]];
       if (!pr.length && a.alive && pc.overHint) pr = pc.overHint > 0 ? (a.overT ? [] : [['mantén Espacio', 'Disparar por encima, a ciegas']]) : a.overT ? [['', 'Demasiado alto para pasar el arma por encima']] : [];
       if (pc.gHold) { const L = pc.nades(); pr = [['suelta G', pc.nade === 'stun' ? 'Lanzar aturdidora' : 'Lanzar granada'], ...(L.length > 1 ? [['J', pc.nade === 'stun' ? 'Cambiar a fragmentación' : 'Cambiar a aturdidora']] : []), ['clic izq.+der.', 'Cancelar']]; }
       { const near = g.explosives && g.explosives.list.find((o) => (o.kind === 'frag' || o.kind === 'stun') && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', near.kind === 'stun' ? 'Aturdidora: no la mires' : '¡Granada cerca!']]; alert = true; } }
-      if (pc.actN && pc.actN.id === 'radio' && a.alive) { if (pc.recOK) pr = [['F', pc.actN.l]]; } else if (pc.actN && a.alive && !alert && pc.recOK) { const q = ['mantén F', pc.actN.l]; pr = a.veh ? [q, ...pr.filter(([k]) => k !== 'F').slice(0, 2)] : [q, ...pr.filter(([k]) => k === 'F').slice(0, 1)]; }
+      if (pc.actN && pc.actN.id === 'radio' && a.alive) { if (pc.recOK) pr = [['F', pc.actN.l, A.act]]; } else if (pc.actN && a.alive && !alert && pc.recOK) { const q = ['mantén F', pc.actN.l, a.veh ? null : A.act]; pr = a.veh ? [q, ...pr.filter(([k]) => k !== 'F').slice(0, 2)] : [q, ...pr.filter(([k]) => k === 'F').slice(0, 1)]; }
       this.prompt(pr, alert, a, pc, d);
       // las órdenes del equipo se enseñan al principio y cuando se usan; luego se apartan
       this.ordT = (this.ordT ?? 9) - 0.08; $('orders').classList.toggle('fade', !ui.orders || this.ordT <= 0 || !!g.mapOpen); this.field.watch(); if (a.nvg !== this.nvT) { this.nvT = a.nvg; document.body.classList.toggle('nvg', !!a.nvg); }
@@ -164,7 +179,7 @@ export class HUD {
     const x = this.ox, g = this.g, pc = g.player, a = pc.a, R = g.renderer; x.clearRect(0, 0, innerWidth, innerHeight);
     if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1;
     const [px, py] = R.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
-    if (this.prO) { const o = this.prO, dx = o.x - a.x, dy = o.y - a.y, D = Math.hypot(dx, dy) || 1, k = Math.min(D, 1.7) / D, [sx, sy] = R.toScreen(a.x + dx * k, a.y + dy * k); $('prompt').style.transform = `translate(${Math.round(clamp(sx + 14, 8, innerWidth - 220))}px,${Math.round(clamp(sy + 14, 8, innerHeight - 60))}px)`; }
+    this.pin(R, inp);
     const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140), noAim = !!a.mort; if (a.pv && a.veh) this.sector(x, a, R); x.globalAlpha = noAim ? 0 : 1;
     x.lineWidth = 1.5; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.arc(mx, my, rad + 1, 0, TAU); x.stroke();
     x.strokeStyle = a.ads ? 'rgba(235,240,232,0.95)' : 'rgba(225,230,222,0.75)'; x.lineWidth = ui.cross; x.beginPath(); x.arc(mx, my, rad, 0, TAU); x.stroke();

@@ -353,10 +353,12 @@ body.mapa #mini,body.touch #mini{display:none}
 
 #kitR .packT.on em{color:var(--t2)}#oldWars{display:block;margin:var(--s3) 0 var(--s1);text-align:left}
 
-/* aviso de acción: tecla pequeña, sin caja, al lado de lo que se puede usar */
-body:not(.touch) #prompt:not(.alert){gap:.55rem;bottom:4.4rem;padding:0;background:none;font:600 .82rem/1 var(--hd);text-shadow:0 0 3px #000,0 1px 3px rgba(0,0,0,.95);transition:opacity .25s}body:not(.touch) #prompt.at{left:0;top:0;bottom:auto}
-#prompt kbd{transition:opacity .2s}body:not(.touch) #prompt:not(.alert) kbd{min-width:1.1rem;height:1.1rem;padding:0 .25rem;margin-right:.3rem;font-size:.7rem}#prompt kbd.hold{border-bottom-width:3px}#prompt i{font-style:normal;transition:opacity .25s}#prompt.min{opacity:.62}#prompt.min i,#prompt.min>span:not(:first-child){display:none}
-#prompt.off{opacity:0}
+/* aviso de acción: tecla y palabra, casi transparentes, sobre lo que se usa; lo demás, abajo */
+body:not(.touch) #prompt{inset:0;left:0;bottom:0;transform:none;display:block;padding:0;background:none;pointer-events:none;font:600 11.5px/1 var(--hd);color:#f1efe6;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 2px rgba(0,0,0,.8)}
+.pkW{position:absolute;left:0;top:0;display:grid;gap:3px;justify-items:start;will-change:transform;opacity:0}.pkB{position:absolute;left:50%;bottom:4.4rem;transform:translateX(-50%);display:flex;gap:.7rem;white-space:nowrap;opacity:.8;transition:opacity .4s}
+.pkW>span,.pkB>span{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 5px 0 4px;white-space:nowrap;background:rgba(12,13,13,.56);border-radius:3px}body:not(.touch) #prompt kbd{display:block;min-width:0;width:auto;height:auto;padding:0;margin:0;font:700 11px/1 var(--hd);color:#fff;background:none;border:0;text-shadow:none}#prompt kbd.hold{text-decoration:underline dotted;text-underline-offset:2px}#prompt i{font-style:normal;color:#dedbce}body:not(.touch) #prompt.alert span{background:none}
+#prompt.off{opacity:0}#prompt.min .pkB{opacity:.45}
+body:not(.touch) #prompt.alert .pkB{bottom:7rem;color:var(--no);font-size:1.5rem;opacity:1}
 </style>
 </head>
 <body>
@@ -2051,7 +2053,7 @@ void main(void)\r
     }
     // las calles de un barrio, de tierra: fuera el asfalto, la pintura del suelo, las rejillas y los bordillos a rayas. marks: marcas del mapa
     dirtRoads(marks) {
-      const up3 = trackOf(Math.PI / 2), along4 = trackOf(0);
+      const up3 = trackOf(Math.PI / 2), along5 = trackOf(0);
       for (let i = 0; i < this.n; i++) {
         const g = this.gmat[i];
         if (g !== GM.ASPHALT && g !== GM.CURB) continue;
@@ -2063,7 +2065,7 @@ void main(void)\r
         this.gmat[i] = GM.DIRT;
         if (free3) {
           const v = this.gvar[i];
-          this.gvar[i] = v === 0 ? along4 : v === 2 ? up3 : 1;
+          this.gvar[i] = v === 0 ? along5 : v === 2 ? up3 : 1;
         }
       }
       const out3 = { dash: 1, line: 1, zebra: 1, stop: 1, drain: 1, manhole: 1, bay: 1 };
@@ -2810,7 +2812,7 @@ void main(void)\r
         if (best < 0 || bd > 1e8) return null;
         n = best;
       }
-      const len5 = S8[n];
+      const len6 = S8[n];
       const [lx, ly] = this.sfOrigin;
       let px = sx, py = sy, steps = 0;
       for (let m = n; m !== -1 && steps < 600; m = this.sPar[m], steps++) {
@@ -2823,7 +2825,7 @@ void main(void)\r
         px = x;
         py = y2;
       }
-      return { len: len5, x: px, y: py };
+      return { len: len6, x: px, y: py };
     }
     // Sondeo de la geometría alrededor de un punto para elegir la reverberación
     probe(x, y2) {
@@ -4451,7 +4453,7 @@ void main(void)\r
         rooms.push({ r: C6, type: "hall" });
         hall = ent = 0;
         const A4 = vertF ? [r[0], r[1], mid, r[3]] : [r[0], r[1], r[2], mid], B = vertF ? [mid + cw, r[1], r[2], r[3]] : [r[0], mid + cw, r[2], r[3]];
-        for (const side2 of [A4, B]) for (const q of strip2(side2, !vertF, 3.2, 5.6)) rooms.push({ r: q });
+        for (const side3 of [A4, B]) for (const q of strip2(side3, !vertF, 3.2, 5.6)) rooms.push({ r: q });
       } else if ((kind === "shop" || kind === "garage") && D7 >= 7.5) {
         const sd = sn(Math.min(D7 - 3, kind === "garage" ? R3.range(7, 9) : R3.range(5, 6.5)));
         const F4 = front === "s" ? [r[0], r[3] - sd, r[2], r[3]] : front === "n" ? [r[0], r[1], r[2], r[1] + sd] : front === "w" ? [r[0], r[1], r[0] + sd, r[3]] : [r[2] - sd, r[1], r[2], r[3]];
@@ -4528,15 +4530,15 @@ void main(void)\r
         if (t === "kitchen" && a < 6) t = "storage";
         rooms[i].type = t;
       });
-      const ext = (side2, w) => {
-        const cands = rooms.map((rm, i) => i).filter((i) => onSide(rooms[i].r, r, side2));
+      const ext = (side3, w) => {
+        const cands = rooms.map((rm, i) => i).filter((i) => onSide(rooms[i].r, r, side3));
         if (!cands.length) return null;
-        const pref = side2 === front ? cands.includes(ent) ? [ent] : [] : hall >= 0 && cands.includes(hall) ? [hall] : [];
+        const pref = side3 === front ? cands.includes(ent) ? [ent] : [] : hall >= 0 && cands.includes(hall) ? [hall] : [];
         for (const i of pref.concat(shuffle(cands.filter((c) => !pref.includes(c))))) {
-          const s = seg(rooms[i].r, side2);
-          if (i === hall) return { x: s.o === "h" ? (s.a + s.b) / 2 : s.c, y: s.o === "h" ? s.c : (s.a + s.b) / 2, o: s.o, w: Math.min(w, 1.2), ext: side2, room: i };
+          const s = seg(rooms[i].r, side3);
+          if (i === hall) return { x: s.o === "h" ? (s.a + s.b) / 2 : s.c, y: s.o === "h" ? s.c : (s.a + s.b) / 2, o: s.o, w: Math.min(w, 1.2), ext: side3, room: i };
           for (const ww of [w, Math.min(w, 1.8), 1, 0.95]) {
-            const d = doorOn({ o: s.o, c: s.c, lo: s.a, hi: s.b }, ww, side2);
+            const d = doorOn({ o: s.o, c: s.c, lo: s.a, hi: s.b }, ww, side3);
             if (d) {
               d.room = i;
               return d;
@@ -4642,8 +4644,8 @@ void main(void)\r
       const keep2 = [], doorPts = [], winPosts = [];
       for (const d of pl.doors) {
         const onWall = d.o === "h" ? Math.abs(d.y - r[1]) < 0.01 || Math.abs(d.y - r[3]) < 0.01 : Math.abs(d.x - r[0]) < 0.01 || Math.abs(d.x - r[2]) < 0.01;
-        const along4 = d.o === "h" ? d.x > r[0] && d.x < r[2] : d.y > r[1] && d.y < r[3];
-        if (!onWall || !along4) continue;
+        const along5 = d.o === "h" ? d.x > r[0] && d.x < r[2] : d.y > r[1] && d.y < r[3];
+        if (!onWall || !along5) continue;
         const a = d.w / 2 + 0.3, p = d.w + 0.3;
         keep2.push(d.o === "h" ? [d.x - a, d.y - p, d.x + a, d.y + p] : [d.x - p, d.y - a, d.x + p, d.y + a]);
         const into = d.o === "h" ? Math.abs(d.y - r[1]) < 0.01 ? 1 : -1 : Math.abs(d.x - r[0]) < 0.01 ? 1 : -1;
@@ -4651,8 +4653,8 @@ void main(void)\r
       }
       for (const wn2 of pl.wins) {
         const onWall = wn2.o === "h" ? Math.abs(wn2.y - r[1]) < 0.01 || Math.abs(wn2.y - r[3]) < 0.01 : Math.abs(wn2.x - r[0]) < 0.01 || Math.abs(wn2.x - r[2]) < 0.01;
-        const along4 = wn2.o === "h" ? wn2.x > r[0] && wn2.x < r[2] : wn2.y > r[1] && wn2.y < r[3];
-        if (!onWall || !along4) continue;
+        const along5 = wn2.o === "h" ? wn2.x > r[0] && wn2.x < r[2] : wn2.y > r[1] && wn2.y < r[3];
+        if (!onWall || !along5) continue;
         const a = wn2.w / 2 + 0.25, p = 0.95;
         keep2.push(wn2.o === "h" ? [wn2.x - a, wn2.y - p, wn2.x + a, wn2.y + p] : [wn2.x - p, wn2.y - a, wn2.x + p, wn2.y + a]);
         const [nx, ny] = NRM[wn2.side];
@@ -4679,8 +4681,8 @@ void main(void)\r
           const g = s === "n" || s === "s" ? [I2[0], I2[2]] : [I2[1], I2[3]], wallLen = g[1] - g[0];
           const lens = fit2 ? [] : [o.w || d.w];
           if (fit2) for (let Lx = Math.min(fit2[1], wallLen - 0.4); Lx >= fit2[0]; Lx -= 0.4) lens.push(sn(Lx, 0.1));
-          for (const len5 of lens) {
-            const oo = fit2 ? Object.assign({}, o, { w: len5 }) : o, ww = oo.w || d.w, dd = oo.d || d.d;
+          for (const len6 of lens) {
+            const oo = fit2 ? Object.assign({}, o, { w: len6 }) : o, ww = oo.w || d.w, dd = oo.d || d.d;
             const La = mode === "wall" ? ww : dd, Dp = mode === "wall" ? dd : ww;
             if (La > wallLen) continue;
             const cands = [];
@@ -5194,7 +5196,7 @@ void main(void)\r
       for (const s of SIDES) {
         const t = WT[B.sides[s]];
         if (!t) continue;
-        const len5 = s === "n" || s === "s" ? B.w : B.h, sc = len5 * (1 + t * 0.15) + (B.sides[s] === "av" ? 25 : 0);
+        const len6 = s === "n" || s === "s" ? B.w : B.h, sc = len6 * (1 + t * 0.15) + (B.sides[s] === "av" ? 25 : 0);
         if (sc > bs) {
           bs = sc;
           best = s;
@@ -5298,10 +5300,10 @@ void main(void)\r
       return res;
     }
     const cells = [];
-    const postSort = (posts, side2) => posts.filter((p) => p.kind === "window").sort((a, b) => (b.side === side2 ? 1 : 0) - (a.side === side2 ? 1 : 0) + R3.range(-0.3, 0.3));
-    const garrison = (sq, bl, n, side2, o = {}) => {
+    const postSort = (posts, side3) => posts.filter((p) => p.kind === "window").sort((a, b) => (b.side === side3 ? 1 : 0) - (a.side === side3 ? 1 : 0) + R3.range(-0.3, 0.3));
+    const garrison = (sq, bl, n, side3, o = {}) => {
       const posts = shuffle(bl.flatMap((pl) => pl.posts));
-      const win2 = postSort(posts, side2);
+      const win2 = postSort(posts, side3);
       const rest = posts.filter((p) => p.kind === "room");
       let k = 0;
       for (const p of win2.concat(rest)) {
@@ -5516,14 +5518,14 @@ void main(void)\r
       else W2.opening(pg.c - T2 / 2, op - 2.1, pg.c + T2 / 2, op + 2.1, 4.6);
       keepDoor(opn[0], opn[1], pg.o, 4.2);
       doorsN.push({ x: opn[0], y: opn[1], o: pg.o, w: 4.2 });
-      const side2 = fr.l === ofs ? fr.r : fr.r === ofs ? fr.l : fr.r;
+      const side22 = fr.l === ofs ? fr.r : fr.r === ofs ? fr.l : fr.r;
       {
-        const q = seg(N7, side2), p = sn((q.a + q.b) / 2);
+        const q = seg(N7, side22), p = sn((q.a + q.b) / 2);
         const d = { x: q.o === "h" ? p : q.c, y: q.o === "h" ? q.c : p, o: q.o, w: 1 };
         door(d.x, d.y, d.o, 1, SM.DOOR_METAL, 1);
         doorsN.push(d);
       }
-      for (const s of [fr.B, side2]) {
+      for (const s of [fr.B, side22]) {
         const q = seg(N7, s);
         for (const t2 of [0.3, 0.7]) {
           const p = sn(q.a + (q.b - q.a) * t2);
@@ -6135,9 +6137,9 @@ void main(void)\r
       if (W2 && W2.x0 === x0 && W2.y0 === y0 && W2.v === v) return arguments[2] ? Object.assign({}, W2, { air: W2.air.slice() }) : W2;
       const air = new Uint8Array(WIN * WIN);
       for (let y2 = 0; y2 < WIN; y2++) for (let x = 0; x < WIN; ) {
-        const gx = x0 + x, n = this.nat(gx, y0 + y2), len5 = Math.min(WIN - x, CH_N - (gx % CH_N + CH_N) % CH_N);
-        if (n >= 0) air.set(this.air.subarray(n, n + len5), y2 * WIN + x);
-        x += len5;
+        const gx = x0 + x, n = this.nat(gx, y0 + y2), len6 = Math.min(WIN - x, CH_N - (gx % CH_N + CH_N) % CH_N);
+        if (n >= 0) air.set(this.air.subarray(n, n + len6), y2 * WIN + x);
+        x += len6;
       }
       this._aw = { air, nw: WIN, nh: WIN, x0, y0, v };
       return arguments[2] ? Object.assign({}, this._aw, { air: air.slice() }) : this._aw;
@@ -6583,7 +6585,7 @@ void main(void)\r
       }
     }
     // puntos de la vía que salen de (x, y) hacia el lado contrario a h, cada 3 m: donde aparcar una columna detrás de otra
-    kerb(x, y2, h3, len5 = 90) {
+    kerb(x, y2, h3, len6 = 90) {
       let v = null, bd = 1e9;
       for (const q of this.V) {
         const d = Math.hypot(q.x - x, q.y - y2);
@@ -6597,7 +6599,7 @@ void main(void)\r
       let from = null, a = h3 + Math.PI, px = x, py = y2, L2 = 0;
       const line5 = (q) => {
         const d = Math.hypot(q.x - px, q.y - py), n = Math.max(1, Math.round(d / 3)), g = Math.atan2(q.y - py, q.x - px);
-        for (let k = 1; k <= n && L2 < len5; k++) {
+        for (let k = 1; k <= n && L2 < len6; k++) {
           L2 += d / n;
           out3.push([px + (q.x - px) * k / n, py + (q.y - py) * k / n, g + Math.PI]);
         }
@@ -6605,7 +6607,7 @@ void main(void)\r
         py = q.y;
       };
       if (bd > 2 && Math.cos(Math.atan2(v.y - y2, v.x - x) - a) > -0.2) line5(v);
-      while (L2 < len5) {
+      while (L2 < len6) {
         let b = null, bc = -9;
         for (const e of v.adj) {
           if (e.v === from || e.v.site && e.v.site === v.site) continue;
@@ -7925,34 +7927,34 @@ void main(void)\r
       return { id: this.id(), w, r: r || "", st: 0, hp: 1 };
     }
     // st: 0 en pie · 1 herido · 2 muerto · 3 desaparecido
-    garrison(i, n, side2 = i.side) {
-      const u = { id: this.id(), side: side2, type: "gar", name: "Guarnici\xF3n de " + i.name, home: i.id, men: [], vehs: [], x: i.x, y: i.y, h: 0, st: "home", n0: n, moral: 0.9, ammo: 1, med: 2, alert: 0, wait: 0, rep: { t: 0, x: i.x, y: i.y } };
-      for (let k = 0; k < n; k++) u.men.push(this.man(side2 ? k % 5 === 4 ? "pkm" : k % 2 ? "ak74" : "akm" : k % 4 === 3 ? "m249" : "m4", k === 0 ? "leader" : void 0));
+    garrison(i, n, side3 = i.side) {
+      const u = { id: this.id(), side: side3, type: "gar", name: "Guarnici\xF3n de " + i.name, home: i.id, men: [], vehs: [], x: i.x, y: i.y, h: 0, st: "home", n0: n, moral: 0.9, ammo: 1, med: 2, alert: 0, wait: 0, rep: { t: 0, x: i.x, y: i.y } };
+      for (let k = 0; k < n; k++) u.men.push(this.man(side3 ? k % 5 === 4 ? "pkm" : k % 2 ? "ak74" : "akm" : k % 4 === 3 ? "m249" : "m4", k === 0 ? "leader" : void 0));
       this.doc(u);
-      if (i.kind === "control" && side2) u.vehs.push(this.addVeh("technical", side2, i, { u: u.id, fix: 1 }).id);
+      if (i.kind === "control" && side3) u.vehs.push(this.addVeh("technical", side3, i, { u: u.id, fix: 1 }).id);
       this.units.push(u);
       i.gar = u.id;
       return u;
     }
-    newVeh(type, side2, i, o = {}) {
-      return Object.assign({ id: this.id(), type, side: side2, x: i.gate[0][0], y: i.gate[0][1], h: 0, hp: 1, fuel: 0.85, dead: false, u: 0, load: null }, o);
+    newVeh(type, side3, i, o = {}) {
+      return Object.assign({ id: this.id(), type, side: side3, x: i.gate[0][0], y: i.gate[0][1], h: 0, hp: 1, fuel: 0.85, dead: false, u: 0, load: null }, o);
     }
     addVeh(...a) {
       const v = this.newVeh(...a);
       this.vehs.push(v);
       return v;
     }
-    raise(type, side2, i, n, vt = []) {
-      const R3 = this.R, NM4 = side2 ? ["Halcones", "Lobos", "Zorros", "Cuervos", "V\xEDboras", "Chacales", "Buitres", "Escorpiones", "Linces", "Erizos"] : CALLSIGNS, k = this.units.filter((u2) => u2.side === side2 && u2.type !== "gar").length;
-      const u = { id: this.id(), side: side2, type, name: (type === "convoy" ? "Convoy " : "") + NM4[(k + (side2 ? this.seed : 0)) % NM4.length] + (k >= NM4.length ? " " + (1 + (k / NM4.length | 0)) : ""), home: i.id, men: [], vehs: [], x: i.gate[0][0], y: i.gate[0][1], h: 0, st: "home", n0: n, moral: R3.range(0.8, 1), ammo: 1, med: 2, alert: 0, rep: { t: 0, x: i.x, y: i.y }, wait: 20 };
+    raise(type, side3, i, n, vt = []) {
+      const R3 = this.R, NM4 = side3 ? ["Halcones", "Lobos", "Zorros", "Cuervos", "V\xEDboras", "Chacales", "Buitres", "Escorpiones", "Linces", "Erizos"] : CALLSIGNS, k = this.units.filter((u2) => u2.side === side3 && u2.type !== "gar").length;
+      const u = { id: this.id(), side: side3, type, name: (type === "convoy" ? "Convoy " : "") + NM4[(k + (side3 ? this.seed : 0)) % NM4.length] + (k >= NM4.length ? " " + (1 + (k / NM4.length | 0)) : ""), home: i.id, men: [], vehs: [], x: i.gate[0][0], y: i.gate[0][1], h: 0, st: "home", n0: n, moral: R3.range(0.8, 1), ammo: 1, med: 2, alert: 0, rep: { t: 0, x: i.x, y: i.y }, wait: 20 };
       for (let q = 0; q < n; q++) {
-        const w = side2 ? type === "recon" ? q ? "ak74" : "svd" : type === "apoyo" ? ["pkm", "akm", "pkm", "rpk"][q % 4] : q % 5 === 3 ? "pkm" : q % 5 === 1 && n > 2 ? "rpk" : q % 3 === 2 ? "ak74" : "akm" : type === "recon" ? q ? "m4" : "mk14" : q % 4 === 3 ? "m249" : "m4";
+        const w = side3 ? type === "recon" ? q ? "ak74" : "svd" : type === "apoyo" ? ["pkm", "akm", "pkm", "rpk"][q % 4] : q % 5 === 3 ? "pkm" : q % 5 === 1 && n > 2 ? "rpk" : q % 3 === 2 ? "ak74" : "akm" : type === "recon" ? q ? "m4" : "mk14" : q % 4 === 3 ? "m249" : "m4";
         const m = this.man(w, q === 0 ? "leader" : void 0);
-        if (side2 && (type === "apoyo" && q === 1 || (type === "qrf" || type === "mec") && q === (type === "mec" ? 4 : 2) || type === "asalto" && q === 2)) m.r = "rpg";
+        if (side3 && (type === "apoyo" && q === 1 || (type === "qrf" || type === "mec") && q === (type === "mec" ? 4 : 2) || type === "asalto" && q === 2)) m.r = "rpg";
         u.men.push(m);
       }
       this.mule(this.doc(u));
-      for (const t of vt) u.vehs.push(this.addVeh(t, side2, i, { u: u.id }).id);
+      for (const t of vt) u.vehs.push(this.addVeh(t, side3, i, { u: u.id }).id);
       this.units.push(u);
       return u;
     }
@@ -7995,21 +7997,21 @@ void main(void)\r
       return !u.dead && !u.fol && u.type !== "gar" && !u.fight && this.able(u).length >= Math.max(2, u.n0 * 0.5) && u.ammo > 0.25 && u.moral > 0.35 && ["home", "move", "halt"].includes(u.st) && (!u.goal || ["patrol", "back", "hold"].includes(u.goal.k));
     }
     // ¿hay radio entre ese punto y el mando? Sin centro de comunicaciones los avisos van a mano, y tardan
-    radio(side2) {
-      const hq = this.inst(this.hq[side2]);
-      if (!hq || hq.side !== side2) return 0.2;
-      if (!side2) return 1;
+    radio(side3) {
+      const hq = this.inst(this.hq[side3]);
+      if (!hq || hq.side !== side3) return 0.2;
+      if (!side3) return 1;
       const c = this.insts.filter((i) => i.kind === "comms");
-      return !c.length || c.some((i) => i.side === side2 && i.dmg < 1 && !(this.camp && i.res.fuel < 1)) ? 1 : 0.2;
+      return !c.length || c.some((i) => i.side === side3 && i.dmg < 1 && !(this.camp && i.res.fuel < 1)) ? 1 : 0.2;
     }
-    delay(side2) {
-      return this.radio(side2) === 1 ? this.R.range(4, 11) : this.R.range(45, 110);
+    delay(side3) {
+      return this.radio(side3) === 1 ? this.R.range(4, 11) : this.R.range(45, 110);
     }
     // zonas que un bando sabe peligrosas y procura no cruzar
-    danger(side2, gx, gy) {
+    danger(side3, gx, gy) {
       const L2 = [];
-      for (const e of this.intel[side2].values()) if (e.k[0] !== "i" && this.conf(e) > 0.35 && hyp3(e.x - gx, e.y - gy) > 140) L2.push([e.x, e.y, 90]);
-      for (const i of this.insts) if (i.side !== side2 && !i.gone && this.intel[side2].has("i" + i.id) && hyp3(i.x - gx, i.y - gy) > 140) L2.push([i.x, i.y, Math.max(80, (i.r[2] - i.r[0]) / 2 + 40)]);
+      for (const e of this.intel[side3].values()) if (e.k[0] !== "i" && this.conf(e) > 0.35 && hyp3(e.x - gx, e.y - gy) > 140) L2.push([e.x, e.y, 90]);
+      for (const i of this.insts) if (i.side !== side3 && !i.gone && this.intel[side3].has("i" + i.id) && hyp3(i.x - gx, i.y - gy) > 140) L2.push([i.x, i.y, Math.max(80, (i.r[2] - i.r[0]) / 2 + 40)]);
       return L2;
     }
     path(u, x, y2) {
@@ -8055,13 +8057,13 @@ void main(void)\r
       if (age > 90) return "antiguo";
       return e.st === "vis" ? age < 6 ? "visual" : "confirmado" : e.st === "com" ? "comunicado" : e.st === "est" ? "estimado" : "posible";
     }
-    know(side2, e) {
-      const M2 = this.intel[side2], o = M2.get(e.k);
+    know(side3, e) {
+      const M2 = this.intel[side3], o = M2.get(e.k);
       if (o && o.t > e.t) return o;
       if (o && this.t - o.t < 12 && o.st === "vis" && e.st !== "vis") return o;
       const q = Object.assign({}, o, e);
       M2.set(e.k, q);
-      this.emit("intel", side2, q, !o);
+      this.emit("intel", side3, q, !o);
       return q;
     }
     forget() {
@@ -8081,9 +8083,9 @@ void main(void)\r
       return { k: "u" + o.id, x: o.x, y: o.y, err: 0, t: this.t, st, n: Math.max(1, this.able(o).length), ty: o.type, mot: this.motor(o) ? 1 : 0 };
     }
     // un ruido (disparos, explosión) que llega lejos: se sabe que ha pasado algo, no qué
-    noise(x, y2, r, side2) {
+    noise(x, y2, r, side3) {
       for (const u of this.units) {
-        if (u.dead || u.side === side2 || this.live.has(u.id) || hyp3(u.x - x, u.y - y2) > r) continue;
+        if (u.dead || u.side === side3 || this.live.has(u.id) || hyp3(u.x - x, u.y - y2) > r) continue;
         const c = Math.round(x / 80) + "," + Math.round(y2 / 80), er = 30, a = this.R.range(0, 6.28);
         this.spot(u, { k: "n" + c, x: x + Math.cos(a) * er, y: y2 + Math.sin(a) * er, err: er, t: this.t, st: "pos", n: 0 });
         const m = this.mail[this.mail.length - 1];
@@ -8488,30 +8490,30 @@ void main(void)\r
       this.emit("unload", u, i);
     }
     // ================================================================ decisiones del mando
-    pick(side2, x, y2, types, min = 2) {
+    pick(side3, x, y2, types, min = 2) {
       let best = null;
       for (const u of this.units) {
-        if (u.side !== side2 || !types.includes(u.type) || !this.ready(u) || u.exp > this.t || this.orders.some((o) => o.u === u.id) || this.able(u).length < min) continue;
+        if (u.side !== side3 || !types.includes(u.type) || !this.ready(u) || u.exp > this.t || this.orders.some((o) => o.u === u.id) || this.able(u).length < min) continue;
         const e = this.eta(u, x, y2) * (u.type === "qrf" ? 0.7 : 1);
         if (e < 1500 && (!best || e < best.e)) best = { u, e };
       }
       return best;
     }
     // aviso recibido: ¿quién acude? Solo alguien que exista, esté libre y pueda llegar
-    react(side2, e, from) {
+    react(side3, e, from) {
       if (e.k[0] === "i") return;
       if (from && from.broke) return;
-      const i = this.insts.find((q) => q.side === side2 && e.x > q.r[0] - 70 && e.x < q.r[2] + 70 && e.y > q.r[1] - 70 && e.y < q.r[3] + 70);
+      const i = this.insts.find((q) => q.side === side3 && e.x > q.r[0] - 70 && e.x < q.r[2] + 70 && e.y > q.r[1] - 70 && e.y < q.r[3] + 70);
       if (i) i.sec = this.t;
       const key = i ? i : from;
       if (!key || key.help && this.unit(key.help) && !this.unit(key.help).dead || this.t - (key.ask ?? -999) < 90) return;
       if (!i && e.st === "pos" && this.R.chance(0.5)) return;
       key.ask = this.t;
-      const max = side2 ? { recluta: 1, veterano: 2, elite: 4 }[this.diff] ?? 2 : 2, near3 = this.units.filter((u) => !u.dead && u.side === side2 && u.type !== "gar" && u !== from && (u.goal && u.goal.tx !== void 0 && u.st !== "home" && hyp3(u.goal.tx - e.x, u.goal.ty - e.y) < 260 || u.fight && hyp3(u.x - e.x, u.y - e.y) < 200)).length + this.orders.filter((o) => o.goal.tx !== void 0 && hyp3(o.goal.tx - e.x, o.goal.ty - e.y) < 260 && this.unit(o.u)?.side === side2).length;
+      const max = side3 ? { recluta: 1, veterano: 2, elite: 4 }[this.diff] ?? 2 : 2, near3 = this.units.filter((u) => !u.dead && u.side === side3 && u.type !== "gar" && u !== from && (u.goal && u.goal.tx !== void 0 && u.st !== "home" && hyp3(u.goal.tx - e.x, u.goal.ty - e.y) < 260 || u.fight && hyp3(u.x - e.x, u.y - e.y) < 200)).length + this.orders.filter((o) => o.goal.tx !== void 0 && hyp3(o.goal.tx - e.x, o.goal.ty - e.y) < 260 && this.unit(o.u)?.side === side3).length;
       if (near3 >= max) return;
-      const strong = i || from && from.type === "convoy", p = this.pick(side2, e.x, e.y, strong ? ["qrf", "mec", "asalto", "mot"] : ["mot", "inf", "sec", "qrf"]);
+      const strong = i || from && from.type === "convoy", p = this.pick(side3, e.x, e.y, strong ? ["qrf", "mec", "asalto", "mot"] : ["mot", "inf", "sec", "qrf"]);
       if (!p || from && p.u === from) {
-        if (this.t - (key.sr ?? -9999) > 600) this.event("sinrefuerzos", e.x, e.y, `${from ? from.name : i.name} pide apoyo y no hay nadie libre`, { side: side2 });
+        if (this.t - (key.sr ?? -9999) > 600) this.event("sinrefuerzos", e.x, e.y, `${from ? from.name : i.name} pide apoyo y no hay nadie libre`, { side: side3 });
         key.sr = this.t;
         return;
       }
@@ -8522,36 +8524,36 @@ void main(void)\r
         g.y = i.gate[1][1];
       }
       this.order(p.u, g);
-      this.event("refuerzo", e.x, e.y, `${p.u.name} acude en apoyo de ${i ? i.name : from.name} (${Math.round(p.e / 60 * 10) / 10} min)`, { side: side2, u: [p.u.id], i: i ? i.id : 0 });
-      if (side2 && strong) {
-        const c = this.pick(side2, e.x, e.y, ["sec", "inf"], 2);
+      this.event("refuerzo", e.x, e.y, `${p.u.name} acude en apoyo de ${i ? i.name : from.name} (${Math.round(p.e / 60 * 10) / 10} min)`, { side: side3, u: [p.u.id], i: i ? i.id : 0 });
+      if (side3 && strong) {
+        const c = this.pick(side3, e.x, e.y, ["sec", "inf"], 2);
         if (c && c.u !== p.u) {
           const V = this.T.V.filter((v) => v.adj.length > 2 && hyp3(v.x - e.x, v.y - e.y) > 90 && hyp3(v.x - e.x, v.y - e.y) < 320);
           if (V.length) {
             const v = V[this.R.int(0, V.length - 1)];
             this.order(c.u, { k: "hold", x: v.x, y: v.y, block: 1 });
-            this.event("corte", v.x, v.y, `${c.u.name} corta la carretera`, { side: side2, u: [c.u.id] });
+            this.event("corte", v.x, v.y, `${c.u.name} corta la carretera`, { side: side3, u: [c.u.id] });
           }
         }
       }
     }
-    command(side2) {
-      const R3 = this.R, U = this.units.filter((u) => u.side === side2), I2 = this.insts.filter((i) => i.side === side2), hq = this.inst(this.hq[side2]);
-      if (!hq || hq.side !== side2) {
+    command(side3) {
+      const R3 = this.R, U = this.units.filter((u) => u.side === side3), I2 = this.insts.filter((i) => i.side === side3), hq = this.inst(this.hq[side3]);
+      if (!hq || hq.side !== side3) {
         const n = I2.filter((i) => !i.gone && i.gar).sort((a, b) => INST[b.kind].val - INST[a.kind].val)[0];
         if (n) {
-          this.hq[side2] = n.id;
-          this.event("mando", n.x, n.y, `El mando se traslada a ${n.name}`, { side: side2 });
+          this.hq[side3] = n.id;
+          this.event("mando", n.x, n.y, `El mando se traslada a ${n.name}`, { side: side3 });
         }
       }
       for (const u of U) if (u.dead && !u.seen && this.t - u.rep.t > 150) {
         u.seen = 1;
         if (u.type === "gar") {
           const i = this.inst(u.home);
-          if (i && i.side !== side2) continue;
+          if (i && i.side !== side3) continue;
         }
-        const p = this.pick(side2, u.rep.x, u.rep.y, ["mot", "inf", "sec", "recon"]);
-        this.event("perdida", u.rep.x, u.rep.y, `Se pierde el contacto con ${u.name}`, { side: side2, u: [u.id] });
+        const p = this.pick(side3, u.rep.x, u.rep.y, ["mot", "inf", "sec", "recon"]);
+        this.event("perdida", u.rep.x, u.rep.y, `Se pierde el contacto con ${u.name}`, { side: side3, u: [u.id] });
         if (p) this.order(p.u, { k: "invest", x: u.rep.x, y: u.rep.y, tx: u.rep.x, ty: u.rep.y });
       }
       for (const u of U) {
@@ -8569,11 +8571,11 @@ void main(void)\r
           for (const [q, i] of L2.slice(0, 4)) {
             if (q > (this.camp ? 2.3 : 2.6)) break;
             const g = { k: "supply", x: i.gate[0][0], y: i.gate[0][1], inst: i.id }, P4 = this.path(u, g.x, g.y);
-            if (!P4 || this.cut(side2, P4, i)) continue;
+            if (!P4 || this.cut(side3, P4, i)) continue;
             if (this.load(u, d) && this.go(u, g)) {
               i.supT = this.t;
               sent = true;
-              if (!this.camp || !side2) this.event("convoy", u.x, u.y, `${u.name} sale hacia ${i.name}`, { side: side2, u: [u.id], i: i.id });
+              if (!this.camp || !side3) this.event("convoy", u.x, u.y, `${u.name} sale hacia ${i.name}`, { side: side3, u: [u.id], i: i.id });
               break;
             }
           }
@@ -8585,7 +8587,7 @@ void main(void)\r
           continue;
         }
         if (u.type === "recon") {
-          const E = this.insts.filter((i2) => i2.side !== side2 && !i2.gone).map((i2) => [hyp3(i2.x - u.x, i2.y - u.y) + R3.range(0, 400) + (this.intel[side2].get("i" + i2.id)?.st === "vis" ? 600 : 0), i2]).sort((a, b) => a[0] - b[0]);
+          const E = this.insts.filter((i2) => i2.side !== side3 && !i2.gone).map((i2) => [hyp3(i2.x - u.x, i2.y - u.y) + R3.range(0, 400) + (this.intel[side3].get("i" + i2.id)?.st === "vis" ? 600 : 0), i2]).sort((a, b) => a[0] - b[0]);
           const i = E[0] && E[0][1];
           if (i) {
             const a = Math.atan2(u.y - i.y, u.x - i.x), r = 60 + (i.r[2] - i.r[0]) / 2;
@@ -8595,18 +8597,18 @@ void main(void)\r
         }
         u.wait = 30;
       }
-      for (const i of this.insts) if (i.side !== side2 && i.kind !== "fob" && !i.help && (i.own === side2 || i.gone) && this.t - (i.try ?? -999) > 240 && this.t - i.lost > 60) {
+      for (const i of this.insts) if (i.side !== side3 && i.kind !== "fob" && !i.help && (i.own === side3 || i.gone) && this.t - (i.try ?? -999) > 240 && this.t - i.lost > 60) {
         i.try = this.t;
-        const G7 = this.unit(i.gar), foe = this.intel[side2].get("i" + i.id), n = foe && this.conf(foe) > 0.3 ? foe.n : 4, p = this.pick(side2, i.gate[0][0], i.gate[0][1], i.gone && !G7 ? ["sec", "asalto", "inf"] : ["asalto", "qrf"], 3);
+        const G7 = this.unit(i.gar), foe = this.intel[side3].get("i" + i.id), n = foe && this.conf(foe) > 0.3 ? foe.n : 4, p = this.pick(side3, i.gate[0][0], i.gate[0][1], i.gone && !G7 ? ["sec", "asalto", "inf"] : ["asalto", "qrf"], 3);
         if (p && this.power(p.u) > n * 0.8) {
           i.help = p.u.id;
           this.order(p.u, { k: "take", x: i.x, y: i.y, inst: i.id });
-          this.event("contraataque", i.x, i.y, `${p.u.name} sale a recuperar ${i.name}`, { side: side2, u: [p.u.id], i: i.id });
+          this.event("contraataque", i.x, i.y, `${p.u.name} sale a recuperar ${i.name}`, { side: side3, u: [p.u.id], i: i.id });
         }
       }
       for (const i of I2) if (!i.gar && i.kind !== "fob" && !i.help && this.t - (i.try ?? -999) > 200) {
         i.try = this.t;
-        const p = this.pick(side2, i.gate[0][0], i.gate[0][1], ["sec", "inf", "asalto", "qrf"], 2);
+        const p = this.pick(side3, i.gate[0][0], i.gate[0][1], ["sec", "inf", "asalto", "qrf"], 2);
         if (p) {
           i.help = p.u.id;
           this.order(p.u, { k: "take", x: i.x, y: i.y, inst: i.id });
@@ -8618,8 +8620,8 @@ void main(void)\r
       }
     }
     // ¿pasa la ruta por una instalación del otro bando?
-    cut(side2, L2, but, m = 12) {
-      return this.insts.some((i) => i !== but && i.side !== side2 && !i.gone && L2.some((p) => p[0] > i.r[0] - m && p[0] < i.r[2] + m && p[1] > i.r[1] - m && p[1] < i.r[3] + m));
+    cut(side3, L2, but, m = 12) {
+      return this.insts.some((i) => i !== but && i.side !== side3 && !i.gone && L2.some((p) => p[0] > i.r[0] - m && p[0] < i.r[2] + m && p[1] > i.r[1] - m && p[1] < i.r[3] + m));
     }
     // siguiente tramo de una patrulla: a otra instalación o a un cruce, al azar pero nunca dos veces seguidas lo mismo
     patrol(u, legs) {
@@ -8770,10 +8772,10 @@ void main(void)\r
         }
       }
     }
-    take(i, side2) {
+    take(i, side3) {
       const old = i.side, G7 = this.unit(i.gar);
       i.own = old;
-      i.side = side2;
+      i.side = side3;
       i.hold = 0;
       i.lost = this.t;
       i.gone = false;
@@ -8783,8 +8785,8 @@ void main(void)\r
         this.rout(G7);
         i.gone = false;
       }
-      this.event("control", i.x, i.y, `${i.name} cambia de manos: ahora la controla ${side2 ? "la milicia" : "tu fuerza"}`, { side: side2, i: i.id, see: 1 });
-      for (const s of [0, 1]) this.know(s, { k: "i" + i.id, x: i.x, y: i.y, err: 0, t: this.t, st: s === side2 ? "vis" : "com", src: "Mando", n: 0 });
+      this.event("control", i.x, i.y, `${i.name} cambia de manos: ahora la controla ${side3 ? "la milicia" : "tu fuerza"}`, { side: side3, i: i.id, see: 1 });
+      for (const s of [0, 1]) this.know(s, { k: "i" + i.id, x: i.x, y: i.y, err: 0, t: this.t, st: s === side3 ? "vis" : "com", src: "Mando", n: 0 });
       this.emit("control", i, old);
     }
     // sabotaje de lo que hace útil a la instalación
@@ -9438,19 +9440,19 @@ void main(void)\r
     }
   };
   function arrow(x, X, Y, a, u, now2) {
-    const [x0, y0, x1, y1, side2, on] = a, A4 = X(x0), B = Y(y0);
+    const [x0, y0, x1, y1, side3, on] = a, A4 = X(x0), B = Y(y0);
     let C6 = X(x1), E = Y(y1);
     const l = Math.hypot(C6 - A4, E - B);
     if (l < 26 * u) return;
     const cut2 = Math.min(l * 0.25, 20 * u);
     C6 -= (C6 - A4) / l * cut2;
     E -= (E - B) / l * cut2;
-    const dx = (C6 - A4) / l, dy = (E - B) / l, bend = l * 0.12 * (side2 ? 1 : -1), mx = (A4 + C6) / 2 - dy * bend, my = (B + E) / 2 + dx * bend, N7 = 18, P4 = [];
+    const dx = (C6 - A4) / l, dy = (E - B) / l, bend = l * 0.12 * (side3 ? 1 : -1), mx = (A4 + C6) / 2 - dy * bend, my = (B + E) / 2 + dx * bend, N7 = 18, P4 = [];
     for (let i = 0; i <= N7; i++) {
       const t = i / N7, k = 1 - t;
       P4.push([k * k * A4 + 2 * k * t * mx + t * t * C6, k * k * B + 2 * k * t * my + t * t * E]);
     }
-    const c = rgb(col(side2 ? "foe" : "own")), al = on ? 0.62 + 0.25 * Math.sin(now2 * 3.2) : 0.4, W2 = Math.min(9 * u, l * 0.09), L2 = [], R3 = [];
+    const c = rgb(col(side3 ? "foe" : "own")), al = on ? 0.62 + 0.25 * Math.sin(now2 * 3.2) : 0.4, W2 = Math.min(9 * u, l * 0.09), L2 = [], R3 = [];
     for (let i = 0; i < P4.length - 1; i++) {
       const p = P4[i], q = P4[i + 1], n2 = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, e2 = W2 * (0.18 + 0.5 * (i / N7));
       L2.push([p[0] - (q[1] - p[1]) / n2 * e2, p[1] + (q[0] - p[0]) / n2 * e2]);
@@ -9884,14 +9886,14 @@ void main(void)\r
       });
       if (q.own.every((v) => v)) {
         q.ph = 2;
-        q.at = L2.s.t + 80;
+        q.at = L2.s.t + 25;
         x.W = [];
         x.wn = 0;
         q.pl = this.plaza(S8);
         const p = g.zeus.put("ammo", q.pl[0] + 2, q.pl[1] + 1.5, srnd(0, 3));
         if (p) L2.relay.boxes.push({ id: p.id, x: q.pl[0] + 2, y: q.pl[1] + 1.5, n: 14, seen: /* @__PURE__ */ new Map() });
         L2.push = 1;
-        L2.say(`Los cuatro barrios son nuestros, pero vuelven a por ${S8.n}. Ten\xE9is poco m\xE1s de un minuto: hay munici\xF3n en la plaza`, "mal");
+        L2.say(`Los cuatro barrios son nuestros, pero vuelven a por ${S8.n}. Preparaos: hay munici\xF3n en la plaza`, "mal");
         L2.save?.();
         L2.co?.rally(S8);
       }
@@ -9915,10 +9917,7 @@ void main(void)\r
       if (x.shut && n === 1) {
         x.shut = 0;
         const H5 = L2.humans[0];
-        if (H5) {
-          this.send(["c_aslt"], H5.x, H5.y, { r0: 240, r1: 420 });
-          L2.say("Se cierra la carretera por detr\xE1s de vosotros", "mal");
-        }
+        if (H5) this.send(["c_aslt"], H5.x, H5.y);
       }
       if (n === 2 && !q.tw) this.twist(S8, q, x);
     }
@@ -9944,37 +9943,29 @@ void main(void)\r
     }
     // ---------------------------------------------------------------- lo imprevisto
     twist(S8, q, x) {
-      const L2 = this.L, g = this.g, st = CHIEF[S8.id][1], O2 = ["huida", "heridos"];
-      if (!q.depd) O2.push("blindado");
-      if (st === "blindados" && !q.depd) O2.push("blindado", "blindado");
-      const C6 = O2.filter((k2) => k2 !== L2.s.ltw), k = C6[L2.R() * C6.length | 0] || O2[0], B = this.bars(S8), H5 = L2.humans.find((h3) => !h3.downed) || g.player.a, F4 = B.map((b, i) => [b, i]).filter(([, i]) => !q.own[i]).sort((a, b) => dist(a[0].x, a[0].y, H5.x, H5.y) - dist(b[0].x, b[0].y, H5.x, H5.y));
+      const L2 = this.L, g = this.g, st = CHIEF[S8.id][1], O2 = ["heridos"], tec = L2.pool.has(S8.id, ["technical"]), bl = tec || L2.pool.has(S8.id, ["bmp1"]);
+      if (tec) O2.push("huida");
+      if (bl && !q.depd) O2.push("blindado");
+      if (bl && st === "blindados" && !q.depd) O2.push("blindado", "blindado");
+      const C6 = O2.filter((k2) => k2 !== L2.s.ltw);
+      let k = C6[L2.R() * C6.length | 0] || O2[0], B = this.bars(S8), H5 = L2.humans.find((h3) => !h3.downed) || g.player.a, F4 = B.map((b, i) => [b, i]).filter(([, i]) => !q.own[i]).sort((a, b) => dist(a[0].x, a[0].y, H5.x, H5.y) - dist(b[0].x, b[0].y, H5.x, H5.y));
+      const far2 = F4[F4.length - 1][0], nr = F4[0][0];
+      if (k === "blindado") {
+        const w = L2.launch(st === "blindados" || L2.humans.length > 2 ? "c_bmp" : "c_tech", H5.x, H5.y, { from: S8.id, cap: S8.id });
+        if (w) x.tw = { k, t: g.time, n: w.k === "c_bmp" ? "el BMP" : w.k === "c_truck" ? "el cami\xF3n" : "el technical", x: far2.x, y: far2.y, w };
+        else k = "heridos";
+      }
+      if (k === "huida") {
+        const v = this.exit(S8, far2), w = L2.launch("c_tech", v.x, v.y, { from: S8.id, cap: S8.id, wp: "move", gone: 1 });
+        if (w && w.G) x.tw = { k, t: g.time, n: CHIEF[S8.id][0], x: far2.x, y: far2.y, w, a: (w.G.ais[2] || w.G.ais[0]).a };
+        else k = "heridos";
+      }
       q.tw = k;
       L2.s.ltw = k;
       L2.push = 1;
-      const far2 = F4[F4.length - 1][0], nr = F4[0][0];
-      if (k === "blindado") {
-        const c = st === "blindados" || L2.humans.length > 2 ? "c_bmp" : "c_tech";
-        x.tw = { k, t: g.time, n: c === "c_bmp" ? "el BMP" : "el technical", x: far2.x, y: far2.y };
-        L2.say(`Arranca un motor en ${far2.n}: sacan ${c === "c_bmp" ? "un BMP" : "un technical"} contra vosotros`, "mal");
-        this.send([c], H5.x, H5.y, { at: [far2.x, far2.y], r0: 230, r1: 460, made: (w) => {
-          x.tw && (x.tw.w = w);
-        } });
-      } else if (k === "huida") {
-        x.tw = { k, t: g.time, n: CHIEF[S8.id][0], x: far2.x, y: far2.y };
-        L2.say(`${CHIEF[S8.id][0]} intenta escapar en un technical desde ${far2.n}. Si llega a la carretera, lo perdemos`, "mal");
-        g.later(16, () => {
-          if (!x.tw || q.ph !== 1) return;
-          const v = this.exit(S8, far2), site = S8.sites.find((s) => inr(s.r, 0, far2.x, far2.y));
-          L2.waves.push({ k: "c_tech", tx: v.x, ty: v.y, x: far2.x, y: site ? site.r[1] + site.ay : far2.y, dir: v.x > S8.x ? 0 : Math.PI, t: g.time, wp: "move", keep: 1, cap: S8.id, made: (w) => {
-            if (!x.tw) return;
-            x.tw.w = w;
-            x.tw.a = (w.G.ais[2] || w.G.ais[0]).a;
-          } });
-        });
-      } else {
-        x.tw = { k, t: g.time, n: "los vecinos", x: nr.x, y: nr.y, C: [] };
-        L2.say(`Hay vecinos heridos atrapados en ${nr.n}. Si los sac\xE1is adelante, la ciudad estar\xE1 con vosotros`, "mal");
-      }
+      if (k !== "heridos") return;
+      x.tw = { k, t: g.time, n: "los vecinos", x: nr.x, y: nr.y, C: [] };
+      L2.say(`Hay vecinos heridos atrapados en ${nr.n}. Si los sac\xE1is adelante, la ciudad estar\xE1 con vosotros`, "mal");
     }
     exit(S8, b) {
       const V = this.T.V.filter((v) => {
@@ -9992,16 +9983,17 @@ void main(void)\r
         if (ok3) L2.earn();
       };
       if (w.k === "blindado") {
-        const v = w.w && w.w.G && (w.w.G.cars[0] || w.v);
+        const v = w.v || L2.pool.car(w.w);
+        if (v && w.w.seen) w.seen = 1;
         if (v) {
           w.v = v;
           w.x = Math.round(v.x);
           w.y = Math.round(v.y);
         }
-        if (v && (v.dead || v.over || !v.seats.some((o) => o && o.alive))) {
+        if (w.w.over || v && (v.dead || v.over)) {
           L2.s.res[0] += 40;
           L2.s.res[2] += 40;
-          end2(1, "Blindado fuera de combate. Recuperamos 40 de suministros y 40 de combustible");
+          end2(1, "Veh\xEDculo fuera de combate. Recuperamos 40 de suministros y 40 de combustible");
         } else if (age > 420) {
           x.tw = null;
           q.twr = 2;
@@ -10026,7 +10018,6 @@ void main(void)\r
         } else if (box(S8.r, w.a.x, w.a.y) > 420 && L2.near(w.a.x, w.a.y) > 260) {
           q.chief = 2;
           L2.alarm(8);
-          if (w.w) w.w.keep = 0;
           end2(0, `${CHIEF[S8.id][0]} se ha escapado. Volver\xE1 con m\xE1s gente`);
         }
         return;
@@ -10078,14 +10069,15 @@ void main(void)\r
         q.at = L2.s.t + 25;
         return;
       }
-      const up3 = x.W.reduce((n, w) => n + (w.G ? w.G.up.length : w.over ? 0 : 5), 0), el2 = g.time - x.wt;
+      const up3 = x.W.reduce((n, w) => n + (w.over || w.back ? 0 : w.G ? w.G.up.length : w.men), 0), el2 = g.time - x.wt;
       x.up = up3;
-      if (x.wn < x.tot && (!x.wn || up3 <= 2 || el2 > 150)) {
+      const come = x.W.some((w) => !w.over && !w.arr && !(w.G && w.here));
+      if (come && el2 < 420) x.wa = g.time;
+      if (x.wn < x.tot && (!x.wn || el2 > 40)) {
         const j = x.wn++, st = CHIEF[S8.id][1], n = this.men(j);
-        x.wt = g.time;
+        x.wt = x.wa = g.time;
         const K5 = j === 0 ? this.fit(n, ["c_aslt", "c_cell", "c_cell"]) : q.depd ? this.fit(n, ["c_squad", "c_cell", "c_cell"]) : j === 1 ? ["c_tech", ...this.fit(n - 4, ["c_aslt", "c_cell"])] : [st === "blindados" || L2.humans.length > 2 || L2.s.alert > 60 ? "c_bmp" : "c_truck", ...this.fit(n - 7, ["c_cell", "c_cell"])];
-        const w = this.send(K5, X, Y, { r0: 250, r1: 400 }, x.W);
-        L2.say(`${x.tot > 1 ? `Oleada ${j + 1} de ${x.tot}: ` : ""}vienen por el ${side(w[0] - X, w[1] - Y)}`.replace(/^v/, "V"), "mal");
+        this.send(K5, X, Y, { pl: j + 1, j, not: S8.id }, x.W);
         return;
       }
       const near3 = g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && !h3.a.asleep && dist(h3.a.x, h3.a.y, X, Y) < 42).length, us = g.actors.filter((a) => a.team === 0 && a.alive && !a.downed && dist(a.x, a.y, X, Y) < 60).length;
@@ -10094,20 +10086,14 @@ void main(void)\r
         this.drop(S8, q, x, "Han llegado a la plaza y no quedaba nadie");
         return;
       }
-      if (x.wn >= x.tot && (up3 <= 2 && el2 > 22 || el2 > 260)) this.win(S8, q, x);
+      if (x.wn >= x.tot && (up3 <= 2 && !come && el2 > 22 || !come && g.time - (x.wa || x.wt) > 240 || el2 > 700)) this.win(S8, q, x);
     }
-    // manda grupos desde un mismo lado, fuera de la vista
+    // manda grupos desde los sectores que les queden cerca
     send(K5, X, Y, o = {}, out3) {
-      const L2 = this.L, g = this.g;
-      let v = o.at ? { x: o.at[0], y: o.at[1] } : L2.gate(X, Y, o.r0 || 250, o.r1 || 420) || L2.gate(X, Y, 200, 700);
-      if (o.at && L2.near(v.x, v.y) < 60) v = L2.gate(X, Y, o.r0, o.r1) || v;
-      if (!v) v = { x: X, y: Y - 380 };
-      K5.forEach((k, i) => {
-        const w = { k, tx: X, ty: Y, x: v.x + (i ? srnd(-26, 26) : 0), y: v.y + (i ? srnd(-26, 26) : 0), dir: Math.atan2(Y - v.y, X - v.x), t: g.time + i * 0.1, r0: o.r0, r1: o.r1, cap: this.id, made: o.made };
-        L2.waves.push(w);
-        if (out3) out3.push(w);
-      });
-      return [v.x, v.y];
+      for (const k of K5) {
+        const w = this.L.launch(k, X, Y, Object.assign({ cap: this.id, not: this.id }, o));
+        if (w && out3) out3.push(w);
+      }
     }
     // se pierde un barrio: el último que se tomó
     drop(S8, q, x, why) {
@@ -10183,12 +10169,12 @@ void main(void)\r
           const f = (x.foe || [])[i] || 0, r = (x.rest || [])[i], a = x.p[i] > 0;
           m.push({ k: "take", t: `${b.n}: ${a ? "asegurando" : r ? "por registrar" : f > 8 ? "mucha resistencia" : f ? `quedan unos ${f}` : "entrad a asegurarlo"}`, n: b.n, s: 0, x: b.x, y: b.y, p: Math.round(x.p[i] * 100) });
         });
-        if (x.tw) {
+        if (x.tw && (x.tw.k !== "blindado" || x.tw.seen)) {
           const w = x.tw;
-          m.unshift({ k: w.k === "heridos" ? "free" : "hvt", at: 1, t: w.k === "heridos" ? `Atender a los vecinos heridos${w.p ? `: ${Math.round(w.p * 3)} de 3` : ""}` : w.k === "huida" ? `Que no escape ${w.n}` : `Destruir ${w.n}`, n: w.k === "heridos" ? "Heridos" : w.k === "huida" ? w.n : "Blindado", s: 0, x: w.x, y: w.y, p: 0 });
+          m.unshift({ k: w.k === "heridos" ? "free" : "hvt", at: 1, t: w.k === "heridos" ? `Atender a los vecinos heridos${w.p ? `: ${Math.round(w.p * 3)} de 3` : ""}` : w.k === "huida" ? `Que no escape ${w.n}` : `Destruir ${w.n}`, n: w.k === "heridos" ? "Heridos" : w.k === "huida" ? w.n : "Veh\xEDculo", s: 0, x: w.x, y: w.y, p: 0 });
         }
-      } else if (q.ph === 2) m.push({ k: "hold", t: `Preparad la plaza: llegan en ${Math.max(0, Math.ceil(q.at - L2.s.t))} s`, n: "Plaza", s: 0, x: q.pl[0], y: q.pl[1], p: 0 });
-      else if (q.ph === 3) m.push({ k: "hold", t: `Aguantad la plaza: oleada ${x.wn || 1} de ${x.tot || 1}`, n: "Plaza", s: 0, x: q.pl[0], y: q.pl[1], p: 0 });
+      } else if (q.ph === 2) m.push({ k: "hold", t: "Preparad la plaza: van a volver", n: "Plaza", s: 0, x: q.pl[0], y: q.pl[1], p: 0 });
+      else if (q.ph === 3) m.push({ k: "hold", t: "Aguantad la plaza", n: "Plaza", s: 0, x: q.pl[0], y: q.pl[1], p: 0 });
       if (x.mort && x.mort.told && !x.mort.off) s.push({ k: "demo", t: "Callar el mortero", n: "Mortero", s: 0, x: Math.round(x.mort.x), y: Math.round(x.mort.y), p: 0 });
       return [m, s];
     }
@@ -10196,7 +10182,7 @@ void main(void)\r
       const S8 = this.S, L2 = this.L;
       if (!S8) return null;
       const q = this.st(S8.id), x = this.x(S8.id), c = CHIEF[S8.id], T5 = this.tower();
-      return { id: S8.id, n: S8.n, ch: [c[0], c[2], q.chief], ph: q.ph, F: this.front().map((o) => o.id), ob: S8.posts.map((p) => ({ id: p.id, k: p.kind, x: Math.round(p.x), y: Math.round(p.y), s: L2.s.gone.includes(p.id) ? 2 : q.ob.includes(p.id) ? 1 : 0, h: q.hit.includes(p.id) ? 1 : 0 })), dep: q.depd, tow: T5.length ? T5.every((o) => L2.mine(o.id)) ? 1 : 0 : 1, guide: q.guide, gate: q.gate, wits: L2.wits.view(q), bar: this.bars(S8).map((b, i) => ({ n: b.n, r: b.r, own: q.own[i], p: +x.p[i].toFixed(2), f: (x.rest || [1, 1, 1, 1])[i] ? void 0 : (x.foe || [])[i] })), W: x.W.filter((w) => !w.over && w.G).map((w) => [Math.round(w.x), Math.round(w.y), q.pl ? q.pl[0] : S8.x, q.pl ? q.pl[1] : S8.y]) };
+      return { id: S8.id, n: S8.n, ch: [c[0], c[2], q.chief], ph: q.ph, F: this.front().map((o) => o.id), ob: S8.posts.map((p) => ({ id: p.id, k: p.kind, x: Math.round(p.x), y: Math.round(p.y), s: L2.s.gone.includes(p.id) ? 2 : q.ob.includes(p.id) ? 1 : 0, h: q.hit.includes(p.id) ? 1 : 0 })), dep: q.depd, tow: T5.length ? T5.every((o) => L2.mine(o.id)) ? 1 : 0 : 1, guide: q.guide, gate: q.gate, wits: L2.wits.view(q), bar: this.bars(S8).map((b, i) => ({ n: b.n, r: b.r, own: q.own[i], p: +x.p[i].toFixed(2), f: (x.rest || [1, 1, 1, 1])[i] ? void 0 : (x.foe || [])[i] })), W: x.W.filter((w) => !w.over && !w.back && (w.seen || w.told)).map((w) => [Math.round(w.x), Math.round(w.y), q.pl ? q.pl[0] : S8.x, q.pl ? q.pl[1] : S8.y]) };
     }
   };
 
@@ -15246,14 +15232,14 @@ void main(void)\r
           }
         }
       }
-      const o = a1 - a02 >= b1 - b0 ? "h" : "v", d = g.doors.nearest(x0 + (a02 + a1) / 2 * S2, y0 + (b0 + b1) / 2 * S2, 0.7), x = d ? d.cx : x0 + (a02 + a1) / 2 * S2, y2 = d ? d.cy : y0 + (b0 + b1) / 2 * S2, n = o === "h" ? [0, 1] : [1, 0], side2 = (e) => {
+      const o = a1 - a02 >= b1 - b0 ? "h" : "v", d = g.doors.nearest(x0 + (a02 + a1) / 2 * S2, y0 + (b0 + b1) / 2 * S2, 0.7), x = d ? d.cx : x0 + (a02 + a1) / 2 * S2, y2 = d ? d.cy : y0 + (b0 + b1) / 2 * S2, n = o === "h" ? [0, 1] : [1, 0], side3 = (e) => {
         for (const t of [0, 0.25, -0.25]) for (const r of [0.45, 0.65, 0.9]) {
           const r0 = at2(x + n[0] * r * e + n[1] * t, y2 + n[1] * r * e + n[0] * t);
           if (r0 >= 0 && rooms[r0].area > 1.2) return r0;
         }
         return -1;
       };
-      const D7 = { id: doors2.length, x, y: y2, o, n, w: Math.max(0.8, d ? d.w : (o === "h" ? a1 - a02 : b1 - b0) * S2), a: side2(-1), b: side2(1), d: d ? d.idx : null };
+      const D7 = { id: doors2.length, x, y: y2, o, n, w: Math.max(0.8, d ? d.w : (o === "h" ? a1 - a02 : b1 - b0) * S2), a: side3(-1), b: side3(1), d: d ? d.idx : null };
       if (D7.a < 0 && D7.b < 0) continue;
       if (D7.a === D7.b) continue;
       doors2.push(D7);
@@ -18316,9 +18302,9 @@ void main(void)\r
       const a = this.a, dx = Math.cos(a.aim), dy = Math.sin(a.aim), dT = dist(a.x, a.y, tx, ty);
       for (const o of nearSeg(this.g, a.x, a.y, a.x + dx * (dT + 1), a.y + dy * (dT + 1), 0.6 + (dT + 1) * 0.02)) {
         if (o === a || !o.alive || isEnemy(a, o) || o.team === 2 && a.team === 1 && o.id % 3 === 0 || a.veh && o.veh === a.veh) continue;
-        const rx = o.x - a.x, ry = o.y - a.y, along4 = rx * dx + ry * dy;
-        if (along4 < 0.3 || along4 > dT + 1) continue;
-        if (Math.abs(rx * dy - ry * dx) < 0.55 + along4 * 0.02) return true;
+        const rx = o.x - a.x, ry = o.y - a.y, along5 = rx * dx + ry * dy;
+        if (along5 < 0.3 || along5 > dT + 1) continue;
+        if (Math.abs(rx * dy - ry * dx) < 0.55 + along5 * 0.02) return true;
       }
       return false;
     }
@@ -19336,8 +19322,8 @@ void main(void)\r
         let [sx, sy] = this.slot(), inLine = false;
         const dP = dist(a.x, a.y, P4.x, P4.y);
         {
-          const c = Math.cos(P4.aim), s = Math.sin(P4.aim), rx = a.x - P4.x, ry = a.y - P4.y, along4 = rx * c + ry * s, perp = -rx * s + ry * c;
-          if (along4 > 0.4 && along4 < 24 && Math.abs(perp) < 1.1 && (P4.ads || t - (P4.lastShot ?? -9) < 2.5)) {
+          const c = Math.cos(P4.aim), s = Math.sin(P4.aim), rx = a.x - P4.x, ry = a.y - P4.y, along5 = rx * c + ry * s, perp = -rx * s + ry * c;
+          if (along5 > 0.4 && along5 < 24 && Math.abs(perp) < 1.1 && (P4.ads || t - (P4.lastShot ?? -9) < 2.5)) {
             const sd = perp >= 0 ? 1 : -1, n = g.world.nearestNav(a.x - s * sd * 1.8, a.y + c * sd * 1.8, 3);
             if (n >= 0) {
               inLine = true;
@@ -20530,6 +20516,511 @@ void main(void)\r
     }
   };
 
+  // js/war/pool.js
+  var REAL = 360;
+  var FAR3 = 620;
+  var SEE = 1900;
+  var HOMEFOOT = 1700;
+  var REACH2 = 6500;
+  var REST2 = 420;
+  var PACE2 = { technical: 13, truck: 12, bmp1: 9, pie: 3.4 };
+  var STOCK = { capital: ["technical", "truck", "technical", "bmp1"], base: ["truck", "technical", "bmp1"], fabrica: ["truck"], pueblo: ["technical"] };
+  var CAR3 = { c_tech: "technical", c_truck: "truck", c_bmp: "bmp1" };
+  var KIND2 = { technical: "c_tech", truck: "c_truck", bmp1: "c_bmp" };
+  var NEXT = { bmp1: ["bmp1", "technical", "truck"], truck: ["truck", "technical"], technical: ["technical", "truck"] };
+  var len2 = (R3) => R3.reduce((s, p, i) => i ? s + dist(p[0], p[1], R3[i - 1][0], R3[i - 1][1]) : 0, 0);
+  var along2 = (R3, d) => {
+    for (let i = 1; i < R3.length; i++) {
+      const L2 = dist(R3[i][0], R3[i][1], R3[i - 1][0], R3[i - 1][1]);
+      if (d <= L2 || i === R3.length - 1) {
+        const u = clamp(d / (L2 || 1), 0, 1);
+        return [R3[i - 1][0] + (R3[i][0] - R3[i - 1][0]) * u, R3[i - 1][1] + (R3[i][1] - R3[i - 1][1]) * u, Math.atan2(R3[i][1] - R3[i - 1][1], R3[i][0] - R3[i - 1][0])];
+      }
+      d -= L2;
+    }
+    return [R3[0][0], R3[0][1], 0];
+  };
+  var side2 = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? dx > 0 ? "este" : "oeste" : dy > 0 ? "sur" : "norte";
+  var Pool = class {
+    constructor(L2) {
+      this.L = L2;
+      this.g = L2.g;
+      this.T = L2.T;
+      this.live = /* @__PURE__ */ new Map();
+      this.C = /* @__PURE__ */ new Map();
+      this.rt = REST2;
+    }
+    get all() {
+      return this.L.s.pool || [];
+    }
+    get(id) {
+      return this.all.find((q) => q.id === id) || null;
+    }
+    begin() {
+      const s = this.L.s;
+      if (!s.pool) {
+        s.pool = [];
+        let id = 1;
+        for (const S8 of this.T.secs) if (!this.L.mine(S8.id)) for (const t of this.stock(S8)) s.pool.push({ id: id++, t, s: S8.id, o: 0 });
+        return;
+      }
+      for (const q of s.pool) {
+        q.o = 0;
+        if (this.L.mine(q.s)) this.move(q, null);
+      }
+    }
+    stock(S8) {
+      const L2 = STOCK[S8.t];
+      if (!L2) return [];
+      if (S8.t === "pueblo") return new RNG(S8.id * 77 + 3).next() < 0.6 ? L2 : ["truck"];
+      return S8.t === "base" && /blindados/i.test(S8.n) ? [...L2, "bmp1"] : L2;
+    }
+    // pasa a otro sector: el que se diga o el más cercano que les quede
+    move(q, S8) {
+      const o = this.L.sec(q.s);
+      S8 = S8 || this.T.secs.filter((k) => STOCK[k.t] && !this.L.mine(k.id)).sort((a, b) => dist(a.x, a.y, o.x, o.y) - dist(b.x, b.y, o.x, o.y))[0];
+      if (!S8) {
+        this.lost(q);
+        return;
+      }
+      q.s = S8.id;
+      delete q.x;
+    }
+    lost(q) {
+      const A4 = this.all, i = A4.indexOf(q), v = this.live.get(q.id);
+      if (i >= 0) A4.splice(i, 1);
+      if (v) v.pool = 0;
+      this.live.delete(q.id);
+    }
+    // sitios donde aparcar: al borde de las calles y carreteras del sector
+    spots(S8) {
+      let C6 = this.C.get(S8.id);
+      if (C6) return C6;
+      C6 = [];
+      const T5 = this.T, r = S8.r, inr2 = (x, y2, m) => x > r[0] - m && x < r[2] + m && y2 > r[1] - m && y2 < r[3] + m, seen2 = /* @__PURE__ */ new Set();
+      for (const v of T5.V) for (const { v: w } of v.adj) {
+        const k = Math.min(v.id, w.id) + "-" + Math.max(v.id, w.id);
+        if (seen2.has(k) || !inr2(v.x, v.y, 40) && !inr2(w.x, w.y, 40)) continue;
+        seen2.add(k);
+        const D7 = dist(v.x, v.y, w.x, w.y), a = Math.atan2(w.y - v.y, w.x - v.x);
+        for (let d = 6; d < D7 - 4; d += 8) for (const z of [5.4, -5.4, 7.5, -7.5]) {
+          const x = v.x + Math.cos(a) * d - Math.sin(a) * z, y2 = v.y + Math.sin(a) * d + Math.cos(a) * z;
+          if (inr2(x, y2, 34) && T5.road(x, y2).d > 1.6 && !S8.posts.some((p) => dist(p.x, p.y, x, y2) < 14)) C6.push([x, y2, a]);
+        }
+      }
+      const R3 = new RNG(S8.id * 313 + 11);
+      for (let i = C6.length - 1; i > 0; i--) {
+        const j = R3.next() * (i + 1) | 0;
+        [C6[i], C6[j]] = [C6[j], C6[i]];
+      }
+      this.C.set(S8.id, C6);
+      return C6;
+    }
+    // ---------------------------------------------------------------- cada medio segundo
+    update(dt) {
+      const L2 = this.L, g = this.g, W2 = g.world, Z4 = g.zeus;
+      for (const q of this.all.slice()) {
+        const v = this.live.get(q.id);
+        if (v) {
+          const o = v.driver;
+          if (!g.vehicles.list.includes(v) || v.dead || v.over || o && o.alive && o.team !== 1) {
+            this.lost(q);
+            continue;
+          }
+          if (q.o) continue;
+          if (L2.mine(q.s)) {
+            this.lost(q);
+            continue;
+          }
+          if (L2.near(v.x, v.y) > 420 && !W2.loadedAt(v.x, v.y) && !v.seats.some((k) => k && k.alive)) {
+            this.live.delete(q.id);
+            Z4.del({ k: "v", id: v.id });
+          }
+          continue;
+        }
+        if (q.o) continue;
+        const S8 = L2.sec(q.s);
+        if (L2.mine(q.s)) {
+          if (L2.near(S8.x, S8.y) > 700) this.move(q, null);
+          else this.lost(q);
+          continue;
+        }
+        if (L2.near(S8.x, S8.y) > 700) continue;
+        if (q.x !== void 0) {
+          if (W2.loadedAt(q.x, q.y)) {
+            const n2 = Z4.vehicle(q.t, q.x, q.y, q.h);
+            if (n2) this.own(q, n2);
+            else if ((q.bad = (q.bad || 0) + 1) > 4) {
+              delete q.x;
+              q.bad = 0;
+            }
+          }
+          continue;
+        }
+        const used = this.all.filter((k) => k !== q && k.s === q.s && k.x !== void 0);
+        let n = 0;
+        for (const [x, y2, a] of this.spots(S8)) {
+          if (!W2.loadedAt(x, y2) || L2.near(x, y2) < 48 || used.some((k) => dist(k.x, k.y, x, y2) < 11)) continue;
+          if (++n > 5) break;
+          const v2 = Z4.vehicle(q.t, x, y2, a);
+          if (!v2) continue;
+          q.x = +v2.x.toFixed(1);
+          q.y = +v2.y.toFixed(1);
+          q.h = +a.toFixed(2);
+          this.own(q, v2);
+          break;
+        }
+      }
+      if ((this.rt -= dt) < 0) {
+        this.rt = REST2;
+        const P4 = this.T.secs.filter((S8) => ["capital", "base"].includes(S8.t) && !L2.mine(S8.id) && L2.near(S8.x, S8.y) > 1500).map((S8) => {
+          const have = this.all.filter((q) => q.s === S8.id).map((q) => q.t);
+          return [S8, this.stock(S8).find((t) => {
+            const i = have.indexOf(t);
+            if (i < 0) return true;
+            have.splice(i, 1);
+            return false;
+          })];
+        }).filter((p) => p[1]);
+        if (P4.length) {
+          const [S8, t] = P4[L2.R() * P4.length | 0];
+          this.all.push({ id: 1 + this.all.reduce((m, q) => Math.max(m, q.id), 0), t, s: S8.id, o: 0 });
+        }
+      }
+    }
+    own(q, v) {
+      v.pool = q.id;
+      this.live.set(q.id, v);
+    }
+    // ---------------------------------------------------------------- mandar gente. Devuelve la columna o null si no tienen con qué
+    // o: { from: solo de ese sector, not: menos de ese, foot: a pie, max: distancia, wp: orden al llegar, ... lo demás se queda en la columna }
+    send(k, tx, ty, o = {}) {
+      const L2 = this.L, { from, not, foot: foot2, max = REACH2, ...rest } = o, base = Object.assign({ k, tx, ty, t: this.g.time, x: 0, y: 0, men: SIZE[k] || 4, col: 1, src: 0, q: 0, d: 0 }, rest);
+      const T5 = foot2 ? [] : NEXT[CAR3[k] || "truck"], C6 = [];
+      for (const q of this.all) {
+        const S8 = L2.sec(q.s), n = T5.indexOf(q.t);
+        if (q.o || n < 0 || L2.mine(q.s) || (from ? q.s !== from : q.s === not)) continue;
+        const D7 = dist(S8.x, S8.y, tx, ty);
+        if (!from && (D7 > max || D7 < 200)) continue;
+        C6.push([D7 + n * 700, q, S8]);
+      }
+      C6.sort((a, b) => a[0] - b[0]);
+      for (const [, q, S8] of C6.slice(0, 8)) {
+        const v = this.live.get(q.id), near3 = L2.near(S8.x, S8.y) < REAL + 60;
+        if (v) {
+          if (!CAR3[k] && !near3) base.men = Math.min(base.men, SIZE[KIND2[q.t]]);
+          const w2 = this.crew(q, v, S8, base);
+          if (w2) return this.out(w2);
+          if (near3) continue;
+        } else if (near3) continue;
+        const a = v ? [v.x, v.y] : q.x !== void 0 ? [q.x, q.y] : [S8.x, S8.y], w = this.trip(Object.assign({}, base, { k: KIND2[q.t], q: q.id, src: S8.id, men: Math.min(SIZE[KIND2[q.t]], CAR3[k] ? 9 : base.men) }), a, q.t);
+        if (!w) continue;
+        if (v) {
+          this.live.delete(q.id);
+          v.pool = 0;
+          this.g.zeus.del({ k: "v", id: v.id });
+        }
+        q.o = 1;
+        this.drain(S8, w.men);
+        return this.out(w);
+      }
+      if (CAR3[k] && !foot2) return null;
+      const F4 = this.T.secs.filter((S8) => !L2.mine(S8.id) && (from ? S8.id === from : S8.id !== not) && dist(S8.x, S8.y, tx, ty) < HOMEFOOT).sort((a, b) => dist(a.x, a.y, tx, ty) - dist(b.x, b.y, tx, ty));
+      for (const S8 of F4) {
+        if (L2.near(S8.x, S8.y) < REAL) {
+          const w2 = this.crew(null, null, S8, base);
+          if (w2) return this.out(w2);
+          continue;
+        }
+        const w = this.trip(Object.assign({}, base, { src: S8.id }), [S8.x, S8.y], "pie");
+        if (w) {
+          this.drain(S8, w.men);
+          return this.out(w);
+        }
+      }
+      return null;
+    }
+    out(w) {
+      this.L.waves.push(w);
+      return w;
+    }
+    drain(S8, n) {
+      const s = this.L.s;
+      s.str[S8.id] = clamp((s.str[S8.id] ?? 1) - n * 0.012, 0.4, 1);
+    }
+    trip(w, a, pace) {
+      const R3 = this.T.route(a[0], a[1], w.tx, w.ty, pace === "pie" ? "foot" : "wheels");
+      if (!R3 || R3.length < 2) return null;
+      w.R = [[a[0], a[1]], ...R3.map((p) => [p[0], p[1]]), [w.tx, w.ty]];
+      w.l = len2(w.R);
+      w.d = 0;
+      w.pace = pace;
+      [w.x, w.y] = w.R[0];
+      return w;
+    }
+    // con jugadores cerca: los hombres que haya allí mismo, los que no estén ya pegando tiros con alguien delante
+    crew(q, v, S8, base) {
+      const L2 = this.L, X = v ? v.x : S8.x, Y = v ? v.y : S8.y, n = Math.min(base.men || 4, v ? this.g.zeus.seatsOf(v).length : 8), H5 = L2.alive(S8.id, true).filter((m) => !m.a.asleep && !m.a.veh && !m.a.mount && !m.visible && !m.wave && dist(m.a.x, m.a.y, X, Y) < (v ? 130 : 260)).sort((a, b) => dist(a.a.x, a.a.y, X, Y) - dist(b.a.x, b.a.y, X, Y)).slice(0, n);
+      if (H5.length < (v ? 2 : 3)) return null;
+      const M2 = L2.men.get(S8.id), G7 = this.g.zeus.adopt(H5);
+      if (!G7) return null;
+      if (M2) M2.L = M2.L.filter((m) => !H5.includes(m));
+      for (const m of H5) {
+        m.wave = 1;
+        m.sec = 0;
+      }
+      const w = Object.assign({}, base, { src: S8.id, G: G7, t1: this.g.time, x: X, y: Y, men: H5.length, k: q ? KIND2[q.t] : base.k, pace: q ? q.t : "pie" });
+      if (q) {
+        q.o = 1;
+        w.q = q.id;
+      }
+      this.orders(w);
+      w.made?.(w);
+      return w;
+    }
+    car(w) {
+      const v = w.q && this.live.get(w.q);
+      return v && !v.dead && !v.over ? v : null;
+    }
+    // subir si hay vehículo a mano, ir, y al llegar pelear o quedarse
+    orders(w) {
+      const G7 = w.G, v = this.car(w), l = G7.lead, k = w.wp || "sad";
+      if (!l) return;
+      const ride = v && dist(v.x, v.y, l.a.x, l.a.y) < 160 && G7.up.some((m) => m.a.veh !== v);
+      if (ride) G7.order({ k: "getin", vs: [v.id], x: v.x, y: v.y });
+      G7.order({ k, x: w.tx, y: w.ty }, !!ride);
+      if (k === "sad") G7.order({ k: "defend", x: w.tx, y: w.ty }, true);
+    }
+    // ---------------------------------------------------------------- una columna, cada medio segundo
+    step(w) {
+      const L2 = this.L, g = this.g, q = w.q ? this.get(w.q) : null;
+      if (w.q && !q) w.q = 0;
+      if (!w.back && this.done(w)) {
+        this.turn(w);
+        if (w.over) return;
+      }
+      if (!w.G) {
+        if (!w.arr) {
+          w.d += (PACE2[w.pace] || 10) * 0.5;
+          const p = along2(w.R, w.d), n2 = L2.near(p[0], p[1]);
+          if (n2 < 130 && n2 < L2.near(w.x, w.y)) w.d = Math.max(0, w.d - PACE2[w.pace] * 0.5);
+          else {
+            w.x = p[0];
+            w.y = p[1];
+            w.dir = p[2];
+          }
+          if (w.d >= w.l) {
+            if (w.back) {
+              this.home(w);
+              return;
+            }
+            w.arr = g.time;
+          }
+        }
+        this.spot(w, w.l - w.d);
+        const n = L2.near(w.x, w.y);
+        if (n < REAL && n >= 110 && g.world.loadedAt(w.x, w.y)) this.show(w);
+        return;
+      }
+      const G7 = w.G, l = G7.lead, v = this.car(w);
+      if (!l) {
+        if (q) {
+          if (v) this.lost(q);
+          else {
+            const i = this.all.indexOf(q);
+            if (i >= 0) this.all.splice(i, 1);
+          }
+        }
+        w.over = 1;
+        w.dead?.(w);
+        return;
+      }
+      w.x = l.a.x;
+      w.y = l.a.y;
+      w.men = G7.up.length;
+      const D7 = dist(w.x, w.y, w.tx, w.ty);
+      w.here = D7 < 120;
+      if (w.here && !w.arr) w.arr = g.time;
+      this.spot(w, D7);
+      this.seen(w);
+      if (w.back && D7 < 26) {
+        this.home(w);
+        return;
+      }
+      if (!G7.run && !w.here) {
+        w.idle = (w.idle || 0) + 0.5;
+        if (w.idle > 12) {
+          w.idle = 0;
+          if ((w.tries = (w.tries || 0) + 1) > 3) {
+            for (const m of G7.ais) m.home = { x: m.a.x, y: m.a.y, dir: m.a.aim };
+            if (q && v) this.lost(q);
+            w.over = 1;
+            return;
+          }
+          this.orders(w);
+        }
+      } else w.idle = 0;
+      if (L2.near(w.x, w.y) > FAR3 && (!v || L2.near(v.x, v.y) > REAL)) this.fold(w, q, v);
+    }
+    // lo suyo ha terminado: el ataque se ha resuelto, el sitio es nuestro, o llevan un buen rato allí
+    done(w) {
+      const L2 = this.L, t = this.g.time;
+      if (w.gone) return false;
+      if (w.atk) return !L2.s.atk.includes(w.atk);
+      if (w.cap) {
+        const S8 = L2.sec(w.cap);
+        return L2.mine(w.cap) || w.pl && L2.cap.st(w.cap).ph !== 3 && L2.cap.st(w.cap).ph !== 2 && t - w.t > 60 || !S8;
+      }
+      if (w.sec && L2.mine(w.sec)) return true;
+      return !!w.arr && t - w.arr > (w.pat ? 25 : w.sec ? 200 : 260) && !(w.G && w.G.up.some((m) => m.visible));
+    }
+    turn(w) {
+      const L2 = this.L;
+      w.back = 1;
+      w.arr = 0;
+      w.here = false;
+      let S8 = L2.sec(w.src);
+      if (w.sec && !L2.mine(w.sec) && STOCK[L2.sec(w.sec).t]) S8 = L2.sec(w.sec);
+      if (!S8 || L2.mine(S8.id)) S8 = this.T.secs.filter((k) => (w.q ? STOCK[k.t] : 1) && !L2.mine(k.id)).sort((a, b) => dist(a.x, a.y, w.x, w.y) - dist(b.x, b.y, w.x, w.y))[0];
+      if (!S8) {
+        w.over = 1;
+        return;
+      }
+      const q = w.q && this.get(w.q);
+      if (q && q.s !== S8.id) {
+        q.s = S8.id;
+        delete q.x;
+      }
+      w.src = S8.id;
+      w.tx = q && q.x !== void 0 ? q.x : S8.x;
+      w.ty = q && q.y !== void 0 ? q.y : S8.y;
+      w.wp = "move";
+      if (w.G) {
+        w.tries = 0;
+        this.orders(w);
+      } else {
+        const n = this.trip(w, [w.x, w.y], w.pace);
+        if (!n) this.home(w);
+      }
+    }
+    // en casa: el vehículo queda aparcado y la gente vuelve a ser de allí
+    home(w) {
+      const L2 = this.L, q = w.q && this.get(w.q), v = this.car(w);
+      w.over = 1;
+      if (w.G) {
+        const M2 = L2.men.get(w.src) || { L: [], n: 0 };
+        for (const m of w.G.up) {
+          m.wave = 0;
+          m.sec = w.src;
+          m.post = -1;
+          M2.L.push(m);
+        }
+        L2.men.set(w.src, M2);
+        w.G.order({ k: "out", x: w.x, y: w.y });
+        w.G.order({ k: "defend", x: w.x, y: w.y }, true);
+      } else L2.s.str[w.src] = clamp((L2.s.str[w.src] ?? 1) + w.men * 0.012, 0, 1);
+      if (q) {
+        q.o = 0;
+        if (v) {
+          v.pilot = null;
+          q.x = +v.x.toFixed(1);
+          q.y = +v.y.toFixed(1);
+          q.h = +v.h.toFixed(2);
+        }
+      }
+    }
+    show(w) {
+      const g = this.g, Z4 = g.zeus, G7 = Z4.squad(w.q ? w.k : { c_tech: "c_cell", c_truck: "c_squad", c_bmp: "c_aslt" }[w.k] || w.k, w.x, w.y, w.dir || 0);
+      if (!G7 || !G7.order) return;
+      for (const m of G7.ais.slice().reverse()) if (G7.ais.length > Math.max(2, w.men)) Z4.gone(m.a);
+      w.G = G7;
+      w.t1 = g.time;
+      for (const m of G7.ais) {
+        m.wave = 1;
+        m.sec = 0;
+      }
+      const v = G7.cars[0], q = w.q && this.get(w.q);
+      if (v && q) this.own(q, v);
+      this.orders(w);
+      w.made?.(w);
+    }
+    fold(w, q, v) {
+      const Z4 = this.g.zeus, L2 = this.L;
+      if (w.gone) {
+        if (q) this.lost(q);
+      }
+      for (const m of w.G.ais.slice()) if (!m.a.human) Z4.gone(m.a);
+      if (v) {
+        this.live.delete(w.q);
+        Z4.del({ k: "v", id: v.id });
+      }
+      w.G = null;
+      if (w.gone) {
+        w.over = 1;
+        return;
+      }
+      if (w.q && !v) {
+        const i = this.all.indexOf(q);
+        if (i >= 0) this.all.splice(i, 1);
+        w.q = 0;
+        w.pace = "pie";
+      }
+      if (dist(w.x, w.y, w.tx, w.ty) < 130) {
+        w.arr = w.arr || this.g.time;
+        w.R = w.R || [[w.x, w.y], [w.tx, w.ty]];
+        w.l = w.l || 1;
+        w.d = w.l;
+        return;
+      }
+      w.arr = 0;
+      if (!this.trip(w, [w.x, w.y], w.pace)) w.over = 1;
+    }
+    // ---------------------------------------------------------------- lo que saben los nuestros: solo lo que alguien ha visto
+    seen(w) {
+      if (w.seen) return;
+      const g = this.g, a = (w.G.lead || {}).a;
+      if (!a) return;
+      const v = this.car(w), x = v ? v.x : a.x, y2 = v ? v.y : a.y;
+      for (const h3 of [...this.L.humans, ...g.squad.map((m) => m.a)]) if (h3.alive && !h3.downed && dist(h3.x, h3.y, x, y2) < 190 && g.world.loadedAt(x, y2) && g.world.los(h3.x, h3.y, h3.eyeZ || 1.6, x, y2, 1.4)) {
+        w.seen = 1;
+        this.L.push = 1;
+        return;
+      }
+    }
+    // la gente de un sitio nuestro ve venir una columna y avisa
+    spot(w, D7) {
+      const L2 = this.L, a = w.atk;
+      if (w.back || w.told) return;
+      if (a && a.st < 2 && D7 < SEE) {
+        const Q3 = L2.target(a);
+        w.told = 1;
+        if (!Q3) return;
+        a.st = 2;
+        L2.push = 1;
+        L2.say(`${Q3.n}: se acerca milicia por el ${side2(w.x - Q3.x, w.y - Q3.y)}`, "mal");
+      } else if (w.pl && D7 < 380) {
+        w.told = 1;
+        const C6 = L2.waves.filter((k) => k.pl === w.pl);
+        if (!C6.some((k) => k !== w && k.told)) L2.say(`Vienen por el ${side2(w.x - w.tx, w.y - w.ty)}`, "mal");
+      }
+    }
+    // ---------------------------------------------------------------- consultas
+    has(id, T5) {
+      return this.all.some((q) => !q.o && q.s === id && T5.includes(q.t));
+    }
+    pack() {
+      return this.all.map((q) => {
+        const o = { id: q.id, t: q.t, s: q.s, o: 0 };
+        if (q.x !== void 0) {
+          o.x = q.x;
+          o.y = q.y;
+          o.h = q.h;
+        }
+        return o;
+      });
+    }
+  };
+
   // js/sim/vehicleDefs.js
   var { RHA, PLATE, ALU, BGLASS, GLASS: GLASS2, FABRIC } = SM;
   var GLASS_MM = 1;
@@ -20819,9 +21310,9 @@ void main(void)\r
 
   // js/war/coal.js
   var FULL = 8;
-  var PACE2 = 9;
+  var PACE3 = 9;
   var NEAR5 = 330;
-  var FAR3 = 620;
+  var FAR4 = 620;
   var DUR = { torre: 230, pueblo: 320, fabrica: 300, base: 460 };
   var HARD = { torre: 0.55, pueblo: 0.9, fabrica: 1, base: 1.7 };
   var CO = ["Outlaw", "Bulldog"];
@@ -20830,8 +21321,8 @@ void main(void)\r
   var MAXV = 3;
   var seats = (v) => v.def.seats.length;
   var armed = (v) => v.def.guns.length ? 1 : 0;
-  var len2 = (R3) => R3.reduce((s, p, i) => i ? s + dist(p[0], p[1], R3[i - 1][0], R3[i - 1][1]) : 0, 0);
-  var along2 = (R3, d) => {
+  var len3 = (R3) => R3.reduce((s, p, i) => i ? s + dist(p[0], p[1], R3[i - 1][0], R3[i - 1][1]) : 0, 0);
+  var along3 = (R3, d) => {
     for (let i = 1; i < R3.length; i++) {
       const L2 = dist(R3[i][0], R3[i][1], R3[i - 1][0], R3[i - 1][1]);
       if (d <= L2 || i === R3.length - 1) {
@@ -20891,7 +21382,7 @@ void main(void)\r
     // ---------------------------------------------------------------- vehículos. Lejos son datos (c.cars: [tipo, combustible]); de cerca, los de verdad (G.vs)
     // libre: de los nuestros o abandonado, que ande, sin nadie, sin carga y que no sea el que acaba de dejar un jugador que sigue al lado
     free(v) {
-      return v && !v.dead && !v.over && !v.away && !v.fixed && !v.dlv && !v.co && !v.def.test && v.fire <= 0.05 && v.fuel > 1 && v.speed < 1 && !(v.crates && v.crates.some((n) => n > 0)) && !v.seats.some((o) => o && o.alive) && !this.L.humans.some((h3) => h3.id === v.by && h3.alive && !h3.veh && dist(h3.x, h3.y, v.x, v.y) < 25);
+      return v && !v.dead && !v.over && !v.away && !v.fixed && !v.dlv && !v.co && !v.pool && !v.def.test && v.fire <= 0.05 && v.fuel > 1 && v.speed < 1 && !(v.crates && v.crates.some((n) => n > 0)) && !v.seats.some((o) => o && o.alive) && !this.L.humans.some((h3) => h3.id === v.by && h3.alive && !h3.veh && dist(h3.x, h3.y, v.x, v.y) < 25);
     }
     rides(c) {
       const G7 = this.G.get(c);
@@ -20975,7 +21466,7 @@ void main(void)\r
       const R3 = this.T.route(c.x, c.y, X, Y, "wheels") || [];
       c.R = [[c.x, c.y], ...R3.map((p) => [p[0], p[1]])];
       if (c.R.length < 2 || dist(...c.R[c.R.length - 1], X, Y) > 60) c.R.push([X, Y]);
-      c.l = len2(c.R);
+      c.l = len3(c.R);
       c.d = 0;
       c.st = "marcha";
       const G7 = this.G.get(c);
@@ -20983,7 +21474,7 @@ void main(void)\r
     }
     // sin nada que hacer: el sector del frente que mejor venga. Primero la torre que da refuerzos a la capital
     choose(c) {
-      const L2 = this.L, busy2 = new Set(L2.s.co.filter((o) => o !== c && o.st !== "base").map((o) => o.id)), near3 = (q) => Math.min(...L2.s.fobs.map((f) => dist(f.x, f.y, q.x, q.y)), ...this.T.secs.filter((o) => L2.mine(o.id)).map((o) => dist(o.x, o.y, q.x, q.y))), at2 = L2.s.atk.find((a) => !a.f && !busy2.has(a.id) && L2.sec(a.id).t !== "capital");
+      const L2 = this.L, busy2 = new Set(L2.s.co.filter((o) => o !== c && o.st !== "base").map((o) => o.id)), near3 = (q) => Math.min(...L2.s.fobs.map((f) => dist(f.x, f.y, q.x, q.y)), ...this.T.secs.filter((o) => L2.mine(o.id)).map((o) => dist(o.x, o.y, q.x, q.y))), at2 = L2.s.atk.find((a) => !a.f && a.st > 1 && !busy2.has(a.id) && L2.sec(a.id).t !== "capital");
       if (at2 && L2.R() < 0.6) {
         c.id = at2.id;
         c.def = 1;
@@ -21048,8 +21539,8 @@ void main(void)\r
         }
         if (c.st === "marcha") {
           if (!c.R) this.go(c);
-          c.d += (c.cars.length ? RIDE : PACE2) * dt;
-          [c.x, c.y] = along2(c.R, c.d);
+          c.d += (c.cars.length ? RIDE : PACE3) * dt;
+          [c.x, c.y] = along3(c.R, c.d);
           if (c.d >= c.l) this.arrive(c, S8);
           continue;
         }
@@ -21165,7 +21656,7 @@ void main(void)\r
         if (!e) return { V, on };
       }
       for (const q of c.cars.slice()) {
-        const k = V.length, a = on ? along2(c.R, Math.max(0, c.d - k * 13)) : [e[0] + k * 7, e[1] + k * 2], b = on ? along2(c.R, Math.max(0, c.d - k * 13) + 6) : [S8.x, S8.y], v = Z4.vehicle(q[0], a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]));
+        const k = V.length, a = on ? along3(c.R, Math.max(0, c.d - k * 13)) : [e[0] + k * 7, e[1] + k * 2], b = on ? along3(c.R, Math.max(0, c.d - k * 13) + 6) : [S8.x, S8.y], v = Z4.vehicle(q[0], a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]));
         if (!v) continue;
         v.fuel = q[1];
         v.co = 1;
@@ -21294,7 +21785,7 @@ void main(void)\r
           this.tell(c, G7);
         }
       }
-      if (L2.near(c.x, c.y) > FAR3) {
+      if (L2.near(c.x, c.y) > FAR4) {
         this.fold(c, G7);
         if (c.st === "marcha") this.go(c);
         else if (c.st === "combate" && S8) {
@@ -21589,16 +22080,16 @@ void main(void)\r
   };
 
   // js/war/haul.js
-  var PACE3 = 9;
+  var PACE4 = 9;
   var NEAR6 = 300;
-  var FAR4 = 600;
+  var FAR5 = 600;
   var LOADT = 25;
   var HELP2 = 330;
   var LINES = 3;
   var TRUCK = [40, 0, 20];
   var CAPA = 4;
-  var len3 = (R3) => R3.reduce((s, p, i) => i ? s + dist(p[0], p[1], R3[i - 1][0], R3[i - 1][1]) : 0, 0);
-  var along3 = (R3, d) => {
+  var len4 = (R3) => R3.reduce((s, p, i) => i ? s + dist(p[0], p[1], R3[i - 1][0], R3[i - 1][1]) : 0, 0);
+  var along4 = (R3, d) => {
     for (let i = 1; i < R3.length; i++) {
       const L2 = dist(R3[i][0], R3[i][1], R3[i - 1][0], R3[i - 1][1]);
       if (d <= L2 || i === R3.length - 1) {
@@ -21660,7 +22151,7 @@ void main(void)\r
       }
       x.R = R3;
       x.fx = f.x;
-      x.l = len3(R3);
+      x.l = len4(R3);
       return R3;
     }
     // qué parte del camino está en manos de la milicia, y por dónde lo pararían
@@ -21669,7 +22160,7 @@ void main(void)\r
       if (!R3 || !src) return [0, 0];
       let n = 0, r = 0, w = null;
       for (let d = 200; d < x.l - 200; d += 160) {
-        const p = along3(R3, d), c = ctrl(src, p[0], p[1]);
+        const p = along4(R3, d), c = ctrl(src, p[0], p[1]);
         n++;
         if (c < 0.05) r++;
         if (!w || c < w[0]) w = [c, d];
@@ -21713,7 +22204,7 @@ void main(void)\r
       const x = this.x(l), R3 = this.way(l);
       if (x.v) return [x.v.x, x.v.y, x.v.h];
       if (!R3) return null;
-      return along3(R3, clamp(l.d, 0, x.l));
+      return along4(R3, clamp(l.d, 0, x.l));
     }
     // ---------------------------------------------------------------- cada medio segundo
     update(dt) {
@@ -21762,12 +22253,12 @@ void main(void)\r
           }
           continue;
         }
-        const p = along3(R3, l.d);
+        const p = along4(R3, l.d);
         if (L2.near(p[0], p[1]) < NEAR6 && L2.near(p[0], p[1]) > 60 && l.d > 30 && l.d < x.l - 30 && this.g.world.loadedAt(p[0], p[1])) {
           this.spawn(l, x, p, f, S8);
           continue;
         }
-        l.d += PACE3 * dt * (l.st === "viene" ? 1 : -1);
+        l.d += PACE4 * dt * (l.st === "viene" ? 1 : -1);
         if (l.st === "viene" && l.trap && l.d >= l.trap) {
           if (L2.near(p[0], p[1]) > 260) {
             this.stop(l, x, p, S8, f);
@@ -21839,7 +22330,7 @@ void main(void)\r
         }
         return;
       }
-      if (L2.near(v.x, v.y) > FAR4) this.fold(l, x);
+      if (L2.near(v.x, v.y) > FAR5) this.fold(l, x);
     }
     fold(l, x) {
       const L2 = this.L;
@@ -21944,7 +22435,7 @@ void main(void)\r
   var KIT2 = 50;
   var RES = ["suministros", "munici\xF3n", "combustible"];
   var DIF = { recluta: 0.75, veterano: 1, elite: 1.25 };
-  var KIND2 = { capital: "capital", pueblo: "town", fabrica: "industry", base: "base", torre: "comms" };
+  var KIND3 = { capital: "capital", pueblo: "town", fabrica: "industry", base: "base", torre: "comms" };
   var NAMES = ["Falcon", "Cobra", "Maverick", "Raptor", "Thunder", "Patriot", "Mustang", "Liberty", "Rattler"];
   var RENAME = { Halc\u00F3n: "Falcon", Lince: "Maverick", Tej\u00F3n: "Raptor", Gavil\u00E1n: "Thunder", Zorro: "Patriot", B\u00FAho: "Mustang", Nutria: "Liberty", Garza: "Rattler", Lobo: "Outlaw", Oso: "Bulldog" };
   var LOAD2 = { humvee_cargo: 4, truck: 8, technical: 2, humvee_gun: 1, humvee_armor: 1 };
@@ -21977,7 +22468,7 @@ void main(void)\r
     return [+(f.x + RAD[0] * c - (RAD[1] + 0.95) * s).toFixed(2), +(f.y + RAD[0] * s + (RAD[1] + 0.95) * c).toFixed(2)];
   };
   function preview(T5, st) {
-    const own = st && st.own || {}, i = T5.secs.map((q) => ({ id: q.id, k: KIND2[q.t], n: q.n, x: q.x, y: q.y, s: own[q.id] ? 0 : 1 })), F4 = st && st.fobs || [{ id: 1, x: T5.start.x - 3, y: T5.start.y - 1, n: T5.start.n }];
+    const own = st && st.own || {}, i = T5.secs.map((q) => ({ id: q.id, k: KIND3[q.t], n: q.n, x: q.x, y: q.y, s: own[q.id] ? 0 : 1 })), F4 = st && st.fobs || [{ id: 1, x: T5.start.x - 3, y: T5.start.y - 1, n: T5.start.n }];
     for (const f of F4) i.push({ id: 1e3 + f.id, k: "fob", n: f.n, x: f.x, y: f.y, s: 0 });
     return { lib: 1, i, c: [], z: [], u: [], ar: [], gone: st && st.gone || [], gnd: st && st.gnd || [], act: 0, fr: null };
   }
@@ -22008,6 +22499,7 @@ void main(void)\r
       this.cap = new Capitals(this);
       this.wits = new Wits(this);
       this.crew = new Crew(this);
+      this.pool = new Pool(this);
       this.haul = new Hauls(this);
       this.co = null;
       for (const k in this.s.caps) {
@@ -22194,6 +22686,7 @@ void main(void)\r
       }
       for (const m of g.squad) setVet(m, s.vet[m.name]);
       this.crew.begin();
+      this.pool.begin();
       if (!s.offers.length) this.offer();
       this.co = new Companies(this);
       {
@@ -22358,6 +22851,7 @@ void main(void)\r
         this.wits.update(0.5);
         this.wits.due();
         this.zones(0.5);
+        this.pool.update(0.5);
         this.cap.update(0.5);
         if (this.co) this.co.update(0.5);
         this.march();
@@ -22427,18 +22921,11 @@ void main(void)\r
       const s = this.s, g = this.g, id = S0.id;
       if (s.armd.includes(id)) return;
       s.armd.push(id);
-      this.say(`En ${S0.n} calientan motores. Si no los par\xE1is pronto, saldr\xE1 un blindado`, "mal");
       g.later(50, () => {
         const M2 = this.men.get(id), n = this.alive(id).length;
-        if (this.mine(id) || !this.humans.length || this.near(S0.x, S0.y) > 500) return;
-        if (!M2 || n <= Math.max(2, M2.n * 0.4)) {
-          this.say(`${S0.n}: no han llegado a sacar el blindado`, "ok");
-          this.s.intel += 2;
-          return;
-        }
+        if (this.mine(id) || !this.humans.length || this.near(S0.x, S0.y) > 500 || !M2 || n <= Math.max(2, M2.n * 0.4)) return;
         const h3 = this.humans[0];
-        this.launch(this.humans.length > 2 ? "c_bmp" : "c_tech", h3.x, h3.y, { x: S0.x, y: S0.r[3] + 14, dir: 0, sec: id, r0: 230, r1: 420 });
-        this.say(`Sale un blindado de ${S0.n}`, "mal");
+        this.launch(this.humans.length > 2 ? "c_bmp" : "c_tech", h3.x, h3.y, { from: id });
       });
     }
     win(S0, by) {
@@ -22498,16 +22985,11 @@ void main(void)\r
         if (d < 5200 && (!b || d < b)) b = d;
       }
       this.cool.set(S0.id, t + 540);
-      if (b === null) {
-        this.say(`${S0.n} pide ayuda por radio y nadie contesta: no les queda ninguna torre cerca`);
-        return;
-      }
-      const n = this.s.alert, D7 = 55 + b / 30, eta = Math.round(D7 * (g.diff === "elite" ? 0.8 : g.diff === "recluta" ? 1.3 : 1));
-      this.say(`${S0.n} pide refuerzos. Llegar\xE1n en unos ${Math.max(1, Math.round(eta / 60))} min`, "mal");
-      g.later(eta, () => {
+      if (b === null) return;
+      const n = this.s.alert, D7 = 14 + b / 160;
+      g.later(D7 * (g.diff === "elite" ? 0.7 : g.diff === "recluta" ? 1.6 : 1), () => {
         if (this.mine(S0.id)) return;
-        for (const k of this.force(n, S0.t === "capital" || S0.t === "base")) this.launch(k, S0.x, S0.y, { sec: S0.id });
-        this.say(`Refuerzos enemigos entrando en ${S0.n}`, "mal");
+        for (const k of this.force(n, S0.t === "capital" || S0.t === "base")) this.launch(k, S0.x, S0.y, { sec: S0.id, not: S0.id });
       });
     }
     force(n, big) {
@@ -22533,54 +23015,75 @@ void main(void)\r
       if (s.atk.length >= 2 || s.atk.some((a) => a.id === (q.id || 0) && a.f === (q.props ? 1 : 0))) return;
       const f = q.props ? 1 : 0;
       s.atk.push({ id: q.id, f, at: Math.round(s.t + wait), st: 0 });
-      this.say(`La milicia prepara un ataque contra ${q.n}. Quedan unos ${Math.max(1, Math.round(wait / 60))} min`, "mal");
     }
     target(a) {
       return a.f ? this.s.fobs.find((f) => f.id === a.id) : this.sec(a.id);
     }
+    // st: 0 pensado · 1 en camino, sin que lo sepamos · 2 lo han visto venir · 3 han llegado
     assaults() {
-      const s = this.s;
+      const s = this.s, g = this.g;
       for (const a of s.atk.slice()) {
-        const Q3 = this.target(a);
+        const Q3 = this.target(a), end2 = () => s.atk.splice(s.atk.indexOf(a), 1);
         if (!Q3 || !a.f && !this.mine(a.id)) {
-          s.atk.splice(s.atk.indexOf(a), 1);
+          end2();
           continue;
         }
         if (s.t < a.at) continue;
-        const d = this.near(Q3.x, Q3.y);
         if (!a.st) {
-          if (d < 420) {
-            a.st = 1;
-            a.t0 = s.t;
-            const L2 = this.force(s.alert + 18, true);
-            L2.push("c_squad");
-            for (const k of L2) this.launch(k, Q3.x, Q3.y, { atk: a });
-            this.say(`\xA1Atacan ${Q3.n}!`, "mal");
-          } else if (s.t > a.at + 200) {
-            const g = s.gar.includes((a.f ? "f" : "s") + a.id) || !a.f && this.co && this.co.holds(a.id), p = clamp(0.62 + s.alert / 260 - (g ? 0.5 : 0), 0.05, 0.92);
-            s.atk.splice(s.atk.indexOf(a), 1);
-            if (this.R() < p) this.lose(a, Q3);
-            else this.say(`${Q3.n} ha resistido el ataque${g ? " gracias a su guarnici\xF3n" : ""}`, "ok");
+          a.st = 1;
+          a.t0 = s.t;
+          a.bad = 0;
+          a.w = 0;
+          let n = 0;
+          for (const k of [...this.force(s.alert + 18, true), "c_squad"]) if (this.launch(k, Q3.x, Q3.y, { atk: a })) n++;
+          if (!n) end2();
+          continue;
+        }
+        const W2 = this.waves.filter((w) => w.atk === a && !w.over), up3 = W2.reduce((n, w) => n + (w.G ? w.G.up.length : w.men), 0), d = this.near(Q3.x, Q3.y);
+        if (a.st < 3 && W2.some((w) => dist(w.x, w.y, Q3.x, Q3.y) < 330)) {
+          if (a.st < 2) this.say(`\xA1Atacan ${Q3.n}!`, "mal");
+          a.st = 3;
+          this.push = 1;
+        }
+        if (up3 <= 3 && s.t - a.t0 > 20) {
+          const told = a.st > 1;
+          end2();
+          if (told) {
+            s.intel += 4;
+            this.earn();
+            this.love(2);
+            this.alarm(-6);
+            this.say(`Ataque rechazado en ${Q3.n}`, "ok");
+            this.save?.();
           }
           continue;
         }
-        const W2 = this.waves.filter((w) => w.atk === a), up3 = W2.reduce((n, w) => n + (w.G ? w.G.up.length : w.over ? 0 : 6), 0), in0 = this.g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && !h3.a.asleep && dist(h3.a.x, h3.a.y, Q3.x, Q3.y) < 60).length, us = this.g.actors.filter((o) => o.team === 0 && o.alive && !o.downed && dist(o.x, o.y, Q3.x, Q3.y) < 90).length;
-        if (up3 <= 3 && s.t - a.t0 > 40) {
-          s.atk.splice(s.atk.indexOf(a), 1);
-          s.intel += 4;
-          this.earn();
-          this.love(2);
-          this.alarm(-6);
-          this.say(`Ataque rechazado en ${Q3.n}`, "ok");
-          this.save?.();
-        } else if (in0 > 2 && !us) {
-          a.bad = (a.bad || 0) + 5;
+        const here = W2.filter((w) => w.arr || w.here);
+        if (!here.length) {
+          if (s.t - a.t0 > 1500) end2();
+          continue;
+        }
+        if (d > 420) {
+          a.w += 5;
+          if (a.w < 60) continue;
+          const G7 = s.gar.includes((a.f ? "f" : "s") + a.id) || !a.f && this.co && this.co.holds(a.id), p = clamp((0.62 + s.alert / 260 - (G7 ? 0.5 : 0)) * clamp(up3 / 10, 0.5, 1), 0.05, 0.92);
+          end2();
+          if (this.R() < p) this.lose(a, Q3);
+          else {
+            for (const w of W2) if (!w.G) w.men = Math.max(2, Math.ceil(w.men / 2));
+            this.say(`${Q3.n} ha resistido el ataque${G7 ? " gracias a su guarnici\xF3n" : ""}`, "ok");
+          }
+          continue;
+        }
+        const in0 = g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && !h3.a.asleep && dist(h3.a.x, h3.a.y, Q3.x, Q3.y) < 60).length, us = g.actors.filter((o) => o.team === 0 && o.alive && !o.downed && dist(o.x, o.y, Q3.x, Q3.y) < 90).length;
+        if (in0 > 2 && !us) {
+          a.bad += 5;
           if (a.bad > 60) {
-            s.atk.splice(s.atk.indexOf(a), 1);
+            end2();
             this.lose(a, Q3);
           }
         } else a.bad = 0;
-        if (s.t - a.t0 > 900) s.atk.splice(s.atk.indexOf(a), 1);
+        if (s.t - a.t0 > 1500) end2();
       }
     }
     lose(a, Q3) {
@@ -22613,9 +23116,9 @@ void main(void)\r
       if (!this.g.world.slots.has(k)) this.g.stream.done.delete(k);
     }
     // ---------------------------------------------------------------- columnas que vienen de lejos
-    // k: grupo del catálogo de Zeus. Aparecen en una vía, fuera de la vista, y el terreno a su alrededor se carga mientras llegan
+    // salen de un sitio suyo, con un vehículo de los que tienen allí, y hacen todo el camino (war/pool.js). null si no tienen con qué
     launch(k, tx, ty, o = {}) {
-      this.waves.push(Object.assign({ k, tx, ty, t: this.g.time, x: 0, y: 0 }, o));
+      return this.pool.send(k, tx, ty, o);
     }
     gate(tx, ty, r0, r1) {
       const L2 = this.T.V.filter((v) => {
@@ -22634,7 +23137,7 @@ void main(void)\r
     }
     focus() {
       const L2 = this.relay ? this.relay.focus() : [];
-      for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70) L2.push([w.x, w.y, 58]);
+      for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.near(w.x, w.y) < 390)) L2.push([w.x, w.y, 58]);
       return L2;
     }
     march() {
@@ -22642,6 +23145,10 @@ void main(void)\r
       for (const w of this.waves.slice()) {
         if (w.over) {
           this.waves.splice(this.waves.indexOf(w), 1);
+          continue;
+        }
+        if (w.col) {
+          this.pool.step(w);
           continue;
         }
         if (!w.G) {
@@ -22741,9 +23248,9 @@ void main(void)\r
       }
       const out3 = this.humans.filter((h3) => !this.fob(h3.x, h3.y, 420));
       if (out3.length && this.waves.filter((w) => w.pat).length < 1 + (s.alert > 55 ? 1 : 0) && this.R() < dt / (150 - s.alert)) {
-        const h3 = out3[this.R() * out3.length | 0], v = this.T.V[this.R() * this.T.V.length | 0];
-        const a = this.gate(h3.x, h3.y, 260, 480), b = a && this.gate(h3.x, h3.y, 200, 620);
-        if (a && b && dist(a.x, a.y, b.x, b.y) > 180 && !this.owned(a.x, a.y)) this.launch(this.R() < 0.45 + s.alert / 300 ? "c_tech" : "c_patrol", b.x, b.y, { x: a.x, y: a.y, pat: 1, wp: "calm", dir: Math.atan2(b.y - a.y, b.x - a.x) });
+        const h3 = out3[this.R() * out3.length | 0];
+        const b = this.gate(h3.x, h3.y, 200, 620);
+        if (b) this.launch(this.R() < 0.45 + s.alert / 300 ? "c_tech" : "c_patrol", b.x, b.y, { pat: 1, wp: "calm", max: 4500 });
       }
       this.tasks(dt);
       this.ground(dt);
@@ -22901,6 +23408,10 @@ void main(void)\r
           }
         } else if (q.k === "convoy") {
           if (s.t < q.at) continue;
+          if (!q.R && this.near(this.sec(q.a).x, this.sec(q.a).y) < 450) {
+            q.at = Math.round(s.t + 30);
+            continue;
+          }
           if (!q.R) {
             const A4 = this.sec(q.a), B = this.sec(q.b);
             q.R = (this.T.route(A4.x, A4.y, B.x, B.y, "wheels") || []).map((p) => [Math.round(p[0]), Math.round(p[1])]);
@@ -23219,7 +23730,7 @@ void main(void)\r
       if (by.downed) return "";
       if (dist(by.x, by.y, to.x, to.y) < 200) return "Ya est\xE1is ah\xED";
       if (g.hostiles.some((h3) => h3.a.alive && !h3.a.downed && !h3.a.asleep && dist(h3.a.x, h3.a.y, by.x, by.y) < 130)) return "Hay milicia demasiado cerca";
-      if (s.atk.some((a) => a.st && a.f === (m.k === "s" ? 0 : 1) && a.id === m.id)) return `Est\xE1n atacando ${to.n}: habr\xE1 que ir por carretera`;
+      if (s.atk.some((a) => a.st > 2 && a.f === (m.k === "s" ? 0 : 1) && a.id === m.id)) return `Est\xE1n atacando ${to.n}: habr\xE1 que ir por carretera`;
       const c = [0, 0, by.veh ? 12 : 6];
       if (!this.can(c)) return `Falta combustible: cuesta ${c[2]}`;
       const v = by.veh;
@@ -23265,16 +23776,16 @@ void main(void)\r
         m.push({ k: "take", t: A4.p > 0 ? `Asegurar ${S0.n}` : `${S0.n}: ${A4.rest ? "queda parte por registrar" : A4.few > 8 ? "mucha resistencia" : A4.few ? `quedan unos ${A4.few}` : "sin resistencia"}`, s: 0, x: S0.x, y: S0.y, p: Math.round((A4.p || 0) * 100) });
       }
       for (const a of s.atk) {
-        const Q3 = this.target(a);
-        if (Q3) m.push({ k: "hold", t: a.st ? `Defender ${Q3.n}` : `Ataque a ${Q3.n} en ${Math.max(0, Math.ceil((a.at - s.t) / 60))} min`, s: 0, x: Q3.x, y: Q3.y, p: 0 });
+        const Q3 = a.st > 1 && this.target(a);
+        if (Q3) m.push({ k: "hold", t: `Defender ${Q3.n}`, s: 0, x: Q3.x, y: Q3.y, p: 0 });
       }
       for (const q of s.tasks) m.push({ k: { cache: "demo", hvt: "hvt", scout: "scan", convoy: "convoy" }[q.k], t: `${TASK[q.k][0]} ${q.k === "convoy" ? q.w : q.k === "hvt" ? q.w : `en ${q.w}`}`, s: 0, x: q.x, y: q.y, p: Math.round(q.p || 0), eta: q.at ? Math.max(0, Math.round(q.at - s.t)) : 0 });
       m.push(...this.haul.goals());
       const [cm, cs] = this.cap.goals();
       m.unshift(...cm);
       if (!m.length) m.push({ k: "vivos", t: `Liberar las capitales: ${nc} de 6`, s: 0, x: 0, y: 0, p: Math.round(nc / 6 * 100) });
-      const th = new Set(s.atk.filter((a) => !a.f).map((a) => a.id)), i = T5.secs.map((q) => ({ id: q.id, k: KIND2[q.t], n: q.n, x: q.x, y: q.y, s: this.mine(q.id) ? 0 : 1, op: this.town(q) ? Math.round(this.op(q.id) * 100) : void 0, th: th.has(q.id) ? 1 : 0, g: s.seen && s.seen[q.id] ? this.alive(q.id, true).length || void 0 : void 0 }));
-      for (const f of s.fobs) i.push({ id: 1e3 + f.id, k: "fob", n: f.n, x: f.x, y: f.y, s: 0, th: s.atk.some((a) => a.f && a.id === f.id) ? 1 : 0 });
+      const th = new Set(s.atk.filter((a) => !a.f && a.st > 1).map((a) => a.id)), i = T5.secs.map((q) => ({ id: q.id, k: KIND3[q.t], n: q.n, x: q.x, y: q.y, s: this.mine(q.id) ? 0 : 1, op: this.town(q) ? Math.round(this.op(q.id) * 100) : void 0, th: th.has(q.id) ? 1 : 0, g: s.seen && s.seen[q.id] ? this.alive(q.id, true).length || void 0 : void 0 }));
+      for (const f of s.fobs) i.push({ id: 1e3 + f.id, k: "fob", n: f.n, x: f.x, y: f.y, s: 0, th: s.atk.some((a) => a.f && a.st > 1 && a.id === f.id) ? 1 : 0 });
       return { lib: 1, rd: 1, o: { n: this.cap.S ? `Frente de ${this.cap.S.n}` : "Reconquista de Karzh\xE1n", ty: "libre", m, s: cs, a: [], e: fb ? { x: fb.x, y: fb.y, n: fb.n } : { x: near3.x, y: near3.y, n: "" }, en: fb ? fb.n : "", msg: s.msg.slice(-4), mn: s.mn, c: 0 }, u: this.units(), c: [], i, z: [], fr: this.cap.view(), nc, co: this.co ? this.co.view() : [], gone: s.gone, gnd: s.gnd, act: A4 && A4.p > 0 ? [A4.id, +A4.p.toFixed(2)] : 0, ar: this.arrows(), fin: s.fin, res: s.res.map(Math.round), alert: Math.round(s.alert), rep: Math.round(s.rep), intel: Math.floor(s.intel), stock: s.stock, make: s.make || {}, offers: s.offers, tasks: s.tasks.map((q) => q.id), gar: s.gar, crew: this.crew.view(), tru: this.haul.view(), why: s.why, rad: this.relay.view(), nb: this.bases(), fobs: s.fobs.map((f) => ({ id: f.id, x: f.x, y: f.y, n: f.n, r: radioAt(f) })), car: this.g.vehicles.list.filter((v) => v.crates).map((v) => [v.id, v.crates]), own: Object.keys(s.own).length, kills: s.kills, cap: s.cap, t: Math.round(s.t), h: +(s.h ?? 7).toFixed(2) };
     }
     units() {
@@ -23283,12 +23794,7 @@ void main(void)\r
     // hacia dónde empuja cada uno: [x, y, x, y, bando, en marcha]
     arrows() {
       const s = this.s, T5 = this.T, out3 = [];
-      for (const a of s.atk) {
-        const Q3 = this.target(a);
-        if (!Q3) continue;
-        const f = T5.secs.filter((q) => !this.mine(q.id) && q.t !== "torre").sort((p, q) => dist(p.x, p.y, Q3.x, Q3.y) - dist(q.x, q.y, Q3.x, Q3.y))[0];
-        if (f) out3.push([f.x, f.y, Q3.x, Q3.y, 1, a.st]);
-      }
+      for (const w of this.waves) if (w.atk && w.atk.st > 1 && !w.back && !w.over) out3.push([Math.round(w.x), Math.round(w.y), w.tx, w.ty, 1, 1]);
       const F4 = this.cap.view();
       if (F4) for (const w of F4.W) out3.push([...w, 1, 1]);
       if (this.co) {
@@ -23312,13 +23818,14 @@ void main(void)\r
         }
       }
       for (const a of o.atk) a.st = 0;
+      o.pool = this.pool.pack();
       if (this.co) o.co = this.co.pack();
       o.lines = this.haul.pack();
       {
         const w = this.relay.owed();
         o.res = o.res.map((v, i) => v + w[i]);
       }
-      o.veh = g.vehicles.list.filter((v) => !v.dead && !v.dlv && !v.co && !v.over && v.zeus && !v.fixed && !v.seats.some((q) => q && q.alive && q.team === 1)).slice(0, 14).map((v) => [v.type, +v.x.toFixed(1), +v.y.toFixed(1), +v.h.toFixed(2), Math.round(v.fuel), v.crates || void 0]);
+      o.veh = g.vehicles.list.filter((v) => !v.dead && !v.dlv && !v.co && !v.pool && !v.over && v.zeus && !v.fixed && !v.seats.some((q) => q && q.alive && q.team === 1)).slice(0, 14).map((v) => [v.type, +v.x.toFixed(1), +v.y.toFixed(1), +v.h.toFixed(2), Math.round(v.fuel), v.crates || void 0]);
       const f = s.fobs.slice().sort((p, q) => dist(p.x, p.y, g.player.a.x, g.player.a.y) - dist(q.x, q.y, g.player.a.x, g.player.a.y))[0];
       o.at = f ? f.id : 0;
       o.mates = g.squad.filter((m) => m.a.alive && (m.a.enl || m.a.rec)).map((m) => [m.name, m.a.role]).slice(0, SQUAD_MAX);
@@ -23540,7 +24047,7 @@ void main(void)\r
   var SILL = 1.15;
   var GAP4 = 0.8;
   var DEEP = 1.2;
-  var REACH2 = 0.62;
+  var REACH3 = 0.62;
   function what(W2, x, y2, r) {
     const i = W2.idx(x, y2);
     if (i < 0) return -1;
@@ -23565,12 +24072,12 @@ void main(void)\r
   function findVault(g, a, ang) {
     const W2 = g.world, c = Math.cos(ang), s = Math.sin(ang), R3 = { h: 0 };
     let s0 = -1, s1 = -1;
-    for (let d = 0.1; d < REACH2 + DEEP + 0.3; d += 0.06) {
+    for (let d = 0.1; d < REACH3 + DEEP + 0.3; d += 0.06) {
       const h3 = what(W2, a.x + c * d, a.y + s * d, R3);
       if (h3 < 0) return null;
       if (h3 > 0) {
         if (s0 < 0) {
-          if (d > REACH2) return null;
+          if (d > REACH3) return null;
           s0 = d;
         }
         s1 = d;
@@ -24232,7 +24739,7 @@ void main(void)\r
   var D0 = (v) => v.def.body;
   var g0 = (V, v) => V.g.time - (v.smkL ?? -99) < 25;
   var BEAM = 90;
-  var REACH3 = 1.5;
+  var REACH4 = 1.5;
   var sgn2 = Math.sign;
   var G5 = 9.81;
   var Vehicles = class {
@@ -24826,7 +25333,7 @@ void main(void)\r
       let best = null;
       D7.access.forEach((A4, k) => {
         const [x, y2] = v.toWorld(...A4.out), d = dist(a.x, a.y, x, y2), j = A4.door !== void 0 && v.doors[A4.door].jam && !v.doors[A4.door].open;
-        if (d > REACH3 || j) return;
+        if (d > REACH4 || j) return;
         const s = seat2 !== void 0 ? A4.seats.includes(seat2) && this.empty(v, seat2) ? seat2 : -1 : A4.seats.find((q) => this.empty(v, q)) ?? -1;
         if (!best || d < best.d) best = { v, k, d, seat: s, A: A4 };
       });
@@ -24858,13 +25365,13 @@ void main(void)\r
       return b;
     }
     can(a, v, k, s) {
-      return a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !v.dead && v.def.access[k] && v.def.access[k].seats.includes(s) && this.empty(v, s) && v.speed < 1.5 && !v.over && dist(a.x, a.y, ...v.toWorld(...v.def.access[k].out)) < REACH3 + 0.6;
+      return a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !v.dead && v.def.access[k] && v.def.access[k].seats.includes(s) && this.empty(v, s) && v.speed < 1.5 && !v.over && dist(a.x, a.y, ...v.toWorld(...v.def.access[k].out)) < REACH4 + 0.6;
     }
     // punto exterior de un acceso, si se puede poner alguien de pie ahí
     spot(v, k) {
       const W2 = this.g.world, A4 = v.def.access[k];
       for (const e of [0, 0.35, -0.35, 0.7, -0.7]) {
-        const o = A4.out, side2 = Math.abs(o[1]) > Math.abs(o[0]) * 0.5, [x, y2] = v.toWorld(o[0] + (side2 ? e : 0), o[1] + (side2 ? 0 : e));
+        const o = A4.out, side3 = Math.abs(o[1]) > Math.abs(o[0]) * 0.5, [x, y2] = v.toWorld(o[0] + (side3 ? e : 0), o[1] + (side3 ? 0 : e));
         let ok2 = W2.loadedAt(x, y2);
         for (const [dx, dy] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]]) {
           const i = W2.idx(x + dx, y2 + dy);
@@ -25108,7 +25615,7 @@ void main(void)\r
           if (v.over) {
             const [lx, ly] = v.toLocal(a.x, a.y);
             d = Math.hypot(Math.max(0, Math.abs(lx) - D7.L / 2), Math.max(0, Math.abs(ly) - D7.H / 2));
-            if (d > REACH3) return;
+            if (d > REACH4) return;
           } else {
             D7.access.forEach((A4, i) => {
               const j = A4.door !== void 0 && v.doors[A4.door].jam && !v.doors[A4.door].open;
@@ -25119,7 +25626,7 @@ void main(void)\r
                 k = i;
               }
             });
-            if (d > REACH3 + 0.4) return;
+            if (d > REACH4 + 0.4) return;
           }
           const q = d + (o.alive ? 0 : 5) + (o.team === a.team ? 0 : 1);
           if (!b || q < b.q) b = { v, k, s, o, q };
@@ -25377,13 +25884,13 @@ void main(void)\r
     }
     // ================================================================ balas
     // primer panel o pieza que corta el tramo; b.vs recuerda lo que ya ha atravesado
-    rayHit(ax, ay, az, bx, by, bz, b, len5) {
+    rayHit(ax, ay, az, bx, by, bz, b, len6) {
       let best = null;
       for (const v of this.list) {
         if (v.asleep) continue;
         const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey, t = L2 > 0 ? clamp(((v.x - ax) * ex + (v.y - ay) * ey) / L2, 0, 1) : 0;
         if (Math.hypot(ax + ex * t - v.x, ay + ey * t - v.y) > v.rad + 1.2) continue;
-        const own = b.owner && (b.owner.veh === v || b.owner.trans && b.owner.trans.v === v), t0 = own ? (3.4 - b.dist) / Math.max(len5, 1e-6) : 0;
+        const own = b.owner && (b.owner.veh === v || b.owner.trans && b.owner.trans.v === v), t0 = own ? (3.4 - b.dist) / Math.max(len6, 1e-6) : 0;
         if (t0 >= 1) continue;
         const q = this.cast(v, ax, ay, az, bx, by, bz, t0, b.vs, !own);
         if (q && (!best || q.t < best.t)) best = q;
@@ -26656,11 +27163,11 @@ void main(void)\r
     loaded(x, y2) {
       return this.g.world.loadedAt(x, y2);
     }
-    heard(x, y2, side2) {
-      const k = side2 + ":" + Math.round(x / 60) + ":" + Math.round(y2 / 60), t = this.w.t;
+    heard(x, y2, side3) {
+      const k = side3 + ":" + Math.round(x / 60) + ":" + Math.round(y2 / 60), t = this.w.t;
       if (t - (this.shotT.get(k) ?? -99) < 8) return;
       this.shotT.set(k, t);
-      this.w.noise(x, y2, 430, side2);
+      this.w.noise(x, y2, 430, side3);
     }
     // ================================================================ vehículos
     pool() {
@@ -26714,15 +27221,15 @@ void main(void)\r
     }
     // ================================================================ personas
     spawn(m, u, s, awake = true) {
-      const g = this.g, W2 = g.world, side2 = u.side, wpn = side2 ? m.w : m.w;
+      const g = this.g, W2 = g.world, side3 = u.side, wpn = side3 ? m.w : m.w;
       let x = s.x, y2 = s.y;
       if (awake && s.mount === void 0) {
         const n = W2.nearestNav(x, y2, 8);
         if (n >= 0) [x, y2] = W2.navXY(n);
       }
-      const sp = Object.assign({ dir: 0, st: "idle" }, s, { wpn, role: m.r || s.role, sq: s.sq || u.name, x, y: y2, tm: side2 }), extra2 = m.r === "rpg" ? "rpg7" : null;
+      const sp = Object.assign({ dir: 0, st: "idle" }, s, { wpn, role: m.r || s.role, sq: s.sq || u.name, x, y: y2, tm: side3 }), extra2 = m.r === "rpg" ? "rpg7" : null;
       let a, ai;
-      if (side2) {
+      if (side3) {
         sp.extra = extra2 || void 0;
         ai = g.spawnHostile(sp, !awake);
         a = ai.a;
@@ -26850,10 +27357,10 @@ void main(void)\r
       }
     }
     // una granada de mortero donde no hay nadie simulado: castiga a quien esté allí como ficha
-    shelled(x, y2, side2) {
+    shelled(x, y2, side3) {
       const w = this.w;
       for (const u of w.units) {
-        if (u.dead || u.side === side2 || w.live.has(u.id)) continue;
+        if (u.dead || u.side === side3 || w.live.has(u.id)) continue;
         const i = u.type === "gar" && w.inst(u.home), d = i ? x > i.r[0] && x < i.r[2] && y2 > i.r[1] && y2 < i.r[3] ? 12 : 99 : dist(u.x, u.y, x, y2);
         if (d > 24) continue;
         const p = i ? 0.05 : 0.22 * (1 - d / 26);
@@ -26878,7 +27385,7 @@ void main(void)\r
           u.hur = 1;
         }
       }
-      w.noise(x, y2, 600, side2);
+      w.noise(x, y2, 600, side3);
     }
     onDeath(a, killer) {
       const ai = a.ai;
@@ -27987,7 +28494,7 @@ void main(void)\r
 
   // js/war/allies.js
   var TEAM_MAX = 10;
-  var REACH4 = 2.1;
+  var REACH5 = 2.1;
   var CALL = 16;
   var ROLE = { m249: "mg", mk14: "dmr", m4gl: "gren" };
   var squadOf = (g) => g.humans.filter((h3) => h3.alive && !h3.gone).length + g.squad.filter((m) => m.a.alive).length;
@@ -28022,9 +28529,9 @@ void main(void)\r
         const o = t.a;
         if (!o.alive || o.downed || o.gone || o.asleep || o.captive || o.trans || o.veh && o.veh.speed > 1) continue;
         const d = dist(o.x, o.y, a.x, a.y);
-        if (d < REACH4 && (!b || d < b.d)) b = { o, d };
+        if (d < REACH5 && (!b || d < b.d)) b = { o, d };
       }
-      return b ? [{ id: "rec" + b.o.id, x: b.o.x, y: b.o.y, r: REACH4, l: `Reclutar a ${manName(g, b.o)}${b.o.kit && b.o.kit.medpack ? ", m\xE9dico" : b.o.kit && b.o.kit.role === "ammo" ? ", municionero" : ""}, de ${unitName(b.o.sp && b.o.sp.sq)}`, d: 1.4 }] : [];
+      return b ? [{ id: "rec" + b.o.id, x: b.o.x, y: b.o.y, r: REACH5, l: `Reclutar a ${manName(g, b.o)}${b.o.kit && b.o.kit.medpack ? ", m\xE9dico" : b.o.kit && b.o.kit.role === "ammo" ? ", municionero" : ""}, de ${unitName(b.o.sp && b.o.sp.sq)}`, d: 1.4 }] : [];
     }
     why(t) {
       const g = this.g, u = t && t.wu, w = g.war;
@@ -29064,11 +29571,11 @@ void main(void)\r
       let best = null;
       for (const o of g.actors) {
         if (o === a || !o.alive || o.team === a.team) continue;
-        const dx = o.x - a.x, dy = o.y - a.y, along4 = dx * c + dy * s;
-        if (along4 < 1 || along4 > 300 || best && along4 >= best.d) continue;
-        if (Math.abs(-dx * s + dy * c) > 0.7 + along4 * 8e-3) continue;
+        const dx = o.x - a.x, dy = o.y - a.y, along5 = dx * c + dy * s;
+        if (along5 < 1 || along5 > 300 || best && along5 >= best.d) continue;
+        if (Math.abs(-dx * s + dy * c) > 0.7 + along5 * 8e-3) continue;
         if (!sees(a, o)) continue;
-        best = { z: o.aimZFrom(a), d: along4 };
+        best = { z: o.aimZFrom(a), d: along5 };
       }
       return best || { z: 1.1, d: Math.max(60, Math.hypot(wx - a.x, wy - a.y)) };
     }
@@ -30867,7 +31374,7 @@ void main(void)\r
   // js/audio/uiSound.js
   var UI_SETS = [["metal", "Mecanismo", "Selector, cerrojo y chapa"], ["papel", "Mapa", "Papel, l\xE1piz y cart\xF3n"], ["radio", "Radio", "Portadora, tonos cortos y pulsador"], ["madera", "Madera", "Golpes secos y graves"]];
   var SR = 44100;
-  var len4 = (s) => f32(s * SR | 0);
+  var len5 = (s) => f32(s * SR | 0);
   var cut = (a, g = 1) => {
     norm(a, 0.9 * g);
     return fade(a, SR, 4e-4, 0.012);
@@ -30878,7 +31385,7 @@ void main(void)\r
     return env(a, SR, 2e-4, tau);
   };
   var seq = (dur, L2) => {
-    const a = len4(dur);
+    const a = len5(dur);
     for (const [b, t, g] of L2) add2(a, b, t * SR, g);
     return a;
   };
@@ -30915,7 +31422,7 @@ void main(void)\r
       click: (r) => cut(seq(0.17, [[tick(r, 2300, 0.9, 6e-3), 0, 0.9], [filt(tick(r, 420, 0.8, 0.012, 0.09), "lp", 1200, 0.7, SR), 0, 1.6], [rub(r, 0.11, 4300, 0.7, 0.8), 0.018, 0.38]]), 0.75),
       back: (r) => cut(seq(0.24, [[rub(r, 0.2, 3300, 0.6, 0.85), 0, 0.8], [filt(tick(r, 330, 0.8, 0.012, 0.08), "lp", 900, 0.7, SR), 0.13, 0.9]]), 0.6),
       set: (r) => {
-        const a = len4(0.1);
+        const a = len5(0.1);
         for (let k = 0; k < 9; k++) add2(a, grain2(SR, r, 8e-3, r.range(3500, 6200), 1.4, r.range(0.4, 1)), (4e-3 + k * 8e-3 + r.next() * 3e-3) * SR);
         return cut(a, 0.45);
       },
@@ -39070,8 +39577,8 @@ void main(){
       this.pools = this.pools || [];
       this.pools.push({ x, y: y2, r: size * 0.5 });
     }
-    footprint(x, y2, ang, side2, bloody) {
-      const ox = Math.cos(ang + Math.PI / 2) * 0.1 * side2, oy = Math.sin(ang + Math.PI / 2) * 0.1 * side2;
+    footprint(x, y2, ang, side3, bloody) {
+      const ox = Math.cos(ang + Math.PI / 2) * 0.1 * side3, oy = Math.sin(ang + Math.PI / 2) * 0.1 * side3;
       this.decal(this.T.foot, x + ox, y2 + oy, 0.13, ang + Math.PI / 2, bloody ? 4851720 : 4864550, bloody ? 0.45 * bloody : 0.16);
     }
     glassBreak(x0, y0, x1, y1) {
@@ -39730,14 +40237,14 @@ void main(){
     line3(x, [[-0.03, -r * 0.5], [-0.03, r * 0.5]], 0.03, "#4d4e44");
     return c;
   }
-  function rearDoor(len5, col2) {
-    const { c, x } = mk(len5, 0.15, 0.04);
-    box3(x, 0, 0, len5, 0.13, 0.035, tone2(col2, 0.95), { edge: 0.03 });
-    line3(x, [[-len5 * 0.42, 0.035], [len5 * 0.42, 0.035]], 0.02, "rgba(255,246,220,.3)");
-    disc(x, len5 * 0.3, 0, 0.034, "#3c3626");
-    line3(x, [[-len5 * 0.1, 0.05], [len5 * 0.12, 0.05]], 0.03, "#35301f");
-    for (const e of [-0.44, -0.3]) box3(x, len5 * e, 0, 0.06, 0.15, 0.01, "#4a432f", { edge: 0.02 });
-    grit(x, len5, 0.14, new RNG(4), 60, 0.3);
+  function rearDoor(len6, col2) {
+    const { c, x } = mk(len6, 0.15, 0.04);
+    box3(x, 0, 0, len6, 0.13, 0.035, tone2(col2, 0.95), { edge: 0.03 });
+    line3(x, [[-len6 * 0.42, 0.035], [len6 * 0.42, 0.035]], 0.02, "rgba(255,246,220,.3)");
+    disc(x, len6 * 0.3, 0, 0.034, "#3c3626");
+    line3(x, [[-len6 * 0.1, 0.05], [len6 * 0.12, 0.05]], 0.03, "#35301f");
+    for (const e of [-0.44, -0.3]) box3(x, len6 * e, 0, 0.06, 0.15, 0.01, "#4a432f", { edge: 0.02 });
+    grit(x, len6, 0.14, new RNG(4), 60, 0.3);
     return c;
   }
   function trackTex(w) {
@@ -40701,12 +41208,12 @@ void main(){
   };
   var FAMILY = { m4: "ar", m4gl: "ar", mk14: "ar", akm: "ak", ak74: "ak", rpk: "ak", svd: "ak", m249: "belt", pkm: "belt", m1014: "shell", g19: "pist", rpg: "rpg" };
   var BELT = { m249: { cov: [52, 23, 3.6], box: [31, 3.6, 13, 10], at: [37, 8], lever: [42, 4.6, 9], rd: [5.7, 1.15] }, pkm: { cov: [58, 28, 3.7], box: [31, 4.2, 14, 10], at: [38, 9], lever: [50, 4.8, 10], rd: [7.4, 1.4] }, pkm_t: { cov: [30, 26, 3.9], box: [2, 4.4, 16, 12], at: [10, 10], lever: [22, 5, 10], rd: [7.4, 1.4] }, m240: { cov: [30, 25, 3.8], box: [0, 4.2, 15, 12], at: [10, 10], lever: [16, 5, 10], rd: [7.1, 1.4] }, m2: { cov: [22, 34, 5.4], box: [-10, 6.4, 26, 15], at: [3, 13], lever: [4, 7.4, 13], rd: [13.8, 2.4] }, dshk: { cov: [20, 32, 5.6], box: [-6, 5.8, 20, 13], at: [4, 12], lever: [-6, 7, 12], rd: [14.7, 2.6] } };
-  function drawBelt(g, x, y0, y1, len5, p, k = 1) {
-    const n = Math.max(1, Math.round(Math.abs(y1 - y0) / p)), s = Math.sign(y1 - y0), a = x - len5 / 2, w = p * 0.8;
+  function drawBelt(g, x, y0, y1, len6, p, k = 1) {
+    const n = Math.max(1, Math.round(Math.abs(y1 - y0) / p)), s = Math.sign(y1 - y0), a = x - len6 / 2, w = p * 0.8;
     for (let i = 0; i < n * k; i++) {
       const y2 = y0 + s * p * (i + 0.5), u = n > 1 ? i / (n - 1) : 1;
-      g.beginFill(1841684).drawRect(a - 0.2, y2 - p / 2, len5 * 0.82, p).endFill().beginFill(mix5(8216872, 13214284, u)).drawRect(a, y2 - w / 2, len5 * 0.66, w).endFill().beginFill(mix5(11044930, 15783308, u)).drawRect(a + len5 * 0.05, y2 - w * 0.36, len5 * 0.56, w * 0.26).endFill();
-      g.beginFill(mix5(8014376, 12088383, u)).drawPolygon([a + len5 * 0.66, y2 - w * 0.36, a + len5 * 0.84, y2 - w * 0.3, a + len5, y2, a + len5 * 0.84, y2 + w * 0.3, a + len5 * 0.66, y2 + w * 0.36]).endFill().beginFill(3816248).drawRect(a + len5 * 0.24, y2 - p / 2, len5 * 0.16, p).endFill();
+      g.beginFill(1841684).drawRect(a - 0.2, y2 - p / 2, len6 * 0.82, p).endFill().beginFill(mix5(8216872, 13214284, u)).drawRect(a, y2 - w / 2, len6 * 0.66, w).endFill().beginFill(mix5(11044930, 15783308, u)).drawRect(a + len6 * 0.05, y2 - w * 0.36, len6 * 0.56, w * 0.26).endFill();
+      g.beginFill(mix5(8014376, 12088383, u)).drawPolygon([a + len6 * 0.66, y2 - w * 0.36, a + len6 * 0.84, y2 - w * 0.3, a + len6, y2, a + len6 * 0.84, y2 + w * 0.3, a + len6 * 0.66, y2 + w * 0.36]).endFill().beginFill(3816248).drawRect(a + len6 * 0.24, y2 - p / 2, len6 * 0.16, p).endFill();
     }
   }
   var mix5 = (a, b, t) => {
@@ -41261,7 +41768,7 @@ void main(){
   var HANDS2 = /^(bandage|aid|treat|extract|drag|switch|mortar|throw)$/;
   var ARM = 53;
   var SHO = 6;
-  var REACH5 = ARM + SHO;
+  var REACH6 = ARM + SHO;
   var SH = [[4, 18], [4, -18]];
   var STOW = [13, 13, -1.05, 0.5];
   var LIE = 0.84;
@@ -41456,8 +41963,8 @@ void main(){
       this.upper.rotation = a.aim + sway * 0.35 + this.flinch * 0.5 + (kick ? -Math.sin(kick * Math.PI) * 0.15 : 0);
       this.upper.scale.set(1 - this.crouch * 0.07);
       {
-        const still2 = 1 - Math.min(1, gait * 3), t = this.idT, side2 = Math.sin(this.ph) * 1.5 * gait, ix = (Math.sin(t * 0.61) + 0.6 * Math.sin(t * 0.37 + 2)) * 0.55 * still2, iy = (Math.sin(t * 0.47 + 1) + 0.5 * Math.sin(t * 0.83)) * 0.7 * still2;
-        this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0) + leanX - ls * side2 + ix, leanY + lc * side2 + iy);
+        const still2 = 1 - Math.min(1, gait * 3), t = this.idT, side3 = Math.sin(this.ph) * 1.5 * gait, ix = (Math.sin(t * 0.61) + 0.6 * Math.sin(t * 0.37 + 2)) * 0.55 * still2, iy = (Math.sin(t * 0.47 + 1) + 0.5 * Math.sin(t * 0.83)) * 0.7 * still2;
+        this.upper.position.set(this.crouch * 5 - (kick ? Math.sin(kick * Math.PI) * 5 : 0) + leanX - ls * side3 + ix, leanY + lc * side3 + iy);
       }
       if (this.bkT > 0.01) {
         this.upper.position.x -= Math.cos(a.aim) * 5 * this.bkT;
@@ -41850,8 +42357,8 @@ void main(){
           let o = 0, ox = 0, oy = 0;
           for (const [p, s] of [[L2(h1), SH[0]], [L2(h22), SH[1]]]) {
             const x = p[0] - s[0], y2 = p[1] - s[1], d = Math.hypot(x, y2);
-            if (d - REACH5 > o) {
-              o = d - REACH5;
+            if (d - REACH6 > o) {
+              o = d - REACH6;
               ox = x / d;
               oy = y2 / d;
             }
@@ -41893,12 +42400,12 @@ void main(){
       this.gun.rotation = gr;
       const sx = this.gun.scale.x, cs = Math.cos(gr), sn2 = Math.sin(gr), T5 = (p) => [gx + p[0] * sx * cs - p[1] * sn2, gy + p[0] * sx * sn2 + p[1] * cs];
       {
-        const far2 = (p, s) => Math.hypot(p[0] - s[0], p[1] - s[1]) - REACH5;
+        const far2 = (p, s) => Math.hypot(p[0] - s[0], p[1] - s[1]) - REACH6;
         if (pose) for (const [p, s] of [[sup, SH[1]], [grip, SH[0]]]) {
           const q = T5(p), o = far2(q, s);
           if (o > 0) {
-            gx -= (q[0] - s[0]) / (o + REACH5) * o;
-            gy -= (q[1] - s[1]) / (o + REACH5) * o;
+            gx -= (q[0] - s[0]) / (o + REACH6) * o;
+            gy -= (q[1] - s[1]) / (o + REACH6) * o;
           }
         }
         else if (far2(T5(sup), SH[1]) > 0) {
@@ -42065,7 +42572,7 @@ void main(){
     drawArms(sR, hR, sideR, sL, hL, sideL) {
       const g = this.arms, k = this.k;
       g.clear();
-      for (let [s, h3, side2] of [[sL, hL, sideL], [sR, hR, sideR]]) {
+      for (let [s, h3, side3] of [[sL, hL, sideL], [sR, hR, sideR]]) {
         let dx = h3[0] - s[0], dy = h3[1] - s[1], d = Math.max(1, Math.hypot(dx, dy));
         const ux = dx / d, uy = dy / d;
         if (d > ARM) {
@@ -42076,7 +42583,7 @@ void main(){
           dx = ux * d;
           dy = uy * d;
         }
-        const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - d / 2 * (d / 2))), out3 = Math.min(9 + 8 * (this.ov || 0), slack * (0.32 + 0.4 * (this.ov || 0))) * side2;
+        const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - d / 2 * (d / 2))), out3 = Math.min(9 + 8 * (this.ov || 0), slack * (0.32 + 0.4 * (this.ov || 0))) * side3;
         const e = [s[0] + dx * 0.48 - uy * out3, s[1] + dy * 0.48 + ux * out3];
         g.lineStyle({ width: 10, color: shade2(k.uni, 0.8), join: "round" }).moveTo(s[0], s[1]).lineTo(e[0], e[1]);
         g.lineStyle({ width: 8.5, color: k.uni, join: "round" }).moveTo(s[0], s[1]).lineTo(e[0], e[1]).lineTo(h3[0], h3[1]);
@@ -42313,7 +42820,7 @@ void main(){
       this.restPelvis = L2.pelvis;
       const n = this.normal();
       this.sgn = Math.sign(n[0] * cf + n[1] * sf) || 1;
-      const part2 = o.part || "thorax", E = o.E || 0, r = Math.random(), d = [Math.cos(o.ang), Math.sin(o.ang)], fw = [cf, sf], side2 = [-sf, cf];
+      const part2 = o.part || "thorax", E = o.E || 0, r = Math.random(), d = [Math.cos(o.ang), Math.sin(o.ang)], fw = [cf, sf], side3 = [-sf, cf];
       let type;
       if (o.bleed) type = r < 0.6 ? "kneel" : "collapse";
       else if (part2 === "head") type = r < 0.78 ? "collapse" : "thrown";
@@ -42390,7 +42897,7 @@ void main(){
           this.spin = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 4);
           this.mus = { t: lin(0.15, 0.45), l: lin(0.1, 0.35), a: lin(0, 0.1), p: lin(0.1, 0.3) };
           const sd = Math.sign(this.spin);
-          for (const n2 of ["head", "neck", "shL", "shR"]) kick(n2, add3(mul(side2, sd * 0.9), mul(d, 0.5)));
+          for (const n2 of ["head", "neck", "shL", "shR"]) kick(n2, add3(mul(side3, sd * 0.9), mul(d, 0.5)));
           break;
         }
         case "kneel": {
@@ -42628,8 +43135,8 @@ void main(){
         seg4("kn" + sd, "ft" + sd, 10, sd === "L" ? pantsD : pants);
         items.push({ z: q("ft" + sd).z + 0.01, f: () => {
           const K5 = q("kn" + sd), F4 = q("ft" + sd);
-          const a = Math.atan2(F4.y - K5.y, F4.x - K5.x), len5 = Math.hypot(F4.x - K5.x, F4.y - K5.y);
-          const bl = 8 + 6 * clamp(1 - len5 / 0.45, 0, 1);
+          const a = Math.atan2(F4.y - K5.y, F4.x - K5.x), len6 = Math.hypot(F4.x - K5.x, F4.y - K5.y);
+          const bl = 8 + 6 * clamp(1 - len6 / 0.45, 0, 1);
           g.lineStyle(0).beginFill(k.boot).drawEllipse(F4.x * S8, F4.y * S8, 5.8, 5.5).endFill();
           g.beginFill(k.boot).drawCircle(F4.x * S8 + Math.cos(a) * bl * 0.4, F4.y * S8 + Math.sin(a) * bl * 0.4, 5.2).endFill();
         } });
@@ -43268,8 +43775,8 @@ void main(){
         if (p.z < 0.9) continue;
         q = [p.name === "techo" ? "roof" : "base", lx, ly, 0, 1];
       } else {
-        const side2 = p ? Math.abs(p.a[1] - p.b[1]) < 0.05 : D7.W / 2 - Math.abs(ly) < D7.L / 2 - Math.abs(lx);
-        if (side2) {
+        const side3 = p ? Math.abs(p.a[1] - p.b[1]) < 0.05 : D7.W / 2 - Math.abs(ly) < D7.L / 2 - Math.abs(lx);
+        if (side3) {
           if (Math.abs(ly) < D7.W / 2 - 0.3) continue;
           q = ["base", lx, Math.sign(ly) * (D7.W / 2 - 0.05 - R3.next() * 0.035), 0, 0.55];
         } else {
@@ -45820,8 +46327,8 @@ void main(){
       let guard = 0;
       const most = VH ? 18 : 6;
       while (rem > 1e-4 && guard++ < most) {
-        const ax = b.x, ay = b.y, az = b.z, len5 = rem;
-        const bx = ax + b.dx * len5, by = ay + b.dy * len5, bz = az + b.dz * len5;
+        const ax = b.x, ay = b.y, az = b.z, len6 = rem;
+        const bx = ax + b.dx * len6, by = ay + b.dy * len6, bz = az + b.dz * len6;
         let hitA = null, hitT = 2, hitZ = 0;
         const around = this.vis ? [] : nearSeg(g, ax, ay, bx, by, 1.1);
         if (!this.vis) for (const a of around) {
@@ -45875,7 +46382,7 @@ void main(){
         }
         let dHit = g.doors ? g.doors.leafHit(ax, ay, az, bx, by, bz, b.doorIds) : null;
         if (dHit && hitA && dHit.t >= hitT) dHit = null;
-        let vHit = VH ? VH.rayHit(ax, ay, az, bx, by, bz, b, len5) : null;
+        let vHit = VH ? VH.rayHit(ax, ay, az, bx, by, bz, b, len6) : null;
         if (vHit && (hitA && vHit.t >= hitT || dHit && vHit.t >= dHit.t)) vHit = null;
         else if (vHit) dHit = null;
         let stopT = Math.min(hitA ? hitT : 1, dHit ? dHit.t : 1, vHit ? vHit.t : 1), ended = false, rico = null, enterPt = null;
@@ -45887,7 +46394,7 @@ void main(){
             stopT = t0;
             return true;
           }
-          const tm = (t0 + Math.min(t1, stopT)) / 2, z = az + (bz - az) * tm, segLen = (Math.min(t1, stopT) - t0) * len5;
+          const tm = (t0 + Math.min(t1, stopT)) / 2, z = az + (bz - az) * tm, segLen = (Math.min(t1, stopT) - t0) * len6;
           const zEnd = az + (bz - az) * Math.min(t1, stopT);
           if (zEnd <= 0.01 && b.dz < 0) {
             const tg = clamp((az - 0.01) / Math.max(1e-6, az - bz), t0, t1);
@@ -45941,11 +46448,11 @@ void main(){
         const tEnd = Math.min(stopT, 1);
         const nx = ax + (bx - ax) * tEnd, ny = ay + (by - ay) * tEnd, nz = az + (bz - az) * tEnd;
         if (!b.w.frag) this.crack(b, ax, ay, az, nx, ny, nz);
-        b.dist += len5 * tEnd;
+        b.dist += len6 * tEnd;
         b.x = nx;
         b.y = ny;
         b.z = nz;
-        rem -= len5 * tEnd;
+        rem -= len6 * tEnd;
         if (rico) {
           this.ricochet(b, rico);
           continue;
@@ -46048,8 +46555,8 @@ void main(){
       if ((part2 === "thorax" || part2 === "stomach") && Math.abs(lat) > 0.17) part2 = lat > 0 ? "armR" : "armL";
       if (a.lying) part2 = S.next() < 0.5 ? "thorax" : S.next() < 0.5 ? "stomach" : "legL";
       const E = b.E, dmgK = a.isPlayer || a.human ? 0.85 : 1, dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
-      const side2 = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;
-      if ((part2 === "armL" || part2 === "armR") && side2 && !a.downed) {
+      const side3 = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;
+      if ((part2 === "armL" || part2 === "armR") && side3 && !a.downed) {
         const r1 = a.takeHit(part2, dmgOf(E) * 0.55, E * (b.w.plate || 1), b.dx, b.dy, b.owner);
         this.g.events.emit("hit", a, b.owner, r1, b.dx, b.dy);
         if (!r1 || !r1.pen || !a.alive) return false;
@@ -46402,8 +46909,8 @@ void main(){
       const open = !d.open;
       let sw = d.swing;
       if (open && d.kind !== "shutter" && by) {
-        const nx = d.o === "h" ? 0 : 1, ny = d.o === "h" ? 1 : 0, side2 = (by.x - d.cx) * nx + (by.y - d.cy) * ny;
-        sw = d.o === "h" ? side2 > 0 ? -1 : 1 : side2 > 0 ? 1 : -1;
+        const nx = d.o === "h" ? 0 : 1, ny = d.o === "h" ? 1 : 0, side3 = (by.x - d.cx) * nx + (by.y - d.cy) * ny;
+        sw = d.o === "h" ? side3 > 0 ? -1 : 1 : side3 > 0 ? 1 : -1;
       }
       if (by && by.startAct && !by.busy) by.startAct(kick ? "kick" : "door", kick ? 0.5 : 0.45);
       this.setState(d, open, sw, kick, by);
@@ -46475,7 +46982,7 @@ void main(){
   };
 
   // js/sim/loot.js
-  var REACH6 = 4;
+  var REACH7 = 4;
   var sig = (it) => JSON.stringify(packItem(it));
   var Loot = class {
     constructor(g) {
@@ -46653,7 +47160,7 @@ void main(){
     // ---------- anfitrión: petición de un invitado. Devuelve los números de lo que no ha podido coger y los objetos que se
     // le devuelven. denied: lo que se le ha negado y aún no puede dejar en otro sitio (sería una copia)
     apply(by, m, denied) {
-      const b = this.boxes.get(m.box), no = [], back2 = [], ok2 = b && by && by.alive && Math.hypot(b.x - by.x, b.y - by.y) <= REACH6;
+      const b = this.boxes.get(m.box), no = [], back2 = [], ok2 = b && by && by.alive && Math.hypot(b.x - by.x, b.y - by.y) <= REACH7;
       for (const op of m.ops) {
         if (op.o === "take") {
           const it = ok2 && b.grid.items.find((q) => q.uid === op.uid);
@@ -46768,7 +47275,7 @@ void main(){
   }
 
   // js/sim/cargo.js
-  var FAR5 = 16;
+  var FAR6 = 16;
   var near2 = (a, x, y2) => Math.hypot(a.x - x, a.y - y2);
   var US = {
     humvee_cargo: [["mag_stanag", 8, 12], ["box_m249", 2, 4], ["ammo_m855", 2, 4], ["mag_m14", 2, 3], ["gl40", 4, 7], ["frag", 3, 5], ["at4t", 0, 1], ["bandage", 5, 8], ["tourniquet", 2, 3], ["hemostatic", 1, 3], ["plasma", 1, 2], ["splint", 1, 2], ["surgical", 0, 1]],
@@ -46849,7 +47356,7 @@ void main(){
       for (const v of g.vehicles.list) {
         if (v.asleep || !v.def.trunk) continue;
         let b = this.get(v);
-        if (!b && g.humans.some((h3) => h3.alive && near2(h3, v.x, v.y) < FAR5)) b = this.box(v);
+        if (!b && g.humans.some((h3) => h3.alive && near2(h3, v.x, v.y) < FAR6)) b = this.box(v);
         if (v.dead && v.fire > 0.3 && b && b.grid.items.length) {
           b.grid.items.length = 0;
           g.loot.commit(b);
@@ -48531,7 +49038,7 @@ void main(){
   };
 
   // js/sim/drag.js
-  var REACH7 = 1.35;
+  var REACH8 = 1.35;
   var HOLD3 = 0.84;
   var MIN2 = 0.62;
   var SLACK2 = 0.34;
@@ -48551,14 +49058,14 @@ void main(){
     on(o) {
       return this.L.find((p) => p.o === o) || null;
     }
-    can(a, o, r = REACH7) {
+    can(a, o, r = REACH8) {
       return !!(o && o !== a && o.team === a.team && o.alive && o.downed && !o.veh && !o.trans && !o.pull && !o.asleep && !this.on(o) && !(o.ai && o.ai.dragged) && a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !a.mort && !a.carry && dist(a.x, a.y, o.x, o.y) < r);
     }
     // el caído más a mano
     near(a) {
       let b = null, bd = 9;
       if (a.busy || this.of(a)) return null;
-      for (const o of near(this.g, a.x, a.y, REACH7)) {
+      for (const o of near(this.g, a.x, a.y, REACH8)) {
         if (!this.can(a, o)) continue;
         const d = dist(a.x, a.y, o.x, o.y);
         if (d < bd) {
@@ -48577,7 +49084,7 @@ void main(){
       return this.take(a, o);
     }
     take(a, o) {
-      if (this.of(a) || !this.can(a, o, a.remote ? REACH7 + 0.7 : REACH7)) return false;
+      if (this.of(a) || !this.can(a, o, a.remote ? REACH8 + 0.7 : REACH8)) return false;
       this.L.push(this.hold(a, o));
       this.sync();
       return true;
@@ -48808,12 +49315,12 @@ void main(){
   // js/sim/zeusGroup.js
   var GUNNER = (v, s) => v.def.seats[s].gun !== void 0;
   var Group = class {
-    constructor(Z4, id, name, side2) {
+    constructor(Z4, id, name, side3) {
       this.Z = Z4;
       this.g = Z4.g;
       this.id = id;
       this.name = name;
-      this.side = side2;
+      this.side = side3;
       this.ais = [];
       this.wps = [];
       this.i = 0;
@@ -49438,10 +49945,10 @@ void main(){
       G7.add(ai);
       return ai;
     }
-    group(side2, name) {
-      const g = this.g, id = this.gid++, base = name || (side2 ? "C\xE9lula Z" : "Equipo Z"), n = g.squads[base] || !name ? `${base}-${id}` : base;
+    group(side3, name) {
+      const g = this.g, id = this.gid++, base = name || (side3 ? "C\xE9lula Z" : "Equipo Z"), n = g.squads[base] || !name ? `${base}-${id}` : base;
       g.squads[n] = new Squad(g, n);
-      const G7 = new Group(this, id, n, side2);
+      const G7 = new Group(this, id, n, side3);
       this.groups.push(G7);
       return G7;
     }
@@ -49491,9 +49998,9 @@ void main(){
       if (!L2.length) return null;
       const G0 = L2[0].zg;
       if (G0 && G0.ais.length === L2.length && L2.every((q) => q.zg === G0)) return G0;
-      const side2 = L2[0].a.team, G7 = this.group(side2);
+      const side3 = L2[0].a.team, G7 = this.group(side3);
       for (const q of L2) {
-        if (q.a.team !== side2) continue;
+        if (q.a.team !== side3) continue;
         this.detach(q);
         const sq = this.g.squads[G7.name];
         q.squad = sq;
@@ -49599,10 +50106,10 @@ void main(){
       return SEATS[v.type] || v.def.seats.map((q, i) => i);
     }
     // dotación mínima: conductor, y artillero si lleva arma
-    crew(v, side2) {
-      const G7 = this.group(side2), L2 = this.seatsOf(v).filter((s) => !(v.seats[s] && v.seats[s].alive)), n = v.def.guns.length ? v.def.body.ifv ? 3 : 2 : 1;
+    crew(v, side3) {
+      const G7 = this.group(side3), L2 = this.seatsOf(v).filter((s) => !(v.seats[s] && v.seats[s].alive)), n = v.def.guns.length ? v.def.body.ifv ? 3 : 2 : 1;
       for (const s of L2.slice(0, n)) {
-        const ai = this.unit(side2 ? "m_akm" : "s_rifle", v.x, v.y, v.h, G7);
+        const ai = this.unit(side3 ? "m_akm" : "s_rifle", v.x, v.y, v.h, G7);
         if (!ai) break;
         this.g.vehicles.sit(v, s, ai.a);
         ai.seat = [v, s];
@@ -50756,7 +51263,7 @@ void main(){
 
   // js/sim/civil.js
   var NEARH = 92;
-  var FAR6 = 138;
+  var FAR7 = 138;
   var MAX3 = 22;
   var MIL2 = /Cuartel|Guardia|Garita|Nave|Forjado|Marquesina/;
   var MALE = ["Yusuf", "Karim", "Tarek", "Hassan", "Idris", "Samir", "Nabil", "Omar", "Farid", "Jalal", "Rashid", "Anwar", "Salim", "Bilal"];
@@ -51314,7 +51821,7 @@ void main(){
       for (const c of g.civs.slice()) {
         const a = c.a;
         if (c.zeus && a.alive) continue;
-        if (a.alive ? dh(a.x, a.y) > FAR6 && !a._vis : dh(a.x, a.y) > FAR6 + 12) this.leave(c);
+        if (a.alive ? dh(a.x, a.y) > FAR7 && !a._vis : dh(a.x, a.y) > FAR7 + 12) this.leave(c);
       }
       if ((this.scan = (this.scan || 0) - 1) < 0 || first) {
         this.scan = 3;
@@ -51338,7 +51845,7 @@ void main(){
         const B = W2.bld[b];
         if (!B || !B.rects.length || MIL2.test(B.name || "")) continue;
         const r = B.rects[0], k = Math.round(r[0] * 8) * 8192 + Math.round(r[1] * 8);
-        if (dh(r[0], r[1]) > FAR6) continue;
+        if (dh(r[0], r[1]) > FAR7) continue;
         seen2.add(k);
         let h3 = this.houses.get(k);
         if (h3) {
@@ -51802,7 +52309,7 @@ void main(){
     const rate2 = (x0, y0, dir, made) => {
       const x = made ? x0 : x0 + Math.cos(dir) * 0.75, y2 = made ? y0 : y0 + Math.sin(dir) * 0.75;
       if (dist(x, y2, st.x, st.y) < 62 || dist(x, y2, ext.x, ext.y) < 48 || W2.los(x, y2, 1.1, ext.x, ext.y, 1.4) || dist(x, y2, st.x, st.y) < 120 && W2.los(x, y2, 1.1, st.x, st.y, 1.5)) return null;
-      const len5 = [-0.7, -0.35, 0, 0.35, 0.7].map((o) => ray(x, y2, dir + o, 55)), mid = len5[2], avg = len5.reduce((p, q) => p + q, 0) / 5;
+      const len6 = [-0.7, -0.35, 0, 0.35, 0.7].map((o) => ray(x, y2, dir + o, 55)), mid = len6[2], avg = len6.reduce((p, q) => p + q, 0) / 5;
       if (mid < 24 || avg < 15) return null;
       if (!made && Math.max(ray(x, y2, dir + 1.57, 9), ray(x, y2, dir - 1.57, 9)) < 4.4) return null;
       let cov = 0;
@@ -52134,18 +52641,17 @@ void main(){
         if (G8) {
           this.waves.push({ G: G8, x: this.ext.x, y: this.ext.y, t: 14 });
           G8.order({ k: "sad", x: this.ext.x - 30, y: this.ext.y });
-          this.say("Una camioneta con ametralladora entra por el oeste de la avenida.", "mal");
           return true;
         }
       }
       for (let k = 0; k < 60; k++) {
-        const an = srnd(0, 6.283), r = srnd(42, 78), x = a.x + Math.cos(an) * r, y2 = a.y + Math.sin(an) * r;
+        const u = srnd(5, k % 2 ? W2.wm - 5 : W2.hm - 5), e = srnd(4.2, 7), far2 = srnd(0, 1) < 0.5, x = k % 2 ? u : far2 ? W2.wm - e : e, y2 = k % 2 ? far2 ? W2.hm - e : e : u;
         if (x < 4 || y2 < 4 || x > W2.wm - 4 || y2 > W2.hm - 4 || W2.indoor(x, y2)) continue;
         const c = W2.nearestNav(x, y2, 3);
         if (c < 0) continue;
         const p = W2.navXY(c), near3 = T5.reduce((m, o) => Math.min(m, dist(o.x, o.y, p[0], p[1])), 1e9);
         if (near3 < 38 || dist(p[0], p[1], g.D.start.x, g.D.start.y) < 35 || W2.indoor(p[0], p[1]) || T5.some((o) => o.human && W2.los(o.x, o.y, 1.5, p[0], p[1], 1.4))) continue;
-        const s = Math.abs(near3 - 52);
+        const s = Math.abs(near3 - 60);
         if (!b || s < b.s) b = { s, p };
       }
       if (!b) return false;
@@ -53226,8 +53732,8 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
       const F4 = f * r.range(0.72, 1.5), a = modal2(N7(0.05), sr, [{ f: F4, d: r.range(6e-3, 0.016), a: 0.35 }, { f: F4 * 1.71, d: 7e-3, a: 0.2 }], r);
       return gain2(a, g * r.range(0.25, 1));
     });
-    const mix8 = (len5, L2, dr = 1.25) => {
-      const a = f32(N7(len5));
+    const mix8 = (len6, L2, dr = 1.25) => {
+      const a = f32(N7(len6));
       for (const [b, t, g] of L2) add2(a, b, t * sr, g ?? 1);
       filt(a, "hp", 70, 0.7, sr);
       norm(a, 1);
@@ -53725,8 +54231,8 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
     env(c, sr, 0.05, dur * 0.5, 0, dur * 0.3);
     return gain2(c, g);
   }
-  function seq2(sr, len5, list) {
-    const a = f32(len5 * sr | 0);
+  function seq2(sr, len6, list) {
+    const a = f32(len6 * sr | 0);
     for (const [b, t, g] of list) add2(a, b, t * sr, g);
     return fade(norm(a, 0.92), sr, 1e-3, 0.03);
   }
@@ -53910,7 +54416,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
   }
   function loopSound(key, sr, r) {
     if (key === "plant" || key === "convoy") return warLoop(key, sr, r);
-    const len5 = 3.2, n = len5 * sr | 0;
+    const len6 = 3.2, n = len6 * sr | 0;
     let a = f32(n);
     if (key === "generator") {
       const f = 24.5;
@@ -53967,7 +54473,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
       filt(hs, "bp", 1800, 0.7, sr);
       add2(a, hs, 0, 0.15);
       let t = 0.3;
-      while (t < len5 - 1) {
+      while (t < len6 - 1) {
         const v = voice(r.pick(["callout", "reload"]), sr, r, r.range(100, 150));
         filt(v, "bp", 1500, 0.6, sr);
         sat2(v, 3);
@@ -53979,7 +54485,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
     return norm(a, 0.7);
   }
   function warLoop(key, sr, r) {
-    const len5 = 5, n = len5 * sr | 0, a = f32(n), TP = 2 * Math.PI;
+    const len6 = 5, n = len6 * sr | 0, a = f32(n), TP = 2 * Math.PI;
     const m = n + (0.25 * sr | 0), b = f32(m);
     if (key === "plant") {
       for (let i = 0; i < m; i++) {
@@ -54138,9 +54644,9 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
       t += r.range(0.12, 0.35);
       const e = Float32Array.from(a.subarray(0, 0.9 * sr | 0));
       filt(e, "lp", 600 / (1 + k * 0.3), 0.7, sr);
-      const side2 = r.next();
-      add2(L2, e, t * sr, g * (0.4 + side2 * 0.6));
-      add2(R3, e, (t + r.range(-0.02, 0.02)) * sr, g * (1 - side2 * 0.6));
+      const side3 = r.next();
+      add2(L2, e, t * sr, g * (0.4 + side3 * 0.6));
+      add2(R3, e, (t + r.range(-0.02, 0.02)) * sr, g * (1 - side3 * 0.6));
       g *= 0.72;
     }
     normPair(L2, R3, 0.9);
@@ -54171,10 +54677,10 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
     return fade(norm(a, 0.85), sr, 5e-4, 0.05);
   }
   function heli(sr, r) {
-    const len5 = 14, n = len5 * sr | 0, a = f32(n);
+    const len6 = 14, n = len6 * sr | 0, a = f32(n);
     let ph = 0;
     for (let i = 0; i < n; i++) {
-      const t = i / sr, u = t / len5, bpf = 19 - 3.5 * u, prox = Math.exp(-((u - 0.45) ** 2) / 0.06);
+      const t = i / sr, u = t / len6, bpf = 19 - 3.5 * u, prox = Math.exp(-((u - 0.45) ** 2) / 0.06);
       ph += bpf / sr;
       const p = ph % 1;
       a[i] = Math.exp(-p * 14) * Math.sin(2 * Math.PI * 85 * p / bpf * 6) * 0.8 * prox;
@@ -54786,7 +55292,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
   };
 
   // js/audio/war.js
-  var FAR7 = { convoy: [520, 1.25, 3], plant: [150, 0.5, 2], hum: [60, 0.6, 2] };
+  var FAR8 = { convoy: [520, 1.25, 3], plant: [150, 0.5, 2], hum: [60, 0.6, 2] };
   function farProp(d, dx, reach3) {
     return { g: clamp((1 - d / reach3) * 1.15, 0, 1) / (1 + (d / 55) ** 1.35), lp: clamp(7500 * Math.exp(-d / 120), 170, 7500), pan: clamp(dx / Math.max(18, d), -0.85, 0.85) };
   }
@@ -54805,7 +55311,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       const step3 = 0.15 - Math.min(0, this.T);
       this.T = 0.15;
       const want = /* @__PURE__ */ new Map(), C6 = this.e.ctx, t = C6.currentTime;
-      const list = (k, A4) => A4.map((q) => [dist(q[1], q[2], L2.x, L2.y), q]).filter((q) => q[0] < FAR7[k][0]).sort((a, b) => a[0] - b[0]).slice(0, FAR7[k][2]).forEach(([d, q]) => want.set(k + q[0], { k, d, x: q[1], y: q[2], n: q[3] || 1 }));
+      const list = (k, A4) => A4.map((q) => [dist(q[1], q[2], L2.x, L2.y), q]).filter((q) => q[0] < FAR8[k][0]).sort((a, b) => a[0] - b[0]).slice(0, FAR8[k][2]).forEach(([d, q]) => want.set(k + q[0], { k, d, x: q[1], y: q[2], n: q[3] || 1 }));
       list("convoy", V.q.m);
       list("plant", V.q.p);
       list("hum", V.q.h);
@@ -54816,9 +55322,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           if (!n) continue;
           this.on.set(id, n);
         }
-        const P4 = farProp(w.d, w.x - L2.x, FAR7[w.k][0]), sh = w.d < 70 ? this.e.prop(w.x, w.y, 1) : null;
+        const P4 = farProp(w.d, w.x - L2.x, FAR8[w.k][0]), sh = w.d < 70 ? this.e.prop(w.x, w.y, 1) : null;
         const g = sh ? Math.max(P4.g * 0.35, Math.min(P4.g, sh.g * 1.4)) : P4.g;
-        n.g.gain.setTargetAtTime(g * FAR7[w.k][1] * Math.min(1.5, 0.75 + w.n * 0.13), t, 0.35);
+        n.g.gain.setTargetAtTime(g * FAR8[w.k][1] * Math.min(1.5, 0.75 + w.n * 0.13), t, 0.35);
         n.f.frequency.setTargetAtTime(sh ? Math.min(P4.lp, sh.lp * 1.2) : P4.lp, t, 0.35);
         n.pn.pan.setTargetAtTime(P4.pan, t, 0.3);
       }
@@ -55666,11 +56172,11 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       this.el.hidden = true;
       this.key = "";
     }
-    show(t, k, row2, side2) {
+    show(t, k, row2, side3) {
       const key = t + k, E = this.el;
       if (key !== this.key) {
         this.key = key;
-        const W2 = 300, H6 = 188, F4 = facts(t, k).filter(Boolean), sd = t === "unit" ? UNITS2[k].side : t === "group" ? GROUPS[k].side : t === "veh" ? side2 : -1;
+        const W2 = 300, H6 = 188, F4 = facts(t, k).filter(Boolean), sd = t === "unit" ? UNITS2[k].side : t === "group" ? GROUPS[k].side : t === "veh" ? side3 : -1;
         E.textContent = "";
         const guns = t === "unit" && UNITS2[k].side < 2 ? [UNITS2[k].w, UNITS2[k].x && (GUN2[UNITS2[k].x] || UNITS2[k].x)].filter(Boolean) : [];
         const pic2 = t === "tool" ? this.tool(k, W2, H6) : canvas(W2, H6, (x) => {
@@ -56739,12 +57245,12 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         if (this.sel.length) this.say("Elige a alguien para darle una orden");
         return;
       }
-      const add3 = e.ctrlKey || e.metaKey || e.altKey, side2 = A4[0].a.team, t = this.at(e.clientX, e.clientY), q = t && t.k !== "w" && Z4.get(t);
+      const add3 = e.ctrlKey || e.metaKey || e.altKey, side3 = A4[0].a.team, t = this.at(e.clientX, e.clientY), q = t && t.k !== "w" && Z4.get(t);
       let w = { k: this.wk, x, y: y2 };
       if (q && t.k === "v" && !q.dead && !A4.some((o) => o.a.veh === q)) {
-        const foe = q.seats.some((o) => o && o.alive && o.team !== side2);
+        const foe = q.seats.some((o) => o && o.alive && o.team !== side3);
         w = foe ? { k: "attack", x: q.x, y: q.y, v: q.id } : { k: "getin", x: q.x, y: q.y, v: q.id };
-      } else if (q && t.k === "a" && q.alive && q.team !== side2 && q.team !== 2 && side2 !== 2) w = { k: "attack", x: q.x, y: q.y, a: q.id };
+      } else if (q && t.k === "a" && q.alive && q.team !== side3 && q.team !== 2 && side3 !== 2) w = { k: "attack", x: q.x, y: q.y, a: q.id };
       else if (q && t.k === "e") w = { k: "gun", x: q.x, y: q.y, e: q.id };
       if (w.k === "defend") {
         const c = this.center(this.sel);
@@ -60663,7 +61169,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
   // js/ui/hud.js
   var $3 = (id) => document.getElementById(id);
   var h2 = (gun) => (gun.heat || 0) > 0.6;
-  var COMMON2 = /* @__PURE__ */ new Set(["Abrir", "Cerrar", "Bajar persiana", "Subir persiana", "Saltar", "Entrar por la ventana", "Registrar el cuerpo", "Recoger del suelo"]);
+  var g_at = (v) => v.toWorld(...v.def.trunk.at);
   var HUD = class {
     constructor(game2) {
       this.g = game2;
@@ -60711,35 +61217,82 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       }
       return ui.hud === "fijo" || this.g.time < o.t || o.t === 0 && this.g.time < s + 4 || this.g.mapOpen;
     }
-    // ---------------------------------------------------------------- aviso de acción: una tecla pequeña junto a lo que se puede usar. El texto sale un
-    // momento y se pliega; el de las acciones de siempre deja de salir cuando ya se ha visto unas cuantas veces. En Ajustes, HUD «Siempre» lo deja entero
-    prompt(pr, alert, a, pc, d) {
-      const el2 = $3("prompt"), touch = document.body.classList.contains("touch"), t = performance.now() / 1e3, full = touch || ui.hud === "fijo", key = alert + JSON.stringify(pr);
+    // ---------------------------------------------------------------- aviso de acción: cada tecla va clavada sobre lo que se usa con ella, la F en la puerta
+    // y la E en el asiento o en la ametralladora. Es casi transparente y se aclara la que tiene cerca el
+    // puntero. Lo que no está en ningún sitio concreto (curarse, granadas) sale abajo, en el centro. En Ajustes, HUD «Siempre» las deja opacas
+    spots(pc) {
+      if (this._sp && this._sp.pc === pc) return this._sp;
+      const at2 = (k, o) => o && { k: k + (o.id ?? ""), f: () => {
+        const c = !o.alive && o._bc;
+        return c ? [c[0], c[1]] : [Math.abs((o._dx ?? 1e9) - o.x) < 3 ? o._dx : o.x, Math.abs((o._dy ?? 1e9) - o.y) < 3 ? o._dy : o.y];
+      } };
+      return this._sp = {
+        pc,
+        at: at2,
+        door: { k: "puerta", f: () => pc.door && [pc.door.cx, pc.door.cy] },
+        act: { k: "accion", f: () => pc.actN && [pc.actN.x, pc.actN.y] },
+        vault: { k: "salto", f: () => {
+          const q = pc.vlt;
+          return q && [(pc.a.x + q.x) / 2, (pc.a.y + q.y) / 2];
+        } },
+        seat: (v, s) => {
+          const q = v.def.seats[s], M2 = q.gun !== void 0 && v.guns[q.gun];
+          return { k: "plaza" + v.id + s, f: () => M2 ? [M2.x, M2.y] : v.toWorld(q.x, q.y) };
+        },
+        vdoor: (v, i) => ({ k: "vp" + v.id + i, f: () => {
+          const q = v.def.doors[i], a = q.dir + (v.doors[i].open && !q.drop ? q.swing * q.max : 0), x = q.hinge[0] + Math.cos(a) * q.len / 2, y2 = q.hinge[1] + Math.sin(a) * q.len / 2;
+          return q.drop ? v.toWorld(x - 0.2, y2) : v.toWorld(x, y2 + Math.sign(q.hinge[1]) * 0.06);
+        } }),
+        trunk: (v) => v && { k: "caja" + v.id, f: () => g_at(v) }
+      };
+    }
+    prompt(pr, alert, a) {
+      const el2 = $3("prompt"), touch = document.body.classList.contains("touch"), t = performance.now() / 1e3, full = touch || ui.hud === "fijo", key = alert + JSON.stringify(pr.map((q) => [q[0], q[1], q[2] && q[2].k]));
       if (key !== this.prKey) {
         this.prKey = key;
-        const act = pr.length && pr[0][0], id = pr.map((q) => q[1]).join(), S8 = this.seen || (this.seen = store.get("seen", {}));
-        this.prKnown = !!act && COMMON2.has(pr[0][1]) && (S8[id] || 0) >= 4;
-        if (act && COMMON2.has(pr[0][1]) && t - (this.seenT || 0) > 1.5) {
-          this.seenT = t;
-          if ((S8[id] || 0) < 4) {
-            S8[id] = (S8[id] || 0) + 1;
-            store.set("seen", S8);
+        this.prT = t;
+        this.pk = [];
+        if (touch) el2.innerHTML = pr.map(([k, x]) => `<span>${k ? `<kbd>${k}</kbd>` : ""}${x}</span>`).join("");
+        else {
+          const G7 = /* @__PURE__ */ new Map();
+          for (const q of pr) {
+            const s = q[2] ? q[2].k : "";
+            if (!G7.has(s)) G7.set(s, []);
+            G7.get(s).push(q);
+          }
+          el2.innerHTML = "";
+          for (const [s, L2] of G7) {
+            const b = document.createElement("div");
+            b.className = s ? "pkW" : "pkB";
+            b.innerHTML = L2.map(([k, x]) => {
+              const m = /^mantén /.test(k);
+              return `<span>${k ? `<kbd${m ? ' class="hold"' : ""}>${k.replace(/^mantén /, "")}</kbd>` : ""}<i>${m ? "Mant\xE9n: " + x[0].toLowerCase() + x.slice(1) : x}</i></span>`;
+            }).join("");
+            el2.append(b);
+            if (s) this.pk.push({ b, f: L2[0][2].f, w: b.querySelector("kbd")?.offsetWidth || 15 });
           }
         }
-        this.prT = t;
-        if (touch) el2.innerHTML = pr.map(([k, x]) => `<span>${k ? `<kbd>${k}</kbd>` : ""}${x}</span>`).join("");
-        else el2.innerHTML = (alert || a.veh ? pr : pr.slice(0, 2)).map(([k, x]) => {
-          const m = /^mantén /.test(k), K5 = k.replace(/^mantén /, "");
-          return `<span>${k ? `<kbd${m ? ' class="hold"' : ""}>${K5}</kbd>` : ""}<i>${x}${m ? ", manteniendo" : ""}</i></span>`;
-        }).join("");
       }
-      const key0 = pr.length && pr[0][0], min = !full && !alert && !!key0 && !/^suelta/.test(key0) && (this.prKnown || t - this.prT > 2.6);
-      const o = touch || alert || a.veh || a.trans || a.act || a.carry || pc.gHold || !key0 || pc.actN && pc.recOK ? null : pc.cas ? pc.cas.o : pc.drg ? pc.drg : pc.car ? pc.car.v : pc.emp ? pc.emp : pc.tube ? pc.tube : d ? { x: d.cx, y: d.cy } : null;
-      this.prO = o;
-      const c = "hud" + (alert ? " alert" : "") + (min ? a.veh && key0 !== "R" ? " off" : " min" : "") + (o ? " at" : "");
-      if (el2.className !== c) {
-        el2.className = c;
-        if (!o) el2.style.transform = "";
+      const k0 = pr.length ? pr[0][0] : "", min = !full && !alert && !!k0 && !/^suelta/.test(k0) && t - this.prT > 2.6, c = "hud" + (alert ? " alert" : "") + (full ? " full" : "") + (min ? a.veh && k0 !== "R" ? " off" : " min" : "");
+      if (el2.className !== c) el2.className = c;
+    }
+    // cada fotograma, cada tecla a su sitio. Si dos caen encima, la segunda baja
+    pin(R3, inp2) {
+      if (!this.pk || !this.pk.length) return;
+      const P4 = [];
+      for (const q of this.pk) {
+        const p = q.f();
+        if (!p) {
+          q.b.style.opacity = 0;
+          continue;
+        }
+        let [x, y2] = R3.toScreen(p[0], p[1]);
+        for (const o of P4) if (Math.abs(o[0] - x) < 70 && Math.abs(o[1] - y2) < 18) y2 = o[1] + (y2 < o[1] ? -19 : 19);
+        P4.push([x, y2]);
+        const md = Math.hypot(inp2.sx - x - 24, inp2.sy - y2), op = ui.hud === "fijo" ? 1 : md < 46 ? 1 : md < 150 ? 1 - (md - 46) / 104 * 0.28 : 0.72;
+        q.o = (q.o ?? 0.3) + (op - (q.o ?? 0.3)) * 0.25;
+        q.b.style.opacity = q.o.toFixed(2);
+        q.b.style.transform = `translate(${(x - q.w / 2).toFixed(1)}px,${(y2 - 7.5).toFixed(1)}px)`;
       }
     }
     // las teclas de cada plaza, solo las tres primeras veces que se ocupa
@@ -60867,8 +61420,8 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           const h3 = gun.heat || 0;
           $3("wHeat").style.width = h3 * 100 + "%";
           $3("wHeat").style.background = h3 > 0.85 ? col("no") : h3 > 0.6 ? col("wa") : "";
-          const A4 = a.act && a.act.type;
-          const stt = TW && !TW.ok() ? TW.v.hp[TC ? "gun" : "pkt"] <= 0 ? "Averiada" : "Ca\xF1\xF3n obstruido" : TC && TW.ld > 0 ? `Cargando ${Math.round(TW.ld * 100)} %` : A4 === "clear" ? "Desencasquillando" : A4 === "barrel" ? "Cambiando ca\xF1\xF3n" : gun.jam ? "Encasquillada: R" : gun.hot ? gun.w.barrel ? "Al rojo: mant\xE9n R" : "Sobrecalentada" : h3 > 0.65 ? "Caliente" : "";
+          const A5 = a.act && a.act.type;
+          const stt = TW && !TW.ok() ? TW.v.hp[TC ? "gun" : "pkt"] <= 0 ? "Averiada" : "Ca\xF1\xF3n obstruido" : TC && TW.ld > 0 ? `Cargando ${Math.round(TW.ld * 100)} %` : A5 === "clear" ? "Desencasquillando" : A5 === "barrel" ? "Cambiando ca\xF1\xF3n" : gun.jam ? "Encasquillada: R" : gun.hot ? gun.w.barrel ? "Al rojo: mant\xE9n R" : "Sobrecalentada" : h3 > 0.65 ? "Caliente" : "";
           $3("wState").textContent = stt;
           $3("wState").style.color = h3 > 0.65 && !gun.jam && !gun.hot ? col("wa") : "";
           $3("wHeatRow").classList.toggle("fade", h3 < 0.22 && !stt);
@@ -60945,8 +61498,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         }
         const d = pc.door;
         let pr = [], alert = false;
-        if (d && a.alive && d.locked && !d.open) pr = [["mant\xE9n F", "Patada"], ["", "Cerrada con llave"]];
-        else if (d && a.alive) pr = d.kind === "shutter" ? [["F", d.open ? "Bajar persiana" : "Subir persiana"]] : d.open ? [["F", "Cerrar"]] : d.kind === "door" ? [["F", "Abrir"], ["mant\xE9n F", "Patada"]] : [["F", "Abrir"]];
+        const A4 = this.spots(pc);
+        if (d && a.alive && d.locked && !d.open) pr = [["mant\xE9n F", "Patada, est\xE1 cerrada con llave", A4.door]];
+        else if (d && a.alive) pr = d.kind === "shutter" ? [["F", d.open ? "Bajar persiana" : "Subir persiana", A4.door]] : d.open ? [["F", "Cerrar", A4.door]] : d.kind === "door" ? [["F", "Abrir", A4.door], ["mant\xE9n F", "Patada", A4.door]] : [["F", "Abrir", A4.door]];
         const Q3 = a.veh, S0 = Q3 && Q3.def.seats[a.seat];
         if (Q3 && a.seat >= 0 && !this.carKeys(a, Q3)) pr = Q3.engine || a.seat ? [] : [["R", "Arrancar"]];
         else if (Q3) {
@@ -60956,49 +61510,54 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         else if (a.act && a.act.type === "extract") pr = [["E", "Soltarlo"]];
         else if (pc.cas && a.alive && !a.mount) {
           const o = pc.cas.o, R3 = pc.car;
-          pr = [["E", `Sacar a ${o.team === a.team ? this.mateName(o) : "un miliciano"}, ${o.alive ? "malherido" : "muerto"}`]];
-          if (R3 && R3.seat >= 0) pr.push(["May\xFAs+E", "Subir"]);
-          if (R3 && R3.A.door !== void 0) pr.push(["F", R3.v.doors[R3.A.door].open ? "Cerrar puerta" : "Abrir puerta"]);
-        } else if (g.drag.of(a)) pr = [["E", "Soltarlo"], ...pc.door ? [["F", pc.door.open ? "Cerrar" : "Abrir"]] : []];
+          pr = [["E", `Sacar a ${o.team === a.team ? this.mateName(o) : "un miliciano"}, ${o.alive ? "malherido" : "muerto"}`, A4.at("caso", o)]];
+          if (R3 && R3.seat >= 0) pr.push(["May\xFAs+E", "Subir", A4.seat(R3.v, R3.seat)]);
+          if (R3 && R3.A.door !== void 0) pr.push(["F", R3.v.doors[R3.A.door].open ? "Cerrar" : "Abrir", A4.vdoor(R3.v, R3.A.door)]);
+        } else if (g.drag.of(a)) pr = [["E", "Soltarlo"], ...pc.door ? [["F", pc.door.open ? "Cerrar" : "Abrir", A4.door]] : []];
         else if (pc.drg && a.alive && !a.busy) {
           const n = this.mateName(pc.drg);
-          pr = [["E", `Arrastrar a ${n}`], ["H", "Atenderlo"]];
-          if (pc.car && pc.car.seat >= 0) pr.push(["May\xFAs+E", "Subir"]);
-          if (d) pr.push(["F", d.open ? "Cerrar" : "Abrir"]);
+          pr = [["E", `Arrastrar a ${n}`, A4.at("caido", pc.drg)], ["H", "Atenderlo", A4.at("caido", pc.drg)]];
+          if (pc.car && pc.car.seat >= 0) pr.push(["May\xFAs+E", "Subir", A4.seat(pc.car.v, pc.car.seat)]);
+          if (d) pr.push(["F", d.open ? "Cerrar" : "Abrir", A4.door]);
         } else if (pc.car && a.alive && !a.mount) {
           const R3 = pc.car, gs = R3.v.def.seats.findIndex((q) => q.gun !== void 0);
-          pr = [R3.seat < 0 ? ["", "Sin plazas libres por este lado"] : ["E", "Subir: " + R3.v.def.seats[R3.seat].name.toLowerCase()]];
-          if (R3.seat >= 0 && gs >= 0 && R3.seat !== gs && R3.A.seats.includes(gs) && g.vehicles.empty(R3.v, gs)) pr.push(["May\xFAs+E", R3.v.def.body.ifv ? "A la torre" : "A la ametralladora"]);
-          if (R3.A.door !== void 0) pr.push(["F", R3.v.doors[R3.A.door].open ? "Cerrar puerta" : "Abrir puerta"]);
+          pr = [R3.seat < 0 ? ["", "Sin plazas libres por este lado"] : ["E", R3.v.def.seats[R3.seat].name, A4.seat(R3.v, R3.seat)]];
+          if (R3.seat >= 0 && gs >= 0 && R3.seat !== gs && R3.A.seats.includes(gs) && g.vehicles.empty(R3.v, gs)) pr.push(["May\xFAs+E", R3.v.def.body.ifv ? "Torre" : "Ametralladora", A4.seat(R3.v, gs)]);
+          if (R3.A.door !== void 0) pr.push(["F", R3.v.doors[R3.A.door].open ? "Cerrar" : "Abrir", A4.vdoor(R3.v, R3.A.door)]);
         } else if (a.mount) pr = [["Clic", "Disparar"], ["R", "Cambiar cinta"], ["F", "Dejar el arma"]];
-        else if (pc.emp && a.alive) pr = [["F", "Usar " + (EMPK[pc.emp.kind] || EMPK.pkm).n], ...pc.emp.port && !a.carry ? [["mant\xE9n F", "Recogerla"]] : []];
-        if (pc.vlt && !pc.vlt.no && a.alive && !a.busy && (!pr.length || pr[0][0] !== "E")) pr = [...pr, [pr.some((q) => q[0] === "F") ? "Espacio" : "F", pc.vlt.win ? "Entrar por la ventana" : "Saltar"]];
+        else if (pc.emp && a.alive) pr = [["F", "Usar " + (EMPK[pc.emp.kind] || EMPK.pkm).n, A4.at("arma", pc.emp)], ...pc.emp.port && !a.carry ? [["mant\xE9n F", "Recogerla", A4.at("arma", pc.emp)]] : []];
+        if (pc.vlt && !pc.vlt.no && a.alive && !a.busy && (!pr.length || pr[0][0] !== "E")) pr = [...pr, [pr.some((q) => q[0] === "F") ? "Espacio" : "F", pc.vlt.win ? "Entrar por la ventana" : "Saltar", A4.vault]];
         if (!pr.length && a.alive && !a.mount && !a.veh) {
           const pat = g.medUI && !a.busy ? g.medUI.bestPatient() : null, sup = a.role === "ammo" && !a.busy ? pc.supplyTarget() : null;
-          if (sup && sup.low) pr = [["K", `Dar munici\xF3n a ${this.mateName(sup.o)}, va corto`]];
-          else if (pat && pat !== a) pr = [["H", `Atender a ${this.mateName(pat)}${pat.downed ? ", ca\xEDdo" : pat.health.bleeds.some((q) => q.heavy) ? ", sangra mucho" : pat.health.bleeds.length ? ", sangra" : ""}`]];
+          if (sup && sup.low) pr = [["K", `Dar munici\xF3n a ${this.mateName(sup.o)}, va corto`, A4.at("sup", sup.o)]];
+          else if (pat && pat !== a) pr = [["H", `Atender a ${this.mateName(pat)}${pat.downed ? ", ca\xEDdo" : pat.health.bleeds.some((q) => q.heavy) ? ", sangra mucho" : pat.health.bleeds.length ? ", sangra" : ""}`, A4.at("pat", pat)]];
           else {
-            let dead = 0, more = 0;
+            let dead = 0, more = 0, body = null, bd = 9;
             for (const o of g.actors) {
               if (o.alive || o === a || o.human || o.team === 2 || o.veh || o.gone) continue;
               const d2 = Math.hypot(o.x - a.x, o.y - a.y);
-              if (d2 < 1.7) dead++;
-              else if (d2 < 5.5) more++;
+              if (d2 < 1.7) {
+                dead++;
+                if (d2 < bd) {
+                  bd = d2;
+                  body = o;
+                }
+              } else if (d2 < 5.5) more++;
             }
             const pile = g.loot.pileAt(a.x, a.y);
-            if (dead) pr = [["Tab", dead + more > 1 ? `Registrar, ${dead + more} cuerpos cerca` : "Registrar el cuerpo"]];
-            else if (pile) pr = [["Tab", "Recoger del suelo"]];
+            if (dead) pr = [["Tab", dead + more > 1 ? `Registrar, ${dead + more} cuerpos cerca` : "Registrar el cuerpo", A4.at("muerto", body)]];
+            else if (pile) pr = [["Tab", "Recoger del suelo", A4.at("suelo", pile)]];
           }
         }
         if (!pr.length && a.alive && H5.bleeds.length && !a.busy) pr = [["H", "Curarte"], ["Espacio", "en el men\xFA: tratar todo"]];
         if (a.alive && !a.trans && !a.mount && !a.mort && g.vehicles.list.length) {
           const v = g.cargo.reach(a);
-          if (v && (!a.veh || pr.length)) pr = [...pr, ["Tab", v.def.trunk.lid ? "Maletero" : "Carga"]];
+          if (v && (!a.veh || pr.length)) pr = [...pr, ["Tab", v.def.trunk.lid ? "Maletero" : "Carga", a.veh ? null : A4.trunk(v)]];
         }
         if (a.mort) pr = [];
         else if (a.act && a.act.type === "mortar") pr = [["", a.act.stow ? a.act.stow === 1 ? "Guardando " + (a.carry ? g.cargo.nameOf(a.carry) : "") : "Sac\xE1ndola del veh\xEDculo" : `${a.carry ? "Montando" : "Recogiendo"} ${a.act.trip ? "la " + EMPK[a.act.trip].s : "el mortero"}`]];
-        else if (pc.tube && a.alive && !a.veh) pr = [["F", `Usar el mortero, ${pc.tube.left} granadas`], ["mant\xE9n F", "Recogerlo"]];
-        else if (a.carry && a.alive && !a.veh && g.cargo.slot(a)) pr = [["mant\xE9n F", `Guardar ${g.cargo.nameOf(a.carry)}`]];
+        else if (pc.tube && a.alive && !a.veh) pr = [["F", `Usar el mortero, ${pc.tube.left} granadas`, A4.at("tubo", pc.tube)], ["mant\xE9n F", "Recogerlo", A4.at("tubo", pc.tube)]];
+        else if (a.carry && a.alive && !a.veh && g.cargo.slot(a)) pr = [["mant\xE9n F", `Guardar ${g.cargo.nameOf(a.carry)}`, A4.trunk(g.cargo.slot(a))]];
         else if (a.carry && a.alive && !a.veh && !pr.length) pr = [["mant\xE9n F", `Montar ${a.carry.trip ? "la " + EMPK[a.carry.kind].s : "el mortero"}`]];
         if (!pr.length && a.alive && pc.overHint) pr = pc.overHint > 0 ? a.overT ? [] : [["mant\xE9n Espacio", "Disparar por encima, a ciegas"]] : a.overT ? [["", "Demasiado alto para pasar el arma por encima"]] : [];
         if (pc.gHold) {
@@ -61013,9 +61572,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           }
         }
         if (pc.actN && pc.actN.id === "radio" && a.alive) {
-          if (pc.recOK) pr = [["F", pc.actN.l]];
+          if (pc.recOK) pr = [["F", pc.actN.l, A4.act]];
         } else if (pc.actN && a.alive && !alert && pc.recOK) {
-          const q = ["mant\xE9n F", pc.actN.l];
+          const q = ["mant\xE9n F", pc.actN.l, a.veh ? null : A4.act];
           pr = a.veh ? [q, ...pr.filter(([k]) => k !== "F").slice(0, 2)] : [q, ...pr.filter(([k]) => k === "F").slice(0, 1)];
         }
         this.prompt(pr, alert, a, pc, d);
@@ -61129,10 +61688,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       if (!a.alive || g.paused || g.mapOpen) return;
       x.globalAlpha = 1;
       const [px, py] = R3.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp2.sx, my = inp2.sy, d = Math.hypot(inp2.wx - a.x, inp2.wy - a.y);
-      if (this.prO) {
-        const o = this.prO, dx = o.x - a.x, dy = o.y - a.y, D7 = Math.hypot(dx, dy) || 1, k = Math.min(D7, 1.7) / D7, [sx, sy] = R3.toScreen(a.x + dx * k, a.y + dy * k);
-        $3("prompt").style.transform = `translate(${Math.round(clamp(sx + 14, 8, innerWidth - 220))}px,${Math.round(clamp(sy + 14, 8, innerHeight - 60))}px)`;
-      }
+      this.pin(R3, inp2);
       const rad = clamp(Math.tan(pc.spread) * d * R3.view0.ppm, 5, 140), noAim = !!a.mort;
       if (a.pv && a.veh) this.sector(x, a, R3);
       x.globalAlpha = noAim ? 0 : 1;
@@ -61665,8 +62221,8 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         }
         const cx = W2 / 2, cy = H5 / 2, an = Math.atan2(sy - cy, sx - cx), m = 15, k = Math.min((W2 / 2 - m) / Math.abs(Math.cos(an) || 1e-6), (H5 / 2 - m) / Math.abs(Math.sin(an) || 1e-6));
         let ex = cx + Math.cos(an) * k, ey = cy + Math.sin(an) * k;
-        const side2 = Math.abs(ex - cx) > W2 / 2 - m - 2, dir = ex < cx ? -1 : 1;
-        if (side2) {
+        const side3 = Math.abs(ex - cx) > W2 / 2 - m - 2, dir = ex < cx ? -1 : 1;
+        if (side3) {
           if (dir < 0 && ey < 24 * rem) ey = 24 * rem;
           if (dir > 0 && mini && ey < 16.5 * rem) ey = 16.5 * rem;
           if (dir > 0 && ey > H5 - 10 * rem) ey = H5 - 10 * rem;
@@ -61678,7 +62234,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           } else ex = Math.max(14 * rem, Math.min(W2 - 16 * rem, ex));
           for (let n = 0; n < 6 && used.some((u) => u[2] === 0 && Math.abs(u[1] - ey) < 9 && Math.abs(u[0] - ex) < 92); n++) ex += 92;
         }
-        used.push([ex, ey, side2 ? dir : 0]);
+        used.push([ex, ey, side3 ? dir : 0]);
         x.globalAlpha = q.small ? 0.68 : 0.92;
         x.save();
         x.translate(ex, ey);
@@ -61691,9 +62247,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         x.closePath();
         x.fill();
         x.restore();
-        x.textAlign = side2 ? dir < 0 ? "left" : "right" : "center";
+        x.textAlign = side3 ? dir < 0 ? "left" : "right" : "center";
         const s = `${q.t}, ${D7}`;
-        if (side2) x.fillText(s, ex - dir * 12, ey + 4);
+        if (side3) x.fillText(s, ex - dir * 12, ey + 4);
         else x.fillText(s, ex, ey < cy ? ey + 18 : ey - 11);
         x.textAlign = "center";
       }
@@ -62634,30 +63190,30 @@ void main(){
       const $6 = (s) => root.querySelector(s);
       this.stL = $6("#stL");
       this.stR = $6("#stR");
-      for (const [zid, side2] of [["#tzL", "L"], ["#tzR", "R"]]) {
+      for (const [zid, side3] of [["#tzL", "L"], ["#tzR", "R"]]) {
         const z = $6(zid);
         z.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           this.wake();
-          if (this.sticks[side2]) return;
+          if (this.sticks[side3]) return;
           z.setPointerCapture(e.pointerId);
-          this.sticks[side2] = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
-          this.drawStick(side2);
+          this.sticks[side3] = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+          this.drawStick(side3);
         });
         z.addEventListener("pointermove", (e) => {
-          const S8 = this.sticks[side2];
+          const S8 = this.sticks[side3];
           if (!S8 || S8.id !== e.pointerId) return;
           e.preventDefault();
           S8.x = e.clientX;
           S8.y = e.clientY;
-          this.drawStick(side2);
+          this.drawStick(side3);
         });
         const end2 = (e) => {
-          const S8 = this.sticks[side2];
+          const S8 = this.sticks[side3];
           if (!S8 || S8.id !== e.pointerId) return;
-          this.sticks[side2] = null;
-          this.drawStick(side2);
-          if (side2 === "R") this.aimFire = false;
+          this.sticks[side3] = null;
+          this.drawStick(side3);
+          if (side3 === "R") this.aimFire = false;
         };
         z.addEventListener("pointerup", end2);
         z.addEventListener("pointercancel", end2);
@@ -62799,8 +63355,8 @@ void main(){
       this.keyDown(code);
       setTimeout(() => this.keyUp(code), 70);
     }
-    drawStick(side2) {
-      const S8 = this.sticks[side2], el2 = side2 === "L" ? this.stL : this.stR;
+    drawStick(side3) {
+      const S8 = this.sticks[side3], el2 = side3 === "L" ? this.stL : this.stR;
       if (!S8) {
         el2.style.display = "none";
         return;
@@ -62810,8 +63366,8 @@ void main(){
       el2.style.left = S8.x0 + "px";
       el2.style.top = S8.y0 + "px";
       el2.firstChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-      el2.classList.toggle("hot", side2 === "R" && l > R3 * 0.9);
-      el2.classList.toggle("run", side2 === "L" && l > R3 * 0.92);
+      el2.classList.toggle("hot", side3 === "R" && l > R3 * 0.9);
+      el2.classList.toggle("run", side3 === "L" && l > R3 * 0.92);
     }
     // cada paso: vuelca los sticks y botones al estado de entrada del juego
     update() {
@@ -62865,18 +63421,18 @@ void main(){
   function packet(h3, parts) {
     let n = 0;
     for (const p of parts) n += p.length;
-    const len5 = [];
+    const len6 = [];
     let x = n;
     do {
       let d = x % 128;
       x = Math.floor(x / 128);
       if (x > 0) d |= 128;
-      len5.push(d);
+      len6.push(d);
     } while (x > 0);
-    const out3 = new Uint8Array(1 + len5.length + n);
+    const out3 = new Uint8Array(1 + len6.length + n);
     out3[0] = h3;
-    out3.set(len5, 1);
-    let o = 1 + len5.length;
+    out3.set(len6, 1);
+    let o = 1 + len6.length;
     for (const p of parts) {
       out3.set(p, o);
       o += p.length;
@@ -62968,9 +63524,9 @@ void main(){
       b.set(chunk, this.buf.length);
       let o = 0;
       while (o + 2 <= b.length) {
-        let mult = 1, len5 = 0, i = o + 1, ok2 = false;
+        let mult = 1, len6 = 0, i = o + 1, ok2 = false;
         for (; i < b.length && i < o + 5; i++) {
-          len5 += (b[i] & 127) * mult;
+          len6 += (b[i] & 127) * mult;
           mult *= 128;
           if (!(b[i] & 128)) {
             ok2 = true;
@@ -62978,15 +63534,15 @@ void main(){
             break;
           }
         }
-        if (!ok2 || i + len5 > b.length) break;
-        const type = b[o] >> 4, body = b.subarray(i, i + len5);
+        if (!ok2 || i + len6 > b.length) break;
+        const type = b[o] >> 4, body = b.subarray(i, i + len6);
         if (type === 2) onConnack(body[1]);
         else if (type === 3) {
           const qos = b[o] >> 1 & 3, tl = body[0] << 8 | body[1], topic = dec.decode(body.subarray(2, 2 + tl));
           const p = body.subarray(2 + tl + (qos ? 2 : 0));
           this.onmsg && this.onmsg(topic, p.slice());
         }
-        o = i + len5;
+        o = i + len6;
       }
       this.buf = b.slice(o);
     }
@@ -63962,7 +64518,7 @@ void main(){
   };
 
   // js/net/codec.js
-  var KIND3 = 2;
+  var KIND4 = 2;
   var ENT = 29;
   var HEAD3 = 7;
   var PKT = 1100;
@@ -64018,7 +64574,7 @@ void main(){
     let e = 0, m = 0;
     do {
       const n = Math.min(PER, ents.length - e), k = Math.min(255, emps.length - m, Math.floor((PKT - HEAD3 - 1 - n * ENT) / 4)), b = new ArrayBuffer(HEAD3 + n * ENT + 1 + k * 4), v = new DataView(b);
-      v.setUint8(0, KIND3);
+      v.setUint8(0, KIND4);
       v.setFloat32(1, time);
       v.setUint16(5, n);
       let o = HEAD3;
@@ -64081,7 +64637,7 @@ void main(){
   }
   function decode(b) {
     const v = new DataView(b);
-    if (b.byteLength < HEAD3 + 1 || v.getUint8(0) !== KIND3) return null;
+    if (b.byteLength < HEAD3 + 1 || v.getUint8(0) !== KIND4) return null;
     const t = v.getFloat32(1), n = v.getUint16(5), ents = [];
     let o = HEAD3;
     if (HEAD3 + n * ENT + 1 > b.byteLength) return null;
@@ -64172,7 +64728,7 @@ void main(){
   var F3 = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192, over: 16384, sit: 32768 };
   var NEAR7 = 130;
   var FAR_N = 8;
-  var REACH8 = 4;
+  var REACH9 = 4;
   var lerpA = (a, b, t) => {
     let d = wrapA(b - a);
     return a + d * t;
@@ -64755,7 +65311,7 @@ void main(){
       }
     }
     // ¿puede ese invitado hacer algo ahí? Su personaje, vivo y al alcance
-    reach(id, from, x, y2, r = REACH8) {
+    reach(id, from, x, y2, r = REACH9) {
       const a = this.byId.get(id);
       return a && a.owner === from && a.human && a.alive && Math.hypot(a.x - x, a.y - y2) <= r ? a : null;
     }
@@ -65073,7 +65629,7 @@ void main(){
             else g.doors.restore(m.i, [m.open ? 1 : 0, m.locked ? 1 : 0, -1, m.sw ?? 1]);
             return;
           }
-          if (H5 && (!this.reach(m.by, from, d.cx, d.cy, REACH8 + d.w) || m.open && d.locked)) {
+          if (H5 && (!this.reach(m.by, from, d.cx, d.cy, REACH9 + d.w) || m.open && d.locked)) {
             L2.send({ t: "door", i: m.i, open: d.open, sw: d.swing, kick: false, by: 0, locked: d.locked });
             return;
           }
@@ -65087,7 +65643,7 @@ void main(){
         }
         case "kick": {
           if (!H5) return;
-          const d = g.doors.get(m.i), by = d && this.reach(m.by, from, d.cx, d.cy, REACH8 + d.w);
+          const d = g.doors.get(m.i), by = d && this.reach(m.by, from, d.cx, d.cy, REACH9 + d.w);
           if (!by || d.open) return;
           g.doors.toggle(d, by, !!m.k);
           return;
@@ -65135,7 +65691,7 @@ void main(){
           if (!by || by.owner !== from || !it) return;
           const no = this.no[from];
           if (no && no.has(it.uid)) return;
-          const ok2 = Math.hypot(by.x - m.x, by.y - m.y) <= REACH8;
+          const ok2 = Math.hypot(by.x - m.x, by.y - m.y) <= REACH9;
           this.hold = /* @__PURE__ */ new Set();
           const b = g.loot.drop(ok2 ? m.x : by.x, ok2 ? m.y : by.y, it), Q3 = this.hold;
           this.hold = null;
