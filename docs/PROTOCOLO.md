@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v13
+# Protocolo de red · uc-v14
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -189,3 +189,10 @@ Lo que el perro lleva en la boca es una caja `k: 'mouth'` con identificador `q` 
 - El invitado que lleva el perro manda cada ladrido: `{ t: 'opact', id: 'k9bark<0 alto | 1 bajito>_<rumbo × 100>', by }`. El anfitrión hace el ruido, señala bombas, distrae a la milicia y avisa al equipo.
 - La señal, a todos: `{ t: 'k9', k: 'sig', id: <perro>, c: 'foe|mine|hurt|door|doc|gun|arm|', a: <rumbo>, q: <1 bajito>, n: <veces seguidas> }`. Cada uno la enseña si está a menos de 75 m (17 si es bajito).
 - Cada vez que cae malherido, la máquina que lo lleva lo dice (`k9fall_<veces>`) y el anfitrión lo reparte: `{ t: 'k9', k: 'falls', id, n }`. A la tercera va el mensaje `death` de siempre.
+
+## Manos y sangre (uc-v14)
+
+- Mientras alguien recarga y no hace ningún gesto, el byte de zona lleva cómo: bit 0, de emergencia; bits 1 a 3, qué le está fallando (0, nada; 1 a 5, `sim/mags.js`). El avance del gesto es entonces el del fallo.
+- Gesto nuevo al final de la lista: `magchk`, comprobar el cargador.
+- El anfitrión reparte las gotas de los heridos cada 0,4 s: `{ t: 'gota', L: [[<personaje>, x, y, <tamaño>], …] }`. Cada uno las pinta y las guarda para el olfato del perro.
+- Los cargadores que caen al suelo van por el botín de siempre (`drop`).

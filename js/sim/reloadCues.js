@@ -4,6 +4,8 @@ const box = (s, k = 1) => ({ tac: [[0.03, 'cloth', 0.5], [0.12, s + '_out', 1], 
 // los AK y el Mk 14: además de meter el cargador basculando, la derecha tira del cerrojo y lo suelta
 const rock = (s) => ({ tac: [[0.03, 'cloth', 0.5], [0.105, s + '_out', 1], [0.37, 'pouch', 0.6], [0.45, 'draw', 0.7], [0.54, s + '_hook', 0.8], [0.6, s + '_in', 1]], empty: [[0.03, 'cloth', 0.5], [0.105, s + '_out', 1], [0.37, 'pouch', 0.6], [0.45, 'draw', 0.7], [0.54, s + '_hook', 0.8], [0.6, s + '_in', 1], [0.795, s + '_back', 1], [0.88, s + '_go', 1]] });
 const belt = (s) => { const L = [[0.085, s + '_open', 1], [0.2, s + '_drag', 0.7], [0.235, s + '_off', 1], [0.4, 'pouch', 0.8], [0.6, s + '_on', 1], [0.67, s + '_lay', 1], [0.8, s + '_shut', 1.1], [0.845, s + '_back', 1], [0.905, s + '_go', 1.1]]; return { tac: L, empty: L }; };
+// recarga de emergencia: el viejo sale despedido mientras la otra mano ya va a por el nuevo
+const rush = (s, k) => { const L = [[0.03, 'cloth', 0.6], [0.11, s + '_out', 1.1], [0.19, 'pouch', 0.8], [0.29, 'draw', 0.8], ...(k ? [[0.53, s + '_hook', 0.8]] : []), [0.595, s + '_in', 1.15]]; return { tac: L, empty: L.concat(k ? [[0.795, s + '_back', 1], [0.88, s + '_go', 1]] : [[0.86, s + '_go', 1]]) }; };
 const one = (L) => ({ tac: L, empty: L });
 export const CUES = {
   m4: box('m4'), m4gl: box('m4'), g19: box('g19'), mk14: rock('mk14'), akm: rock('akm'), ak74: rock('ak74'), rpk: rock('rpk'), svd: rock('svd'),
@@ -15,7 +17,8 @@ export const CUES = {
   m1014: { tac: [[0.45, 'pouch', 0.3], [0.86, 'm1014_shell', 1]], empty: [[0.45, 'pouch', 0.3], [0.86, 'm1014_shell', 1], [0.965, 'm1014_go', 1]] },
 };
 const SOFT = { cloth: 0.3, pouch: 0.34, draw: 0.38, rpg_grab: 0.6 };
-export const cuesOf = (gun) => { const C = CUES[gun.id] || CUES.akm; return gun.empty ? C.empty : C.tac; };
+const FAST = { m4: rush('m4'), m4gl: rush('m4'), g19: rush('g19'), mk14: rush('mk14', 1), akm: rush('akm', 1), ak74: rush('ak74', 1), rpk: rush('rpk', 1), svd: rush('svd', 1) };
+export const cuesOf = (gun) => { const C = (gun.fast && FAST[gun.id]) || CUES[gun.id] || CUES.akm; return gun.empty ? C.empty : C.tac; };
 // lo que toca sonar al pasar de la fracción a a la b de la recarga
 export function playCues(A, gun, a, b, x, y) { if (!A) return; for (const [t, k, g] of cuesOf(gun)) if (t > a && t <= b) A.foley('rl_' + k, x, y, g * (SOFT[k] || 1)); }
 // tirar del cerrojo fuera de una recarga (encasquillamiento, comprobar): atrás y adelante

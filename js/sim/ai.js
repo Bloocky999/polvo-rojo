@@ -69,6 +69,8 @@ export const DIFF = {
 const D = (g) => DIFF[g.diff] || DIFF.veterano;
 let pathBudget = 0; export const resetPathBudget = () => { pathBudget = 4; }; export const pathsLeft = () => pathBudget;
 // un civil (bando 2) no es enemigo de nadie
+// con el cañón contra algo no se puede tirar: un paso atrás y, si no hay sitio, a un lado
+function unwall(ai, dt) { const a = ai.a; if (ai.path) return; ai.wlk = (ai.wlk || 0) + dt; if (ai.wlk < 0.5) return; ai.wlk = -0.6; const W = ai.g.world; for (const q of [Math.PI, 2.2, -2.2, 1.5, -1.5]) { const x = a.x + Math.cos(a.aim + q) * 0.75, y = a.y + Math.sin(a.aim + q) * 0.75, i = W.idx(x, y); if (i >= 0 && !W.block[i]) { ai.goto(x, y); return; } } }
 const isEnemy = (a, b) => !!b && b.team !== undefined && a.team !== undefined && a.team !== b.team && a.team < 2 && b.team < 2;
 
 // iluminación aparente de un objetivo (0..1.2)
@@ -427,7 +429,7 @@ export class AI {
     if (this.morale < 0.2 && !this.fled && !this.mg && this.state !== 'wounded' && this.state !== 'withdraw' && this.know && this.role !== 'leader') { this.fled = true; if (a.mount) a.mount.dismount(); this.set('flee'); this.voiceT = 0; this.say('flee', 1); const c = this.findCover(this.know, 'flee'); if (c) this.goto(c.x, c.y); }
     // llegar al puesto de un arma fija
     if (this.goMount && !a.mount) { const M = this.goMount, [sx, sy] = M.seatRest; if (!M.free()) this.goMount = null; else if (dist(a.x, a.y, sx, sy) < 0.7) { if (M.mount(a)) { this.say('mount', 0.5); this.state = 'combat'; } this.goMount = null; } else if (!this.path) this.goto(sx, sy); }
-    if (this.lure && g.k9.decoy.step(this)) return;
+    if (this.lure && g.k9.decoy.step(this)) return; if (g.spoor && g.spoor.follow(this)) return;
     switch (this.state) {
       case 'idle':
         this.lookT -= 0.12; if (this.lookT <= 0) { this.lookT = rnd(2.5, 6); this.lookAng = this.home.dir + rnd(-1.2, 1.2); }
@@ -665,6 +667,7 @@ export class AI {
   fireLogic(dt, tx, ty, vis) {
     const a = this.a; if (a.bare9 || (a.downed && !a.seated)) return; /* tendido o sin arma no se dispara */ if (a.mount && a.mount.list && !a.mount.main.chamber && a.mount.sel === 0) a.mount.select(1); const gun = a.gun, g = this.g, mounted = !!a.mount, heavy = this.mg || mounted || this.cRole === 'base' || this.heavyW, sq = this.squad;
     if (gun.reload >= 0 || a.busy) return;
+    if (a.wall > 0.35 && !a.mount && !a.veh && gun.mag + gun.chamber > 0) { unwall(this, dt); return; } this.wlk = 0;
     if (gun.mag === 0 && gun.chamber === 0) { if (a.startReload()) reloading(this); return; }
     const d = dist(a.x, a.y, tx, ty), since = g.time - this.lastSeen;
     // juego limpio contra jugadores: ningún disparo desde más allá de lo que el jugador puede llegar a ver
@@ -1191,6 +1194,7 @@ export class FriendlyAI extends AI {
     // escopeta: si hay blanco a tiro con cartuchos dentro, corta la carga; fuera de 45 m no gasta perdigones
     if (gun.tubeLoad && vis && gun.mag + gun.chamber >= 2) { gun.reload = -1; gun.tubeLoad = false; }
     if (gun.reload >= 0 || a.busy) return;
+    if (a.wall > 0.35 && !a.mount && !a.veh && gun.mag + gun.chamber > 0) { unwall(this, dt); return; } this.wlk = 0;
     if (gun.w.pellets && gun.ammo !== 'slug' && dist(a.x, a.y, tx, ty) > 45) { if (gun.mag + gun.chamber < gun.w.mag && !vis) a.startReload(); return; }
     if (gun.mag === 0 && gun.chamber === 0) { if (a.startReload()) this.callout('¡Recargando!', 'reload'); return; }
     if (area) { // supresión: ráfagas cortas y continuas sobre la zona

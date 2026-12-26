@@ -2,6 +2,8 @@
 // del portaplacas, los bolsillos y la mochila, y lo que tenga al lado (un cuerpo, un maletero, el suelo). Las cosas se arrastran a donde hacen
 // falta: una venda a la pierna herida, un cargador al arma, munición suelta a un cargador. R gira lo que se arrastra, doble clic lo usa o lo pasa
 // de un sitio a otro y clic derecho abre el resto de acciones. Los iconos se dibujan por código, a la escala de la rejilla.
+import { rough, ROUGH } from '../sim/mags.js';
+import { ui } from './kit.js';
 import { AMMO, CAL, AMMO_DEF } from '../sim/weapons.js';
 import { ITEMS, Grid, mkItem, iw, ih, itemKg, MAGITEM, suits } from '../sim/items.js';
 import { Body, znOf } from './body.js';
@@ -93,7 +95,7 @@ export class InventoryUI {
     const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px'; const x = c.getContext('2d'); x.scale(2, 2);
     if (inSlot) { const r = it.rot; it.rot = false; drawIcon(x, it, W, H, CELL / MMC); it.rot = r; } else drawIcon(x, it, W, H);
     e.appendChild(c); if (!inSlot) { const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.def.short || it.def.name; e.appendChild(nm); }
-    let badge = ''; if (it.def.kind === 'mag') badge = it.def.cap > 1 ? `${it.ammo && it.ammo !== AMMO_DEF[CAL[it.def.magType]] ? AMMO[it.ammo].short + ' ' : ''}${it.count}/${it.def.cap}` : ''; else if (it.def.kind === 'ammo') badge = `${it.count}`; else if (it.def.kind === 'med' && it.def.uses > 1) badge = `${it.uses}/${it.def.uses}`; else if (it.def.kind === 'weapon' || (it.def.kind === 'heavy' && it.gun)) badge = `${it.gun.mag + it.gun.chamber}`; else if (it.st) badge = `${it.st.he + it.st.smk + it.st.ill}`;
+    let badge = ''; if (it.def.kind === 'mag') badge = it.def.cap > 1 ? `${it.ammo && it.ammo !== AMMO_DEF[CAL[it.def.magType]] ? AMMO[it.ammo].short + ' ' : ''}${ui.mag === 'chk' ? ROUGH[rough(it.count, it.def.cap)].replace('Menos de la mitad', '< ½').replace('Más de la mitad', '> ½').replace('Por la mitad', '½') : `${it.count}/${it.def.cap}`}` : ''; else if (it.def.kind === 'ammo') badge = `${it.count}`; else if (it.def.kind === 'med' && it.def.uses > 1) badge = `${it.uses}/${it.def.uses}`; else if (it.def.kind === 'weapon' || (it.def.kind === 'heavy' && it.gun)) badge = `${it.gun.mag + it.gun.chamber}`; else if (it.st) badge = `${it.st.he + it.st.smk + it.st.ill}`;
     if (badge) { const b = document.createElement('span'); b.className = 'bd'; b.textContent = badge; e.appendChild(b); }
     e.addEventListener('pointerdown', (ev) => this.onDown(ev, it, e));
     e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); this.menu(ev, it); });
@@ -101,7 +103,7 @@ export class InventoryUI {
     return e;
   }
   tip(ev, it) { if (this.drag) return; const t = $('invTip'), d = it.def; let extra = '';
-    if (d.kind === 'mag') extra = `${it.count} / ${d.cap} cartuchos${it.ammo && AMMO[it.ammo] ? ', ' + AMMO[it.ammo].name : ''}`; else if (d.kind === 'ammo') extra = `${it.count} / ${d.cap} cartuchos sueltos, arrástrala sobre un cargador para llenarlo`; else if (d.kind === 'med') extra = `${it.uses} uso${it.uses > 1 ? 's' : ''}, ${d.time.toFixed(1)} s`; else if (d.kind === 'heavy') extra = it.gun ? `${it.gun.w.cal}, ${it.gun.mag + it.gun.chamber} en el arma y ${it.gun.mags.length} ${it.gun.mags.length === 1 ? 'cinta' : 'cintas'} más. Doble clic para cargarla a cuestas` : `${it.st.he} explosivas, ${it.st.smk} de humo y ${it.st.ill} de iluminación. Doble clic para cargarlo a cuestas`; else if (d.kind === 'weapon') extra = `${it.gun.w.cal}, ${it.gun.mag + it.gun.chamber} en el arma`; else if (d.kind === 'pack') extra = `Capacidad ${d.grid[0]}×${d.grid[1]}`;
+    if (d.kind === 'mag') extra = `${ui.mag === 'chk' && d.cap > 1 ? `${ROUGH[rough(it.count, d.cap)]}, de ${d.cap}` : `${it.count} / ${d.cap} cartuchos`}${it.ammo && AMMO[it.ammo] ? ', ' + AMMO[it.ammo].name : ''}`; else if (d.kind === 'ammo') extra = `${it.count} / ${d.cap} cartuchos sueltos, arrástrala sobre un cargador para llenarlo`; else if (d.kind === 'med') extra = `${it.uses} uso${it.uses > 1 ? 's' : ''}, ${d.time.toFixed(1)} s`; else if (d.kind === 'heavy') extra = it.gun ? `${it.gun.w.cal}, ${it.gun.mag + it.gun.chamber} en el arma y ${it.gun.mags.length} ${it.gun.mags.length === 1 ? 'cinta' : 'cintas'} más. Doble clic para cargarla a cuestas` : `${it.st.he} explosivas, ${it.st.smk} de humo y ${it.st.ill} de iluminación. Doble clic para cargarlo a cuestas`; else if (d.kind === 'weapon') extra = `${it.gun.w.cal}, ${it.gun.mag + it.gun.chamber} en el arma`; else if (d.kind === 'pack') extra = `Capacidad ${d.grid[0]}×${d.grid[1]}`;
     t.innerHTML = `<b>${d.name}</b><span>${extra}</span>${d.desc ? `<p>${d.desc}</p>` : ''}<i>${itemKg(it).toFixed(2)} kg, ${d.w}×${d.h}</i>`; t.hidden = false; const r = ev.currentTarget.getBoundingClientRect(); t.style.left = Math.min(innerWidth - 280, r.right + 8) + 'px'; t.style.top = Math.max(8, r.top) + 'px'; }
   // ---------- arrastre
   onDown(ev, it, el) {

@@ -115,7 +115,8 @@ export class FX {
     if (heavy || kind === 'm1014') for (let k = 0; k < 2; k++) { const a = ang + rnd(-0.6, 0.6), d = rnd(0.4, 1.3); this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, z: 0.05, vx: Math.cos(a) * rnd(0.5, 1.8), vy: Math.sin(a) * rnd(0.5, 1.8), s0: 0.25, s1: rnd(0.7, 1.3), a0: 0.2, a1: 0, life: rnd(0.6, 1.3), drag: 0.08, tint: 0xbfae90, wind: 0.7, solid: 0.1 }); }
   }
   casing(x, y, ang, gun, onLand) { this.cases.eject(x + Math.cos(ang) * 0.12, y + Math.sin(ang) * 0.12, ang, gun, onLand); }
-  magDrop(x, y, ang) { this.spawn('low', this.T.mag, { x, y, z: 1.0, vx: Math.cos(ang) * 0.6 + rnd(-0.3, 0.3), vy: Math.sin(ang) * 0.6 + rnd(-0.3, 0.3), vz: 0.2, grav: 9.8, bounce: 0.2, s0: 0.2, life: 3, vr: rnd(-6, 6), drag: 0.4, land: (p, f) => { if (f) { this.decal(this.T.mag, p.x, p.y, 0.2, p.rot, 0xffffff, 1); this.g.audio?.oneShot('magdrop', p.x, p.y, 0.8); } } }); }
+  // loot: queda en el suelo para recogerlo, así que no se pinta dos veces
+  magDrop(x, y, ang, loot) { this.spawn('low', this.T.mag, { x, y, z: 1.0, vx: Math.cos(ang) * 0.6 + rnd(-0.3, 0.3), vy: Math.sin(ang) * 0.6 + rnd(-0.3, 0.3), vz: 0.2, grav: 9.8, bounce: 0.2, s0: 0.2, life: 3, vr: rnd(-6, 6), drag: 0.4, land: (p, f) => { if (f) { if (!loot) this.decal(this.T.mag, p.x, p.y, 0.2, p.rot, 0xffffff, 1); this.g.audio?.oneShot('magdrop', p.x, p.y, 0.8); } } }); }
   smokeTrail(x, y) { if (Math.random() > 0.3) return; this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, s0: 0.15, s1: 0.6, a0: 0.12, a1: 0, life: 1.2, drag: 0.3, tint: 0xcfcac2, wind: 1 }); }
   // ---------------------------------------------------------- impactos
   impact(x, y, z, style, chip, nx, ny, rico) {
@@ -172,6 +173,8 @@ export class FX {
     this.spawn('low', this.T.puff[0], { x, y, z: 1.2, vx: dx * 1.2, vy: dy * 1.2, s0: 0.15, s1: 0.5, a0: 0.4, a1: 0, life: 0.35, tint: 0x8a1010, drag: 0.2 });
     const d = rnd(0.4, 1.3); this.decal(this.T.splat, x + dx * d, y + dy * d, rnd(0.4, 0.8) * amount, Math.atan2(dy, dx), 0x5a0808, 0.75, 1.6);
   }
+  // gota de quien va herido. s: lo que sangra
+  drip(x, y, s = 1) { const r = rnd(0.055, 0.085) * (0.7 + s * 0.6); this.decal(this.T.drop, x, y, r, rnd(TAU), 0x6a0b0b, 0.92, rnd(1, 1.35)); for (let k = 0, n = Math.round(s * rnd(0.6, 3)); k < n; k++) { const a = rnd(TAU), d = r * rnd(0.7, 1.7); this.decal(this.T.drop, x + Math.cos(a) * d, y + Math.sin(a) * d, r * rnd(0.22, 0.5), 0, 0x5c0909, 0.88); } if (s > 0.9 && Math.random() < 0.3) this.decal(this.T.splat, x, y, rnd(0.2, 0.3), rnd(TAU), 0x5a0808, 0.7); }
   bloodPool(x, y, size = 1.1) {
     const sp = new PX.Sprite(this.T.pool); sp.anchor.set(0.5); sp.position.set(x, y); sp.tint = 0x4a0606; sp.alpha = 0.88; sp.rotation = rnd(TAU); sp.scale.set(0.0006, 0.0005); this.R.lowProps.addChild(sp);
     let t = 0; const T = 14; this.dyn.push({ update: (dt) => { t += dt; const s = size * Math.min(1, Math.sqrt(t / T)) / 128 + 0.0005; sp.scale.set(s * 1.2, s); if (t >= T) { this.decal(this.T.pool, x, y, size, sp.rotation, 0x4a0606, 0.88, 1.2); sp.destroy(); return true; } return false; } });
@@ -180,8 +183,8 @@ export class FX {
   // kg: lo que pesa quien pisa · a: quién · run: a la carrera. En suelo blando queda la huella; con la suela manchada, además, su rastro de sangre
   footprint(x, y, ang, side, bloody, kg = 90, a = null, run = false) {
     const W = this.g.world, i = W.idx(x, y), gm = i < 0 ? -1 : W.debris[i] ? -1 : W.gmat[i], c = Math.cos(ang), s = Math.sin(ang), hid = !!a && a.team === 1 && a._vis === false;
-    if (a && a.k9) { const z = 0.06 + 0.0008 * a.br.kg, w = a.small ? 0.045 : 0.075, l = a.small ? 0.12 : 0.19; for (const [u, v] of run ? [[l * 0.7, side * w * 0.6], [l * 0.35, -side * w]] : [[l, side * w], [-l, side * w * 1.05]]) { const X = x + c * u - s * v, Y = y + s * u + c * v; this.prints.add(X, Y, ang + (Math.random() - 0.5) * 0.24, side, kg, gm, z, run, hid); if (bloody > 0.05) this.decal(this.T.drop, X, Y, 0.055, ang, 0x4a0808, 0.45 * bloody); } return; }
-    const X = x - s * 0.1 * side, Y = y + c * 0.1 * side; this.prints.add(X, Y, ang + side * 0.1, side, kg, gm, 0, run, hid); if (bloody > 0.05) this.decal(this.T.foot, X, Y, 0.13, ang + Math.PI / 2, 0x4a0808, 0.45 * bloody);
+    if (a && a.k9) { const z = 0.06 + 0.0008 * a.br.kg, w = a.small ? 0.045 : 0.075, l = a.small ? 0.12 : 0.19; for (const [u, v] of run ? [[l * 0.7, side * w * 0.6], [l * 0.35, -side * w]] : [[l, side * w], [-l, side * w * 1.05]]) { const X = x + c * u - s * v, Y = y + s * u + c * v; this.prints.add(X, Y, ang + (Math.random() - 0.5) * 0.24, side, kg, gm, z, run, hid); if (bloody > 0.05) this.decal(this.T.drop, X, Y, 0.07, ang, 0x5c0909, 0.85 * Math.sqrt(bloody)); } return; }
+    const X = x - s * 0.1 * side, Y = y + c * 0.1 * side; this.prints.add(X, Y, ang + side * 0.1, side, kg, gm, 0, run, hid); if (bloody > 0.05) this.decal(this.T.foot, X, Y, 0.135, ang + Math.PI / 2, 0x5c0909, 0.88 * Math.sqrt(bloody));
   }
   glassBreak(x0, y0, x1, y1) {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(x1 - x0, y1 - y0);

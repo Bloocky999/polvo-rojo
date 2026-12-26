@@ -6,7 +6,8 @@ import { DRAW, KNEEL, CIVIL } from './gestures.js';
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
 import { lying, STAND, SEAT } from './downed.js';
 import { spring, nudge, foot, cycle, reachOf, HEFT } from './motion.js';
-import { reloadPose, BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
+import { BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
+import { gunWork, checkPose } from './handwork.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
 const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return (r << 16) | (g << 8) | b; };
@@ -317,6 +318,8 @@ export class Rig {
     this.ov = lerp(this.ov || 0, Math.max(a.over || 0, a.blind ? 1 : 0), Math.min(1, dt * 12)); { const w = this.ov, t = w > 0.45; if (t !== !!this.ovZ && this.head.parent === this.upper) this.layers(t); if (w > 0.01) { gx = lerp(gx, G.pistol ? 2 : -13, w); gy = lerp(gy, 0.5, w); gr = lerp(gr, Math.sin(this.bt * 0.9) * 0.03, w) + rec * w * (Math.random() - 0.5) * 0.16; this.gun.scale.set(this.gun.scale.x * (1 + 0.2 * w), 1 + 0.2 * w); this.upper.scale.x *= 1 - 0.06 * w; } }
     // a bordo: vertical contra el pecho, con el cañón cruzado hacia abajo (en planta queda muy corta)
     if (this.stow > 0.01) { const w = this.stow; gx = lerp(gx, STOW[0], w); gy = lerp(gy, STOW[1], w); gr = lerp(gr, STOW[2], w); this.gun.scale.x *= lerp(1, STOW[3], w); }
+    // contra la pared: se encoge hacia el hombro y, si no cabe, el cañón sube y en planta casi no se ve de largo
+    { const rl = a.reload >= 0 ? 0.35 : 1, k = (a.wall || 0) * (1 - this.stow) * (1 - this.sprint) * rl, tk = (a.tuck || 0) * (1 - k) * (1 - this.sprint) * rl; gx -= tk * (G.pistol ? 9 : 7); if (k > 0.01) { const e = k * k * (3 - 2 * k); gx = lerp(gx, G.pistol ? 3 : 9, e); gy = lerp(gy, G.pistol ? 3 : 7, e); gr = lerp(gr, -0.3, e); this.gun.scale.set(this.gun.scale.x * lerp(1, 0.4, e), this.gun.scale.y * lerp(1, 1.1, e)); } }
     gx -= rec * 4.5; gr += (Math.random() - 0.5) * rec * 0.06;
     let sup = [G.sup[0], G.sup[1]], grip = [G.grip[0], G.grip[1]], pose = null;
     // con el M203 en uso, la mano de apoyo pasa al gatillo del lanzagranadas (bajo el guardamanos)
@@ -328,9 +331,10 @@ export class Rig {
       const t = Math.min(1, a.reload), pouch = [7 - gx, -13 - gy];
       if (a.gl) { // M203: el tubo corre hacia delante, sale la vaina, entra la granada y se cierra
         const tb = [58, 5], fw = [68, 5]; pose = { mag: { on: true, x: 0, y: 0, r: 0 }, bolt: 0, tube: kf(t, [[0, 0], [0.08, 0], [0.18, 11], [0.74, 11], [0.84, 0]]) }; sup = kf(t, [[0, [50, 4.5]], [0.08, tb], [0.18, fw], [0.38, pouch], [0.45, pouch], [0.58, [50, 9]], [0.66, [49, 4.5]], [0.74, fw], [0.84, tb], [1, [50, 4.5]]]); gr += kf(t, [[0, 0], [0.12, 0.3], [0.7, 0.3], [1, 0]]); gx -= kf(t, [[0, 0], [0.12, 3], [0.8, 3], [1, 0]]); if (t > 0.42 && t < 0.66) pose.shell = [sup[0] + 1, sup[1]];
-      } else { pose = reloadPose(this.gunId, t, a.empty, G, pouch); sup = pose.l; grip = pose.r; gr += pose.rot; gx += pose.dx; gy += pose.dy; }
+      } else { pose = gunWork(this.gunId, t, a.empty, G, pouch, a.fast, a.fum); if (pose.look) { head[1] += pose.look * 2.6; headRot += pose.look * 0.16; } if (pose.tw) this.upperTwist += pose.tw; sup = pose.l; grip = pose.r; gr += pose.rot; gx += pose.dx; gy += pose.dy; }
       head[1] += 1.5 * Math.sin(Math.min(1, t * 4) * Math.PI / 2) * (t < 0.85 ? 1 : (1 - t) / 0.15); headRot += 0.18 * (t < 0.1 ? t * 10 : t < 0.75 ? 1 : Math.max(0, 1 - (t - 0.75) * 8)); // mira el arma mientras tiene las manos ocupadas
     }
+    if (act && act.type === 'magchk' && !(a.reload >= 0) && !a.mountHands) { pose = checkPose(this.gunId, Math.min(1, act.t), G); sup = pose.l; grip = pose.r; gr += pose.rot; gx += pose.dx; gy += pose.dy; head[1] += pose.look * 3; headRot += pose.look * 0.24; }
     this.gunPose(pose, this.gunId === 'rpg' && a.reload < 0 && a.spent);
     // ---- acciones con las manos
     const sling = () => { gx = 3; gy = 9; gr = 0.32; this.gun.scale.set(0.42, 1); }; // fusil colgado (escorzo: cuelga vertical)
@@ -426,7 +430,7 @@ export class Rig {
     if (a.board) { // subiendo o bajando: las manos van a la puerta, al marco o al borde de la caja
       const B = a.board; if (B.wound) { const q = WOUND[B.wound] || WOUND.thorax; hl = [q[0] + 1, q[1] - 2]; } if (B.air) { hl = lerp2(hl, [14, -34], B.air); hr = lerp2(hr, [14, 34], B.air); } if (B.L && B.wl > 0) hl = lerp2(hl, this.toLocal(a, B.L), B.wl); if (B.R && B.wr > 0) hr = lerp2(hr, this.toLocal(a, B.R), B.wr); }
     this.head.position.set(spring(S, 'hx', head[0], 17, 0.75, dt) + hlx, spring(S, 'hy', head[1], 17, 0.75, dt) + hly); this.head.rotation = spring(S, 'hd', headRot + this.look + turn * 0.22, 17, 0.62, dt) - angDiff(this.upper.rotation, a.aim); this.torso.rotation = -this.twist; // corriendo, la cabeza fija en el ratón
-    { const key = (act ? act.type : '') + (a.reload >= 0 ? 'r' : '') + (freeL ? 'l' : '') + (freeR ? 'd' : '') + (a.gl ? 'g' : '') + this.gunId; if (key !== this.hk) { if (this.hk !== undefined && this.hands && !(this.handT < 0.3 && this.h0)) { this.h0 = this.hands; this.handT = 0; } this.hk = key; } }
+    { const key = (act ? act.type : '') + (a.reload >= 0 ? 'r' + (a.fast ? 'f' : '') : '') + (freeL ? 'l' : '') + (freeR ? 'd' : '') + (a.gl ? 'g' : '') + this.gunId; if (key !== this.hk) { if (this.hk !== undefined && this.hands && !(this.handT < 0.3 && this.h0)) { this.h0 = this.hands; this.handT = 0; } this.hk = key; } }
     this.reach(hr, hl);
   }
   // manos de quien no lleva arma: sueltas y con vaivén al andar, en alto, sobre la cabeza, en las rodillas, con la escoba o con la compra

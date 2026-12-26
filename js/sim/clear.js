@@ -9,7 +9,7 @@ export class ClearOp {
   constructor(g, bid, by) { this.g = g; this.bid = bid; this.by = by; this.t0 = g.time; this.team = []; this.st = new Map(); this.R = roomsOf(g, bid); this.E = null; this.held = new Set([-1]); this.end = false; this.fail = new Map(); this.n = 0; this.sayT = new Map(); this.sN = 0; }
   static make(g, x, y, by) { const b = bidAt(g.world, x, y); if (!b) return null; const o = g._clearOp; if (o && !o.end && o.bid === b && g.time - o.t0 < 0.5) return o; const C = new ClearOp(g, b, by); if (!C.R || !C.R.in.length || !C.R.doors.some((d) => d.a < 0 || d.b < 0)) return null; return (g._clearOp = C); }
   join(m) { this.team.push(m); }
-  get L() { return this.team.filter((m) => m.a.alive && !m.a.downed && m.order.op === this); }
+  get L() { return this.team.filter((m) => m.a.alive && !m.a.downed && m.order?.op === this); }
   // ¿es una puerta de esta casa que todavía no toca abrir? (al andar no se abren solas)
   own(door) { return !this.end && this.R.doors.some((d) => d.d === door.idx && !((this.held.has(d.a) || this.known(d.a)) && (this.held.has(d.b) || this.known(d.b)))) && !(this.E || []).some((e) => e.P && e.P.D.d === door.idx && (e.ph === 'open' || e.ph === 'enter')); }
   room(i) { return this.R.rooms[i]; }
@@ -30,7 +30,7 @@ export class ClearOp {
   // ¿a quién se ve ahora mismo dentro o al lado de la casa? Lo que ve uno lo saben todos
   spot(t) { if (this.sT > t - 0.2) return this.sL; this.sT = t; const S = new Set(); for (const m of this.L) if (m.visible && m.tgt && m.tgt.alive && !m.tgt.downed) S.add(m.tgt); for (const o of S) this.lastSp = { x: o.x, y: o.y, t }; return (this.sL = [...S]); }
   // ---------------------------------------------------------------- lo que hace cada uno: destino, paso y hacia dónde apunta
-  think(m, t) { this.tick(t); if (this.end && m.order.op === this) m.order = { type: 'hold', x: m.a.x, y: m.a.y, dir: m.a.aim }; /* quien se levanta después de acabar no se queda colgado */ if (this.end || m.order.op !== this) return null; const e = this.E && this.E.find((q) => q.team.includes(m)); return e ? e.think(m, t) : { x: m.a.x, y: m.a.y, sp: 0, face: m.a.aim }; }
+  think(m, t) { this.tick(t); if (this.end && m.order?.op === this) m.order = { type: 'hold', x: m.a.x, y: m.a.y, dir: m.a.aim }; /* quien se levanta después de acabar no se queda colgado */ if (this.end || m.order?.op !== this) return null; const e = this.E && this.E.find((q) => q.team.includes(m)); return e ? e.think(m, t) : { x: m.a.x, y: m.a.y, sp: 0, face: m.a.aim }; }
   // al acabar, cada uno cubre una entrada desde dentro
   finish() {
     this.end = true; const g = this.g, L = this.L, W = g.world, E = this.R.doors.filter((d) => (d.a < 0) !== (d.b < 0) && this.held.has(Math.max(d.a, d.b))), left = this.R.in.filter((r) => !this.known(r.id)).length; const nc = g.civil ? g.civil.inside(this.R) : 0;
@@ -41,7 +41,7 @@ export class ClearOp {
 // ---------------------------------------------------------------- un equipo
 class Elem {
   constructor(op, team, i) { this.op = op; this.g = op.g; this.team = team; this.i = i; this.P = null; this.ph = 'pick'; this.pt = op.g.time; this.tk = -1; this.last = -1; this.jobs = new Map(); this.idle = false; }
-  get L() { return this.team.filter((m) => m.a.alive && !m.a.downed && m.order.op === this.op); }
+  get L() { return this.team.filter((m) => m.a.alive && !m.a.downed && m.order?.op === this.op); }
   get R() { return this.op.R; } get held() { return this.op.held; } get fail() { return this.op.fail; } get st() { return this.op.st; }
   room(i) { return this.op.room(i); } known(i) { return this.op.known(i); } say(m, t, k, gap) { this.op.say(m, t, k, gap); }
   set(ph) { this.ph = ph; this.pt = this.g.time; }

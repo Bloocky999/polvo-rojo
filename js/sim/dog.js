@@ -51,7 +51,7 @@ export class Dog extends Actor {
   partAt(x, y, k) { const u = (x - this.x) * Math.cos(this._hd) + (y - this.y) * Math.sin(this._hd); return u > 0.13 ? (k < 0.4 ? 'head' : 'thorax') : u > -0.04 ? 'thorax' : k < 0.5 ? 'stomach' : k < 0.75 ? 'legL' : 'legR'; }
   onStep() {
     const g = this.g, W = g.world, i = W.idx(this.x, this.y); if (i < 0) return; const run = this.sprint; g.audio?.paw?.(W.debris[i] ? 'glass' : STEP[W.gmat[i]], this.x, this.y, run, this.isPlayer);
-    g.noise(this.x, this.y, (run ? 6 : 2.5) * (0.7 + this.br.kg * 0.0095), 'step', this); this.foot = -this.foot; g.fx.footprint?.(this.x, this.y, Math.atan2(this.vy, this.vx), this.foot, this.bloody, this.br.kg + (this.bagK < 1 ? 4 : 0), this, run); this.bloody *= 0.8;
+    g.noise(this.x, this.y, (run ? 6 : 2.5) * (0.7 + this.br.kg * 0.0095), 'step', this); this.foot = -this.foot; g.fx.footprint?.(this.x, this.y, Math.atan2(this.vy, this.vx), this.foot, this.bloody, this.br.kg + (this.bagK < 1 ? 4 : 0), this, run); this.bloody *= 0.9;
   }
   takeHit(part, dmg, E, dx, dy, s, force) { if (this.downed) return null; return super.takeHit(part, this.remote ? dmg : dmg * this.br.hurt, E, dx, dy, s, force); }
   blast(k, x, y, by) { if (!this.downed) super.blast(this.remote ? k : k * 0.75, x, y, by); }

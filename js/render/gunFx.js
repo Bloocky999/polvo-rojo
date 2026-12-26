@@ -18,7 +18,7 @@ export class GunFx {
       const on = nv > 0.02 ? a.irOn : 0; if (!on) continue; const L = GUNS[R.gunId] || GUNS.m4, X = a._dx ?? a.x, Y = a._dy ?? a.y;
       // la linterna va con la mirada, como la blanca: ni el balanceo de la carrera ni el propio cuerpo la tapan
       if (on & 2 && a.x > V.x0 - 60 && a.x < V.x0 + V.vw + 60 && a.y > V.y0 - 60 && a.y < V.y0 + V.vh + 60) beams.push({ ir: 1, own: a === P, beam: 1, x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 48, color: [1, 1, 1], int: 0.8 * nv, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.995, 0.92], prio: 4 });
-      if (on & 1) { // sale del arma tal como está dibujada. Si quien lo lleva queda fuera de la pantalla no hay dibujo que seguir: sale de donde está, hacia donde apunta. Apuntando, manda la puntería: a 200 m, un grado son tres metros
+      if (on & 1 && !(a.wall > 0.5)) { // sale del arma tal como está dibujada. Si quien lo lleva queda fuera de la pantalla no hay dibujo que seguir: sale de donde está, hacia donde apunta. Apuntando, manda la puntería: a 200 m, un grado son tres metros
         let p = [X + Math.cos(a.aim) * 0.6, Y + Math.sin(a.aim) * 0.6], d = a.aim; if (drawn) { const q = R.gunPoint(L.len * 0.66, -1), e = R.gunPoint(L.len * 0.66 + 20, -1); p = q; d = a.aim + angDiff(Math.atan2(e[1] - q[1], e[0] - q[0]), a.aim) * (1 - cl(R.ads || 0)); } this.laser(I, a, p, d, a.low && !a.isPlayer && !a.ads, nv, px, V, t); }
     }
     return beams;

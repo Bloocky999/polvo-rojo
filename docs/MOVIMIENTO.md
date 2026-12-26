@@ -17,3 +17,15 @@
 ## Pasos que suenan y piernas
 
 Manda el sonido: `strideOf` (`js/sim/actors.js`) dice cuántos metros hay entre dos pisadas y `render/rig.js` mueve las piernas con esa zancada y las ajusta para que el pie toque el suelo cuando suena, también al correr cojeando.
+
+## Manos y cañón (`js/sim/mags.js`, `js/render/handwork.js`)
+
+- **A ojo.** Con «Balas del arma: a ojo» no hay número. Mantener R saca el cargador a medias y dice por dónde va, en siete marcas (`rough`). Con el arma vacía sí se sabe. En el inventario, los cargadores van con las mismas marcas; «Comprobar munición» los cuenta.
+- **R** recarga al soltar. **R R** es de emergencia: un 30 % más rápida, y el cargador puesto cae al suelo con lo que le quede, como botín. Interrumpida, el arma se queda con la bala de la recámara.
+- **Fallos** (`clumsy`, `planSlip`). La probabilidad sale de la supresión, el aliento, los brazos heridos, el dolor, ir deprisa, estar aturdido y la oscuridad; de emergencia es mayor. En calma es cero y nunca pasa del 60 %. Cinco: se cae el cargador, no entra, no engancha, se escapa el cerrojo, el portacargadores no lo suelta. La recarga se congela en ese instante, juega su animación y sigue. También le pasa a la milicia y al equipo, menos cuanto más veteranos.
+- **Contra la pared** (`updateWall`, `outOf`). Cada arma asoma lo suyo desde el centro del cuerpo: pistola 0,46 m, M4 0,84, PKM 1,14, y 15 cm más con supresor. Los primeros 13 cm se absorben encogiéndola; más, sube el cañón y no se dispara. El cristal no cuenta. La IA que se queda sin sitio da un paso atrás.
+- **Inercia.** Girar a más de 2,6 rad/s abre la puntería, según el peso del arma, y se pasa en un cuarto de segundo. Arrancar y frenar depende de la carga (`nimble`): con 45 kg, la mitad que con 15.
+
+## Rastro de sangre (`js/sim/spoor.js`)
+
+Quien sangra gotea: cada medio metro con una hemorragia grave, cada dos y pico con una leve. Las gotas sirven de rastro dos minutos y medio y la milicia sigue las de menos de cien segundos, hacia las más nuevas, con un tope de tramos. Vendarse lo corta. El perro las huele. Las huellas de quien pisa un charco duran el doble de pasos.

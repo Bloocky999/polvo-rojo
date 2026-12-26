@@ -4,6 +4,7 @@
 // Quienes van juntos sueltan un solo hilo. ears(): de dónde viene lo que oye, que es siempre y no depende de olfatear.
 import { dustAt } from '../sim/storm.js';
 import { onWire } from '../sim/traps.js';
+import { DRY } from '../sim/spoor.js';
 import { clamp, dist } from '../core/util.js';
 const COL = [[242, 176, 72], [174, 128, 255], [232, 62, 52], [104, 206, 184]], NEAR = 27, OLD = 55, H = Math.hypot; // milicia, explosivos, sangre, rehén · m a los que se percibe · s que dura un paso
 export class Scent {
@@ -28,6 +29,8 @@ export class Scent {
     // una huella: suela y tacón. sd: pie · al: lo reciente que es
     const print = (X, Y, an, sd, c, al) => { if (al < 0.02) return; const [q, z] = R.toScreen(X - Math.sin(an) * sd * 0.11, Y + Math.cos(an) * sd * 0.11), n = Math.cos(an + sd * 0.1) * ppm, m = Math.sin(an + sd * 0.1) * ppm; x.setTransform(n * D9, m * D9, -m * D9, n * D9, q * D9, z * D9); x.fillStyle = css(c, al); x.beginPath(); x.ellipse(0.045, 0, 0.082, 0.042, 0, 0, 6.3); x.ellipse(-0.085, 0, 0.038, 0.034, 0, 0, 6.3); x.fill(); };
     for (const T of this.tr.values()) for (let i = 1; i < T.length; i++) { const p = T[i - 1], q = T[i]; if (dist(p[0], p[1], q[0], q[1]) > 4) continue; print(q[0], q[1], Math.atan2(q[1] - p[1], q[0] - p[0]), i % 2 ? 1 : -1, COL[0], Math.pow(1 - (t - q[2]) / OLD, 0.8) * fade(q[0], q[1]) * 0.75 * K); }
+    // sangre de un herido: gotas, más vivas cuanto más frescas. La propia y la de los suyos no la sigue
+    if (g.spoor) for (const [id, T] of g.spoor.T) { const o = g.actors.find((q) => q.id === id); if (!o || o.team === a.team) continue; for (const q of T) { const f = fade(q[0], q[1]), al = Math.pow(Math.max(0, 1 - (t - q[2]) / DRY), 0.7) * f * 0.9 * K; if (al < 0.03) continue; const [X, Y] = R.toScreen(q[0], q[1]), r = (0.05 + 0.045 * q[3]) * ppm; x.fillStyle = css(COL[2], al * 0.28); x.beginPath(); x.arc(X, Y, r * 2.3, 0, 6.3); x.fill(); x.fillStyle = css(COL[2], al); x.beginPath(); x.arc(X, Y, r, 0, 6.3); x.fill(); } }
     // las del rehén: a cada paso, y una claridad que las recorre hacia donde se lo llevaron. Donde faltan, hay que buscar por dónde siguen
     const Q = g.trail && g.trail.L; if (Q) for (let i = 1; i < Q.length; i++) { const p = Q[i - 1], q = Q[i]; if (!p[2] || !q[2]) continue; const f = fade(q[0], q[1]); if (f <= 0) continue; const an = Math.atan2(q[1] - p[1], q[0] - p[0]), u = i / Q.length; for (const e of [0, 0.5]) { const n = i + e, w = Math.sin(n * 0.7) * 0.07, run = Math.pow(0.5 + 0.5 * Math.cos(n * 0.32 - t * 3.4), 6); print(p[0] + (q[0] - p[0]) * e - Math.sin(an) * w, p[1] + (q[1] - p[1]) * e + Math.cos(an) * w, an, e ? 1 : -1, COL[3], f * K * (0.38 + 0.27 * u + 0.35 * run)); } }
     x.setTransform(M); x.globalCompositeOperation = 'lighter'; x.lineCap = 'butt';
