@@ -13,6 +13,15 @@ Las salas son calculadas, no grabadas: no hay grabaciones libres de estos cuarto
 
 Opciones > Sonido > Reverberación elige entre «Orgánica» y «Por salas» (la anterior, seis respuestas fijas) también en plena partida (`vol.org`). `node tests/run.mjs reverb` las compara; con `VER=1` imprime los niveles.
 
+## De dónde viene cada sonido (`js/audio/space.js`)
+
+`prop()` devuelve, además de volumen y filtro, hacia dónde queda el sonido en metros (`dx`, `dy`, y `up` si está en alto). Con eso hay dos maneras de colocarlo, `vol.hr` en Opciones > Sonido > «Auriculares: sonido 3D», que se cambian en plena partida:
+
+- **Normal:** `StereoPanner`, de un oído a otro. No distingue delante de detrás.
+- **3D:** `PannerNode` HRTF. Arriba en la pantalla es delante; abajo, detrás. Lo que suena detrás pierde hasta 8 dB de agudos y un poco de volumen, y lo de delante se aclara, porque con la HRTF genérica del navegador mucha gente confunde los dos. A menos de unos 2 m el sonido se va metiendo en el centro: los propios pasos, el arma y la radio no salen de la cabeza.
+
+Los sonidos sueltos comparten un anillo de 36 direcciones por destino (`Space.put`), así que el coste no crece con el número de voces. Los bucles llevan su sitio propio (`Spot`), que cambia de una manera a otra sin cortarse. La prueba de Ajustes está en `js/ui/earTest.js`.
+
 ## Oído de la milicia (`AI.hear`)
 
 - `leak(W, x, y)` recorre el aire desde el ruido hasta 20 m. Si la pared lo tapa pero hay un hueco, se oye por él y parece venir de ahí: `stim` y `know` apuntan a la puerta.

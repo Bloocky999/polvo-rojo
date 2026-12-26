@@ -24,11 +24,11 @@ const MAKE = {
 export class AirSound {
   constructor(eng) { this.e = eng; this.L = new Map(); }
   get(k) {
-    let q = this.L.get(k); if (q) return q; const C = this.e.ctx, d = MAKE[k](C.sampleRate, new RNG(977 + k.length * 31)), b = C.createBuffer(1, d.length, C.sampleRate); b.copyToChannel(d, 0); const s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(), p = C.createStereoPanner(); s.buffer = b; s.loop = true; f.type = 'lowpass'; f.Q.value = 0.3; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(p); p.connect(this.e.sfx); s.start(); q = { s, f, g, p, t: 0 }; this.L.set(k, q); return q;
+    let q = this.L.get(k); if (q) return q; const C = this.e.ctx, d = MAKE[k](C.sampleRate, new RNG(977 + k.length * 31)), b = C.createBuffer(1, d.length, C.sampleRate); b.copyToChannel(d, 0); const s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(), p = this.e.space.spot(this.e.sfx); s.buffer = b; s.loop = true; f.type = 'lowpass'; f.Q.value = 0.3; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(p.in); s.start(); q = { s, f, g, p, t: 0 }; this.L.set(k, q); return q;
   }
-  // g: volumen · lp: hasta qué frecuencia llega · pan · rate: revoluciones
-  set(k, g, lp = 18000, pan = 0, rate = 1) { if (!this.e.ready) return; const q = this.get(k), t = this.e.ctx.currentTime; q.t = t; q.g.gain.setTargetAtTime(g, t, 0.07); q.f.frequency.setTargetAtTime(clamp(lp, 80, 20000), t, 0.07); q.p.pan.setTargetAtTime(clamp(pan, -1, 1), t, 0.07); q.s.playbackRate.setTargetAtTime(rate, t, 0.1); }
+  // g: volumen · lp: hasta qué frecuencia llega · pan · rate: revoluciones · D: hacia dónde está, en metros (x, y, altura); sin él, encima de uno
+  set(k, g, lp = 18000, pan = 0, rate = 1, D = null) { if (!this.e.ready) return; const q = this.get(k), t = this.e.ctx.currentTime; q.t = t; q.g.gain.setTargetAtTime(g, t, 0.07); q.f.frequency.setTargetAtTime(clamp(lp, 80, 20000), t, 0.07); q.p.set({ pan, dx: D ? D[0] : 0, dy: D ? D[1] : 0, up: D ? D[2] : 0 }, t, 0.07); q.s.playbackRate.setTargetAtTime(rate, t, 0.1); }
   update() { if (!this.L.size) return; const t = this.e.ctx.currentTime; for (const [k, q] of this.L) { if (t - q.t > 0.3) q.g.gain.setTargetAtTime(0, t, 0.25); if (t - q.t > 4) { try { q.s.stop(); } catch (e) { /* ya parado */ } q.p.disconnect(); this.L.delete(k); } } }
   // un helicóptero en el mapa, desde donde está quien escucha
-  heli(H, L, inside) { const d = Math.hypot(H.x - L.x, H.y - L.y, H.z * 1.2); if (inside) this.set('rotor', 0.62, 3200, 0, 1); else this.set('rotor', 1.15 / (1 + Math.pow(d / 26, 1.35)), 15000 / (1 + d / 55), clamp((H.x - L.x) / Math.max(12, d), -1, 1) * 0.8, 1 + clamp((H.v || 0) * 0.0012, 0, 0.05)); }
+  heli(H, L, inside) { const d = Math.hypot(H.x - L.x, H.y - L.y, H.z * 1.2); if (inside) this.set('rotor', 0.62, 3200, 0, 1); else this.set('rotor', 1.15 / (1 + Math.pow(d / 26, 1.35)), 15000 / (1 + d / 55), clamp((H.x - L.x) / Math.max(12, d), -1, 1) * 0.8, 1 + clamp((H.v || 0) * 0.0012, 0, 0.05), [H.x - L.x, H.y - L.y, H.z]); }
 }

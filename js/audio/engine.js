@@ -4,6 +4,7 @@
 // - Retardo por la velocidad del sonido (343 m/s): el chasquido llega antes que el disparo
 // - Reverberación orgánica con las paredes de cada sitio (room.js) o, si se elige en Opciones, por salas fijas (habitación, nave, callejón...)
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
+import { Space } from './space.js';
 import { dustAt } from '../sim/storm.js';
 import { realBank } from './realBank.js';
 import { FieldRunner } from './field.js';
@@ -37,7 +38,7 @@ export class AudioEngine {
     for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
     for (const [k, L] of await realBank(C)) this.buf.set(k, L); // montar piezas y disparos con supresor: grabaciones
     await this.loadManifest();
-    this.rev = {};
+    this.space = new Space(this); this.rev = {};
     for (const t of ['small', 'medium', 'hall', 'alley', 'street', 'open']) { const cv = C.createConvolver(); cv.normalize = false; cv.buffer = this.buf.get('ir_' + t)[0]; const g = C.createGain(); g.gain.value = 0.85; cv.connect(g); g.connect(comp); this.rev[t] = cv; }
     this.room = new RoomSound(this, comp);
     // viento: un soplo grave y continuo, siempre del banco. Nace callado y solo lo abre update(): en la carga no suena nada
@@ -60,7 +61,7 @@ export class AudioEngine {
   resume() { if (this.over) return; if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
   // ------------------------------------------------ propagación
   prop(x, y, z = 1.2) {
-    const L = this.lis; if (!L) return { g: 0, lp: 20000, pan: 0, d: 0, delay: 0, tr: 1 };
+    const L = this.lis; if (!L) return { g: 0, lp: 20000, pan: 0, dx: 0, dy: 0, d: 0, delay: 0, tr: 1 };
     const W = this.g.world, d = Math.hypot(x - L.x, y - L.y);
     let tr = 1; if (d > 0.5) tr = W.transmission(x, y, L.x, L.y, clamp(z, 0.5, 2)).tr;
     let px = x, py = y, de = d, lp = 20000, gd = tr;
@@ -76,7 +77,7 @@ export class AudioEngine {
     const pd = Math.hypot(px - L.x, py - L.y), pan = clamp((px - L.x) / Math.max(2.5, pd), -1, 1) * 0.85;
     if (shut) lp = Math.min(lp, 20000 * Math.pow(0.075, shut));
     if (this.du > 0.05) { gd *= 1 - 0.5 * this.du * clamp(de / 45, 0, 1); lp = Math.min(lp, 20000 / (1 + this.du * de / 14)); } // el viento se come lo que está lejos
-    return { g: att * gd * (1 - 0.62 * shut), lp, pan, d: de, delay: de / 343, tr: gd };
+    return { g: att * gd * (1 - 0.62 * shut), lp, pan, dx: px - L.x, dy: py - L.y, up: z > 2.6 ? z - 1.6 : 0, d: de, delay: de / 343, tr: gd };
   }
   envAt(x, y) {
     const k = ((x / 2) | 0) * 1000 + ((y / 2) | 0), c = this.env.get(k); if (c && c.v === this.g.world.airVersion) return c.w;
@@ -97,8 +98,8 @@ export class AudioEngine {
     // ningún golpe suena igual que el anterior: cambian un poco el volumen, el tono y qué parte del sonido destaca
     const vary = !o.noDelay && !o.buf, g = C.createGain(); g.gain.value = lvl * (vary ? Math.pow(10, rnd(-1.4, 1) / 20) : 1); let tone = null; if (vary && lvl > 0.008) { tone = C.createBiquadFilter(); tone.type = 'peaking'; tone.frequency.value = 500 * Math.pow(9, Math.random()); tone.Q.value = 0.6; tone.gain.value = rnd(-3.5, 3); } const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.lp; f.Q.value = 0.5;
     const pn = C.createStereoPanner(); pn.pan.value = P.pan;
-    s.connect(g); if (tone) { g.connect(tone); tone.connect(f); } else g.connect(f); f.connect(pn); pn.connect(o.bus || this.sfx);
-    const wet = o.wet ?? 0.25; const nodes = [s, g, f, pn]; if (tone) nodes.push(tone);
+    s.connect(g); if (tone) { g.connect(tone); tone.connect(f); } else g.connect(f); f.connect(pn);
+    const wet = o.wet ?? 0.25; const nodes = [s, g, f, pn]; if (tone) nodes.push(tone); if (!this.space.put(f, o.bus || this.sfx, P, nodes, b.numberOfChannels)) pn.connect(o.bus || this.sfx);
     if (wet > 0 && this.org) this.room.send(f, pn, nodes, x, y, o, P, lvl / P.g);
     else if (wet > 0) for (const [type, w] of this.envAt(x, y)) { if (w < 0.06) continue; const sg = C.createGain(); sg.gain.value = (o.gain ?? 1) * wet * w * Math.sqrt(P.g) * Math.sqrt(P.tr) * 0.6; f.connect(sg); sg.connect(this.rev[type]); nodes.push(sg); }
     s.start(t); this.active++; s.onended = () => { this.active--; for (const n of nodes) try { n.disconnect(); } catch (e) {} };
@@ -159,7 +160,7 @@ export class AudioEngine {
     if (d < 14) this.ring(clamp(1.2 - d / 12, 0.15, 1));
   }
   // el avión de un lanzamiento: suena por encima, más flojo cuanto más lejos pase su línea
-  flyby(p) { if (!this.ready || !this.lis) return; const L = this.lis, c = Math.cos(p.dir), s = Math.sin(p.dir), off = Math.abs(-(L.x - p.x) * s + (L.y - p.y) * c); this.play('plane', L.x, L.y, { pr: { g: 0.62 / (1 + off / 260), lp: 20000 / (1 + off / 300), pan: 0, d: off, delay: 0, tr: 1 }, noDelay: true, wet: 0.12, rate: 1 }); }
+  flyby(p) { if (!this.ready || !this.lis) return; const L = this.lis, c = Math.cos(p.dir), s = Math.sin(p.dir), sd = -(L.x - p.x) * s + (L.y - p.y) * c, off = Math.abs(sd); this.play('plane', L.x, L.y, { pr: { g: 0.62 / (1 + off / 260), lp: 20000 / (1 + off / 300), pan: 0, dx: s * sd, dy: -c * sd, up: 120, d: off, delay: 0, tr: 1 }, noDelay: true, wet: 0.12, rate: 1 }); }
   foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.32, wet: 0.25 }); }
   oneShot(key, x, y, gn = 1) { this.foley(key, x, y, gn); }
   // k: calibre. Los grandes suenan graves; el cartucho de escopeta, a plástico
@@ -201,8 +202,8 @@ export class AudioEngine {
   addEmitter(key, x, y, gain, ck) {
     const C = this.ctx, b = this.buf.get('loop_' + key); if (!b) return;
     const s = C.createBufferSource(); s.buffer = b[0]; s.loop = true; s.playbackRate.value = rnd(0.96, 1.04);
-    const g = C.createGain(); g.gain.value = 0; const f = C.createBiquadFilter(); f.type = 'lowpass'; const pn = C.createStereoPanner();
-    s.connect(g); g.connect(f); f.connect(pn); pn.connect(this.sfx); const sd = C.createGain(); sd.gain.value = 0; f.connect(sd);
+    const g = C.createGain(); g.gain.value = 0; const f = C.createBiquadFilter(); f.type = 'lowpass'; const pn = this.space.spot(this.sfx);
+    s.connect(g); g.connect(f); f.connect(pn.in); const sd = C.createGain(); sd.gain.value = 0; f.connect(sd);
     this.loopTo(sd, x, y);
     s.start(C.currentTime + rnd(0, 1)); this.emit.push({ key, x, y, gain, g, f, pn, sd, s, ck });
   }
@@ -213,7 +214,7 @@ export class AudioEngine {
     this._sfT = (this._sfT || 0) - dt; if (this._sfT <= 0) { const F = this.field || (this.field = new FieldRunner(W)); if (F.stale(L.x, L.y)) { F.run(L.x, L.y); this._sfT = 0.25; } }
     // emisores
     this._emT = (this._emT || 0) - dt;
-    if (this._emT <= 0) { this._emT = 0.12; for (const e of this.emit) { const d = dist(e.x, e.y, L.x, L.y); if (d > 75) { e.g.gain.setTargetAtTime(0, t, 0.3); continue; } const P = this.prop(e.x, e.y, 1); e.g.gain.setTargetAtTime(P.g * e.gain * 0.55, t, 0.12); e.f.frequency.setTargetAtTime(P.lp, t, 0.12); e.pn.pan.setTargetAtTime(P.pan, t, 0.12); e.sd.gain.setTargetAtTime(Math.sqrt(P.g) * e.gain * 0.12, t, 0.2); } }
+    if (this._emT <= 0) { this._emT = 0.12; if (this.pass) this.passing(t); for (const e of this.emit) { const d = dist(e.x, e.y, L.x, L.y); if (d > 75) { e.g.gain.setTargetAtTime(0, t, 0.3); continue; } const P = this.prop(e.x, e.y, 1); e.g.gain.setTargetAtTime(P.g * e.gain * 0.55, t, 0.12); e.f.frequency.setTargetAtTime(P.lp, t, 0.12); e.pn.set(P, t, 0.12); e.sd.gain.setTargetAtTime(Math.sqrt(P.g) * e.gain * 0.12, t, 0.2); } }
     // viento según interior/exterior
     const inside = st.indoor; this.gustT -= dt; if (this.gustT <= 0) { this.gustT = rnd(6, 14); this.gust = rnd(0.6, 1); } // rachas largas y suaves
     const du = (this.du = L ? dustAt(this.g, L.x, L.y) * (this.g.storm && this.g.storm.S ? 1 : 0.4) : 0); this.windG.gain.setTargetAtTime((inside ? 0.012 : st.night ? 0.035 : 0.05) * this.gust + du * (inside ? 0.045 : 0.2) * (0.75 + 0.35 * this.gust), t, du > 0.05 ? 1.2 : 3); this.windLP.frequency.setTargetAtTime((inside ? 260 : 500 + 500 * this.gust) + du * (inside ? 160 : 1500), t, du > 0.05 ? 1.2 : 3);
@@ -234,9 +235,12 @@ export class AudioEngine {
     if (T.boom <= 0) { T.boom = rnd(40, 100); this.far('boom', rnd(0, 6.28), rnd(0.12, 0.3), 600); }
     if (T.heli <= 0) { T.heli = rnd(80, 160); this.heli(); }
   }
-  far(key, ang, g, lp, at = 0) { this.play(key, this.lis.x, this.lis.y, { pr: { g, lp, pan: Math.cos(ang) * 0.8, d: 500, delay: 0, tr: 1 }, at, wet: 0.2, bus: this.ambBus }); }
+  far(key, ang, g, lp, at = 0) { this.play(key, this.lis.x, this.lis.y, { pr: { g, lp, pan: Math.cos(ang) * 0.8, dx: Math.cos(ang) * 500, dy: Math.sin(ang) * 500, d: 500, delay: 0, tr: 1 }, at, wet: 0.2, bus: this.ambBus }); }
   heli() {
-    const C = this.ctx, b = this.pick('heli'); if (!b) return; const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 0.32; const pn = C.createStereoPanner(); const t = C.currentTime, dir = R.next() < 0.5 ? -1 : 1;
-    pn.pan.setValueAtTime(-0.9 * dir, t); pn.pan.linearRampToValueAtTime(0.9 * dir, t + 13); s.connect(g); g.connect(pn); pn.connect(this.ambBus); s.start(t);
+    const C = this.ctx, b = this.pick('heli'); if (!b) return; const s = C.createBufferSource(); s.buffer = b; const g = C.createGain(); g.gain.value = 0.32; const pn = this.space.spot(this.ambBus), t = C.currentTime, dir = R.next() < 0.5 ? -1 : 1, H = (this.pass = { t, dir, y: rnd(-260, 260), pn });
+    s.connect(g); g.connect(pn.in); this.passing(t, 0.001); s.start(t); s.onended = () => { if (this.pass === H) this.pass = null; for (const n of [s, g, pn]) n.disconnect(); };
+  }
+  // el helicóptero lejano cruza de lado a lado en trece segundos
+  passing(t, tc = 0.12) { const H = this.pass, k = clamp((t - H.t) / 13, 0, 1) * 2 - 1; H.pn.set({ pan: 0.9 * H.dir * k, dx: 420 * H.dir * k, dy: H.y, up: 130 }, t, tc);
   }
 }
