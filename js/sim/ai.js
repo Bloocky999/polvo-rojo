@@ -14,6 +14,7 @@
 // cuando caen la mitad o el jefe; rescatan a sus heridos arrastrándolos a cubierto y los vendan.
 //
 // FriendlyAI (equipo Falcon) hereda la percepción y obedece las órdenes del jugador.
+import { leak, deafNow } from '../world/room.js';
 import { dustAt } from './storm.js';
 import { tryHop, hopStep } from './hop.js';
 import { vaultStep } from './vault.js';
@@ -273,16 +274,19 @@ export class AI {
   hear(x, y, r, type, src, b) {
     const a = this.a, g = this.g; if (!a.alive || a.downed) return;
     const d = dist(a.x, a.y, x, y); if (d > r) return;
-    const tr = g.world.transmission(x, y, a.x, a.y).tr, eff = r * (0.22 + 0.78 * Math.sqrt(tr));
-    if (d > eff) return;
-    const foe = isEnemy(a, src), muffled = tr < 0.5;
+    // recién ensordecido por un tiro en un cuarto, los ruidos flojos no se oyen
+    if (a.deaf && type !== 'shot' && type !== 'impact') { r *= 1 - 0.85 * deafNow(a, g.time); if (d > r) return; }
+    const tr = g.world.transmission(x, y, a.x, a.y).tr, eff = r * (0.22 + 0.78 * Math.sqrt(tr)), foe = isEnemy(a, src), muffled = tr < 0.5; let gap = null;
+    // lo que no llega por la pared puede llegar por la puerta. Y entonces parece venir de la puerta: es ahí donde va a mirar
+    if (muffled && foe && type !== 'engine' && type !== 'impact' && d < 45 && !(this.know && this.know.seen && g.time - this.know.t < 3)) { const q = leak(g.world, x, y).to(a.x, a.y); if (q && q.len < r * 0.95 && q.len < d * 4 + 6 && (q.len < d * 2 + 3 || d > eff)) gap = q; }
+    if (d > eff && !gap) return;
     if (type === 'engine') { if (!foe) return; // un motor enemigo: se sabe por dónde viene; de lejos, se le espera
       const e = d * (muffled ? 0.35 : 0.2), an = rnd(0, 6.283), k = { x: x + Math.cos(an) * e, y: y + Math.sin(an) * e, t: g.time, seen: false, conf: 0.35 }; if (!this.know || (!this.know.seen && g.time - this.know.t > 2) || g.time - this.know.t > 8) this.know = k; if (!CALM[this.state]) return;
       this.set('alert'); if (d > 45 || a.mount || a.veh) { this.defend = k; this.alertGoal = null; this.alertT = rnd(30, 60); } else { this.alertGoal = k; this.defend = null; } this.say('alarm', 0.5); this.prepareAmbush(); return; }
     if (type === 'shot') {
       // un disparo da una dirección y una distancia aproximadas, peor si llega a través de muros
-      const err = d * (muffled ? 0.3 : 0.14), an = rnd(0, 6.283), e = rnd(0, err);
-      const k = { x: x + Math.cos(an) * e, y: y + Math.sin(an) * e, t: g.time, seen: false, conf: 0.4 };
+      const err = gap ? 1 : d * (muffled ? 0.3 : 0.14), an = rnd(0, 6.283), e = rnd(0, err);
+      const k = { x: (gap || { x }).x + Math.cos(an) * e, y: (gap || { y }).y + Math.sin(an) * e, t: g.time, seen: false, conf: 0.4 };
       if (!foe) { if (CALM[this.state] && src !== a) { this.set('alert'); this.alertGoal = { x: src ? src.x : x, y: src ? src.y : y }; this.prepareAmbush(); } return; }
       if (!this.know || (!this.know.seen && this.know.t < g.time - 1.5) || g.time - this.know.t > 8) this.know = k;
       if (CALM[this.state] || this.state === 'alert') {
@@ -298,10 +302,10 @@ export class AI {
       if (!this.know || !this.know.seen || g.time - this.know.t > 4) this.know = k;
       a.supp = Math.min(1, a.supp + 0.15);
       if (this.state !== 'combat' && this.state !== 'assist' && this.state !== 'withdraw') { this.enterCombat(); this.say('spot', 0.7); this.squad.engaged = true; }
-    } else if (type === 'voice' && src && src !== a && CALM[this.state]) { if (!foe) { this.set('alert'); this.alertGoal = { x: src.x, y: src.y }; } else { this.stim = { x, y, t: g.time, type }; this.set('suspicious'); } }
+    } else if (type === 'voice' && src && src !== a && CALM[this.state]) { if (!foe) { this.set('alert'); this.alertGoal = { x: src.x, y: src.y }; } else { this.stim = { x: gap ? gap.x : x, y: gap ? gap.y : y, t: g.time, type }; this.set('suspicious'); } }
     else if ((type === 'step' || type === 'door' || type === 'glass' || type === 'impact') && CALM[this.state] && (foe || !src)) {
-      const e = muffled ? rnd(1, 4) : rnd(0, 1.5), an = rnd(0, 6.283);
-      this.stim = { x: x + Math.cos(an) * e, y: y + Math.sin(an) * e, t: g.time, type }; if (this.state !== 'investigate') this.set('suspicious');
+      const e = gap ? 0.4 : muffled ? rnd(1, 4) : rnd(0, 1.5), an = rnd(0, 6.283);
+      this.stim = { x: (gap || { x }).x + Math.cos(an) * e, y: (gap || { y }).y + Math.sin(an) * e, t: g.time, type }; if (this.state !== 'investigate') this.set('suspicious');
     }
   }
   onNearMiss(b, d) {
@@ -646,8 +650,8 @@ export class AI {
   }
   // ¿hay un aliado en la línea de tiro antes del objetivo?
   allyInLine(tx, ty) {
-    const a = this.a, dx = Math.cos(a.aim), dy = Math.sin(a.aim), dT = dist(a.x, a.y, tx, ty);
-    for (const o of nearSeg(this.g, a.x, a.y, a.x + dx * (dT + 1), a.y + dy * (dT + 1), 0.6 + (dT + 1) * 0.02)) { if (o === a || !o.alive || isEnemy(a, o) || (o.team === 2 && a.team === 1 && o.id % 3 === 0) || (a.veh && o.veh === a.veh)) continue; const rx = o.x - a.x, ry = o.y - a.y, along = rx * dx + ry * dy; if (along < 0.3 || along > dT + 1) continue; if (Math.abs(rx * dy - ry * dx) < 0.55 + along * 0.02) return true; }
+    const a = this.a, dx = Math.cos(a.aim), dy = Math.sin(a.aim), dT = dist(a.x, a.y, tx, ty), m0 = this.cmd && a.team === 0 ? 0.85 : 0.55, m1 = m0 > 0.6 ? 0.035 : 0.02; // las compañías van más juntas: más margen
+    for (const o of nearSeg(this.g, a.x, a.y, a.x + dx * (dT + 1), a.y + dy * (dT + 1), m0 + 0.05 + (dT + 1) * m1)) { if (o === a || !o.alive || isEnemy(a, o) || (o.team === 2 && a.team === 1 && o.id % 3 === 0) || (a.veh && o.veh === a.veh)) continue; const rx = o.x - a.x, ry = o.y - a.y, along = rx * dx + ry * dy; if (along < 0.3 || along > dT + 1) continue; if (Math.abs(rx * dy - ry * dx) < m0 + along * m1) return true; }
     return false;
   }
   get reach() { return reach(this); }

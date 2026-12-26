@@ -466,7 +466,7 @@ function frame(now) {
   for (const l of game.gunFx.update(Z ? null : pa, Z ? (zeus.nv ? 1 : 0) : game.nvK || 0)) lights.push(l);
   const torch = (a, int) => lights.push({ own: a === pa, beam: 1, x: a.lx + Math.cos(a.aim) * 0.5, y: a.ly + Math.sin(a.aim) * 0.5, z: a.muzzleZ, r: 34, color: [1, 0.96, 0.88], int, spot: [Math.cos(a.aim), Math.sin(a.aim), 0.992, 0.87], prio: 4 });
   for (const h of game.humans) if (h.flashlight && h.alive && !h.gone) torch(h, game.night ? 0.95 : 0.6);
-  for (const h of game.hostiles) if (h.a._torchOn && !h.a.asleep && h.a.rig && h.a.rig.root.alpha > 0.05) torch(h.a, 0.75);
+  for (const h of game.hostiles) if (h.a._torchOn && !h.a.asleep && h.a.rig && Math.hypot(h.a.x - pa.x, h.a.y - pa.y) < 60) /* se vea o no quien la lleva: el haz asoma por la esquina antes que él */ torch(h.a, 0.75);
   // post
   const H = me.health, hitF = pc.hitDirs.length ? Math.max(...pc.hitDirs.map((h) => h.t)) / 1.6 : 0;
   const stunV = me.stunT > game.time ? clamp((me.stunT - game.time) / 3, 0, 1) * Math.min(1, 0.35 + me.stunK) : 0; // aturdido: todo blanco, y la vista vuelve poco a poco

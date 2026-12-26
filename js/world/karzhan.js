@@ -1,6 +1,7 @@
 // Karzhán: región fija e inventada de 12,8 × 12,8 km. Es un Territory cuyas poblaciones, vías, ríos y relieve no salen de la semilla sino de
 // karzhanData.js; las celdas de cada trozo las sigue haciendo genChunk(). Aquí están el relieve (altura, pendiente y roca), las huertas
 // y las posiciones de la milicia alrededor de cada sector.
+import { PLAZA } from './procgen.js';
 import { Territory } from './territory.js';
 import { CH_M } from './chunks.js';
 import { RNG, fbm, vnoise, clamp } from '../core/util.js';
@@ -44,6 +45,8 @@ export class Karzhan extends Territory {
     this.loc = new Map(); this.done = false; this.pads = D.pads; this.secs = D.secs.map(([t, n, x, y], i) => ({ id: i + 1, t, n, x, y, sites: [], posts: [] })); const cap = {};
     D.sites.forEach(([a, b, c, d, town, ay, sec, name, k], i) => { const inst = INST[k], S = sec ? this.secs[sec - 1] : null, s = { id: i + 1, kind: town ? 'town' : 'village', c: [a, b, c, d], r: [a * CH_M, b * CH_M, c * CH_M, d * CH_M], ay, sec, seed: Math.imul(D.seed ^ Math.imul(i + 11, 2654435761), 1597334677) >>> 0, name: S ? S.n : name, budget: town ? 24 : inst === 'base' ? 18 : inst ? 11 : sec ? 9 : 0 }; if (inst) { s.inst = inst; s.themes = THEMES[inst]; } this.sites.push(s); if (S) S.sites.push(s); void cap; });
     for (const S of this.secs) { S.r = S.sites.length ? S.sites.reduce((q, s) => [Math.min(q[0], s.r[0]), Math.min(q[1], s.r[1]), Math.max(q[2], s.r[2]), Math.max(q[3], s.r[3])], [1e9, 1e9, 0, 0]) : [S.x - 24, S.y - 24, S.x + 24, S.y + 24]; }
+    // la plaza mayor de cada capital: junto a una avenida, en el lado que cae más cerca del centro. La construye world/procgen.js
+    for (const S of this.secs) { if (S.t !== 'capital') continue; let b = null; for (const s of S.sites) { const w = s.r[2] - s.r[0], h = s.r[3] - s.r[1], x = Math.round(clamp(S.x - s.r[0], PLAZA[0] / 2 + 12, w - PLAZA[0] / 2 - 12)); for (const side of ['n', 's']) { if ((side === 'n' ? s.ay - 7.5 : h - s.ay - 7.5) < PLAZA[1] + 3) continue; const y = s.ay + (side === 'n' ? -1 : 1) * (7.5 + PLAZA[1] / 2), d = Math.hypot(s.r[0] + x - S.x, s.r[1] + y - S.y); if (!b || d < b.d) b = { d, s, x, side, y }; } } if (b) { b.s.plaza = { x: b.x, side: b.side }; S.pz = [b.s.r[0] + b.x, b.s.r[1] + b.y - (b.side === 's' ? 2 : -2)]; } }
   }
   secAt(x, y, m = 0) { let b = null, bd = 1e9; for (const S of this.secs) { const d = boxd(S.r, x, y); if (d <= m && d < bd) { bd = d; b = S; } } return b; }
   // ---------------------------------------------------------------- agua

@@ -30,6 +30,7 @@ export const sectorName = (seed) => 'Sector ' + SECTORS[(seed >>> 0) % SECTORS.l
 
 // opt.town: población de un territorio grande, sin zona de despliegue; las vías llegan a los cuatro bordes. ay: altura de la
 // avenida (la fija el territorio, para que empalme con la carretera). budget: efectivos a plena fuerza
+export const PLAZA = [46, 34]; // ancho y fondo de la plaza mayor de una capital, en metros
 export function buildProcedural(world, seed, opt = {}) {
   seed = seed >>> 0; const TOWN = !!opt.town;
   const W = world, R = new RNG((seed ^ 0x5bd1e995) >>> 0 || 7);
@@ -327,10 +328,12 @@ export function buildProcedural(world, seed, opt = {}) {
   // ================================================================ CALLES
   const AY = opt.ay ?? sn(R.range(40, 86));
   const av0 = AY - 7.5, av1 = AY + 7.5, X_DEP = TOWN ? W.wm : 176;
-  const xs = []; { const want = R.int(2, 3); for (let t = 0; t < 200 && xs.length < want; t++) { const x = sn(R.range(22, TOWN ? Math.max(23, W.wm - 22) : 156)); if (xs.every((o) => Math.abs(o.x - x) >= 38)) xs.push({ x, n: true, s: true }); } xs.sort((a, b) => a.x - b.x); xs.forEach((c, i) => { if (i && R.chance(0.35)) { if (R.chance(0.5)) c.n = false; else c.s = false; } }); }
+  // opt.plaza { x, side }: la plaza mayor, pegada a la avenida por un lado. Ninguna calle la cruza y su mitad no lleva callejón
+  const PZ = opt.plaza ? (([w, d]) => { const s = opt.plaza.side === 's', x = opt.plaza.x; return { s, x, r: [x - w / 2, s ? av1 : av0 - d, x + w / 2, s ? av1 + d : av0] }; })(PLAZA) : null;
+  const xs = []; { const want = R.int(2, 3); for (let t = 0; t < 200 && xs.length < want; t++) { const x = sn(R.range(22, TOWN ? Math.max(23, W.wm - 22) : 156)); if (PZ && Math.abs(x - PZ.x) < PLAZA[0] / 2 + 8) continue; if (xs.every((o) => Math.abs(o.x - x) >= 38)) xs.push({ x, n: true, s: true }); } xs.sort((a, b) => a.x - b.x); xs.forEach((c, i) => { if (i && R.chance(0.35)) { if (R.chance(0.5)) c.n = false; else c.s = false; } }); }
   // callejón (calle del mercado) o cauce seco en las mitades amplias
   const halfN = { y0: 0, y1: av0 }, halfS = { y0: av1, y1: W.hm };
-  for (const H of [halfN, halfS]) { const hh = H.y1 - H.y0; if (hh >= 44) { const wadi = H === halfS ? R.chance(0.4) : R.chance(0.15); const c = sn(H.y0 + hh * R.range(0.4, 0.6)); H.lane = { y: c, w: wadi ? 12 : 6, wadi, market: !wadi && R.chance(0.6) }; } }
+  for (const H of [halfN, halfS]) { const hh = H.y1 - H.y0; if (hh >= 44 && !(PZ && (H === halfS) === PZ.s)) { const wadi = H === halfS ? R.chance(0.4) : R.chance(0.15); const c = sn(H.y0 + hh * R.range(0.4, 0.6)); H.lane = { y: c, w: wadi ? 12 : 6, wadi, market: !wadi && R.chance(0.6) }; } }
   // suelos: primero manzanas (tierra), después callejones y calles encima
   W.ground(0, 0, W.wm, W.hm, GM.DIRT, 0);
   for (const H of [halfN, halfS]) if (H.lane) {
@@ -347,8 +350,8 @@ export function buildProcedural(world, seed, opt = {}) {
   }
   // avenida
   W.ground(0, av0, W.wm, av1, GM.PAVER, 0); W.ground(0, AY - 4.5, W.wm, AY + 4.5, GM.ASPHALT, 0);
-  const gapX = (x) => xs.some((c) => Math.abs(c.x - x) < 6.6);
-  const mouth = (x, north) => xs.some((c) => (north ? c.n : c.s) && Math.abs(c.x - x) < 3.7);
+  const gapX = (x) => xs.some((c) => Math.abs(c.x - x) < 6.6) || (!!PZ && Math.abs(x - PZ.x) < 9);
+  const mouth = (x, north) => (!!PZ && PZ.s !== north && Math.abs(x - PZ.x) < 8) || xs.some((c) => (north ? c.n : c.s) && Math.abs(c.x - x) < 3.7);
   for (let x = 0; x < W.wm; x += 0.25) for (const [y0, y1, north] of [[AY - 4.7, AY - 4.5, true], [AY + 4.5, AY + 4.7, false]]) { if (mouth(x + 0.125, north)) continue; W.ground(x, y0, x + 0.25, y1, GM.CURB, 1); W.prop(x, y0, x + 0.25, y1, 0.15, SM.STONE); }
   for (let x = 1; x < W.wm - 1; x += 6) if (!gapX(x + 1.5)) M('dash', x + 1.5, AY, 3, 0.15);
   for (let k = 0; k < 30; k++) M('oil', R.range(2, W.wm - 2), AY + R.range(-3.6, 3.6), R.range(0.5, 1.6), R.range(0.4, 1.0), R.range(0, 3));
@@ -397,6 +400,9 @@ export function buildProcedural(world, seed, opt = {}) {
     if (cutY) { const Bk = ys === 's' ? [r[0], r[1], r[2], S[1] - 1] : [r[0], S[3] + 1, r[2], r[3]]; blocks.push(mkBlock(Bk, sides(Bk, [ys === 's' ? 's' : 'n']), b.lane, b.half)); }
     b.r = S.map((v) => sn(v)); b.w = b.r[2] - b.r[0]; b.h = b.r[3] - b.r[1]; b.cx = (b.r[0] + b.r[2]) / 2; b.cy = (b.r[1] + b.r[3]) / 2; b.min = Math.min(b.w, b.h);
     for (const s2 of SIDES) if (!onSide(b.r, r, s2)) b.sides[s2] = 'cut';
+  }
+  if (PZ) { // la manzana que la contiene se parte: a los lados y detrás quedan casas que dan a la plaza
+    const q = PZ.r.map((v) => sn(v)), k = blocks.findIndex((b) => b.r[0] < q[0] && b.r[2] > q[2] && (PZ.s ? b.half === 'S' : b.half === 'N')); if (k >= 0) { const b = blocks[k], r = b.r, S1 = (rc, o) => blocks.push(mkBlock(rc, Object.assign({}, b.sides, o), b.lane, b.half)); blocks.splice(k, 1); S1([r[0], r[1], q[0] - 1, r[3]], { e: 'st' }); S1([q[2] + 1, r[1], r[2], r[3]], { w: 'st' }); if (PZ.s) S1([q[0], q[3] + 1, q[2], r[3]], { n: 'st', e: 'cut', w: 'cut' }); else S1([q[0], r[1], q[2], q[1] - 1], { s: 'st', e: 'cut', w: 'cut' }); const m = mkBlock(q, { n: PZ.s ? 'av' : 'st', s: PZ.s ? 'st' : 'av', e: 'st', w: 'st' }, null, b.half); m.theme = 'plaza'; blocks.push(m); out.plaza = q; }
   }
   const take = (b, t) => { if (b) { b.theme = t; carve(b, t); } return b; };
   for (const b of blocks) if (b.min < 11) b.theme = 'park';
@@ -664,7 +670,16 @@ export function buildProcedural(world, seed, opt = {}) {
     scatter(r, 'bench', 1); if (R.chance(0.5)) scatter(r, R.pick(['car_wreck', 'trash', 'rubble']), 1);
     for (let k = 0; k < 10; k++) { const x = R.range(r[0], r[2]), y = R.range(r[1], r[3]); if (fbm(x * 0.4, y * 0.4, 2, 4) > 0.5) W.ground(x - 0.8, y - 0.6, x + 0.8, y + 0.6, GM.GRASS, 0); }
   }
-  const TH = { residential, commercial, checkpoint, compound, industrial, gas, farm, construction, park };
+  // la plaza mayor: empedrado, una fuente seca al fondo, puestos y palmeras en los bordes y el centro libre, con sitio para que entre un vehículo
+  function plaza(b) {
+    const r = b.r, cx = b.cx, cy = b.cy, e = PZ.s ? 1 : -1, fy = cy + e * 8; W.ground(r[0], r[1], r[2], r[3], GM.PAVER, 2); W.ground(r[0] + 5, r[1] + 5, r[2] - 5, r[3] - 5, GM.SLAB, 1); for (const k of [-1, 0, 1]) W.ground(cx + k * 9 - 0.35, r[1] + 5, cx + k * 9 + 0.35, r[3] - 5, GM.PAVER, 0); W.ground(r[0] + 5, cy - 0.35, r[2] - 5, cy + 0.35, GM.PAVER, 0);
+    for (let y = -4.2; y <= 4.2; y += 0.125) for (let x = -4.2; x <= 4.2; x += 0.125) { const d = Math.hypot(x, y), X = cx + x, Y = fy + y; if (d < 4.2) W.ground(X, Y, X + 0.125, Y + 0.125, d < 3.2 ? GM.TILE : GM.TERRAZZO, 0); if ((d > 3.2 && d < 3.65) || d < 0.55) W.solid(X, Y, X + 0.125, Y + 0.125, d < 0.55 ? 1.9 : 0.62, SM.STONE, 0); }
+    KEEP.push([cx - 8, PZ.s ? r[1] - 9 : cy, cx + 8, PZ.s ? cy : r[3] + 9], [cx - 5, cy - 5, cx + 5, cy + 5], [cx - 4.4, fy - 4.4, cx + 4.4, fy + 4.4]);
+    for (const s of [-1, 1]) { const x = s < 0 ? r[0] : r[2]; for (let y = r[1] + 4; y < r[3] - 3; y += 4.4) tryP('stall', x - s * 2.6, y + R.range(-0.5, 0.5), Math.PI / 2 * s, { col: R.int(0, 4) }); for (let y = r[1] + 6; y < r[3] - 4; y += 8.8) tryP('palm', x - s * 6.2, y, R.range(0, 6)); for (const y of [cy - 6, cy + 5]) tryP('bench', x - s * 8.4, y, Math.PI / 2); for (const y of [r[1] + 5.5, r[3] - 5.5]) { tryP('lamp', x - s * 5, y, 0); L(x - s * 5.8, y, 6.8, 15, [1.0, 0.68, 0.33], 1.2, { night: 1, kind: 'lamp' }); } }
+    for (const x of [-7.5, 7.5]) tryP('bench', cx + x, fy, Math.PI / 2); for (const x of [-15, -7.5, 7.5, 15]) tryP('olive', cx + x, PZ.s ? r[3] - 3.4 : r[1] + 3.4, R.range(0, 6)); tryP(R.pick(['car_van', 'car_pickup']), cx + R.pick([-13.5, 13.5]), cy - e * 9, R.range(-0.2, 0.2), { color: R.int(0, 6) });
+    for (let k = 0; k < 8; k++) tryP(R.pick(['crate_s', 'trash', 'boxes', 'chair_p', 'barrel']), R.pick([r[0] + R.range(3, 8), r[2] - R.range(3, 8)]), R.range(r[1] + 3, r[3] - 3), R.range(0, 6)); for (let k = 0; k < 10; k++) M('stain', R.range(r[0] + 2, r[2] - 2), R.range(r[1] + 2, r[3] - 2), R.range(0.6, 2), R.range(0.5, 1.4), R.range(0, 3)); out.labels.push(['PLAZA', cx, cy]);
+  }
+  const TH = { plaza, residential, commercial, checkpoint, compound, industrial, gas, farm, construction, park };
   for (const b of blocks.sort((a, c) => ['checkpoint', 'compound', 'industrial', 'gas', 'construction', 'commercial', 'residential', 'farm', 'park'].indexOf(a.theme) - ['checkpoint', 'compound', 'industrial', 'gas', 'construction', 'commercial', 'residential', 'farm', 'park'].indexOf(c.theme))) TH[b.theme](b);
 
   // ================================================================ MOBILIARIO URBANO

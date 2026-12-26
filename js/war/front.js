@@ -12,11 +12,17 @@ import { clamp, dist, angDiff, S, srnd as rnd } from '../core/util.js';
 const IN = 128, OUT = 150; // m a un jugador: a menos de IN la unidad pasa a detalle; a más de OUT, si nadie la ve, deja de estarlo
 const LVL2 = 420, SEAT0 = { bmp1: [0, 2, 1, 3, 7, 4, 8, 5, 9, 6, 10], technical: [0, 2, 1, 3, 4], truck: [0, 1, 5, 9, 4, 8, 3, 7, 2, 6], humvee_gun: [0, 4, 1, 3, 2], humvee_armor: [0, 4, 1, 3, 2], humvee_cargo: [0, 1, 4, 7, 3, 6, 2, 5] };
 import { BAG } from '../sim/resupply.js';
+import { clearAct, sneakAct } from '../sim/drillmate.js';
 const SAY = { spot: 'contact', alarm: 'contact', underfire: 'contact', man_down: 'man_down', reload: 'reload', pain: 'pain', downed: 'downed', grenade_in: 'grenade_in', rpg_out: 'grenade_out', grenade_out: 'grenade_out' };
 // tropa propia que no es del equipo Falcon: la misma IA que la milicia, en el otro bando y con otra voz
 export class TroopAI extends AI {
   say(kind, p = 1) { if (this.voiceT > 0 || S.next() > p || !this.a.alive) return 0; const k = SAY[kind]; this.voiceT = rnd(1.5, 4); if (!k) return 0; const d = this.g.audio?.speak('varan', k, this.a.x, this.a.y, 4 + this.a.id % 4) || 1; this.g.noise(this.a.x, this.a.y, 18, 'voice', this.a); return d; }
   callQRF() {}
+  // para limpiar casas y acercarse como el equipo del jugador (sim/drillmate.js)
+  get L() { const l = this.cmd && this.cmd.lead; return (l || this).a; }
+  get idx() { return this.a.id % 6; }
+  callout(t, sit) { if (sit && this.a.alive) { this.voiceT = 2; this.g.audio?.speak('varan', sit, this.a.x, this.a.y, 4 + this.a.id % 4); this.g.noise(this.a.x, this.a.y, 14, 'voice', this.a); } }
+  act(dt) { if (this.cq && this.order && this.order.op) clearAct(this, dt); else if (!sneakAct(this, dt)) { this.a.leanT = 0; super.act(dt); } }
 }
 export class Front {
   constructor(g, war) { this.g = g; this.w = war; g.war = war; g.front = this; this.cmds = new Map(); this.men = new Map(); this.slots = new Map(); this.cars = new Map(); this.t = 0; this.seeT = 0; this.shotT = new Map(); this.n = { in: 0, out: 0 }; this.felled = []; g.events.on('propBroken', (p) => { if (p.type === 'mast' || p.type === 'ammo_dump' || p.type === 'genset') this.felled.push({ id: p.id, type: p.type, x: p.x, y: p.y }); }); war.closest = (x, y) => this.closest(x, y); war.near = (x, y) => this.closest(x, y) < LVL2; war.presence = (i) => this.presence(i); war.live = new Set();

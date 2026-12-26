@@ -411,6 +411,8 @@ void main(){
   // volumen y contacto de personajes y vehículos: con la silueta de alrededor se saca hacia dónde cae cada borde (la luz lo modela) y
   // cuánto tapa el cielo al suelo de al lado, que es lo que los separa del terreno
   vec2 aG=vec2(0.); float aO=0.; { vec2 r1=.055/uCam.zw, r2=.13/uCam.zw; for(int i=0;i<8;i++){ float an=float(i)*.7853982+.39; vec2 d=vec2(cos(an),sin(an)); aG+=d*smoothstep(.6,.97,texture(uAct,vUv+d*r1).a); if(uQ>0) aO+=smoothstep(.6,.97,texture(uAct,vUv+d*r2).a); } aG*=.125; aO=uQ>0 ? aO*.125 : min(1.,length(aG)*2.); }
+  // lo que alcanza a ver el operador. La sombra de alguien a quien aún no ve se dibuja, pero solo en el trozo de suelo que tiene a la vista
+  float vis = polar(0,uEye.xy,uEye.w,wp,0.28)*(1.-smoothstep(uEye.w*0.93,uEye.w,distance(wp,uEye.xy))); vis=max(vis,uAll); sh4*=smoothstep(.2,.6,vis);
   low=act+low*(1.-act.a); // los personajes van por encima de los objetos y no se oscurecen con su propia sombra
   // sombras que se mueven: quitan sol, no pintan negro. Donde ya no llega el sol no queda nada que quitar, y se funden con las del mapa
   float shS=min(1.,max(sh4.r,max(0.,sh4.a-max(max(sh4.r,sh4.b),sh4.g))*2.4)), shC=sh4.b;
@@ -498,7 +500,7 @@ void main(){
     vec3 cs=shade(a,nA,Pp,SO.x,max(SO.y,0.12),cl,0.)+a*uSkyC*.22*wa; colL=mix(colL,cs,low.a); }
   colL*=1.-.62*aO*(1.-act.a);
   // ---- niebla de visión (lo que el operador no puede ver queda oscuro y desaturado)
-  float vis = polar(0,uEye.xy,uEye.w,wp,0.28)*(1.-smoothstep(uEye.w*0.93,uEye.w,distance(wp,uEye.xy))); vis=max(vis,uAll);
+  
   float lum=dot(colL,vec3(0.3,0.59,0.11));
   colL=mix(mix(vec3(lum),colL,0.3)*uFogDark*vec3(0.9,0.96,1.1),colL,vis);
   vec3 outc=colL;

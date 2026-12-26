@@ -60,7 +60,7 @@ export class InventoryUI {
   // ---------- dibujo
   render() {
     const inv = this.inv, a = this.g.player.a;
-    { const kg = inv.weight(), f = this.g.player.weightFactor(); $('invKg').innerHTML = `<b>${kg.toFixed(1).replace('.', ',')} kg</b><i class="bar ${f < 0.8 ? 'no' : f < 0.92 ? 'wa' : 'ok'}"><u style="width:${Math.min(100, kg / 45 * 100)}%"></u></i>`; $('invKg').dataset.tip = `Movilidad ${Math.round(f * 100)} %`; this.hint(); }
+    { const kg = inv.weight(), f = this.g.player.weightFactor(); $('invKg').title = 'Cuanto más cargas, más despacio vas y más se te oye andar'; $('invKg').innerHTML = `<b>${kg.toFixed(1).replace('.', ',')} kg</b><i class="bar ${f < 0.8 ? 'no' : f < 0.92 ? 'wa' : 'ok'}"><u style="width:${Math.min(100, kg / 45 * 100)}%"></u></i>`; $('invKg').dataset.tip = `Movilidad ${Math.round(f * 100)} %`; this.hint(); }
     const eq = $('invEq'), P = inv.slots.primary; eq.innerHTML = '';
     const slotBox = (key, label, w, h, to = eq) => { const b = document.createElement('div'); b.className = 'slot s_' + key; b.dataset.slot = key; b.style.width = w * CELL + 'px'; b.style.height = h * CELL + 'px'; b.setAttribute('aria-label', label); if (!inv.slots[key]) b.innerHTML = `<span class="slotL">${label}</span>`;
       const it = inv.slots[key]; if (it) b.appendChild(this.itemEl(it, w * CELL, h * CELL, true)); to.appendChild(b); return b; };

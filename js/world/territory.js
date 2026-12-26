@@ -13,6 +13,7 @@ const T_W = 3, T_H = 2, mix = (a, b) => Math.imul(a ^ Math.imul(b + 0x9e37, 2654
 const cross = (a, b, m = 0) => a[0] - m < b[2] && b[0] - m < a[2] && a[1] - m < b[3] && b[1] - m < a[3];
 const segD = (s, x, y) => { const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - s.ax - dx * t, y - s.ay - dy * t); };
 
+const dist2 = (v, x, y) => (v.x - x) ** 2 + (v.y - y) ** 2;
 export class Territory {
   constructor(seed, size = 1024) {
     this.seed = seed >>> 0; this.size = size; this.C = size / CH_M; const R = new RNG(mix(this.seed, 77)); this.sites = []; this.placeSites(R); this.placeWadi(R); this.buildRoads(R); this.placeFields(R); this.placePosts(R); this.placeWar(new RNG(mix(this.seed, 991))); this.index(); this.placeForts(new RNG(mix(this.seed, 1291)));
@@ -91,14 +92,16 @@ export class Territory {
   route(ax, ay, bx, by, mode = 'foot', avoid = null) {
     // avoid: zonas peligrosas [x, y, radio]: pasar por ellas cuesta como dar un rodeo de varios cientos de metros
     const bad = avoid && avoid.length ? (q) => avoid.some((z) => (q.x - z[0]) ** 2 + (q.y - z[1]) ** 2 < z[2] * z[2]) : null;
-    const V = this.V, near = (x, y) => { let b = null, bd = 1e9; for (const v of V) { const d = Math.hypot(v.x - x, v.y - y); if (d < bd) { bd = d; b = v; } } return [b, bd]; }, direct = Math.hypot(bx - ax, by - ay), [s, ds] = near(ax, ay), [t, dt] = near(bx, by), off = mode === 'foot' ? 1.35 : 3;
+    const V = this.V, near = (x, y) => { let b = null, bd = 1e9; for (const v of V) { const d = Math.hypot(v.x - x, v.y - y); if (d < bd) { bd = d; b = v; } } return [b, bd]; }, direct = Math.hypot(bx - ax, by - ay), off = mode === 'foot' ? 1.35 : 3; let [s, ds] = near(ax, ay), [t, dt] = near(bx, by);
+    // con ruedas, a una población se entra y de ella se sale por la avenida: se llega por el extremo que venga mejor y se sigue hasta la altura del sitio
+    const A = mode === 'wheels' && this.kz ? this.siteAt(ax, ay) : null, B = mode === 'wheels' && this.kz ? this.siteAt(bx, by) : null; if (A) { s = A.w; ds = Math.hypot(ax - s.x, ay - s.y); } if (B) { t = dist2(B.w, ax, ay) < dist2(B.e, ax, ay) ? B.w : B.e; dt = Math.hypot(bx - t.x, by - t.y); }
     const g = new Float64Array(V.length).fill(1e18), p = new Int32Array(V.length).fill(-1), done = new Uint8Array(V.length), Q = [[0, s.id]]; g[s.id] = 0;
     const pop = () => { const r = Q[0], l = Q.pop(); if (Q.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= Q.length) break; if (c + 1 < Q.length && Q[c + 1][0] < Q[c][0]) c++; if (Q[c][0] >= l[0]) break; Q[k] = Q[c]; k = c; } Q[k] = l; } return r; }, push = (e) => { let k = Q.push(e) - 1; while (k > 0) { const q = (k - 1) >> 1; if (Q[q][0] <= e[0]) break; Q[k] = Q[q]; k = q; } Q[k] = e; };
     while (Q.length) { const [, c] = pop(); if (done[c]) continue; done[c] = 1; if (c === t.id) break; for (const e of V[c].adj) { const ng = g[c] + Math.hypot(e.v.x - V[c].x, e.v.y - V[c].y) * (e.cls === 'road' ? 1 : 1.1) * (bad && bad(e.v) ? 12 : 1); if (ng < g[e.v.id]) { g[e.v.id] = ng; p[e.v.id] = c; push([ng + Math.hypot(e.v.x - t.x, e.v.y - t.y), e.v.id]); } } }
     const road = done[t.id] ? g[t.id] + (ds + dt) * off : 1e18; const line = () => { const n = Math.max(1, Math.round(direct / G)), o = []; for (let k = 1; k <= n; k++) o.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); return o; };
     if (mode === 'foot' && direct * off < road) return line(); if (road > 1e17) return null; const L = []; for (let c = t.id; c !== -1; c = p[c]) L.push([V[c].x, V[c].y]); L.reverse(); // sin volver atrás para tocar el primer cruce, ni pasarse del último
     while (L.length > 1 && Math.hypot(L[1][0] - ax, L[1][1] - ay) < Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]) + 2) L.shift(); while (L.length > 1 && Math.hypot(L[L.length - 2][0] - bx, L[L.length - 2][1] - by) < Math.hypot(L[L.length - 2][0] - L[L.length - 1][0], L[L.length - 2][1] - L[L.length - 1][1]) + 2) L.pop();
-    const out = []; let q = [ax, ay]; for (const v of [...L, [bx, by]]) { const d = Math.hypot(v[0] - q[0], v[1] - q[1]), n = Math.max(1, Math.round(d / 24)); for (let k = 1; k <= n; k++) out.push([q[0] + (v[0] - q[0]) * k / n, q[1] + (v[1] - q[1]) * k / n]); q = v; } return out;
+    const out = []; let q = [ax, ay]; if (A || B) { if (A && A === B) L.length = 0; const st = (S, x) => [clamp(x, S.r[0] + 3, S.r[2] - 3), S.r[1] + S.ay]; if (A) { const e = L.length && Math.abs(L[0][0] - A.w.x) < 0.5 && L.length > 1 && Math.abs(L[1][0] - A.e.x) < 0.5 && Math.abs(L[1][1] - A.e.y) < 0.5; if (e) L.shift(); L.unshift(st(A, ax)); } if (B) { const n = L.length, a = n > 1 && L[n - 1], b = n > 1 && L[n - 2]; if (a && b && Math.abs(a[1] - b[1]) < 0.5 && Math.abs(Math.abs(a[0] - b[0]) - (B.r[2] - B.r[0])) < 0.5) L.pop(); L.push(st(B, bx)); } } for (const v of [...L, [bx, by]]) { const d = Math.hypot(v[0] - q[0], v[1] - q[1]), n = Math.max(1, Math.round(d / 24)); for (let k = 1; k <= n; k++) out.push([q[0] + (v[0] - q[0]) * k / n, q[1] + (v[1] - q[1]) * k / n]); q = v; } return out;
   }
   // representación ligera de lo que no está cargado: qué hay en un punto, sin sus celdas
   far(x, y) { const s = this.siteAt(x, y); return s ? { kind: s.kind, site: s } : { kind: this.wadiD(x, y) < 0 ? 'wadi' : this.road(x, y).d < 0 ? 'road' : 'open' }; }
@@ -109,7 +112,7 @@ let TOWN = null, W64 = null; // la última población generada (de ella salen va
 const wipe = (W) => { for (const k in W) if (ArrayBuffer.isView(W[k])) W[k].fill(0); W.bld = [null]; W.airMods.length = 0; W.bakeDirty.length = 0; W.dirty = null; };
 function town(T, s) {
   if (TOWN && TOWN.s === s && TOWN.seed === T.seed) return TOWN; const w = s.r[2] - s.r[0], h = s.r[3] - s.r[1]; let W = TOWN && TOWN.W.wm === w && TOWN.W.hm === h ? TOWN.W : null; if (W) wipe(W); else W = new World(w, h);
-  const D = buildProcedural(W, s.seed, { town: true, ay: s.ay, budget: s.budget, themes: s.themes }); W.computeBlock(); lane(W, D, s.ay); if (s.inst) target(W, D, s); rim(T, s, W); W.computeDust(fbm); rim(T, s, W, true); W.buildNav(); return (TOWN = { s, seed: T.seed, W, D });
+  const D = buildProcedural(W, s.seed, { town: true, ay: s.ay, budget: s.budget, themes: s.themes, plaza: s.plaza }); W.computeBlock(); lane(W, D, s.ay); if (s.inst) target(W, D, s); rim(T, s, W); W.computeDust(fbm); rim(T, s, W, true); W.buildNav(); return (TOWN = { s, seed: T.seed, W, D });
 }
 // la población entera en un World de una pieza, sin compartir con la caché (para comparar en las pruebas)
 export function siteWorld(T, s) { TOWN = null; const r = town(T, s); TOWN = null; return r; }

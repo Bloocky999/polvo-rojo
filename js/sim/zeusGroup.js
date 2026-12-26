@@ -4,7 +4,8 @@ import { dist, S, srnd as rnd } from '../core/util.js';
 import { roomsOf, bidAt } from './rooms.js';
 import { F_WIN } from '../world/grid.js';
 import { WPS } from './zeusCat.js';
-import { staging, stormFor } from '../war/assault.js';
+import { clearThink } from './drillmate.js';
+import { staging, stormFor, skirt } from '../war/assault.js';
 const GUNNER = (v, s) => v.def.seats[s].gun !== undefined;
 export class Group {
   constructor(Z, id, name, side) { this.Z = Z; this.g = Z.g; this.id = id; this.name = name; this.side = side; this.ais = []; this.wps = []; this.i = 0; this.t = 0; this.roe = 'free'; this.hold = null; this.seats = new Map(); }
@@ -24,7 +25,7 @@ export class Group {
   rest() { this.run = 0; for (const q of this.ais) { q.zforce = 0; q.hurry = 0; q.route = null; if (!q.a.veh) q.home = { x: q.a.x, y: q.a.y, dir: q.a.aim }; if (q.state === 'patrol') q.set('idle'); } for (const v of this.cars) v.pilot = null; }
   next() { const w = this.wp; if (w) w.done = 1; if (this.i + 1 < this.wps.length) { this.i++; this.start(); } else if (this.cyc && this.wps.length > 1) { this.i = 0; for (const q of this.wps) q.done = 0; this.start(); } else { const stay = w && (w.k === 'defend' || w.k === 'house') && w.arr; this.i = 0; this.wps = stay ? [w] : []; if (stay) this.run = 0; else this.rest(); } }
   start() {
-    const w = this.wp; if (!w) { this.rest(); return; } this.run = 1; w.t0 = this.g.time; w.done = 0; w.arr = 0; w.go = 0; this.key = ''; for (const q of this.ais) { q.zforce = w.k === 'force' ? 1 : 0; q.hurry = w.k === 'calm' ? 0 : 1; q.push = null; q.nook = null; if (q.a.act && ['smoke', 'chat', 'radio'].includes(q.a.act.type)) q.a.act = null; q.out = 0; if (w.k !== 'getin') q.seat = q.a.veh ? [q.a.veh, q.a.seat] : null; if (q.a.mount && !q.a.veh && w.k !== 'defend') q.a.mount.dismount(); q.goMount = null; }
+    const w = this.wp; if (!w) { this.rest(); return; } this.run = 1; w.t0 = this.g.time; w.done = 0; w.arr = 0; w.go = 0; this.key = ''; for (const q of this.ais) { q.zforce = w.k === 'force' ? 1 : 0; q.hurry = w.k === 'calm' ? 0 : 1; q.push = null; q.nook = null; q.sneak = 0; q.order = null; q.cq = null; if (q.a.act && ['smoke', 'chat', 'radio'].includes(q.a.act.type)) q.a.act = null; q.out = 0; if (w.k !== 'getin') q.seat = q.a.veh ? [q.a.veh, q.a.seat] : null; if (q.a.mount && !q.a.veh && w.k !== 'defend') q.a.mount.dismount(); q.goMount = null; }
     if (w.k === 'storm' && w.r) { const l = this.lead; w.S = null; if (l) [w.x, w.y] = staging(this.g.world, w.r, l.a.x, l.a.y, 42, w.foes); } if (w.k === 'getin') this.assign(w); if (w.k === 'out') this.unload(w.gun ? 2 : true); if (w.k === 'gun') { const M = this.g.emp(w.e), l = this.up.filter((q) => !q.a.veh).sort((a, b) => dist(a.a.x, a.a.y, w.x, w.y) - dist(b.a.x, b.a.y, w.x, w.y))[0]; if (M && l) { l.goMount = M; l.route = null; l.set('idle'); } this.next(); }
   }
   // a quién le toca cada plaza: primero conductor y ametralladora
@@ -46,8 +47,9 @@ export class Group {
     if (w.k === 'getin') { const v = g.vehicles.get(w.v), miss = L.filter((q) => q.seat && q.seat[0] === v && q.a.veh !== v); if (!v || v.dead || !miss.length || g.time - w.t0 > 60) this.next(); return; }
     if (w.k === 'out') { if (!L.some((q) => q.a.veh && (!w.gun || q.out)) || (w.gun && g.time - w.t0 > 20)) this.next(); return; } // gun: los tiradores se quedan en su arma
     if (w.k === 'force') for (const q of L) if (q.state !== 'patrol' && q.state !== 'idle' && !q.a.veh) { q.know = null; q.tgt = null; q.set(q.route ? 'patrol' : 'idle'); }
+    if (w.k === 'storm' && w.r) { const l0 = l.a, d = Math.hypot(Math.max(w.r[0] - l0.x, 0, l0.x - w.r[2]), Math.max(w.r[1] - l0.y, 0, l0.y - w.r[3])); if (L.some((q) => q.visible)) this.hotT = g.time; const s = g.time - (this.hotT ?? -99) < 5 ? 0 : d < 130 ? 2 : d < 240 ? 1 : 0; for (const q of L) q.sneak = s; }
     const cars = this.cars.filter((v) => v.driver && v.driver.alive && this.ais.some((q) => q.a === v.driver)), foot = L.filter((q) => !q.a.veh);
-    if (!w.arr) { if (cars.length) this.wheels(w, cars); if (foot.length && !(cars.length && w.k === 'attack')) this.march(w, foot, l); const p = cars[0] || l.a, R = cars.length ? (w.k === 'attack' || w.k === 'sad' || w.k === 'defend' || w.k === 'house' || w.k === 'storm' ? 38 : 10) : w.k === 'attack' ? 0 : w.k === 'storm' ? 9 : 2.6; if (dist(p.x, p.y, w.x, w.y) < R || (w.k === 'storm' && !cars.length && g.time - w.t0 > 35 && Math.hypot(Math.max(w.r[0] - l.a.x, 0, l.a.x - w.r[2]), Math.max(w.r[1] - l.a.y, 0, l.a.y - w.r[3])) < 120)) this.arrive(w, L, cars); else if (cars.length && w.go === 1 && !cars[0].pilot && dist(p.x, p.y, w.x, w.y) < 26) this.arrive(w, L, cars); return; }
+    if (!w.arr) { if (cars.length) this.wheels(w, cars); if (foot.length && !(cars.length && w.k === 'attack')) this.march(w, foot, l); const p = cars[0] || l.a, R = cars.length ? (w.k === 'attack' || w.k === 'sad' || w.k === 'defend' || w.k === 'house' || w.k === 'storm' ? 38 : 10) : w.k === 'attack' ? 0 : w.k === 'storm' ? 9 : 2.6; if (dist(p.x, p.y, w.x, w.y) < R || (w.k === 'storm' && !cars.length && g.time - w.t0 > 75 && Math.hypot(Math.max(w.r[0] - l.a.x, 0, l.a.x - w.r[2]), Math.max(w.r[1] - l.a.y, 0, l.a.y - w.r[3])) < 120)) this.arrive(w, L, cars); else if (cars.length && w.go === 1 && !cars[0].pilot && dist(p.x, p.y, w.x, w.y) < 26) this.arrive(w, L, cars); return; }
     if (w.k === 'storm') { const S = stormFor(this, w); S.step(); if (S.over) this.next(); return; } if (w.k === 'sad') this.sweep(w, foot); if (w.k === 'defend' || w.k === 'house') { if (this.wps.length > this.i + 1 && g.time - w.arr > 30) this.next(); }
   }
   arrive(w, L, cars) {
@@ -56,7 +58,7 @@ export class Group {
   }
   // a pie: la ruta es del jefe y los demás le siguen en fila
   march(w, L, l) {
-    if (!w.go || (w.go !== 1 && this.g.time - w.go > 0) || L.some((q) => q.route !== this.rt && q.state !== 'combat')) { if (!w.go || !this.rt || w.rx !== w.x || w.ry !== w.y) { this.rt = this.path(l.a, w.x, w.y); w.rx = w.x; w.ry = w.y; w.go = 1; if (!this.rt) { w.bad = 1; this.g.events.emit('zmsg', `${this.name}: no hay camino a pie hasta ahí`); this.next(); return; } for (const q of this.ais) q.ri = 0; } for (const q of L) { if (q.route !== this.rt) { q.route = this.rt; q.ri = Math.min(q.ri || 0, this.rt.length - 1); } } }
+    if (!w.go || (w.go !== 1 && this.g.time - w.go > 0) || L.some((q) => q.route !== this.rt && q.state !== 'combat')) { if (!w.go || !this.rt || w.rx !== w.x || w.ry !== w.y) { this.rt = (w.k === 'storm' && w.foes && w.foes.length && skirt(l.a.x, l.a.y, w.x, w.y, w.foes)) || this.path(l.a, w.x, w.y); w.rx = w.x; w.ry = w.y; w.go = 1; if (!this.rt) { w.bad = 1; this.g.events.emit('zmsg', `${this.name}: no hay camino a pie hasta ahí`); this.next(); return; } for (const q of this.ais) q.ri = 0; } for (const q of L) { if (q.route !== this.rt) { q.route = this.rt; q.ri = Math.min(q.ri || 0, this.rt.length - 1); } } }
     for (const q of L) if (q.route && (q.state === 'idle' || (q.state === 'alert' && q.stateT > (w.k === 'storm' ? 2.5 : 6) && !q.visible))) q.set('patrol');
   }
   path(a, x, y) { const g = this.g, W = g.world, far = dist(a.x, a.y, x, y) > 90 || !W.loadedAt(x, y); if (g.terr && far) { const R = g.terr.route(a.x, a.y, x, y, 'foot'); return R && R.length ? R.concat([[x, y]]) : null; } const n = W.nearestNav(x, y, 14), s = W.nearestNav(a.x, a.y, 10); if (n < 0 || s < 0) return null; const e = W.navXY(n), P = W.findPath(...W.navXY(s), e[0], e[1], 400000); if (!P || !P.length) return dist(a.x, a.y, e[0], e[1]) < 1.5 ? [e] : null; return P.map((q) => [q[0], q[1]]); }
@@ -74,7 +76,7 @@ export class Group {
   sweep(w, L) { const g = this.g, W = g.world, t = g.time; if (t > w.end) { this.next(); return; } for (const q of L) { if (q.state !== 'idle' && q.state !== 'alert') continue; if (q.path || (q.swT || 0) > t) continue; q.swT = t + rnd(3, 7); const a = rnd(0, 6.283), r = rnd(5, 24), n = W.nearestNav(w.x + Math.cos(a) * r, w.y + Math.sin(a) * r, 8); if (n < 0) continue; const p = W.navXY(n); q.home = { x: p[0], y: p[1], dir: a }; q.hurry = 1; q.goto(p[0], p[1]); } }
   // ---------------------------------------------------------------- de cada hombre: true si ya está todo decidido
   think(ai, t) {
-    const a = ai.a, V = this.g.vehicles, v = a.veh; if (a.downed) return false;
+    const a = ai.a, V = this.g.vehicles, v = a.veh; if (a.downed) return false; if (ai.order && !v && clearThink(ai, t)) return true;
     if (v) { ai.hurry = 0; const calm = t - ai.lastSeen; if (ai.state === 'combat' && calm > 12) { ai.set('alert'); ai.alertT = 12; } else if ((ai.state === 'alert' && ai.stateT > (ai.alertT || 15)) || (ai.state === 'suspicious' && ai.stateT > 3) || ['investigate', 'search', 'reposition', 'patrol', 'reinforce', 'withdraw', 'flee'].includes(ai.state)) ai.set(calm < 12 && ai.know ? 'combat' : 'idle'); ai.path = null;
       if (v.dead || v.over || v.fire > 0.25) { ai.out = 1; ai.seat = null; } if (ai.out) { if (v.speed < 1.4 && V.leave(a)) ai.home = { x: a.x, y: a.y, dir: a.aim }; return true; } if (a.mount && ai.state !== 'combat' && ai.state !== 'alert') { ai.lookT -= 0.12; if (ai.lookT <= 0) { ai.lookT = rnd(2, 5); ai.gunA = rnd(-1.3, 1.3); } } return true; }
     ai.out = 0; const s = ai.seat; if (!s) return false; const c = s[0]; if (c.dead || c.over || !V.list.includes(c) || (c.seats[s[1]] && c.seats[s[1]].alive && c.seats[s[1]] !== a)) { ai.seat = null; return false; } if ((ai.state === 'combat' || ai.state === 'reposition') && ai.visible) return false;

@@ -1,5 +1,6 @@
 // Actor: cuerpo físico, salud por zonas con protección balística y hemorragias,
 // manejo del arma (cargadores reales, recámara, recarga táctica o en vacío) y pisadas.
+import { deafDose, deafen } from '../world/room.js';
 import { holdover } from './ranges.js';
 import { angDiff, clamp, srnd as rnd, S as RNGG } from '../core/util.js';
 import { WEAPONS, makeGun, coolGun, ammoW, CAN, GRIP, RAIL, gripK, loudOf, quiet, hotOf, canShot, irBits, CANT } from './weapons.js';
@@ -12,6 +13,8 @@ import { near } from './spatial.js';
 import { STEP, GM } from '../world/materials.js';
 
 const PARTS = { head: 35, thorax: 85, stomach: 70, armL: 60, armR: 60, legL: 65, legR: 65 };
+// ruido de la carga, de 0,85 a 1,75. Pesar el equipo cuesta, así que se mira una vez por segundo
+export function loadNoise(a, t) { if (!a.inv || !a.human) return 1; if (!(t - (a.knT ?? -9) < 1)) { a.knT = t; const kg = a.inv.weight() + (a.carry ? 14 : 0); a.kn = kg < 16 ? 0.85 + 0.15 * clamp((kg - 8) / 8, 0, 1) : 1 + 0.75 * clamp((kg - 16) / 29, 0, 1); } return a.kn; }
 export class Health {
   constructor(o = {}) {
     this.p = {}; for (const k in PARTS) this.p[k] = PARTS[k] * (o.hp || 1);
@@ -211,8 +214,9 @@ export class Actor {
     const gm = W.gmat[i]; let surf = STEP[gm]; if (W.debris[i]) surf = 'glass';
     // paso lento (caminando con cuidado): casi tan silencioso como agachado
     const slow = !this.sprint && this.speed < 1.3, loud = this.crouch ? (slow ? 0.22 : 0.32) : this.sprint ? 1 : slow ? 0.34 : 0.62;
-    g.audio?.step(surf, this.x, this.y, loud, this.isPlayer, this.sprint);
-    g.noise(this.x, this.y, this.crouch ? (slow ? 2 : 3) : this.sprint ? 16 : slow ? 3.5 : 7, 'step', this);
+    // cuanto más se carga, más pesa la pisada y más suena el equipo: ligero se pisa con menos ruido; con 45 kg, casi el doble
+    const kn = loadNoise(this, g.time); g.audio?.step(surf, this.x, this.y, Math.min(1.25, loud * (0.55 + 0.45 * kn)), this.isPlayer, this.sprint, kn);
+    g.noise(this.x, this.y, (this.crouch ? (slow ? 2 : 3) : this.sprint ? 16 : slow ? 3.5 : 7) * kn, 'step', this);
     this.foot = -this.foot; const ang = Math.atan2(this.vy, this.vx);
     if (gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS) { g.fx.footprint(this.x, this.y, ang, this.foot, this.bloody); if (this.sprint && gm === GM.SAND) g.fx.dustStep(this.x, this.y, 0xc8b08a); }
     else if (this.bloody > 0.05) g.fx.footprint(this.x, this.y, ang, this.foot, this.bloody);
@@ -424,6 +428,8 @@ export class Actor {
     if (!w.launcher && !w.rocket && gun.id !== 'pkt') g.fx.casing(ox, oy, this.aim, gun.id, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer, sil);
     g.noise(mx, my, loudOf(gun), 'shot', this);
+    // un disparo bajo techo ensordece a los que están en la misma habitación (los oídos del jugador, en el motor de sonido). La milicia no lleva protección
+    if ((!g.net || g.net.isHost) && g.world.roofed(this.x, this.y)) for (const o of near(g, this.x, this.y, 9)) if (o.ai && o.alive && g.world.transmission(mx, my, o.x, o.y).tr > 0.5) deafen(o, deafDose(g.world, this.x, this.y, w.snd || gun.id, sil, Math.hypot(o.x - this.x, o.y - this.y)) * (o.team === 1 ? 1.5 : 0.7), g.time);
     gun.bloom += w.bloom * gripK(gun); gun.recoil = 1; this.lastShot = g.time; this.litT = sil ? 0 : 0.15; this.shotQ = sil;
     if (gun.chamber === 0 && gun.mag === 0) g.audio?.foley('lastround', this.x, this.y, 0.6);
     if (burst) { g.audio?.foley('can_blow', mx, my, 2.4); g.fx.canBlow(mx, my, this.aim); if (this.isPlayer) { g.fx.shake(0.12); g.hud?.toast('El supresor ha reventado: ya no calla y desvía las balas. O para quitarlo'); } }

@@ -6,3 +6,7 @@
 - Personas: bajo una farola hacen sombra (canal verde de `rtShd`, dos farolas como mucho). Ante linternas y faros tapan la luz (`uMen` en `POLAR_FS`).
 - Las sombras que se mueven se desenfocan de noche (`shBlur`).
 - Con visor, la farola se atenúa para que no lo queme todo.
+
+## Sombras que delatan
+
+La sombra de un enemigo al que aún no se ve se dibuja si la punta cae en suelo a la vista (`ActorView.tell`): del sol de día y de las farolas de noche. El compositor la recorta con la misma máscara de visión, así que solo aparece el trozo que asoma por la esquina. El haz de una linterna enemiga también se ve antes que quien la lleva.

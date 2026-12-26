@@ -42,6 +42,10 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
   `karzhan`: las listas la separan y se abre con `openKarz()` (`main.js`), nunca con `Campaign.load`.
 
 Pruebas: `node tests/run.mjs karzhan` y `node tests/run.mjs capital`
+- **Plaza de cada capital**: `procgen.js` reserva 46 × 34 m (`PLAZA`) junto a la avenida, sin casas ni calles que la crucen, con fuente seca, puestos y palmeras. `S.pz` es su centro, y es lo que se defiende. Los vehículos entran por la avenida (`route(…, 'wheels')`).
+- **El mapa dibuja las poblaciones de verdad**: `karzhanTowns.js` guarda la planta de las 92; se rehace con `node tools/planos.mjs` si cambia `procgen.js`.
+- **Terreno pisado**: lo que recorren jugadores, compañeros, compañías y camiones pasa a verse nuestro en el momento, salvo dentro de un sector enemigo o con milicia cerca, y así sigue hasta que vuelva a pasar la milicia (`lib.js`, `ground`).
+- **Cómo se acercan Outlaw y Bulldog** (`drillmate.js`): bajan a 150 m, van despacio y agachados, cada uno con su ángulo, se paran a mirar en esquinas y huecos sin puerta, rodean las ametralladoras y asaltan por equipos cuando la base de fuego está puesta.
 
 ## El parque de la milicia
 

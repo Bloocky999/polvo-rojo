@@ -24,7 +24,7 @@ export class Lamps {
   // sombras de una persona bajo las farolas de cerca: dos como mucho, y cada una quita solo la luz de la suya
   shade(V, x, y, gun, vis) {
     let L = []; if (vis && this.on) { let sum = 0; for (const l of this.list) { const d = H(l.x - x, l.y - y); if (d > 15 || d < 0.2) continue; const e = lampE(l, d); sum += e; L.push([e, l]); } L.sort((a, b) => b[0] - a[0]); L = L.slice(0, 2).map(([e, l]) => [e / sum, l]).filter((q) => q[0] > 0.12); }
-    const G = V.lampSh || (V.lampSh = []); for (let i = 0; i < Math.max(G.length, L.length); i++) { let s = G[i]; const q = L[i]; if (!q) { s.visible = false; continue; } if (!s) { s = G[i] = new PX.Graphics(); s.blendMode = MAXB; this.R.lampShadow.addChild(s); } const l = q[1], k = 1 / (l.z - 1); s.visible = true; s.position.set(x, y); s.alpha = Math.min(1, q[0] * 0.92) * V.rig.root.alpha; bodyShadow(s, V.rig, [(x - l.x) * k, (y - l.y) * k], 1, gun, 1.7, LAMP); }
+    const G = V.lampSh || (V.lampSh = []); for (let i = 0; i < Math.max(G.length, L.length); i++) { let s = G[i]; const q = L[i]; if (!q) { s.visible = false; continue; } if (!s) { s = G[i] = new PX.Graphics(); s.blendMode = MAXB; this.R.lampShadow.addChild(s); } const l = q[1], k = 1 / (l.z - 1); s.visible = true; s.position.set(x, y); s.alpha = Math.min(1, q[0] * 0.92) * Math.max(V.rig.root.alpha, V.tk || 0); bodyShadow(s, V.rig, [(x - l.x) * k, (y - l.y) * k], 1, gun, 1.7, LAMP); }
   }
   drop(V) { for (const s of V.lampSh || []) if (!s.destroyed) s.destroy(); V.lampSh = null; }
 }

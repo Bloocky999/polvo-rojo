@@ -120,7 +120,7 @@ export class Doors {
     if (d.open === open) return; d.open = open; if (sw !== undefined) d.swing = sw; this.touch(d); d.target = open ? 1 : 0; d.kick = !!kick && open; d.by = null; this.unstamp(d); this.moving.add(d);
     if (quiet) { d.kick = false; d.ang = d.target; return; }
     const A = this.g.audio, k = d.kind === 'shutter' ? 'shutter' : d.kind === 'gate' ? 'gate' : d.mat === SM.DOOR_METAL ? 'mdoor' : 'door';
-    A?.foley(kick ? 'kick' : d.open ? k + '_open' : k + '_close', d.cx, d.cy, 1);
+    A?.foley(kick ? (k === 'door' ? 'kick' : 'mkick') : d.open ? k + '_open' : k + '_close', d.cx, d.cy, 1);
     this.g.noise(d.cx, d.cy, kick ? 28 : d.kind === 'shutter' ? 22 : 10, 'door', by);
   }
   applyWorld(d, open) {
@@ -135,7 +135,7 @@ export class Doors {
       if (next !== prev && !this.free(d, prev, next)) { d.kick = false; continue; } d.ang = next;
       if (d.kick && d.ang >= 1) { d.kick = false; d.ang = 0.92; }
       const openPhys = d.ang > 0.25;
-      if (openPhys !== d._phys) { d._phys = openPhys; this.applyWorld(d, openPhys); if (!openPhys && prev > d.ang) this.g.audio?.foley(d.kind === 'shutter' ? 'shutter_end' : 'latch', d.cx, d.cy, 0.9); }
+      if (openPhys !== d._phys) { d._phys = openPhys; this.applyWorld(d, openPhys); if (!openPhys && prev > d.ang) this.g.audio?.foley(d.kind === 'shutter' ? 'shutter_end' : d.kind === 'gate' ? 'gate_end' : d.mat === SM.DOOR_METAL ? 'mlatch' : 'latch', d.cx, d.cy, 0.9); }
       this.setLeaf(d);
       if (d.ang === d.target && !d.kick) { this.moving.delete(d); d.by = null; if (d.open) this.stamp(d); }
     }
