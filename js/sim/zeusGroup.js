@@ -4,6 +4,7 @@ import { dist, S, srnd as rnd } from '../core/util.js';
 import { roomsOf, bidAt } from './rooms.js';
 import { F_WIN } from '../world/grid.js';
 import { WPS } from './zeusCat.js';
+import { staging, stormFor } from '../war/assault.js';
 const GUNNER = (v, s) => v.def.seats[s].gun !== undefined;
 export class Group {
   constructor(Z, id, name, side) { this.Z = Z; this.g = Z.g; this.id = id; this.name = name; this.side = side; this.ais = []; this.wps = []; this.i = 0; this.t = 0; this.roe = 'free'; this.hold = null; this.seats = new Map(); }
@@ -24,7 +25,7 @@ export class Group {
   next() { const w = this.wp; if (w) w.done = 1; if (this.i + 1 < this.wps.length) { this.i++; this.start(); } else if (this.cyc && this.wps.length > 1) { this.i = 0; for (const q of this.wps) q.done = 0; this.start(); } else { const stay = w && (w.k === 'defend' || w.k === 'house') && w.arr; this.i = 0; this.wps = stay ? [w] : []; if (stay) this.run = 0; else this.rest(); } }
   start() {
     const w = this.wp; if (!w) { this.rest(); return; } this.run = 1; w.t0 = this.g.time; w.done = 0; w.arr = 0; w.go = 0; this.key = ''; for (const q of this.ais) { q.zforce = w.k === 'force' ? 1 : 0; q.hurry = w.k === 'calm' ? 0 : 1; q.push = null; q.nook = null; if (q.a.act && ['smoke', 'chat', 'radio'].includes(q.a.act.type)) q.a.act = null; q.out = 0; if (w.k !== 'getin') q.seat = q.a.veh ? [q.a.veh, q.a.seat] : null; if (q.a.mount && !q.a.veh && w.k !== 'defend') q.a.mount.dismount(); q.goMount = null; }
-    if (w.k === 'getin') this.assign(w); if (w.k === 'out') this.unload(w.gun ? 2 : true); if (w.k === 'gun') { const M = this.g.emp(w.e), l = this.up.filter((q) => !q.a.veh).sort((a, b) => dist(a.a.x, a.a.y, w.x, w.y) - dist(b.a.x, b.a.y, w.x, w.y))[0]; if (M && l) { l.goMount = M; l.route = null; l.set('idle'); } this.next(); }
+    if (w.k === 'storm' && w.r) { const l = this.lead; w.S = null; if (l) [w.x, w.y] = staging(this.g.world, w.r, l.a.x, l.a.y, 42, w.foes); } if (w.k === 'getin') this.assign(w); if (w.k === 'out') this.unload(w.gun ? 2 : true); if (w.k === 'gun') { const M = this.g.emp(w.e), l = this.up.filter((q) => !q.a.veh).sort((a, b) => dist(a.a.x, a.a.y, w.x, w.y) - dist(b.a.x, b.a.y, w.x, w.y))[0]; if (M && l) { l.goMount = M; l.route = null; l.set('idle'); } this.next(); }
   }
   // a quién le toca cada plaza: primero conductor y ametralladora
   // con varios vehículos (w.vs), antes todos los conductores, luego los tiradores y después se llenan de uno en uno
@@ -46,17 +47,17 @@ export class Group {
     if (w.k === 'out') { if (!L.some((q) => q.a.veh && (!w.gun || q.out)) || (w.gun && g.time - w.t0 > 20)) this.next(); return; } // gun: los tiradores se quedan en su arma
     if (w.k === 'force') for (const q of L) if (q.state !== 'patrol' && q.state !== 'idle' && !q.a.veh) { q.know = null; q.tgt = null; q.set(q.route ? 'patrol' : 'idle'); }
     const cars = this.cars.filter((v) => v.driver && v.driver.alive && this.ais.some((q) => q.a === v.driver)), foot = L.filter((q) => !q.a.veh);
-    if (!w.arr) { if (cars.length) this.wheels(w, cars); if (foot.length && !(cars.length && w.k === 'attack')) this.march(w, foot, l); const p = cars[0] || l.a, R = cars.length ? (w.k === 'attack' || w.k === 'sad' || w.k === 'defend' || w.k === 'house' ? 38 : 10) : w.k === 'attack' ? 0 : 2.6; if (dist(p.x, p.y, w.x, w.y) < R) this.arrive(w, L, cars); else if (cars.length && w.go === 1 && !cars[0].pilot && dist(p.x, p.y, w.x, w.y) < 26) this.arrive(w, L, cars); return; }
-    if (w.k === 'sad') this.sweep(w, foot); if (w.k === 'defend' || w.k === 'house') { if (this.wps.length > this.i + 1 && g.time - w.arr > 30) this.next(); }
+    if (!w.arr) { if (cars.length) this.wheels(w, cars); if (foot.length && !(cars.length && w.k === 'attack')) this.march(w, foot, l); const p = cars[0] || l.a, R = cars.length ? (w.k === 'attack' || w.k === 'sad' || w.k === 'defend' || w.k === 'house' || w.k === 'storm' ? 38 : 10) : w.k === 'attack' ? 0 : w.k === 'storm' ? 9 : 2.6; if (dist(p.x, p.y, w.x, w.y) < R || (w.k === 'storm' && !cars.length && g.time - w.t0 > 35 && Math.hypot(Math.max(w.r[0] - l.a.x, 0, l.a.x - w.r[2]), Math.max(w.r[1] - l.a.y, 0, l.a.y - w.r[3])) < 120)) this.arrive(w, L, cars); else if (cars.length && w.go === 1 && !cars[0].pilot && dist(p.x, p.y, w.x, w.y) < 26) this.arrive(w, L, cars); return; }
+    if (w.k === 'storm') { const S = stormFor(this, w); S.step(); if (S.over) this.next(); return; } if (w.k === 'sad') this.sweep(w, foot); if (w.k === 'defend' || w.k === 'house') { if (this.wps.length > this.i + 1 && g.time - w.arr > 30) this.next(); }
   }
   arrive(w, L, cars) {
-    w.arr = this.g.time; for (const v of cars) v.pilot = null; for (const q of L) { q.route = null; q.path = q.a.veh ? null : q.path; q.zforce = 0; if (q.state === 'patrol') q.set('idle'); } if (cars.length && ['sad', 'defend', 'house', 'attack'].includes(w.k)) this.unload(w.off ? 2 : 0);
-    if (w.k === 'defend') this.guard(w, L); else if (w.k === 'house') this.garrison(w, L); else if (w.k === 'sad') { w.end = this.g.time + 75; } else if (w.k === 'attack') { w.arr = 0; w.x += 0.01; for (const q of L) if (!q.a.veh) q.route = null; w.go = 0; w.foot = 1; } else this.next();
+    w.arr = this.g.time; for (const v of cars) v.pilot = null; for (const q of L) { q.route = null; q.path = q.a.veh ? null : q.path; q.zforce = 0; if (q.state === 'patrol') q.set('idle'); } if (cars.length && ['sad', 'defend', 'house', 'attack', 'storm'].includes(w.k)) this.unload(w.off ? 2 : 0);
+    if (w.k === 'defend') this.guard(w, L); else if (w.k === 'house') this.garrison(w, L); else if (w.k === 'sad') { w.end = this.g.time + 75; } else if (w.k === 'storm') { for (const q of L) if (!q.a.veh) q.home = { x: q.a.x, y: q.a.y, dir: q.a.aim }; } else if (w.k === 'attack') { w.arr = 0; w.x += 0.01; for (const q of L) if (!q.a.veh) q.route = null; w.go = 0; w.foot = 1; } else this.next();
   }
   // a pie: la ruta es del jefe y los demás le siguen en fila
   march(w, L, l) {
     if (!w.go || (w.go !== 1 && this.g.time - w.go > 0) || L.some((q) => q.route !== this.rt && q.state !== 'combat')) { if (!w.go || !this.rt || w.rx !== w.x || w.ry !== w.y) { this.rt = this.path(l.a, w.x, w.y); w.rx = w.x; w.ry = w.y; w.go = 1; if (!this.rt) { w.bad = 1; this.g.events.emit('zmsg', `${this.name}: no hay camino a pie hasta ahí`); this.next(); return; } for (const q of this.ais) q.ri = 0; } for (const q of L) { if (q.route !== this.rt) { q.route = this.rt; q.ri = Math.min(q.ri || 0, this.rt.length - 1); } } }
-    for (const q of L) if (q.route && (q.state === 'idle' || (q.state === 'alert' && q.stateT > 6 && !q.visible))) q.set('patrol');
+    for (const q of L) if (q.route && (q.state === 'idle' || (q.state === 'alert' && q.stateT > (w.k === 'storm' ? 2.5 : 6) && !q.visible))) q.set('patrol');
   }
   path(a, x, y) { const g = this.g, W = g.world, far = dist(a.x, a.y, x, y) > 90 || !W.loadedAt(x, y); if (g.terr && far) { const R = g.terr.route(a.x, a.y, x, y, 'foot'); return R && R.length ? R.concat([[x, y]]) : null; } const n = W.nearestNav(x, y, 14), s = W.nearestNav(a.x, a.y, 10); if (n < 0 || s < 0) return null; const e = W.navXY(n), P = W.findPath(...W.navXY(s), e[0], e[1], 400000); if (!P || !P.length) return dist(a.x, a.y, e[0], e[1]) < 1.5 ? [e] : null; return P.map((q) => [q[0], q[1]]); }
   // en vehículo: por la red de caminos en el territorio; en ciudad, por el paso más ancho que haya

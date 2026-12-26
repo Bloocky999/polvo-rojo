@@ -223,10 +223,16 @@ function breakGlass(g, ci, fromNet, quiet) {
 function over(g, delay, win, why) { if (g.overT || (g.zeus && g.zeus.noEnd)) return; g.overT = true; g.later(delay, () => g.events.emit('over', win, why)); }
 const fallen = (g, why) => { if ((g.zeus && g.zeus.noEnd) || g.lib || (g.warView && g.warView.lib)) return; if (g.front && g.front.ops) { g.overT = true; if (g.front.ops.relieve()) return; g.later(3.2, () => g.front.ops.end('caidos')); } else if (g.mission) { g.overT = true; g.later(3.2, () => g.mission.end('caidos')); } else over(g, 3.2, false, why); };
 export function checkEnd(g) { if (g.net && g.net.isHost && !g.overT && g.humans.every((h) => !h.alive || h.gone || (h.k9 && (g.humans.some((o) => !o.k9) || !g.squad.some((m) => m.a.alive))))) fallen(g, 'Han caído todos los operadores.'); }
+// cae un jugador: los que iban con él se quedan donde estaban, a cubierto, hasta que alguien los llame. Si hay otro jugador cerca, siguen con él
+function stay(g, a) {
+  const L = g.ai.filter((m) => m.friendly && m.command && m.a.alive && m.order && ['follow', 'regroup', 'convoy', 'mount'].includes(m.order.type) && (m.canine ? dist(m.a.x, m.a.y, a.x, a.y) < 60 : (g.lead && g.lead.a && g.lead.a !== m.a ? g.lead.a : m.leaderA || g.humans[0]) === a)); if (!L.length) return; const near1 = g.humans.filter((h) => h !== a && h.alive && !h.gone && !h.downed && !h.k9 && dist(h.x, h.y, a.x, a.y) < 90).sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y))[0]; if (near1) { for (const m of L) m.leaderA = near1; return; }
+  const N = L.filter((m) => !m.a.veh), cx = N.reduce((s, m) => s + m.a.x, 0) / (N.length || 1), cy = N.reduce((s, m) => s + m.a.y, 0) / (N.length || 1); L.forEach((m, k) => { const far = !N.length || m.a.veh || dist(m.a.x, m.a.y, cx, cy) > 45; m.leaderA = a; if (m.canine || m.freed || far) m.order = { type: 'hold', far: 1, x: m.a.x, y: m.a.y, dir: m.a.aim }; else m.command('defend', cx, cy, null, { k, n: N.length }); m.path = null; m.waitFor = a.id; });
+  const s = L.find((m) => !m.canine && !m.pris && g.squad.includes(m)); if (s) g.later(2.6, () => s.a.alive && !s.a.downed && s.callout('Nos quedamos aquí. Avisa cuando quieras que vayamos.', 'wait_here'));
+}
 function onDeath(g, a, killer) {
   if (a.team === 2) { g.civil.onDeath(a, killer); return; }
   const Z = g.zeus, me = Z && Z.body ? Z.body.a : g.player.a; // con Zeus dentro de otro soldado, el operador sigue siendo el de siempre
-  g.loot.body(a); // su equipo queda disponible para registrarlo: una sola vez y para todos
+  if (a.human) stay(g, a); g.loot.body(a); // su equipo queda disponible para registrarlo: una sola vez y para todos
   const alive = g.squad.filter((q) => q.a.alive), name = a.human && g.net ? g.net.nameOf(a) : '';
   if (a === me) { a.deathT = g.time; if (!g.net) { if (!g.overT) fallen(g); return; } g.hud?.toast('Has caído. Sigues la operación con tus compañeros.'); checkEnd(g); return; }
   if (a.human) { g.hud?.toast(`${name} ha caído`); if (alive.length) alive[0].callout(`¡${name} ha caído!`, 'man_down'); checkEnd(g); return; }

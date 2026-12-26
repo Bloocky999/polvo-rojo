@@ -11,6 +11,7 @@ Región fija e inventada de 12,8 × 12,8 km, con su propio modo de juego. Mapa, 
 | `war/coal.js` | `Companies`: las compañías aliadas |
 | `war/line.js` | quién manda en cada punto; la línea del frente |
 | `ui/frontline.js` | esa línea y el territorio, en el mapa y el minimapa |
+| `war/assault.js` | cómo asalta de cerca una compañía: `Storm` y el sitio desde el que empieza |
 | `ui/warmap.js` | el mando, sobre el mapa (M o P): acciones al pulsar un icono, compañías que se arrastran, bandeja de la base |
 | `ui/delivery.js` | los envíos por radio, dibujados en el mapa |
 | `ui/libui.js` | lo que pasa fuera del mapa: avisos, traslados y resumen de una capital |
@@ -26,7 +27,7 @@ para balas y no se cruza. El río se vadea a pie, más despacio; los puentes lle
 - **Frente**: una capital cada vez (`s.fr`) y los sectores que la rodean. Ahí van los ataques de la milicia y las compañías aliadas. Se cambia en el panel o entrando en otra capital.
 - **Sector**: se toma cuando no queda por registrar ninguna parte, quedan como mucho un 14 % de los suyos y alguien aguanta 18 s dentro. Una base enemiga saca un blindado a los 50 s del primer tiro si no se la ha reducido.
 - **Capital**: por fases, guardadas en `s.caps`. Observar (localizar las defensas, polvorín, torre, guía, artillería), cuatro barrios en cualquier orden, un imprevisto al segundo (`twist`: blindado, huida del jefe o vecinos heridos), respiro y contraataque en la plaza. Si caen todos se pierde el último barrio, no la capital. Cada jefe (`CHIEF`) defiende a su manera: minas, blindados, ametralladoras, emboscadas, mortero o tiradores.
-- **Compañías** (Outlaw y Bulldog): ocho hombres cada una. Si un jugador las manda a un sitio, cogen antes los vehículos libres que tengan a menos de 95 m (`claim`), bajan a las afueras y vuelven en ellos. Lejos se calculan; a menos de 330 m son soldados. No toman capitales. Órdenes en la pestaña Frente.
+- **Compañías** (Outlaw y Bulldog): ocho hombres cada una. Si un jugador las manda a un sitio, cogen antes los vehículos libres que tengan a menos de 95 m (`claim`), bajan a las afueras y vuelven en ellos. Lejos se calculan; a menos de 330 m son soldados. Al acabar un sitio pasan al siguiente desde allí (`on`, `choose`); con menos de cinco se quedan a rehacerse en lo tomado, y con dos o tres en pie se retiran. A los sitios fuertes van las dos juntas. Por su cuenta dejan siempre algún vehículo libre en la base. En la capital del frente toman barrios: hasta tres si no hay ningún jugador cerca; el último y la plaza son vuestros. De cerca asaltan con `war/assault.js` (punto de ruta `storm` de `sim/zeusGroup.js`): se paran a las afueras lejos de los nidos, la mitad cubre y la otra entra casa por casa por parejas, y al final buscan a quien quede.
 - **Traslado**: entre bases, bases tomadas y capitales nuestras. Gasta 6 de combustible, 12 con vehículo.
 - **Base avanzada**: al abrir un frente aparece una a 1 km de la capital, si no hay otra a menos de 1,9 km.
 - **Cuántos sois**: la milicia baja al 60 % con un jugador, 76 % con dos y 90 % con tres (`crowd`).

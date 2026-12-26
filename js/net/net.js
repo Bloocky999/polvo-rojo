@@ -14,7 +14,7 @@ import { seatLook } from '../sim/spots.js';
 import { playCues } from '../sim/reloadCues.js';
 import { WEAPONS, makeGun, ammoW, loudOf, hotOf } from '../sim/weapons.js';
 import { FRAG_W } from '../sim/explosives.js';
-import { applyTreat } from '../sim/actors.js';
+import { applyTreat, strideOf } from '../sim/actors.js';
 import { uidSpace, ROLES, ammoState, packItem, unpackItem, suits, receiveItems } from '../sim/items.js';
 import { clamp, lerp } from '../core/util.js';
 import { encode, decode, encodeVeh, decodeVeh, wrapA } from './codec.js';
@@ -177,7 +177,7 @@ export class NetGame {
       if (g.stream) this.zone(a); this.applyDiscrete(a, s1); if (a.asleep) continue;
       a.updateLean(dt); a.updateOver(dt); if (a.sit) a.updateSit(dt);
       // pisadas propias de la marioneta (sonido, huellas y, en el anfitrión, ruido para la IA)
-      if (a.speed > 0.3 && !a.mount) { a.stepD += a.speed * dt; const stride = a.k9 ? a.gait : a.crouch ? 0.55 : a.sprint ? 0.95 : 0.72; if (a.stepD > stride) { a.stepD = 0; a.onStep(); } }
+      if (a.speed > 0.3 && !a.mount) { a.stepD += a.speed * dt; const stride = (a.strd = a.k9 ? a.gait : strideOf(a)); if (a.stepD > stride) { a.stepD = 0; a.onStep(); } }
     }
   }
   applyDiscrete(a, s) {

@@ -68,7 +68,7 @@ Aparte, sin ser gestos: encogerse bajo el fuego, respirar fuerte tras correr, co
 
 ## Ceder el mando
 
-`js/sim/lead.js`. Menú de órdenes (º), «Ceder el mando…», a un compañero o a otro jugador. Sin ceder (`g.lead.a = null`) ordena cualquier jugador, como siempre. Un compañero al mando elige el objetivo pendiente, usa vehículos si está a más de 280 m, espera a los rezagados, para con heridos, se cubre en contacto, rodea si no gana terreno y limpia casas; lo que necesita manos (cargas, documentos) se lo pide al jugador. Mensaje de red `lead` (invitado → anfitrión, `id`), y `ld` en `team`.
+`js/sim/lead.js`. Menú de órdenes (º), «Ceder el mando…», a un compañero o a otro jugador. Sin ceder (`g.lead.a = null`) ordena cualquier jugador, como siempre. Un compañero al mando elige el objetivo pendiente, usa vehículos si está a más de 280 m, espera a los rezagados, para con heridos, se cubre en contacto, rodea si no gana terreno y limpia casas; lo que necesita manos (rehenes, cargas, cables, documentos, minas) lo hace él. En las misiones de barrio (`job`) registra las casas, pregunta a algún vecino, vuelve con quien haya que sacar y sube al vehículo; en una capital va barrio a barrio. A quien hay que coger vivo, el equipo solo le tira si dispara. Mensaje de red `lead` (invitado → anfitrión, `id`), y `ld` en `team`.
 
 ## Rueda de órdenes
 

@@ -86,7 +86,9 @@ Cada granada sale con los anillos de pólvora justos para llegar (de cero a seis
 
 ## Limpiar un edificio
 
-`js/sim/rooms.js` saca las habitaciones y los pasos de las celdas del mundo (sirve para cualquier edificio). `js/sim/clear.js` lleva un solo plan para todo el equipo: elegir puerta, apilarse a los lados, abrir (patada si está cerrada con llave), mirar el ángulo desde fuera, entrar por parejas a las esquinas, repartirse sectores, revisar los ángulos muertos y pasar a la siguiente. Los que no caben cubren el pasillo o la entrada. Al acabar cubren los accesos y dan el parte. A los civiles les mandan tirarse o levantar las manos, y no les disparan.
+`js/sim/rooms.js` saca las habitaciones y los pasos de las celdas del mundo (sirve para cualquier edificio). `js/sim/clear.js` reparte a la gente en equipos (`Elem`): uno hasta tres, dos con cinco o más (o cuatro en una casa grande), tres con ocho. Cada uno lleva su puerta y nunca van a la misma habitación. Cada equipo: elegir puerta, apilarse a los lados, abrir (patada si está cerrada con llave), aturdidora si es la primera, es grande o se sospecha que hay alguien, inclinarse por el marco para mirar el ángulo, entrar por parejas a las esquinas, repartirse sectores, revisar los ángulos muertos y pasar a la siguiente. Nadie apunta a una pared: si su sector lo es, mira a la puerta sin revisar o al hueco más largo, y si alguien del equipo ve a un enemigo, los que lo tengan a tiro apuntan ahí. Los que no caben cubren el pasillo o la entrada. Al acabar cubren los accesos y dan el parte. A los civiles les mandan tirarse o levantar las manos, y no les disparan. En combate, en una esquina, los compañeros también se inclinan para tirar y se vuelven a esconder (`corner`, en `ai.js`).
+
+Si cae un jugador, los que iban con él se quedan donde están a cubierto (`stay`, en `game.js`) hasta que alguien los llame; con otro jugador a menos de 90 m, siguen con ese.
 
 ## Civiles
 

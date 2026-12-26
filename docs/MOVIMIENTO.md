@@ -13,3 +13,7 @@
 **Conductores** (`js/sim/maneuver.js`): de espaldas a la ruta, o sin salida, buscan una maniobra con varias marchas comprobando el contorno del vehículo. La búsqueda se reparte entre pasos. Si rozan, la vuelven a pensar. Los de cadenas giran sobre el sitio.
 
 **Equipo antes de la partida** (`js/ui/equip.js`): arrastrar entre rejillas, R gira, doble clic o clic derecho quita. Vale para todos los modos.
+
+## Pasos que suenan y piernas
+
+Manda el sonido: `strideOf` (`js/sim/actors.js`) dice cuántos metros hay entre dos pisadas y `render/rig.js` mueve las piernas con esa zancada y las ajusta para que el pie toque el suelo cuando suena, también al correr cojeando.

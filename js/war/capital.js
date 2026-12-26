@@ -47,7 +47,7 @@ export class Capitals {
     const q = this.st(S.id), x = this.x(S.id), d = (this.d = Math.min(...H.map((h) => box(S.r, h.x, h.y)), 1e9)); this.depot(S, q); if (d < 1500) q.t += dt; this.camp(S, q, x); for (const o of this.T.secs) if (o.t === 'capital' && o.id !== S.id && !L.mine(o.id) && s.caps[o.id] && s.caps[o.id].dep && L.near(...s.caps[o.id].dep) < 240) this.camp(o, this.st(o.id), this.x(o.id)); if (d < 900) this.look(dt, S, q, x, H); if (d < 1300 && !q.ans && !q.ph) L.wits.plan(S, q); if (d < 420 && !x.sty) this.style(S, q, x); if (d < 700) this.due(x); if (x.ill) L.wits.sky(S, x); if (x.mort) this.shell(S, q, x);
     if (!q.ph) { const in0 = H.some((h) => !h.downed && box(S.r, h.x, h.y) < 1); x.inT = in0 ? x.inT + dt : 0; if (x.inT > 3) { q.ph = 1; L.push = 1; L.say(`Estáis dentro de ${S.n}. Tomad los cuatro barrios, en el orden que queráis`, 'info'); L.save?.(); } return; }
     if (q.ph === 1) { this.fight(dt, S, q, x); this.probe(S, q, x); if (x.tw) this.turn(dt, S, q, x); } else if (q.ph === 2) this.brace(S, q, x); else if (q.ph === 3) this.counter(dt, S, q, x);
-    if (d > 700) { x.away += dt; if (x.away > 480 && q.ph && q.own.some((v) => v)) { x.away = 0; this.drop(S, q, x, 'Sin nadie allí'); } } else x.away = Math.max(0, x.away - dt * 3);
+    if (d > 700) { x.away += dt; if (x.away > 480 && q.ph && !(L.co && L.co.holds(S.id)) && q.own.some((v) => v)) { x.away = 0; this.drop(S, q, x, 'Sin nadie allí'); } } else x.away = Math.max(0, x.away - dt * 3);
   }
   arrive(S) { const [n, , t] = CHIEF[S.id]; this.L.say(`Siguiente objetivo: ${S.n}. Manda ${n}. ${t}`, 'info'); this.L.forward?.(S); this.L.wits?.plan(S, this.st(S.id)); }
   // ---------------------------------------------------------------- 0 · observar y preparar

@@ -110,6 +110,8 @@ export function applyTreat(target, med, part) {
   if (target.downed && canStand(target.health)) { target.downed = false; target.revived = true; }
   return msg;
 }
+// metros entre dos pisadas que suenan. El dibujo de las piernas (render/rig.js) va con esto, no al revés
+export const strideOf = (a) => (a.crouch ? 0.55 : a.sprint ? 0.95 : a.speed < 1.3 ? 0.6 : 0.72);
 export class Actor {
   constructor(game, o) {
     this.g = game; this.id = o.id || (game.nextId = (game.nextId || 0) + 1); // por partida, no por página: los mismos números en todas las máquinas
@@ -187,7 +189,7 @@ export class Actor {
     this.speed = Math.hypot(this.x - this.px, this.y - this.py) / dt;
     const W = this.g.world; this.x = clamp(this.x, 0.4, W.wm - 0.4); this.y = clamp(this.y, 0.4, W.hm - 0.4);
     // pisadas
-    if (this.speed > 0.3) { this.stepD += this.speed * dt; const stride = this.k9 ? this.gait : this.crouch ? 0.55 : this.sprint ? 0.95 : this.speed < 1.3 ? 0.6 : 0.72; if (this.stepD > stride) { this.stepD = 0; this.onStep(); } }
+    if (this.speed > 0.3) { this.stepD += this.speed * dt; const stride = (this.strd = this.k9 ? this.gait : strideOf(this)); if (this.stepD > stride) { this.stepD = 0; this.onStep(); } }
   }
   collide(noVeh) {
     if (!noVeh && this.g.vehicles.list.length) this.g.vehicles.blockActor(this); if (this.g.doors && this.g.doors.L.length) this.g.doors.blockActor(this);
@@ -443,6 +445,8 @@ export class Actor {
     if (this.remote) { this.health.dead = false; if (g.net?.isHost) g.net.remoteHit(this, part, dmg, E, dx, dy, shooter, res); return res; }
     if (this.health.dead) this.die(Math.atan2(dy, dx), shooter);
     this.onHit && this.onHit(res, shooter);
+    // le han dado a un jugador: los suyos saben al momento de dónde viene
+    if (this.human && shooter && shooter.team !== this.team) for (const m of g.squad) if (m.firedOn && m.a.alive && !m.a.downed && Math.hypot(m.a.x - this.x, m.a.y - this.y) < 70) m.firedOn(shooter);
     return res;
   }
   die(fallAng, killer) {
