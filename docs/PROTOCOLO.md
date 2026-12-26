@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v8
+# Protocolo de red · uc-v9
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -167,3 +167,7 @@ la bandera 8192 es «derribado».
 ## Perro (uc-v8)
 
 Un jugador con `role: 'k9'` lleva en el roster `dog: { b: raza, c: color, n: nombre }`; `describe` añade `k9` con lo mismo para los que pone Zeus. El movimiento va en las instantáneas como el de cualquiera (gestos nuevos: `bitten`, `bite`, `bitehold`, `bark`, `sniff`, `scratch`, `dogshake`). Morder, soltar, curar, acariciar y reducir se piden con `opact` e identificadores `k9bite<id>`, `k9free<id>`, `k9heal<id>`, `k9pet<id>` y `k9cuff<id>`: decide el anfitrión. Mensaje `k9` (anfitrión → todos): `k: 'pet' | 'up'`, `id`. El olfato no viaja: cada máquina lo calcula con lo que ya sabe.
+
+## Alforjas y rastro (uc-v9)
+
+Las alforjas son una caja más (`box`, con `k: 'dog'` e identificador `k` + el del perro). El rastro viaja en `{ t: 'k9', k: 'trail', id, L, d }`: `L`, ternas x, y (en decímetros) y si se huele; `d`, la puerta. `k: 'notrail'` lo borra. Pedirlo es la acción `k9smell` + el identificador de quien lleva la prenda (o el del perro, si va solo).

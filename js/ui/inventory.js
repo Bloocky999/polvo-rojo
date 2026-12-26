@@ -39,6 +39,7 @@ export class InventoryUI {
   // en cada fotograma: cuándo llega, si no puede llegar, y si el vehículo se marcha
   update() {
     if (!this.open) return; const g = this.g, pc = g.player, a = pc.a, b = this.loot; this.hands(a); if (!b) return; if (b.kind === 'cargo' && (!b.veh || (!a.veh && !g.cargo.can(b.veh, a)))) { this.lose(); return; }
+    if (b.kind === 'dog' && (!b.dog || !g.saddle.can(b.dog, a))) { g.hud?.toast('El perro se ha ido'); this.lose(); return; }
     if (pc.rum && pc.rum.fail) { g.hud?.toast('No se llega hasta ahí'); const p = this.prev; if (p && p !== b) { this.near = this.near.filter((q) => q !== b); this.pick(p); } else this.lose(); return; }
     if (this.at !== this.wasAt) { this.wasAt = this.at; if (this.at) { this.near = g.loot.around(a, this.near); if (!this.near.includes(b)) this.near.unshift(b); } this.render(); }
   }

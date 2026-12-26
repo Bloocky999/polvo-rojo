@@ -177,7 +177,7 @@ export const ROLES = {
     gear: { primary: 'w_m1014', pack: 'pack_assault', rig: [['ammo_buck', 2], ['ammo_slug', 1], ['frag', 2]], pockets: [['bandage', 1], ['tourniquet', 1], ['frag', 1], ['mag_glock', 1]], packItems: [['ammo_buck', 2], ['ammo_slug', 1], ['ifak', 1], ['bandage', 2], ['mag_glock', 2], ['ammo_jhp9', 1], ['frag', 1], ['stun', 3]] } },
 };
 // el perro: sin armas ni mochila (sim/dog.js). No está en ROLE_ORDER: solo lo elige un jugador para sí
-ROLES.k9 = { name: 'Perro', tag: 'K9', desc: 'Sin armas ni inventario: corre, huele, muerde y ladra. Encuentra bombas y gente escondida para los demás.', stats: { fuego: 0, movilidad: 5, alcance: 1, apoyo: 4 }, gear: { primary: 'w_m4', pack: 'pack_assault', rig: [], pockets: [], packItems: [] } };
+ROLES.k9 = { name: 'Perro', tag: 'K9', desc: 'Sin armas ni inventario: corre, huele, muerde y ladra. Encuentra bombas y gente escondida, sigue el rastro de un rehén y lleva munición y vendas en las alforjas.', stats: { fuego: 0, movilidad: 5, alcance: 1, apoyo: 4 }, gear: { primary: 'w_m4', pack: 'pack_assault', rig: [], pockets: [], packItems: [] } };
 export const ROLE_ORDER = ['rifle', 'mg', 'gren', 'medic', 'dmr', 'assault', 'at', 'ammo'];
 // --- reparto de munición (municionero)
 // De quien se simula en otra máquina no hay inventario aquí: netAmmo es lo que esa máquina cuenta de él dos veces por
