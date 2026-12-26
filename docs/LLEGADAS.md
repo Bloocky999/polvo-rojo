@@ -20,3 +20,7 @@ Pruebas en `tests/llegadas.mjs`.
 
 Bravo y Territorio no se han borrado: su código, sus pruebas y sus partidas guardadas siguen ahí. Solo dejan de salir en el menú.
 Para verlos: Ajustes, Interfaz, «Mapas archivados». Si un anfitrión los tiene activados, los invitados entran igual.
+
+## El perro en paracaídas
+
+Va en un arnés sujeto al pecho de un operador (un jugador si lo hay): `ride.car` en el perro y `ride.dog` en quien lo lleva. No tiene campana propia ni la maneja; mira alrededor. Se le ve enganchado en el avión, al saltar y bajo la campana, y al tomar tierra se le suelta al lado (`Arrival.slung`).

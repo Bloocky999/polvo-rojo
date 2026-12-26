@@ -8,3 +8,5 @@ export const DOGZ = {
   legR: 'M17.4 46.6L40.2 59.2L37 71L27 83L28.6 100H19L15.6 82.4L20.6 69.6L14.2 57Z', armR: 'M63.6 65.6L75.2 67.8L73.4 100H64.4Z',
   head: 'M85 19.8L87.4 3L97.4 12.6L103.6 14L108 19.8L120.6 22.4V29L115 33L102.4 35L99 31.8Z' };
 export const DOG = { box: '-1 0 124 102', svg: Object.keys(DOGZ).map((k) => `<path id="b_${k}" d="${DOGZ[k]}"/>`).join('') };
+// las vidas que le quedan, sobre el lomo: tres piezas como las de la silueta, y vacías las perdidas
+export const pawPips = (n, max = 3) => Array.from({ length: max }, (_, i) => `<path class="pip${i < n ? '' : ' no'}" d="M${27 + i * 12} 23h9.4v6h-9.4z"/>`).join('');

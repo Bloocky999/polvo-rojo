@@ -79,7 +79,7 @@ export function pose(k9, s) {
   // patas: hasta dónde llega cada una desde su hombro o su cadera
   const J = [['chest', -1, 1], ['chest', 1, 1], ['hip', -1, 0], ['hip', 1, 0]]; J.forEach(([n, y, fr], i) => {
     const q = N[n], jy = y * 7.4 * W, diag = i === 0 || i === 3 ? 1 : -1; let px = (fr ? 5 : -3) + go * (1 - run) * diag * wv * 14 * G.leg, py = y * (9.6 * W);
-    const gk = fr ? S(s.ph + y * 0.28) : -S(s.ph - 0.35 + y * 0.2); px += run * (gk * 27 * G.leg + (fr ? 3 : -4)); py += run * y * -1.2;
+    if (s.limp && i === (s.limp > 1 ? 0 : 3)) px *= 0.35; /* cojea de la que le dieron */ const gk = fr ? S(s.ph + y * 0.28) : -S(s.ph - 0.35 + y * 0.2); px += run * (gk * 27 * G.leg + (fr ? 3 : -4)); py += run * y * -1.2;
     if (sit) { px += sit * (fr ? 4 : 19 * G.leg); py += sit * y * (fr ? 0.6 : 5.4); } if (low) { px += low * (fr ? 5 : -5); py += low * y * 3; } if (s.scr && fr) px += 16 + 8 * S(s.t * 22 + y * 1.6); if (pl) { px += pl * (fr ? 15 : 9); py += pl * y * 3; } if (s.jump) px += s.jump * (fr ? 20 : -20);
     if (dn) { px = px * up + dn * (fr ? 6 + i * 5 : -4 - i * 3); py = py * up + dn * sd * (19 + (i % 2) * 4) * (0.6 + 0.4 * G.leg); }
     const c = C(q[2]), v = S(q[2]), ax = q[0] - v * jy * up, ay = q[1] + c * jy * up, bx = q[0] + c * px - v * py, by = q[1] + v * px + c * py, a = Math.atan2(by - ay, bx - ax), l = Math.hypot(bx - ax, by - ay);

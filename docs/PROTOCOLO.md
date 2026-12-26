@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v12
+# Protocolo de red · uc-v13
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -183,3 +183,9 @@ Lo que el perro lleva en la boca es una caja `k: 'mouth'` con identificador `q` 
 - Sin arma o con ella de nuevo: `{ t: 'k9', k: 'bare', id: <miliciano>, v: 0|1 }`; se repite cada 4 s mientras dure y va en su descripción (`ba`) para quien entra después.
 - Si pierde el forcejeo: `{ t: 'k9', k: 'fling', id: <perro>, a: <rumbo>, d: <daño> }`. La máquina del perro lo hace rodar; los demás lo ven por el gesto `flung` de la lista `ACTS`.
 - Si un invitado pide arrastrar a alguien que pesa demasiado para su raza, el anfitrión no lo concede y se lo dice con `{ t: 'k9', k: 'tell' }`.
+
+## Avisos del perro (uc-v13)
+
+- El invitado que lleva el perro manda cada ladrido: `{ t: 'opact', id: 'k9bark<0 alto | 1 bajito>_<rumbo × 100>', by }`. El anfitrión hace el ruido, señala bombas, distrae a la milicia y avisa al equipo.
+- La señal, a todos: `{ t: 'k9', k: 'sig', id: <perro>, c: 'foe|mine|hurt|door|doc|gun|arm|', a: <rumbo>, q: <1 bajito>, n: <veces seguidas> }`. Cada uno la enseña si está a menos de 75 m (17 si es bajito).
+- Cada vez que cae malherido, la máquina que lo lleva lo dice (`k9fall_<veces>`) y el anfitrión lo reparte: `{ t: 'k9', k: 'falls', id, n }`. A la tercera va el mensaje `death` de siempre.

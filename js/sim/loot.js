@@ -18,6 +18,7 @@ export class Loot {
   stamp(b) { b.base = new Map(b.grid.items.map((it) => [it.uid, sig(it)])); }
   // caja de un cuerpo (milicianos y equipo IA; el equipo de un jugador caído sigue siendo suyo)
   body(a) {
+    if (a.k9) return null;
     const id = 'a' + a.id; let b = this.boxes.get(id); if (b || a.alive || a.human || a.team === 2) return b || null; // a los civiles no se les registra
     if (!this.auth) return null;
     const m = this.g.squad.find((q) => q.a === a), rg = new RNG(((this.g.seed >>> 0) ^ Math.imul(a.id, 2654435761)) >>> 0);

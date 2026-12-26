@@ -1,6 +1,7 @@
 // HUD: estado físico por zonas, sangre/resistencia/placas, arma y cargadores reales,
 // brújula, objetivo, retícula que refleja la dispersión real y avisos de dirección de impacto.
-import { DOG } from './dogBody.js';
+import { DOG, pawPips } from './dogBody.js';
+import { drawSigns } from './dogSign.js';
 import { EMPK } from '../sim/emplacements.js';
 import { clamp, TAU, store } from '../core/util.js';
 import { ammoIn, HEAVY73, hotOf } from '../sim/weapons.js';
@@ -78,7 +79,7 @@ export class HUD {
   showOrders() { this.ordT = 4; }
   orderMark(x, y, type) { this.mark = { x, y, type, t: 1.6 }; this.showOrders(); }
   // la silueta de abajo a la izquierda: de persona, o la del perro si es lo que se lleva
-  figure(a) { const k = a.k9 ? 'k' : 'h'; if (k === this.figK) return; const e = $('body'); if (!this.figK) this.fig0 = [e.innerHTML, e.getAttribute('viewBox')]; this.figK = k; const D = a.k9 ? DOG : null; e.innerHTML = D ? D.svg : this.fig0[0]; e.setAttribute('viewBox', D ? D.box : this.fig0[1]); }
+  figure(a) { const k = a.k9 ? 'k' + a.lives : 'h'; if (k === this.figK) return; const e = $('body'); if (!this.figK) this.fig0 = [e.innerHTML, e.getAttribute('viewBox')]; this.figK = k; const D = a.k9 ? DOG : null; e.innerHTML = D ? D.svg + (a.lives < 3 ? pawPips(a.lives) : '') : this.fig0[0]; e.setAttribute('viewBox', D ? D.box : this.fig0[1]); }
   update(dt, inp) {
     const g = this.g, pc = g.player, a = pc.a, gun = a.gun, H = a.health; if (g.ended) return;
     this.toastT -= dt; if (this.toastT < 0.6) $('toast').style.opacity = Math.max(0, this.toastT / 0.6);
@@ -91,7 +92,7 @@ export class HUD {
         const c = f <= 0 ? '#1a1010' : bleed ? C('no') : f > 0.8 ? '#b9bab0' : f > 0.45 ? C('wa') : C('no');
         $('b_' + k).setAttribute('fill', c);
       }
-      $('body').classList.toggle('off', ui.hud === 'din' && !hurt && !H.frac.size);
+      $('body').classList.toggle('off', ui.hud === 'din' && !hurt && !H.frac.size && !(a.k9 && a.lives < 3));
       // constantes: la sangre siempre; aliento y placa solo cuando cuentan
       const bl = clamp((H.blood - 2700) / 2300, 0, 1); $('blood').style.width = bl * 100 + '%'; $('blood').style.background = H.blood < 3800 ? C('no') : H.blood < 4500 ? C('wa') : ''; $('vBlood').classList.toggle('fade', ui.hud === 'din' && H.blood > 4950);
       $('bloodV').textContent = H.blood < 4950 ? (H.blood / 1000).toFixed(1) + ' l' : '';
@@ -189,7 +190,7 @@ export class HUD {
   }
   drawOverlay(inp) {
     const x = this.ox, g = this.g, pc = g.player, a = pc.a, R = g.renderer; x.clearRect(0, 0, innerWidth, innerHeight);
-    if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1; if (pc.dog) { const t = performance.now() / 1000, dt = Math.min(0.1, t - (this.scT || t)); this.scT = t; this.scent.update(dt, a); this.scent.draw(x, R, a, pc.sniff); this.scent.ears(x, R, a, pc.ear); this.scent.duel(x, R, a, dt); }
+    if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1; if (pc.dog) { const t = performance.now() / 1000, dt = Math.min(0.1, t - (this.scT || t)); this.scT = t; this.scent.update(dt, a); this.scent.draw(x, R, a, pc.sniff); this.scent.ears(x, R, a, pc.ear); this.scent.duel(x, R, a, dt); } drawSigns(x, R, g, a);
     const [px, py] = R.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
     this.pin(R, inp);
     const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140), noAim = !!a.mort || !!a.k9; if (a.pv && a.veh) this.sector(x, a, R); x.globalAlpha = noAim ? 0 : 1;

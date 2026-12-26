@@ -41,9 +41,11 @@ A un caído, tendido o sentado contra la pared, también se le muerde: apenas se
 
 Con su equipo de serie, un médico pesa 101 kg; un fusilero, 102; un ametrallador, 113; un antitanque, 119.
 
+**Avisar al equipo** (`js/sim/signal.js`, `js/ui/dogSign.js`). Al ladrar señala con el morro lo que haya encontrado hacia donde mira: milicia, explosivos, un herido, la casa del rehén, documentos, armas o munición. Quien lo oye ve unas puntas que salen del perro hacia allí con un dibujo de lo que es (no la distancia); si está fuera de su pantalla, una huella en el borde. Con Espacio se oye lejos, también la milicia; con Ctrl + Espacio, bajito, a 17 m y sin que se entere nadie más. Los compañeros de la IA miran hacia donde señala y están más atentos ahí; si insiste, va con él quien haga falta (el médico, quien ande corto de munición o el más cercano) y lo sigue mientras siga avisando. El perro que va solo avisa así, bajito, cuando oye a alguien.
+
 **Bombas.** Ni las ve ni las hace saltar. Si ladra a menos de 5 m quedan señaladas para todos.
 
-**Malherido.** No muere, y la milicia deja de dispararle en cuanto cae (`K9.forget`). Se le cura con F o con el menú médico; si nadie va, a los 70 s vuelve junto al equipo.
+**Malherido y muerte.** Tiene tres vidas (`FALLS`). Las dos primeras veces cae malherido y se le cura con F o con el menú médico; los compañeros de la IA también lo hacen. Cada caída lo deja peor para el resto de la partida: cojea, corre, aguanta y muerde un 13 % menos, y encaja peor. A la tercera, o si nadie lo atiende en 90 s, muere como cualquier operador: quien lo lleva pasa a observar, y en la campaña vuelve desde la base gastando reservas, otra vez entero. Sobre el lomo de la silueta se ven las vidas que le quedan en cuanto pierde una. Al caer, la milicia deja de dispararle (`K9.forget`).
 
 **Solo.** Sigue al jugador más cercano, se planta y ladra ante las bombas, y se tira a por milicianos a menos de 15 m. Si Zeus lo manda a un sitio se queda allí hasta que lo acaricien o lo lleven.
 

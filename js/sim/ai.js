@@ -981,6 +981,7 @@ export class FriendlyAI extends AI {
     if (this.role !== 'medic' && !this.visible && !a.veh && a.supp < 0.4 && t - this.engageT > 3 && !['suppress', 'clear', 'mortar', 'gun', 'route'].includes(this.order.type) && this.medicThink(t)) return;
     if ((this.a.role === 'ammo' || this.supAsk > t) && !this.visible && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.order.type !== 'clear' && this.supplyThink(t)) return;
     if (!this.visible && !a.veh && t - this.engageT > 8 && (this.order.type === 'follow' || this.order.type === 'hold') && a.inv && this.trunkThink(t)) return; if (this.tkT) { this.tkT = null; this.tkN = t + 10; }
+    if (this.go9 && g.k9.signal.heed(this, t)) return; // el perro ha encontrado algo y va con él
     // un rato sin novedad y el jefe parado: bebe, comprueba el arma, mira el plano o los prismáticos
     if (!this.visible && !this.path && !a.veh && t - this.engageT > 14 && a.speed < 0.1 && P.speed < 0.3 && a.supp < 0.05 && this.order.type !== 'clear') restless(this, a, t, a.indoor ? ['check', 'drink', 'wipe', 'stretch', 'watch', 'roll', 'dust'] : this.role === 'dmr' ? ['binos', 'check', 'drink', 'binos'] : this.idx === 0 ? ['map', 'binos', 'drink', 'check', 'watch', 'roll'] : ['check', 'drink', 'wipe', 'stretch', 'binos', 'lace', 'watch', 'roll', 'dust'], 18);
     // granadas: de mano a quien está a cubierto cerca; de 40 mm a posiciones lejanas (granadero)
@@ -1158,6 +1159,7 @@ export class FriendlyAI extends AI {
       a.ads = false;
       // en marcha al paso, el arma vigila su sector en vez de apuntar al suelo del camino (corriendo, mira al frente)
       if (face !== null && O.type === 'follow' && sp <= 2.8 && !P.sprint) face = null;
+      if (this.heed && (face === null || sp <= 2.8)) { const q = g.k9.signal.gaze(this, g.time); if (q !== null) face = q; } // el perro señala algo
       if (a.mount && !a.mount.v) face = a.mount.dir + Math.sin(g.time * 0.35 + this.idx) * 0.45; // en un trípode, barre su sector
       if (face === null) { // vigilancia: cada uno cubre un sector distinto
         const base = this.post && O.type === 'follow' ? this.post.dir : O.type === 'hold' && O.dir !== undefined ? O.dir : P.aim, sect = [0.9, -0.9, Math.PI, 0.3, 2.2, -2.2][this.idx % 6];
