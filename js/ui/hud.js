@@ -10,6 +10,7 @@ import { ui, onUi, col as C, icon, esc } from './kit.js';
 import { rock } from '../sim/explosives.js';
 import { MiniMap } from './minimap.js';
 import { ROLES, ITEMS, lowAmmo } from '../sim/items.js';
+import { Scent } from './scent.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
 import { hasArt } from './guns.js';
@@ -21,7 +22,7 @@ const g_at = (v) => v.toWorld(...v.def.trunk.at);
 export class HUD {
   constructor(game) {
     this.g = game; this.ov = $('ov'); this.ox = this.ov.getContext('2d'); this.cmp = $('cmp').getContext('2d');
-    this.ids = ['shade', 'obj', 'mini', 'compass', 'status', 'weapon', 'prompt', 'squad', 'radio', 'orders', 'quick']; this.qIcons = {}; this.msgs = []; this.toastT = 0; this.domT = 0; this.goals = []; this.mm = new MiniMap(game); this.car = new VehHud(game); this.field = new FieldMap(game); this.mort = new MortarPanel(game); this.on = {}; for (const [i, k] of [['icBlood', 'hurt'], ['icStam', 'lung'], ['icPlate', 'plate']]) $(i).innerHTML = icon(k); onUi(() => { this.qKey = null; for (const k in this.qIcons) delete this.qIcons[k]; });
+    this.ids = ['shade', 'obj', 'mini', 'compass', 'status', 'weapon', 'prompt', 'squad', 'radio', 'orders', 'quick']; this.qIcons = {}; this.msgs = []; this.toastT = 0; this.domT = 0; this.goals = []; this.mm = new MiniMap(game); this.car = new VehHud(game); this.field = new FieldMap(game); this.mort = new MortarPanel(game); this.scent = new Scent(game); this.on = {}; for (const [i, k] of [['icBlood', 'hurt'], ['icStam', 'lung'], ['icPlate', 'plate']]) $(i).innerHTML = icon(k); onUi(() => { this.qKey = null; for (const k in this.qIcons) delete this.qIcons[k]; });
     addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() { const d = Math.min(devicePixelRatio || 1, 2); this.ov.width = innerWidth * d; this.ov.height = innerHeight * d; this.ov.style.width = innerWidth + 'px'; this.ov.style.height = innerHeight + 'px'; this.ox.setTransform(d, 0, 0, d, 0, 0); }
@@ -57,6 +58,8 @@ export class HUD {
   pin(R, inp) { if (!this.pk || !this.pk.length) return; const P = []; for (const q of this.pk) { const p = q.f(); if (!p) { q.b.style.opacity = 0; continue; } let [x, y] = R.toScreen(p[0], p[1]); for (const o of P) if (Math.abs(o[0] - x) < 70 && Math.abs(o[1] - y) < 18) y = o[1] + (y < o[1] ? -19 : 19); P.push([x, y]); const md = Math.hypot(inp.sx - x - 24, inp.sy - y), op = ui.hud === 'fijo' ? 1 : md < 46 ? 1 : md < 150 ? 1 - (md - 46) / 104 * 0.28 : 0.72; q.o = (q.o ?? 0.3) + (op - (q.o ?? 0.3)) * 0.25; q.b.style.opacity = q.o.toFixed(2); q.b.style.transform = `translate(${(x - q.w / 2).toFixed(1)}px,${(y - 7.5).toFixed(1)}px)`; } }
   // las teclas de cada plaza, solo las tres primeras veces que se ocupa
   carKeys(a, Q) { const k = 'plaza' + (a.seat === 0 ? 0 : a.mount ? 1 : 2) + (Q.def.body.ifv ? 'b' : ''), id = Q.id + ':' + a.seat, S = this.seen || (this.seen = store.get('seen', {})); if (id !== this.ckId) { this.ckId = id; this.ckT = (S[k] || 0) < 3 ? this.g.time + 6 : 0; if (this.ckT) { S[k] = (S[k] || 0) + 1; store.set('seen', S); } } return this.g.time < this.ckT || ui.hud === 'fijo'; }
+  // las teclas del perro, solo al empezar las tres primeras partidas
+  dogTips(g) { if (this.dgT === undefined) { const S = this.seen || (this.seen = store.get('seen', {})); this.dgT = (S.perro || 0) < 3 ? g.time + 14 : 0; if (this.dgT) { S.perro = (S.perro || 0) + 1; store.set('seen', S); } } return this.dgT; }
   toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; this.toastT = 2.2; }
   // mensajes de radio del equipo (los tres últimos, se desvanecen)
   squadMsg(name, text) {
@@ -79,7 +82,7 @@ export class HUD {
     this.domT -= dt;
     if (this.domT <= 0) {
       this.domT = 0.08;
-      let hurt = false;
+      let hurt = false; document.body.classList.toggle('k9', !!a.k9);
       for (const k of ['head', 'thorax', 'stomach', 'armL', 'armR', 'legL', 'legR']) {
         const f = clamp(H.p[k] / H.max[k], 0, 1), bleed = H.bleeds.some((b) => b.part === k); if (f < 0.97 || bleed) hurt = true;
         const c = f <= 0 ? '#1a1010' : bleed ? C('no') : f > 0.8 ? '#b9bab0' : f > 0.45 ? C('wa') : C('no');
@@ -95,7 +98,7 @@ export class HUD {
       if (br > 0) tags.push(`<span class="tag bad">${br > 9 ? 'Hemorragia grave' : 'Hemorragia'} ${Math.round(br * 60)} ml/min</span>`);
       if (a.downed) tags.push('<span class="tag bad">Caído</span>');
       if (H.painEff > 0.45) tags.push('<span class="tag warn">Dolor</span>'); if (H.frac.size) tags.push(`<span class="tag warn">Fractura${H.frac.size > 1 ? 's' : ''}</span>`); if (H.painkT > 0) tags.push(`<span class="tag">Analgésico ${Math.ceil(H.painkT)} s</span>`); if (H.tq.size) tags.push('<span class="tag">Torniquete</span>'); if (a.supp > 0.35) tags.push('<span class="tag warn">Bajo fuego</span>');
-      if (!a.act && !a.mount && !a.veh && a.role !== 'ammo' && a.alive && !a.downed && !pc.treated && this.isLow(a) && (g.squad.some((m) => m.a.alive) || g.humans.length > 1 || (g.troops || []).some((q) => q.a.alive))) tags.push('<span class="tag warn">Te queda poca munición. K: pedirla</span>');
+      if (!a.act && !a.mount && !a.veh && a.role !== 'ammo' && !a.k9 && a.alive && !a.downed && !pc.treated && this.isLow(a) && (g.squad.some((m) => m.a.alive) || g.humans.length > 1 || (g.troops || []).some((q) => q.a.alive))) tags.push('<span class="tag warn">Te queda poca munición. K: pedirla</span>');
       if (a.act?.supply) tags.push(`<span class="tag">Pasando munición a ${this.mateName(a.act.target)}</span>`); else if (pc.bandT >= 0) tags.push(`<span class="tag">${a.act?.type === 'aid' ? 'Atendiendo a ' + this.mateName(a.act.target) : 'Tratándote'}</span>`);
       if (pc.treated) { const who = g.actors.find((o) => o.act && o.act.type === 'aid' && o.act.target === a); tags.push(`<span class="tag warn">${who && who.act.supply ? 'Te pasan munición' : 'Te están curando'}: quieto</span>`); } if (gun.reload >= 0) tags.push(`<span class="tag">${gun.empty ? 'Recarga en vacío' : 'Recarga táctica'}</span>`);
       $('tags').innerHTML = tags.join('');
@@ -126,7 +129,7 @@ export class HUD {
         $('sqRows').innerHTML = (g.lead.a ? `<div class="ldr">${g.lead.a === a ? 'Mandas tú' : `Manda <b>${esc(g.lead.name())}</b>`}${g.lead.txt ? `<span>${esc(g.lead.txt)}</span>` : ''}</div>` : '') + MT.map((m) => { const b = m.a, hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), dm = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
           const col = !b.alive ? '#3a2220' : b.downed || heavy ? C('no') : hh.bleeds.length ? C('wa') : C('ok'), need = b.alive && (b.downed || hh.bleeds.length), talk = this.fresh('m' + m.name, m.status, 4);
           const med = !b.alive ? '' : b.downed ? `<span class="med">Caído, ${dm} m</span>` : heavy ? `<span class="med">Sangra, ${dm} m</span>` : hh.bleeds.length ? `<span class="med lb">Herido</span>` : '';
-          const am = !b.alive ? '' : m.human ? (b.netAm || '') : m.am ?? b.gun.mag + b.gun.chamber + '/' + b.gun.mags.length;
+          const am = !b.alive || b.k9 ? '' : m.human ? (b.netAm || '') : m.am ?? b.gun.mag + b.gun.chamber + '/' + b.gun.mags.length;
           return `<div class="row${b.alive ? '' : ' dead'}${need || talk ? ' need' : ''}"><span class="bar3" style="background:${col}"></span><span><span class="nm">${m.name}<small>${ROLES[b.role]?.tag || ''}${rankIx(m.xp) ? `, ${rankOf(m.xp)}` : ''}</small></span><span class="st">${b.alive ? (b.downed || hh.bleeds.length ? '' : m.status) : 'Baja'}</span>${med}</span><span class="am">${am}</span></div>`; }).join('') + ((g.warView && g.warView.u) || []).filter((u) => u.f).map((u) => `<div class="row"><span class="bar3" style="background:${C('own')}"></span><span><span class="nm">${esc(u.n)}</span><span class="st">${u.g === 'fight' ? 'En combate' : `Os sigue, a ${Math.round(Math.hypot(u.x - a.x, u.y - a.y))} m`}</span></span><span class="am">${u.c}</span></div>`).join('');
         { const sb = $('squad').getBoundingClientRect(); if (sb.height) $('radio').style.top = Math.round(sb.bottom + 12) + 'px'; }
         const roe = g.squad.find((m) => m.a.alive); if (roe) { $('roe').textContent = roe.roe === 'free' ? 'Fuego libre' : 'Alto el fuego'; $('roe').className = 'roe' + (roe.roe === 'free' ? '' : ' hold'); $('squad').classList.toggle('mini', !(this.ordT > 0 || this.fresh('roe', roe.roe, 5))); } $('squad').hidden = !ui.squad && !MT.some((m) => m.a.alive && (m.a.downed || m.a.health.bleeds.length)); $('compass').hidden = !ui.comp;
@@ -159,6 +162,7 @@ export class HUD {
       else if (a.carry && a.alive && !a.veh && !pr.length) pr = [['mantén F', `Montar ${a.carry.trip ? 'la ' + EMPK[a.carry.kind].s : 'el mortero'}`]];
       if (!pr.length && a.alive && pc.overHint) pr = pc.overHint > 0 ? (a.overT ? [] : [['mantén Espacio', 'Disparar por encima, a ciegas']]) : a.overT ? [['', 'Demasiado alto para pasar el arma por encima']] : [];
       if (pc.gHold) { const L = pc.nades(); pr = [['suelta G', pc.nade === 'stun' ? 'Lanzar aturdidora' : 'Lanzar granada'], ...(L.length > 1 ? [['J', pc.nade === 'stun' ? 'Cambiar a fragmentación' : 'Cambiar a aturdidora']] : []), ['clic izq.+der.', 'Cancelar']]; }
+      if (a.k9) { pr = pc.hints().map(([k, t, p]) => [k, t, p && { k: 'pe' + k + Math.round(p.x) + ',' + Math.round(p.y), f: () => [p.x, p.y] }]); if (!pr.length && g.time < this.dogTips(g)) pr = [['Clic der.', 'Oler'], ['Clic', 'Morder'], ['Espacio', 'Ladrar'], ['C', 'Sentarse']]; }
       { const near = g.explosives && g.explosives.list.find((o) => (o.kind === 'frag' || o.kind === 'stun') && !o.done && Math.hypot(o.x - a.x, o.y - a.y) < 9); if (near) { pr = [['', near.kind === 'stun' ? 'Aturdidora: no la mires' : '¡Granada cerca!']]; alert = true; } }
       if (pc.actN && pc.actN.id === 'radio' && a.alive) { if (pc.recOK) pr = [['F', pc.actN.l, A.act]]; } else if (pc.actN && a.alive && !alert && pc.recOK) { const q = ['mantén F', pc.actN.l, a.veh ? null : A.act]; pr = a.veh ? [q, ...pr.filter(([k]) => k !== 'F').slice(0, 2)] : [q, ...pr.filter(([k]) => k === 'F').slice(0, 1)]; }
       this.prompt(pr, alert, a, pc, d);
@@ -182,15 +186,15 @@ export class HUD {
   }
   drawOverlay(inp) {
     const x = this.ox, g = this.g, pc = g.player, a = pc.a, R = g.renderer; x.clearRect(0, 0, innerWidth, innerHeight);
-    if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1;
+    if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1; if (pc.dog) { const t = performance.now() / 1000, dt = Math.min(0.1, t - (this.scT || t)); this.scT = t; this.scent.update(dt, a); this.scent.draw(x, R, a, pc.sniff, dt); }
     const [px, py] = R.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
     this.pin(R, inp);
-    const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140), noAim = !!a.mort; if (a.pv && a.veh) this.sector(x, a, R); x.globalAlpha = noAim ? 0 : 1;
+    const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140), noAim = !!a.mort || !!a.k9; if (a.pv && a.veh) this.sector(x, a, R); x.globalAlpha = noAim ? 0 : 1;
     x.lineWidth = 1.5; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.arc(mx, my, rad + 1, 0, TAU); x.stroke();
     x.strokeStyle = a.ads ? 'rgba(235,240,232,0.95)' : 'rgba(225,230,222,0.75)'; x.lineWidth = ui.cross; x.beginPath(); x.arc(mx, my, rad, 0, TAU); x.stroke();
     for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2; x.beginPath(); x.moveTo(mx + Math.cos(an) * (rad + 3), my + Math.sin(an) * (rad + 3)); x.lineTo(mx + Math.cos(an) * (rad + 9), my + Math.sin(an) * (rad + 9)); x.stroke(); }
     x.fillStyle = '#f0f3ee'; x.fillRect(mx - 1, my - 1, 2, 2);
-    x.globalAlpha = 1; const gun = a.gun; const prog = a.act && a.act.type === 'mortar' && a.act.pack ? a.act.t : gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel' || a.act.type === 'canon' || a.act.type === 'canoff' || a.act.type === 'extract') ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
+    x.globalAlpha = 1; const gun = a.gun; if (a.k9) { x.fillStyle = 'rgba(240,243,238,.75)'; x.beginPath(); x.arc(mx, my, 2.6, 0, TAU); x.fill(); } const prog = a.act && a.act.type === 'mortar' && a.act.pack ? a.act.t : gun.reload >= 0 ? gun.reload : pc.bandT >= 0 ? pc.bandT : a.act && (a.act.type === 'clear' || a.act.type === 'barrel' || a.act.type === 'canon' || a.act.type === 'canoff' || a.act.type === 'extract') ? a.act.t : pc.actN && pc.actT > 0 ? pc.actT / pc.actN.d : -1;
     // M203 / RPG: arco (o línea) hasta el punto apuntado, zona de efecto y distancia
     if (gun.w.launcher && a.alive && !g.mapOpen) { const [tx, ty] = R.toScreen(inp.wx, inp.wy), dd = Math.hypot(tx - px, ty - py), dm = Math.hypot(inp.wx - a.x, inp.wy - a.y);
       const K = gun.w.rocket ? rock(gun.ammo) : null, armed = dm >= (K ? K.arm : 14), col = armed ? '214,163,65' : '200,87,75';
@@ -216,7 +220,7 @@ export class HUD {
     // de lejos, a qué distancia está lo que se apunta
     { if (g.terr && a.alive && (a.ads || a.mount) && d > 90) { x.font = '600 14px "Saira Condensed", sans-serif'; x.textAlign = 'left'; x.fillStyle = 'rgba(235,238,228,.92)'; x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = 3; x.fillText(`${Math.round(d / 5) * 5} m`, mx + rad + 14, my + 5); x.shadowBlur = 0; } }
     // línea tenue de puntería del arma hacia el cursor (orientación real con balanceo)
-    x.strokeStyle = 'rgba(230,235,225,0.07)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px + Math.cos(a.aim) * 30, py + Math.sin(a.aim) * 30); x.lineTo(px + Math.cos(a.aim) * Math.hypot(mx - px, my - py), py + Math.sin(a.aim) * Math.hypot(mx - px, my - py)); x.stroke();
+    if (!a.k9) { x.strokeStyle = 'rgba(230,235,225,0.07)'; x.lineWidth = 1; } else x.strokeStyle = 'rgba(0,0,0,0)'; x.beginPath(); x.moveTo(px + Math.cos(a.aim) * 30, py + Math.sin(a.aim) * 30); x.lineTo(px + Math.cos(a.aim) * Math.hypot(mx - px, my - py), py + Math.sin(a.aim) * Math.hypot(mx - px, my - py)); x.stroke();
     for (const m of a.team === 1 ? [] : g.mates || g.squad || []) { const b = m.a; if (!b.alive) continue; const vis = Math.abs((b._dx ?? 1e9) - b.x) < 3, [sx, sy] = R.toScreen(vis ? b._dx : b.x, vis ? b._dy : b.y);
       const hh = b.health, heavy = hh.bleeds.some((q) => q.heavy), need = b.downed || heavy, bleed = hh.bleeds.length > 0, pulse = 0.55 + 0.45 * Math.sin(g.time * 6);
       const off = sx < 30 || sy < 40 || sx > innerWidth - 30 || sy > innerHeight - 30;

@@ -139,7 +139,7 @@ export class Ballistics {
     const lk = rel > 0.86 ? 1 : rel > 0.5 ? 0.7 : 0, lat = ((b.x - a.x - (a.leanX || 0) * lk) * Math.sin(a.aim) - (b.y - a.y - (a.leanY || 0) * lk) * Math.cos(a.aim));
     let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');
     if ((part === 'thorax' || part === 'stomach') && Math.abs(lat) > 0.17) part = lat > 0 ? 'armR' : 'armL';
-    if (a.lying) part = S.next() < 0.5 ? 'thorax' : S.next() < 0.5 ? 'stomach' : 'legL';
+    if (a.k9) part = a.partAt(b.x, b.y, S.next()); else if (a.lying) part = S.next() < 0.5 ? 'thorax' : S.next() < 0.5 ? 'stomach' : 'legL';
     const E = b.E, dmgK = (a.isPlayer || a.human ? 0.85 : 1), dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
     // de perfil, el brazo está delante del costado: la bala que lo atraviesa sigue hacia el tronco con la energía que le queda
     const side = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;

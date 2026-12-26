@@ -16,8 +16,8 @@ export function findVault(g, a, ang) {
 }
 export function vault(g, a, V, k = 1) {
   if (a.busy || a.downed || a.gun.reload >= 0 && a.act) return false; const x0 = a.x, y0 = a.y, dur = (V.win ? 1.05 : 0.62) * k * (0.75 + V.h * 0.35); if (V.glass !== undefined) g.breakGlassCell?.(V.glass);
-  a.vx = a.vy = 0; a.sprint = a.ads = false; a.leanT = 0; a.act = { type: 'vault', two: 1, t: 0, dur, x0, y0, x: V.x, y: V.y, h: V.h, win: V.win, done: () => { a.x = a.px = V.x; a.y = a.py = V.y; g.audio?.foley('gear', a.x, a.y, 0.9); g.noise(a.x, a.y, V.win ? 12 : 9, 'step', a); } };
-  g.audio?.foley('gear', a.x, a.y, 0.7); return true;
+  a.vx = a.vy = 0; a.sprint = a.ads = false; a.leanT = 0; a.act = { type: 'vault', two: 1, t: 0, dur, x0, y0, x: V.x, y: V.y, h: V.h, win: V.win, done: () => { a.x = a.px = V.x; a.y = a.py = V.y; if (!a.k9) g.audio?.foley('gear', a.x, a.y, 0.9); g.noise(a.x, a.y, V.win ? 12 : 9, 'step', a); } };
+  if (!a.k9) g.audio?.foley('gear', a.x, a.y, 0.7); return true;
 }
 // el recorrido: se apoya, pasa por encima y cae al otro lado
 export function vaultStep(a, dt) { const A = a.act, t = Math.min(1, A.t), k = t < 0.22 ? t / 0.22 * 0.12 : 0.12 + 0.88 * (1 - Math.pow(1 - (t - 0.22) / 0.78, 1.7)); a.px = a.x; a.py = a.y; a.x = A.x0 + (A.x - A.x0) * k; a.y = A.y0 + (A.y - A.y0) * k; a.vx = (a.x - a.px) / Math.max(dt, 1e-3); a.vy = (a.y - a.py) / Math.max(dt, 1e-3); a.speed = Math.hypot(a.vx, a.vy); }

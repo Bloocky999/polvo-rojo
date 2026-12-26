@@ -10,9 +10,9 @@ import { F_GLASS } from '../js/world/grid.js';
 import { Territory } from '../js/world/territory.js';
 import { mkItem } from '../js/sim/items.js';
 import { RNG, seedSim } from '../js/core/util.js';
-export function red(n, { seed = 4242, map = 'terr', lag = 0.05, loss = 0.05, inicio, size, war, mode, entry } = {}) {
+export function red(n, { seed = 4242, map = 'terr', lag = 0.05, loss = 0.05, inicio, size, war, mode, entry, roster: ros } = {}) {
   const real = performance.now.bind(performance), C = { t: 0, q: [], rx: new RNG(4), bytes: 0, json: 0, errores: [] }; performance.now = () => C.t * 1000; const ce = console.error; console.error = (...a) => { C.errores.push(a.map((e) => (e && e.stack) || e).join(' ')); };
-  const roster = Array.from({ length: n }, (_, i) => ({ name: 'J' + (i + 1), role: ['rifle', 'medic', 'mg', 'gren'][i] })), G = [], T = [];
+  const roster = ros || Array.from({ length: n }, (_, i) => ({ name: 'J' + (i + 1), role: ['rifle', 'medic', 'mg', 'gren'][i] })), G = [], T = [];
   const cable = (a, b) => ({ idx: b, send: (m) => { const s = JSON.stringify(m); if (a === 0) C.json += s.length; C.q.push([C.t + lag, () => { const L = T[b].links.find((l) => l.idx === a); T[b].on.msg(L, JSON.parse(s)); }]); }, sendBin: (d) => { if (a === 0) C.bytes += d.byteLength; if (C.rx.next() < loss) return; const c = d.slice(0); C.q.push([C.t + lag, () => { const L = T[b].links.find((l) => l.idx === a); T[b].on.bin(L, c); }]); } });
   for (let i = 0; i < n; i++) { const t = { on: {}, links: i ? [cable(i, 0)] : [], list() { return this.links; }, broadcast(m, ex) { for (const L of this.links) if (L !== ex) L.send(m); }, binGroups() { return this.links.map((L) => ({ links: [L], send: (b) => L.sendBin(b) })); }, destroy() {} }; T.push(t); } for (let i = 1; i < n; i++) T[0].links.push(cable(0, i));
   const hooks = { lost() {}, checkEnd() {}, loadedChanged() {}, go() {}, markAck() {}, order: (type, x, y, by, o) => issueOrder(G[0], type, x, y, by, o), end() {} };

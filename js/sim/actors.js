@@ -187,7 +187,7 @@ export class Actor {
     this.speed = Math.hypot(this.x - this.px, this.y - this.py) / dt;
     const W = this.g.world; this.x = clamp(this.x, 0.4, W.wm - 0.4); this.y = clamp(this.y, 0.4, W.hm - 0.4);
     // pisadas
-    if (this.speed > 0.3) { this.stepD += this.speed * dt; const stride = this.crouch ? 0.55 : this.sprint ? 0.95 : this.speed < 1.3 ? 0.6 : 0.72; if (this.stepD > stride) { this.stepD = 0; this.onStep(); } }
+    if (this.speed > 0.3) { this.stepD += this.speed * dt; const stride = this.k9 ? this.gait : this.crouch ? 0.55 : this.sprint ? 0.95 : this.speed < 1.3 ? 0.6 : 0.72; if (this.stepD > stride) { this.stepD = 0; this.onStep(); } }
   }
   collide(noVeh) {
     if (!noVeh && this.g.vehicles.list.length) this.g.vehicles.blockActor(this); if (this.g.doors && this.g.doors.L.length) this.g.doors.blockActor(this);

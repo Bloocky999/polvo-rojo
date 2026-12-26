@@ -2,6 +2,7 @@
 // enteras), con su sombra, sacado a un lienzo. Se hacen una vez y se guardan. Los usan los paneles de Zeus y la radio.
 import { Rig, GUNS } from './rig.js';
 import { bodyShadow } from './shade.js';
+import { DogRig } from './dogRig.js';
 import { VehicleView } from './vehicles.js';
 import { TubeView } from './firesView.js';
 import { EmplacementView, drawDShK } from './views.js';
@@ -20,6 +21,7 @@ export function stage(g) {
   const f = { renderer: R, sunShadow: SUN, night: false, time: 1, fx, audio: null, actors: [], humans: [], player: { a: { x: 1e6, y: 1e6, team: 0 } }, seeAll: true, zeus: null, cargo: null, world: null, emplacements: [], wind: [0, 0] }; return { root, R, f };
 }
 function man(S, u, x, y, dir, seed) {
+  if (UNITS[u].dog) { const R = new DogRig({ b: 0, c: 0, n: '' }); for (let i = 0; i < 6; i++) R.update({ x, y, aim: dir, look: 0.35, vx: 0, vy: 0, dt: 0.3 }); S.R.lowActors.addChild(R.root); R.root.zIndex = 10; R.shadow.position.set(x, y); bodyShadow(R.shadow, R, SUN, 1); R.shadow.tint = 0; S.R.actorShadow.addChild(R.shadow); return; }
   const U = UNITS[u], civ = U.side === 2, kit = makeKit(civ ? 'civil' : U.side ? 'militia' : 'operator', seed, U.r || null), gun = civ ? 'm4' : U.x === 'rpg7' ? 'rpg' : U.w; if (!civ && kit.nvg) kit.nvg = 0; const R = new Rig(kit, gun); for (let i = 0; i < 4; i++) R.update({ x, y, aim: dir, vx: 0, vy: 0, crouch: false, ads: false, sprint: false, reload: -1, empty: false, recoil: 0, dt: 0.4, act: null, low: false });
   S.R.lowActors.addChild(R.root); R.root.zIndex = 10; R.shadow.position.set(x, y); bodyShadow(R.shadow, R, SUN, 1, civ ? null : GUNS[gun]); R.shadow.tint = 0; S.R.actorShadow.addChild(R.shadow);
 }

@@ -41,6 +41,7 @@ import { ZeusUI } from './ui/zeus.js';
 import { OrderMenu } from './ui/orders.js';
 import { HUD } from './ui/hud.js';
 import { squadRoles, ROLES, SQUAD_MAX } from './sim/items.js';
+import { dogLook } from './sim/dog.js';
 import { InventoryUI } from './ui/inventory.js';
 import { MedicalUI } from './ui/medical.js';
 import { Menu, sayVoice } from './ui/menu.js';
@@ -119,7 +120,7 @@ addEventListener('wheel', (e) => { const d = e.deltaY || e.deltaX; if (d && game
 // ---------------------------------------------------------------- opciones y menús
 const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
 opts.nvg = store.get('nvg', 'green'); opts.ammo = store.get('ammo', {}); if (!opts.ammo || typeof opts.ammo !== 'object') opts.ammo = {};
-if (!ROLES[opts.role]) opts.role = 'rifle'; if (!Array.isArray(opts.squad) || !opts.squad.length || opts.squad.length >= SQUAD_MAX || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
+if (!ROLES[opts.role]) opts.role = 'rifle'; opts.dog = dogLook(store.get('dog', { b: 0, c: 0, n: 'Rex' })); if (!Array.isArray(opts.squad) || !opts.squad.length || opts.squad.length >= SQUAD_MAX || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
 function seg(id, key, cb) { const el = $(id); for (const b of el.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.v === opts[key]); b.onclick = () => { opts[key] = b.dataset.v; store.set(key, opts[key]); for (const c of el.querySelectorAll('button')) c.classList.toggle('on', c === b); cb && cb(opts[key]); }; } }
 // mapa: generado (nueva semilla en cada partida, salvo que se pida repetir) o el sector Bravo
 // Bravo y Territorio están archivados: siguen en el código y se juegan igual, pero solo salen en la lista si se piden en Ajustes, Interfaz
@@ -181,7 +182,7 @@ campUI.karz = () => openKarz(); campUI.mount = () => { if (menu.cur === 'camp') 
 menu.checks = () => {
   const c = menu.camp && campUI.c, pl = theatre.pl, o = pl.op, S = pl.sel, inv = equip.inv(), kg = inv.weight(), L = []; if (menu.camp) { const no = campUI.can(); L.push(['Campaña', no || campUI.c.name, no ? 'no' : '']); } L.push(['Operación', o ? o.name : pl.city ? MODES[opts.mode].n : 'Sin elegir', o || pl.city ? '' : 'no']);
   if (o) { const n = (id) => (o.ins.concat(o.ext).find((p) => p.id === id) || {}).n || '—'; L.push(['Entrada', n(S.ins)], ['Extracción', n(S.ext)], ['Vehículos', S.veh && S.veh.length ? String(S.veh.length) : 'A pie', S.veh && S.veh.length ? '' : 'wa']); if (o.main.some((q) => q.k === 'demo')) L.push(['Cargas de demolición', 'Incluidas']); if (S.sup && !S.rv) L.push(['Apoyo', 'Falta el punto de reunión', 'wa']); }
-  const w = inv.slots.primary && inv.slots.primary.gun.w, mg = w ? (w.tube ? inv.shellCount('12g') : inv.mags(w.magType).length) : 0, m = inv.meds(); L.push(['Munición de recambio', `${mg} ${w && w.tube ? 'cartuchos' : 'cargadores'}`, mg < 2 ? 'wa' : ''], ['Material médico', `${Object.values(m).reduce((q, x) => q + x.n, 0)} usos`, m.bandage || m.ifak ? '' : 'wa'], ['Peso', `${kg.toFixed(1).replace('.', ',')} kg`, kg > 40 ? 'wa' : '']);
+  const w = inv.slots.primary && inv.slots.primary.gun.w, mg = w ? (w.tube ? inv.shellCount('12g') : inv.mags(w.magType).length) : 0, m = inv.meds(); if (opts.role === 'k9' && !menu.camp) L.push(['Perro', opts.dog.n]); else L.push(['Munición de recambio', `${mg} ${w && w.tube ? 'cartuchos' : 'cargadores'}`, mg < 2 ? 'wa' : ''], ['Material médico', `${Object.values(m).reduce((q, x) => q + x.n, 0)} usos`, m.bandage || m.ifak ? '' : 'wa'], ['Peso', `${kg.toFixed(1).replace('.', ',')} kg`, kg > 40 ? 'wa' : '']);
   if (c && c.ready.length) { const { L: A, rest } = campUI.crew([{ name: '', role: 'rifle' }]), Q = [...A, ...rest].filter(Boolean); L.push(['Equipo', `${Q.length} de ${c.team.filter((m) => m.st !== 'baja').length}`, Q.length < 4 ? 'wa' : '']); $('depCrew').innerHTML = `<div class="pr1"><span>Salen</span><b>${Q.map((q) => q.name).join(', ')}</b></div>`; }
   if (lobby?.state === 'host') { const P = lobby.players, k = P.filter((p) => p.rdy).length; L.push(['Jugadores listos', `${k} de ${P.length}`, k < P.length ? 'wa' : '']); } return L;
 };
@@ -256,7 +257,7 @@ async function boot(cfg) {
   } else { R.bakeAll(); W.bakeDirty.length = 0; } W.dirty = null; while (W.bakeDirty.length) { const r = W.bakeDirty.shift(); R.bakeRegion(r[0], r[1], r[2], r[3]); }
   for (const p of D.props) if (p.fire) game.fx.fire(p.x, p.y, p.type === 'barrel' ? 0.45 : 1);
   game.sunShadow = (() => { const s = env.sun, h = Math.hypot(s[0], s[1]); return [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; })();
-  const roster = cfg ? cfg.roster : [{ name: 'Tú', role: opts.role, ammo: opts.ammo[opts.role], char: equip.char(opts.role) }], me = cfg ? cfg.me : 0;
+  const roster = cfg ? cfg.roster : [{ name: 'Tú', role: opts.role, ammo: opts.ammo[opts.role], char: equip.char(opts.role), dog: opts.role === 'k9' ? opts.dog : undefined }], me = cfg ? cfg.me : 0;
   deploy(game, { roster, me, client, squadRoles: opts.squad, crew: camp ? camp.crew : kz ? (cfg && cfg.mates !== undefined ? cfg.mates : kzTeam(KZ.war, roster.length)) : null, vets: camp || kz ? null : store.get('vets', {}) }); const pa = game.player.a; if (PL) { const O = new Ops(game, PL.op, PL.sel); if (camp && !client) O.relief = (a) => { const b = game.war.insts.find((i) => i.kind === 'fob'); return b && a.cid ? campUI.c.relieve(a.cid, a.kc, a.role, b) : null; }; }
   if (kz && !client) game.lib.slow(0); if (!terr) for (const M of game.emplacements) game.views.addEmplacement(M);
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
@@ -469,7 +470,7 @@ function frame(now) {
   // post
   const H = me.health, hitF = pc.hitDirs.length ? Math.max(...pc.hitDirs.map((h) => h.t)) / 1.6 : 0;
   const stunV = me.stunT > game.time ? clamp((me.stunT - game.time) / 3, 0, 1) * Math.min(1, 0.35 + me.stunK) : 0; // aturdido: todo blanco, y la vista vuelve poco a poco
-  const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), clamp((4200 - H.blood) / 1400, 0, 1), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6 + stunV * 0.8, 0, 1), stunV > 0.75 ? 1 : stunV * stunV * 1.7, 0], grain: game.night ? 0.05 : 0.026 };
+  const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), Math.max(clamp((4200 - H.blood) / 1400, 0, 1), pc.dog ? pc.sniff * 0.85 : 0), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6 + stunV * 0.8, 0, 1), stunV > 0.75 ? 1 : stunV * stunV * 1.7, 0], grain: game.night ? 0.05 : 0.026 };
   if (!me.alive) post.fx = pa === me ? [0.4, 0, 1, 0] : [0, 0, 0.25, 0];
   if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0]; if (Z) { post.fx = [0, 0, 0, 0]; post.fx2 = [0, 0, 0, 0]; }
   // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra

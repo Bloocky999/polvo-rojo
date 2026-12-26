@@ -1,5 +1,6 @@
 // Sala de espera del multijugador (pestaña «Multijugador» del menú): crear partida con código,
 // unirse con el código, lista de jugadores con su rol y latencia, y arranque coordinado.
+import { dogLook } from '../sim/dog.js';
 import { Transport, PROTO, cleanCode, errText, probeNetwork, probeBrokers } from './transport.js';
 import { ownServer } from './relay.js';
 import { ROLES } from '../sim/items.js';
@@ -62,7 +63,7 @@ export class Lobby {
       L.idx = idx; this.players.push({ idx, name: String(m.name || 'Operador').slice(0, 14), role: ROLES[m.role] ? m.role : 'rifle', ammo: typeof m.ammo === 'string' ? m.ammo.slice(0, 8) : 'mix', L }); this.sendLobby(); return;
     }
     if (m.t === 'ready') { const p = this.players.find((q) => q.L === L); if (p) { p.rdy = m.v ? 1 : 0; this.sendLobby(); } return; }
-    if (m.t === 'role') { const p = this.players.find((q) => q.L === L); if (p && ROLES[m.role]) { p.role = m.role; p.gun = String(m.gun || '').slice(0, 8); p.char = okKit(m.kit) ? { inv: m.kit, H: null } : undefined; p.ammo = typeof m.ammo === 'string' ? m.ammo.slice(0, 8) : 'mix'; this.sendLobby(); } return; }
+    if (m.t === 'role') { const p = this.players.find((q) => q.L === L); if (p && ROLES[m.role]) { p.role = m.role; p.gun = String(m.gun || '').slice(0, 8); p.dog = m.dog ? dogLook(m.dog) : undefined; p.char = okKit(m.kit) ? { inv: m.kit, H: null } : undefined; p.ammo = typeof m.ammo === 'string' ? m.ammo.slice(0, 8) : 'mix'; this.sendLobby(); } return; }
     if (m.t === 'name') { const p = this.players.find((q) => q.L === L); if (p) { p.name = String(m.name || 'Operador').slice(0, 14); this.sendLobby(); } }
   }
   sendLobby() {
@@ -92,7 +93,7 @@ export class Lobby {
   myAmmo() { return (this.opts.ammo || {})[this.opts.role] || 'mix'; }
   // lista de equipo propio: arma y, si se ha configurado, el inventario completo
   myGun() { const c = this.myKit && this.myKit(); return c ? c.gun : ''; }
-  sendRole() { const c = this.myKit && this.myKit(); this.T.list()[0]?.send({ t: 'role', role: this.opts.role, ammo: this.myAmmo(), gun: this.myGun(), kit: c && c.char ? c.char.inv : null }); }
+  sendRole() { const c = this.myKit && this.myKit(); this.T.list()[0]?.send({ t: 'role', role: this.opts.role, ammo: this.myAmmo(), gun: this.myGun(), kit: c && c.char ? c.char.inv : null, dog: this.opts.role === 'k9' ? this.opts.dog : undefined }); }
   ready(v) { this.rdy = v; if (this.state === 'client') this.T.list()[0]?.send({ t: 'ready', v: v ? 1 : 0 }); if (this.state === 'host') { this.players[0].rdy = v ? 1 : 0; this.sendLobby(); } this.render(); }
   roleChanged() { if (this.state === 'client') this.sendRole(); if (this.state === 'host') this.sendLobby(); this.render(); }
   nameChanged() { if (this.state === 'client') this.T.list()[0]?.send({ t: 'name', name: this.name }); if (this.state === 'host') this.sendLobby(); }
@@ -101,7 +102,7 @@ export class Lobby {
   async start() {
     if (this.state !== 'host' || this.going) return false; this.going = true; const ps = this.players.slice().sort((a, b) => a.idx - b.idx);
     ps.forEach((p, k) => { p.idx = k; if (p.L) p.L.idx = k; });
-    let roster = ps.map((p) => ({ name: p.name, role: p.role, ammo: p.ammo || 'mix', char: p.L ? p.char : this.myKit?.()?.char })), camp = null, time = this.opts.time, map = this.opts.map, seed = this.opts.seed; const squad = this.opts.squad;
+    let roster = ps.map((p) => ({ name: p.name, role: p.role, ammo: p.ammo || 'mix', char: p.L ? p.char : this.myKit?.()?.char, dog: p.role === 'k9' ? (p.L ? p.dog : this.opts.dog) : undefined })), camp = null, time = this.opts.time, map = this.opts.map, seed = this.opts.seed; const squad = this.opts.squad;
     if (this.equip) { try { const e = await this.equip(roster); if (e) { roster = e.roster; camp = e.camp; time = e.time; map = 'terr'; seed = e.seed; } } catch (e) { this.going = false; this.msg('No se puede salir: ' + (e.message || e), true); return false; } } this.going = false;
     const mates = this.mates ? this.mates(roster.length) : undefined; this.state = 'started'; this.T.started = true; this.T.peer?.disconnect(); // la sala ya no admite a nadie más
     for (const p of ps) if (p.L) sendBig(p.L, { t: 'start', roster, you: p.idx, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, ent: this.opts.ent, seed, start: this.startAt && this.startAt(), camp, mates });

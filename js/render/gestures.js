@@ -9,6 +9,8 @@ const hold = (t, a = 0.18, b = 0.82) => ease(Math.min(t / a, (1 - t) / (1 - b)))
 const box = (g, x, y, w, h, c, r = 1) => g.beginFill(c).drawRoundedRect(x, y, w, h, r).endFill();
 const L0 = [20, -13], R0 = [20, 13];
 export const DRAW = {
+  // el perro le tiene el antebrazo derecho: tira de él hacia atrás, lo empuja con la otra mano y no consigue soltarse
+  bitten({ s }) { const j = S(s * 13) * 2.4 + S(s * 5.3) * 2.6, p = Math.max(0, S(s * 3.1)); return { g: 'hang', l: [27 + p * 7, 8 + p * 9], r: [22 + j, 31 - j * 0.6], h: [2, 5, 0.62 + S(s * 4) * 0.1], f: 4 + j * 0.8, w: 0.3 + j * 0.03 }; },
   // registrar: palpa los bolsillos, abre una tapa, saca algo, lo mira y lo aparta; cada vuelta empieza por otro sitio
   search({ s, fx }) {
     const n = Math.floor(s / 2.6), u = (s / 2.6) % 1, sd = n % 2 ? 1 : -1, P = [[46, -9], [38, 4], [49, 7], [41, -3]][n % 4], j = S(s * 13) * 1.8, find = u > 0.5 && u < 0.86, a = way(u, [[0, [30, 12]], [0.14, P], [0.5, [P[0] - 2, P[1] + 2]], [0.62, [27, 5]], [0.8, [27, 6]], [1, [30, 12]]]), b = way(u, [[0, [33, -11]], [0.2, [P[0] - 5, P[1] - 9]], [0.55, [P[0] - 4, P[1] - 8]], [1, [33, -11]]]);

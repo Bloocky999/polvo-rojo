@@ -126,6 +126,8 @@ export class AudioEngine {
     this.play(k, x, y, { gain: loud * STEP_GAIN[sf] * fall * (isPlayer ? 0.17 : 0.55), wet: 0.12, z: 0.1, rate: rnd(0.95, 1.05) });
     if ((isPlayer || d < 13) && Math.random() < 0.85) this.play('cloth_s', x, y, { gain: (0.01 + 0.034 * loud * loud) * fall * fall * (isPlayer ? 1 : 2.2) * rnd(0.6, 1.1), wet: 0.04, z: 0.8, at: sprint ? 0.07 : rnd(0.1, 0.16), rate: rnd(0.9, 1.1) * (sprint ? 1.08 : 1) });
   }
+  // patas: las mismas superficies, mucho más ligeras y agudas
+  paw(surf, x, y, run, me) { if (!this.ready) return; const sf = STEP_GAIN[surf] ? surf : 'concrete', d = this.lis ? Math.hypot(x - this.lis.x, y - this.lis.y) : 0; for (let k = 0; k < (run ? 2 : 1); k++) this.play('step_' + sf, x, y, { gain: (run ? 0.5 : 0.26) * STEP_GAIN[sf] * (me ? 0.17 : 0.42 / (1 + d / 10)), wet: 0.08, z: 0.05, at: k * rnd(0.05, 0.08), rate: rnd(1.5, 1.75) }); }
   // la ropa de quien está cerca: al agacharse o levantarse, al encarar el arma, al arrancar a correr y al girarse mucho de golpe
   clothes(dt) {
     const L = this.lis; if (!L) return; const M = this.wear || (this.wear = new WeakMap()); for (const a of this.g.actors) { if (!a.alive || a.asleep || a.veh || Math.hypot(a.x - L.x, a.y - L.y) > 13) continue; const c = a.crouch ? 1 : 0, w = M.get(a); if (!w) { M.set(a, { c, ads: a.ads, run: a.sprint, aim: a.aim, turn: 0, cd: 0 }); continue; }

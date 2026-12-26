@@ -7,7 +7,7 @@
 import { Mqtt, brokerList, frameJSON, frameBin, unframe, ownServer, BROKERS } from './relay.js';
 // PROTO cambia con cada cambio de formato y se comprueba al entrar en la sala. El nombre de la sala NO cambia: así una
 // versión vieja y una nueva se encuentran y reciben «Tenéis versiones distintas del juego», en vez de no verse.
-export const PROTO = 'uc-v7';
+export const PROTO = 'uc-v8';
 const ID_PREFIX = 'urbancombat-uc-v1-';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const newCode = () => Array.from({ length: 5 }, () => ALPHA[(Math.random() * ALPHA.length) | 0]).join('');

@@ -62,3 +62,7 @@ El juego es de uso privado. Antes de distribuirlo habría que aclarar la licenci
 - **RPG Audio e Impact Sounds, de Kenney** (kenney.nl) y **paquetes CC0 de rubberduck** (opengameart.org), en la misma copia que los de Ben Burnes:
   ropa, cuero y cristales.
 - **Cloth Grabbing, de j1987** (freesound.org/s/237047) y **RPG Sound Pack, de artisticdude** (opengameart.org), ambos CC0: ropa.
+
+### Perro
+
+Todas CC0. Ladridos: «Dog Barking», de Jace (freesound.org/s/155312), «FX_Dog Barking», de davidmenke (231762), y «dogbark», de ipears1 (118072), en los recortes de ESC-50 con licencia CC0. Jadeo: «Dog Panting Loop», de qubodup (827433). Olfateo: «Sniffing Dog», de ritaclare (353107). Gemido: «dog whining», de 5ro4 (701268). Sacudida: «Dog shaking himself dry», de giddster (435368). Gruñidos: «Dog Snarl Grunt Grumble», de qubodup (opengameart.org).

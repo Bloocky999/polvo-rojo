@@ -33,7 +33,7 @@ export class Traps {
   watch(T, dt) {
     const g = this.g, m = T.m; if (m.st > 1) return; if (T.fire !== undefined) { if ((T.fire -= dt) <= 0) this.blow(T); return; } if ((T.t -= dt) > 0) return; T.t = 0.1; let hit = false;
     for (const v of g.vehicles.list) { if (v.asleep || v.away || Math.abs(v.x - m.x) > 16 || Math.abs(v.y - m.y) > 16 || !v.seats.some((o) => o && o.alive && o.team === 0)) continue; const x = v.x + v.vx * 0.3, y = v.y + v.vy * 0.3; if (dist(x, y, m.x, m.y) < 2.6) hit = true; }
-    if (!hit) { const P = g.humans.concat(g.squad.map((q) => q.a)).filter((o) => o.alive && !o.downed && !o.gone && !o.veh && dist(o.x, o.y, m.x, m.y) < 2.4); if (P.length && m.st === 0) { T.foot = (T.foot || 0) + 0.1; if (P.length > 1 || T.foot > 0.5) hit = true; } else T.foot = 0; }
+    if (!hit) { const P = g.humans.concat(g.squad.map((q) => q.a)).filter((o) => o.alive && !o.downed && !o.gone && !o.veh && !o.k9 && dist(o.x, o.y, m.x, m.y) < 2.4); if (P.length && m.st === 0) { T.foot = (T.foot || 0) + 0.1; if (P.length > 1 || T.foot > 0.5) hit = true; } else T.foot = 0; }
     if (hit && this.ready(T)) T.fire = rnd(0.02, LATE[g.diff] || 0.26);
   }
   blow(T) {

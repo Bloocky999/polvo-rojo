@@ -26,7 +26,7 @@ import { Ballistics } from './ballistics.js';
 import { Explosives } from './explosives.js';
 import { Doors } from './doors.js';
 import { Emplacement } from './emplacements.js';
-import { PlayerCtl } from './player.js';
+import { Dog, K9, ctlFor, dogLook } from './dog.js';
 import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute, beamOn } from './ai.js';
 import { guests } from './vault.js';
 import { requestAmmo, BAG } from './resupply.js';
@@ -105,14 +105,14 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 // vets: experiencia de cada compañero por su nombre, fuera de la campaña
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
-  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g)];
+  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g)];
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
   roster.forEach((p, k) => {
-    const [x, y] = spot(k), a = new Actor(g, { team: 0, player: k === me, x, y, dir: st.dir, guns: ['m4', 'g19'], kit: 'operator', role: p.role, armor: { plate: 3, helmet: 1 } });
-    a.setInventory(buildLoadout(p.role, p.ammo)); wear(a, p.char); a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
-    g.humans.push(a); if (k === me) g.player = new PlayerCtl(g, a); g.addActor(a);
+    const [x, y] = spot(k), dog = p.role === 'k9', a = dog ? new Dog(g, { player: k === me, x, y, dir: st.dir, k9: dogLook(p.dog, k) }) : new Actor(g, { team: 0, player: k === me, x, y, dir: st.dir, guns: ['m4', 'g19'], kit: 'operator', role: p.role, armor: { plate: 3, helmet: 1 } });
+    if (dog) a.cid = p.char && p.char.id; else { a.setInventory(buildLoadout(p.role, p.ammo)); wear(a, p.char); } a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
+    g.humans.push(a); if (k === me) g.player = ctlFor(g, a); g.addActor(a);
   });
   const bare = !!JOBS[g.mode]; if (!bare) for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
   // equipo Falcon: la IA ocupa los puestos que no llevan jugadores (en un invitado son marionetas)
@@ -132,6 +132,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
   g.events.on('death', (a, killer) => (client ? onDeathClient : onDeath)(g, a, killer)); if (!client) g.events.on('impact', (x, y, m, b) => propHit(g, x, y, b));
   if (JOBS[g.mode] && !client && !g.stream) newJob(g, roster.length);
   g.index.rebuild(g.actors); if (!bare) { g.fires.setup(); g.trips.setup(); } /* en las misiones no hay armas fijas nuestras; las de la milicia las coloca la misión */
+  if (!client && g.humans.every((h) => h.k9)) { const m = g.squad.find((q) => q.role === 'leader') || g.squad[0]; if (m) g.lead.set(m.a, null, true); } // solo va el perro: dirige un compañero
   if (g.entry && D.ent) new Arrival(g, D.ent);
 }
 
@@ -153,7 +154,7 @@ function spawnHostile(g, s, asleep) {
   a.grenades = s.role === 'leader' ? 2 : s.mount === undefined && s.wpn !== 'pkm' && S.next() < 0.35 ? 1 : 0; return ai;
 }
 // un invitado crea la marioneta de un soldado propio que no es del equipo, o del rehén
-function spawnAlly(g, s) { const a = new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? 'civil' : s.cap === 3 ? 'militia' : s.cap === 4 ? 'rebel' : 'operator', seed: s.reb, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap && s.pr !== 2; a.hostage = s.cap >= 2 ? 1 : 0; if (s.cap >= 3) { captiveLook(a); a.pr = s.pr || 0; } g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
+function spawnAlly(g, s) { const a = s.k9 ? new Dog(g, { id: s.id, x: s.x, y: s.y, dir: s.dir, k9: s.k9 }) : new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? 'civil' : s.cap === 3 ? 'militia' : s.cap === 4 ? 'rebel' : 'operator', seed: s.reb, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap && s.pr !== 2; a.hostage = s.cap >= 2 ? 1 : 0; if (s.cap >= 3) { captiveLook(a); a.pr = s.pr || 0; } g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
 // reparto de la milicia: cuántos quedan según la dificultad, patrullas móviles y armas de apoyo
 function planHostiles(g) {
   const W = g.world, D = g.D;
@@ -221,7 +222,7 @@ function breakGlass(g, ci, fromNet, quiet) {
 // el final se anuncia con el evento 'over' (ganada, motivo): quién lo muestra no es cosa de la simulación
 function over(g, delay, win, why) { if (g.overT || (g.zeus && g.zeus.noEnd)) return; g.overT = true; g.later(delay, () => g.events.emit('over', win, why)); }
 const fallen = (g, why) => { if ((g.zeus && g.zeus.noEnd) || g.lib || (g.warView && g.warView.lib)) return; if (g.front && g.front.ops) { g.overT = true; if (g.front.ops.relieve()) return; g.later(3.2, () => g.front.ops.end('caidos')); } else if (g.mission) { g.overT = true; g.later(3.2, () => g.mission.end('caidos')); } else over(g, 3.2, false, why); };
-export function checkEnd(g) { if (g.net && g.net.isHost && !g.overT && g.humans.every((h) => !h.alive || h.gone)) fallen(g, 'Han caído todos los operadores.'); }
+export function checkEnd(g) { if (g.net && g.net.isHost && !g.overT && g.humans.every((h) => !h.alive || h.gone || (h.k9 && (g.humans.some((o) => !o.k9) || !g.squad.some((m) => m.a.alive))))) fallen(g, 'Han caído todos los operadores.'); }
 function onDeath(g, a, killer) {
   if (a.team === 2) { g.civil.onDeath(a, killer); return; }
   const Z = g.zeus, me = Z && Z.body ? Z.body.a : g.player.a; // con Zeus dentro de otro soldado, el operador sigue siendo el de siempre
@@ -259,7 +260,7 @@ export function gunsFor(g, x, y, car, sq) { const P = g.player.a, L = sq.some((m
 // o: { who: ids de quienes la reciben (todos si falta), v: id del vehículo }
 export function issueOrder(g, type, wx, wy, by, o = {}) {
   if (type === 'ammo') { if (by) requestAmmo(g, by, o.v ? g.actors.find((a) => a.id === o.v) : by); return; } // pedir munición puede cualquiera
-  if (by && by.human && g.lead && !g.lead.can(by)) return; // el mando lo tiene otro
+  if (by && by.human && ((g.lead && !g.lead.can(by)) || by.k9)) return; // el mando lo tiene otro, o es el perro
   // destruir un vehículo: solo quien lleve tubos; los demás siguen con lo suyo
   if (type === 'at') { const v = g.vehicles.get(o.v), L = g.squad.filter((m) => m.a.alive && !m.a.downed && (!o.who || o.who.includes(m.a.id))), m = L.filter((q) => q.a.tubes > 0).sort((p, q) => (v ? dist(p.a.x, p.a.y, v.x, v.y) - dist(q.a.x, q.a.y, v.x, v.y) : 0))[0], q = m || L[0]; if (q) { if (m && v && !v.dead) { m.atV = v.id; m.atT = g.time + 75; } g.later(0.75, () => q.a.alive && q.callout(m ? (v && !v.dead ? ORDER_ACK.at : 'Ya está destruido.') : 'Nadie lleva un AT4.', m ? 'ack_move' : undefined)); } return; }
   // servir un mortero: uno solo, el más cercano de los que reciben la orden; los demás siguen con lo suyo

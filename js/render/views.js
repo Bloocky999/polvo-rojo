@@ -16,6 +16,7 @@ import { HeliView } from './heliView.js';
 import { StormFx } from './stormFx.js';
 import { boarding } from './boarding.js';
 import { backed } from '../sim/spots.js';
+import { DogView } from './dogRig.js';
 const PX = window.PIXI;
 // manos en el volante: giran con la dirección
 const wheelHands = (v, Q) => { const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38; return [-1, 1].map((k) => (Q.at || ((p, q) => v.toWorld(p, q)))(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17)); };
@@ -187,7 +188,7 @@ export class Views {
     game.events.on('leave', (a) => { if (!a.rig) return; a.rig.root.visible = false; a.rig.shadow.visible = false; a.rig.root.renderable = false; });
   }
   // a.rig queda a mano de la interfaz (transparencia al verlo o perderlo de vista); la simulación no lo usa
-  addActor(a) { if (a.view) return; a.view = new ActorView(this.g, a); a.rig = a.view.rig; this.actors.push(a.view); }
+  addActor(a) { if (a.view) return; a.view = a.k9 ? new DogView(this.g, a) : new ActorView(this.g, a); a.rig = a.view.rig; this.actors.push(a.view); }
   addDoors(list) { for (const d of list) this.doors.push(new DoorView(this.g, d)); }
   lamps(out) { for (const c of this.cars) c.lamps(out); }
   flares() { return this.fires.lamps(); }

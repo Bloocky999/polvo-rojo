@@ -21,7 +21,7 @@ const N = 12, CS = Array.from({ length: N }, (_, i) => [Math.cos(i / N * 6.28319
 // g: dibujo · R: Rig · sd: desplazamiento por metro de altura · sun: cuánto sol le da (0–1) · gun: medidas del arma (GUNS) o null
 // soft: cuánto se difumina (1 = pleno sol; de noche, más) · col: qué luz quita (SUN, o el verde de las farolas, que no lleva contacto con el suelo)
 export function bodyShadow(g, R, sd, sun, gun = null, soft = 1, col = SUN) {
-  g.clear(); const dead = !!R.rag, low = dead || R.dnT > 0, P0 = dead ? R.rag.P : low && R.body && R.body.P ? R.body.P : stand(R), m0 = Math.hypot(sd[0], sd[1]), m = Math.min(1.9, m0), ex = sd[0] / (m0 || 1), ey = sd[1] / (m0 || 1), sx = ex * m, sy = ey * m, st = Math.sqrt(1 + m * m), k = R.k; let P = P0;
+  if (R.dog) { volShadow(g, R.V, sd, sun, soft, col); return; } g.clear(); const dead = !!R.rag, low = dead || R.dnT > 0, P0 = dead ? R.rag.P : low && R.body && R.body.P ? R.body.P : stand(R), m0 = Math.hypot(sd[0], sd[1]), m = Math.min(1.9, m0), ex = sd[0] / (m0 || 1), ey = sd[1] / (m0 || 1), sx = ex * m, sy = ey * m, st = Math.sqrt(1 + m * m), k = R.k; let P = P0;
   if (low) { P = Q; for (let i = 0; i < 15; i++) set(Q[i], P0[i].x * SC, P0[i].y * SC, P0[i].z * 0.9); }
   // contacto con el suelo, con sol o sin él
   if (col !== SUN) void 0; else if (low) g.lineStyle({ width: 0.36, color: AO, alpha: 0.5, cap: 'round' }).moveTo(P[NECK].x, P[NECK].y).lineTo(P[PEL].x, P[PEL].y).lineStyle(0); else { const a = P[13], b = P[14]; g.lineStyle({ width: 0.3, color: AO, alpha: 0.3, cap: 'round' }).moveTo(a.x, a.y).lineTo(b.x + 0.01, b.y).lineStyle(0); }
@@ -42,4 +42,10 @@ export function bodyShadow(g, R, sd, sun, gun = null, soft = 1, col = SUN) {
     }
     g.endFill();
   }
+}
+// sombra de algo hecho de volúmenes sueltos: V = [[bola, bola]…], bola = [x, y, z, radio] en metros respecto a su sitio (el perro, dogArt.js)
+export function volShadow(g, V, sd, sun, soft = 1, col = SUN) {
+  g.clear(); const m0 = Math.hypot(sd[0], sd[1]), m = Math.min(1.9, m0), ex = sd[0] / (m0 || 1), ey = sd[1] / (m0 || 1), st = Math.sqrt(1 + m * m); if (col === SUN) { g.beginFill(AO, 0.3); for (const L of V.slice(-4)) { const O = []; for (const [x, y, , r] of L) for (const [c, s] of CS) O.push(x + c * r * 1.15, y + s * r * 1.15); g.drawPolygon(hull(O)); } g.endFill(); } if (sun < 0.04) return;
+  const PW = soft > 1 ? [1.5, 1.05, 0.6, 0.15, -0.3].map((w) => w * soft * 1.5) : [1.5, 0.5, -0.4], PA = soft > 1 ? [0.14, 0.34, 0.58, 0.8, 1] : [0.24, 0.58, 1];
+  PW.forEach((W, k) => { g.beginFill(col, PA[k] * sun); for (const L of V) { const O = []; for (const [x, y, z, r0] of L) { const r = Math.max(0.006, r0 + W * (0.008 + z * 0.013)), X = x + ex * m * z, Y = y + ey * m * z; for (const [c, s] of CS) { const u = c * r * st, v = s * r; O.push(X + u * ex - v * ey, Y + u * ey + v * ex); } } g.drawPolygon(hull(O)); } g.endFill(); });
 }

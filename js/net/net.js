@@ -23,7 +23,7 @@ import { packInv } from '../sim/items.js';
 import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
 export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract', 'mortar', 'nvg', 'hands', 'cower', 'sit', 'sweep', 'carry',
-  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea', 'lace', 'watch', 'roll', 'dust', 'salute', 'fist', 'chute', 'wave', 'shoo', 'armup', 'vault', 'daze', 'canon', 'canoff'];
+  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea', 'lace', 'watch', 'roll', 'dust', 'salute', 'fist', 'chute', 'wave', 'shoo', 'armup', 'vault', 'daze', 'canon', 'canoff', 'bitten', 'bite', 'bitehold', 'bark', 'sniff', 'scratch', 'dogshake'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
 const DELAY = 0.075, now = () => performance.now() / 1000;
@@ -33,7 +33,7 @@ const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 6
 const NEAR = 130, FAR_N = 8, REACH = 4;
 const lerpA = (a, b, t) => { let d = wrapA(b - a); return a + d * t; };
 // sonidos de manejo del arma y del equipo que se replican (los demás salen de la simulación local)
-const FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dryfire|lastround|bandage|flashlight|can_\w+|clip_\w+|ir_click)$/;
+const FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dryfire|lastround|bandage|flashlight|can_\w+|clip_\w+|ir_click|dog_\w+)$/;
 
 // ---------------------------------------------------------------- formato binario
 function stateOf(a) {
@@ -148,7 +148,7 @@ export class NetGame {
   }
   // territorio: un miliciano, tal como lo describe el anfitrión, y su marioneta
   toReady(m) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) L.send(m); }
-  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, reb: s.reb, cap: a.captive || s.cap >= 3 ? s.cap || 1 : undefined, pr: s.pr, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
+  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, reb: s.reb, cap: a.captive || s.cap >= 3 ? s.cap || 1 : undefined, pr: s.pr, k9: a.k9, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
   // campaña: el invitado manda cada pocos segundos lo que lleva y cómo está, para que el anfitrión pueda guardarlo aunque se vaya
   sendBag() { const a = this.g.player && this.g.player.a; if (!this.isHost && this.camp && a && a.alive && a.inv && this.T.list()[0]) sendBig(this.T.list()[0], { t: 'bag', by: a.id, inv: packInv(a.inv), H: healthOf(a) }); }
   sendWar(v) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) sendBig(L, { t: 'war', v }); }
@@ -177,7 +177,7 @@ export class NetGame {
       if (g.stream) this.zone(a); this.applyDiscrete(a, s1); if (a.asleep) continue;
       a.updateLean(dt); a.updateOver(dt); if (a.sit) a.updateSit(dt);
       // pisadas propias de la marioneta (sonido, huellas y, en el anfitrión, ruido para la IA)
-      if (a.speed > 0.3 && !a.mount) { a.stepD += a.speed * dt; const stride = a.crouch ? 0.55 : a.sprint ? 0.95 : 0.72; if (a.stepD > stride) { a.stepD = 0; a.onStep(); } }
+      if (a.speed > 0.3 && !a.mount) { a.stepD += a.speed * dt; const stride = a.k9 ? a.gait : a.crouch ? 0.55 : a.sprint ? 0.95 : 0.72; if (a.stepD > stride) { a.stepD = 0; a.onStep(); } }
     }
   }
   applyDiscrete(a, s) {
@@ -254,6 +254,7 @@ export class NetGame {
       case 'licen': if (!H) g.allies.gone(m.id); return;
       case 'lead': { const by = H && actor(m.by); if (by && by.owner === from) { const t = g.lead.req(+m.id, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'aliado': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && (g.front || m.k !== 'u')) { const t = g.allies.onReq(m, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
+      case 'k9': if (!H) g.k9.apply(m); return;
       case 'z': if (!H && g.zeus) g.zeus.apply(m); return;
       case 'zping': { const by = H && actor(m.by); if (by && by.owner === from && by.human && Number.isFinite(m.x) && Number.isFinite(m.y)) g.zeus.ping(by, m.x, m.y); return; }
       case 'dreq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive) g.drag.onReq(by, m.o | 0); return; }

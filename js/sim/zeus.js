@@ -14,7 +14,7 @@ import { buildLoadout, ROLES, fieldKit } from './items.js';
 import { makeGun } from './weapons.js';
 import { clamp, dist, S, srnd as rnd } from '../core/util.js';
 import { near } from './spatial.js';
-import { PlayerCtl } from './player.js';
+import { Dog, DogAI, ctlFor } from './dog.js';
 const PID = 1.9e9, EID = 40000, MID = 9e6, TAU = Math.PI * 2, PN = Object.fromEntries(PROPS.flatMap(([, L]) => L));
 const r2 = (v) => +v.toFixed(2);
 export class Zeus {
@@ -36,11 +36,14 @@ export class Zeus {
   unit(k, x, y, dir = 0, G = null) {
     const g = this.g, U = UNITS[k]; if (!U || !this.room('ai')) return null; const p = this.spot(x, y); if (!p) return null; let ai;
     if (U.side === 2) { ai = g.civil.spawn(p[0], p[1], dir); if (ai) ai.a.zeus = 1; return ai; }
+    if (U.dog) return this.dog(p[0], p[1], dir);
     if (!G) G = this.group(U.side); const sp = { sq: G.name, x: p[0], y: p[1], dir, wpn: U.w, extra: U.x, role: U.r, st: 'idle', tm: U.side };
     if (U.side) ai = g.spawnHostile(sp); else { const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir, guns: U.x ? [U.w, U.x] : [U.w], kit: 'operator', role: U.r || null, armor: { plate: 2, helmet: 1 }, mags: 6, bandages: 2 }); a.sp = sp; a.indoor = g.world.indoor(p[0], p[1]); a.owner = 0; a.grenades = 1; ai = new TroopAI(g, a, sp, g.squads[G.name]); (g.troops || (g.troops = [])).push(ai); g.addActor(a); g.ai.push(ai); }
     { const a = ai.a; a.zk = k; if (U.r === 'ammo') a.ammoBag = BAG; if (U.am) for (const q of a.guns) if (q.id === U.w) q.ammo = U.am; if (U.gr) a.grenades = U.gr; if (U.sk) ai.skill = U.sk; if (U.lamp) a.torch = a.watch = true; if (!U.side && U.x) for (const q of a.guns) if (q.w.rocket) { q.mag = 0; q.chamber = 1; q.mags = []; if (U.xa) q.ammo = U.xa; } }
     ai.a.zeus = 1; G.add(ai); return ai;
   }
+  // un perro: sigue al equipo por su cuenta hasta que se le manda algo o se le lleva a mano
+  dog(x, y, dir, look) { const g = this.g, a = new Dog(g, { x, y, dir, k9: look }); a.sp = { sq: 'Perros', tm: 0, x, y, dir }; a.zk = 's_dog'; a.owner = 0; a.zeus = 1; a.noRec = 1; a.indoor = g.world.indoor(x, y); const sq = g.squads.Perros || (g.squads.Perros = new Squad(g, 'Perros')), ai = new DogAI(g, a, sq, g.actors.filter((o) => o.k9).length); (g.troops || (g.troops = [])).push(ai); g.addActor(a); g.ai.push(ai); return ai; }
   group(side, name) { const g = this.g, id = this.gid++, base = name || (side ? 'Célula Z' : 'Equipo Z'), n = g.squads[base] || !name ? `${base}-${id}` : base; g.squads[n] = new Squad(g, n); const G = new Group(this, id, n, side); this.groups.push(G); return G; }
   // un grupo del catálogo, a pie o en su vehículo
   squad(k, x, y, dir = 0) {
@@ -158,10 +161,10 @@ export class Zeus {
   whyNot(a) { return !a || !a.alive ? 'Está muerto' : a.human ? 'Ese es un jugador' : a.team === 2 ? 'A un vecino no se le puede llevar' : a.downed ? 'Está en el suelo' : a.asleep ? 'Está demasiado lejos para llevarlo' : a.trans ? 'Espera a que termine de subir o bajar' : ''; }
   possess(a) {
     const g = this.g, why = this.whyNot(a); if (why || !this.auth) return why || 'Solo el anfitrión'; if (this.body) this.release(); const q = a.ai, B = g.player; this.body = { a: B.a, pc: B, q, a2: a, hit: a.onHit, near: a.onNearMiss }; const k = g.ai.indexOf(q); if (k >= 0) g.ai.splice(k, 1); q.path = null; q.route = null; q.led = 1; if (a.act && a.act.soft) a.act = null;
-    g.player = new PlayerCtl(g, a); g.player.trigLatch = true; B.a.isPlayer = false; a.isPlayer = true; a.crouch = a.low = a.blind = false; a.leanT = 0; if (a.act && !a.busy) a.act = null; if (!a.inv) { const gi = a.gi; a.setInventory(fieldKit(a)); a.gi = Math.min(gi, a.guns.length - 1); } for (const m of g.squad) if (!m.leaderA || m.leaderA === a) m.leaderA = B.a; g.viewer = a; g.events.emit('zbody', a); return '';
+    g.player = ctlFor(g, a); g.player.trigLatch = true; B.a.isPlayer = false; a.isPlayer = true; a.crouch = a.low = a.blind = false; a.leanT = 0; if (a.act && !a.busy) a.act = null; if (!a.inv && !a.k9) { const gi = a.gi; a.setInventory(fieldKit(a)); a.gi = Math.min(gi, a.guns.length - 1); } for (const m of g.squad) if (!m.leaderA || m.leaderA === a) m.leaderA = B.a; g.viewer = a; g.events.emit('zbody', a); return '';
   }
   release() {
-    const g = this.g, B = this.body; if (!B) return; const a = B.a2, q = B.q; this.body = null; g.player = B.pc; a.isPlayer = false; B.a.isPlayer = true; a.onHit = B.hit; a.onNearMiss = B.near; a.field = null; a.sprint = a.ads = a.walk = false; a.flashlight = false; q.led = 0; if (a.alive && !a.gone) { q.home = { x: a.x, y: a.y, dir: a.aim }; q.seat = a.veh ? [a.veh, a.seat] : null; q.path = null; if (!g.ai.includes(q)) g.ai.push(q); } g.viewer = B.a; g.player.trigLatch = true; g.events.emit('zbody', null);
+    const g = this.g, B = this.body; if (!B) return; const a = B.a2, q = B.q; this.body = null; g.player = B.pc; a.isPlayer = false; B.a.isPlayer = true; a.onHit = B.hit; a.onNearMiss = B.near; a.field = null; a.sprint = a.ads = a.walk = false; a.flashlight = false; q.led = 0; if (q.back) { a.bit = null; q.back(); } if (a.alive && !a.gone) { q.home = { x: a.x, y: a.y, dir: a.aim }; q.seat = a.veh ? [a.veh, a.seat] : null; q.path = null; if (!g.ai.includes(q)) g.ai.push(q); } g.viewer = B.a; g.player.trigLatch = true; g.events.emit('zbody', null);
   }
   // ---------------------------------------------------------------- aviso de un invitado
   ping(a, x, y) { const t = this.g.time; if (t - (this.pt.get(a) ?? -9) < 1) return; this.pt.set(a, t); this.pings.push({ a, x, y, t }); if (this.pings.length > 5) this.pings.shift(); this.g.events.emit('zping', a, x, y); }

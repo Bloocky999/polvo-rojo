@@ -72,7 +72,7 @@ export class Arrival {
   // ---------------------------------------------------------------- Humvee: un vehículo de verdad, con su conductor, que entra por la calle
   load() {
     const g = this.g, e = this.e, V = g.vehicles, n = this.L.length, type = n > 7 ? 'truck' : 'humvee_cargo', v = (this.car = V.add({ type, x: e.from[0], y: e.from[1], h: e.dir, color: 1 })); v.edge = 1; v.zeus = 1; v.fuel = v.def.fuel; v.dirty = true;
-    const Q = type === 'truck' ? [5, 9, 4, 8, 3, 7, 2, 6, 1] : [4, 7, 3, 6, 2, 5, 1]; this.L.forEach((a, i) => { V.sit(v, Q[i], a); if (a.ai) a.ai.seat = [v, Q[i]]; });
+    const Q = type === 'truck' ? [5, 9, 4, 8, 3, 7, 2, 6, 1] : [4, 7, 3, 6, 2, 5, 1]; for (const a of this.L) { const i = a.k9 ? Q.findIndex((q) => v.def.seats[q].gun === undefined) : 0, s = Q.splice(Math.max(0, i), 1)[0]; V.sit(v, s, a); if (a.ai) a.ai.seat = [v, s]; } // el perro, nunca a la ametralladora
     if (this.host) { const ai = g.zeus.unit('s_rifle', e.x, e.y, e.dir); if (ai) { V.sit(v, 0, ai.a); ai.seat = [v, 0]; ai.a.dlv = 1; ai.a.noRec = 1; ai.a.ghost = true; this.drv = ai; } }
   }
   hum(T, dt) {
@@ -96,7 +96,7 @@ export class Arrival {
         if (R.z < 26) { if ((R.gT = (R.gT || 0) - dt) <= 0) { R.gT = 0.25; R.to = this.spot(a.x + R.vx * 0.6, a.y + R.vy * 0.6); } if (R.to) { const D = dist(R.to[0], R.to[1], a.x, a.y) || 1, m = clamp(1.25 - R.z / 26, 0.25, 1), k = Math.min(1, D / 2); wx = wx * (1 - m) + (R.to[0] - a.x) / D * k * m; wy = wy * (1 - m) + (R.to[1] - a.y) / D * k * m; } }
         const V = 6.4 * fast, w = g.wind || [0, 0], f = Math.min(1, dt * 1.5); R.vx += (wx * V + w[0] * 0.5 - R.vx) * f; R.vy += (wy * V + w[1] * 0.5 - R.vy) * f; a.px = a.x; a.py = a.y; a.x = clamp(a.x + R.vx * dt, 3, W.wm - 3); a.y = clamp(a.y + R.vy * dt, 3, W.hm - 3); a.vx = R.vx; a.vy = R.vy; a.speed = Math.hypot(R.vx, R.vy); if (!a.isPlayer) a.aim += clamp(angDiff(Math.atan2(R.vy, R.vx), a.aim), -dt * 2, dt * 2); }
       c.x = a.x; c.y = a.y; if (!a.remote) c.h = c.h + angDiff(Math.atan2(R.vy, R.vx), c.h) * Math.min(1, dt * 2); a.ghost = true;
-      if (R.z <= 0) { let x = a.x, y = a.y; const p = a.remote ? null : this.spot(x, y); if (p) [x, y] = p; c.st = 2; c.z = 0; c.T = g.time - c.t0; c.hand = 0; this.free(a, x, y); c.x = a.x; c.y = a.y; g.audio?.foley?.('chute_man', c.x, c.y, 1); if (!a.remote) { a.act = null; gesture(a, 'chute', { soft: 0 }); /* recoger la campana no se deja a medias */ a.crouch = true; } if (a.isPlayer && g.fx) g.fx.shake?.(0.25); }
+      if (R.z <= 0) { let x = a.x, y = a.y; const p = a.remote ? null : this.spot(x, y); if (p) [x, y] = p; c.st = 2; c.z = 0; c.T = g.time - c.t0; c.hand = 0; this.free(a, x, y); c.x = a.x; c.y = a.y; g.audio?.foley?.('chute_man', c.x, c.y, 1); if (!a.remote) { a.act = null; if (!a.k9) gesture(a, 'chute', { soft: 0 }); /* recoger la campana no se deja a medias */ a.crouch = true; } if (a.isPlayer && g.fx) g.fx.shake?.(0.25); }
     }
     if (this.over && T > 60) this.gone = 1;
   }

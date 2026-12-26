@@ -11,7 +11,7 @@ export class Escorted extends FriendlyAI {
   constructor(...a) { super(...a); this.trail = []; this.fear = 0; this.roe = 'hold'; this.freed = 1; }
   goto(x, y, n) { const W = this.g.world; W.doorCost = 10; const ok = AI.prototype.goto.call(this, x, y, n); W.doorCost = 0; return ok; }
   // quien lo lleva: el que lo soltó, o el jugador en pie más cercano
-  get lead() { const L = this.leaderA; if (L && L.alive && !L.downed && !L.gone) return L; const a = this.a; return this.g.humans.filter((h) => h.alive && !h.downed && !h.gone).sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y))[0] || this.L; }
+  get lead() { const L = this.leaderA; if (L && L.alive && !L.downed && !L.gone) return L; const a = this.a; return this.g.humans.filter((h) => h.alive && !h.downed && !h.gone && !h.k9).sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y))[0] || this.L; }
   hear(x, y, r, type, src) { super.hear(x, y, r, type, src); const d = dist(this.a.x, this.a.y, x, y); if (!src || src.team === this.a.team) return; if (type === 'impact' && d < 7) this.scare(1, x, y); else if (type === 'shot' && d < Math.min(r, 55)) this.scare(d < 30 ? 0.8 : 0.4, src.x, src.y); }
   onHit(res, s) { super.onHit(res, s); this.scare(1, s ? s.x : this.a.x, s ? s.y : this.a.y); }
   onNearMiss(b, d) { super.onNearMiss(b, d); this.scare(1, b.x - b.dx * 20, b.y - b.dy * 20); }

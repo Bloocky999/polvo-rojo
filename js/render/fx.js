@@ -176,7 +176,8 @@ export class FX {
     let t = 0; const T = 14; this.dyn.push({ update: (dt) => { t += dt; const s = size * Math.min(1, Math.sqrt(t / T)) / 128 + 0.0005; sp.scale.set(s * 1.2, s); if (t >= T) { this.decal(this.T.pool, x, y, size, sp.rotation, 0x4a0606, 0.88, 1.2); sp.destroy(); return true; } return false; } });
     this.pools = this.pools || []; this.pools.push({ x, y, r: size * 0.5 });
   }
-  footprint(x, y, ang, side, bloody) {
+  footprint(x, y, ang, side, bloody, paw) {
+    if (paw) { for (const l of [0.17, -0.17]) this.decal(this.T.drop, x + Math.cos(ang) * l - Math.sin(ang) * 0.06 * side, y + Math.sin(ang) * l + Math.cos(ang) * 0.06 * side, 0.055, ang, bloody ? 0x4a0808 : 0x3a2c1a, bloody ? 0.45 * bloody : 0.2); return; }
     const ox = Math.cos(ang + Math.PI / 2) * 0.1 * side, oy = Math.sin(ang + Math.PI / 2) * 0.1 * side;
     this.decal(this.T.foot, x + ox, y + oy, 0.13, ang + Math.PI / 2, bloody ? 0x4a0808 : 0x4a3a26, bloody ? 0.45 * bloody : 0.16);
   }

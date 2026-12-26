@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v7
+# Protocolo de red · uc-v8
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -163,3 +163,7 @@ La lista de armas ha crecido (`grom`, `pkt`), y con ella los índices de las ins
 (escotillas), `sk` (segundos de humo que quedan), `xt` (extintor) y `bx` (torre arrancada); en `g`, la torre manda ocho números
 (`Turret.pack`). Peticiones nuevas de `vreq`: `esc` (escotilla), `humo` y `am` (munición que cuenta quien dispara). En los personajes,
 la bandera 8192 es «derribado».
+
+## Perro (uc-v8)
+
+Un jugador con `role: 'k9'` lleva en el roster `dog: { b: raza, c: color, n: nombre }`; `describe` añade `k9` con lo mismo para los que pone Zeus. El movimiento va en las instantáneas como el de cualquiera (gestos nuevos: `bitten`, `bite`, `bitehold`, `bark`, `sniff`, `scratch`, `dogshake`). Morder, soltar, curar, acariciar y reducir se piden con `opact` e identificadores `k9bite<id>`, `k9free<id>`, `k9heal<id>`, `k9pet<id>` y `k9cuff<id>`: decide el anfitrión. Mensaje `k9` (anfitrión → todos): `k: 'pet' | 'up'`, `id`. El olfato no viaja: cada máquina lo calcula con lo que ya sabe.
