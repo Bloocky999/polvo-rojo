@@ -209,7 +209,7 @@ export class Views {
     const inn = (x, y, m) => !V || (x > V.x0 - m && x < V.x0 + V.vw + m && y > V.y0 - m && y < V.y0 + V.vh + m);
     for (const v of this.doors) { const h = v.d.hinge, on = inn(h[0], h[1], v.d.w + 1); if (v.sp.visible !== on) v.sp.visible = on; if (on) v.render(); }
     for (const v of this.emps) { const on = inn(v.M.x, v.M.y, 4); if (v.body.visible !== on) v.body.visible = v.base.visible = on; if (on) v.render(); }
-    this.renderProjectiles(); this.fires.render(dt); this.sky.render(); this.storm.render(dt); this.heli.render(dt, alpha);
+    this.renderProjectiles(); this.fires.render(dt); this.sky.render(); this.storm.render(dt); this.heli.render(dt, alpha); this.g.fx.shots();
   }
   // montones de objetos en el suelo
   // hasta tres cosas sueltas se ven como lo que son; más, un montón. Vacío, nada

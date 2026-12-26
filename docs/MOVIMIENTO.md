@@ -26,6 +26,10 @@ Manda el sonido: `strideOf` (`js/sim/actors.js`) dice cuántos metros hay entre 
 - **Contra la pared** (`updateWall`, `outOf`). Cada arma asoma lo suyo desde el centro del cuerpo: pistola 0,46 m, M4 0,84, PKM 1,14, y 15 cm más con supresor. Los primeros 13 cm se absorben encogiéndola; más, sube el cañón y no se dispara. El cristal no cuenta. La IA que se queda sin sitio da un paso atrás.
 - **Inercia.** Girar a más de 2,6 rad/s abre la puntería, según el peso del arma, y se pasa en un cuarto de segundo. Arrancar y frenar depende de la carga (`nimble`): con 45 kg, la mitad que con 15.
 
+La mano izquierda trabaja siempre por la izquierda y por debajo del arma (`armsL`, una capa bajo el arma mientras recarga). Las cajas de cinta cuelgan a la izquierda, menos la de la PKM, que alimenta por la derecha.
+
+**Fogonazo y gases** (`render/fx.js`). El disparo se pinta después de colocar a los personajes (`shots`) y sale de la boca dibujada (`tip`), también con supresor o en un arma montada. `vent` echa los gases a los lados según el apagallamas o el freno de boca de cada arma (`VENT`); con supresor no hay.
+
 ## Rastro de sangre (`js/sim/spoor.js`)
 
 Quien sangra gotea: cada medio metro con una hemorragia grave, cada dos y pico con una leve. Las gotas sirven de rastro dos minutos y medio y la milicia sigue las de menos de cien segundos, hacia las más nuevas, con un tope de tramos. Vendarse lo corta. El perro las huele. Las huellas de quien pisa un charco duran el doble de pasos.

@@ -319,7 +319,7 @@ export class NetGame {
   remoteFire(a, m) {
     const g = this.g, base = m.w === 'frag' ? FRAG_W : WEAPONS[m.w]; if (!base) return; const wb = ammoW(base, m.am);
     for (const p of m.p) g.ballistics.fire(a, wb, m.ox, m.oy, m.z, p[0], p[1], p[2]);
-    g.fx.muzzle(m.mx, m.my, m.a, m.mf, m.sl); if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2);
+    g.fx.muzzle(m.mx, m.my, m.a, m.mf, m.sl, a); if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2, 0, a);
     { const M = m.mt >= 0 && g.emp(m.mt); if (M) { if (m.w !== 'pkt') M.recoil = 1; if ((M.v || M.port) && this.isHost) { const q = M.list ? (m.w === 'pkt' ? M.coax : M.main) : M.gun; if (q.mag > 0) q.mag--; else if (q.mags.length) { q.mag = q.mags.pop() - 1; } if (M.v) M.v.gunT = (M.v.gunT || 0) + 1; if (M.v && M.v.gunT % 25 === 0) M.v.dirty = true; } } }
     if (!base.launcher && !base.rocket) g.fx.casing(m.ox, m.oy, m.a, m.w, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(m.snd, m.mx, m.my, m.z, false, m.sl);

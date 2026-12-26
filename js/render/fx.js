@@ -2,7 +2,8 @@
 // (fogonazos, chispas, llamas), luces dinámicas efímeras y calcos permanentes en el suelo.
 import { Prints } from './prints.js';
 import { Casings } from './casings.js';
-import { RNG, rnd, clamp, lerp, TAU } from '../core/util.js';
+import { GUNS } from './rig.js';
+import { RNG, rnd, clamp, lerp, TAU, angDiff } from '../core/util.js';
 import { SMP } from '../world/materials.js';
 import { WEAPONS } from '../sim/weapons.js';
 const PX = window.PIXI;
@@ -11,9 +12,12 @@ function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.wid
 function puffTex(seed) { const r = new RNG(seed); return canvasTex(128, 128, (x) => { for (let i = 0; i < 26; i++) { const cx = 64 + r.gauss() * 16, cy = 64 + r.gauss() * 16, rr = r.range(14, 34); const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } }); }
 const radial = (stops) => canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 31); stops.forEach((s) => g.addColorStop(s[0], s[1])); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
 
+// gases de costado: [fuerza, ángulo desde el cañón, parte izquierda, parte derecha]. El AK-74 y el Mk 14 llevan freno de boca; el AKM, el corte en bisel, que
+// echa casi todo hacia la derecha; la jaula del M4 está cerrada por debajo y abierta a los lados
+const VENT = { m4: [0.62, 1.3, 1, 1], m4gl: [0.62, 1.3, 1, 1], m249: [0.72, 1.25, 1, 1], mk14: [0.95, 1.4, 1, 1], g19: [0.22, 1.2, 1, 1], akm: [0.7, 1.05, 0.35, 1], ak74: [1, 1.5, 1, 1], rpk: [0.6, 1.2, 1, 1], svd: [0.7, 1.2, 1, 1], pkm: [0.8, 1.2, 1, 1], pkm_t: [0.8, 1.2, 1, 1], pkt: [0.6, 1.2, 1, 1], m240_t: [0.8, 1.2, 1, 1], m1014: [0.45, 1.05, 1, 1], dshk: [1.6, 1.75, 1, 1], m2: [1.15, 1.2, 1, 1] };
 export class FX {
   constructor(game) {
-    this.g = game; const R = game.renderer; this.R = R;
+    this.g = game; const R = game.renderer; this.R = R; this.shotQ = [];
     this.T = {
       puff: [puffTex(1), puffTex(2), puffTex(3)],
       // charco seco: borde nítido e irregular, más oscuro en el cerco, con goterones sueltos alrededor
@@ -102,8 +106,11 @@ export class FX {
   }
   // ---------------------------------------------------------- disparos
   // sil: con supresor no hay fogonazo, solo un hilo de humo
-  muzzle(x, y, ang, kind, sil) {
+  // a: quién dispara. Entonces no se pinta aún: espera a que el arma esté dibujada en su sitio (shots) y sale de la boca de verdad, no de la calculada
+  muzzle(x, y, ang, kind, sil, a) {
+    if (a) { this.shotQ.push([x, y, ang, kind, sil, a, a.mount ? a.mount.gun.id : a.gun.id]); return; } const id = this.shotId || kind;
     if (sil) { this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, vx: Math.cos(ang) * 1.6, vy: Math.sin(ang) * 1.6, s0: 0.08, s1: 0.4, a0: 0.2, a1: 0, life: rnd(0.5, 1), drag: 0.02, tint: 0xd8d4cc, wind: 1.3 }); return; }
+    this.vent(x, y, ang, id);
     const W = WEAPONS[kind] || WEAPONS.m4, F = W.fl || [0.8, 0.6, 1, 0], nt = this.g.night, heavy = F[0] >= 1, c = Math.cos(ang), s = Math.sin(ang), small = kind === 'g19';
     // los apagallamas del M4 o la M249 esconden parte de los fogonazos de día
     const L = F[0] * rnd(0.8, 1.2) * (nt ? 1.2 : 1), jet = (a, l, w) => { const p = this.spawn('fx', this.T.flash[(Math.random() * 3) | 0], { x: x + Math.cos(a) * l * 0.42, y: y + Math.sin(a) * l * 0.42, s0: l, s1: l * 1.12, a0: 1, a1: 0.35, life: heavy ? 0.055 : 0.042, rot: a }); p.sy = w * rnd(0.8, 1.15); this._apply(p); };
@@ -197,13 +204,28 @@ export class FX {
   kick(v) { const c = this.R.cam; c.kick = Math.min(v * 1.7, v + (c.kick || 0) * 0.45); }
   // humo del cañón caliente
   // el cañón caliente humea: un hilo mientras se tira y bastante más al parar, cuando nada se lo lleva. q: segundos desde el último disparo
+  // dónde está dibujada la boca del cañón, con el supresor si lo lleva, y hacia dónde apunta. d: lo que se retrocede desde ella (cm)
+  tip(a, d = 0) {
+    const M = a.mount; if (M) { const m = a._mnt || [M.x, M.y, M.aim], L = (M.len || 1) - d / 100; return [m[0] + Math.cos(m[2]) * L, m[1] + Math.sin(m[2]) * L, m[2]]; }
+    const R = a.rig, G = R && R.gunPoint && GUNS[R.gunId]; if (!G || !R.root.visible || R.root.renderable === false) return null; const L = (G.pistol ? 41 : G.len) + (R.canAt && a.gun.sil ? R.canAt.n : 0) - d, p = R.gunPoint(L, 0), q = R.gunPoint(L - 20, 0); return [p[0], p[1], Math.atan2(p[1] - q[1], p[0] - q[0])];
+  }
+  // los disparos de este fotograma, con todos ya colocados (lo llama views.js)
+  shots() { for (const [x, y, ang, kind, sil, a, id] of this.shotQ) { const t = this.tip(a), ok = t && Math.hypot(t[0] - x, t[1] - y) < 0.7; this.shotId = id; if (ok) this.muzzle(t[0], t[1], Math.abs(angDiff(t[2], ang)) < 0.35 ? t[2] : ang, kind, sil); else this.muzzle(x, y, ang, kind, sil); this.shotId = null; } this.shotQ.length = 0; }
+  // los gases que salen de lado por el apagallamas o el freno de boca: dos chorros rasantes que se frenan en seco y se quedan flotando junto a la boca
+  vent(x, y, ang, id) {
+    const V = VENT[id] || VENT.m4, [k, t, l, r] = V; if (!k) return; const nt = this.g.night; for (const s of [-1, 1]) {
+      const w = k * (s < 0 ? l : r); if (w < 0.08) continue; const n = w > 0.8 ? 6 : w > 0.4 ? 5 : 3, a0 = ang + s * t, V0 = (2.2 + 4.2 * w) * rnd(0.85, 1.15); // una estela seguida: lo de fuera, más rápido, más ancho y más tenue
+      for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, a = a0 + rnd(-0.1, 0.1) * (0.5 + u), v = V0 * (0.12 + 0.88 * u); this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + Math.cos(a) * 0.05 * u, y: y + Math.sin(a) * 0.05 * u, z: 1.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s0: 0.09 + 0.05 * u, s1: (0.24 + 0.3 * u) * (0.7 + w * 0.5) * rnd(0.85, 1.15), sx: 1.25, rot: a, a0: (0.34 - 0.14 * u) * (0.75 + 0.35 * w), a1: 0, life: rnd(0.35, 0.6) * (0.8 + w * 0.35), drag: 0.0006, tint: 0xd9d4ca, wind: 0.9 }); }
+      if (nt || Math.random() < 0.5 * w) { const L = (0.1 + 0.22 * w) * rnd(0.8, 1.2), p = this.spawn('fx', this.T.flash[(Math.random() * 3) | 0], { x: x + Math.cos(a0) * L * 0.45, y: y + Math.sin(a0) * L * 0.45, s0: L, s1: L * 1.15, a0: 0.9, a1: 0.2, life: 0.04, rot: a0 }); p.sy = 0.6; this._apply(p); }
+    }
+  }
   barrelSmoke(a, heat, dt, q = 9) {
-    const M = a.mount, L = M ? M.len : a.gun.id === 'g19' ? 0.45 : 0.85 + (a.gun.sil ? 0.14 : 0), ox = M ? M.x : a._dx ?? a.x, oy = M ? M.y : a._dy ?? a.y, k = q > 0.35 && q < 7 ? 1.9 : 1; if (Math.random() >= (heat - 0.4) * dt * 15 * k) return;
-    this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: ox + Math.cos(a.aim) * L * rnd(0.72, 1), y: oy + Math.sin(a.aim) * L * rnd(0.72, 1), z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55) * (0.8 + heat * 0.5), a0: 0.1 + heat * 0.24, a1: 0, life: rnd(1, 2), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) });
+    const k = q > 0.35 && q < 7 ? 1.9 : 1; if (Math.random() >= (heat - 0.4) * dt * 15 * k) return; const T = this.tip(a, rnd(0, 22)); if (!T) return;
+    this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: T[0], y: T[1], z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55) * (0.8 + heat * 0.5), a0: 0.1 + heat * 0.24, a1: 0, life: rnd(1, 2), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) });
   }
   // un supresor quemado revienta: llamarada de costado, chispas y trozos de tabique
-  canBlow(x, y, ang) {
-    this.muzzle(x, y, ang, 'mk14'); this.light(x, y, 1.3, 7, [1, 0.6, 0.25], 3, 0.09, 5); for (let k = 0; k < 4; k++) this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, vx: rnd(-1.4, 1.4), vy: rnd(-1.4, 1.4), s0: 0.15, s1: rnd(0.6, 1), a0: 0.4, a1: 0, life: rnd(0.8, 1.7), drag: 0.05, tint: 0x8d8780, wind: 1.2 });
+  canBlow(x, y, ang, a) {
+    this.muzzle(x, y, ang, 'mk14', 0, a); this.light(x, y, 1.3, 7, [1, 0.6, 0.25], 3, 0.09, 5); for (let k = 0; k < 4; k++) this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, vx: rnd(-1.4, 1.4), vy: rnd(-1.4, 1.4), s0: 0.15, s1: rnd(0.6, 1), a0: 0.4, a1: 0, life: rnd(0.8, 1.7), drag: 0.05, tint: 0x8d8780, wind: 1.2 });
     for (const s of [-1, 1]) this.impact(x - Math.cos(ang) * 0.1, y - Math.sin(ang) * 0.1, 1.3, 'metal', 0x888888, Math.cos(ang + s * 1.3), Math.sin(ang + s * 1.3), true);
   }
   // salida de una granada de 40 mm o de un cohete (con su chorro trasero)

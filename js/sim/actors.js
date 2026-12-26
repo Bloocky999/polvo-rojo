@@ -449,9 +449,9 @@ export class Actor {
     for (let k = 0; k < np; k++) { const pa = np > 1 ? a + RNGG.gauss() * (w.choke || 0.04) : a, ps = np > 1 ? slope + RNGG.gauss() * (w.choke || 0.04) * 0.5 : slope, n = np > 1 ? 1 + k : gun._n;
       g.ballistics.fire(this, wb, bx, by, mz, pa, ps, n); pel.push([+pa.toFixed(5), +ps.toFixed(5), n]); }
     const mf = w.snd === 'dshk' ? 'pkm' : gun.id === 'pkm_t' || gun.id === 'm240_t' || gun.id === 'pkt' ? 'pkm' : gun.id;
-    g.fx.muzzle(mx, my, this.aim, mf, sil);
+    g.fx.muzzle(mx, my, this.aim, mf, sil, this);
     if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M && w.snd === 'dshk' ? 'pkm' : 0, mt: M ? M.id : -1, st: !!w.steel, snd: w.snd || gun.id, sl: sil || undefined });
-    if (M) { if (!M.list || M.sel === 0) M.recoil = 1; /* con la coaxial, el cañón no retrocede */ if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm'); if (this.isPlayer) g.fx.shake(0.06); } }
+    if (M) { if (!M.list || M.sel === 0) M.recoil = 1; /* con la coaxial, el cañón no retrocede */ if (w.snd === 'dshk') { g.fx.muzzle(mx, my, this.aim, 'pkm', 0, this); if (this.isPlayer) g.fx.shake(0.06); } }
     if (!w.launcher && !w.rocket && gun.id !== 'pkt') g.fx.casing(ox, oy, this.aim, gun.id, (x, y, final, k) => g.audio?.casing(x, y, g.world.groundAt(x, y), final, k));
     g.audio?.gunshot(w.snd || gun.id, mx, my, mz, this.isPlayer, sil);
     g.noise(mx, my, loudOf(gun), 'shot', this);
@@ -459,7 +459,7 @@ export class Actor {
     if ((!g.net || g.net.isHost) && g.world.roofed(this.x, this.y)) for (const o of near(g, this.x, this.y, 9)) if (o.ai && o.alive && g.world.transmission(mx, my, o.x, o.y).tr > 0.5) deafen(o, deafDose(g.world, this.x, this.y, w.snd || gun.id, sil, Math.hypot(o.x - this.x, o.y - this.y)) * (o.team === 1 ? 1.5 : 0.7), g.time);
     gun.bloom += w.bloom * gripK(gun); gun.recoil = 1; this.lastShot = g.time; this.litT = sil ? 0 : 0.15; this.shotQ = sil;
     if (gun.chamber === 0 && gun.mag === 0) g.audio?.foley('lastround', this.x, this.y, 0.6);
-    if (burst) { g.audio?.foley('can_blow', mx, my, 2.4); g.fx.canBlow(mx, my, this.aim); if (this.isPlayer) { g.fx.shake(0.12); g.hud?.toast('El supresor ha reventado: ya no calla y desvía las balas. O para quitarlo'); } }
+    if (burst) { g.audio?.foley('can_blow', mx, my, 2.4); g.fx.canBlow(mx, my, this.aim, this); if (this.isPlayer) { g.fx.shake(0.12); g.hud?.toast('El supresor ha reventado: ya no calla y desvía las balas. O para quitarlo'); } }
     return true;
   }
   // ---------------- daño

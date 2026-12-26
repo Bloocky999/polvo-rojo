@@ -2390,6 +2390,7 @@ void main(void)\r
   };
   var FAMILY = { m4: "ar", m4gl: "ar", mk14: "ar", akm: "ak", ak74: "ak", rpk: "ak", svd: "ak", m249: "belt", pkm: "belt", m1014: "shell", g19: "pist", rpg: "rpg" };
   var BELT = { m249: { cov: [52, 23, 3.6], box: [31, 3.6, 13, 10], at: [37, 8], lever: [42, 4.6, 9], rd: [5.7, 1.15] }, pkm: { cov: [58, 28, 3.7], box: [31, 4.2, 14, 10], at: [38, 9], lever: [50, 4.8, 10], rd: [7.4, 1.4] }, pkm_t: { cov: [30, 26, 3.9], box: [2, 4.4, 16, 12], at: [10, 10], lever: [22, 5, 10], rd: [7.4, 1.4] }, m240: { cov: [30, 25, 3.8], box: [0, 4.2, 15, 12], at: [10, 10], lever: [16, 5, 10], rd: [7.1, 1.4] }, m2: { cov: [22, 34, 5.4], box: [-10, 6.4, 26, 15], at: [3, 13], lever: [4, 7.4, 13], rd: [13.8, 2.4] }, dshk: { cov: [20, 32, 5.6], box: [-6, 5.8, 20, 13], at: [4, 12], lever: [-6, 7, 12], rd: [14.7, 2.6] } };
+  for (const k in BELT) BELT[k].side = k === "pkm" || k === "pkm_t" ? 1 : -1;
   function drawBelt(g, x, y0, y1, len7, p, k = 1) {
     const n = Math.max(1, Math.round(Math.abs(y1 - y0) / p)), s = Math.sign(y1 - y0), a = x - len7 / 2, w = p * 0.8;
     for (let i = 0; i < n * k; i++) {
@@ -2404,26 +2405,26 @@ void main(void)\r
     return r;
   };
   function reloadPose(id, t, empty, G7, pouch) {
-    const fam = FAMILY[id] || "ar", S14 = G7.sup, H13 = G7.grip, mw = [G7.mag ? G7.mag[0] + 3 : 30, G7.mag ? G7.mag[1] + 2 : 4], o = { l: S14, r: H13, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0, slide: 0, shell: null }, hold2 = (p, r = 0) => o.mag = { on: true, x: p[0] - mw[0], y: p[1], r }, none = () => o.mag = { on: false, x: 0, y: 0, r: 0 };
+    const fam = FAMILY[id] || "ar", S14 = G7.sup, H13 = G7.grip, mw = [G7.mag ? G7.mag[0] + 3 : 30, G7.mag ? -G7.mag[1] - 2 : -4], o = { l: S14, r: H13, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0, slide: 0, shell: null }, hold2 = (p, r = 0) => o.mag = { on: true, x: p[0] - mw[0], y: p[1], r }, none = () => o.mag = { on: false, x: 0, y: 0, r: 0 };
     if (fam === "ar" || fam === "ak") o.mag.y = kf(t, [[0, 0], [0.1, mw[1]], [0.66, mw[1]], [0.82, 0]]);
     if (fam === "ar") {
-      const down = [mw[0] - 3, mw[1] + 9];
-      o.rot = kf(t, [[0, 0], [0.1, 0.3], [0.62, 0.34], [0.78, empty ? 0.2 : 0.06], [1, 0]]);
+      const down = [mw[0] - 4, mw[1] - 9];
+      o.rot = kf(t, [[0, 0], [0.1, 0.12], [0.62, 0.15], [0.78, empty ? 0.09 : 0.03], [1, 0]]);
       o.dx = kf(t, [[0, 0], [0.12, -4], [0.66, -4], [1, 0]]);
-      o.dy = kf(t, [[0, 0], [0.12, 2.5], [0.66, 2.5], [1, 0]]);
-      o.l = kf(t, [[0, S14], [0.1, mw], [0.13, mw], [0.2, down], [0.36, pouch], [0.44, pouch], [0.55, down], [0.6, mw], [0.63, [mw[0], mw[1] + 2.5]], [0.66, mw], ...empty ? [[0.8, [mw[0] + 3, -4.5]], [0.88, [mw[0] + 3, -3]], [1, S14]] : [[0.82, S14]]]);
+      o.dy = kf(t, [[0, 0], [0.12, -1.5], [0.66, -1.5], [1, 0]]);
+      o.l = kf(t, [[0, S14], [0.1, mw], [0.13, mw], [0.2, down], [0.36, pouch], [0.44, pouch], [0.55, down], [0.6, mw], [0.63, [mw[0], mw[1] - 2.5]], [0.66, mw], ...empty ? [[0.8, [mw[0] + 3, -4.5]], [0.88, [mw[0] + 3, -3]], [1, S14]] : [[0.82, S14]]]);
       if (t > 0.13 && t < 0.44) {
         if (empty || t > 0.35) none();
-        else hold2(o.l, 0.2);
-      } else if (t >= 0.44 && t < 0.6) hold2(o.l, kf(t, [[0.44, 0.6], [0.58, 0]]));
+        else hold2(o.l, -0.2);
+      } else if (t >= 0.44 && t < 0.6) hold2(o.l, kf(t, [[0.44, -0.6], [0.58, 0]]));
       o.bolt = empty ? kf(t, [[0, 5], [0.86, 5], [0.88, 0]]) : 0;
       o.dx += bump(t, 0.6, 0.08) * 1.5 - bump(t, 0.86, 0.1) * (empty ? 2 : 0);
-      o.rot -= bump(t, 0.6, 0.1) * 0.1;
+      o.rot += bump(t, 0.6, 0.1) * 0.07;
     } else if (fam === "ak") {
-      const fw = [mw[0] + 6, mw[1] + 8], hd = [G7.mag[0] + 5, 4.5], r0 = -0.75;
-      o.rot = kf(t, [[0, 0], [0.1, 0.36], [0.62, 0.4], [0.74, empty ? 0.5 : 0.1], [0.9, empty ? 0.45 : 0.02], [1, 0]]);
+      const fw = [mw[0] + 6, mw[1] - 8], hd = [G7.mag[0] + 5, 4.5], r0 = 0.75;
+      o.rot = kf(t, [[0, 0], [0.1, 0.12], [0.62, 0.15], [0.74, empty ? 0.02 : 0.04], [0.9, empty ? 0 : 0.01], [1, 0]]);
       o.dx = kf(t, [[0, 0], [0.12, -3], [0.66, -3], [1, 0]]);
-      o.dy = kf(t, [[0, 0], [0.12, 3], [0.66, 3], [1, 0]]);
+      o.dy = kf(t, [[0, 0], [0.12, -1.5], [0.66, -1.5], [1, 0]]);
       o.l = kf(t, [[0, S14], [0.1, mw], [0.19, fw], [0.36, pouch], [0.44, pouch], [0.54, fw], [0.6, mw], [0.66, mw], [0.78, S14]]);
       if (t > 0.1 && t < 0.44) {
         if (t > 0.35 || empty && t > 0.22) none();
@@ -2435,23 +2436,23 @@ void main(void)\r
         o.bolt = kf(t, [[0, 0], [0.79, 0], [0.85, 10], [0.87, 10], [0.885, 0]]);
         o.dx -= bump(t, 0.87, 0.1) * 2;
       }
-      o.rot -= bump(t, 0.6, 0.1) * 0.14;
+      o.rot += bump(t, 0.6, 0.1) * 0.09;
     } else if (fam === "pist") {
-      const w = [28, 6];
+      const w = [28, -6];
       o.dx = kf(t, [[0, 0], [0.12, -7], [0.7, -7], [1, 0]]);
       o.rot = kf(t, [[0, 0], [0.12, -0.35], [0.62, -0.4], [0.8, -0.1], [1, 0]]);
-      o.l = kf(t, [[0, S14], [0.16, [20, -8]], [0.36, pouch], [0.44, pouch], [0.55, [w[0], w[1] + 6]], [0.6, w], [0.66, w], ...empty ? [[0.78, [27, -4]], [0.84, [24, -4]], [0.88, [22, -5]]] : [], [1, S14]]);
+      o.l = kf(t, [[0, S14], [0.16, [20, -8]], [0.36, pouch], [0.44, pouch], [0.55, [w[0] - 2, w[1] - 7]], [0.6, w], [0.66, w], ...empty ? [[0.78, [27, -4]], [0.84, [24, -4]], [0.88, [22, -5]]] : [], [1, S14]]);
       if (t < 0.12) none();
-      else if (t < 0.22) o.mag = { on: true, x: 0, y: (t - 0.12) * 90, r: (t - 0.12) * 4 };
+      else if (t < 0.22) o.mag = { on: true, x: 0, y: -(t - 0.12) * 90, r: -(t - 0.12) * 4 };
       else if (t < 0.44 || t >= 0.6) none();
-      else o.mag = { on: true, x: o.l[0] - w[0], y: o.l[1] - w[1], r: 0.2 };
+      else o.mag = { on: true, x: o.l[0] - w[0], y: o.l[1] - w[1], r: -0.2 };
       o.slide = empty ? kf(t, [[0, 3.4], [0.84, 3.4], [0.87, 0]]) : 0;
     } else if (fam === "shell") {
-      const port = [44, 4.5];
-      o.rot = 0.34;
+      const port = [44, -4.5];
+      o.rot = 0.13;
       o.dx = -2;
-      o.dy = 2.5;
-      o.l = kf(t, [[0, port], [0.4, pouch], [0.5, pouch], [0.8, [port[0] - 3, port[1] + 1.5]], [0.95, [port[0] + 4, port[1]]], [1, port]]);
+      o.dy = -1.5;
+      o.l = kf(t, [[0, port], [0.4, pouch], [0.5, pouch], [0.8, [port[0] - 3, port[1] - 1.5]], [0.95, [port[0] + 4, port[1]]], [1, port]]);
       if (t > 0.45 && t < 0.94) o.shell = [o.l[0] + 4, o.l[1]];
       o.dx += bump(t, 0.88, 0.12) * 1.2;
       o.bolt = empty ? kf(t, [[0, 6], [0.92, 6], [1, 0]]) : 0;
@@ -2466,13 +2467,13 @@ void main(void)\r
     return o;
   }
   function belt(o, t, B, S14, H13, pouch) {
-    const top = [B.cov[0] - B.cov[1] + 3, -1], up3 = [B.cov[0] - 4, -5], bx = [B.at[0], B.at[1] + 3], out3 = [B.at[0] - 6, B.at[1] + 14], feed = [B.at[0] - 1, 0.5], hd = [B.lever[0], B.lever[1] + 1], bk = [hd[0] - B.lever[2], hd[1] + 1];
+    const top = [B.cov[0] - B.cov[1] + 3, -1], up3 = [B.cov[0] - 4, -5], q = B.side, bx = [B.at[0], q * (B.at[1] + 3)], out3 = [B.at[0] - 6, q * (B.at[1] + 14)], feed = [B.at[0] - 1, 0.5 * q], hd = [B.lever[0], B.lever[1] + 1], bk = [hd[0] - B.lever[2], hd[1] + 1];
     o.l = kf(t, [[0, S14], [0.07, top], [0.09, top], [0.15, up3], [0.23, bx], [0.32, out3], [0.4, pouch], [0.45, pouch], [0.54, out3], [0.6, bx], [0.63, bx], [0.7, feed], [0.73, feed], [0.77, up3], [0.81, top], [0.83, top], [0.93, S14]]);
     o.cover = kf(t, [[0, 0], [0.09, 0], [0.15, 1], [0.76, 1], [0.8, 0.12], [0.81, 0]]);
     o.belt = kf(t, [[0, 1], [0.2, 1], [0.24, 0], [0.63, 0], [0.7, 1]]);
-    if (t > 0.23 && t < 0.4) o.mag = { on: true, x: o.l[0] - bx[0], y: o.l[1] - bx[1], r: kf(t, [[0.23, 0], [0.4, -0.5]]) };
+    if (t > 0.23 && t < 0.4) o.mag = { on: true, x: o.l[0] - bx[0], y: o.l[1] - bx[1], r: q * kf(t, [[0.23, 0], [0.4, -0.5]]) };
     else if (t >= 0.4 && t < 0.45) o.mag.on = false;
-    else if (t >= 0.45 && t < 0.6) o.mag = { on: true, x: o.l[0] - bx[0], y: o.l[1] - bx[1], r: kf(t, [[0.45, 0.5], [0.58, 0]]) };
+    else if (t >= 0.45 && t < 0.6) o.mag = { on: true, x: o.l[0] - bx[0], y: o.l[1] - bx[1], r: q * kf(t, [[0.45, 0.5], [0.58, 0]]) };
     o.r = kf(t, [[0, H13], [0.78, H13], [0.84, hd], [0.885, bk], [0.9, bk], [0.925, hd], [1, H13]]);
     o.bolt = kf(t, [[0, 0], [0.84, 0], [0.885, B.lever[2]], [0.9, B.lever[2]], [0.925, 0]]);
     o.rot = kf(t, [[0, 0], [0.1, 0.1], [0.72, 0.12], [1, 0]]) + bump(t, 0.8, 0.09) * 0.07;
@@ -2495,7 +2496,7 @@ void main(void)\r
       const b = new PX.Graphics();
       b.beginFill(2896161).drawRoundedRect(-bw / 2 - 0.5, -bh / 2 - 0.5, bw + 1, bh + 1, 1.6).endFill().beginFill(4870454).drawRoundedRect(-bw / 2, -bh / 2, bw, bh, 1.4).endFill().beginFill(6252613).drawRect(-bw / 2 + 1.5, -bh / 2 + bh * 0.14, bw - 3, bh * 0.16).endFill().beginFill(2896161).drawRect(-bw / 2 + bw * 0.3, bh * 0.18, bw * 0.4, bh * 0.12).endFill();
       this.box.addChild(b);
-      this.c = [bx + bw / 2, by + bh / 2];
+      this.c = [bx + bw / 2, B.side * (by + bh / 2)];
       this.lever.beginFill(789516).drawRoundedRect(-1.2, -1.2, 2.4, 4.2, 0.8).endFill().beginFill(5921880).drawRect(-0.7, 1.4, 1.4, 1.2).endFill();
       this.cov.beginFill(1250322).drawRoundedRect(-L2 - 0.4, -w - 0.4, L2 + 0.8, w * 2 + 0.8, 1.2).endFill().beginFill(big ? 3422003 : 3487546).drawRoundedRect(-L2, -w, L2, w * 2, 1).endFill().beginFill(5066828).drawRect(-L2 + 2, -w + 0.9, L2 - 5, 1).endFill().beginFill(1842459).drawRect(-L2 + 0.6, -1.4, 2.4, 2.8).endFill();
       this.cov.position.set(hx2, 0);
@@ -2510,7 +2511,7 @@ void main(void)\r
       this.box.position.set(this.c[0] + m.x, this.c[1] + m.y);
       this.box.rotation = m.r;
       this.lever.position.set(B.lever[0] - (o ? o.bolt : 0), B.lever[1]);
-      const g = this.tape, y1 = c > 0.1 ? -B.cov[2] + 1.6 : B.cov[2] - 0.4, y0 = B.box[1] + B.box[3] * 0.42;
+      const g = this.tape, s = B.side, y1 = s * (c > 0.1 ? -B.cov[2] + 1.6 : B.cov[2] - 0.4), y0 = s * (B.box[1] + B.box[3] * 0.42);
       g.clear();
       if (k > 0.02) drawBelt(g, B.at[0], y0, y1, B.rd[0], B.rd[1], k);
     }
@@ -2534,30 +2535,30 @@ void main(void)\r
     return q < 0 || q > 1 ? 0 : S0(q * PI) * (1 - q);
   };
   var plus = (p, d) => [p[0] + d[0], p[1] + d[1]];
-  var seat = (G7) => [G7.mag ? G7.mag[0] + 3 : 30, G7.mag ? G7.mag[1] + 2 : 4];
+  var seat = (G7) => [G7.mag ? G7.mag[0] + 3 : 30, G7.mag ? -G7.mag[1] - 2 : -4];
   function rush(id, t, empty, G7, pouch) {
     const fam = FAMILY[id], S14 = G7.sup, H13 = G7.grip, mw = seat(G7), o = { l: S14, r: H13, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0, slide: 0, shell: null }, hold2 = (p, r) => o.mag = { on: true, x: p[0] - mw[0], y: p[1], r }, none = () => o.mag = { on: false, x: 0, y: 0, r: 0 };
     if (fam === "pist") {
-      const w = [28, 6];
+      const w = [28, -6];
       o.rot = kf(t, [[0, 0], [0.07, -0.55], [0.14, 0.2], [0.3, -0.3], [0.62, -0.36], [0.8, -0.1], [1, 0]]);
       o.dx = kf(t, [[0, 0], [0.1, -6], [0.68, -6], [1, 0]]);
-      o.l = kf(t, [[0, S14], [0.18, pouch], [0.28, pouch], [0.5, [w[0] - 2, w[1] + 7]], [0.585, w], [0.65, plus(w, [0, -2])], ...empty ? [[0.78, [27, -4]], [0.85, [23, -5]]] : [], [1, S14]]);
+      o.l = kf(t, [[0, S14], [0.18, pouch], [0.28, pouch], [0.5, [w[0] - 2, w[1] - 7]], [0.585, w], [0.65, plus(w, [0, 2])], ...empty ? [[0.78, [27, -4]], [0.85, [23, -5]]] : [], [1, S14]]);
       if (t < 0.08) none();
-      else if (t < 0.17) o.mag = { on: true, x: (t - 0.08) * 60, y: (t - 0.08) * 170, r: (t - 0.08) * 16 };
+      else if (t < 0.17) o.mag = { on: true, x: (t - 0.08) * 60, y: -(t - 0.08) * 170, r: -(t - 0.08) * 16 };
       else if (t < 0.28 || t >= 0.6) none();
-      else o.mag = { on: true, x: o.l[0] - w[0], y: o.l[1] - w[1], r: 0.2 };
+      else o.mag = { on: true, x: o.l[0] - w[0], y: o.l[1] - w[1], r: -0.2 };
       o.slide = empty ? kf(t, [[0, 3.4], [0.84, 3.4], [0.87, 0]]) : 0;
       return o;
     }
-    const ak = fam === "ak", down = ak ? [mw[0] + 6, mw[1] + 8] : [mw[0] - 3, mw[1] + 10], r0 = ak ? -0.75 : 0.5;
-    o.rot = kf(t, [[0, 0], [0.06, 0.62], [0.13, -0.22], [0.26, 0.24], [0.6, 0.3], [0.76, empty ? 0.3 : 0.04], [1, 0]]) - knock(t, 0.595, 0.1) * 0.2;
+    const ak = fam === "ak", down = ak ? [mw[0] + 6, mw[1] - 8] : [mw[0] - 4, mw[1] - 10], r0 = ak ? 0.75 : -0.5;
+    o.rot = kf(t, [[0, 0], [0.06, 0.4], [0.13, -0.3], [0.26, 0.08], [0.6, 0.13], [0.76, empty ? 0.06 : 0.02], [1, 0]]) + knock(t, 0.595, 0.1) * 0.13;
     o.dx = kf(t, [[0, 0], [0.12, -6], [0.6, -6], [0.8, -1], [1, 0]]) + knock(t, 0.595, 0.09) * 2.4;
-    o.dy = kf(t, [[0, 0], [0.1, 3.5], [0.62, 2.5], [0.9, 0]]);
+    o.dy = kf(t, [[0, 0], [0.1, -2], [0.62, -1.5], [0.9, 0]]);
     o.mag.y = kf(t, [[0, 0], [0.07, mw[1]], [0.64, mw[1]], [0.8, 0]]);
-    o.l = kf(t, [[0, S14], [0.18, pouch], [0.28, pouch], [0.47, down], [0.58, mw], [0.6, plus(mw, [0, 3])], [0.65, plus(mw, [0, 6])], ...empty && !ak ? [[0.8, [mw[0] + 3, -4.5]], [0.88, [mw[0] + 3, -3]], [1, S14]] : [[0.82, S14]]]);
+    o.l = kf(t, [[0, S14], [0.18, pouch], [0.28, pouch], [0.47, down], [0.58, mw], [0.6, plus(mw, [0, -3])], [0.65, plus(mw, [0, -6])], ...empty && !ak ? [[0.8, [mw[0] + 3, -4.5]], [0.88, [mw[0] + 3, -3]], [1, S14]] : [[0.82, S14]]]);
     if (t > 0.09 && t < 0.2) {
       const u = t - 0.09;
-      o.mag = { on: true, x: (ak ? 130 : -40) * u, y: mw[1] + 260 * u, r: (ak ? -17 : 11) * u };
+      o.mag = { on: true, x: (ak ? 130 : -40) * u, y: mw[1] - 260 * u, r: (ak ? 17 : -11) * u };
     } else if (t >= 0.2 && t < 0.28) none();
     else if (t >= 0.28 && t < 0.58) hold2(o.l, kf(t, [[0.28, r0], [0.5, r0 * 0.7], [0.58, 0]]));
     if (empty && ak) {
@@ -2573,37 +2574,37 @@ void main(void)\r
     o.tw = 0;
     if (k === 1 && fam === "shell") {
       o.shell = u < 0.14 || u > 0.7 ? [l[0] + 4, l[1]] : null;
-      o.l = kf(u, [[0, l], [0.14, plus(l, [2, 2])], [0.26, plus(l, [6, 9])], [0.36, plus(l, [2, 5])], [0.56, pouch], [0.68, pouch], [1, l]]);
-      o.rot += knock(u, 0.12, 0.2) * 0.12;
+      o.l = kf(u, [[0, l], [0.14, plus(l, [2, -2])], [0.26, plus(l, [6, -9])], [0.36, plus(l, [2, -5])], [0.56, pouch], [0.68, pouch], [1, l]]);
+      o.rot -= knock(u, 0.12, 0.2) * 0.08;
       return o;
     }
     if (k === 1) {
-      o.l = kf(u, [[0, l], [0.13, plus(l, [2, 2])], [0.22, plus(l, [9, 10])], [0.29, plus(l, [4, 6])], [0.37, plus(l, [11, 13])], [0.44, plus(l, [5, 7])], [0.6, pouch], [0.7, pouch], [1, l]]);
+      o.l = kf(u, [[0, l], [0.13, plus(l, [2, -2])], [0.22, plus(l, [9, -9])], [0.29, plus(l, [4, -5])], [0.37, plus(l, [11, -12])], [0.44, plus(l, [5, -6])], [0.6, pouch], [0.7, pouch], [1, l]]);
       if (u < 0.15 || u > 0.7) {
         const m = o.mag;
-        o.mag = { on: true, x: m.x + o.l[0] - l[0], y: m.y + o.l[1] - l[1], r: (m.r || 0) + (u < 0.15 ? u * 4 : (1 - u) * 1.2) };
+        o.mag = { on: true, x: m.x + o.l[0] - l[0], y: m.y + o.l[1] - l[1], r: (m.r || 0) + (u < 0.15 ? -u * 4 : (u - 1) * 1.2) };
       } else o.mag = { on: false, x: 0, y: 0, r: 0 };
-      o.rot += knock(u, 0.15, 0.25) * 0.22;
-      o.dy += S0(Math.min(1, u * 2) * PI) * 2;
+      o.rot -= knock(u, 0.15, 0.25) * 0.14;
+      o.dy -= S0(Math.min(1, u * 2) * PI) * 1.4;
       o.tw = -S0(Math.min(1, u * 1.6) * PI) * 0.12;
     } else if (k === 2 && fam === "belt") {
       o.belt = kf(u, [[0, o.belt], [0.16, 0.55], [0.3, 0.12], [0.55, 0.12], [0.85, 1], [1, o.belt]]);
-      o.l = kf(u, [[0, l], [0.16, plus(l, [1, 3])], [0.34, plus(l, [-2, 13])], [0.5, plus(l, [-1, 12])], [0.8, plus(l, [0, -1.5])], [1, l]]);
+      o.l = kf(u, [[0, l], [0.16, plus(l, [1, 3 * B.side])], [0.34, plus(l, [-2, 13 * B.side])], [0.5, plus(l, [-1, 12 * B.side])], [0.8, plus(l, [0, -1.5 * B.side])], [1, l]]);
       o.dx += knock(u, 0.8, 0.12);
     } else if (k === 2) {
-      const d = kf(u, [[0, [0, 0]], [0.18, [4, -1.5]], [0.32, [6, 7]], [0.48, [-4, -1]], [0.63, [-5, 8]], [0.82, [0, 5]], [1, [0, 0]]]), m = o.mag;
+      const d = kf(u, [[0, [0, 0]], [0.18, [4, 1.5]], [0.32, [6, -7]], [0.48, [-4, 1]], [0.63, [-5, -8]], [0.82, [0, -5]], [1, [0, 0]]]), m = o.mag;
       o.l = plus(l, d);
-      if (m.on) o.mag = { on: true, x: m.x + d[0], y: m.y + d[1] - 4 * S0(u * PI), r: (m.r || 0) + kf(u, [[0, 0], [0.18, 0.34], [0.32, 0.2], [0.48, -0.36], [0.63, -0.15], [1, 0]]) };
+      if (m.on) o.mag = { on: true, x: m.x + d[0], y: m.y + d[1] + 4 * S0(u * PI), r: (m.r || 0) - kf(u, [[0, 0], [0.18, 0.34], [0.32, 0.2], [0.48, -0.36], [0.63, -0.15], [1, 0]]) };
       const q = knock(u, 0.17, 0.12) + knock(u, 0.47, 0.12);
-      o.rot += q * 0.16;
+      o.rot -= q * 0.1;
       o.dx += q * 2.2;
-      o.dy -= q * 1.4;
+      o.dy += q * 1.4;
     } else if (k === 3) {
       const y2 = kf(u, [[0, 0], [0.2, 0], [0.34, 6], [0.5, 7.5], [0.61, 0], [0.76, 0], [0.82, 1.2], [0.9, 0]]);
-      if (o.mag.on || fam === "pist") o.mag = { on: u > 0.18 || o.mag.on, x: o.mag.x + y2 * 0.25, y: o.mag.y + y2, r: y2 * 0.035 };
-      o.l = kf(u, [[0, l], [0.2, plus(l, [9, -3])], [0.32, plus(l, [7, 2])], [0.5, plus(mw, [0, 14])], [0.6, plus(mw, [0, 3])], [0.68, plus(mw, [0, 7])], [0.82, plus(mw, [0, 2])], [1, l]]);
-      o.dy -= knock(u, 0.6, 0.12) * 3;
-      o.rot -= knock(u, 0.6, 0.14) * 0.2;
+      if (o.mag.on || fam === "pist") o.mag = { on: u > 0.18 || o.mag.on, x: o.mag.x + y2 * 0.25, y: o.mag.y - y2, r: -y2 * 0.035 };
+      o.l = kf(u, [[0, l], [0.2, plus(l, [9, 3])], [0.32, plus(l, [7, -2])], [0.5, plus(mw, [0, -14])], [0.6, plus(mw, [0, -3])], [0.68, plus(mw, [0, -7])], [0.82, plus(mw, [0, -2])], [1, l]]);
+      o.dy += knock(u, 0.6, 0.12) * 3;
+      o.rot += knock(u, 0.6, 0.14) * 0.13;
     } else if (k === 4 && (fam === "ak" || fam === "belt")) {
       const L2 = fam === "belt" ? B.lever[2] : 10, hd = fam === "belt" ? [B.lever[0], B.lever[1] + 1] : [G7.mag[0] + 5, 4.5];
       o.bolt = kf(u, [[0, o.bolt], [0.24, L2 * 0.55], [0.27, L2 * 0.55], [0.31, 0], [1, o.bolt]]);
@@ -2611,17 +2612,17 @@ void main(void)\r
       o.dx -= knock(u, 0.3, 0.16) * 2.6;
       o.rot += knock(u, 0.3, 0.2) * 0.12;
     } else if (k === 4) {
-      o.l = kf(u, [[0, l], [0.2, plus(l, [-2, -3])], [0.27, plus(l, [2, 1.5])], [0.36, plus(l, [11, 4])], [0.54, plus(l, [3, -6])], [0.68, plus(l, [0, -4])], [0.76, plus(l, [1, 1])], [1, l]]);
+      o.l = kf(u, [[0, l], [0.2, plus(l, [-2, -3])], [0.27, plus(l, [2, 0.5])], [0.36, plus(l, [11, -1.5])], [0.54, plus(l, [3, -6])], [0.68, plus(l, [0, -4])], [0.76, plus(l, [1, 1])], [1, l]]);
       if (fam === "pist") o.slide = kf(u, [[0, o.slide], [0.24, o.slide + 1.6], [0.3, o.slide], [1, o.slide]]);
       const q = knock(u, 0.26, 0.14) + knock(u, 0.75, 0.12) * 0.6;
       o.dx += q * 2;
       o.rot += q * 0.14;
     } else if (k === 5) {
       const j = Math.pow(Math.abs(S0(Math.min(0.86, u) / 0.86 * PI * 3)), 0.7) * (0.6 + u * 0.9), f = u > 0.86 ? (1 - u) / 0.14 : 0;
-      o.l = plus(back2(), [j * 4.2 + f * 5, j * 3 + f * 4]);
+      o.l = plus(back2(), [j * 4.6 + f * 5, -j * 2.6 - f * 3]);
       o.tw = -j * 0.09;
-      o.rot += j * 0.08;
-      o.dy += j * 1.2;
+      o.rot += j * 0.06;
+      o.dy -= j * 0.8;
       o.look *= 1.25;
     }
     return o;
@@ -2634,37 +2635,37 @@ void main(void)\r
     const fam = FAMILY[id], S14 = G7.sup, mw = seat(G7), o = { l: S14, r: G7.grip, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0, slide: 0, shell: null }, w = Math.max(0, Math.min(1, t / 0.16)) * Math.max(0, Math.min(1, (1 - t) / 0.16)), e = w * w * (3 - 2 * w), bob = t > 0.38 && t < 0.68 ? Math.abs(S0((t - 0.38) / 0.3 * PI * 2)) : 0;
     o.look = e;
     if (fam === "belt") {
-      const B = BELT[id], p = [B.box[0] + B.box[2] / 2, B.box[1] + B.box[3] + 1];
-      o.rot = 0.12 * e;
+      const B = BELT[id], p = [B.box[0] + B.box[2] / 2, B.side * (B.box[1] + B.box[3] + 1)];
+      o.rot = 0.08 * e;
       o.l = kf(t, [[0, S14], [0.22, p], [0.78, p], [1, S14]]);
-      o.l[1] -= bob * 2.2;
-      o.mag.y = -bob * 1.8;
-      o.mag.r = bob * 0.06;
+      o.l[1] -= bob * 2.2 * B.side;
+      o.mag.y = -bob * 1.8 * B.side;
+      o.mag.r = bob * 0.06 * B.side;
       return o;
     }
     if (fam === "shell") {
-      const p = [44, 4.5];
-      o.rot = 0.4 * e;
-      o.l = kf(t, [[0, S14], [0.22, p], [0.42, [p[0] + 3.5, p[1] - 1.5]], [0.56, p], [0.68, [p[0] + 3.5, p[1] - 1.5]], [0.8, p], [1, S14]]);
+      const p = [44, -4.5];
+      o.rot = 0.15 * e;
+      o.dy = -1.5 * e;
+      o.l = kf(t, [[0, S14], [0.22, p], [0.42, [p[0] + 3.5, p[1] + 1.5]], [0.56, p], [0.68, [p[0] + 3.5, p[1] + 1.5]], [0.8, p], [1, S14]]);
       return o;
     }
     if (fam === "pist") {
-      const p = [28, 9];
-      o.rot = -0.4 * e;
+      o.rot = -0.3 * e;
       o.dx = -8 * e;
-      o.l = kf(t, [[0, S14], [0.2, [28, 6]], [0.34, [28, 13]], [0.68, [28, 13]], [0.8, [28, 6]], [1, S14]]);
-      o.l[1] += bob * 1.4;
-      o.mag = { on: t > 0.2 && t < 0.8, x: 0, y: o.l[1] - 6, r: 0.1 };
+      o.l = kf(t, [[0, S14], [0.2, [28, -6]], [0.34, [27, -14]], [0.68, [27, -14]], [0.8, [28, -6]], [1, S14]]);
+      o.l[1] -= bob * 1.4;
+      o.mag = { on: t > 0.2 && t < 0.8, x: o.l[0] - 28, y: o.l[1] + 8.5, r: -0.1 };
       return o;
     }
-    const ak = fam === "ak", out3 = ak ? [mw[0] + 4, mw[1] + 7] : [mw[0], mw[1] + 9];
-    o.rot = 0.42 * e;
+    const ak = fam === "ak", out3 = ak ? [mw[0] + 4, mw[1] - 7] : [mw[0] - 1, mw[1] - 9];
+    o.rot = 0.16 * e;
     o.dx = -5 * e;
-    o.dy = 3 * e;
+    o.dy = -2 * e;
     o.l = kf(t, [[0, S14], [0.18, mw], [0.24, mw], [0.36, out3], [0.68, out3], [0.78, mw], [0.82, mw], [1, S14]]);
-    o.l[1] += bob * 1.6;
+    o.l[1] -= bob * 1.6;
     const y2 = kf(t, [[0, 0], [0.14, mw[1]], [0.86, mw[1]], [1, 0]]);
-    o.mag = t > 0.22 && t < 0.79 ? { on: true, x: o.l[0] - mw[0], y: o.l[1] - 5.5 * kf(t, [[0.22, 0], [0.36, 1], [0.68, 1], [0.78, 0]]), r: (ak ? -0.6 : 0.16) * kf(t, [[0.22, 0], [0.36, 1], [0.68, 1], [0.78, 0]]) } : { on: true, x: 0, y: y2, r: 0 };
+    o.mag = t > 0.22 && t < 0.79 ? { on: true, x: o.l[0] - mw[0], y: o.l[1] + 5.5 * kf(t, [[0.22, 0], [0.36, 1], [0.68, 1], [0.78, 0]]), r: (ak ? 0.6 : -0.16) * kf(t, [[0.22, 0], [0.36, 1], [0.68, 1], [0.78, 0]]) } : { on: true, x: 0, y: y2, r: 0 };
     return o;
   }
 
@@ -2704,7 +2705,9 @@ void main(void)\r
       const p = id === "ak74" ? 5910050 : 2763305;
       g.beginFill(1052688).drawPolygon([-3.8, -2.4, 4.2, -2.4, 6.4, 3.8, -1.4, 3.2]).endFill().beginFill(p).drawPolygon([-3, -1.8, 3.6, -1.8, 5.5, 3, -0.8, 2.5]).endFill();
     }
-    return id === "g19" ? [28, 6] : id === "rpg" ? [108, 0] : [x + 3, 0];
+    if (id !== "rpg") g.scale.y = -1;
+    else g.scale.y = 1;
+    return id === "g19" ? [28, -6] : id === "rpg" ? [108, 0] : [x + 3, 0];
   }
   function drawGun(g, id, keep2, bare3) {
     const G7 = GUNS[id];
@@ -2776,9 +2779,9 @@ void main(void)\r
       g.lineStyle(1.4, 546).moveTo(74, -1).lineTo(92, -3).moveTo(74, 1).lineTo(92, 3).lineStyle(0);
       g.lineStyle(1.6, 1710618).moveTo(40, -5).quadraticCurveTo(46, -9, 52, -5).lineStyle(0);
       if (bare3) return;
-      g.beginFill(4870200).drawRoundedRect(31, 3.6, 13, 10, 1.6).endFill();
-      g.beginFill(5922886).drawRect(32.5, 5, 10, 1.8).endFill();
-      drawBelt(g, 37, 6.4, 2.6, 5.7, 1.15);
+      g.beginFill(4870200).drawRoundedRect(31, -13.6, 13, 10, 1.6).endFill();
+      g.beginFill(5922886).drawRect(32.5, -12, 10, 1.8).endFill();
+      drawBelt(g, 37, -6.4, -2.6, 5.7, 1.15);
       return;
     }
     if (id === "mk14") {
@@ -3146,6 +3149,7 @@ void main(void)\r
       this.upper = new PX2.Container();
       this.torso = new PX2.Graphics();
       this.arms = new PX2.Graphics();
+      this.armsL = new PX2.Graphics();
       this.gun = new PX2.Container();
       this.gunG = new PX2.Graphics();
       this.magG = new PX2.Graphics();
@@ -3177,7 +3181,7 @@ void main(void)\r
     // orden del tronco: con el arma en alto, la cabeza queda debajo de ella y de los brazos (ovS: la sombra que el arma les echa)
     layers(up3) {
       this.ovZ = up3;
-      this.upper.addChild(...up3 ? [this.torso, this.head, this.ovS, this.gun, this.arms, this.fxG] : [this.torso, this.ovS, this.gun, this.arms, this.head, this.fxG]);
+      this.upper.addChild(...up3 ? [this.torso, this.head, this.ovS, this.armsL, this.gun, this.arms, this.fxG] : [this.torso, this.ovS, this.armsL, this.gun, this.arms, this.head, this.fxG]);
     }
     // supresor en la boca del cañón. Mientras se enrosca se le ve girar por la raya que lleva pintada. wear: lo quemado que está
     setSil(on2, wear3 = 0) {
@@ -3475,7 +3479,7 @@ void main(void)\r
       gx -= rec * 4.5;
       gr += (Math.random() - 0.5) * rec * 0.06;
       let sup = [G7.sup[0], G7.sup[1]], grip = [G7.grip[0], G7.grip[1]], pose3 = null;
-      if (a.gl) sup = [50, 4.5];
+      if (a.gl) sup = [50, -4.5];
       if (this.ov > 0.01 && !G7.pistol) sup = lerp2(sup, [Math.min(sup[0], 41), sup[1]], this.ov);
       const head2 = [2 + this.ads * 1.5, this.ads * 2.2];
       let headRot = this.ads * 0.12;
@@ -3491,13 +3495,14 @@ void main(void)\r
         if (this.canAt) this.canAt.move = 0;
       }
       let freeL = null, freeR = null;
+      this.under = !a.mountHands && this.gunId !== "rpg" && this.gunId !== "at4" && (a.reload >= 0 || act && act.type === "magchk" || !!a.gl && !act);
       if (a.reload >= 0 && !a.mountHands) {
         const t = Math.min(1, a.reload), pouch = [7 - gx, -13 - gy];
         if (a.gl) {
-          const tb = [58, 5], fw = [68, 5];
+          const tb = [58, -5], fw = [68, -5];
           pose3 = { mag: { on: true, x: 0, y: 0, r: 0 }, bolt: 0, tube: kf(t, [[0, 0], [0.08, 0], [0.18, 11], [0.74, 11], [0.84, 0]]) };
-          sup = kf(t, [[0, [50, 4.5]], [0.08, tb], [0.18, fw], [0.38, pouch], [0.45, pouch], [0.58, [50, 9]], [0.66, [49, 4.5]], [0.74, fw], [0.84, tb], [1, [50, 4.5]]]);
-          gr += kf(t, [[0, 0], [0.12, 0.3], [0.7, 0.3], [1, 0]]);
+          sup = kf(t, [[0, [50, -4.5]], [0.08, tb], [0.18, fw], [0.38, pouch], [0.45, pouch], [0.58, [49, -10]], [0.66, [49, -4.5]], [0.74, fw], [0.84, tb], [1, [50, -4.5]]]);
+          gr += kf(t, [[0, 0], [0.12, 0.12], [0.7, 0.12], [1, 0]]);
           gx -= kf(t, [[0, 0], [0.12, 3], [0.8, 3], [1, 0]]);
           if (t > 0.42 && t < 0.66) pose3.shell = [sup[0] + 1, sup[1]];
         } else {
@@ -3962,7 +3967,7 @@ void main(void)\r
     // caído en un asiento o arrastrado hacia fuera: sin fuerza, la cabeza vencida, los brazos colgando y la herida empapando la ropa.
     // Muerto, además, sin color; malherido, respira y se aprieta la herida
     limp(a, dt) {
-      const T7 = [this.torso, this.arms, this.head, this.legs, this.waist];
+      const T7 = [this.torso, this.arms, this.armsL, this.head, this.legs, this.waist];
       if (!a) {
         this.limpT = 0;
         for (const g2 of T7) g2.tint = 16777215;
@@ -4031,9 +4036,11 @@ void main(void)\r
       this.drawArms([4 * c - 18 * s, 4 * s + 18 * c], hr, 1, [4 * c + 18 * s, 4 * s - 18 * c], hl, -1);
     }
     drawArms(sR, hR, sideR, sL, hL, sideL) {
-      const g = this.arms, k = this.k;
-      g.clear();
+      const k = this.k;
+      this.arms.clear();
+      this.armsL.clear();
       for (let [s, h3, side3] of [[sL, hL, sideL], [sR, hR, sideR]]) {
+        const g = side3 === sideL && this.under ? this.armsL : this.arms;
         let dx = h3[0] - s[0], dy = h3[1] - s[1], d = Math.max(1, Math.hypot(dx, dy));
         const ux = dx / d, uy = dy / d;
         if (d > ARM) {
@@ -17851,12 +17858,12 @@ void main(void)\r
         pel.push([+pa.toFixed(5), +ps.toFixed(5), n]);
       }
       const mf = w.snd === "dshk" ? "pkm" : gun.id === "pkm_t" || gun.id === "m240_t" || gun.id === "pkt" ? "pkm" : gun.id;
-      g.fx.muzzle(mx, my, this.aim, mf, sil);
+      g.fx.muzzle(mx, my, this.aim, mf, sil, this);
       if (g.net) g.net.localFire(this, { w: gun.id, am: gun.ammo, ox: +bx.toFixed(3), oy: +by.toFixed(3), z: +mz.toFixed(3), mx: +mx.toFixed(2), my: +my.toFixed(2), a: +this.aim.toFixed(4), p: pel, mf, mf2: M3 && w.snd === "dshk" ? "pkm" : 0, mt: M3 ? M3.id : -1, st: !!w.steel, snd: w.snd || gun.id, sl: sil || void 0 });
       if (M3) {
         if (!M3.list || M3.sel === 0) M3.recoil = 1;
         if (w.snd === "dshk") {
-          g.fx.muzzle(mx, my, this.aim, "pkm");
+          g.fx.muzzle(mx, my, this.aim, "pkm", 0, this);
           if (this.isPlayer) g.fx.shake(0.06);
         }
       }
@@ -17874,7 +17881,7 @@ void main(void)\r
       if (gun.chamber === 0 && gun.mag === 0) g.audio?.foley("lastround", this.x, this.y, 0.6);
       if (burst2) {
         g.audio?.foley("can_blow", mx, my, 2.4);
-        g.fx.canBlow(mx, my, this.aim);
+        g.fx.canBlow(mx, my, this.aim, this);
         if (this.isPlayer) {
           g.fx.shake(0.12);
           g.hud?.toast("El supresor ha reventado: ya no calla y desv\xEDa las balas. O para quitarlo");
@@ -50517,11 +50524,13 @@ void main(){
     x.fillStyle = g;
     x.fillRect(0, 0, 64, 64);
   });
+  var VENT = { m4: [0.62, 1.3, 1, 1], m4gl: [0.62, 1.3, 1, 1], m249: [0.72, 1.25, 1, 1], mk14: [0.95, 1.4, 1, 1], g19: [0.22, 1.2, 1, 1], akm: [0.7, 1.05, 0.35, 1], ak74: [1, 1.5, 1, 1], rpk: [0.6, 1.2, 1, 1], svd: [0.7, 1.2, 1, 1], pkm: [0.8, 1.2, 1, 1], pkm_t: [0.8, 1.2, 1, 1], pkt: [0.6, 1.2, 1, 1], m240_t: [0.8, 1.2, 1, 1], m1014: [0.45, 1.05, 1, 1], dshk: [1.6, 1.75, 1, 1], m2: [1.15, 1.2, 1, 1] };
   var FX = class {
     constructor(game2) {
       this.g = game2;
       const R5 = game2.renderer;
       this.R = R5;
+      this.shotQ = [];
       this.T = {
         puff: [puffTex(1), puffTex(2), puffTex(3)],
         // charco seco: borde nítido e irregular, más oscuro en el cerco, con goterones sueltos alrededor
@@ -50893,14 +50902,21 @@ void main(){
     }
     // ---------------------------------------------------------- disparos
     // sil: con supresor no hay fogonazo, solo un hilo de humo
-    muzzle(x, y2, ang, kind, sil) {
+    // a: quién dispara. Entonces no se pinta aún: espera a que el arma esté dibujada en su sitio (shots) y sale de la boca de verdad, no de la calculada
+    muzzle(x, y2, ang, kind, sil, a) {
+      if (a) {
+        this.shotQ.push([x, y2, ang, kind, sil, a, a.mount ? a.mount.gun.id : a.gun.id]);
+        return;
+      }
+      const id = this.shotId || kind;
       if (sil) {
         this.spawn("low", this.T.puff[Math.random() * 3 | 0], { x, y: y2, vx: Math.cos(ang) * 1.6, vy: Math.sin(ang) * 1.6, s0: 0.08, s1: 0.4, a0: 0.2, a1: 0, life: rnd(0.5, 1), drag: 0.02, tint: 14210252, wind: 1.3 });
         return;
       }
+      this.vent(x, y2, ang, id);
       const W3 = WEAPONS[kind] || WEAPONS.m4, F4 = W3.fl || [0.8, 0.6, 1, 0], nt = this.g.night, heavy = F4[0] >= 1, c = Math.cos(ang), s = Math.sin(ang), small = kind === "g19";
-      const L2 = F4[0] * rnd(0.8, 1.2) * (nt ? 1.2 : 1), jet = (a, l, w) => {
-        const p = this.spawn("fx", this.T.flash[Math.random() * 3 | 0], { x: x + Math.cos(a) * l * 0.42, y: y2 + Math.sin(a) * l * 0.42, s0: l, s1: l * 1.12, a0: 1, a1: 0.35, life: heavy ? 0.055 : 0.042, rot: a });
+      const L2 = F4[0] * rnd(0.8, 1.2) * (nt ? 1.2 : 1), jet = (a2, l, w) => {
+        const p = this.spawn("fx", this.T.flash[Math.random() * 3 | 0], { x: x + Math.cos(a2) * l * 0.42, y: y2 + Math.sin(a2) * l * 0.42, s0: l, s1: l * 1.12, a0: 1, a1: 0.35, life: heavy ? 0.055 : 0.042, rot: a2 });
         p.sy = w * rnd(0.8, 1.15);
         this._apply(p);
       };
@@ -50916,8 +50932,8 @@ void main(){
         this.spawn("low", this.T.puff[Math.random() * 3 | 0], { x: x + c * 0.25, y: y2 + s * 0.25, vx: c * v + rnd(-0.35, 0.35), vy: s * v + rnd(-0.35, 0.35), s0: 0.14, s1: rnd(0.55, 0.95) * (0.7 + L2 * 0.7), a0: heavy ? 0.34 : 0.26, a1: 0, life: rnd(0.7, 1.7), drag: 0.02, tint: 14210252, wind: 1.3, vr: rnd(-1, 1) });
       }
       if (heavy || kind === "m1014") for (let k = 0; k < 2; k++) {
-        const a = ang + rnd(-0.6, 0.6), d = rnd(0.4, 1.3);
-        this.spawn("low", this.T.puff[Math.random() * 3 | 0], { x: x + Math.cos(a) * d, y: y2 + Math.sin(a) * d, z: 0.05, vx: Math.cos(a) * rnd(0.5, 1.8), vy: Math.sin(a) * rnd(0.5, 1.8), s0: 0.25, s1: rnd(0.7, 1.3), a0: 0.2, a1: 0, life: rnd(0.6, 1.3), drag: 0.08, tint: 12562064, wind: 0.7, solid: 0.1 });
+        const a2 = ang + rnd(-0.6, 0.6), d = rnd(0.4, 1.3);
+        this.spawn("low", this.T.puff[Math.random() * 3 | 0], { x: x + Math.cos(a2) * d, y: y2 + Math.sin(a2) * d, z: 0.05, vx: Math.cos(a2) * rnd(0.5, 1.8), vy: Math.sin(a2) * rnd(0.5, 1.8), s0: 0.25, s1: rnd(0.7, 1.3), a0: 0.2, a1: 0, life: rnd(0.6, 1.3), drag: 0.08, tint: 12562064, wind: 0.7, solid: 0.1 });
       }
     }
     casing(x, y2, ang, gun, onLand) {
@@ -51157,14 +51173,59 @@ void main(){
     }
     // humo del cañón caliente
     // el cañón caliente humea: un hilo mientras se tira y bastante más al parar, cuando nada se lo lleva. q: segundos desde el último disparo
+    // dónde está dibujada la boca del cañón, con el supresor si lo lleva, y hacia dónde apunta. d: lo que se retrocede desde ella (cm)
+    tip(a, d = 0) {
+      const M3 = a.mount;
+      if (M3) {
+        const m = a._mnt || [M3.x, M3.y, M3.aim], L4 = (M3.len || 1) - d / 100;
+        return [m[0] + Math.cos(m[2]) * L4, m[1] + Math.sin(m[2]) * L4, m[2]];
+      }
+      const R5 = a.rig, G7 = R5 && R5.gunPoint && GUNS[R5.gunId];
+      if (!G7 || !R5.root.visible || R5.root.renderable === false) return null;
+      const L2 = (G7.pistol ? 41 : G7.len) + (R5.canAt && a.gun.sil ? R5.canAt.n : 0) - d, p = R5.gunPoint(L2, 0), q = R5.gunPoint(L2 - 20, 0);
+      return [p[0], p[1], Math.atan2(p[1] - q[1], p[0] - q[0])];
+    }
+    // los disparos de este fotograma, con todos ya colocados (lo llama views.js)
+    shots() {
+      for (const [x, y2, ang, kind, sil, a, id] of this.shotQ) {
+        const t = this.tip(a), ok2 = t && Math.hypot(t[0] - x, t[1] - y2) < 0.7;
+        this.shotId = id;
+        if (ok2) this.muzzle(t[0], t[1], Math.abs(angDiff(t[2], ang)) < 0.35 ? t[2] : ang, kind, sil);
+        else this.muzzle(x, y2, ang, kind, sil);
+        this.shotId = null;
+      }
+      this.shotQ.length = 0;
+    }
+    // los gases que salen de lado por el apagallamas o el freno de boca: dos chorros rasantes que se frenan en seco y se quedan flotando junto a la boca
+    vent(x, y2, ang, id) {
+      const V2 = VENT[id] || VENT.m4, [k, t, l, r] = V2;
+      if (!k) return;
+      const nt = this.g.night;
+      for (const s of [-1, 1]) {
+        const w = k * (s < 0 ? l : r);
+        if (w < 0.08) continue;
+        const n = w > 0.8 ? 6 : w > 0.4 ? 5 : 3, a02 = ang + s * t, V0 = (2.2 + 4.2 * w) * rnd(0.85, 1.15);
+        for (let i = 0; i < n; i++) {
+          const u = (i + 0.5) / n, a = a02 + rnd(-0.1, 0.1) * (0.5 + u), v = V0 * (0.12 + 0.88 * u);
+          this.spawn("low", this.T.puff[Math.random() * 3 | 0], { x: x + Math.cos(a) * 0.05 * u, y: y2 + Math.sin(a) * 0.05 * u, z: 1.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s0: 0.09 + 0.05 * u, s1: (0.24 + 0.3 * u) * (0.7 + w * 0.5) * rnd(0.85, 1.15), sx: 1.25, rot: a, a0: (0.34 - 0.14 * u) * (0.75 + 0.35 * w), a1: 0, life: rnd(0.35, 0.6) * (0.8 + w * 0.35), drag: 6e-4, tint: 14275786, wind: 0.9 });
+        }
+        if (nt || Math.random() < 0.5 * w) {
+          const L2 = (0.1 + 0.22 * w) * rnd(0.8, 1.2), p = this.spawn("fx", this.T.flash[Math.random() * 3 | 0], { x: x + Math.cos(a02) * L2 * 0.45, y: y2 + Math.sin(a02) * L2 * 0.45, s0: L2, s1: L2 * 1.15, a0: 0.9, a1: 0.2, life: 0.04, rot: a02 });
+          p.sy = 0.6;
+          this._apply(p);
+        }
+      }
+    }
     barrelSmoke(a, heat, dt, q = 9) {
-      const M3 = a.mount, L2 = M3 ? M3.len : a.gun.id === "g19" ? 0.45 : 0.85 + (a.gun.sil ? 0.14 : 0), ox = M3 ? M3.x : a._dx ?? a.x, oy = M3 ? M3.y : a._dy ?? a.y, k = q > 0.35 && q < 7 ? 1.9 : 1;
+      const k = q > 0.35 && q < 7 ? 1.9 : 1;
       if (Math.random() >= (heat - 0.4) * dt * 15 * k) return;
-      this.spawn("high", this.T.puff[Math.random() * 3 | 0], { x: ox + Math.cos(a.aim) * L2 * rnd(0.72, 1), y: oy + Math.sin(a.aim) * L2 * rnd(0.72, 1), z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55) * (0.8 + heat * 0.5), a0: 0.1 + heat * 0.24, a1: 0, life: rnd(1, 2), drag: 0.5, wind: 1.2, tint: 13947596, vr: rnd(-1, 1) });
+      const T7 = this.tip(a, rnd(0, 22));
+      if (!T7) return;
+      this.spawn("high", this.T.puff[Math.random() * 3 | 0], { x: T7[0], y: T7[1], z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55) * (0.8 + heat * 0.5), a0: 0.1 + heat * 0.24, a1: 0, life: rnd(1, 2), drag: 0.5, wind: 1.2, tint: 13947596, vr: rnd(-1, 1) });
     }
     // un supresor quemado revienta: llamarada de costado, chispas y trozos de tabique
-    canBlow(x, y2, ang) {
-      this.muzzle(x, y2, ang, "mk14");
+    canBlow(x, y2, ang, a) {
+      this.muzzle(x, y2, ang, "mk14", 0, a);
       this.light(x, y2, 1.3, 7, [1, 0.6, 0.25], 3, 0.09, 5);
       for (let k = 0; k < 4; k++) this.spawn("low", this.T.puff[Math.random() * 3 | 0], { x, y: y2, vx: rnd(-1.4, 1.4), vy: rnd(-1.4, 1.4), s0: 0.15, s1: rnd(0.6, 1), a0: 0.4, a1: 0, life: rnd(0.8, 1.7), drag: 0.05, tint: 9275264, wind: 1.2 });
       for (const s of [-1, 1]) this.impact(x - Math.cos(ang) * 0.1, y2 - Math.sin(ang) * 0.1, 1.3, "metal", 8947848, Math.cos(ang + s * 1.3), Math.sin(ang + s * 1.3), true);
@@ -55866,6 +55927,7 @@ void main(){
       this.sky.render();
       this.storm.render(dt);
       this.heli.render(dt, alpha);
+      this.g.fx.shots();
     }
     // montones de objetos en el suelo
     // hasta tres cosas sueltas se ven como lo que son; más, un montón. Vacío, nada
@@ -79385,11 +79447,11 @@ void main(){
     return out3;
   }
   var VKIND = 3;
-  var VENT = 23;
+  var VENT2 = 23;
   function encodeVeh(time, list) {
-    const out3 = [], per = Math.floor((PKT - 6) / VENT);
+    const out3 = [], per = Math.floor((PKT - 6) / VENT2);
     for (let e = 0; e < list.length; e += per) {
-      const L2 = list.slice(e, e + per), v = new DataView(new ArrayBuffer(6 + L2.length * VENT));
+      const L2 = list.slice(e, e + per), v = new DataView(new ArrayBuffer(6 + L2.length * VENT2));
       v.setUint8(0, VKIND);
       v.setFloat32(1, time);
       v.setUint8(5, L2.length);
@@ -79407,7 +79469,7 @@ void main(){
         v.setUint8(o + 20, Math.min(255, Math.round(s.rpm / 40)));
         v.setUint8(o + 21, Math.round(Math.min(1, s.skid) * 15) << 4 | Math.round(Math.min(1, s.slip) * 15));
         v.setInt8(o + 22, Math.round(unit(s.roll / 1.27) * 127));
-        o += VENT;
+        o += VENT2;
       }
       out3.push(v.buffer);
     }
@@ -79417,12 +79479,12 @@ void main(){
     const v = new DataView(b);
     if (b.byteLength < 6 || v.getUint8(0) !== VKIND) return null;
     const n = v.getUint8(5), L2 = [];
-    if (6 + n * VENT > b.byteLength) return null;
+    if (6 + n * VENT2 > b.byteLength) return null;
     let o = 6;
     for (let k = 0; k < n; k++) {
       const q = v.getUint8(o + 21);
       L2.push({ id: v.getUint16(o), x: v.getInt32(o + 2) / 1e3, y: v.getInt32(o + 6) / 1e3, h: v.getInt16(o + 10) / 1e4, vx: v.getInt16(o + 12) / 100, vy: v.getInt16(o + 14) / 100, w: v.getInt16(o + 16) / 1e3, st: v.getInt8(o + 18) / 100, thr: v.getInt8(o + 19) / 100, rpm: v.getUint8(o + 20) * 40, skid: (q >> 4) / 15, slip: (q & 15) / 15, roll: v.getInt8(o + 22) / 100 });
-      o += VENT;
+      o += VENT2;
     }
     return { t: v.getFloat32(1), list: L2 };
   }
@@ -80695,8 +80757,8 @@ void main(){
       if (!base) return;
       const wb = ammoW(base, m.am);
       for (const p of m.p) g.ballistics.fire(a, wb, m.ox, m.oy, m.z, p[0], p[1], p[2]);
-      g.fx.muzzle(m.mx, m.my, m.a, m.mf, m.sl);
-      if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2);
+      g.fx.muzzle(m.mx, m.my, m.a, m.mf, m.sl, a);
+      if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2, 0, a);
       {
         const M3 = m.mt >= 0 && g.emp(m.mt);
         if (M3) {
