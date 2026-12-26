@@ -1,6 +1,6 @@
 // HUD: estado físico por zonas, sangre/resistencia/placas, arma y cargadores reales,
 // brújula, objetivo, retícula que refleja la dispersión real y avisos de dirección de impacto.
-import { dogBody } from './dogBody.js';
+import { DOG } from './dogBody.js';
 import { EMPK } from '../sim/emplacements.js';
 import { clamp, TAU, store } from '../core/util.js';
 import { ammoIn, HEAVY73, hotOf } from '../sim/weapons.js';
@@ -77,8 +77,8 @@ export class HUD {
   mateName(o) { if (!o) return ''; if (o === this.g.player.a) return 'ti'; const m = (this.g.mates || this.g.squad || []).find((q) => q.a === o); return m ? m.name : o.hostage ? 'el rehén' : 'compañero'; }
   showOrders() { this.ordT = 4; }
   orderMark(x, y, type) { this.mark = { x, y, type, t: 1.6 }; this.showOrders(); }
-  // la silueta de abajo a la izquierda: de persona, o de perfil y con su raza si se lleva al perro
-  figure(a) { const k = a.k9 ? 'k' + a.k9.b : 'h'; if (k === this.figK) return; const e = $('body'); if (!this.figK) this.fig0 = [e.innerHTML, e.getAttribute('viewBox')]; this.figK = k; const D = a.k9 ? dogBody(a.k9) : null; e.innerHTML = D ? D.svg : this.fig0[0]; e.setAttribute('viewBox', D ? D.box : this.fig0[1]); }
+  // la silueta de abajo a la izquierda: de persona, o la del perro si es lo que se lleva
+  figure(a) { const k = a.k9 ? 'k' : 'h'; if (k === this.figK) return; const e = $('body'); if (!this.figK) this.fig0 = [e.innerHTML, e.getAttribute('viewBox')]; this.figK = k; const D = a.k9 ? DOG : null; e.innerHTML = D ? D.svg : this.fig0[0]; e.setAttribute('viewBox', D ? D.box : this.fig0[1]); }
   update(dt, inp) {
     const g = this.g, pc = g.player, a = pc.a, gun = a.gun, H = a.health; if (g.ended) return;
     this.toastT -= dt; if (this.toastT < 0.6) $('toast').style.opacity = Math.max(0, this.toastT / 0.6);

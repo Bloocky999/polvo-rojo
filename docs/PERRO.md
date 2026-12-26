@@ -4,7 +4,7 @@ Rol jugable sin armas, pensado para quien quiere jugar en la misma partida sin d
 
 - `js/sim/dog.js`: `Dog` (personaje), `DogCtl` (lo lleva un jugador), `DogAI` (va solo), `K9` (reglas del anfitrión).
 - `js/render/dogArt.js`: pelaje y posturas. `js/render/dogRig.js`: el muñeco en la partida, a bordo y en los retratos.
-- `js/ui/scent.js`: el olfato, solo en la pantalla de quien lo lleva. `js/ui/dogKit.js`: el menú. `js/ui/dogBody.js`: su silueta en el estado físico, de perfil y según la raza.
+- `js/ui/scent.js`: el olfato, solo en la pantalla de quien lo lleva. `js/ui/dogKit.js`: el menú. `js/ui/dogBody.js`: su silueta en el estado físico, una sola para todas las razas y con las mismas piezas planas que la de persona.
 
 **Olfato.** Cada fuente suelta un hilo fino a favor del viento, de 14 a 62 m según lo fuerte que sople; el perro lo nota si pasa a menos de 27 m. Ámbar, milicia; violeta, explosivos (y el cable); rojo, sangre. Quienes están juntos sueltan un solo hilo. En el suelo se ven huellas: las de la milicia duran 55 s. Con tormenta de arena baja hasta un 93 %.
 
