@@ -12,7 +12,7 @@ Rol jugable sin armas, pensado para quien quiere jugar en la misma partida sin d
 
 **Distraer** (`js/sim/decoy.js`). Mientras no lleve al equipo al lado, la milicia lo toma por un perro del pueblo: ni le dispara ni sospecha de sus pasos. Si pasa corriendo, lo siguen con la mirada; si ladra dos veces o más, el que esté más cerca va a echarlo y tarda hasta 25 s en volver. Después no hace caso en un buen rato. Deja de colar 100 s si muerde, si lo ven con el equipo a menos de 7 m o si se le ve el arnés (enseguida a menos de 2,6 m, despacio hasta 5,5). Al que va solo se le manda desde la rueda de órdenes.
 
-**Con la boca** (`js/sim/mouth.js`). F coge del suelo o de un cuerpo lo que más le sirva al equipo (según la raza, de 2,6 a 12 kg), lo suelta o se lo da a un compañero; un jugador se lo quita con F. Con algo en la boca no ladra, y morder lo suelta. Mientras sujeta a un miliciano, F le quita el arma y se rinde.
+**Con la boca** (`js/sim/mouth.js`). F coge del suelo o de un cuerpo lo que más le sirva al equipo (según la raza, de 2,6 a 12 kg), lo suelta o se lo da a un compañero; un jugador se lo quita con F. Con algo en la boca no ladra, y morder lo suelta.
 
 **Arrastrar heridos.** F agarra del chaleco a un caído y lo arrastra entre 0,65 y 0,9 m/s, según lo cerca que esté de su límite. Cuenta el peso del herido con todo lo que lleva (`kgOf`): si pasa de lo que puede su raza, no lo mueve y se le dice cuánto pesa. El que va solo lo hace por su cuenta si hay un miliciano disparándole, y lo lleva a donde no lo vean.
 
