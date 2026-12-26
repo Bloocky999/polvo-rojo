@@ -31,6 +31,8 @@ planos y líneas de despiece. Se han quitado correas y fondos, se han plegado lo
 
 Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licencia.
 
+Las armas que se ven en las manos y sobre trípode (`js/render/gunArt.js`) son dibujo propio. Las proporciones se midieron en vista superior sobre modelos 3D publicados en Sketchfab por veightyfive, TastyTony, leondp, dan741vlasov, SeveN-Models, haoliu95, calcman, Amapsis, ThomasBeerens y rave.Ar4ik. No se incluye ni la geometría ni las texturas de ninguno.
+
 ## Granadas, material médico, equipo y cartuchos
 
 `js/ui/itemArt.js` no parte de fotografías: son modelos propios en 3D, con medidas reales, que `tools/objetos/hacer.py` reduce a los mismos tonos planos.
@@ -63,6 +65,7 @@ El juego es de uso privado. Antes de distribuirlo habría que aclarar la licenci
   ropa, cuero, cristales, puertas, portones y patadas. Las persianas son chapa suelta y ejes rodando de los paquetes de Ben Burnes.
 - El eco lejano, el golpe de presión, las explosiones y los chasquidos de bala salen de los disparos de la Free Firearm Sound Library; el trueno y los cascotes, de los paquetes de rubberduck.
 - **Cloth Grabbing, de j1987** (freesound.org/s/237047) y **RPG Sound Pack, de artisticdude** (opengameart.org), ambos CC0: ropa.
+- **M249**: AR-15 y .30-06 de la Free Firearm Sound Library, y metal de rubberduck.
 
 ### Perro
 

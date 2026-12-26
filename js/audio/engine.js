@@ -24,7 +24,7 @@ import { deafDose } from '../world/room.js';
 
 // las grabaciones de los pasos (realBank.js) llegan todas con la misma energía: aquí, lo que suena cada suelo respecto a los demás, en dB
 const STEP_DB = -15.5, STEP_GAIN = Object.fromEntries(Object.entries({ sand: -5.5, dirt: -4.5, gravel: -1, asphalt: 0, concrete: 0.5, tile: 1, wood: 1, glass: 2, water: 1 }).map(([k, v]) => [k, Math.pow(10, (-18 - STEP_DB + v) / 20)]));
-const LOUD = { g19: 0.5, m4: 0.9, ak74: 0.95, akm: 1.1, pkm: 1.3, m1014: 1.15, dshk: 1.9 }; // cuánto se oye de lejos cada calibre
+const LOUD = { g19: 0.5, m4: 0.9, m249: 1.1, ak74: 0.95, akm: 1.1, pkm: 1.3, m1014: 1.15, dshk: 1.9 }; // cuánto se oye de lejos cada calibre
 export class AudioEngine {
   constructor(game) { this.g = game; this.ready = false; this.vol = { master: 0.85, sfx: 1, amb: 0.8 }; this.active = 0; this.last = {}; this.lis = null; this.env = new Map(); this.emit = []; this.timers = { birds: 4, crick: 2, battle: 8, boom: 45, heli: 80, dog: 20 }; this.breathT = 0; this.heartT = 0; this.breathIn = true; }
   async init(onProgress) {
@@ -33,7 +33,10 @@ export class AudioEngine {
     const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.25;
     this.muffle = C.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.5;
     this.master = C.createGain(); this.master.gain.value = this.vol.master;
-    this.sfx.connect(comp); this.ambBus.connect(comp); comp.connect(this.muffle); this.muffle.connect(this.master); this.master.connect(await output(C)); this.vox = new Voices(C);
+    this.sfx.connect(comp); this.ambBus.connect(comp); // lo que estalla va por su propia vía: sin el compresor que lo aplastaba al nivel de un tiro, con un tope suave (el micrófono y el oído también se saturan),
+    // y mientras suena aparta todo lo demás (duck)
+    this.duckG = C.createGain(); comp.connect(this.duckG); this.duckG.connect(this.muffle); this.blast = C.createGain(); this.blast.gain.value = this.vol.sfx; const pre = C.createGain(), sh = C.createWaveShaper(), cv = new Float32Array(4097); pre.gain.value = 1 / 8; for (let i = 0; i < 4097; i++) cv[i] = Math.tanh((i / 2048 - 1) * 8) * 0.97; sh.curve = cv; sh.oversample = '2x'; this.blast.connect(pre); pre.connect(sh); sh.connect(this.muffle);
+     this.muffle.connect(this.master); this.master.connect(await output(C)); this.vox = new Voices(C);
     this.tin = C.createOscillator(); this.tin.frequency.value = 6100; this.tinG = C.createGain(); this.tinG.gain.value = 0; this.tin.connect(this.tinG); this.tinG.connect(this.master); this.tin.start();
     const bank = await buildBank(C.sampleRate, onProgress);
     this.buf = new Map();
@@ -51,7 +54,7 @@ export class AudioEngine {
   async loadManifest() {
     for (const k in MANIFEST) { try { const list = []; for (const url of MANIFEST[k]) { const ab = await (await fetch(url)).arrayBuffer(); list.push(await this.ctx.decodeAudioData(ab)); } if (list.length) this.buf.set(k, list); } catch (e) { /* se mantiene la versión sintetizada */ } }
   }
-  setVolumes(v) { Object.assign(this.vol, v); if (!this.ready) return; this.wire(); const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(this.vol.master, t, 0.05); this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05); this.ambBus.gain.setTargetAtTime(this.vol.amb, t, 0.05); }
+  setVolumes(v) { Object.assign(this.vol, v); if (!this.ready) return; this.wire(); const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(this.vol.master, t, 0.05); this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05); this.blast.gain.setTargetAtTime(this.vol.sfx, t, 0.05); this.ambBus.gain.setTargetAtTime(this.vol.amb, t, 0.05); }
   // reverberación orgánica (js/audio/room.js) o la de antes, de salas fijas: se cambia en Opciones, también en plena partida
   get org() { return !!this.room && this.vol.org !== false; }
   // los bucles van a una u otra
@@ -101,21 +104,24 @@ export class AudioEngine {
     const vary = !o.noDelay && !o.buf, g = C.createGain(); g.gain.value = lvl * (vary ? Math.pow(10, rnd(-1.4, 1) / 20) : 1); let tone = null; if (vary && lvl > 0.008 && this.vox.n < 28) { tone = C.createBiquadFilter(); tone.type = 'peaking'; tone.frequency.value = 500 * Math.pow(9, Math.random()); tone.Q.value = 0.6; tone.gain.value = rnd(-3.5, 3); } const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.lp; f.Q.value = 0.5;
     const pn = C.createStereoPanner(); pn.pan.value = P.pan;
     s.connect(g); if (tone) { g.connect(tone); tone.connect(f); } else g.connect(f); f.connect(pn);
-    const wet = o.wet ?? 0.25; const nodes = [s, g, f, pn]; if (tone) nodes.push(tone); if (!this.space.put(f, o.bus || this.sfx, P, nodes, b.numberOfChannels)) pn.connect(o.bus || this.sfx);
+    if (o.blast) this.yieldTo(lvl, t); const bus = o.bus || (o.blast ? this.blast : this.sfx), wet = o.wet ?? 0.25; const nodes = [s, g, f, pn]; if (tone) nodes.push(tone); if (!this.space.put(f, bus, P, nodes, b.numberOfChannels)) pn.connect(bus);
     if (wet > 0 && this.org) this.room.send(f, pn, nodes, x, y, o, P, lvl / P.g);
     else if (wet > 0) for (const [type, w] of this.envAt(x, y)) { if (w < 0.06) continue; const sg = C.createGain(); sg.gain.value = (o.gain ?? 1) * wet * w * Math.sqrt(P.g) * Math.sqrt(P.tr) * 0.6; f.connect(sg); sg.connect(this.rev[type]); nodes.push(sg); }
     if (o.off) s.start(t, o.off); else s.start(t); this.active++; const vc = this.vox.add({ s, g, t, id, lvl, say: !key, dur: b.duration / s.playbackRate.value }); s.onended = () => { this.active--; this.vox.end(vc); for (const n of nodes) try { n.disconnect(); } catch (e) {} };
     return s;
   }
+  // una explosión fuerte tapa lo demás: baja el resto hasta 13 dB en cuanto llega y lo deja volver despacio
+  yieldTo(lvl, t) { const k = clamp(20 * Math.log10(lvl / 0.22), 0, 13); if (k < 1) return; const g = this.duckG.gain, n = this.ctx.currentTime, h = 0.12 + k * 0.03; if (this.duckT > n && this.duckK >= k) return; this.duckK = k; this.duckT = t + h; g.cancelScheduledValues(Math.max(n, t - 0.005)); g.setTargetAtTime(Math.pow(10, -k / 20), Math.max(n, t - 0.005), 0.004); g.setTargetAtTime(1, t + h, 0.18 + k * 0.03); }
   // ------------------------------------------------ eventos del juego
   gunshot(w, x, y, z, isPlayer, sil) {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
+    if (w === 'm249' && d < 30) this.play('mech_m249', x, y, { pr: P, gain: (isPlayer ? 0.34 : 0.6) * clamp(1.2 - d / 25, 0, 1), wet: 0.15 }); // cerrojo y eslabones de la cinta
     if (sil) { // con supresor (realBank.js: tomas de verdad): falta el estampido, pero no el chasquido de la bala, que es fuerte y se oye lejos. Cerca se oye además el arma
-      const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : w === 'pkm' ? 'mk14' : 'm4', k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), c = clamp(1 - (d - 12) / 30, 0, 1); if (c > 0.02) this.play('guns_' + s, x, y, { pr: P, gain: (isPlayer ? 0.78 : 1.35) * c, wet: isPlayer ? 0.6 : 0.5, rate: rnd(0.975, 1.025) }); if (c < 0.98) this.play('gunsf_' + s, x, y, { pr: P, gain: 2.4 * (1 - c) * k * (1 + d / 120), wet: 0.4, rate: rnd(0.96, 1.03) }); this.deafBy(w, x, y, 1, d); return;
+      const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : w === 'pkm' ? 'mk14' : 'm4', k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), c = clamp(1 - (d - 12) / 30, 0, 1); if (c > 0.02) this.play('guns_' + s, x, y, { pr: P, gain: (isPlayer ? 0.78 : 1.35) * c, wet: isPlayer ? 0.6 : 0.5, rate: (w === 'm249' ? 0.88 : 1) * rnd(0.975, 1.025) }); if (c < 0.98) this.play('gunsf_' + s, x, y, { pr: P, gain: 2.4 * (1 - c) * k * (1 + d / 120), wet: 0.4, rate: rnd(0.96, 1.03) }); this.deafBy(w, x, y, 1, d); return;
     }
     // tres versiones del mismo tiro, encadenadas por distancia: cerca, a media distancia y lejos. Lo potente se oye más lejos
     const near = clamp(1 - (d - 30) / 70, 0, 1), far = clamp((d - 170) / 170, 0, 1), mid = clamp((d - 14) / 55, 0, 1) * (1 - far), K = LOUD[w] ?? 1, air = 20000 / (1 + d / 42);
-    if (near > 0.01) this.play('gun_' + w, x, y, { pr: P, gain: (isPlayer ? 0.85 : 1.5) * near, wet: isPlayer ? 0.7 : 0.6, loud: !isPlayer });
+    if (near > 0.01) this.play('gun_' + w, x, y, { pr: P, gain: (isPlayer ? 0.85 : 1.5) * near * (w === 'm249' ? 1.4 : 1), wet: isPlayer ? 0.7 : 0.6, loud: !isPlayer });
     if (mid > 0.01) this.play('gunm_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: 3 * mid * K * (1 + d / 260), wet: 0.3 });
     if (far > 0.01) this.play('gund_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: 3.4 * far * K * (1 + d / 200), wet: 0.2 });
     if (this.org && d < 420) { this.room.distant('gunm_' + w, x, y, P, 0.75 * K); if (K > 1.2) this.room.thump(x, y, P, w === 'dshk' ? 1.1 : 0.35); else if (isPlayer && this.room.here && this.room.here.roof) this.room.thump(x, y, P, 0.28 * K); }

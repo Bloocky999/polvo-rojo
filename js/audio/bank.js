@@ -50,7 +50,7 @@ function gunClose(sr, r, p) {
 // Disparos lejanos, por calibre. Con la distancia el aire se come los agudos y la onda se ensancha: queda el golpe de la boca,
 // más grave cuanto mayor es el cartucho, el suelo lo devuelve unos milisegundos después y el terreno lo arrastra en ecos.
 //   f: tono del golpe (Hz) · t: cuánto dura · low: pegada grave · tail: segundos de arrastre · snap: cuánto chasquido conserva
-export const FARP = { g19: { f: 470, t: 0.014, low: 0.15, tail: 0.5, snap: 0.75 }, m4: { f: 345, t: 0.02, low: 0.35, tail: 0.85, snap: 1 }, ak74: { f: 300, t: 0.024, low: 0.45, tail: 0.95, snap: 0.9 }, akm: { f: 225, t: 0.032, low: 0.75, tail: 1.15, snap: 0.65 }, pkm: { f: 180, t: 0.038, low: 1, tail: 1.5, snap: 0.7 }, m1014: { f: 135, t: 0.05, low: 1.2, tail: 1.1, snap: 0.2 }, dshk: { f: 88, t: 0.075, low: 1.9, tail: 2.3, snap: 0.45 } };
+export const FARP = { g19: { f: 470, t: 0.014, low: 0.15, tail: 0.5, snap: 0.75 }, m4: { f: 345, t: 0.02, low: 0.35, tail: 0.85, snap: 1 }, m249: { f: 255, t: 0.03, low: 0.7, tail: 1.2, snap: 1.15 }, ak74: { f: 300, t: 0.024, low: 0.45, tail: 0.95, snap: 0.9 }, akm: { f: 225, t: 0.032, low: 0.75, tail: 1.15, snap: 0.65 }, pkm: { f: 180, t: 0.038, low: 1, tail: 1.5, snap: 0.7 }, m1014: { f: 135, t: 0.05, low: 1.2, tail: 1.1, snap: 0.2 }, dshk: { f: 88, t: 0.075, low: 1.9, tail: 2.3, snap: 0.45 } };
 // lejos = false: a unos 100-250 m, todavía seco y reconocible; true: a más de 300, un golpe sordo que rueda
 export function gunDistant(sr, r, c, lejos) {
   const n = ((lejos ? 1.4 : 1) * sr * (0.9 + c.tail)) | 0, a = f32(n), f = c.f * r.range(0.95, 1.05) * (lejos ? 0.82 : 1), top = f * (lejos ? 3.2 : 8);
@@ -344,7 +344,7 @@ function ir(type, sr, r) {
 export async function buildBank(sr, onProgress) {
   const bank = new Map(), jobs = [];
   const J = (key, n, fn) => jobs.push([key, n, fn]);
-  for (const w in GP) { J('gun_' + w, 5, (r) => gunClose(sr, r, GP[w])); J('gunm_' + w, 3, (r) => gunDistant(sr, r, FARP[w], false)); J('gund_' + w, 3, (r) => gunDistant(sr, r, FARP[w], true)); }
+  for (const w in GP) J('gun_' + w, 5, (r) => gunClose(sr, r, GP[w])); for (const w in FARP) { J('gunm_' + w, 3, (r) => gunDistant(sr, r, FARP[w], false)); J('gund_' + w, 3, (r) => gunDistant(sr, r, FARP[w], true)); }
   J('crack', 6, (r) => crack(sr, r)); J('whiz', 4, (r) => whiz(sr, r)); J('ric', 6, (r) => ricochet(sr, r));
   for (const k of ['concrete', 'plaster', 'brick', 'asphalt', 'adobe', 'sandbag', 'metal', 'metalDoor', 'vehicle', 'fence', 'wood', 'sand', 'dirt', 'tile', 'flesh', 'plate', 'helmet', 'fabric', 'foliage', 'plastic', 'rubber', 'cardboard', 'water']) J('imp_' + k, 4, (r) => impact(k, sr, r));
   J('chute_open', 3, (r) => chuteOpen(sr, r)); J('chute_man', 3, (r) => chuteMan(sr, r)); J('chute_box', 2, (r) => chuteBox(sr, r)); J('plane', 1, (r) => planePass(sr, r)); J('squelch', 3, (r) => squelch(sr, r));

@@ -14,7 +14,6 @@ export class VehicleGun extends Emplacement {
   traverse(want, dt) { const full = this.arc[1] - this.arc[0] > 6.28, t = full ? want : this.clampAng(want), d = angDiff(t, this.aim), m = this.rate * dt; this.aim += clamp(d, -m, m); return this.aim; }
   covers(x, y) { return this.arc[1] - this.arc[0] > 6.28 || super.covers(x, y); }
   take(a) { this.user = a; a.mount = this; a.vx = a.vy = 0; a.sprint = a.crouch = false; this.g.audio?.foley('rl_m2_go', this.x, this.y, 0.7); }
-  hands() { const a = this.aim, c = Math.cos(a), s = Math.sin(a), b = 0.34, p = 0.1, X = this.x, Y = this.y; return [[X - c * b - s * p, Y - s * b + c * p], [X - c * b + s * p, Y - s * b - c * p]]; }
   update(dt) { this.recoil = Math.max(0, this.recoil - dt * 12); if (this.user) this.user.aim = this.aim; }
 }
 

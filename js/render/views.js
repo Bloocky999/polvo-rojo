@@ -8,7 +8,7 @@ import { hatchOpen } from '../sim/turret.js';
 import { lerp, rnd, clamp, angDiff } from '../core/util.js';
 import { GM } from '../world/materials.js';
 import { Rig, droppedGun, GUNS } from './rig.js';
-import { bodyShadow, MAXB } from './shade.js';
+import { bodyShadow, volShadow, MAXB } from './shade.js';
 import { paintDoor, TPPM } from './paint.js';
 import { VehicleView, poseOf } from './vehicles.js';
 import { FiresView, muzzleAt } from './firesView.js';
@@ -21,7 +21,7 @@ import { DogView, drawItem } from './dogRig.js';
 const PX = window.PIXI;
 // manos en el volante: giran con la dirección
 const wheelHands = (v, Q) => { const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38; return [-1, 1].map((k) => (Q.at || ((p, q) => v.toWorld(p, q)))(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17)); };
-import { BeltParts, beltId, reloadPose2, mountedHands } from './reload.js';
+import { BeltParts, BELT, beltId, reloadPose2, mountedHands } from './reload.js';
 const gunLook = (a) => { const q = a.guns[a.gi]; return q.w.draw || q.id; }; // el arma que lleva encima (no la fija que esté usando)
 
 export class ActorView {
@@ -100,30 +100,30 @@ export class ActorView {
 const tex = (draw, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return PX.Texture.from(c); };
 // de qué pierna cojea: -1 izquierda, 1 derecha, 0 ninguna (o las dos)
 function limpOf(a) { const H = a.health; if (!H || !H.p || H.painkT > 0) return 0; const bad = (k) => (H.frac.has(k) || H.p[k] < H.max[k] * 0.45 ? 1 : 0); return bad('legR') - bad('legL'); }
-const PROJ_K = { stun: 0.13 / 30, gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
+const SUN0 = [0.5, -0.2], PROJ_K = { stun: 0.13 / 30, gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
 
 const drawPKMt = (g) => paintGun(g.clear(), 'pkm_t');
 export function drawDShK(g) { paintGun(g.clear(), 'dshk'); }
 const drawM240 = (g) => paintGun(g.clear(), 'm240');
-function drawTripod(g, kind) {
-  if (kind === 'm2t' || kind === 'm240') { // M3 y M122: dos patas largas hacia atrás unidas por la barra de puntería, una corta delante, y las zapatas
-    const b = kind === 'm2t', L = b ? 82 : 66, col = 0x3b3d30, w = b ? 5 : 3.8, P = [[-L * 0.86, -L * 0.52], [-L * 0.86, L * 0.52], [L * 0.62, 0]]; g.clear(); for (const [c, q] of [[0x1d1e18, w + 1.6], [col, w]]) { g.lineStyle({ width: q, color: c, cap: 'round' }); for (const p of P) g.moveTo(0, 0).lineTo(...p); } g.lineStyle(b ? 3 : 2.4, 0x2a2b24).moveTo(P[0][0] * 0.62, P[0][1] * 0.62).lineTo(P[1][0] * 0.62, P[1][1] * 0.62).lineStyle(0); g.beginFill(0x24251e); for (const p of P) g.drawRoundedRect(p[0] - 5, p[1] - 4, 10, 8, 2); g.endFill(); g.beginFill(0x1b1c17).drawCircle(0, 0, b ? 8 : 6).endFill().beginFill(0x4a4c3d).drawCircle(0, 0, b ? 4.5 : 3.2).endFill(); return; }
-  g.clear(); const L = kind === 'dshk' ? 70 : 58, col = 0x2b2a26;
-  g.lineStyle(kind === 'dshk' ? 4 : 3, col); for (const a of [Math.PI * 0.62, -Math.PI * 0.62, 0]) g.moveTo(0, 0).lineTo(Math.cos(a) * L * (a === 0 ? 0.8 : 1), Math.sin(a) * L * (a === 0 ? 0.8 : 1));
-  g.lineStyle(0); g.beginFill(0x1c1c1a).drawCircle(0, 0, kind === 'dshk' ? 7 : 5).endFill();
-  if (kind === 'dshk') { g.beginFill(0x2f2e2a).drawCircle(-56, 0, 9).endFill(); g.beginFill(0x3c3b36).drawCircle(-56, 0, 6).endFill(); } // asiento del tirador
-}
+const drawTripod = (g, kind) => paintGun(g.clear(), 'tri_' + ({ dshk: 'dshk', m2t: 'm2', m240: 'm240' }[kind] || 'pkm'));
+// patas para la sombra: [x, y] de cada zapata y altura a la que se juntan, en metros
+const LEGS = { dshk: [[[-0.66, -0.48], [-0.66, 0.48], [0.72, 0]], 0.92, 0.026], m2t: [[[-0.79, -0.45], [-0.79, 0.45], [0.48, 0]], 0.32, 0.023], m240: [[[-0.66, -0.37], [-0.66, 0.37], [0.41, 0]], 0.28, 0.018], pkm: [[[-0.58, -0.29], [-0.58, 0.29], [0.56, 0]], 0.3, 0.017] }, BACK = { dshk: 0.45, m2t: 0.45, m240: 0.61, pkm: 0.56 };
 
 export class EmplacementView {
   constructor(game, M) {
     const R = game.renderer; this.M = M;
-    this.base = new PX.Graphics(); drawTripod(this.base, M.kind); this.base.scale.set(0.01); this.base.position.set(M.x, M.y); this.base.rotation = M.dir;
+    this.sh = new PX.Graphics(); this.sh.blendMode = MAXB; this.sh.position.set(M.x, M.y); R.actorShadow?.addChild(this.sh); this.sk = ''; this.base = new PX.Graphics(); drawTripod(this.base, M.kind); this.base.scale.set(0.01); this.base.position.set(M.x, M.y); this.base.rotation = M.dir;
     R.lowProps.addChild(this.base);
-    this.body = new PX.Container(); this.gfx = new PX.Graphics(); ({ dshk: drawDShK, m2t: drawM2, m240: drawM240 }[M.kind] || drawPKMt)(this.gfx); this.parts = new BeltParts(beltId(M)); this.body.addChild(this.gfx, this.parts.root);
-    this.body.scale.set(0.01); this.body.position.set(M.x, M.y); this.body.zIndex = 30; R.lowActors.addChild(this.body);
+    this.body = new PX.Container(); this.gfx = new PX.Graphics(); ({ dshk: drawDShK, m2t: drawM2, m240: drawM240 }[M.kind] || drawPKMt)(this.gfx); this.parts = new BeltParts(beltId(M)); this.body.addChild(this.parts.under, this.gfx, this.parts.root);
+    this.body.scale.set(0.01); this.body.position.set(M.x, M.y); this.body.zIndex = 5; R.lowActors.addChild(this.body);
   }
-  render() {
-    const M = this.M, k = M.recoil, t = M.gun.reload; if (t >= 0 || this.busy) { this.parts.pose(t >= 0 ? reloadPose2(beltId(M), Math.min(1, t)) : null); this.busy = t >= 0; }
+  // sombra de las patas, del arma y de la caja, según el sol
+  shade(sd) {
+    const M = this.M, k = `${M.aim.toFixed(2)} ${sd[0].toFixed(2)} ${sd[1].toFixed(2)}`; if (k === this.sk) return; this.sk = k; const [L, h, r] = LEGS[M.kind] || LEGS.pkm, c = Math.cos(M.dir), s = Math.sin(M.dir), u = Math.cos(M.aim), v = Math.sin(M.aim), z = M.z, B = BELT[beltId(M)], V = [], P = (x, y, q, R) => [u * x - v * y, v * x + u * y, q, R], bx = (B.box[0] + B.box[2] / 2) / 100;
+    for (const [x, y] of L) V.push([[0, 0, Math.min(h, z - 0.1), r * 1.2], [c * x - s * y, s * x + c * y, 0.01, r]]); V.push([[0, 0, h * 0.8, 0.05], [0, 0, z, 0.05]], [P(-(BACK[M.kind] || 0.5), 0, z, 0.022), P(0.1, 0, z, 0.036)], [P(0.1, 0, z, 0.026), P(M.tip, 0, z, 0.014)], [P(bx, (B.side * B.box[1]) / 100 + B.side * 0.05, z - 0.08, 0.06), P(bx, (B.side * (B.box[1] + B.box[3])) / 100 - B.side * 0.05, z - 0.08, 0.06)]); this.sh.clear(); volShadow(this.sh, V, sd, 1, 1);
+  }
+  render(dt = 0.016, sd = null) {
+    if (sd) this.shade(sd); this.parts.feed(this.M.fed || 0, this.M.gun.reload >= 0 ? 99 : this.M.gun.mag, dt); const M = this.M, k = M.recoil, t = M.gun.reload; if (t >= 0 || this.busy) { this.parts.pose(t >= 0 ? reloadPose2(beltId(M), Math.min(1, t)) : null); this.busy = t >= 0; }
     this.body.rotation = M.aim + (Math.random() - 0.5) * k * 0.015;
     this.body.position.set(M.x - Math.cos(M.aim) * k * 0.02, M.y - Math.sin(M.aim) * k * 0.02);
   }
@@ -156,7 +156,7 @@ export class Views {
       rpg: tex((x) => { x.fillStyle = '#4a5236'; x.fillRect(0, 9, 26, 6); x.fillStyle = '#3a3f2a'; x.beginPath(); x.moveTo(26, 4); x.lineTo(40, 9); x.lineTo(46, 12); x.lineTo(40, 15); x.lineTo(26, 20); x.fill(); x.fillStyle = '#2a2a2a'; x.fillRect(0, 6, 4, 12); }, 48, 24),
       gl: tex((x) => { x.fillStyle = '#c9a24a'; x.fillRect(0, 6, 20, 12); x.fillStyle = '#4a4e3a'; x.beginPath(); x.ellipse(22, 12, 10, 6, 0, 0, 6.3); x.fill(); }, 34, 24),
     };
-    game.events.on('spawn', (a) => this.addActor(a)); game.events.on('back', (a) => { this.actors = this.actors.filter((v) => v.a !== a); this.addActor(a); }); game.events.on('emplacementGone', (M) => { const i = this.emps.findIndex((v) => v.M === M); if (i >= 0) { this.emps[i].base.destroy(); this.emps[i].body.destroy({ children: true }); this.emps.splice(i, 1); } }); game.events.on('door', (d) => this.addDoors([d])); game.events.on('emplacement', (M) => this.addEmplacement(M));
+    game.events.on('spawn', (a) => this.addActor(a)); game.events.on('back', (a) => { this.actors = this.actors.filter((v) => v.a !== a); this.addActor(a); }); game.events.on('emplacementGone', (M) => { const i = this.emps.findIndex((v) => v.M === M); if (i >= 0) { this.emps[i].base.destroy(); this.emps[i].sh.destroy(); this.emps[i].body.destroy({ children: true }); this.emps.splice(i, 1); } }); game.events.on('door', (d) => this.addDoors([d])); game.events.on('emplacement', (M) => this.addEmplacement(M));
     game.events.on('doorGone', (d) => { const i = this.doors.findIndex((v) => v.d === d); if (i >= 0) { this.doors[i].sp.destroy(); this.doors.splice(i, 1); } });
     // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
@@ -181,7 +181,7 @@ export class Views {
     // puertas y armas fijas: solo las que entran en pantalla (en una ciudad hay cientos de puertas cargadas)
     const inn = (x, y, m) => !V || (x > V.x0 - m && x < V.x0 + V.vw + m && y > V.y0 - m && y < V.y0 + V.vh + m);
     for (const v of this.doors) { const h = v.d.hinge, on = inn(h[0], h[1], v.d.w + 1); if (v.sp.visible !== on) v.sp.visible = on; if (on) v.render(); }
-    for (const v of this.emps) { const on = inn(v.M.x, v.M.y, 4); if (v.body.visible !== on) v.body.visible = v.base.visible = on; if (on) v.render(); }
+    for (const v of this.emps) { const on = inn(v.M.x, v.M.y, 4); if (v.body.visible !== on) v.body.visible = v.base.visible = on; if (v.sh.visible !== on) v.sh.visible = on; if (on) v.render(dt, this.g.sunShadow || SUN0); }
     this.renderProjectiles(); this.fires.render(dt); this.sky.render(); this.storm.render(dt); this.heli.render(dt, alpha); this.g.fx.shots();
   }
   // montones de objetos en el suelo

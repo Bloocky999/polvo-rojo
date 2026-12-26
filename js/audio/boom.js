@@ -9,11 +9,11 @@ import { GM } from '../world/materials.js';
 
 // near/far: muestras · k: volumen · b: golpe grave · deb: cuánto cascote · fr: metralla que puede pasar silbando · rate: tono
 const KIND = {
-  gl: { near: 'ex_gl', far: 'exf_s', k: 4.6, b: 1.3, deb: 0.45, fr: 5 }, frag: { near: 'ex_frag', far: 'exf_s', k: 4.4, b: 1.6, deb: 0.6, fr: 6 }, heat: { near: 'ex_heat', far: 'exf_m', k: 4.8, b: 2.4, deb: 0.8, fr: 4 },
-  he: { near: 'ex_mort', far: 'exf_m', k: 5.2, b: 3.2, deb: 1, fr: 8, rate: 0.9 }, mort: { near: 'ex_mort', far: 'exf_m', k: 5, b: 2.9, deb: 1, fr: 8 }, big: { near: 'ex_big', far: 'exf_b', k: 5, b: 4.6, deb: 1.3, fr: 3 },
-  fuel: { near: 'ex_fuel', far: 'exf_m', k: 2.4, b: 2, deb: 0.3, fr: 0 }, cook: { near: 'ex_big', far: 'exf_b', k: 4.6, b: 4, deb: 1, fr: 5, plus: 'ex_fuel', metal: 1 }, stun: { near: 'ex_stun', far: null, k: 4.4, b: 0.5, deb: 0, fr: 0 }, bolt: { near: 'thunder', far: null, k: 4, b: 4, deb: 0, fr: 0 },
+  gl: { near: 'ex_gl', far: 'exf_s', k: 9, b: 1.6, deb: 0.45, fr: 5 }, frag: { near: 'ex_frag', far: 'exf_s', k: 10, b: 2, deb: 0.6, fr: 6 }, heat: { near: 'ex_heat', far: 'exf_m', k: 15, b: 3.6, deb: 0.8, fr: 4 },
+  he: { near: 'ex_mort', far: 'exf_m', k: 17, b: 4.4, deb: 1, fr: 8, rate: 0.9 }, mort: { near: 'ex_mort', far: 'exf_m', k: 15, b: 3.8, deb: 1, fr: 8 }, big: { near: 'ex_big', far: 'exf_b', k: 17, b: 5.6, deb: 1.3, fr: 3 },
+  fuel: { near: 'ex_fuel', far: 'exf_m', k: 5, b: 2.6, deb: 0.3, fr: 0 }, cook: { near: 'ex_big', far: 'exf_b', k: 14, b: 5, deb: 1, fr: 5, plus: 'ex_fuel', metal: 1 }, stun: { near: 'ex_stun', far: null, k: 12, b: 0.8, deb: 0, fr: 0 }, bolt: { near: 'thunder', far: null, k: 8, b: 4, deb: 0, fr: 0 },
 };
-const FARK = { exf_s: 7, exf_m: 6, exf_b: 5.4 };
+const FARK = { exf_s: 13, exf_m: 14, exf_b: 12 };
 const AM = { at4hedp: 'he', og15v: 'he', at4cs: 'mort', c4: 'big', cook: 'cook', fuel: 'fuel' };
 const kindOf = (kind, am) => KIND[AM[am]] || (kind === 'rpg' ? KIND.heat : kind === 'mine' ? KIND.big : KIND[kind]) || KIND.frag;
 // calibre: qué muestra y cuánta presión respecto al 5,56
@@ -28,8 +28,8 @@ export class BoomSound {
     // cuanto mayor la carga, más lejos sigue oyéndose el golpe seco y más grave es
     const far = K.far ? clamp((d - 14 - 8 * size) / 90, 0, 1) : 0, near = K.far ? clamp(1 - (d - 50 - 25 * size) / 130, 0, 1) : clamp(1 - (d - 160) / 400, 0, 1), air = 20000 / (1 + d / 60);
     const rate = (K.rate || 1) * rnd(0.94, 1.06), lvl = K.k * rnd(0.9, 1.08);
-    if (near > 0.01) { E.play(K.near, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: lvl * near * (1 + d / 45), wet: 0.7, loud: 1, rate }); if (K.plus) E.play(K.plus, x, y, { pr: P, gain: 1.6 * near, wet: 0.4, rate: rnd(0.85, 1), at: 0.05 }); }
-    if (far > 0.01) E.play(K.far, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air * 0.5) }), gain: FARK[K.far] * far * (1 + d / 110), wet: 0.35, rate: rnd(0.93, 1.05) });
+    if (near > 0.01) { E.play(K.near, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: lvl * near * (1 + d / 45), wet: 0.7, blast: 1, rate }); if (K.plus) E.play(K.plus, x, y, { pr: P, gain: 3 * near, wet: 0.4, blast: 1, rate: rnd(0.85, 1), at: 0.05 }); }
+    if (far > 0.01) E.play(K.far, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air * 0.5) }), gain: FARK[K.far] * far * (1 + d / 110), wet: 0.35, blast: 1, rate: rnd(0.93, 1.05) });
     if (E.org) { if (K.far) E.room.distant(K.far, x, y, P, 1.6 * Math.sqrt(size)); E.room.thump(x, y, P, K.b); }
     const r = 13 * Math.cbrt(size) * (K === KIND.stun ? 0.7 : 1); if (d < r) E.ring(clamp(1.2 - d / (r * 0.86), 0.15, 1), P.delay + 0.22);
     if (!L) return; const open = P.tr > 0.35;

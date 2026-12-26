@@ -65,14 +65,14 @@ export class Explosives {
       g.fx.launch('gl', ox, oy, ang);
       if (auth) g.noise(ox, oy, 45, 'shot', owner);
     } else if (o.kind === 'rpg' && rock(o.am).at4) {
-      const R = rock(o.am); g.audio?.play('ex_heat', ox, oy, { gain: owner && owner.isPlayer ? 1.7 : 2.6, wet: 0.7, rate: R.back ? 1.25 : 1.6 }); g.audio?.play('gl_launch', ox, oy, { gain: 2.2, wet: 0.5, rate: 0.7 }); g.audio?.play('gund_dshk', ox, oy, { gain: 2.2, wet: 0.3, rate: 1.25 });
+      const R = rock(o.am); g.audio?.play('ex_heat', ox, oy, { gain: owner && owner.isPlayer ? 4.5 : 9, blast: 1, wet: 0.7, rate: R.back ? 1.25 : 1.6 }); g.audio?.play('gl_launch', ox, oy, { gain: 2.2, wet: 0.5, rate: 0.7 }); g.audio?.play('gund_dshk', ox, oy, { gain: 2.2, wet: 0.3, rate: 1.25 });
       g.fx.launch(R.back ? 'at4' : 'at4cs', ox, oy, ang); g.later(0.8, () => g.fx.casing(ox, oy, ang, 'at4', (x, y, fin) => fin && g.audio?.foley('weapondrop', x, y, 1)));
       if (auth) { g.noise(ox, oy, 230, 'shot', owner); if (R.back) this.backblast(owner, ox, oy, ang); }
     } else if (o.kind === 'rpg' && rock(o.am).gun) { // cañonazo: golpe seco de baja presión, fogonazo largo y polvo
-      const mx = o.x, my = o.y; g.audio?.play('ex_mort', mx, my, { gain: 2.9, wet: 0.7, rate: 1.2 }); g.audio?.play('gund_dshk', mx, my, { gain: 3, wet: 0.4, rate: 0.62 }); g.audio?.play('gl_launch', mx, my, { gain: 2, wet: 0.5, rate: 0.5 }); g.fx.launch('grom', mx, my, ang);
+      const mx = o.x, my = o.y; g.audio?.play('ex_mort', mx, my, { gain: 10, blast: 1, wet: 0.7, rate: 1.2 }); g.audio?.play('gund_dshk', mx, my, { gain: 3, wet: 0.4, rate: 0.62 }); g.audio?.play('gl_launch', mx, my, { gain: 2, wet: 0.5, rate: 0.5 }); g.fx.launch('grom', mx, my, ang);
       if (auth) { g.noise(mx, my, 300, 'shot', owner); if (owner && owner.veh) owner.veh.gunShot = g.time; }
     } else if (o.kind === 'rpg') {
-      g.audio?.play('gl_launch', ox, oy, { gain: 2.6, wet: 0.6, rate: 0.55 }); g.audio?.play('ex_gl', ox, oy, { gain: 1.6, wet: 0.5, rate: 1.15 });
+      g.audio?.play('gl_launch', ox, oy, { gain: 2.6, wet: 0.6, rate: 0.55 }); g.audio?.play('ex_gl', ox, oy, { gain: owner && owner.isPlayer ? 3 : 6, blast: 1, wet: 0.5, rate: 1.15 });
       g.fx.launch('rpg', ox, oy, ang);
       if (auth) { g.noise(ox, oy, 160, 'shot', owner);
         // los compañeros del objetivo que lo ven avisan

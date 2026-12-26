@@ -4,13 +4,16 @@
 import { clamp, angDiff } from '../core/util.js';
 import { makeGun, coolGun } from './weapons.js';
 
-// w: arma · n, s: nombre con y sin trípode · z: altura del cañón · len: hasta la boca · seatD: a cuánto se pone el tirador · hb, hs: empuñaduras
-// (detrás y separación) · low: se tira agachado · go: sonido al cogerla · port: se puede recoger y llevar
+// w: arma · n, s: nombre con y sin trípode · z: altura del cañón · len: hasta la boca · seatD: a cuánto se pone el tirador · low: se tira agachado · go: sonido al cogerla · port: se puede recoger y llevar
+// dónde agarra cada mano (derecha, izquierda) y dónde está la boca, medidos desde el pivote, según el arma. Las de pala, con las dos manos detrás; la PKM y
+// la M240, que llevan su culata, la derecha en la empuñadura y la izquierda encima de la culata
+export const GRASP = { pkm_t: [[-0.265, 0.03], [-0.44, -0.035]], m240_t: [[-0.25, 0.03], [-0.47, -0.035]], dshk: [[-0.42, 0.045], [-0.42, -0.045]], m2: [[-0.455, 0.07], [-0.455, -0.07]] };
+const TIP = { pkm_t: 0.62, m240_t: 0.615, dshk: 1.12, m2: 1.18 };
 export const EMPK = {
-  pkm: { w: 'pkm_t', n: 'PKM en trípode', s: 'PKM', z: 0.82, len: 0.95, seatD: 0.66, hb: 0.34, hs: 0.07, low: 1, go: 'rl_pkm_go' },
-  dshk: { w: 'dshk', n: 'DShK 12,7', s: 'DShK', z: 1.05, len: 1.25, seatD: 0.62, hb: 0.32, hs: 0.1, go: 'rl_dshk_go' },
-  m2t: { w: 'm2', n: 'M2 en trípode', s: 'M2', z: 0.95, len: 1.25, seatD: 0.64, hb: 0.33, hs: 0.09, low: 1, go: 'rl_m2_go', port: 1 },
-  m240: { w: 'm240_t', n: 'M240B en trípode', s: 'M240B', z: 0.8, len: 0.98, seatD: 0.66, hb: 0.33, hs: 0.07, low: 1, go: 'rl_m249_go', port: 1 },
+  pkm: { w: 'pkm_t', n: 'PKM en trípode', s: 'PKM', z: 0.82, len: 0.95, seatD: 0.66, low: 1, go: 'rl_pkm_go' },
+  dshk: { w: 'dshk', n: 'DShK 12,7', s: 'DShK', z: 1.05, len: 1.25, seatD: 0.62, go: 'rl_dshk_go' },
+  m2t: { w: 'm2', n: 'M2 en trípode', s: 'M2', z: 0.95, len: 1.25, seatD: 0.64, low: 1, go: 'rl_m2_go', port: 1 },
+  m240: { w: 'm240_t', n: 'M240B en trípode', s: 'M240B', z: 0.8, len: 0.98, seatD: 0.66, low: 1, go: 'rl_m249_go', port: 1 },
 };
 // cómo se le llama al dar una orden: «la M2 en trípode», «la M2 del Humvee M1025», «la torre del BMP-1»
 export const gunName = (M) => { if (!M.v) return 'la ' + (EMPK[M.kind] || EMPK.pkm).n; const n = M.v.def.name.replace(/ · .*/, ''); return M.list ? `la torre del ${n}` : `la ${{ m2: 'M2', dshk: 'DShK', pkm: 'PKM' }[M.o.kind] || 'ametralladora'} del ${n}`; };
@@ -51,7 +54,8 @@ export class Emplacement {
     const W = this.g.world, c = Math.cos(ang), s = Math.sin(ang), top = (r) => { const i = W.idx(this.x + c * r, this.y + s * r); return i < 0 ? 99 : W.block[i] || W.top[i] > 0.3 ? W.top[i] : 0; }; let L = Math.min(d * 1.7, d + 22);
     if (top(d) > 0.3) { L = d; while (L > 0.8 && top(L) > 0.3) L -= 0.12; } let need = slope; for (let r = 0.8; r < L; r += 0.12) { const h = top(r); if (h <= 0.3) continue; if (h > this.z - 0.06) break; need = Math.max(need, (h + 0.12 - this.z) / r); } return need;
   }
+  // boca del cañón tal como está dibujado: de ahí salen el fogonazo y los gases
+  get tip() { return TIP[this.w.id] || this.len; }
   // empuñaduras en el mundo (para las manos del tirador)
-  hands() { const a = this.aim, c = Math.cos(a), s = Math.sin(a), back = this.K.hb, sp = this.K.hs;
-    return [[this.x - c * back - s * sp, this.y - s * back + c * sp], [this.x - c * back + s * sp, this.y - s * back - c * sp]]; }
+  hands() { const c = Math.cos(this.aim), s = Math.sin(this.aim); return (GRASP[this.w.id] || GRASP.m2).map(([u, v]) => [this.x + c * u - s * v, this.y + s * u + c * v]); }
 }

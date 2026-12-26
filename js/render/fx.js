@@ -196,11 +196,11 @@ export class FX {
   // el cañón caliente humea: un hilo mientras se tira y bastante más al parar, cuando nada se lo lleva. q: segundos desde el último disparo
   // dónde está dibujada la boca del cañón, con el supresor si lo lleva, y hacia dónde apunta. d: lo que se retrocede desde ella (cm)
   tip(a, d = 0) {
-    const M = a.mount; if (M) { const m = a._mnt || [M.x, M.y, M.aim], L = (M.len || 1) - d / 100; return [m[0] + Math.cos(m[2]) * L, m[1] + Math.sin(m[2]) * L, m[2]]; }
+    const M = a.mount; if (M) { const m = a._mnt || [M.x, M.y, M.aim], L = (M.tip || M.len || 1) - d / 100; return [m[0] + Math.cos(m[2]) * L, m[1] + Math.sin(m[2]) * L, m[2]]; }
     const R = a.rig, G = R && R.gunPoint && GUNS[R.gunId]; if (!G || !R.root.visible || R.root.renderable === false) return null; const L = (G.pistol ? 41 : G.len) + (R.canAt && a.gun.sil ? R.canAt.n : 0) - d, p = R.gunPoint(L, 0), q = R.gunPoint(L - 20, 0); return [p[0], p[1], Math.atan2(p[1] - q[1], p[0] - q[0])];
   }
   // los disparos de este fotograma, con todos ya colocados (lo llama views.js)
-  shots() { for (const [x, y, ang, kind, sil, a, id] of this.shotQ) { const t = this.tip(a), ok = t && Math.hypot(t[0] - x, t[1] - y) < 0.7; this.shotId = id; if (ok) this.muzzle(t[0], t[1], Math.abs(angDiff(t[2], ang)) < 0.35 ? t[2] : ang, kind, sil, null, a); else this.muzzle(x, y, ang, kind, sil, null, a); this.shotId = null; } this.shotQ.length = 0; }
+  shots() { for (const [x, y, ang, kind, sil, a, id] of this.shotQ) { const m = a.mount || a; m.fed = (m.fed || 0) + 1; /* la cinta avanza un paso */ const t = this.tip(a), ok = t && Math.hypot(t[0] - x, t[1] - y) < 0.7; this.shotId = id; if (ok) this.muzzle(t[0], t[1], Math.abs(angDiff(t[2], ang)) < 0.35 ? t[2] : ang, kind, sil, null, a); else this.muzzle(x, y, ang, kind, sil, null, a); this.shotId = null; } this.shotQ.length = 0; }
   barrelSmoke(a, heat, dt, q = 9) {
     const k = q > 0.35 && q < 7 ? 1.9 : 1; if (Math.random() >= (heat - 0.4) * dt * 15 * k) return; const T = this.tip(a, rnd(0, 22)); if (!T) return;
     this.spawn('high', this.boca.wisps[(Math.random() * 4) | 0], { x: T[0], y: T[1], z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55) * (0.8 + heat * 0.5), a0: 0.1 + heat * 0.24, a1: 0, life: rnd(1, 2), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) });

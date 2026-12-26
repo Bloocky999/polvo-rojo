@@ -6,7 +6,7 @@ import { DRAW, KNEEL, CIVIL } from './gestures.js';
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
 import { lying, STAND, SEAT } from './downed.js';
 import { spring, nudge, foot, cycle, reachOf, HEFT } from './motion.js';
-import { BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
+import { BeltParts, FAMILY, BELT, kf, layBelt } from './reload.js';
 import { gunWork, checkPose } from './handwork.js';
 import { paintGun, PORT, LEVER } from './gunArt.js';
 const PX = window.PIXI;
@@ -15,18 +15,18 @@ const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 2
 
 // geometría de cada arma (cm): culata, cajón, guardamanos, cañón, posiciones de las manos
 export const GUNS = {
-  m4: { len: 84, grip: [17, 3.5], sup: [50, -0.5], mag: [33, 4], col: 0x1d1f21, furn: 0x2a2c2e, optic: [27, 37], light: 1 },
-  akm: { len: 88, grip: [22, 3.5], sup: [55, -0.5], mag: [40, 5], col: 0x232426, furn: 0x6b4426, curved: 1 },
-  ak74: { len: 94, grip: [22, 3.5], sup: [57, -0.5], mag: [41, 5], col: 0x1e1f21, furn: 0x2c2426, curved: 1 },
-  pkm: { len: 118, grip: [24, 3.5], sup: [52, -1], mag: [40, 9], col: 0x222426, furn: 0x2a2624, box: 1 },
-  m4gl: { len: 84, grip: [17, 3.5], sup: [60, -0.5], mag: [33, 4], col: 0x1d1f21, furn: 0x2a2c2e, optic: [27, 37], light: 1, gl: 1 },
-  m249: { len: 104, grip: [22, 3.5], sup: [58, -1], mag: [36, 8], col: 0x202224, furn: 0x2b2d2f, box: 1 },
-  mk14: { len: 92, grip: [24, 3.5], sup: [56, -0.5], mag: [40, 4.5], col: 0x2a2b2c, furn: 0x5c5a4e, scope: 1 },
-  svd: { len: 122, grip: [25, 3.5], sup: [56, -0.5], mag: [44, 5], col: 0x1f2021, furn: 0x5a3a22, scope: 1 },
-  rpk: { len: 104, grip: [22, 3.5], sup: [60, -0.5], mag: [40, 6], col: 0x232426, furn: 0x6b4426, curved: 1 },
-  m1014: { len: 100, grip: [22, 3.5], sup: [58, -0.5], mag: [40, 3], col: 0x1c1d1f, furn: 0x222325 },
-  rpg: { len: 120, grip: [66, 4], sup: [57, 3], mag: [44, 3], col: 0x3a3e2a, furn: 0x6b4426 },
-  at4: { len: 104, grip: [46, 3.5], sup: [60, -0.5], mag: [52, 3], col: 0x59603f, furn: 0x3a3d2c },
+  m4: { len: 84, grip: [25.5, 3.2], sup: [54, -0.5], mag: [33.5, 4], optic: [29.5, 39], light: 1 },
+  akm: { len: 88, grip: [27, 3.2], sup: [62, -0.5], mag: [41.5, 5], curved: 1 },
+  ak74: { len: 94, grip: [25.5, 3.2], sup: [60, -0.5], mag: [40.5, 5], curved: 1 },
+  pkm: { len: 118, grip: [32, 3.2], sup: [64, -1], mag: [52, 9], box: 1 },
+  m4gl: { len: 84, grip: [25.5, 3.2], sup: [58, -0.5], mag: [33.5, 4], optic: [29.5, 39], light: 1, gl: 1 },
+  m249: { len: 104, grip: [31, 3.2], sup: [66, -1], mag: [49, 8], box: 1 },
+  mk14: { len: 92, grip: [23, 3.2], sup: [58, -0.5], mag: [38.5, 4.5], scope: 1 },
+  svd: { len: 122, grip: [26.5, 3.2], sup: [66, -0.5], mag: [46.5, 5], scope: 1 },
+  rpk: { len: 104, grip: [24, 3.2], sup: [58, -0.5], mag: [38, 6], curved: 1 },
+  m1014: { len: 100, grip: [30, 3.2], sup: [66, -0.5], mag: [44, 3] },
+  rpg: { len: 118, grip: [64, 3.6], sup: [55, 3], mag: [44, 3] },
+  at4: { len: 70, grip: [46, 3.5], sup: [60, -0.5], mag: [52, 3] },
   g19: { len: 19, grip: [30, 1.5], sup: [31, -1.5], pistol: 1, col: 0x1b1c1e },
 };
 // cargador (o cohete) aparte, para poder quitarlo; devuelve dónde tiene el centro
@@ -39,8 +39,8 @@ function drawMag(g, id) {
 function drawGun(g, id, bare) {
   g.clear(); if (id === 'g19') { g.beginFill(0x0f1011).drawRoundedRect(21.4, -1.5, 19.4, 3, 0.7).endFill().beginFill(0x6d7175).drawRect(30, -0.8, 11.2, 1.6).endFill(); if (!bare) paintGun(g, 'g19'); return; }
   if (!bare) { if (id === 'rpg') paintGun(g, 'rocket'); else if (id === 'm4gl') paintGun(g, 'tube203', 0, 1.6); if (MAGS[id]) paintGun(g, MAGS[id], GUNS[id].mag[0] + 3, 2.2); }
-  paintGun(g, id); if (bare) return; if (LEVER[id]) drawLever(g, id); if (PORT[id]) drawPort(g, id);
-  const B = BELT[id]; if (B) { paintGun(g, 'cov_' + id, B.cov[0]); paintGun(g, 'box_' + id, B.box[0] + B.box[2] / 2, B.side * (B.box[1] + B.box[3] / 2)); drawBelt(g, B.at[0], B.side * (B.box[1] + B.box[3] * 0.42), B.side * (B.cov[2] - 0.4), B.rd[0], B.rd[1]); }
+  const B = BELT[id]; if (B && !bare) paintGun(g, 'box_' + id, B.box[0] + B.box[2] / 2, B.side * (B.box[1] + B.box[3] / 2)); paintGun(g, id); if (bare) return; if (LEVER[id]) drawLever(g, id); if (PORT[id]) drawPort(g, id);
+  if (B) { layBelt(g, id); paintGun(g, 'cov_' + id, B.cov[0]); }
 }
 function drawLever(g, id) { const [a, b, y] = LEVER[id]; g.beginFill(0x0b0b0c).drawRoundedRect(a - 0.25, 1.7, b - a + 0.5, y - 1.45, 0.6).endFill().beginFill(0x494d51).drawRoundedRect(a, 1.9, b - a, y - 1.9, 0.5).endFill().beginFill(0x8e9397).drawRect(a + 0.3, 2.1, 0.35, y - 2.6).endFill(); }
 function drawPort(g, id) { const [a, y, b, z] = PORT[id]; g.beginFill(0x8b9094).drawRect(a, y, b - a, z - y).endFill().beginFill(0xc9cdd0).drawRect(a, y + 0.06, b - a, 0.18).endFill(); }
@@ -193,11 +193,11 @@ export class Rig {
   setGun(id) { if (id !== this.gunId) { this.gunId = id; this.buildGun(id); } }
   // el arma y, aparte, lo que se mueve al recargar: cargador, caja y tapa, cerrojo y tubo del M203
   buildGun(id) {
-    const own = FAMILY[id] || BELT[id]; drawGun(this.gunG, id, !!own); if (this.belt) { this.belt.root.destroy({ children: true }); this.belt = null; } this.magG.visible = false; this.boltG.clear(); this.portG.clear(); this.glG.clear(); this.glG.position.set(0, 0);
-    if (FAMILY[id] === 'belt') { this.belt = new BeltParts(id); this.gun.addChildAt(this.belt.root, 3); } else if (own && id !== 'm1014') this.magAt = drawMag(this.magG, id);
+    const own = FAMILY[id] || BELT[id]; drawGun(this.gunG, id, !!own); if (this.belt) { this.belt.root.destroy({ children: true }); this.belt.under.destroy({ children: true }); this.belt = null; } this.magG.visible = false; this.boltG.clear(); this.portG.clear(); this.glG.clear(); this.glG.position.set(0, 0);
+    if (FAMILY[id] === 'belt') { this.belt = new BeltParts(id); this.gun.addChildAt(this.belt.under, 0); this.gun.addChildAt(this.belt.root, 4); } else if (own && id !== 'm1014') this.magAt = drawMag(this.magG, id);
     if (id === 'm4gl') paintGun(this.glG, 'tube203'); if (id === 'g19') paintGun(this.boltG, 'g19'); else if (own && LEVER[id]) drawLever(this.boltG, id); if (own && PORT[id]) drawPort(this.portG, id); this.gunPose(null);
   }
-  gunPose(o, hide) { if (this.belt) this.belt.pose(o); else if (this.magAt && this.gunId !== 'm1014') { const m = o ? o.mag : { on: this.gunId !== 'g19', x: 0, y: 0, r: 0 }; this.magG.visible = !!FAMILY[this.gunId] && m.on && !hide; this.magG.position.set(this.magAt[0] + m.x, this.magAt[1] + m.y); this.magG.rotation = m.r; } const bk = o ? o.bolt || o.slide || 0 : 0, W = PORT[this.gunId]; this.boltG.position.x = -bk; if (W) { const s = Math.max(0.02, 1 - bk / (W[2] - W[0])); this.portG.scale.x = s; this.portG.position.x = W[0] * (1 - s); } /* el cerrojo se mete hacia atrás y deja ver la recámara */ this.glG.position.x = o && o.tube ? o.tube : 0; }
+  gunPose(o, hide) { if (this.belt) { if (o || this.belt.o) this.belt.pose(o); } else if (this.magAt && this.gunId !== 'm1014') { const m = o ? o.mag : { on: this.gunId !== 'g19', x: 0, y: 0, r: 0 }; this.magG.visible = !!FAMILY[this.gunId] && m.on && !hide; this.magG.position.set(this.magAt[0] + m.x, this.magAt[1] + m.y); this.magG.rotation = m.r; } const bk = o ? o.bolt || o.slide || 0 : 0, W = PORT[this.gunId]; this.boltG.position.x = -bk; if (W) { const s = Math.max(0.02, 1 - bk / (W[2] - W[0])); this.portG.scale.x = s; this.portG.position.x = W[0] * (1 - s); } /* el cerrojo se mete hacia atrás y deja ver la recámara */ this.glG.position.x = o && o.tube ? o.tube : 0; }
   // a: { x, y, aim, vx, vy, crouch, ads, sprint, reload (0..1 o -1), empty, recoil, dead, dt,
   //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), stow (recogida contra el pecho, a bordo), look (giro de la cabeza), blind (fuego a ciegas), hurt (zona herida) }
   update(a) {
@@ -283,7 +283,7 @@ export class Rig {
       head[1] += 1.5 * Math.sin(Math.min(1, t * 4) * Math.PI / 2) * (t < 0.85 ? 1 : (1 - t) / 0.15); headRot += 0.18 * (t < 0.1 ? t * 10 : t < 0.75 ? 1 : Math.max(0, 1 - (t - 0.75) * 8)); // mira el arma mientras tiene las manos ocupadas
     }
     if (act && act.type === 'magchk' && !(a.reload >= 0) && !a.mountHands) { pose = checkPose(this.gunId, Math.min(1, act.t), G); sup = pose.l; grip = pose.r; gr += pose.rot; gx += pose.dx; gy += pose.dy; head[1] += pose.look * 3; headRot += pose.look * 0.24; }
-    this.gunPose(pose, this.gunId === 'rpg' && a.reload < 0 && a.spent);
+    this.gunPose(pose, this.gunId === 'rpg' && a.reload < 0 && a.spent); if (this.belt) { const q = a.gun, r = a.reload; this.belt.feed(a.fed || 0, !q || r > 0.42 ? 99 : q.mag + q.chamber, dt); }
     // ---- acciones con las manos
     const sling = () => { gx = 3; gy = 9; gr = 0.32; this.gun.scale.set(0.42, 1); }; // fusil colgado (escorzo: cuelga vertical)
     // gestos (render/gestures.js): las manos pasan de una cosa a otra en un par de décimas, sin saltos

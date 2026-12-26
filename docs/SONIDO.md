@@ -44,6 +44,8 @@ Grabaciones CC0 montadas en `tools/sonidos/hacer.py`: `*_open` y `*_close` duran
 ## Explosiones, metralla y balas que pasan (`js/audio/boom.js`)
 
 - Muestras en `boomBank.js`, montadas por `tools/sonidos/explosiones.py`. No hay grabaciones de explosivos: se parte de disparos reales de escopeta (0,0022 kg de pólvora) y se estiran con la raíz cúbica de la carga (Hopkinson-Cranz), con la onda de Friedlander, la bola de fuego y la caída de tierra encima.
+- Van por su propia vía (`engine.blast`), sin el compresor general, con un tope suave. Mientras suenan, `yieldTo` baja el resto hasta 13 dB y lo deja volver. Referencia: un cohete a 25 m queda unos 7 dB por encima de un tiro de M4 a 10 m, y dura más. El lanzamiento del AT4 y del RPG usa la misma vía.
+- **M249** (mismo generador): tomas reales de un AR-15 de la Free Firearm Sound Library, estiradas y con cuerpo de un .30-06, y aparte la maquinaria: cerrojo del AR-15 y eslabones de metal que caen (`mech_m249`). Con supresor comparte la toma del M4, más grave, y conserva la maquinaria.
 - Tipos: 40 mm, granada de mano, carga hueca, mortero y alto explosivo, mina y demolición, combustible, blindado que revienta, aturdidora y rayo. Cada uno tiene toma de cerca, toma de lejos, golpe grave y cascotes según el suelo.
 - La metralla pasa y pega antes que el estampido: vuela a entre 550 y 1000 m/s. `shard` limita a 9 golpes por cuarto de segundo y a 28 m.
 - Chasquidos: ondas en N reales, sacadas de tomas hechas lejos y por delante del tirador (5,56, 7,62×39 y .30-06). 5,45, 12,7, 9 mm y 12/70 salen de estirar esas. El volumen baja con la distancia elevada a 3/4 y el tono con la raíz quinta. El sonido sale del punto de la trayectoria que toca según la velocidad (cono de Mach).
