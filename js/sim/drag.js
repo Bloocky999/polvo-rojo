@@ -16,7 +16,7 @@ export class Drag {
   ask(a, o) { if (!this.can(a, o) || a.busy) return false; if (!this.auth) { this.g.net.toHost({ t: 'dreq', by: a.id, o: o.id }); return true; } return this.take(a, o); }
   take(a, o) { if (this.of(a) || !this.can(a, o, a.remote ? REACH + 0.7 : REACH)) return false; this.L.push(this.hold(a, o)); this.sync(); return true; }
   hold(a, o) {
-    if (o.ai && this.auth) { o.ai.dragged = a; o.ai.path = null; } if (o.act) o.act = null; if (!a.remote) { if (a.gun.reload >= 0) a.gun.reload = -1; a.ads = a.sprint = false; a.leanT = 0; a.glMode = false; a.act = { type: 'drag', t: 0, dur: 99, loop: true, two: 1 }; }
+    if (o.ai && this.auth) { o.ai.dragged = a; o.ai.path = null; } if (o.act) o.act = null; if (!a.remote) { if (a.gun.reload >= 0) a.gun.reload = -1; a.ads = a.sprint = false; a.leanT = 0; a.glMode = false; a.act = { type: 'drag', t: 0, dur: 99, loop: true, two: 1, back: 1 }; }
     this.g.audio?.foley('rl_cloth', o.x, o.y, 1.6); return { a, o, m: 0 };
   }
   free(p) { const { a, o } = p; if (o.ai && o.ai.dragged === a) o.ai.dragged = null; o.vx = o.vy = 0; o.speed = 0; if (!a.remote && a.act && a.act.type === 'drag') a.act = null; if (o.alive) this.g.audio?.foley('gear', o.x, o.y, 0.6); }

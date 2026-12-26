@@ -16,7 +16,7 @@ import { HeliView } from './heliView.js';
 import { StormFx } from './stormFx.js';
 import { boarding } from './boarding.js';
 import { backed } from '../sim/spots.js';
-import { DogView } from './dogRig.js';
+import { DogView, drawItem } from './dogRig.js';
 const PX = window.PIXI;
 // manos en el volante: giran con la dirección
 const wheelHands = (v, Q) => { const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38; return [-1, 1].map((k) => (Q.at || ((p, q) => v.toWorld(p, q)))(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17)); };
@@ -192,6 +192,7 @@ export class Views {
     game.events.on('flinch', (a, ang, pen) => a.rig && a.rig.hit(ang, a.aim, pen));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
+    game.events.on('boxChanged', (b) => { if (b && b.kind === 'pile') this.pileLook(b); });
     game.events.on('boxGone', (b) => { const s = this.piles.get(b); if (s) { s.destroy(); this.piles.delete(b); } });
     game.events.on('leave', (a) => { if (!a.rig) return; a.rig.root.visible = false; a.rig.shadow.visible = false; a.rig.root.renderable = false; });
   }
@@ -211,10 +212,15 @@ export class Views {
     this.renderProjectiles(); this.fires.render(dt); this.sky.render(); this.storm.render(dt); this.heli.render(dt, alpha);
   }
   // montones de objetos en el suelo
+  // hasta tres cosas sueltas se ven como lo que son; más, un montón. Vacío, nada
+  pileLook(b) {
+    const s = this.piles.get(b); if (!s) return; const L = b.grid ? b.grid.items : [], n = L.length, sig = n > 3 ? '+' : L.map((i) => i.def.id).join(); if (sig === s.sig) return; s.sig = sig; s.visible = n > 0; s.texture = n > 3 ? this.T.pile : PX.Texture.EMPTY; for (const c of s.removeChildren()) c.destroy();
+    if (n && n < 4) L.forEach((it, i) => { const G = new PX.Graphics(), a = s.r0 + i * 2.1; drawItem(G, it.def); G.scale.set(48 / 90); G.position.set(n > 1 ? Math.cos(a) * 11 : 0, n > 1 ? Math.sin(a) * 11 : 0); G.rotation = a * 1.7; s.addChild(G); });
+  }
   pile(b) {
     if (b.kind !== 'pile') return;
     if (!this.T.pile) this.T.pile = tex((k) => { k.fillStyle = 'rgba(0,0,0,0.35)'; k.beginPath(); k.ellipse(25, 27, 18, 12, 0, 0, 7); k.fill(); k.fillStyle = '#5d5640'; k.beginPath(); k.ellipse(24, 24, 15, 10, 0.3, 0, 7); k.fill(); k.fillStyle = '#4a4434'; k.fillRect(14, 18, 18, 6); k.fillStyle = '#2a2a28'; k.fillRect(20, 26, 16, 5); }, 48, 48);
-    const s = new PX.Sprite(this.T.pile); s.anchor.set(0.5); s.scale.set(0.9 / 48); s.position.set(b.x, b.y); s.rotation = rnd(0, 6); this.g.renderer.lowProps.addChild(s); this.piles.set(b, s);
+    const s = new PX.Sprite(this.T.pile); s.anchor.set(0.5); s.scale.set(0.9 / 48); s.position.set(b.x, b.y); s.rotation = rnd(0, 6); this.g.renderer.lowProps.addChild(s); this.piles.set(b, s); s.r0 = s.rotation; this.pileLook(b);
   }
   renderProjectiles() {
     const g = this.g, R = g.renderer, sd = g.sunShadow || [0.5, -0.2], soft = g.fx.T.soft;

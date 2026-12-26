@@ -63,7 +63,7 @@ export function newGame(o = {}) {
   // acciones diferidas en tiempo de juego (se detienen con la pausa)
   g.later = (d, f) => g.timers.push({ t: g.time + d, f });
   // un ruido llega solo a la IA que está a su alcance (hear() descarta lo que esté más lejos de r)
-  g.noise = (x, y, r, type, src, b) => { if (g.storm && g.storm.S && r > 12) r *= 1 - 0.5 * dustAt(g, x, y); for (const a of near(g, x, y, r)) if (a.ai) a.ai.hear(x, y, r, type, src, b); };
+  g.noise = (x, y, r, type, src, b) => { if (g.storm && g.storm.S && r > 12) r *= 1 - 0.5 * dustAt(g, x, y); for (const a of near(g, x, y, r)) if (a.ai) a.ai.hear(x, y, r, type, src, b); if (g.k9 && src && src.team === 1) g.k9.ear(x, y, r, type, src); };
   g.addActor = (a) => { g.actors.push(a); a.announced = true; g.events.emit('spawn', a); return a; };
   g.emp = (id) => g.emplacements.find((M) => M.id === id) || null; g.spawnHostile = (s, asleep) => spawnHostile(g, s, asleep);
   g.vehicles = new Vehicles(g); g.drag = new Drag(g); g.loot = new Loot(g); g.cargo = new Cargo(g); g.brokenGlass = new Set(); g.brokenProps = []; g.brokenIds = new Set(); g.refs = new Map(); g.propHp = new Map();

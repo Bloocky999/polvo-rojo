@@ -215,6 +215,7 @@ export class AI {
         if (fv > 0 && (cab || fov > 0)) {
           // quien se asoma solo enseña la cabeza y un hombro por el lado: se mira a su posición asomada
           const head = W.los(ex, ey, ez, T.lx, T.ly, T.height - 0.12), torso = Math.abs(T.lean || 0) > 0.4 ? false : W.los(ex, ey, ez, T.x, T.y, T.torsoZ);
+          if ((head || torso) && T.k9 && a.team === 1 && g.k9.decoy.stray(T) && g.k9.decoy.seen(this, T, d, lit, dt)) { this.dets.delete(T); continue; } // para él, un perro cualquiera
           if (head || torso) {
             seenNow = true;
             const expo = head && torso ? 1 : 0.45; // solo asoma la cabeza o solo el tronco
@@ -279,7 +280,7 @@ export class AI {
     const tr = g.world.transmission(x, y, a.x, a.y).tr, eff = r * (0.22 + 0.78 * Math.sqrt(tr)), foe = isEnemy(a, src), muffled = tr < 0.5; let gap = null;
     // lo que no llega por la pared puede llegar por la puerta. Y entonces parece venir de la puerta: es ahí donde va a mirar
     if (muffled && foe && type !== 'engine' && type !== 'impact' && d < 45 && !(this.know && this.know.seen && g.time - this.know.t < 3)) { const q = leak(g.world, x, y).to(a.x, a.y); if (q && q.len < r * 0.95 && q.len < d * 4 + 6 && (q.len < d * 2 + 3 || d > eff)) gap = q; }
-    if (d > eff && !gap) return;
+    if (d > eff && !gap) return; if (src && src.k9 && a.team === 1 && g.k9.decoy.heard(this, src, x, y, type)) return; // un perro del pueblo
     if (type === 'engine') { if (!foe) return; // un motor enemigo: se sabe por dónde viene; de lejos, se le espera
       const e = d * (muffled ? 0.35 : 0.2), an = rnd(0, 6.283), k = { x: x + Math.cos(an) * e, y: y + Math.sin(an) * e, t: g.time, seen: false, conf: 0.35 }; if (!this.know || (!this.know.seen && g.time - this.know.t > 2) || g.time - this.know.t > 8) this.know = k; if (!CALM[this.state]) return;
       this.set('alert'); if (d > 45 || a.mount || a.veh) { this.defend = k; this.alertGoal = null; this.alertT = rnd(30, 60); } else { this.alertGoal = k; this.defend = null; } this.say('alarm', 0.5); this.prepareAmbush(); return; }
@@ -425,6 +426,7 @@ export class AI {
     if (this.morale < 0.2 && !this.fled && !this.mg && this.state !== 'wounded' && this.state !== 'withdraw' && this.know && this.role !== 'leader') { this.fled = true; if (a.mount) a.mount.dismount(); this.set('flee'); this.voiceT = 0; this.say('flee', 1); const c = this.findCover(this.know, 'flee'); if (c) this.goto(c.x, c.y); }
     // llegar al puesto de un arma fija
     if (this.goMount && !a.mount) { const M = this.goMount, [sx, sy] = M.seatRest; if (!M.free()) this.goMount = null; else if (dist(a.x, a.y, sx, sy) < 0.7) { if (M.mount(a)) { this.say('mount', 0.5); this.state = 'combat'; } this.goMount = null; } else if (!this.path) this.goto(sx, sy); }
+    if (this.lure && g.k9.decoy.step(this)) return;
     switch (this.state) {
       case 'idle':
         this.lookT -= 0.12; if (this.lookT <= 0) { this.lookT = rnd(2.5, 6); this.lookAng = this.home.dir + rnd(-1.2, 1.2); }
@@ -597,7 +599,7 @@ export class AI {
   act(dt) {
     const a = this.a, g = this.g, P = this.P, k = this.know, st = this.state; if (a.speed > 0.5 && this.sp.pl === 0) { const q = Math.atan2(a.vy, a.vx); this.mh = (this.mh ?? q) + angDiff(q, this.mh ?? q) * Math.min(1, dt * 2.5); }
     const drag = st === 'assist' && this.assist && this.assist.phase === 'drag';
-    const sp = drag ? 1.0 : st === 'reposition' && this.g.time < (this.runT || 0) ? 4.3 : st === 'reposition' || st === 'withdraw' ? 3.6 : st === 'reinforce' ? 3.0 : st === 'flee' ? 4.2 : st === 'assist' ? 3.4 : st === 'wounded' ? 0.45 : st === 'alert' && this.push ? 3 : st === 'patrol' || st === 'idle' ? (this.hurry ? (this.sp.pl ? 2.9 : 2.5) : 1.2) * (this.rankD > 5 ? 1.5 : this.rankD > 2.2 ? 1.2 : 1) : st === 'combat' ? 1.6 : 1.8;
+    const sp = drag ? 1.0 : st === 'reposition' && this.g.time < (this.runT || 0) ? 4.3 : st === 'reposition' || st === 'withdraw' ? 3.6 : st === 'reinforce' ? 3.0 : st === 'flee' ? 4.2 : st === 'assist' ? 3.4 : st === 'wounded' ? 0.45 : st === 'alert' && this.push ? 3 : this.lure ? 1.9 : st === 'patrol' || st === 'idle' ? (this.hurry ? (this.sp.pl ? 2.9 : 2.5) : 1.2) * (this.rankD > 5 ? 1.5 : this.rankD > 2.2 ? 1.2 : 1) : st === 'combat' ? 1.6 : 1.8;
     // disparo de RPG: quieto, cambia al lanzacohetes, apunta un momento, dispara, recarga o vuelve al fusil
     if (this.rpgShot) { this.rocketShot(dt); return; }
     let face = this.settle(dt) ? null : this.followPath(dt, sp);
@@ -620,6 +622,7 @@ export class AI {
     }
     // emboscada: con el enemigo a la vista pero aún lejos, apunta y espera
     if (st === 'alert' && tgtVisible && !a.busy) { this.aimTurn(dt, Math.atan2(P.y - a.y, P.x - a.x), true); this.fireLogic(dt, P.x, P.y, true); face = null; }
+    if ((this.lure || this.gazeT > g.time) && CALM[st]) { const q = g.k9.decoy.look(this); if (q !== null && !(this.lure && this.path)) face = q; }
     if (a._torchOn && !a.mount && !a.busy && !tgtVisible) face = this.sweep(face);
     if (face !== null && !a.busy) this.aimTurn(dt, face, false);
     // postura

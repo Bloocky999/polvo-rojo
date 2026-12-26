@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v9
+# Protocolo de red · uc-v10
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -171,3 +171,7 @@ Un jugador con `role: 'k9'` lleva en el roster `dog: { b: raza, c: color, n: nom
 ## Alforjas y rastro (uc-v9)
 
 Las alforjas son una caja más (`box`, con `k: 'dog'` e identificador `k` + el del perro). El rastro viaja en `{ t: 'k9', k: 'trail', id, L, d }`: `L`, ternas x, y (en decímetros) y si se huele; `d`, la puerta. `k: 'notrail'` lo borra. Pedirlo es la acción `k9smell` + el identificador de quien lleva la prenda (o el del perro, si va solo).
+
+## Boca y distracción (uc-v10)
+
+Lo que el perro lleva en la boca es una caja `k: 'mouth'` con identificador `q` + el del perro: cogerlo es sacar de un montón y meter en ella, y lo valida el anfitrión como cualquier registro. `k9give` + compañero, `k9disarm` + miliciano y `k9dec<id>_<x>_<y>` (decímetros) son acciones `opact`. `{ t: 'k9', k: 'tell', id, x }` avisa a quien lleva el perro de que ya no cuela.

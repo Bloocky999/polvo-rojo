@@ -6,7 +6,15 @@ Rol jugable sin armas, pensado para quien quiere jugar en la misma partida sin d
 - `js/render/dogArt.js`: pelaje y posturas. `js/render/dogRig.js`: el muñeco en la partida, a bordo y en los retratos.
 - `js/ui/scent.js`: el olfato, solo en la pantalla de quien lo lleva. `js/ui/dogKit.js`: el menú.
 
-**Olfato.** Cada fuente suelta una estela a favor del viento, de 14 a 62 m según lo fuerte que sople; el perro la nota si pasa a menos de 27 m de ella. Ámbar, milicia; violeta, explosivos (y el cable); rojo, sangre. Los pasos de la milicia quedan 55 s. Con tormenta de arena baja hasta un 93 %.
+**Olfato.** Cada fuente suelta un hilo fino a favor del viento, de 14 a 62 m según lo fuerte que sople; el perro lo nota si pasa a menos de 27 m. Ámbar, milicia; violeta, explosivos (y el cable); rojo, sangre. Quienes están juntos sueltan un solo hilo. En el suelo se ven huellas: las de la milicia duran 55 s. Con tormenta de arena baja hasta un 93 %.
+
+**Oído** (`K9.ear`, `AudioEngine.keen`). Siempre activo. Le llegan más fuertes y claros los sonidos flojos y lejanos, y nota pasos, voces, puertas y cristales de la milicia a más del doble de distancia que una persona, también tras un muro, y los motores casi al doble. Un arco corto junto a él señala de dónde vienen. El que va solo se para, mira hacia allí y gruñe bajo.
+
+**Distraer** (`js/sim/decoy.js`). Mientras no lleve al equipo al lado, la milicia lo toma por un perro del pueblo: ni le dispara ni sospecha de sus pasos. Si pasa corriendo, lo siguen con la mirada; si ladra dos veces o más, el que esté más cerca va a echarlo y tarda hasta 25 s en volver. Después no hace caso en un buen rato. Deja de colar 100 s si muerde, si lo ven con el equipo a menos de 7 m o si se le ve el arnés (enseguida a menos de 2,6 m, despacio hasta 5,5). Al que va solo se le manda desde la rueda de órdenes.
+
+**Con la boca** (`js/sim/mouth.js`). F coge del suelo o de un cuerpo lo que más le sirva al equipo (hasta 9 kg; los pequeños, 3,6), lo suelta o se lo da a un compañero; un jugador se lo quita con F. Con algo en la boca no ladra, y morder lo suelta. Mientras sujeta a un miliciano, F le quita el arma y se rinde.
+
+**Arrastrar heridos.** F agarra del chaleco a un caído y lo arrastra a 1 m/s (los pequeños, a 0,42). El que va solo lo hace por su cuenta si hay un miliciano disparándole, y lo lleva a donde no lo vean.
 
 **Morder.** Sujeta 4,2 s: el miliciano no dispara, pierde moral y es más fácil que se rinda. Un compañero puede reducirlo (F) mientras tanto.
 

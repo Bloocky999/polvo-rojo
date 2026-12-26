@@ -86,9 +86,11 @@ export class AudioEngine {
     this.env.set(k, { v: this.g.world.airVersion, w }); return w;
   }
   pick(key) { const v = this.buf.get(key); if (!v) return null; const n = v.length, L = this.last[key] || (this.last[key] = []); let i = R.int(0, n - 1); for (let k = 0; k < n && L.includes(i); k++) i = (i + 1) % n; L.push(i); while (L.length > Math.floor(n / 2)) L.shift(); return v[i]; } // no se repite ninguna toma hasta que ha pasado la mitad de las demás
+  // el perro oye más: lo flojo y lo lejano le llega más fuerte y más claro. Lo que ya suena a tope, igual
+  keen(P) { if (this.g.player && this.g.player.a.k9 && P.d > 1.5 && P.g < 1) { P.g = Math.min(1, Math.pow(P.g, 0.78) * 1.25); P.lp = Math.min(20000, P.lp * 1.7 + 500); } return P; }
   play(key, x, y, o = {}) {
     if (!this.ready) return null; const b = o.buf || this.pick(key); if (!b) return null;
-    const P = o.pr || this.prop(x, y, o.z ?? 1.2), lvl = (o.gain ?? 1) * P.g;
+    const P = o.pr || this.keen(this.prop(x, y, o.z ?? 1.2)), lvl = (o.gain ?? 1) * P.g;
     if (lvl < 0.0015) return null; if (this.active > 72 && lvl < 0.06) return null;
     const C = this.ctx, t = C.currentTime + (o.noDelay ? 0 : P.delay) + (o.at || 0);
     const s = C.createBufferSource(); s.buffer = b; s.playbackRate.value = o.rate ?? 1 + rnd(-0.05, 0.05);
@@ -134,7 +136,7 @@ export class AudioEngine {
   // pasos: arena y tierra amortiguan, la baldosa y la madera suenan más; corriendo son otras tomas, con más golpe. Muy por debajo de un disparo y, los
   // ajenos, se apagan antes con la distancia que un ruido fuerte. Detrás de cada pisada, el roce de la ropa al pasar la pierna
   step(surf, x, y, loud, isPlayer, sprint, load = 1) {
-    if (!this.ready) return; const sf = STEP_GAIN[surf] ? surf : 'concrete', k = 'step_' + sf + (sprint ? '_r' : ''), d = this.lis ? Math.hypot(x - this.lis.x, y - this.lis.y) : 0, fall = isPlayer ? 1 : 1 / (1 + d / 10);
+    if (!this.ready) return; const sf = STEP_GAIN[surf] ? surf : 'concrete', k = 'step_' + sf + (sprint ? '_r' : ''), d = this.lis ? Math.hypot(x - this.lis.x, y - this.lis.y) : 0, fall = isPlayer ? 1 : 1 / (1 + d / (this.g.player && this.g.player.a.k9 ? 26 : 10));
     this.play(k, x, y, { gain: loud * STEP_GAIN[sf] * fall * (isPlayer ? 0.17 : 0.55), wet: 0.12, z: 0.1, rate: rnd(0.95, 1.05) });
     if (load > 1.12 && (isPlayer || d < 16) && Math.random() < load - 0.7) this.play('gear', x, y, { gain: (load - 1) * (sprint ? 0.15 : 0.075) * fall * fall * (isPlayer ? 1 : 2.2) * rnd(0.6, 1.1), wet: 0.1, z: 1, at: rnd(0.02, 0.09), rate: rnd(0.95, 1.2) }); // mochila y correaje cargados
     if ((isPlayer || d < 13) && Math.random() < 0.85) this.play('cloth_s', x, y, { gain: (0.01 + 0.034 * loud * loud) * fall * fall * (isPlayer ? 1 : 2.2) * rnd(0.6, 1.1), wet: 0.04, z: 0.8, at: sprint ? 0.07 : rnd(0.1, 0.16), rate: rnd(0.9, 1.1) * (sprint ? 1.08 : 1) });
