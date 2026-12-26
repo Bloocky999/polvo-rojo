@@ -20,15 +20,15 @@ export class Yields {
   }
   // ganas de rendirse, por segundo
   odds(h, U) {
-    const g = this.g, a = h.a, W = g.world; if ((a.id * 7919 + (g.seed % 9973) * 31) % 100 < 28) return 0; const N = U.filter((o) => dist(o.x, o.y, a.x, a.y) < SEE && W.los(o.x, o.y, 1.5, a.x, a.y, 1)); if (!N.length) return 0;
+    const g = this.g, a = h.a, W = g.world; if ((a.id * 7919 + (g.seed % 9973) * 31) % 100 < 28) return 0; const N = U.filter((o) => dist(o.x, o.y, a.x, a.y) < SEE && W.los(o.x, o.y, 1.5, a.x, a.y, 1)); if (!N.some((o) => !o.k9)) return 0; // a un perro solo no se le rinde nadie
     for (const o of near(g, a.x, a.y, 30)) if (o !== a && o.team === 1 && o.alive && !o.downed && !o.asleep && dist(o.x, o.y, a.x, a.y) < (o.sp && a.sp && o.sp.sq === a.sp.sq ? 30 : 13)) return 0; // con los suyos al lado, aguanta
-    const d = Math.min(...N.map((o) => dist(o.x, o.y, a.x, a.y))), aim = N.some((o) => !o.k9 && on(o, a, 0.2)), stun = a.stunT > g.time, hu = hurtOf(a); if (!aim && !stun && hu < 0.4) return 0;
+    const d = Math.min(...N.map((o) => dist(o.x, o.y, a.x, a.y))), aim = N.some((o) => !o.k9 && on(o, a, 0.2)), stun = a.stunT > g.time && !a.bitBy, hu = hurtOf(a); if (!aim && !stun && !a.bare9 && !a.bitBy && hu < 0.4) return 0;
     if (a.duel && !a.duel.won) return 0; // aún se cree capaz de quitarse al perro de encima
-    let p = (N.length > 1 && aim ? 0.05 : 0) + (N.length > 2 ? 0.05 : 0) + (aim && d < 9 ? 0.1 : 0) + hu * 0.12 + (stun ? 0.35 : 0) + (a.bitBy ? (a.duel && a.duel.won ? 0.5 : 0.25) : 0) + (h.morale < 0.4 ? 0.08 : 0) + (a.supp > 0.6 ? 0.04 : 0) + (a.gun.empty ? 0.1 : 0); if (d > 14) p *= 0.4; if (g.time - (a.lastShot ?? -9) < 0.6) p *= 0.4; return p * 1.3 * (DIFF[g.diff] || 1);
+    let p = (N.length > 1 && aim ? 0.05 : 0) + (N.length > 2 ? 0.05 : 0) + (aim && d < 9 ? 0.1 : 0) + hu * 0.12 + (stun ? 0.35 : 0) + (a.bitBy ? 0.35 : 0) + (a.bare9 ? 0.35 : 0) + (h.morale < 0.4 ? 0.08 : 0) + (a.supp > 0.6 ? 0.04 : 0) + (a.gun.empty ? 0.1 : 0); if (d > 14) p *= 0.4; if (g.time - (a.lastShot ?? -9) < 0.6) p *= 0.4; return p * 1.3 * (DIFF[g.diff] || 1);
   }
   // tira el arma: deja de ser un enemigo y pasa a ser alguien a quien llevarse, con su ropa y en su sitio
   give(h, fake = RG.next() < (this.g.diff === 'elite' ? 0.2 : 0.13)) {
-    const g = this.g, o = h.a, reb = !!(o.sp && o.sp.reb), seed = reb ? o.sp.reb : o.id, x = o.x, y = o.y, dir = o.aim, H = o.health, wpn = o.guns[0].id; if (!fake) g.loot.shed(o); const sec = h.sec; g.zeus.gone(o);
+    if (h.a.bare9) fake = false; const g = this.g, o = h.a, reb = !!(o.sp && o.sp.reb), seed = reb ? o.sp.reb : o.id, x = o.x, y = o.y, dir = o.aim, H = o.health, wpn = o.guns[0].id; if (!fake) g.loot.shed(o); const sec = h.sec; g.zeus.gone(o);
     const a = new Actor(g, { team: 0, x, y, dir, guns: ['g19'], kit: reb ? 'rebel' : 'militia', seed, role: o.role, armor: { helmet: 0 }, mags: 0, bandages: 0 }); a.guns[0].mag = a.guns[0].chamber = 0; a.guns[0].mags = []; a.captive = true; a.hostage = 1; a.owner = 0; a.sp = { sq: 'Prisionero', tm: 0, cap: reb ? 4 : 3, reb: seed, role: o.role, pr: 0 }; captiveLook(a); a.health = H; a.pr = 0; g.addActor(a); a.startAct('hands', 99, { loop: true });
     const p = { a, fake, sec, wpn, t: g.time, st: 0, by: null, own: null }; this.L.push(p); this.n.up++; g.audio?.speak('qaliri', 'pain', x, y, seed % 8); g.events.emit('yield', a); if (!((this.said ?? -99) > g.time - 6)) { this.said = g.time; const m = g.squad.filter((q) => q.a.alive && !q.a.downed && dist(q.a.x, q.a.y, x, y) < 40).sort((q, r) => dist(q.a.x, q.a.y, x, y) - dist(r.a.x, r.a.y, x, y))[0]; if (m) g.later(0.6, () => m.a.alive && m.callout('¡Se rinde! No disparéis.')); } return p;
   }

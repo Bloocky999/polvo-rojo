@@ -4,7 +4,7 @@ Rol jugable sin armas, pensado para quien quiere jugar en la misma partida sin d
 
 - `js/sim/dog.js`: `Dog` (personaje), `DogCtl` (lo lleva un jugador), `DogAI` (va solo), `K9` (reglas del anfitrión).
 - `js/render/dogArt.js`: pelaje y posturas. `js/render/dogRig.js`: el muñeco en la partida, a bordo y en los retratos.
-- `js/ui/scent.js`: el olfato, solo en la pantalla de quien lo lleva. `js/ui/dogKit.js`: el menú. `js/ui/dogBody.js`: su silueta en el estado físico, una sola para todas las razas y con las mismas piezas planas que la de persona.
+- `js/ui/scent.js`: el olfato, solo en la pantalla de quien lo lleva. `js/ui/dogKit.js`: el menú. `js/ui/dogBody.js`: su silueta en el estado físico y en el menú médico, una sola para todas las razas y con las mismas piezas planas que la de persona.
 
 **Olfato.** Cada fuente suelta un hilo fino a favor del viento, de 14 a 62 m según lo fuerte que sople; el perro lo nota si pasa a menos de 27 m. Ámbar, milicia; violeta, explosivos (y el cable); rojo, sangre. Quienes están juntos sueltan un solo hilo. En el suelo se ven huellas: las de la milicia duran 55 s. Con tormenta de arena baja hasta un 93 %.
 
@@ -16,9 +16,13 @@ Rol jugable sin armas, pensado para quien quiere jugar en la misma partida sin d
 
 **Arrastrar heridos.** F agarra del chaleco a un caído y lo arrastra entre 0,65 y 0,9 m/s, según lo cerca que esté de su límite. Cuenta el peso del herido con todo lo que lleva (`kgOf`): si pasa de lo que puede su raza, no lo mueve y se le dice cuánto pesa. El que va solo lo hace por su cuenta si hay un miliciano disparándole, y lo lleva a donde no lo vean.
 
-**Morder y forcejear** (`js/sim/tussle.js`). Engancha del brazo: el miliciano no dispara. A partir de ahí tira cada uno con lo suyo. El perro, según raza, cansancio y heridas, y más si quien lo lleva sacude (ratón de lado a lado); el hombre, según lo fuerte que sea, menos si está herido, aturdido o encañonado, y más si un compañero suyo llega a darle patadas al perro. Morder por la espalda o a quien estaba tranquilo da ventaja. Un arco fino junto al brazo dice cómo va. Si lo domina, el hombre acaba de rodillas, lo sujeta 4,5 s más y es cuando puede rendirse; si pierde, sale despedido, se hace daño y tarda unos 2 s en poder morder otra vez, y el miliciano queda libre y avisado. Sin decidirse, dura 4,2 s. Un compañero puede reducirlo (F) mientras tanto.
+**Morder y forcejear** (`js/sim/tussle.js`). Dónde engancha depende de por dónde entre (`zoneOf`), y el letrero lo dice antes de saltar: por delante y por su derecha, el brazo del arma; por su izquierda, el otro; por detrás, la pierna. Los pequeños, siempre la pierna. De la pierna se le derriba mejor; el arma solo sale del brazo.
 
-A un caído, tendido o sentado contra la pared, también se le muerde: apenas se defiende, cada tirón le hace perder sangre y F le arranca el arma. El que va solo solo se tira a por los que aún disparan desde la pared.
+El hombre va a tirones: aguanta (retrocede y arrastra al perro) y luego cede un momento. Entonces se abre una flecha detrás del perro: hay que llevar el ratón hacia atrás de un golpe, o pulsar la tecla de moverse hacia ese lado. Un buen tirón lo desequilibra, alarga la presa y le afloja la mano; a destiempo, cansa al perro, le deja volver a apretar y tarda más en ceder. Cada vez cede menos rato. El arco de fuera dice quién domina y el de dentro, lo agarrada que tiene el arma. Si lo domina, acaba de rodillas; si pierde, el perro sale despedido de una patada y tarda unos 2 s en poder morder otra vez. Pesan raza, cansancio, heridas, sorpresa, lo fuerte que sea él, el arma (una ametralladora cuesta más) y si le ayuda un compañero o lo encañonáis.
+
+**Sin el arma** (`js/sim/bare.js`). El arma cae a un par de metros, con su cargador puesto, y él sigue siendo un enemigo: si nadie lo encañona y la tiene cerca, va, la recoge y vuelve a pelear. Si el perro se la lleva (F) o hay gente delante, corre con los suyos o a esconderse. A un perro solo no se le rinde nadie: para eso hace falta un compañero cerca. Reducirlo con F solo se puede si está de rodillas o sin arma.
+
+A un caído, tendido o sentado contra la pared, también se le muerde: apenas se defiende, va perdiendo sangre y con un par de tirones suelta el arma. El que va solo solo se tira a por los que aún disparan desde la pared.
 
 **Saltar.** Corriendo, ve venir los muretes, sacos y ventanas sin cristal y los pasa de un salto sin frenarse; andando, los salta al empujar contra ellos.
 

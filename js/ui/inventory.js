@@ -4,7 +4,7 @@
 // de un sitio a otro y clic derecho abre el resto de acciones. Los iconos se dibujan por código, a la escala de la rejilla.
 import { AMMO, CAL, AMMO_DEF } from '../sim/weapons.js';
 import { ITEMS, Grid, mkItem, iw, ih, itemKg, MAGITEM, suits } from '../sim/items.js';
-import { Body, ZN } from './body.js';
+import { Body, znOf } from './body.js';
 import { Bench } from './bench.js';
 const $ = (id) => document.getElementById(id);
 export const CELL = 46;
@@ -133,7 +133,7 @@ export class InventoryUI {
   onMove(e) {
     this.lastE = e; const D = this.drag; if (!D || !e) return; $('invTip').hidden = true; const g = $('invGhost'); if (g) { g.style.left = e.clientX - D.gx * CELL + 'px'; g.style.top = e.clientY - D.gy * CELL + 'px'; }
     document.querySelectorAll('.hl').forEach((h) => h.remove()); document.querySelectorAll('.slot.okT,.slot.badT').forEach((s) => s.classList.remove('okT', 'badT'));
-    const T = this.target(e), M = this.g.medUI, md = D.it.def.kind === 'med' && M ? D.it.def.med : ''; if (md) M.body.aim((z) => M.fits(md, z), T && T.zone); const S = $('invSay'), say = T && T.zone ? (M.fits(md, T.zone) ? `${D.it.def.short}: ${ZN[T.zone].toLowerCase()}` : M.why(md, T.zone)) : T && T.load ? 'Recargar con este' : ''; S.hidden = !say; if (say) { S.textContent = say; S.classList.toggle('no', !!(T.zone && !M.fits(md, T.zone))); S.style.left = e.clientX + 18 + 'px'; S.style.top = e.clientY + 18 + 'px'; } if (!T) return; if (T.load) T.el.classList.add('okT');
+    const T = this.target(e), M = this.g.medUI, md = D.it.def.kind === 'med' && M ? D.it.def.med : ''; if (md) M.body.aim((z) => M.fits(md, z), T && T.zone); const S = $('invSay'), say = T && T.zone ? (M.fits(md, T.zone) ? `${D.it.def.short}: ${znOf(M.patient)[T.zone].toLowerCase()}` : M.why(md, T.zone)) : T && T.load ? 'Recargar con este' : ''; S.hidden = !say; if (say) { S.textContent = say; S.classList.toggle('no', !!(T.zone && !M.fits(md, T.zone))); S.style.left = e.clientX + 18 + 'px'; S.style.top = e.clientY + 18 + 'px'; } if (!T) return; if (T.load) T.el.classList.add('okT');
     if (T.grid && g) { const r = T.gEl.getBoundingClientRect(); g.style.left = r.left + T.x * CELL + 'px'; g.style.top = r.top + T.y * CELL + 'px'; }
     if (T.grid) { const h = document.createElement('div'); h.className = 'hl ' + (T.ok ? 'ok' : 'bad'); h.style.left = T.x * CELL + 'px'; h.style.top = T.y * CELL + 'px'; h.style.width = T.w * CELL + 'px'; h.style.height = T.h * CELL + 'px'; T.gEl.appendChild(h); }
     else if (T.slot) T.el.classList.add(D.it.def.slot === T.slot ? 'okT' : 'badT');

@@ -246,8 +246,8 @@ export function fieldKit(a) {
 }
 export function lootOf(actor, rng) {
   const g = new Grid(8, 6, 'Cuerpo');
-  for (const gun of actor.guns) { if (ITEMS['w_' + gun.id]) g.add(mkItem('w_' + gun.id, { gun }));
-    for (const n of gun.mags) { const mi = gun.id === 'rpk' ? 'mag_rpk45' : MAGITEM[MAGTYPE[gun.id]]; if (mi) g.add(mkItem(mi, { count: Math.min(n, ITEMS[mi].cap), ammo: gun.ammo })); } }
+  for (const gun of actor.guns) { if (ITEMS['w_' + gun.id] && !gun.void) g.add(mkItem('w_' + gun.id, { gun }));
+    for (const n of gun.void && actor.out9 ? actor.out9.mags : gun.mags) { const mi = gun.id === 'rpk' ? 'mag_rpk45' : MAGITEM[MAGTYPE[gun.id]]; if (mi) g.add(mkItem(mi, { count: Math.min(n, ITEMS[mi].cap), ammo: gun.ammo })); } }
   if (actor.grenades > 0) for (let k = 0; k < actor.grenades; k++) g.add(mkItem('frag'));
   if (actor.bandages > 0 && rng() < 0.6) g.add(mkItem('bandage')); if (actor.kit && actor.kit.medpack) for (const id of ['ifak', 'bandage', 'bandage', 'hemostatic', 'tourniquet']) g.add(mkItem(id));
   if (rng() < 0.15) g.add(mkItem('painkiller', { uses: 1 + ((rng() * 3) | 0) }));

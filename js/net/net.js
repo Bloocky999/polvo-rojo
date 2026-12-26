@@ -148,7 +148,7 @@ export class NetGame {
   }
   // territorio: un miliciano, tal como lo describe el anfitrión, y su marioneta
   toReady(m) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) L.send(m); }
-  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, reb: s.reb, cap: a.captive || s.cap >= 3 ? s.cap || 1 : undefined, pr: s.pr, k9: a.k9, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
+  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, reb: s.reb, cap: a.captive || s.cap >= 3 ? s.cap || 1 : undefined, pr: s.pr, k9: a.k9, ba: a.bare9 ? 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
   // campaña: el invitado manda cada pocos segundos lo que lleva y cómo está, para que el anfitrión pueda guardarlo aunque se vaya
   sendBag() { const a = this.g.player && this.g.player.a; if (!this.isHost && this.camp && a && a.alive && a.inv && this.T.list()[0]) sendBig(this.T.list()[0], { t: 'bag', by: a.id, inv: packInv(a.inv), H: healthOf(a) }); }
   sendWar(v) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) sendBig(L, { t: 'war', v }); }

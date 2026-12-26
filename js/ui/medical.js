@@ -3,7 +3,7 @@
 // pone donde más falta haga y Espacio trata todo lo urgente seguido. Se puede atender a cualquiera que esté al lado.
 import { treatPlan } from '../sim/ai.js';
 import { ITEMS } from '../sim/items.js';
-import { Body, ZN } from './body.js';
+import { Body, ZN, znOf } from './body.js';
 import { h } from './kit.js';
 const PART = Object.keys(ZN), WR = { bandage: 1, hemostatic: 1, ifak: 1, splint: 4 };
 export class MedicalUI {
@@ -35,7 +35,7 @@ export class MedicalUI {
   // it: el objeto que se ha soltado, si lo hay
   apply(med, z, it) {
     const a = this.g.player.a, P = this.patient, meds = a.inv.meds(), M = meds[med]; if (!M || M.n <= 0) { this.tell(`No te queda: ${ITEMS[med] ? ITEMS[med].name.toLowerCase() : med}`); return; } const part = z || this.best(med) || 'thorax', c = P.health.canTreat(med, part); if (!c.ok) { this.tell(c.why); return; }
-    if (a.busy) { if (this.queue.length < 4) { this.queue.push({ med, z: part, P, it }); this.tell(`Después: ${ITEMS[med].short.toLowerCase()} en ${ZN[part].toLowerCase()}`); } return; }
+    if (a.busy) { if (this.queue.length < 4) { this.queue.push({ med, z: part, P, it }); this.tell(`Después: ${ITEMS[med].short.toLowerCase()} en ${znOf(P)[part].toLowerCase()}`); } return; }
     this.zone = part; this.now = { part, med, P }; const use = it && M.items.includes(it) ? it : M.items[0]; a.startTreat(P, use, part, (msg) => {  this.now = null; this.tell(`${this.nameOf(P)}: ${msg}`); if (P.revived && P !== a) { P.revived = false; this.tell(`${this.nameOf(P)} se levanta`); } this.k = ''; this.host.render(); }); this.k = ''; this.host.render();
   }
   tell(t) { this.note = t ? t.replace(/^./, (c) => c.toUpperCase()) : ''; this.noteT = performance.now() + 4200; this.k = ''; this.paint(); }
@@ -48,11 +48,11 @@ export class MedicalUI {
   }
   // lo que le pasa a una zona, dicho en una línea
   tip(z) {
-    const H = this.patient.health, limb = /arm|leg/.test(z), L = []; if (H.destroyed(z)) L.push(limb ? 'destruida: hace falta cirugía' : 'destrozado'); if (H.heavy(z)) L.push(limb ? 'sangra mucho: torniquete o hemostático' : 'sangra mucho: vendaje hemostático'); else if (H.light(z)) L.push('sangra: venda o botiquín'); if (H.frac.has(z)) L.push('fractura: férula'); const f = Math.max(0, H.p[z]) / H.max[z]; if (!L.length) L.push(f > 0.95 ? 'sin heridas' : `al ${Math.round(f * 100)} %`); return `${ZN[z]}: ${L.join('; ')}`;
+    const H = this.patient.health, limb = /arm|leg/.test(z), L = []; if (H.destroyed(z)) L.push(limb ? 'destruida: hace falta cirugía' : 'destrozado'); if (H.heavy(z)) L.push(limb ? 'sangra mucho: torniquete o hemostático' : 'sangra mucho: vendaje hemostático'); else if (H.light(z)) L.push('sangra: venda o botiquín'); if (H.frac.has(z)) L.push('fractura: férula'); const f = Math.max(0, H.p[z]) / H.max[z]; if (!L.length) L.push(f > 0.95 ? 'sin heridas' : `al ${Math.round(f * 100)} %`); return `${znOf(this.patient)[z]}: ${L.join('; ')}`;
   }
   paint() {
     if (!this.patient) return; const a = this.g.player.a, P = this.patient, H = P.health, A = a.act, plan = this.plan(), L = this.patients(), wr = P._wr; if (wr) for (const z in wr) if (H.p[z] >= H.max[z] * 0.99 && !H.light(z) && !H.frac.has(z)) delete wr[z];
-    this.body.paint(H, { sel: this.host.drag ? null : this.hov || this.zone, want: plan && !A ? plan.part : null, wraps: wr, prog: this.now && A && (A.type === 'bandage' || A.type === 'aid') ? [this.now.part, Math.min(1, A.t)] : null });
+    this.body.kind(P.k9); this.body.paint(H, { sel: this.host.drag ? null : this.hov || this.zone, want: plan && !A ? plan.part : null, wraps: wr, prog: this.now && A && (A.type === 'bandage' || A.type === 'aid') ? [this.now.part, Math.min(1, A.t)] : null });
     const rate = H.bleedRate(), left = rate > 0 ? Math.max(0, Math.round((H.blood - 2700) / rate)) : 0, pain = H.painkT > 0 ? '' : H.pain > 0.6 ? 'dolor fuerte' : H.pain > 0.25 ? 'dolor' : '', txt = performance.now() < (this.noteT || 0) ? this.note : this.hov || this.zone ? this.tip(this.hov || this.zone) : P.downed ? 'Caído: ciérrale las heridas y dale plasma' : '';
     const k = JSON.stringify([L.map((o) => [o.id, MedicalUI.sev(o)]), P.id, Math.round(H.blood / 50), left > 99 ? Math.round(left / 60) + 'm' : left, pain, txt, !!plan, this.chain, P.downed]); if (k === this.k) return; this.k = k;
     this.pats.replaceChildren(...(L.length > 1 ? L.map((o) => h('button.sv' + Math.ceil(MedicalUI.sev(o)) + (o === P ? '.on' : ''), { type: 'button', onclick: () => this.swap(o) }, this.nameOf(o))) : [])); this.pats.hidden = L.length < 2; this.say.textContent = txt;

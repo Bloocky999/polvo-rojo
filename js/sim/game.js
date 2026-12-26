@@ -26,6 +26,7 @@ import { Ballistics } from './ballistics.js';
 import { Explosives } from './explosives.js';
 import { Doors } from './doors.js';
 import { Emplacement } from './emplacements.js';
+import { setBare } from './bare.js';
 import { Dog, K9, ctlFor, dogLook } from './dog.js';
 import { AI, Squad, Command, FriendlyAI, resetPathBudget, clearRoute, beamOn } from './ai.js';
 import { guests } from './vault.js';
@@ -140,7 +141,7 @@ const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W
 // un miliciano a partir de su puesto. asleep: nace fuera de la zona de detalle (territorio)
 function spawnHostile(g, s, asleep) {
   if (s.civ) return g.civil.puppet(s); if (s.tm === 0) return spawnAlly(g, s); const W = g.world, client = !!g.net && !g.net.isHost, [x, y] = s.mount !== undefined || asleep || s.id ? [s.x, s.y] : snapTo(W, s.x, s.y);
-  const a = new Actor(g, { id: s.id, team: 1, x, y, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: s.reb ? 'rebel' : 'militia', seed: s.reb, role: s.role || (s.wpn === 'svd' ? 'dm' : null), armor: { helmet: 0 }, mags: s.wpn === 'pkm' ? 3 : 4, crouch: s.crouch, bandages: s.role === 'leader' ? 3 : 2 }); a.sp = s;
+  const a = new Actor(g, { id: s.id, team: 1, x, y, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: s.reb ? 'rebel' : 'militia', seed: s.reb, role: s.role || (s.wpn === 'svd' ? 'dm' : null), armor: { helmet: 0 }, mags: s.wpn === 'pkm' ? 3 : 4, crouch: s.crouch, bandages: s.role === 'leader' ? 3 : 2 }); a.sp = s; if (s.ba) setBare(a, 1);
   a.indoor = W.indoor(a.x, a.y); if (a.kit.head === 'helmet') a.health.helmet = 1; a.owner = 0; a.remote = client; let ai = null;
   if (client) g.hostiles.push({ a, state: 'idle', squad: { name: s.sq }, say() {} });
   else { const sq = g.squads[s.sq] || (g.squads[s.sq] = new Squad(g, s.sq)); ai = new AI(g, a, s, sq); g.hostiles.push(ai); }

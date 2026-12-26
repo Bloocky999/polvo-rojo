@@ -31,6 +31,7 @@ import { ClearOp } from './clear.js';
 import { cellThink, retreat, pincer } from './cell.js';
 import { track, lost, reloading, topUp, giveGround } from './drill.js';
 import { followPost, LEASH } from './post.js';
+import { bare } from './bare.js';
 import { stunned } from './stun.js';
 import { CAN, RAIL } from './weapons.js';
 import { carry } from './resupply.js';
@@ -420,7 +421,7 @@ export class AI {
     this.actT = rnd(5, 15); if (r > 0.8) { a.gesture(this.role === 'leader' && !a.indoor && r > 0.9 ? 'binos' : ['drink', 'check', 'stretch', 'wipe', 'lace', 'watch', 'roll', 'dust'][Math.floor(r * 997) % 8]); }
   }
   think() {
-    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (this.brg && this.barrage(t)) return; if (this.tube && this.tubeThink(t)) return; if ((this.role === 'medic' || (a.team === 0 && !this.civ)) && medic(this, t)) return; if ((a.ammoBag !== undefined || this.supT) && !this.friendly && carry(this, t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
+    const a = this.a, g = this.g, t = g.time; if (a.trans) return; if (a.bare9 && bare(this, t)) return; if (this.brg && this.barrage(t)) return; if (this.tube && this.tubeThink(t)) return; if ((this.role === 'medic' || (a.team === 0 && !this.civ)) && medic(this, t)) return; if ((a.ammoBag !== undefined || this.supT) && !this.friendly && carry(this, t)) return; if (this.cmd && this.cmd.think(this, t)) return; if (a.veh && (this.state === 'flee' || this.state === 'withdraw' || a.veh.dead || a.veh.over || a.veh.fire > 0.2)) { g.vehicles.leave(a); this.path = null; }
     // cadáver de un compañero a la vista: lo anuncia y se pone en guardia
     if (!a.downed && this.state !== 'combat' && RG.next() < 0.15) for (const o of g.actors) { if (o.alive || o.team !== a.team || o._reported || dist(o.x, o.y, a.x, a.y) > 6) continue; if (!g.world.los(a.x, a.y, a.eyeZ, o.x, o.y, 0.4)) continue; o._reported = true; this.voiceT = 0; this.say('found_body', 1); if (CALM[this.state]) { this.set('alert'); this.alertGoal = { x: o.x, y: o.y, t }; } break; }
     if (this.morale < 0.2 && !this.fled && !this.mg && this.state !== 'wounded' && this.state !== 'withdraw' && this.know && this.role !== 'leader') { this.fled = true; if (a.mount) a.mount.dismount(); this.set('flee'); this.voiceT = 0; this.say('flee', 1); const c = this.findCover(this.know, 'flee'); if (c) this.goto(c.x, c.y); }
@@ -662,7 +663,7 @@ export class AI {
   // poco rato: para que sepa que le tienen a tiro y se cubra. A menos de 94 m, siempre
   fair(T, d) { const g = this.g; if (!g.terr) return d > FAIR_MAX ? 0 : 1; if (d <= FAIR_TERR) return 1; if (d > this.reach) return 0; if (d <= sight(g, T) + 5) return 1; return g.time - (T.lastShot ?? -99) < 25 || this.squad.engaged ? 2 : 0; }
   fireLogic(dt, tx, ty, vis) {
-    const a = this.a; if (a.downed && !a.seated) return; /* tendido no se dispara */ if (a.mount && a.mount.list && !a.mount.main.chamber && a.mount.sel === 0) a.mount.select(1); const gun = a.gun, g = this.g, mounted = !!a.mount, heavy = this.mg || mounted || this.cRole === 'base' || this.heavyW, sq = this.squad;
+    const a = this.a; if (a.bare9 || (a.downed && !a.seated)) return; /* tendido o sin arma no se dispara */ if (a.mount && a.mount.list && !a.mount.main.chamber && a.mount.sel === 0) a.mount.select(1); const gun = a.gun, g = this.g, mounted = !!a.mount, heavy = this.mg || mounted || this.cRole === 'base' || this.heavyW, sq = this.squad;
     if (gun.reload >= 0 || a.busy) return;
     if (gun.mag === 0 && gun.chamber === 0) { if (a.startReload()) reloading(this); return; }
     const d = dist(a.x, a.y, tx, ty), since = g.time - this.lastSeen;

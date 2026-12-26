@@ -1,21 +1,44 @@
-// El forcejeo entre el perro y el miliciano al que ha enganchado del brazo. No está ganado de antemano: tira cada uno con lo suyo.
-//   · El perro, según su raza, lo cansado y lo herido que esté. Si lo lleva un jugador, sacudir la cabeza (mover el ratón de lado a lado) da más fuerza.
-//   · El hombre, según lo fuerte que sea, y menos si está herido, aturdido, encañonado de cerca o si no lo vio venir. Un compañero al lado le ayuda.
-// s va de 0 a 1. Al llegar a 1 el hombre acaba de rodillas y el perro lo sujeta bastante más; al llegar a 0 se lo quita de encima de una patada: el perro
-// sale despedido, se hace daño y tarda en volver a poder morder, y el miliciano queda libre y avisado. Lo decide el anfitrión.
-import { clamp, dist, srnd as rnd } from '../core/util.js';
+// El forcejeo entre el perro y el miliciano al que ha enganchado. No está ganado de antemano: tira cada uno con lo suyo.
+//   · Dónde muerde depende de por dónde entre: por delante y por su derecha, el brazo del arma; por su izquierda, el otro; por detrás, o si el perro es
+//     pequeño, la pierna. De la pierna se le derriba mejor, pero el arma solo se le puede quitar del brazo.
+//   · El hombre va a tirones: aguanta con el brazo recogido (retrocede y arrastra al perro) y luego cede un momento. Tirar hacia atrás justo cuando cede lo
+//     desequilibra y le afloja la mano; hacerlo mientras aguanta cansa al perro y le deja volver a apretar. Con unos cuantos buenos, el arma sale volando.
+//   · Pesan la raza, lo cansado y herido que esté el perro, lo fuerte que sea el hombre, si está herido, encañonado o sorprendido, y si un compañero le ayuda.
+// s (quién domina) va de 0 a 1. A 1, el hombre acaba de rodillas; a 0, se lo quita de encima de una patada. grip es lo agarrada que tiene el arma, de 1 a 0.
+// Lo decide el anfitrión; si el tirón ha sido bueno lo mide quien lleva el perro, que es quien lo está viendo.
+import { angDiff, clamp, dist, srnd as rnd } from '../core/util.js';
 import { near } from './spatial.js';
-const GAIN = 0.62, FLY = 5.4;
+import { wrest } from './bare.js';
+const GAIN = 0.62, FLY = 5.4, HOLD = 4.2, HEAVY = { pkm: 1.25, m249: 1.25, rpk: 1.15, svd: 1.1, rpg7: 1.2, g19: 0.8 };
+// qué coge el perro según por dónde entra
+export function zoneOf(d, o) { const r = angDiff(Math.atan2(d.y - o.y, d.x - o.x), o.aim); if (!o.downed && (d.small || Math.abs(r) > 2.1)) return r >= 0 ? 'legR' : 'legL'; return r > -0.35 ? 'armR' : 'armL'; }
+export const canDisarm = (o) => o.alive && !o.bare9 && !(o.sp && o.sp.vip) && !o.human && o.team === 1;
 const quiet = (h) => h && (h.state === 'idle' || h.state === 'patrol');
 export class Tussle {
   constructor(g, k9) { this.g = g; this.k9 = k9; }
   // antes de que el mordisco lo despierte: si estaba tranquilo o de espaldas, el perro empieza con ventaja
   start(dog, o, was) {
-    if (o.downed) { o.duel = { dog, s: 0.7, man: 0.2, tug: dog.isPlayer || dog.human ? 0.25 : 0.5, free: 0, t: 0, w: 0, won: 0, dn: 1 }; return; } // malherido, apenas se defiende
-    const back = Math.cos(Math.atan2(dog.y - o.y, dog.x - o.x) - o.aim) < 0.2, sp = was || back; if (!o.forz) o.forz = 0.6 + rnd(0, 0.34); const lead = o.role === 'leader' || (o.sp && o.sp.role === 'leader');
-    o.duel = { dog, s: 0.55 + (was ? 0.2 : 0) + (back ? 0.08 : 0), man: o.forz + (lead ? 0.1 : 0), tug: dog.isPlayer || dog.human ? 0.25 : 0.5, free: this.g.time + (sp ? 1.1 : 0.35), t: 0, w: rnd(0, 6), won: 0 };
+    const z = zoneOf(dog, o), more = { z, ph: 0, pt: rnd(0.35, 0.8), cn: 0, ce: -9, max: HOLD, grip: z[0] === 'a' && canDisarm(o) ? 1 : undefined }; if (!o.forz) o.forz = 0.6 + rnd(0, 0.34);
+    if (o.downed) { o.duel = Object.assign({ dog, s: 0.7, man: 0.2, tug: 0.5, free: 0, t: 0, w: 0, won: 0, dn: 1 }, more); this.note(o, 1); return; } // malherido, apenas se defiende
+    const back = Math.cos(Math.atan2(dog.y - o.y, dog.x - o.x) - o.aim) < 0.2, sp = was || back; const lead = o.role === 'leader' || (o.sp && o.sp.role === 'leader');
+    o.duel = Object.assign({ dog, s: 0.55 + (was ? 0.2 : 0) + (back ? 0.08 : 0), man: o.forz + (lead ? 0.1 : 0), tug: z[0] === 'l' ? 0.7 : 0.5, free: this.g.time + (sp ? 1.1 : 0.35), t: 0, w: rnd(0, 6), won: 0 }, more); this.note(o, 1);
   }
-  shake(o, dog, k) { if (o.duel && o.duel.dog === dog) o.duel.tug = clamp(k, 0, 1); }
+  // un tirón. q: 0, a destiempo; de 1 a 9, lo bien cogido que ha ido el momento
+  yank(o, dog, q) {
+    const g = this.g, D = o.duel, t = g.time; if (!D || D.dog !== dog || t < (D.yN || 0)) return; D.yN = t + 0.2; const ok = q > 0 && !D.used && (D.ph || t - D.ce < 0.45);
+    if (ok) { const k = q / 9, b = 0.6 + 0.5 * Math.min(1.3, dog.br.bite); D.used = 1; if (!D.won) D.s = Math.min(1, D.s + (0.04 + 0.08 * k) * b); D.max = Math.min(15, Math.max(D.max, D.t + 1.6) + 0.7); o.bitT = t + D.max - D.t; o.stunT = Math.max(o.stunT || 0, o.bitT + 0.4); D.ph = 0; D.ce = -9; D.pt = D.dn ? 0.4 : rnd(0.55, 1.1); g.audio?.foley('rl_cloth', o.x, o.y, 1.5); if (rnd(0, 1) < 0.5) g.audio?.speak('qaliri', 'pain', o.x, o.y, o.id % 8);
+      if (D.grip !== undefined) { D.grip -= (0.2 + 0.22 * k) * b / ((D.z === 'armR' ? 1 : 1.7) * (HEAVY[o.guns[o.gi].id] || 1) * (0.7 + 0.5 * o.forz) * (D.dn ? 0.5 : 1)); if (D.grip <= 0) { D.grip = undefined; o.slip9 = 0; if (wrest(g, o, dog)) { if (!D.won) D.s = Math.min(1, D.s + 0.12); if (o.ai) o.ai.morale = (o.ai.morale ?? 1) - 0.25; g.k9.bare(o); g.events.emit('disarm', o, dog); } } } }
+    else { if (!D.won) D.s -= 0.1; if (D.grip !== undefined) D.grip = Math.min(1, D.grip + 0.2); if (!D.ph) D.pt = Math.min(1.2, D.pt + 0.22); } // a destiempo: aprieta la mano y tarda más en ceder
+    this.note(o, 1);
+  }
+  // lo que tiene que saber quien lleva el perro
+  note(o, now) { const D = o.duel, B = D.dog.bit, g = this.g; o.slip9 = D.grip === undefined ? 0 : 1 - D.grip; const m = { s: +D.s.toFixed(2), g: D.grip === undefined ? -1 : +D.grip.toFixed(2), z: D.z, c: D.ph ? +D.pt.toFixed(2) : 0, n: D.cn, m: +D.max.toFixed(1), w: D.won }; if (B && !D.dog.remote) Tussle.take(B, m, g.time); if (D.dog.remote && (now || g.time > (D.n || 0))) { D.n = g.time + 0.2; this.send(Object.assign({ k: 'duel', id: D.dog.id }, m)); } }
+  static take(B, m, t) { B.s = m.s; B.g = m.g; B.z = m.z; B.max = m.m; B.w = m.w; if (!m.c) B.cT = 0; else if (m.n !== B.cn) { B.cn = m.n; B.c0 = t; B.cT = m.c; } if (B.o) B.o.slip9 = m.g < 0 ? 0 : 1 - m.g; }
+  // aguanta y cede, aguanta y cede
+  beat(o, D, dt) {
+    const t = this.g.time, d = D.dog; if ((D.pt -= dt) <= 0) { D.ph = D.ph ? 0 : 1; if (D.ph) { D.cn++; D.used = 0; const H = o.health, hu = 1 - clamp(H.p.thorax / 85, 0, 1) * 0.6 - clamp(H.blood / 5000, 0, 1) * 0.4; D.pt = D.dn ? 0.95 : (0.5 + 0.3 * clamp(hu, 0, 1) + 0.22 * (D.won ? 1 : D.s)) * Math.max(0.62, 1.06 - D.cn * 0.06); /* le va cogiendo el truco: cada vez cede menos rato */ if (!d.human && !d.isPlayer) { const r = rnd(0, 1); D.at = r < 0.5 ? t + D.pt * rnd(0.3, 0.8) : 0; D.aq = r < 0.42 ? 3 + ((r * 100) | 0) % 5 : 0; } } else { D.ce = t; D.pt = D.dn ? 0.5 : rnd(0.55, 1.2); } this.note(o, 1); }
+    else if (!D.ph && D.grip < 1) D.grip = Math.min(1, D.grip + 0.07 * dt); if (D.at && t >= D.at) { D.at = 0; this.yank(o, d, D.aq); }
+  }
   force(D) { const d = D.dog, c = d === this.g.player.a ? this.g.player : null, st = c && c.stamina !== undefined ? c.stamina : 0.8; return d.br.bite * (0.7 + 0.6 * D.tug) * (0.6 + 0.4 * Math.min(1, st * 2.5)) * (0.55 + 0.45 * clamp(d.health.legFactor(), 0, 1)) * (d.health.p.thorax < 45 ? 0.8 : 1); }
   hold(o, D) {
     const g = this.g, H = o.health; let m = D.man * (0.6 + 0.4 * clamp(H.p.armL / 60, 0, 1)) * (0.6 + 0.4 * clamp(H.p.thorax / 85, 0, 1)); if (o.stunK > 0.45) m *= 0.7; let help = null;
@@ -24,15 +47,15 @@ export class Tussle {
   }
   step(dt) {
     const g = this.g; for (const h of g.hostiles) {
-      const o = h.a, D = o.duel; if (!D) continue; if (o.bitBy !== D.dog || !o.alive) { o.duel = null; continue; } if (o.downed) this.maul(o, D, dt); if (D.won) continue; D.t += dt;
+      const o = h.a, D = o.duel; if (!D) continue; if (o.bitBy !== D.dog || !o.alive) { o.duel = null; continue; } D.t += dt; if (o.downed) this.maul(o, D, dt); this.beat(o, D, dt); if (o.duel !== D) continue; if (D.won) { this.note(o); continue; }
       const F = this.force(D), M = g.time < D.free ? 0.1 : this.hold(o, D); D.s += ((F - M) * GAIN + 0.3 * Math.sin(D.t * 4.1 + D.w) * Math.sin(D.t * 1.7 + D.w * 2)) * dt;
-      if (D.s >= 1) { D.s = 1; D.won = 1; this.win(o, D); } else if (D.dn || o.downed) D.s = Math.max(0.25, D.s); else if (D.s <= 0) { this.lose(o, D); continue; } D.dog.bit && (D.dog.bit.s = D.s); if (D.dog.remote && (g.time > (D.n || 0) || D.won)) { D.n = g.time + 0.15; this.send({ k: 'duel', id: D.dog.id, s: +D.s.toFixed(2), w: D.won }); }
+      if (D.s >= 1) { D.s = 1; D.won = 1; this.win(o, D); } else if (D.dn || o.downed) D.s = Math.max(0.25, D.s); else if (D.s <= 0) { this.lose(o, D); continue; } this.note(o, D.won);
     }
   }
   send(m) { this.g.net?.toReady(Object.assign({ t: 'k9' }, m)); }
   // a quien está en el suelo cada tirón le abre más la herida: si no lo suelta, acaba con él
   maul(o, D, dt) { const g = this.g, H = o.health; H.blood -= dt * (110 + 260 * this.force(D)); if (g.time > (D.bl || 0)) { D.bl = g.time + 0.7; g.fx.blood?.(o.x, o.y, 0, 0, 0.4); } }
-  win(o, D) { const g = this.g, T = g.time + 4.5; o.bitT = T; o.stunT = Math.max(o.stunT || 0, T + 0.4); if (D.dog.bit) D.dog.bit.max = D.dog.bit.t + 4.5; if (o.ai) o.ai.morale = (o.ai.morale ?? 1) - 0.3; g.audio?.speak('qaliri', 'pain', o.x, o.y, o.id % 8); g.fx.dustStep(o.x, o.y, 0xc8b08a); }
+  win(o, D) { const g = this.g, T = g.time + 4.5; o.bitT = T; o.stunT = Math.max(o.stunT || 0, T + 0.4); D.max = Math.max(D.max, D.t + 4.5); if (o.ai) o.ai.morale = (o.ai.morale ?? 1) - 0.3; g.audio?.speak('qaliri', 'pain', o.x, o.y, o.id % 8); g.fx.dustStep(o.x, o.y, 0xc8b08a); }
   lose(o, D) {
     const g = this.g, d = D.dog, h = o.ai, an = Math.atan2(d.y - o.y, d.x - o.x); this.k9.free(o); o.duel = null; o.stunT = g.time + 0.25; o.stunK = 0.1; o.aim = an; o.act = { type: 'kick', t: 0, dur: 0.5 }; o.bitN = g.time + 2.5; if (h) { h.morale = Math.min(1, (h.morale ?? 1) + 0.15); h.lure = null; if (quiet(h)) { h.set('alert'); h.alertT = 25; } }
     const dmg = 7 + rnd(0, 7) + 4 * o.forz; g.audio?.foley('gear', d.x, d.y, 1.6); g.audio?.speak('qaliri', 'pain', o.x, o.y, o.id % 8); g.events.emit('thrown', d, o); if (d.remote) this.send({ k: 'fling', id: d.id, a: +an.toFixed(2), d: +dmg.toFixed(1) }); else this.fling(d, an, dmg);
