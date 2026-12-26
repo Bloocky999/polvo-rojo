@@ -4,7 +4,7 @@ Rol jugable sin armas, pensado para quien quiere jugar en la misma partida sin d
 
 - `js/sim/dog.js`: `Dog` (personaje), `DogCtl` (lo lleva un jugador), `DogAI` (va solo), `K9` (reglas del anfitrión).
 - `js/render/dogArt.js`: pelaje y posturas. `js/render/dogRig.js`: el muñeco en la partida, a bordo y en los retratos.
-- `js/ui/scent.js`: el olfato, solo en la pantalla de quien lo lleva. `js/ui/dogKit.js`: el menú.
+- `js/ui/scent.js`: el olfato, solo en la pantalla de quien lo lleva. `js/ui/dogKit.js`: el menú. `js/ui/dogBody.js`: su silueta en el estado físico, de perfil y según la raza.
 
 **Olfato.** Cada fuente suelta un hilo fino a favor del viento, de 14 a 62 m según lo fuerte que sople; el perro lo nota si pasa a menos de 27 m. Ámbar, milicia; violeta, explosivos (y el cable); rojo, sangre. Quienes están juntos sueltan un solo hilo. En el suelo se ven huellas: las de la milicia duran 55 s. Con tormenta de arena baja hasta un 93 %.
 
@@ -17,6 +17,10 @@ Rol jugable sin armas, pensado para quien quiere jugar en la misma partida sin d
 **Arrastrar heridos.** F agarra del chaleco a un caído y lo arrastra entre 0,65 y 0,9 m/s, según lo cerca que esté de su límite. Cuenta el peso del herido con todo lo que lleva (`kgOf`): si pasa de lo que puede su raza, no lo mueve y se le dice cuánto pesa. El que va solo lo hace por su cuenta si hay un miliciano disparándole, y lo lleva a donde no lo vean.
 
 **Morder y forcejear** (`js/sim/tussle.js`). Engancha del brazo: el miliciano no dispara. A partir de ahí tira cada uno con lo suyo. El perro, según raza, cansancio y heridas, y más si quien lo lleva sacude (ratón de lado a lado); el hombre, según lo fuerte que sea, menos si está herido, aturdido o encañonado, y más si un compañero suyo llega a darle patadas al perro. Morder por la espalda o a quien estaba tranquilo da ventaja. Un arco fino junto al brazo dice cómo va. Si lo domina, el hombre acaba de rodillas, lo sujeta 4,5 s más y es cuando puede rendirse; si pierde, sale despedido, se hace daño y tarda unos 2 s en poder morder otra vez, y el miliciano queda libre y avisado. Sin decidirse, dura 4,2 s. Un compañero puede reducirlo (F) mientras tanto.
+
+A un caído, tendido o sentado contra la pared, también se le muerde: apenas se defiende, cada tirón le hace perder sangre y F le arranca el arma. El que va solo solo se tira a por los que aún disparan desde la pared.
+
+**Saltar.** Corriendo, ve venir los muretes, sacos y ventanas sin cristal y los pasa de un salto sin frenarse; andando, los salta al empujar contra ellos.
 
 **Razas** (`js/sim/breeds.js`). Una tabla con lo que corre, aguanta, carga, arrastra, huele, oye, muerde y llama la atención cada una; todo lo demás lee de ahí. En el menú se ven como barras y, al pasar por otra raza, se comparan con la elegida.
 
@@ -35,7 +39,7 @@ Con su equipo de serie, un médico pesa 101 kg; un fusilero, 102; un ametrallado
 
 **Bombas.** Ni las ve ni las hace saltar. Si ladra a menos de 5 m quedan señaladas para todos.
 
-**Malherido.** No muere. Se le cura con F o con el menú médico; si nadie va, a los 70 s vuelve junto al equipo.
+**Malherido.** No muere, y la milicia deja de dispararle en cuanto cae (`K9.forget`). Se le cura con F o con el menú médico; si nadie va, a los 70 s vuelve junto al equipo.
 
 **Solo.** Sigue al jugador más cercano, se planta y ladra ante las bombas, y se tira a por milicianos a menos de 15 m. Si Zeus lo manda a un sitio se queda allí hasta que lo acaricien o lo lleven.
 

@@ -19,7 +19,7 @@ export class Loot {
   // caja de un cuerpo (milicianos y equipo IA; el equipo de un jugador caído sigue siendo suyo)
   body(a) {
     const id = 'a' + a.id; let b = this.boxes.get(id); if (b || a.alive || a.human || a.team === 2) return b || null; // a los civiles no se les registra
-    if (!this.auth) return null;
+    if (!this.auth || a.bare9) return null; // bare9: ya le arrancaron lo que llevaba y está en el suelo
     const m = this.g.squad.find((q) => q.a === a), rg = new RNG(((this.g.seed >>> 0) ^ Math.imul(a.id, 2654435761)) >>> 0);
     b = this.make(id, { kind: 'body', actor: a, x: a.x, y: a.y, title: m ? 'Equipo de ' + m.name : a.team ? 'Miliciano' : 'Soldado', gun: a.guns[0] && a.guns[0].id, grid: a.inv ? invToGrid(a.inv) : lootOf(a, () => rg.next()) });
     this.stamp(b); this.publish(b); return b;

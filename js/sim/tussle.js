@@ -11,6 +11,7 @@ export class Tussle {
   constructor(g, k9) { this.g = g; this.k9 = k9; }
   // antes de que el mordisco lo despierte: si estaba tranquilo o de espaldas, el perro empieza con ventaja
   start(dog, o, was) {
+    if (o.downed) { o.duel = { dog, s: 0.7, man: 0.2, tug: dog.isPlayer || dog.human ? 0.25 : 0.5, free: 0, t: 0, w: 0, won: 0, dn: 1 }; return; } // malherido, apenas se defiende
     const back = Math.cos(Math.atan2(dog.y - o.y, dog.x - o.x) - o.aim) < 0.2, sp = was || back; if (!o.forz) o.forz = 0.6 + rnd(0, 0.34); const lead = o.role === 'leader' || (o.sp && o.sp.role === 'leader');
     o.duel = { dog, s: 0.55 + (was ? 0.2 : 0) + (back ? 0.08 : 0), man: o.forz + (lead ? 0.1 : 0), tug: dog.isPlayer || dog.human ? 0.25 : 0.5, free: this.g.time + (sp ? 1.1 : 0.35), t: 0, w: rnd(0, 6), won: 0 };
   }
@@ -23,12 +24,14 @@ export class Tussle {
   }
   step(dt) {
     const g = this.g; for (const h of g.hostiles) {
-      const o = h.a, D = o.duel; if (!D) continue; if (o.bitBy !== D.dog || !o.alive) { o.duel = null; continue; } if (D.won) continue; D.t += dt;
+      const o = h.a, D = o.duel; if (!D) continue; if (o.bitBy !== D.dog || !o.alive) { o.duel = null; continue; } if (o.downed) this.maul(o, D, dt); if (D.won) continue; D.t += dt;
       const F = this.force(D), M = g.time < D.free ? 0.1 : this.hold(o, D); D.s += ((F - M) * GAIN + 0.3 * Math.sin(D.t * 4.1 + D.w) * Math.sin(D.t * 1.7 + D.w * 2)) * dt;
-      if (D.s >= 1) { D.s = 1; D.won = 1; this.win(o, D); } else if (D.s <= 0) { this.lose(o, D); continue; } D.dog.bit && (D.dog.bit.s = D.s); if (D.dog.remote && (g.time > (D.n || 0) || D.won)) { D.n = g.time + 0.15; this.send({ k: 'duel', id: D.dog.id, s: +D.s.toFixed(2), w: D.won }); }
+      if (D.s >= 1) { D.s = 1; D.won = 1; this.win(o, D); } else if (D.dn || o.downed) D.s = Math.max(0.25, D.s); else if (D.s <= 0) { this.lose(o, D); continue; } D.dog.bit && (D.dog.bit.s = D.s); if (D.dog.remote && (g.time > (D.n || 0) || D.won)) { D.n = g.time + 0.15; this.send({ k: 'duel', id: D.dog.id, s: +D.s.toFixed(2), w: D.won }); }
     }
   }
   send(m) { this.g.net?.toReady(Object.assign({ t: 'k9' }, m)); }
+  // a quien está en el suelo cada tirón le abre más la herida: si no lo suelta, acaba con él
+  maul(o, D, dt) { const g = this.g, H = o.health; H.blood -= dt * (110 + 260 * this.force(D)); if (g.time > (D.bl || 0)) { D.bl = g.time + 0.7; g.fx.blood?.(o.x, o.y, 0, 0, 0.4); } }
   win(o, D) { const g = this.g, T = g.time + 4.5; o.bitT = T; o.stunT = Math.max(o.stunT || 0, T + 0.4); if (D.dog.bit) D.dog.bit.max = D.dog.bit.t + 4.5; if (o.ai) o.ai.morale = (o.ai.morale ?? 1) - 0.3; g.audio?.speak('qaliri', 'pain', o.x, o.y, o.id % 8); g.fx.dustStep(o.x, o.y, 0xc8b08a); }
   lose(o, D) {
     const g = this.g, d = D.dog, h = o.ai, an = Math.atan2(d.y - o.y, d.x - o.x); this.k9.free(o); o.duel = null; o.stunT = g.time + 0.25; o.stunK = 0.1; o.aim = an; o.act = { type: 'kick', t: 0, dur: 0.5 }; o.bitN = g.time + 2.5; if (h) { h.morale = Math.min(1, (h.morale ?? 1) + 0.15); h.lure = null; if (quiet(h)) { h.set('alert'); h.alertT = 25; } }
