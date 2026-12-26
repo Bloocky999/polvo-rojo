@@ -67,7 +67,7 @@ export class RoomSound {
     const src = P.d < 1.2 ? here : survey(W, x, y), same = P.d < 1.2 || (src.roof === here.roof && P.tr > 0.6 && (!src.roof || Math.abs(Math.log(src.area / here.area)) < 0.9)), n = P.g / 1.5;
     if (same) { to(this.cur, g * wf * K(here) * 1.4 * Math.pow(n, here.roof ? 0.25 : 0.6), f); }
     else { to(this.slot(src), g * wf * K(src) * 1.1 * Math.pow(P.g, 0.7) * Math.sqrt(P.tr), pn); to(this.cur, g * wf * K(here) * 0.7 * P.g, pn); }
-    if (o.loud && this.live < 28) this.early(nodes, x, y, o, P, g, src);
+    if (o.loud && this.live < 12) this.early(nodes, x, y, o, P, g, src);
   }
   // primeros rebotes de un ruido fuerte que no es propio: por cada pared, el punto que da el camino más corto fuente-pared-oído, si se ve desde aquí
   early(nodes, x, y, o, P, g, src) {

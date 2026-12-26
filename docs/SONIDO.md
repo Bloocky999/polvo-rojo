@@ -22,6 +22,15 @@ Opciones > Sonido > Reverberación elige entre «Orgánica» y «Por salas» (la
 
 Los sonidos sueltos comparten un anillo de 36 direcciones por destino (`Space.put`), así que el coste no crece con el número de voces. Los bucles llevan su sitio propio (`Spot`), que cambia de una manera a otra sin cortarse. La prueba de Ajustes está en `js/ui/earTest.js`.
 
+## Mezcla (`js/audio/mixer.js`)
+
+En los tiroteos grandes el sonido se rompía sobre todo por exceso de voces: el hilo de audio no llegaba a tiempo. El limitador del navegador, además, rozaba el máximo y deformaba los graves un 1 %.
+
+- **Voces (`Voices`).** Como mucho 48 sonidos sueltos a la vez y 4 colas del mismo arma desde el mismo sitio. Si no cabe otro, se apaga en 30 ms el que menos se oye en ese momento (nivel por lo que se ha gastado de la cola); si el nuevo es el más flojo, no suena. Las frases habladas pesan el triple y no se gastan. Con 12 armas y explosiones se pasaba de 384 voces a la vez.
+- **Limitador (`limiter`).** En el hilo de audio: ve venir el pico 5 ms antes, baja en línea recta y suelta en 240 ms. Techo en 0,93. Sin AudioWorklet queda el compresor del navegador con tiempos lentos.
+
+`node tests/run.mjs mezcla` lo comprueba.
+
 ## Oído de la milicia (`AI.hear`)
 
 - `leak(W, x, y)` recorre el aire desde el ruido hasta 20 m. Si la pared lo tapa pero hay un hueco, se oye por él y parece venir de ahí: `stim` y `know` apuntan a la puerta.

@@ -5,6 +5,7 @@
 // - Reverberación orgánica con las paredes de cada sitio (room.js) o, si se elige en Opciones, por salas fijas (habitación, nave, callejón...)
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
 import { Space } from './space.js';
+import { Voices, output } from './mixer.js';
 import { dustAt } from '../sim/storm.js';
 import { realBank } from './realBank.js';
 import { FieldRunner } from './field.js';
@@ -25,13 +26,12 @@ const LOUD = { g19: 0.5, m4: 0.9, ak74: 0.95, akm: 1.1, pkm: 1.3, m1014: 1.15, d
 export class AudioEngine {
   constructor(game) { this.g = game; this.ready = false; this.vol = { master: 0.85, sfx: 1, amb: 0.8 }; this.active = 0; this.last = {}; this.lis = null; this.env = new Map(); this.emit = []; this.timers = { birds: 4, crick: 2, battle: 8, boom: 45, heli: 80, dog: 20 }; this.breathT = 0; this.heartT = 0; this.breathIn = true; }
   async init(onProgress) {
-    const C = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
+    const C = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.025 }));
     this.sfx = C.createGain(); this.ambBus = C.createGain(); this.ambBus.gain.value = this.vol.amb; this.sfx.gain.value = this.vol.sfx;
     const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.25;
     this.muffle = C.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.5;
     this.master = C.createGain(); this.master.gain.value = this.vol.master;
-    const lim = C.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
-    this.sfx.connect(comp); this.ambBus.connect(comp); comp.connect(this.muffle); this.muffle.connect(this.master); this.master.connect(lim); lim.connect(C.destination);
+    this.sfx.connect(comp); this.ambBus.connect(comp); comp.connect(this.muffle); this.muffle.connect(this.master); this.master.connect(await output(C)); this.vox = new Voices(C);
     this.tin = C.createOscillator(); this.tin.frequency.value = 6100; this.tinG = C.createGain(); this.tinG.gain.value = 0; this.tin.connect(this.tinG); this.tinG.connect(this.master); this.tin.start();
     const bank = await buildBank(C.sampleRate, onProgress);
     this.buf = new Map();
@@ -92,17 +92,17 @@ export class AudioEngine {
   play(key, x, y, o = {}) {
     if (!this.ready) return null; const b = o.buf || this.pick(key); if (!b) return null;
     const P = o.pr || this.keen(this.prop(x, y, o.z ?? 1.2)), lvl = (o.gain ?? 1) * P.g;
-    if (lvl < 0.0015) return null; if (this.active > 72 && lvl < 0.06) return null;
+    if (lvl < 0.0015) return null; const id = key && key.startsWith('gun') ? key + (x | 0) + ',' + (y | 0) : null; if (!this.vox.room(lvl, id, !key)) return null;
     const C = this.ctx, t = C.currentTime + (o.noDelay ? 0 : P.delay) + (o.at || 0);
     const s = C.createBufferSource(); s.buffer = b; s.playbackRate.value = o.rate ?? 1 + rnd(-0.05, 0.05);
     // ningún golpe suena igual que el anterior: cambian un poco el volumen, el tono y qué parte del sonido destaca
-    const vary = !o.noDelay && !o.buf, g = C.createGain(); g.gain.value = lvl * (vary ? Math.pow(10, rnd(-1.4, 1) / 20) : 1); let tone = null; if (vary && lvl > 0.008) { tone = C.createBiquadFilter(); tone.type = 'peaking'; tone.frequency.value = 500 * Math.pow(9, Math.random()); tone.Q.value = 0.6; tone.gain.value = rnd(-3.5, 3); } const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.lp; f.Q.value = 0.5;
+    const vary = !o.noDelay && !o.buf, g = C.createGain(); g.gain.value = lvl * (vary ? Math.pow(10, rnd(-1.4, 1) / 20) : 1); let tone = null; if (vary && lvl > 0.008 && this.vox.n < 28) { tone = C.createBiquadFilter(); tone.type = 'peaking'; tone.frequency.value = 500 * Math.pow(9, Math.random()); tone.Q.value = 0.6; tone.gain.value = rnd(-3.5, 3); } const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.lp; f.Q.value = 0.5;
     const pn = C.createStereoPanner(); pn.pan.value = P.pan;
     s.connect(g); if (tone) { g.connect(tone); tone.connect(f); } else g.connect(f); f.connect(pn);
     const wet = o.wet ?? 0.25; const nodes = [s, g, f, pn]; if (tone) nodes.push(tone); if (!this.space.put(f, o.bus || this.sfx, P, nodes, b.numberOfChannels)) pn.connect(o.bus || this.sfx);
     if (wet > 0 && this.org) this.room.send(f, pn, nodes, x, y, o, P, lvl / P.g);
     else if (wet > 0) for (const [type, w] of this.envAt(x, y)) { if (w < 0.06) continue; const sg = C.createGain(); sg.gain.value = (o.gain ?? 1) * wet * w * Math.sqrt(P.g) * Math.sqrt(P.tr) * 0.6; f.connect(sg); sg.connect(this.rev[type]); nodes.push(sg); }
-    s.start(t); this.active++; s.onended = () => { this.active--; for (const n of nodes) try { n.disconnect(); } catch (e) {} };
+    s.start(t); this.active++; const vc = this.vox.add({ s, g, t, id, lvl, say: !key, dur: b.duration / s.playbackRate.value }); s.onended = () => { this.active--; this.vox.end(vc); for (const n of nodes) try { n.disconnect(); } catch (e) {} };
     return s;
   }
   // ------------------------------------------------ eventos del juego

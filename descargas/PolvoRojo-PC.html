@@ -40551,6 +40551,7 @@ void main(void)\r
       this.C = e.ctx;
       this.ring = /* @__PURE__ */ new Map();
       this.n = 0;
+      this.warm = ear2(this.C, 0, 0);
     }
     get on() {
       return !!this.e.vol.hr;
@@ -65946,8 +65947,130 @@ void main(){
     perceive(g, dt);
   }
 
+  // js/audio/mixer.js
+  var MAX6 = 48;
+  var SAME = 4;
+  var Voices = class _Voices {
+    constructor(C12) {
+      this.C = C12;
+      this.L = /* @__PURE__ */ new Set();
+      this.cut = 0;
+      this.lost = 0;
+    }
+    get n() {
+      return this.L.size;
+    }
+    // cuánto se oye ahora mismo una voz: las colas se van apagando; lo que se dice con palabras no
+    static now(v, t) {
+      const a = t - v.t;
+      return v.say ? v.lvl * 3 : a <= 0 ? v.lvl : v.lvl * Math.exp(-4.5 * a / v.dur);
+    }
+    // ¿cabe otra de este nivel? Si hace falta, quita la que menos se oye
+    room(lvl, id, say2) {
+      const t = this.C.currentTime;
+      if (id) {
+        let n = 0, old = null;
+        for (const v of this.L) if (v.id === id) {
+          n++;
+          if (!old || v.t < old.t) old = v;
+        }
+        if (n >= SAME) this.drop(old, 0.09);
+      }
+      if (this.L.size < MAX6) return true;
+      let w = null, q = 1e9;
+      for (const v of this.L) {
+        const k = _Voices.now(v, t);
+        if (k < q) {
+          q = k;
+          w = v;
+        }
+      }
+      if (q >= (say2 ? lvl * 3 : lvl)) {
+        this.lost++;
+        return false;
+      }
+      this.drop(w, 0.03);
+      return true;
+    }
+    add(v) {
+      this.L.add(v);
+      return v;
+    }
+    end(v) {
+      this.L.delete(v);
+    }
+    drop(v, d) {
+      const t = this.C.currentTime;
+      this.L.delete(v);
+      this.cut++;
+      try {
+        if (v.t > t) v.s.stop(t);
+        else {
+          v.g.gain.setTargetAtTime(0, t, d / 4);
+          v.s.stop(t + d * 1.5);
+        }
+      } catch (e) {
+      }
+    }
+  };
+  function limiter(sr, top) {
+    const N10 = Math.round(sr * 5e-3), W3 = N10 + Math.round(sr * 0.012), D8 = [new Float32Array(N10), new Float32Array(N10)], box7 = new Float32Array(N10).fill(1), q = new Float32Array(W3 + 1), qi = new Float64Array(W3 + 1), k = 1 - Math.exp(-1 / (sr * 0.24));
+    let sum4 = N10, r = 1, i = 0, h3 = 0, e = 0, low2 = 1;
+    return { get low() {
+      const v = low2;
+      low2 = 1;
+      return v;
+    }, run(I2, O2) {
+      const n = O2[0].length, L2 = I2[0], R5 = I2[1] || I2[0];
+      for (let s = 0; s < n; s++, i++) {
+        const l = L2 ? L2[s] : 0, d = R5 ? R5[s] : 0, p = Math.max(Math.abs(l), Math.abs(d)), g = p > top ? top / p : 1;
+        while (e !== h3 && q[(e + W3) % (W3 + 1)] >= g) e = (e + W3) % (W3 + 1);
+        q[e] = g;
+        qi[e] = i;
+        e = (e + 1) % (W3 + 1);
+        if (qi[h3] <= i - W3) h3 = (h3 + 1) % (W3 + 1);
+        const m = q[h3];
+        r = m < r ? m : r + (m - r) * k;
+        const j = i % N10;
+        sum4 += r - box7[j];
+        box7[j] = r;
+        const G7 = Math.min(1, sum4 / N10);
+        if (G7 < low2) low2 = G7;
+        const a = D8[0][j] * G7, b = D8[1][j] * G7;
+        D8[0][j] = l;
+        D8[1][j] = d;
+        O2[0][s] = a > 1 ? 1 : a < -1 ? -1 : a;
+        if (O2[1]) O2[1][s] = b > 1 ? 1 : b < -1 ? -1 : b;
+      }
+    } };
+  }
+  var SRC = `${limiter.toString()}
+class L extends AudioWorkletProcessor{constructor(){super();this.l=limiter(sampleRate,0.93)}process(i,o){this.l.run(i[0],o[0]);return true}}registerProcessor('uc-lim',L);`;
+  async function output(C12) {
+    const pre = C12.createGain();
+    let lim;
+    pre.gain.value = 1.22;
+    try {
+      const u = URL.createObjectURL(new Blob([SRC], { type: "application/javascript" }));
+      await C12.audioWorklet.addModule(u);
+      URL.revokeObjectURL(u);
+      lim = new AudioWorkletNode(C12, "uc-lim", { outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
+    } catch (e) {
+      lim = C12.createDynamicsCompressor();
+      lim.threshold.value = -9;
+      lim.knee.value = 6;
+      lim.ratio.value = 20;
+      lim.attack.value = 3e-3;
+      lim.release.value = 0.25;
+      pre.gain.value = 0.6;
+    }
+    pre.connect(lim);
+    lim.connect(C12.destination);
+    return pre;
+  }
+
   // js/audio/field.js
-  var SRC = `const K = ${fieldKernel.toString()}; let air, nw, nh, hp, hf;
+  var SRC2 = `const K = ${fieldKernel.toString()}; let air, nw, nh, hp, hf;
 onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh = m.nh; if (!hp || hp.length !== nw * nh * 2) { hp = new Int32Array(nw * nh * 2); hf = new Float32Array(nw * nh * 2); } }
   const D = m.D || new Float32Array(nw * nh), P = m.P || new Int32Array(nw * nh); K(air, nw, nh, m.x, m.y, D, P, hp, hf); postMessage({ D, P, x: m.x, y: m.y }, [D.buffer, P.buffer]); };`;
   var FieldRunner = class {
@@ -65959,7 +66082,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
       this.n = { hilo: 0, aqui: 0, evitados: 0 };
       this.w = null;
       if (usaHilo) try {
-        const u = URL.createObjectURL(new Blob([SRC], { type: "text/javascript" }));
+        const u = URL.createObjectURL(new Blob([SRC2], { type: "text/javascript" }));
         this.w = new Worker(u);
         URL.revokeObjectURL(u);
         this.w.onmessage = (e) => this.got(e.data);
@@ -67348,9 +67471,9 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
   }
 
   // js/audio/vehicle.js
-  var SRC2 = `${vehicleDSP.toString()}
+  var SRC3 = `${vehicleDSP.toString()}
 class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(sampleRate,o.processorOptions);this.fin=false;this.port.onmessage=(e)=>{if(e.data===0)this.fin=true;else this.d.set(e.data)}}process(i,o){this.d.run(o[0][0]);return !this.fin}}registerProcessor('uc-veh',V);`;
-  var MAX6 = 4;
+  var MAX7 = 4;
   var SURFK = [[0.1, 0.12, 1, 0.5], [0.25, 0.35, 0.6, 0.8], [0.3, 1, 0.4, 0.8], [1, 0.03, 0, 0.12], [0.8, 0.05, 0, 0.5], [0.8, 0.05, 0, 0.7], [0.9, 0.02, 0, 0.2], [0.9, 0, 0, 0.1], [0.5, 0, 0.1, 0.4], [0.15, 0.2, 0.8, 0.8], [0.35, 1.2, 0.3, 1.3], [0.9, 0.02, 0, 0.1], [0.9, 0, 0, 0.1], [0.8, 0, 0, 0.2]];
   function vehicleBank(sr) {
     const r = new RNG(4711), out3 = /* @__PURE__ */ new Map(), mk3 = (k, n, f) => out3.set(k, Array.from({ length: n }, () => f())), N10 = (s) => s * sr | 0;
@@ -67473,7 +67596,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         return b;
       }));
       try {
-        await C12.audioWorklet.addModule(URL.createObjectURL(new Blob([SRC2], { type: "application/javascript" })));
+        await C12.audioWorklet.addModule(URL.createObjectURL(new Blob([SRC3], { type: "application/javascript" })));
         this.ws = true;
       } catch (e) {
         this.ws = false;
@@ -67534,7 +67657,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       this.T -= dt;
       if (this.T <= 0) {
         this.T = 0.25;
-        const near3 = g.vehicles.list.filter((v) => !v.asleep && (v.engine || v.startT > 0 || v.speed > 0.3 || v.rpm > 80) && dist(v.x, v.y, L2.x, L2.y) < 170).sort((a, b) => dist(a.x, a.y, L2.x, L2.y) - dist(b.x, b.y, L2.x, L2.y)).slice(0, MAX6);
+        const near3 = g.vehicles.list.filter((v) => !v.asleep && (v.engine || v.startT > 0 || v.speed > 0.3 || v.rpm > 80) && dist(v.x, v.y, L2.x, L2.y) < 170).sort((a, b) => dist(a.x, a.y, L2.x, L2.y) - dist(b.x, b.y, L2.x, L2.y)).slice(0, MAX7);
         for (const V2 of [...this.voices.values()]) if (!near3.includes(V2.v)) this.close(V2);
         for (const v of near3) if (!this.voices.has(v)) this.open(v);
       }
@@ -67863,7 +67986,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     }
     return out3;
   }
-  var SRC3 = `const K = ${irKernel.toString()}; onmessage = (e) => { const m = e.data, o = K(m.p, m.sr); postMessage({ id: m.id, k: m.k, o }, [o[0].buffer, o[1].buffer]); };`;
+  var SRC4 = `const K = ${irKernel.toString()}; onmessage = (e) => { const m = e.data, o = K(m.p, m.sr); postMessage({ id: m.id, k: m.k, o }, [o[0].buffer, o[1].buffer]); };`;
   function irParams(S14) {
     const x = S14.d[0] + S14.d[RAYS >> 1], y2 = S14.d[RAYS >> 2] + S14.d[RAYS * 3 >> 2];
     let per = 0;
@@ -67889,7 +68012,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         this.S.push({ i, cv: cv3, inp: inp2, sv: null, busy: 0, k: 0 });
       }
       try {
-        const u = URL.createObjectURL(new Blob([SRC3], { type: "text/javascript" }));
+        const u = URL.createObjectURL(new Blob([SRC4], { type: "text/javascript" }));
         this.w = new Worker(u);
         URL.revokeObjectURL(u);
         this.w.onmessage = (m) => this.got(m.data);
@@ -68105,7 +68228,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         to(this.slot(src), g * wf * K6(src) * 1.1 * Math.pow(P4.g, 0.7) * Math.sqrt(P4.tr), pn);
         to(this.cur, g * wf * K6(here) * 0.7 * P4.g, pn);
       }
-      if (o.loud && this.live < 28) this.early(nodes, x, y2, o, P4, g, src);
+      if (o.loud && this.live < 12) this.early(nodes, x, y2, o, P4, g, src);
     }
     // primeros rebotes de un ruido fuerte que no es propio: por cada pared, el punto que da el camino más corto fuente-pared-oído, si se ve desde aquí
     early(nodes, x, y2, o, P4, g, src) {
@@ -68209,7 +68332,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       this.breathIn = true;
     }
     async init(onProgress) {
-      const C12 = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+      const C12 = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.025 });
       this.sfx = C12.createGain();
       this.ambBus = C12.createGain();
       this.ambBus.gain.value = this.vol.amb;
@@ -68226,18 +68349,12 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       this.muffle.Q.value = 0.5;
       this.master = C12.createGain();
       this.master.gain.value = this.vol.master;
-      const lim = C12.createDynamicsCompressor();
-      lim.threshold.value = -3;
-      lim.knee.value = 0;
-      lim.ratio.value = 20;
-      lim.attack.value = 1e-3;
-      lim.release.value = 0.08;
       this.sfx.connect(comp);
       this.ambBus.connect(comp);
       comp.connect(this.muffle);
       this.muffle.connect(this.master);
-      this.master.connect(lim);
-      lim.connect(C12.destination);
+      this.master.connect(await output(C12));
+      this.vox = new Voices(C12);
       this.tin = C12.createOscillator();
       this.tin.frequency.value = 6100;
       this.tinG = C12.createGain();
@@ -68433,7 +68550,8 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       if (!b) return null;
       const P4 = o.pr || this.keen(this.prop(x, y2, o.z ?? 1.2)), lvl = (o.gain ?? 1) * P4.g;
       if (lvl < 15e-4) return null;
-      if (this.active > 72 && lvl < 0.06) return null;
+      const id = key && key.startsWith("gun") ? key + (x | 0) + "," + (y2 | 0) : null;
+      if (!this.vox.room(lvl, id, !key)) return null;
       const C12 = this.ctx, t = C12.currentTime + (o.noDelay ? 0 : P4.delay) + (o.at || 0);
       const s = C12.createBufferSource();
       s.buffer = b;
@@ -68441,7 +68559,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       const vary = !o.noDelay && !o.buf, g = C12.createGain();
       g.gain.value = lvl * (vary ? Math.pow(10, rnd(-1.4, 1) / 20) : 1);
       let tone3 = null;
-      if (vary && lvl > 8e-3) {
+      if (vary && lvl > 8e-3 && this.vox.n < 28) {
         tone3 = C12.createBiquadFilter();
         tone3.type = "peaking";
         tone3.frequency.value = 500 * Math.pow(9, Math.random());
@@ -68475,8 +68593,10 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       }
       s.start(t);
       this.active++;
+      const vc = this.vox.add({ s, g, t, id, lvl, say: !key, dur: b.duration / s.playbackRate.value });
       s.onended = () => {
         this.active--;
+        this.vox.end(vc);
         for (const n of nodes) try {
           n.disconnect();
         } catch (e) {
@@ -78290,7 +78410,7 @@ void main(){
   // js/net/lobby.js
   var $5 = (id) => document.getElementById(id);
   var esc3 = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  var MAX7 = 4;
+  var MAX8 = 4;
   var okKit = (k) => {
     try {
       return !!k && !!k.s && !!k.s.primary && Array.isArray(k.r) && Array.isArray(k.p) && JSON.stringify(k).length < 24e3;
@@ -78408,7 +78528,7 @@ void main(){
           L2.send({ t: "reject", why: "Ten\xE9is versiones distintas del juego." });
           return;
         }
-        if (this.players.length >= MAX7) {
+        if (this.players.length >= MAX8) {
           L2.send({ t: "reject", why: "La partida est\xE1 llena (4 jugadores)." });
           return;
         }
@@ -78612,12 +78732,12 @@ void main(){
       }
       const L2 = on2 ? this.players : [{ idx: 0, name: this.name, role: this.opts.role, gun: this.myGun(), solo: 1 }], N10 = $5("mpList");
       N10.innerHTML = "";
-      $5("mpN").textContent = on2 ? `${L2.length} de ${MAX7}` : "";
+      $5("mpN").textContent = on2 ? `${L2.length} de ${MAX8}` : "";
       if (!on2) {
         this.onChange(this);
         return;
       }
-      for (let k = 0; k < MAX7; k++) {
+      for (let k = 0; k < MAX8; k++) {
         const p = L2[k], e = document.createElement("div");
         e.className = "mpRow" + (p ? (p.idx === this.me ? " me" : "") + (p.idx === 0 || p.rdy ? " ok" : "") : " empty");
         if (!p) {

@@ -16,7 +16,7 @@ function ear(C, az, el) {
 }
 function turn(q, az, el, t, tc) { const x = S(az) * C0(el), y = S(el), z = -C0(az) * C0(el), set = (a, v) => (tc ? a.setTargetAtTime(v, t, tc) : (a.value = v)); set(q.p.positionX, x); set(q.p.positionY, y); set(q.p.positionZ, z); set(q.sh.gain, -8 * rear(az, el)); set(q.pk.gain, 2.5 * front(az, el) - 1.5 * rear(az, el)); set(q.i.gain, LEVEL * (1 - 0.12 * rear(az, el))); }
 export class Space {
-  constructor(e) { this.e = e; this.C = e.ctx; this.ring = new Map(); this.n = 0; }
+  constructor(e) { this.e = e; this.C = e.ctx; this.ring = new Map(); this.n = 0; this.warm = ear(this.C, 0, 0); /* el navegador carga las direcciones al crear la primera: que no sea a mitad de un tiroteo */ }
   get on() { return !!this.e.vol.hr; }
   // la dirección del anillo que toca, hacia un destino (efectos, ambiente…)
   at(dest, az, el) { let M = this.ring.get(dest); if (!M) this.ring.set(dest, (M = new Map())); const e = el > 1.1 ? 2 : el > 0.4 ? 1 : 0, n = e === 2 ? 1 : e ? 12 : 36, i = ((Math.round(az / (2 * PI) * n) % n) + n) % n, k = e * 100 + i; let q = M.get(k); if (!q) { q = ear(this.C, i / n * 2 * PI, [0, 0.78, 1.4][e]); q.p.connect(dest); M.set(k, q); } return q.i; }
