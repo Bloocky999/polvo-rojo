@@ -7,7 +7,7 @@ export class Mouth {
   constructor(g) { this.g = g; g.mouth = this; }
   box(d) { const L = this.g.loot, id = 'q' + d.id; let b = L.boxes.get(id); if (!b && L.auth) { b = L.make(id, { kind: 'mouth', dog: d, x: d.x, y: d.y, title: d.k9.n, grid: new Grid(8, 4, 'Boca') }); L.stamp(b); L.publish(b); } return b || null; }
   of(d) { const b = this.g.loot.boxes.get('q' + d.id); return b && b.grid.items[0] || null; }
-  fits(d, it) { return !NO.test(it.def.id) && (it.def.kg || 0) <= (d.small ? 3.6 : 9); }
+  fits(d, it) { return !NO.test(it.def.id) && (it.def.kg || 0) <= d.br.mouth; }
   team() { const g = this.g; return [...g.humans, ...(g.squad.length ? g.squad : g.mates || []).map((m) => m.a)].filter((o) => o && o.alive && !o.gone && !o.k9 && !o.downed); }
   // qué hay para coger al lado, y qué le interesa más al equipo
   find(d) {

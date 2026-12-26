@@ -10,6 +10,7 @@ import { makeKit } from './kit.js';
 import { gesture, drop } from './gestures.js';
 import { playCues, boltKeys } from './reloadCues.js';
 import { near } from './spatial.js';
+import { kgOf } from './breeds.js';
 import { STEP, GM } from '../world/materials.js';
 
 const PARTS = { head: 35, thorax: 85, stomach: 70, armL: 60, armR: 60, legL: 65, legR: 65 };
@@ -217,9 +218,8 @@ export class Actor {
     // cuanto más se carga, más pesa la pisada y más suena el equipo: ligero se pisa con menos ruido; con 45 kg, casi el doble
     const kn = loadNoise(this, g.time); g.audio?.step(surf, this.x, this.y, Math.min(1.25, loud * (0.55 + 0.45 * kn)), this.isPlayer, this.sprint, kn);
     g.noise(this.x, this.y, (this.crouch ? (slow ? 2 : 3) : this.sprint ? 16 : slow ? 3.5 : 7) * kn, 'step', this);
-    this.foot = -this.foot; const ang = Math.atan2(this.vy, this.vx);
-    if (gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS) { g.fx.footprint(this.x, this.y, ang, this.foot, this.bloody); if (this.sprint && gm === GM.SAND) g.fx.dustStep(this.x, this.y, 0xc8b08a); }
-    else if (this.bloody > 0.05) g.fx.footprint(this.x, this.y, ang, this.foot, this.bloody);
+    // la huella apunta hacia donde mira la cadera, que no siempre es hacia donde anda (de lado, de espaldas)
+    this.foot = -this.foot; const mv = Math.atan2(this.vy, this.vx), rv = Math.abs(angDiff(mv, this.aim)) > 1.9, ang = this.aim + clamp(angDiff(rv ? mv + Math.PI : mv, this.aim), -0.85, 0.85); g.fx.footprint(this.x, this.y, ang, this.foot, this.bloody, kgOf(this), this, this.sprint); if (this.sprint && gm === GM.SAND) g.fx.dustStep(this.x, this.y, 0xc8b08a);
     this.bloody *= 0.8;
     if (g.fx.pools) for (const p of g.fx.pools) if ((p.x - this.x) ** 2 + (p.y - this.y) ** 2 < p.r * p.r) this.bloody = 1;
   }

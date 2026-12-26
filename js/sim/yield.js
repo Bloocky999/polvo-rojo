@@ -23,7 +23,8 @@ export class Yields {
     const g = this.g, a = h.a, W = g.world; if ((a.id * 7919 + (g.seed % 9973) * 31) % 100 < 28) return 0; const N = U.filter((o) => dist(o.x, o.y, a.x, a.y) < SEE && W.los(o.x, o.y, 1.5, a.x, a.y, 1)); if (!N.length) return 0;
     for (const o of near(g, a.x, a.y, 30)) if (o !== a && o.team === 1 && o.alive && !o.downed && !o.asleep && dist(o.x, o.y, a.x, a.y) < (o.sp && a.sp && o.sp.sq === a.sp.sq ? 30 : 13)) return 0; // con los suyos al lado, aguanta
     const d = Math.min(...N.map((o) => dist(o.x, o.y, a.x, a.y))), aim = N.some((o) => !o.k9 && on(o, a, 0.2)), stun = a.stunT > g.time, hu = hurtOf(a); if (!aim && !stun && hu < 0.4) return 0;
-    let p = (N.length > 1 && aim ? 0.05 : 0) + (N.length > 2 ? 0.05 : 0) + (aim && d < 9 ? 0.1 : 0) + hu * 0.12 + (stun ? 0.35 : 0) + (a.bitBy ? 0.25 : 0) + (h.morale < 0.4 ? 0.08 : 0) + (a.supp > 0.6 ? 0.04 : 0) + (a.gun.empty ? 0.1 : 0); if (d > 14) p *= 0.4; if (g.time - (a.lastShot ?? -9) < 0.6) p *= 0.4; return p * 1.3 * (DIFF[g.diff] || 1);
+    if (a.duel && !a.duel.won) return 0; // aún se cree capaz de quitarse al perro de encima
+    let p = (N.length > 1 && aim ? 0.05 : 0) + (N.length > 2 ? 0.05 : 0) + (aim && d < 9 ? 0.1 : 0) + hu * 0.12 + (stun ? 0.35 : 0) + (a.bitBy ? (a.duel && a.duel.won ? 0.5 : 0.25) : 0) + (h.morale < 0.4 ? 0.08 : 0) + (a.supp > 0.6 ? 0.04 : 0) + (a.gun.empty ? 0.1 : 0); if (d > 14) p *= 0.4; if (g.time - (a.lastShot ?? -9) < 0.6) p *= 0.4; return p * 1.3 * (DIFF[g.diff] || 1);
   }
   // tira el arma: deja de ser un enemigo y pasa a ser alguien a quien llevarse, con su ropa y en su sitio
   give(h, fake = RG.next() < (this.g.diff === 'elite' ? 0.2 : 0.13)) {

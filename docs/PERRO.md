@@ -12,11 +12,26 @@ Rol jugable sin armas, pensado para quien quiere jugar en la misma partida sin d
 
 **Distraer** (`js/sim/decoy.js`). Mientras no lleve al equipo al lado, la milicia lo toma por un perro del pueblo: ni le dispara ni sospecha de sus pasos. Si pasa corriendo, lo siguen con la mirada; si ladra dos veces o más, el que esté más cerca va a echarlo y tarda hasta 25 s en volver. Después no hace caso en un buen rato. Deja de colar 100 s si muerde, si lo ven con el equipo a menos de 7 m o si se le ve el arnés (enseguida a menos de 2,6 m, despacio hasta 5,5). Al que va solo se le manda desde la rueda de órdenes.
 
-**Con la boca** (`js/sim/mouth.js`). F coge del suelo o de un cuerpo lo que más le sirva al equipo (hasta 9 kg; los pequeños, 3,6), lo suelta o se lo da a un compañero; un jugador se lo quita con F. Con algo en la boca no ladra, y morder lo suelta. Mientras sujeta a un miliciano, F le quita el arma y se rinde.
+**Con la boca** (`js/sim/mouth.js`). F coge del suelo o de un cuerpo lo que más le sirva al equipo (según la raza, de 2,6 a 12 kg), lo suelta o se lo da a un compañero; un jugador se lo quita con F. Con algo en la boca no ladra, y morder lo suelta. Mientras sujeta a un miliciano, F le quita el arma y se rinde.
 
-**Arrastrar heridos.** F agarra del chaleco a un caído y lo arrastra a 1 m/s (los pequeños, a 0,42). El que va solo lo hace por su cuenta si hay un miliciano disparándole, y lo lleva a donde no lo vean.
+**Arrastrar heridos.** F agarra del chaleco a un caído y lo arrastra entre 0,65 y 0,9 m/s, según lo cerca que esté de su límite. Cuenta el peso del herido con todo lo que lleva (`kgOf`): si pasa de lo que puede su raza, no lo mueve y se le dice cuánto pesa. El que va solo lo hace por su cuenta si hay un miliciano disparándole, y lo lleva a donde no lo vean.
 
-**Morder.** Sujeta 4,2 s: el miliciano no dispara, pierde moral y es más fácil que se rinda. Un compañero puede reducirlo (F) mientras tanto.
+**Morder y forcejear** (`js/sim/tussle.js`). Engancha del brazo: el miliciano no dispara. A partir de ahí tira cada uno con lo suyo. El perro, según raza, cansancio y heridas, y más si quien lo lleva sacude (ratón de lado a lado); el hombre, según lo fuerte que sea, menos si está herido, aturdido o encañonado, y más si un compañero suyo llega a darle patadas al perro. Morder por la espalda o a quien estaba tranquilo da ventaja. Un arco fino junto al brazo dice cómo va. Si lo domina, el hombre acaba de rodillas, lo sujeta 4,5 s más y es cuando puede rendirse; si pierde, sale despedido, se hace daño y tarda unos 2 s en poder morder otra vez, y el miliciano queda libre y avisado. Sin decidirse, dura 4,2 s. Un compañero puede reducirlo (F) mientras tanto.
+
+**Razas** (`js/sim/breeds.js`). Una tabla con lo que corre, aguanta, carga, arrastra, huele, oye, muerde y llama la atención cada una; todo lo demás lee de ahí. En el menú se ven como barras y, al pasar por otra raza, se comparan con la elegida.
+
+| Raza | Peso | Carrera | Arrastra hasta | Boca | Destaca en |
+|---|---|---|---|---|---|
+| Malinois | 29 kg | 9,2 m/s | 109 kg | 7 kg | carrera, mordida |
+| Pastor alemán | 36 | 8,5 | 114 | 9 | oído, completo |
+| Labrador | 32 | 8,0 | 106 | 10 | olfato, boca |
+| Golden | 31 | 7,9 | 104 | 10 | boca, disimulo |
+| Husky | 25 | 8,6 | 117 | 7 | fondo, arrastre |
+| Rottweiler | 50 | 7,4 | 135 | 12 | fuerza, mordida, aguante |
+| Corgi | 13 | 6,6 | nadie | 3,8 | oído, disimulo |
+| Salchicha | 9 | 5,8 | nadie | 2,6 | olfato, disimulo |
+
+Con su equipo de serie, un médico pesa 101 kg; un fusilero, 102; un ametrallador, 113; un antitanque, 119.
 
 **Bombas.** Ni las ve ni las hace saltar. Si ladra a menos de 5 m quedan señaladas para todos.
 

@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v10
+# Protocolo de red · uc-v11
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -175,3 +175,10 @@ Las alforjas son una caja más (`box`, con `k: 'dog'` e identificador `k` + el d
 ## Boca y distracción (uc-v10)
 
 Lo que el perro lleva en la boca es una caja `k: 'mouth'` con identificador `q` + el del perro: cogerlo es sacar de un montón y meter en ella, y lo valida el anfitrión como cualquier registro. `k9give` + compañero, `k9disarm` + miliciano y `k9dec<id>_<x>_<y>` (decímetros) son acciones `opact`. `{ t: 'k9', k: 'tell', id, x }` avisa a quien lleva el perro de que ya no cuela.
+
+## Forcejeo y razas (uc-v11)
+
+- El invitado que lleva el perro manda cada 0,2 s cuánto sacude: `{ t: 'opact', id: 'k9tug<miliciano>_<0-9>', by }`.
+- El anfitrión lleva la cuenta y se la manda a quien lleva el perro: `{ t: 'k9', k: 'duel', id: <perro>, s: 0-1, w: 0|1 }`, cada 0,15 s. `w: 1`: lo ha dominado y puede sujetarlo más.
+- Si lo pierde: `{ t: 'k9', k: 'fling', id: <perro>, a: <rumbo>, d: <daño> }`. La máquina del perro lo hace rodar; los demás lo ven por el gesto `flung`, nuevo en la lista `ACTS`.
+- Si un invitado pide arrastrar a alguien que pesa demasiado para su raza, el anfitrión no lo concede y se lo dice con `{ t: 'k9', k: 'tell' }`.

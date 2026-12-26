@@ -15,7 +15,7 @@ export class Decoy {
   // un miliciano lo tiene a la vista. true: no le parece nada raro y no hay que tratarlo como enemigo
   seen(h, d, r, lit, dt) {
     const g = this.g, t = g.time; if (h.visible && h.tgt && h.tgt !== d && dist(h.tgt.x, h.tgt.y, d.x, d.y) < 7) { this.burn(d, 'Te han visto con el equipo'); return false; }
-    if (r < SEEN) { d.harT = (d.harT || 0) + dt * clamp(lit, 0.1, 1) * (r < 2.6 ? 1.1 : 0.15); d.harS = t; if (d.harT > 1) { this.burn(d, 'Te han visto el arnés'); return false; } }
+    if (r < SEEN * (0.55 + 0.45 * d.br.dis)) { d.harT = (d.harT || 0) + dt * clamp(lit, 0.1, 1) * (r < 2.6 ? 1.1 : 0.15) * d.br.dis; d.harS = t; if (d.harT > 1) { this.burn(d, 'Te han visto el arnés'); return false; } }
     if (QUIET[h.state] && !h.lure && !h.a.act?.two && r < 17 && d.speed > 2 && t > (h.gazeN || 0)) { h.gaze = d; h.gazeT = t + rnd(2.4, 4); h.gazeN = h.gazeT + rnd(9, 15); } return true;
   }
   // hacia dónde mira quien se ha quedado mirando al perro

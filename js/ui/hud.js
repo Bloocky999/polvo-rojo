@@ -186,7 +186,7 @@ export class HUD {
   }
   drawOverlay(inp) {
     const x = this.ox, g = this.g, pc = g.player, a = pc.a, R = g.renderer; x.clearRect(0, 0, innerWidth, innerHeight);
-    if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1; if (pc.dog) { const t = performance.now() / 1000, dt = Math.min(0.1, t - (this.scT || t)); this.scT = t; this.scent.update(dt, a); this.scent.draw(x, R, a, pc.sniff); this.scent.ears(x, R, a, pc.ear); }
+    if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1; if (pc.dog) { const t = performance.now() / 1000, dt = Math.min(0.1, t - (this.scT || t)); this.scT = t; this.scent.update(dt, a); this.scent.draw(x, R, a, pc.sniff); this.scent.ears(x, R, a, pc.ear); this.scent.duel(x, R, a, dt); }
     const [px, py] = R.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
     this.pin(R, inp);
     const rad = clamp(Math.tan(pc.spread) * d * R.view0.ppm, 5, 140), noAim = !!a.mort || !!a.k9; if (a.pv && a.veh) this.sector(x, a, R); x.globalAlpha = noAim ? 0 : 1;

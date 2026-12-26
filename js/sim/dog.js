@@ -16,39 +16,40 @@ import { Mouth } from './mouth.js';
 import { Decoy } from './decoy.js';
 import { onWire } from './traps.js';
 import { VKEYS } from './vehicles.js';
+import { BREEDS, haul, kgOf } from './breeds.js';
+import { Tussle } from './tussle.js';
 import { clamp, dist, angDiff, srnd as rnd } from '../core/util.js';
-export const BREEDS = [
-  { id: 'mal', n: 'Malinois' }, { id: 'gsd', n: 'Pastor alemán' }, { id: 'lab', n: 'Labrador' }, { id: 'gol', n: 'Golden' },
-  { id: 'hus', n: 'Husky' }, { id: 'rot', n: 'Rottweiler', deep: 1 }, { id: 'cor', n: 'Corgi', small: 1 }, { id: 'sal', n: 'Salchicha', small: 1 }];
+export { BREEDS };
 export const COLLARS = [['Rojo', 0xb3261e], ['Naranja', 0xd9761a], ['Arena', 0xb79a63], ['Verde', 0x4d6a34], ['Azul', 0x2c5a94], ['Negro', 0x1c1d1f]];
 const NAMES = ['Rex', 'Kira', 'Thor', 'Nala', 'Zeus', 'Luna', 'Max', 'Duna'];
 // aspecto que llega de fuera (menú, red): solo vale lo conocido
 export function dogLook(q, k = 0) { q = q || {}; return { b: Number.isInteger(q.b) && BREEDS[q.b] ? q.b : k % BREEDS.length, c: Number.isInteger(q.c) && COLLARS[q.c] ? q.c : k % COLLARS.length, n: String(q.n || '').replace(/[<>&"]/g, '').trim().slice(0, 12) || NAMES[k % NAMES.length] }; }
-export const RUN = 8.4, TROT = 4.3, HOLD = 4.2, BACK = 70; // m/s a la carrera y al trote · s que sujeta a alguien · s que tarda en volver si nadie lo cura
+export const HOLD = 4.2, BACK = 70; // s que sujeta a alguien · s que tarda en volver si nadie lo cura
 const PET = 2.6, EAR = { step: 1, voice: 1, door: 1, glass: 1, engine: 1 };
 
 export class Dog extends Actor {
   constructor(g, o) {
     super(g, Object.assign({}, o, { team: 0, guns: ['g19'], kit: 'operator', role: 'k9', mags: 0, bandages: 0, armor: { plate: 0, helmet: 0 } })); const q = this.guns[0]; q.mag = q.chamber = 0; q.mags = [];
-    this.k9 = dogLook(o.k9, this.id); this.small = !!BREEDS[this.k9.b].small; this.bagK = 1; this.pn = this.k9.n; this.unarmed = true; this.r = 0.19; this._hd = this.aim; this.petT = 0; this.downT = 0; this.sniffK = 0;
+    this.k9 = dogLook(o.k9, this.id); this.small = !!this.br.small; this.bagK = 1; this.pn = this.k9.n; this.unarmed = true; this.r = 0.19; this._hd = this.aim; this.petT = 0; this.downT = 0; this.sniffK = 0;
   }
   get gait() { return this.sprint ? 1.9 : this.speed > 2.6 ? 0.92 : 0.5; } // m entre apoyos: al galope caen casi juntas las cuatro patas
+  get br() { return BREEDS[this.k9.b]; } // su raza: en qué es bueno y en qué no
   get goggles() { return false; }
   get lying() { return this.downed; }
   // los ojos, algo más altos que los de un perro: a su altura real no se vería nada por encima de un parapeto
   get eyeZ() { return this.zs ? this.zs[1] - 0.1 : this.downed ? 0.3 : 1.05; }
   get muzzleZ() { return this.zs ? this.zs[1] - 0.2 : 0.5; }
-  get height() { return this.zs ? this.zs[1] : this.downed ? 0.28 : this.crouch ? 0.74 : 0.66; }
-  get torsoZ() { return this.zs ? this.zs[0] * 0.45 + this.zs[1] * 0.55 : this.downed ? 0.16 : 0.42; }
+  get height() { return this.zs ? this.zs[1] : this.downed ? 0.28 : (this.crouch ? 0.74 : 0.66) * (this.small ? 0.62 : 1); }
+  get torsoZ() { return this.zs ? this.zs[0] * 0.45 + this.zs[1] * 0.55 : this.downed ? 0.16 : this.small ? 0.26 : 0.42; }
   // hacia dónde está puesto el cuerpo: corriendo, hacia donde va; quieto, gira cuando la cabeza ya no da más
   heading(dt) { const m = this.speed > 0.45 && !(this.act && (this.act.back || this.act.type === 'drag')), to = m ? Math.atan2(this.vy, this.vx) : this.aim, d = angDiff(to, this._hd), lim = m ? 0 : 0.95; if (Math.abs(d) > lim) this._hd += clamp(d - Math.sign(d) * lim, -dt * 11, dt * 11); return this._hd; }
   // en qué parte le ha dado una bala que pasa por (x, y): de la cabeza a la cola
   partAt(x, y, k) { const u = (x - this.x) * Math.cos(this._hd) + (y - this.y) * Math.sin(this._hd); return u > 0.13 ? (k < 0.4 ? 'head' : 'thorax') : u > -0.04 ? 'thorax' : k < 0.5 ? 'stomach' : k < 0.75 ? 'legL' : 'legR'; }
   onStep() {
     const g = this.g, W = g.world, i = W.idx(this.x, this.y); if (i < 0) return; const run = this.sprint; g.audio?.paw?.(W.debris[i] ? 'glass' : STEP[W.gmat[i]], this.x, this.y, run, this.isPlayer);
-    g.noise(this.x, this.y, run ? 6 : 2.5, 'step', this); this.foot = -this.foot; g.fx.footprint?.(this.x, this.y, Math.atan2(this.vy, this.vx), this.foot, this.bloody, 1); this.bloody *= 0.8;
+    g.noise(this.x, this.y, (run ? 6 : 2.5) * (0.7 + this.br.kg * 0.0095), 'step', this); this.foot = -this.foot; g.fx.footprint?.(this.x, this.y, Math.atan2(this.vy, this.vx), this.foot, this.bloody, this.br.kg + (this.bagK < 1 ? 4 : 0), this, run); this.bloody *= 0.8;
   }
-  takeHit(part, dmg, E, dx, dy, s, force) { if (this.downed) return null; return super.takeHit(part, this.remote ? dmg : dmg * 0.6, E, dx, dy, s, force); }
+  takeHit(part, dmg, E, dx, dy, s, force) { if (this.downed) return null; return super.takeHit(part, this.remote ? dmg : dmg * this.br.hurt, E, dx, dy, s, force); }
   blast(k, x, y, by) { if (!this.downed) super.blast(this.remote ? k : k * 0.75, x, y, by); }
   // en vez de morir, cae
   die() { if (this.alive && !this.downed && !this.remote) this.drop(); else this.health.dead = false; }
@@ -84,19 +85,19 @@ export class DogCtl extends PlayerCtl {
     if (a.downed) { a.sprint = false; if (!g.drag.on(a)) a.move(dt, 0, 0); a.aim += clamp(angDiff(look, a.aim), -dt * 2, dt * 2); return; }
     if (K.pressed('Space') && this.barkCD <= 0) { this.barkCD = 0.36; a.bark(); }
     if (a.act && a.act.type === 'vault') { vaultStep(a, dt); a.aim += clamp(angDiff(Math.atan2(a.act.y - a.act.y0, a.act.x - a.act.x0), a.aim), -dt * 9, dt * 9); return; }
-    if (a.trans) return;
+    if (g.k9.tussle.roll(a, dt)) return; if (a.trans) return;
     if (a.veh) { a.sprint = a.crouch = false; a.aim = look; if (K.pressed(VKEYS.subir)) g.vehicles.leave(a); this.rest1(dt); return; }
-    if (a.bit) { this.hang(dt, K); return; } if (g.drag.of(a)) { this.pull(dt, K, look, inp); return; }
+    if (a.bit) { this.hang(dt, K, look); return; } if (g.drag.of(a)) { this.pull(dt, K, look, inp); return; }
     // lo que tiene a mano con la boca: algo del suelo, o un herido del que tirar
-    if ((this.reT = (this.reT || 0) - dt) <= 0 || a.held9 !== this.h0) { this.reT = 0.15; this.h0 = a.held9; this.loot = a.held9 || a.act?.two ? null : g.mouth.find(a); this.hurt = a.held9 ? null : g.drag.near(a); this.mate = a.held9 ? g.mouth.mate(a) : null; }
+    if ((this.reT = (this.reT || 0) - dt) <= 0 || a.held9 !== this.h0) { this.reT = 0.15; this.h0 = a.held9; this.loot = a.held9 || a.act?.two ? null : g.mouth.find(a); this.hurt = a.held9 ? null : g.drag.near(a); this.fat = a.held9 || this.hurt ? null : g.drag.heavy(a); this.mate = a.held9 ? g.mouth.mate(a) : null; }
     // moverse: al trote; con Mayúsculas, a la carrera; con Control, agazapado y sin ruido
     let mx = (K.held('KeyD') ? 1 : 0) - (K.held('KeyA') ? 1 : 0), my = (K.held('KeyS') ? 1 : 0) - (K.held('KeyW') ? 1 : 0); if (!inp.locked && (inp.ax || inp.ay)) { mx = inp.ax; my = inp.ay; } const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
     const still = a.petT > g.time && !ml || g.actors.some((o) => o !== a && o.act && o.act.type === 'aid' && o.act.target === a); if (still) mx = my = 0;
     if (K.pressed('KeyC')) this.sitT = !this.sitT; if (ml) this.sitT = false; a.crouch = !!this.sitT; const slow = K.held('ControlLeft') || K.held('AltLeft'); a.low = slow && ml > 0;
     a.sprint = !still && ml > 0 && !slow && !smell && (K.held('ShiftLeft') || !!inp.sprint) && this.stamina > 0.05; a.walk = slow;
-    if (this.lunge) { this.lunge.t -= dt; a.sprint = true; a.move(dt, Math.cos(this.lunge.a) * 9.5, Math.sin(this.lunge.a) * 9.5, 90, 40); a.aim = this.lunge.a; if (this.snap() || this.lunge.t <= 0) this.lunge = null; return; }
-    const sp = (a.sprint ? RUN * a.bagK * (a.held9 ? 1 - Math.min(0.22, (a.held9.def.kg || 0) * 0.045) : 1) : slow ? 1.7 : TROT) * clamp(a.health.legFactor(), 0.45, 1) * (smell ? 0.7 : 1) * (0.72 + 0.28 * Math.min(1, this.stamina * 3)); a.move(dt, mx * sp, my * sp, a.sprint ? 20 : 26, 26);
-    if (a.sprint && a.speed > 3) this.stamina = Math.max(0, this.stamina - dt * 0.045); else this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.3 ? 0.22 : 0.13));
+    if (this.lunge) { this.lunge.t -= dt; a.sprint = true; { const v = Math.max(7.6, a.br.run * 1.08); a.move(dt, Math.cos(this.lunge.a) * v, Math.sin(this.lunge.a) * v, 90, 40); } a.aim = this.lunge.a; if (this.snap() || !this.lunge || this.lunge.t <= 0) this.lunge = null; return; }
+    const sp = (a.sprint ? a.br.run * a.bagK * (a.held9 ? 1 - Math.min(0.3, (a.held9.def.kg || 0) / a.br.mouth * 0.24) : 1) : slow ? 1.7 : a.br.trot) * clamp(a.health.legFactor(), 0.45, 1) * (smell ? 0.7 : 1) * (0.72 + 0.28 * Math.min(1, this.stamina * 3)); a.move(dt, mx * sp, my * sp, a.sprint ? 20 : 26, 26);
+    if (a.sprint && a.speed > 3) this.stamina = Math.max(0, this.stamina - dt * 0.045 / a.br.st); else this.stamina = Math.min(1, this.stamina + dt * (a.speed < 0.3 ? 0.22 : 0.13));
     a.aim += clamp(angDiff(look, a.aim), -dt * 13, dt * 13);
     // jadea al parar después de correr, y olfatea
     this.panT = (this.panT || 0) - dt; if (this.panT <= 0 && this.stamina < 0.62 && a.speed < 5) { this.panT = 1.25; a.cry('dog_pant', 0.5 * (1.1 - this.stamina)); } if (smell) { this.snT = (this.snT || 0) - dt; if (this.snT <= 0) { this.snT = 0.75 + rnd(0, 0.5); a.cry('dog_sniff', 0.55); } } else this.snT = 0.1;
@@ -117,27 +118,30 @@ export class DogCtl extends PlayerCtl {
   pull(dt, K, look, inp) {
     const a = this.a, g = this.g, o = g.drag.of(a).o; if (K.pressed('KeyF') || K.mouseL) { if (K.mouseL) this.trigLatch = true; g.drag.drop(a); return; } let mx = (K.held('KeyD') ? 1 : 0) - (K.held('KeyA') ? 1 : 0), my = (K.held('KeyS') ? 1 : 0) - (K.held('KeyW') ? 1 : 0); if (!inp.locked && (inp.ax || inp.ay)) { mx = inp.ax; my = inp.ay; } const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
     if (g.actors.some((q) => q !== a && q.alive && q.act && q.act.type === 'aid' && q.act.target === o)) mx = my = 0; const dx = o.x - a.x, dy = o.y - a.y, d = Math.hypot(dx, dy) || 1, to = (mx * dx + my * dy) / d; if (to > 0 && d < 0.75) { mx -= dx / d * to; my -= dy / d * to; }
-    this.stamina = clamp(this.stamina + dt * (ml ? -0.035 : 0.08), 0, 1); const sp = (a.small ? 0.42 : 1) * a.health.legFactor() * (0.6 + 0.4 * Math.min(1, this.stamina * 3)); a.sprint = a.crouch = a.low = false; a.move(dt, mx * sp, my * sp, 5, 12); a.aim += clamp(angDiff(Math.atan2(dy, dx) + clamp(angDiff(look, Math.atan2(dy, dx)), -0.5, 0.5), a.aim), -dt * 6, dt * 6); tug(a, dt, ml);
+    this.stamina = clamp(this.stamina + dt * (ml ? -0.035 / a.br.st : 0.08), 0, 1); const sp = haul(a.br, kgOf(o)) * a.health.legFactor() * (0.6 + 0.4 * Math.min(1, this.stamina * 3)); a.sprint = a.crouch = a.low = false; a.move(dt, mx * sp, my * sp, 5, 12); a.aim += clamp(angDiff(Math.atan2(dy, dx) + clamp(angDiff(look, Math.atan2(dy, dx)), -0.5, 0.5), a.aim), -dt * 6, dt * 6); tug(a, dt, ml);
   }
-  hang(dt, K) { const a = this.a, B = a.bit; hangOn(a, dt); if (a.bit && B.t > 0.8 && !B.dis && canDisarm(B.o) && K.pressed('KeyF')) { B.dis = 1; this.g.k9.ask('disarm', B.o.id, a); } this.stamina = Math.min(1, this.stamina + dt * 0.05); if (a.bit && (B.t > HOLD || (B.t > 0.4 && (K.pressed('KeyE') || (K.mouseL && !this.trigLatch))))) letGo(a); if (!K.mouseL) this.trigLatch = false; else this.trigLatch = true; if (!a.bit) this.biteCD = 1; }
+  // colgado del brazo: mover el ratón de lado a lado es sacudir la cabeza, y tira más
+  hang(dt, K, look) {
+    const a = this.a, B = a.bit; { const v = B.lk === undefined ? 0 : Math.abs(angDiff(look, B.lk)) / Math.max(dt, 0.004), mv = ['KeyA', 'KeyD', 'KeyW', 'KeyS'].some((k) => K.held(k)) ? 0.3 : 0; B.lk = look; B.tug = (B.tug || 0) + (clamp(v / 5 + mv, 0, 1) - (B.tug || 0)) * Math.min(1, dt * (v > 2 ? 9 : 3)); a.tug9 = B.tug; this.stamina = Math.max(0.05, this.stamina - dt * 0.05 * B.tug / a.br.st); if ((B.sh = (B.sh || 0) - dt) <= 0) { B.sh = 0.2; this.g.k9.ask('tug', `${B.o.id}_${Math.round(B.tug * 9)}`, a); } }
+    hangOn(a, dt); if (a.bit && B.t > 0.8 && !B.dis && (B.s ?? 1) > 0.5 && canDisarm(B.o) && K.pressed('KeyF')) { B.dis = 1; this.g.k9.ask('disarm', B.o.id, a); } this.stamina = Math.min(1, this.stamina + dt * 0.05); if (a.bit && (B.t > (B.max || HOLD) || (B.t > 0.4 && (K.pressed('KeyE') || (K.mouseL && !this.trigLatch))))) letGo(a); if (!K.mouseL) this.trigLatch = false; else this.trigLatch = true; if (!a.bit) this.biteCD = Math.max(this.biteCD, 1); }
   // lo que puede hacer ahora mismo, para la interfaz: [tecla, texto, sitio en el mundo]
   hints() {
-    const a = this.a, g = this.g; if (a.downed) return [['', 'Malherido: que te curen, o espera y volverás con el equipo']]; if (a.trans) return []; if (a.bit) return [['Clic', 'Soltar'], ...(canDisarm(a.bit.o) && !a.bit.dis ? [['F', 'Quitarle el arma']] : [])]; if (g.drag.of(a)) return [['F', 'Soltarlo']]; if (a.veh) return g.time - (this.vehT ?? (this.vehT = g.time)) < 6 ? [['E', 'Bajar']] : []; this.vehT = undefined; const out = [];
+    const a = this.a, g = this.g; if (a.downed) return [['', 'Malherido: que te curen, o espera y volverás con el equipo']]; if (a.trans) return []; if (a.act?.type === 'flung') return []; if (a.bit) return [...(a.bit.t < 2.2 && !a.bit.max ? [['Ratón', 'Sacudir, de lado a lado']] : [['Clic', 'Soltar']]), ...(canDisarm(a.bit.o) && !a.bit.dis && (a.bit.s ?? 1) > 0.5 ? [['F', 'Quitarle el arma']] : [])]; if (g.drag.of(a)) return [['F', 'Soltarlo']]; if (a.veh) return g.time - (this.vehT ?? (this.vehT = g.time)) < 6 ? [['E', 'Bajar']] : []; this.vehT = undefined; const out = [];
     let b = null; for (const o of near(g, a.x, a.y, 3.2)) if (biteable(a, o) && (!b || dist(o.x, o.y, a.x, a.y) < dist(b.x, b.y, a.x, a.y))) b = o; if (b) out.push(['Clic', 'Morder', { x: b._dx ?? b.x, y: b._dy ?? b.y }]);
-    if (this.cloth) out.push(['F', 'Oler el pañuelo del rehén', { x: this.cloth._dx ?? this.cloth.x, y: this.cloth._dy ?? this.cloth.y }]); else if (a.held9) { const M = this.mate, n = a.held9.def.short || a.held9.def.name; if (M) out.push([M.human ? '' : 'F', M.human ? 'Quieto: que lo coja' : `Dar ${n}`, { x: M._dx ?? M.x, y: M._dy ?? M.y }]); else if (g.time - (this.grabT ?? -9) < 4) out.push(['F', `Soltar ${n}`]); } else if (this.hurt) out.push(['F', 'Arrastrar', { x: this.hurt._dx ?? this.hurt.x, y: this.hurt._dy ?? this.hurt.y }]); else if (this.loot) out.push(['F', `Coger ${this.loot.it.def.short || this.loot.it.def.name}`, { x: this.loot.b.x, y: this.loot.b.y }]); else { const M = g.saddle.needy(a, 45); if (M) out.push(['', dist(M.x, M.y, a.x, a.y) < 3 ? 'Quieto: que coja' : 'Va corto de munición', { x: M._dx ?? M.x, y: M._dy ?? M.y }]); }
+    if (this.cloth) out.push(['F', 'Oler el pañuelo del rehén', { x: this.cloth._dx ?? this.cloth.x, y: this.cloth._dy ?? this.cloth.y }]); else if (a.held9) { const M = this.mate, n = a.held9.def.short || a.held9.def.name; if (M) out.push([M.human ? '' : 'F', M.human ? 'Quieto: que lo coja' : `Dar ${n}`, { x: M._dx ?? M.x, y: M._dy ?? M.y }]); else if (g.time - (this.grabT ?? -9) < 4) out.push(['F', `Soltar ${n}`]); } else if (this.hurt) out.push(['F', 'Arrastrar', { x: this.hurt._dx ?? this.hurt.x, y: this.hurt._dy ?? this.hurt.y }]); else if (this.fat && !this.loot) out.push(['', a.br.pull ? `Pesa demasiado para ti: ${Math.round(kgOf(this.fat))} kg` : 'Eres muy pequeño para tirar de él', { x: this.fat._dx ?? this.fat.x, y: this.fat._dy ?? this.fat.y }]); else if (this.loot) out.push(['F', `Coger ${this.loot.it.def.short || this.loot.it.def.name}`, { x: this.loot.b.x, y: this.loot.b.y }]); else { const M = g.saddle.needy(a, 45); if (M) out.push(['', dist(M.x, M.y, a.x, a.y) < 3 ? 'Quieto: que coja' : 'Va corto de munición', { x: M._dx ?? M.x, y: M._dy ?? M.y }]); }
     if (this.car && a.speed < 5) { const [x, y] = this.car.v.toWorld(...this.car.A.out); out.push(this.car.seat < 0 ? ['', 'No hay sitio', { x, y }] : ['E', 'Subir', { x, y }]); } else if (this.door) out.push(['F', 'Rascar para que te abran', { x: this.door.cx, y: this.door.cy }]); return out;
   }
 }
 export const ctlFor = (g, a) => (a.k9 ? new DogCtl(g, a) : new PlayerCtl(g, a));
 // quien lleva la prenda del rehén: vale cualquiera del equipo que esté al lado
 const carrier = (g, a) => { let b = null; for (const o of near(g, a.x, a.y, 2)) if (o !== a && !o.k9 && o.team === 0 && o.alive && !o.captive && !o.hostage && !o.veh && !o.downed && (!b || dist(o.x, o.y, a.x, a.y) < dist(b.x, b.y, a.x, a.y))) b = o; return b; };
-const biteable = (a, o) => o !== a && o.alive && o.team === 1 && !o.downed && !o.gone && !o.veh && !o.trans && !o.asleep && !(o.human && o.isPlayer) && !(o.bitT > a.g.time);
+const biteable = (a, o) => o !== a && o.alive && o.team === 1 && !o.downed && !o.gone && !o.veh && !o.trans && !o.asleep && !(o.human && o.isPlayer) && !(o.bitT > a.g.time) && !(o.bitN > a.g.time);
 const canDisarm = (o) => o.alive && !(o.sp && o.sp.vip) && !o.human;
 // el esfuerzo de tirar: gruñe bajito de vez en cuando
 function tug(a, dt, on) { if (!on) return; a.tugT = (a.tugT || 0.6) - dt; if (a.tugT <= 0) { a.tugT = rnd(1.6, 2.8); a.cry('dog_growl', 0.35); } }
 // colgado del brazo: el perro va pegado a él y tira
 function hangOn(a, dt) {
-  const B = a.bit, o = B.o, g = a.g; B.t += dt; if (!o.alive || o.gone || o.downed || dist(o.x, o.y, a.x, a.y) > 2.6) { letGo(a); return; } const w = o.aim + 0.95 + Math.sin(g.time * 5) * 0.16, x = o.x + Math.cos(w) * 0.94, y = o.y + Math.sin(w) * 0.94, k = Math.min(1, dt * 12), W = g.world, i = W.idx(x, y);
+  const B = a.bit, o = B.o, g = a.g; B.t += dt; if (!o.alive || o.gone || o.downed || dist(o.x, o.y, a.x, a.y) > 2.6) { letGo(a); return; } const w = o.aim + 0.95 + Math.sin(g.time * (5 + 3 * (1 - (B.s ?? 0.6)))) * (0.1 + 0.2 * (1 - (B.s ?? 0.6))), x = o.x + Math.cos(w) * 0.94, y = o.y + Math.sin(w) * 0.94, k = Math.min(1, dt * 12), W = g.world, i = W.idx(x, y);
   a.px = a.x; a.py = a.y; if (i >= 0 && !W.block[i]) { a.x += (x - a.x) * k; a.y += (y - a.y) * k; } a.vx = a.vy = a.speed = 0; a.aim = a._hd = Math.atan2(o.y - a.y, o.x - a.x); a.sprint = a.crouch = false; if (!a.act || a.act.type !== 'bitehold') a.act = { type: 'bitehold', t: 0, dur: 0.5, loop: true, two: 1, back: 1 }; B.g = (B.g ?? 0) - dt; if (B.g <= 0) { B.g = 1.35; a.cry('dog_growl', 0.9); }
 }
 function letGo(a) { const B = a.bit; a.bit = null; if (a.act && a.act.type === 'bitehold') a.act = null; if (B) a.g.k9.ask('free', B.o.id, a); }
@@ -151,7 +155,7 @@ export class DogAI extends Escorted {
   // milicianos a los que se tira: cerca de él, a la vista, y sin alejarse del equipo
   prey() { const a = this.a, g = this.g, O = this.order, on = O.type === 'hold' && O.x !== undefined, P = on ? O : this.lead; let b = null; if (g.time < this.biteT || this.dec || this.cas9) return null; for (const h of g.hostiles) { const o = h.a, d = dist(o.x, o.y, a.x, a.y); if (d > 15 || !biteable(a, o) || o.mount || o.act?.type === 'hands' || dist(o.x, o.y, P.x, P.y) > (on ? 14 : 24) || !g.world.los(a.x, a.y, 1, o.x, o.y, 1.1)) continue; if (h.state !== 'combat' && h.state !== 'alert' && d > 6 && g.time - (P.lastShot ?? -99) > 12) continue; if (!b || d < b.d) b = { o, d }; } return b && b.o; }
   think() {
-    const a = this.a, g = this.g, t = g.time; if (a.downed) { this.path = null; this.goal9 = null; this.status = 'Malherido'; return; } if (this.state === 'wounded') this.state = 'follow'; if (a.bit || a.veh || a.trans || a.act?.two) { if (a.veh || a.trans) super.think(); else this.path = null; return; } if (this.order.type === 'stay') this.order.type = 'hold';
+    const a = this.a, g = this.g, t = g.time; if (a.downed) { this.path = null; this.goal9 = null; this.status = 'Malherido'; return; } if (this.state === 'wounded') this.state = 'follow'; if (a.bit || a.veh || a.trans || a.act?.two || a.flgT > t) { if (a.veh || a.trans) super.think(); else this.path = null; return; } if (this.order.type === 'stay') this.order.type = 'hold';
     const o = this.prey(); if (o) { this.goal9 = o; this.mine = null; this.status = 'A por él'; if (!this.path || this.repathT <= t) { this.goto(o.x, o.y, 9000); this.repathT = t + 0.35; } return; } if (this.goal9) { this.goal9 = null; this.path = null; this.repathT = 0; }
     // mandado a distraer: va, ladra hasta que alguien se le acerca (o se cansa) y vuelve con el equipo dando un rodeo
     if (this.dec) { const D = this.dec, d = dist(a.x, a.y, D.x, D.y); this.state = 'follow'; this.status = 'Distrae'; if (!D.at && d > 1.6) { if (!this.path || this.repathT <= t) { if (!this.goto(D.x, D.y, 200000) || t > D.end) this.dec = null; this.repathT = t + 1.5; } return; } if (!D.at) { D.at = t; this.path = null; } const m = a.lureBy; if (t > D.at + 15 || (D.n > 2 && m && m.lure && dist(m.a.x, m.a.y, a.x, a.y) < 6) || !g.k9.decoy.stray(a)) { this.dec = null; this.back(); return; } if (t > this.barkT) { this.barkT = t + rnd(1.1, 1.7); D.n++; a.bark(); } return; }
@@ -160,7 +164,7 @@ export class DogAI extends Escorted {
     // ha oído algo que los demás no oyen: se para, levanta las orejas hacia allí y gruñe bajo
     if (this.snd) { if (t < this.snd.t && !a.supp) { this.path = null; this.status = 'Oye algo'; return; } this.snd = null; }
     // huele explosivos: se planta delante y ladra
-    if (!this.mine || this.mine.st > 0) { this.mine = null; if (this.order.type === 'follow') for (const m of g.mines.list) if (m.st === 0 && dist(m.x, m.y, a.x, a.y) < 11) { this.mine = m; break; } }
+    if (!this.mine || this.mine.st > 0) { this.mine = null; if (this.order.type === 'follow') for (const m of g.mines.list) if (m.st === 0 && dist(m.x, m.y, a.x, a.y) < 11 * a.br.nose) { this.mine = m; break; } }
     if (this.mine) { const m = this.mine, d = dist(m.x, m.y, a.x, a.y); this.status = 'Huele algo'; if (d > 3.4) { if (!this.path || this.repathT <= t) { const k = Math.atan2(a.y - m.y, a.x - m.x); this.goto(m.x + Math.cos(k) * 2.9, m.y + Math.sin(k) * 2.9); this.repathT = t + 1; } } else { this.path = null; if (t > this.barkT) { this.barkT = t + 0.5; a.aim = Math.atan2(m.y - a.y, m.x - a.x); a.bark(); } } return; }
     // tras el rastro del rehén: va por delante, para a esperar si el equipo se queda atrás y se planta en la puerta
     if (this.track && g.trail.L && this.order.type !== 'hold') { const q = g.trail.step(this); this.state = 'follow'; if (q.at || q.wait) { this.path = null; this.nose = 0; this.sit9 = 1; this.status = q.at ? 'Es aquí' : 'Os espera'; if (t > this.barkT) { this.barkT = t + (q.at ? 2 : 4); const L = this.lead; if (q.wait && L) a.aim = Math.atan2(L.y - a.y, L.x - a.x); a.cry('dog_whine', 0.9); } return; }
@@ -181,31 +185,31 @@ export class DogAI extends Escorted {
   follow() { this.track = {}; this.path = null; this.repathT = 0; if (this.order.type === 'hold') this.order = { type: 'follow' }; }
   back() { this.order = { type: 'follow' }; this.path = null; this.repathT = 0; }
   act(dt) {
-    const a = this.a, g = this.g, o = this.goal9; if (a.downed) { a.move(dt, 0, 0); return; } if (a.act && a.act.type === 'vault') { vaultStep(a, dt); return; } if (a.bit) { hangOn(a, dt); if (a.bit && a.bit.t > HOLD) { letGo(a); this.biteT = g.time + 7; } if (!a.bit) this.biteT = Math.max(this.biteT, g.time + 4); return; }
-    if (a.petT > g.time) { a.move(dt, 0, 0); a.crouch = false; return; }
-    if (o && biteable(a, o)) { const d = dist(o.x, o.y, a.x, a.y); a.crouch = false; if (d < 1.15) { a.bit = { o, t: 0 }; a.act = { type: 'bite', t: 0, dur: 0.3 }; a.cry('dog_snarl', 1.1); g.k9.bite(a, o); return; } a.sprint = true; if (d < 4) { this.path = null; const k = Math.atan2(o.y - a.y, o.x - a.x); a.move(dt, Math.cos(k) * RUN, Math.sin(k) * RUN, 24, 26); a.aim = k; } else { const f = this.followPath(dt, RUN); a.sprint = true; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 9, dt * 9); } return; }
-    if (this.dec) { a.low = a.crouch = false; const f = this.followPath(dt, this.dec.at ? 0 : RUN * 0.85); a.sprint = f !== null && !this.dec.at; const m = a.lureBy; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 9, dt * 9); else if (m) a.aim += clamp(angDiff(Math.atan2(m.a.y - a.y, m.a.x - a.x), a.aim), -dt * 6, dt * 6); return; }
-    if (this.cas9) { const C = this.cas9; a.low = a.crouch = false; const f = this.followPath(dt, C.on ? (a.small ? 0.42 : 1) : RUN * a.bagK); a.sprint = !C.on && f !== null; if (C.on) { a.aim = Math.atan2(C.o.y - a.y, C.o.x - a.x); tug(a, dt, f !== null); } else if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 9, dt * 9); return; }
+    const a = this.a, g = this.g, o = this.goal9; if (a.downed) { a.move(dt, 0, 0); return; } if (a.act && a.act.type === 'vault') { vaultStep(a, dt); return; } if (a.bit) { hangOn(a, dt); if (a.bit && a.bit.t > (a.bit.max || HOLD)) { letGo(a); this.biteT = g.time + 7; } if (!a.bit) this.biteT = Math.max(this.biteT, g.time + 4); return; }
+    if (g.k9.tussle.roll(a, dt)) return; if (a.petT > g.time) { a.move(dt, 0, 0); a.crouch = false; return; }
+    if (o && biteable(a, o)) { const d = dist(o.x, o.y, a.x, a.y); a.crouch = false; if (d < 1.15) { a.bit = { o, t: 0 }; a.act = { type: 'bite', t: 0, dur: 0.3 }; a.cry('dog_snarl', 1.1); g.k9.bite(a, o); return; } a.sprint = true; if (d < 4) { this.path = null; const k = Math.atan2(o.y - a.y, o.x - a.x); a.move(dt, Math.cos(k) * a.br.run, Math.sin(k) * a.br.run, 24, 26); a.aim = k; } else { const f = this.followPath(dt, a.br.run); a.sprint = true; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 9, dt * 9); } return; }
+    if (this.dec) { a.low = a.crouch = false; const f = this.followPath(dt, this.dec.at ? 0 : a.br.run * 0.85); a.sprint = f !== null && !this.dec.at; const m = a.lureBy; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 9, dt * 9); else if (m) a.aim += clamp(angDiff(Math.atan2(m.a.y - a.y, m.a.x - a.x), a.aim), -dt * 6, dt * 6); return; }
+    if (this.cas9) { const C = this.cas9; a.low = a.crouch = false; const f = this.followPath(dt, C.on ? haul(a.br, kgOf(C.o)) : a.br.run * a.bagK); a.sprint = !C.on && f !== null; if (C.on) { a.aim = Math.atan2(C.o.y - a.y, C.o.x - a.x); tug(a, dt, f !== null); } else if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 9, dt * 9); return; }
     if (this.snd && !this.path) { a.move(dt, 0, 0); a.sprint = a.crouch = a.low = false; a.aim += clamp(angDiff(Math.atan2(this.snd.y - a.y, this.snd.x - a.x), a.aim), -dt * 7, dt * 7); return; }
-    if (this.mine) { const f = this.followPath(dt, TROT); a.sprint = false; a.crouch = f === null; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 8, dt * 8); return; }
-    if (this.track && (this.nose || this.sit9)) { if (this.sit9) { a.move(dt, 0, 0); a.sprint = false; a.crouch = true; if (a.act && a.act.type === 'sniff') a.act = null; return; } a.crouch = a.low = false; const f = this.followPath(dt, this.status === 'Busca el rastro' ? 1.9 : this.status === 'Sigue el rastro' ? 3.1 : TROT); a.sprint = a.crouch = false; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 7, dt * 7); if (this.status === 'Va hacia el rastro') { if (a.act && a.act.type === 'sniff') a.act = null; } else if (!a.act) a.act = { type: 'sniff', t: 0, dur: 1, loop: true }; return; } if (a.act && a.act.type === 'sniff' && !a.act.two) a.act = null;
-    if (this.runT) { a.low = false; if (this.path) a.crouch = false; const f = this.followPath(dt, RUN * 0.8 * a.bagK); a.sprint = f !== null; a.crouch = f === null; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 9, dt * 9); return; }
+    if (this.mine) { const f = this.followPath(dt, a.br.trot); a.sprint = false; a.crouch = f === null; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 8, dt * 8); return; }
+    if (this.track && (this.nose || this.sit9)) { if (this.sit9) { a.move(dt, 0, 0); a.sprint = false; a.crouch = true; if (a.act && a.act.type === 'sniff') a.act = null; return; } a.crouch = a.low = false; const f = this.followPath(dt, this.status === 'Busca el rastro' ? 1.9 : this.status === 'Sigue el rastro' ? 2.6 + 0.5 * a.br.nose : a.br.trot); a.sprint = a.crouch = false; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 7, dt * 7); if (this.status === 'Va hacia el rastro') { if (a.act && a.act.type === 'sniff') a.act = null; } else if (!a.act) a.act = { type: 'sniff', t: 0, dur: 1, loop: true }; return; } if (a.act && a.act.type === 'sniff' && !a.act.two) a.act = null;
+    if (this.runT) { a.low = false; if (this.path) a.crouch = false; const f = this.followPath(dt, a.br.run * 0.8 * a.bagK); a.sprint = f !== null; a.crouch = f === null; if (f !== null) a.aim += clamp(angDiff(f, a.aim), -dt * 9, dt * 9); return; }
     super.act(dt); a.low = false; if (a.veh || a.trans) return; if (this.path || a.speed > 0.3) { this.calm9 = 0; a.crouch = false; } else { this.calm9 = (this.calm9 || 0) + dt; a.crouch = this.calm9 > 2.5; }
   }
 }
 
 // ---------------------------------------------------------------- lo que decide el anfitrión
 export class K9 {
-  constructor(g) { this.g = g; g.k9 = this; this.pre = 'k9'; new Saddle(g); new Trail(g); new Mouth(g); this.decoy = new Decoy(g); }
+  constructor(g) { this.g = g; g.k9 = this; this.pre = 'k9'; new Saddle(g); new Trail(g); new Mouth(g); this.decoy = new Decoy(g); this.tussle = new Tussle(g, this); }
   get auth() { return !this.g.net || this.g.net.isHost; }
   dogs() { return this.g.actors.filter((a) => a.k9 && a.alive && !a.gone); }
   update(dt) {
     const g = this.g; g.saddle.update(dt); g.trail.update(dt); g.mouth.update(); if (this.auth) this.decoy.update(dt); for (const a of this.dogs()) { a.heading(dt); if (!a.remote) { a.vitals(dt); if ((!a.ai || a === g.player.a) && a.act) a.updateAct(dt); } }
-    if (this.auth) for (const h of g.hostiles) { const o = h.a; if (!o.bitBy) continue; if (!o.alive || o.gone || o.bitT <= g.time) { this.free(o); continue; } if (!o.act || o.act.type !== 'bitten') o.act = { type: 'bitten', t: 0, dur: 1, loop: true, two: 1 }; }
+    if (this.auth) this.tussle.step(dt); if (this.auth) for (const h of g.hostiles) { const o = h.a; if (!o.bitBy) continue; if (!o.alive || o.gone || o.bitT <= g.time) { this.free(o); continue; } if (!o.act || o.act.type !== 'bitten') o.act = { type: 'bitten', t: 0, dur: 1, loop: true, two: 1 }; }
   }
   // oye mucho más que una persona, siempre: pasos y voces de la milicia al otro lado de un muro, y un motor desde mucho antes
   ear(x, y, r, type, src) {
-    if (!EAR[type] || !src || src.team !== 1 || !src.alive) return; const g = this.g; for (const a of g.actors) { if (!a.k9 || a.remote || !a.alive || a.gone || a.downed || a.asleep) continue; const E = type === 'engine' ? r * 1.7 : r * 2.4 + 8, d = dist(a.x, a.y, x, y); if (d > E || d > E * (0.5 + 0.5 * Math.sqrt(g.world.transmission(x, y, a.x, a.y).tr))) continue; const c = g.player.a === a ? g.player : null; if (c && c.dog) { if (!src._vis) c.hears(x, y, type, 1 - d / E); } else if (a.ai && a.ai.canine && this.auth && !src._vis) a.ai.sense(x, y); }
+    if (!EAR[type] || !src || src.team !== 1 || !src.alive) return; const g = this.g; for (const a of g.actors) { if (!a.k9 || a.remote || !a.alive || a.gone || a.downed || a.asleep) continue; const E = (type === 'engine' ? r * 1.7 : r * 2.4 + 8) * a.br.ear, d = dist(a.x, a.y, x, y); if (d > E || d > E * (0.5 + 0.5 * Math.sqrt(g.world.transmission(x, y, a.x, a.y).tr))) continue; const c = g.player.a === a ? g.player : null; if (c && c.dog) { if (!src._vis) c.hears(x, y, type, 1 - d / E); } else if (a.ai && a.ai.canine && this.auth && !src._vis) a.ai.sense(x, y); }
   }
   tell(d, x) { if (d.isPlayer) this.g.hud?.toast(x); else if (d.remote && this.g.net) this.g.net.toReady({ t: 'k9', k: 'tell', id: d.id, x }); }
   // manda a un perro que va solo a ladrar a un sitio
@@ -219,21 +223,22 @@ export class K9 {
   }
   act(id, by) {
     const g = this.g, q = /^k9dec(\d+)_(-?\d+)_(-?\d+)$/.exec(id); if (q) { const d = g.actors.find((o) => o.id === +q[1]); if (by.alive && !by.downed && d && d.k9 && d.ai && d.ai.canine && dist(d.x, d.y, by.x, by.y) < 60) d.ai.distract(q[2] / 10, q[3] / 10); return ''; }
+    const u = /^k9tug(\d+)_(\d)$/.exec(id); if (u) { const o = g.actors.find((q) => q.id === +u[1]); if (o && by.k9) this.tussle.shake(o, by, u[2] / 9); return ''; }
     const m = /^k9(heal|pet|cuff|bite|free|smell|give|disarm)(\d+)$/.exec(id); if (!m || !by.alive || by.downed) return ''; const o = g.actors.find((q) => q.id === +m[2]); if (!o || !o.alive || o.gone) return ''; const d = dist(o.x, o.y, by.x, by.y);
-    if (m[1] === 'bite') { if (by.k9 && d < 3 && biteable(by, o)) this.bite(by, o); return ''; } if (m[1] === 'free') { if (o.bitBy === by) this.free(o); return ''; } if (d > 3.2) return ''; if (m[1] === 'give') return by.k9 && o.team === 0 ? g.mouth.give(by, o) : ''; if (m[1] === 'disarm') { if (o.bitBy !== by || !o.ai || !canDisarm(o)) return ''; this.free(o); g.yields.give(o.ai, false); return ''; } if (m[1] === 'smell') { const dog = by.k9 ? by : o.k9 ? o : null; if (!dog || !g.trail.ready) return ''; const s = g.trail.start(dog); dog.act = dog.act || { type: 'sniff', t: 0, dur: 1, two: 1 }; return s; }
+    if (m[1] === 'bite') { if (by.k9 && d < 3 && biteable(by, o)) this.bite(by, o); return ''; } if (m[1] === 'free') { if (o.bitBy === by) this.free(o); return ''; } if (d > 3.2) return ''; if (m[1] === 'give') return by.k9 && o.team === 0 ? g.mouth.give(by, o) : ''; if (m[1] === 'disarm') { if (o.bitBy !== by || !o.ai || !canDisarm(o) || (o.duel && o.duel.s < 0.4)) return ''; this.free(o); g.yields.give(o.ai, false); return ''; } if (m[1] === 'smell') { const dog = by.k9 ? by : o.k9 ? o : null; if (!dog || !g.trail.ready) return ''; const s = g.trail.start(dog); dog.act = dog.act || { type: 'sniff', t: 0, dur: 1, two: 1 }; return s; }
     if (m[1] === 'cuff') { if (o.team !== 1 || !o.bitBy || !o.ai) return ''; this.free(o); g.yields.give(o.ai, false); return 'Reducido: regístralo'; }
     if (!o.k9) return ''; if (m[1] === 'heal') { if (!o.downed) return ''; if (o.remote) this.g.net.toReady({ t: 'k9', k: 'up', id: o.id }); else o.up(); return `${o.k9.n} está en pie`; }
     this.pet(o); g.net?.toReady({ t: 'k9', k: 'pet', id: o.id }); return '';
   }
   pet(o) { const g = this.g; if (o.ai && o.ai.order && o.ai.order.type === 'hold') o.ai.back(); o.petT = g.time + PET; o.petN = (o.petN || 0) + 1; this.mute(() => o.cry(o.petN % 3 ? 'dog_pant' : 'dog_whine', o.petN % 3 ? 0.8 : 0.7)); }
   mute(f) { const N = this.g.net; if (!N) return f(); const m = N.mute; N.mute = 1; try { f(); } finally { N.mute = m; } }
-  apply(m) { if (m.k === 'trail' || m.k === 'notrail') { this.g.trail.apply(m); return; } if (m.k === 'tell') { const a = this.g.player.a; if (a.id === m.id) this.g.hud?.toast(String(m.x).slice(0, 60)); return; } const o = this.g.actors.find((q) => q.id === m.id); if (!o || !o.k9) return; if (m.k === 'pet') this.pet(o); else if (m.k === 'up' && !o.remote) o.up(); }
+  apply(m) { if (m.k === 'trail' || m.k === 'notrail') { this.g.trail.apply(m); return; } if (m.k === 'tell') { const a = this.g.player.a; if (a.id === m.id) this.g.hud?.toast(String(m.x).slice(0, 60)); return; } const o = this.g.actors.find((q) => q.id === m.id); if (!o || !o.k9) return; if (m.k === 'duel') { if (!o.remote && o.bit) { o.bit.s = m.s; if (m.w && !o.bit.max) o.bit.max = o.bit.t + 4.5; } return; } if (m.k === 'fling') { if (!o.remote) this.tussle.fling(o, +m.a || 0, clamp(+m.d || 0, 0, 30)); return; } if (m.k === 'pet') this.pet(o); else if (m.k === 'up' && !o.remote) o.up(); }
   // agarra el brazo: no puede disparar ni moverse, se le cae la moral y, si lo tenéis encañonado, lo normal es que se rinda
   bite(dog, o) {
-    const g = this.g, h = o.ai, T = g.time + HOLD; if (h && h.a !== o) return; this.decoy.burn(dog, 'Ya no cuelas como perro callejero'); o.bitBy = dog; o.bitT = T; o.stunT = Math.max(o.stunT || 0, T + 0.4); o.stunK = 0.3; if (o.mount) o.mount.dismount(); if (o.gun.reload >= 0) o.gun.reload = -1; o.act = { type: 'bitten', t: 0, dur: 1, loop: true, two: 1 }; o.ads = o.sprint = false; if (h) { h.path = null; h.morale = (h.morale ?? 1) - 0.4; }
-    const H = o.health; H.p.armR = Math.max(6, H.p.armR - 16); H.pain = Math.min(1, H.pain + 0.4); if (!H.bleeds.some((b) => b.part === 'armR')) H.bleeds.push({ part: 'armR', rate: 1.6, heavy: false, n: 1, age: 0 }); g.fx.blood?.(o.x, o.y, 0, 0, 0.5); g.audio?.speak('qaliri', 'pain', o.x, o.y, o.id % 8); g.events.emit('bite', o, dog);
+    const g = this.g, h = o.ai, T = g.time + HOLD; if (h && h.a !== o) return; const was = h && (h.state === 'idle' || h.state === 'patrol') && !h.visible; this.decoy.burn(dog, 'Ya no cuelas como perro callejero'); o.bitBy = dog; o.bitT = T; o.stunT = Math.max(o.stunT || 0, T + 0.4); o.stunK = 0.3; if (o.mount) o.mount.dismount(); if (o.gun.reload >= 0) o.gun.reload = -1; o.act = { type: 'bitten', t: 0, dur: 1, loop: true, two: 1 }; o.ads = o.sprint = false; if (h) { h.path = null; h.morale = (h.morale ?? 1) - 0.4; }
+    this.tussle.start(dog, o, was); const k9 = 0.45 + 0.55 * Math.min(1.2, dog.br.bite), H = o.health; H.p.armR = Math.max(6, H.p.armR - 16 * k9); H.pain = Math.min(1, H.pain + 0.4); if (!H.bleeds.some((b) => b.part === 'armR')) H.bleeds.push({ part: 'armR', rate: 1.6 * k9, heavy: false, n: 1, age: 0 }); g.fx.blood?.(o.x, o.y, 0, 0, 0.5); g.audio?.speak('qaliri', 'pain', o.x, o.y, o.id % 8); g.events.emit('bite', o, dog);
   }
-  free(o) { o.bitBy = null; o.bitT = 0; if (o.act && o.act.type === 'bitten') o.act = null; o.stunT = Math.min(o.stunT || 0, this.g.time + 0.5); }
+  free(o) { o.bitBy = null; o.bitT = 0; o.duel = null; if (o.act && o.act.type === 'bitten') o.act = null; o.stunT = Math.min(o.stunT || 0, this.g.time + 0.5); }
   // ladra junto a una bomba o una mina que nadie había visto: queda localizada para todos
   warn(dog) { if (!this.auth) return; for (const m of this.g.mines.list) { if (m.st !== 0) continue; const w = m.w ? onWire(m, dog.x, dog.y) : null; if (dist(m.x, m.y, dog.x, dog.y) < 5 || (w && dist(w[0], w[1], dog.x, dog.y) < 2)) { this.g.mines.found(m, dog); return; } } }
 }

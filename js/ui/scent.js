@@ -11,7 +11,7 @@ export class Scent {
   update(dt, a) {
     if ((this.t -= dt) > 0) return; this.t = 0.25; const g = this.g, L = (this.L = []), w = g.wind || [0, 0], s = H(w[0], w[1]), len = clamp(9 + s * 11, 14, 62), wx = s > 0.05 ? w[0] / s : 1, wy = s > 0.05 ? w[1] / s : 0; this.w = [wx, wy, s, len];
     // a qué distancia queda el perro de la estela, no de quien la suelta
-    const add = (x, y, c, p, id) => { const u = clamp((a.x - x) * wx + (a.y - y) * wy, 0, len), d = H(a.x - x - wx * u, a.y - y - wy * u); if (d < NEAR) L.push({ x, y, c, p, id, d: d + u * 0.15 }); };
+    const near9 = NEAR * (a.br ? a.br.nose : 1), add = (x, y, c, p, id) => { const u = clamp((a.x - x) * wx + (a.y - y) * wy, 0, len), d = H(a.x - x - wx * u, a.y - y - wy * u); if (d < near9) L.push({ x, y, c, p, id, d: d + u * 0.15 }); };
     for (const o of g.actors) {
       if (o === a || o.gone || o.asleep || Math.abs(o.x - a.x) > 95 || Math.abs(o.y - a.y) > 95) continue; const foe = o.team === 1 && o.alive; if (foe) { add(o.x, o.y, 0, 1, o.id); const T = this.tr.get(o.id) || []; if (!T.length) this.tr.set(o.id, T); const q = T[T.length - 1]; if (!o.veh && (!q || dist(q[0], q[1], o.x, o.y) > 0.9)) { T.push([o.x, o.y, g.time]); if (T.length > 70) T.shift(); } }
       const H0 = o.health; if (o.alive ? o.downed || (H0 && H0.bleeds && H0.bleeds.length) : (o.smT ?? (o.smT = g.time)) > g.time - 90) add(o._bc ? o._bc[0] : o.x, o._bc ? o._bc[1] : o.y, 2, o.alive ? 1 : 0.55, o.id + 0.5); if (o.alive) o.smT = undefined;
@@ -24,7 +24,7 @@ export class Scent {
   draw(x, R, a, k) {
     this.k = k; if (k < 0.01) return; const g = this.g, W = innerWidth, Hh = innerHeight, [px, py] = R.toScreen(a._dx ?? a.x, a._dy ?? a.y), ppm = R.view0.ppm, t = g.time, sand = 1 - 0.93 * clamp(dustAt(g, a.x, a.y), 0, 1);
     x.save(); const bg = x.createRadialGradient(px, py, 40, px, py, Math.max(W, Hh) * 0.72); bg.addColorStop(0, `rgba(10,13,20,${0.2 * k})`); bg.addColorStop(0.4, `rgba(9,11,18,${0.46 * k})`); bg.addColorStop(1, `rgba(5,6,11,${0.74 * k})`); x.fillStyle = bg; x.fillRect(0, 0, W, Hh); if (!this.w) { x.restore(); return; }
-    const [wx, wy, s, len] = this.w, K = k * sand, fade = (X, Y) => clamp((NEAR - H(X - a.x, Y - a.y)) / 10, 0, 1), M = x.getTransform(), D9 = M.a, css = (c, al) => `rgba(${c[0]},${c[1]},${c[2]},${al.toFixed(3)})`; x.lineJoin = 'round';
+    const [wx, wy, s, len] = this.w, K = k * sand, fade = (X, Y) => clamp((NEAR * (a.br ? a.br.nose : 1) - H(X - a.x, Y - a.y)) / 10, 0, 1), M = x.getTransform(), D9 = M.a, css = (c, al) => `rgba(${c[0]},${c[1]},${c[2]},${al.toFixed(3)})`; x.lineJoin = 'round';
     // una huella: suela y tacón. sd: pie · al: lo reciente que es
     const print = (X, Y, an, sd, c, al) => { if (al < 0.02) return; const [q, z] = R.toScreen(X - Math.sin(an) * sd * 0.11, Y + Math.cos(an) * sd * 0.11), n = Math.cos(an + sd * 0.1) * ppm, m = Math.sin(an + sd * 0.1) * ppm; x.setTransform(n * D9, m * D9, -m * D9, n * D9, q * D9, z * D9); x.fillStyle = css(c, al); x.beginPath(); x.ellipse(0.045, 0, 0.082, 0.042, 0, 0, 6.3); x.ellipse(-0.085, 0, 0.038, 0.034, 0, 0, 6.3); x.fill(); };
     for (const T of this.tr.values()) for (let i = 1; i < T.length; i++) { const p = T[i - 1], q = T[i]; if (dist(p[0], p[1], q[0], q[1]) > 4) continue; print(q[0], q[1], Math.atan2(q[1] - p[1], q[0] - p[0]), i % 2 ? 1 : -1, COL[0], Math.pow(1 - (t - q[2]) / OLD, 0.8) * fade(q[0], q[1]) * 0.75 * K); }
@@ -45,6 +45,12 @@ export class Scent {
     x.restore();
   }
   // el oído: un arco corto junto al perro, hacia donde suena, que se apaga enseguida. Más cerrado cuanto más cerca; doble si es un motor
+  // cómo va el forcejeo: un arco fino junto al brazo que tiene mordido. Se llena según lo domina y enrojece si está a punto de quitárselo de encima
+  duel(x, R, a, dt) {
+    const B = a.bit; this.dK = clamp((this.dK || 0) + (B ? dt * 6 : -dt * 4), 0, 1); if (B) { this.dS = (this.dS ?? 0.55) + ((B.s ?? 0.55) - (this.dS ?? 0.55)) * Math.min(1, dt * 10); this.dP = [B.o._dx ?? B.o.x, B.o._dy ?? B.o.y, B.max ? 1 : 0]; } if (!this.dK || !this.dP) { this.dS = undefined; return; }
+    const s = this.dS ?? 0.5, [px, py] = R.toScreen((this.dP[0] + a.x) / 2, (this.dP[1] + a.y) / 2), r = 0.86 * R.view0.ppm, A0 = -Math.PI * 0.8, A1 = -Math.PI * 0.2, bad = clamp((0.36 - s) / 0.24, 0, 1), k = this.dK * (this.dP[2] ? 0.95 : 0.85), c = this.dP[2] ? [150, 214, 140] : [244, 247 - 150 * bad, 240 - 170 * bad].map(Math.round);
+    x.save(); x.lineCap = 'round'; x.lineWidth = 5; x.strokeStyle = `rgba(12,14,12,${(k * 0.45).toFixed(3)})`; x.beginPath(); x.arc(px, py, r, A0, A1); x.stroke(); x.lineWidth = 2.4 + bad * Math.abs(Math.sin(this.g.time * 9)); x.strokeStyle = `rgba(${c},${k.toFixed(3)})`; x.beginPath(); x.arc(px, py, r, A0, A0 + (A1 - A0) * Math.max(0.02, s)); x.stroke(); x.restore();
+  }
   ears(x, R, a, L) {
     if (!L || !L.length) return; const t = this.g.time, [px, py] = R.toScreen(a._dx ?? a.x, a._dy ?? a.y), ppm = R.view0.ppm; x.save(); x.lineCap = 'round';
     for (let i = L.length - 1; i >= 0; i--) { const e = L[i], w = t - e.t; if (w > 1.1) { L.splice(i, 1); continue; } const al = Math.min(1, (t - e.t0) * 7 + 0.15) * Math.pow(1 - w / 1.1, 1.3) * (0.55 + 0.45 * e.k), r = (1.05 + w * 0.18) * ppm, d = 0.16 + 0.12 * e.k; for (let j = 0; j < (e.big ? 2 : 1); j++) { x.beginPath(); x.arc(px, py, r + j * 0.13 * ppm, e.an - d, e.an + d); x.strokeStyle = `rgba(12,14,12,${(al * 0.5).toFixed(3)})`; x.lineWidth = 4; x.stroke(); x.strokeStyle = `rgba(244,247,240,${(al * (j ? 0.65 : 1)).toFixed(3)})`; x.lineWidth = 1.8; x.stroke(); } } x.restore();

@@ -1,5 +1,6 @@
 // Efectos: partículas iluminadas (humo, polvo, astillas, sangre, casquillos), emisivas
 // (fogonazos, chispas, llamas), luces dinámicas efímeras y calcos permanentes en el suelo.
+import { Prints } from './prints.js';
 import { Casings } from './casings.js';
 import { RNG, rnd, clamp, lerp, TAU } from '../core/util.js';
 import { SMP } from '../world/materials.js';
@@ -35,7 +36,7 @@ export class FX {
     this.pool = []; this.live = [];
     this.lights = []; this.decalQ = []; this.dyn = []; this.emitters = []; this.drops = [];
     this.decalStage = new PX.Container();
-    this.cases = new Casings(this, this.R);
+    this.cases = new Casings(this, this.R); this.prints = new Prints(this, this.R);
   }
   // ---------------------------------------------------------- partículas
   spawn(layer, tex, o) {
@@ -86,7 +87,7 @@ export class FX {
     for (let i = this.lights.length - 1; i >= 0; i--) { const L = this.lights[i]; L.life -= dt; L.mul = clamp(L.life / L.max, 0, 1); if (L.life <= 0) this.lights.splice(i, 1); }
     for (let i = this.dyn.length - 1; i >= 0; i--) { const d = this.dyn[i]; if (d.update(dt)) { this.dyn.splice(i, 1); } }
     for (const e of this.emitters) e.update(dt, time);
-    this.flushDecals();
+    this.flushDecals(); this.prints.update(dt);
   }
   light(x, y, z, r, color, int, life, prio = 2) { this.lights.push({ x, y, z, r, color, int, life, max: life, prio, mul: 1 }); }
   // ---------------------------------------------------------- calcos
@@ -176,10 +177,11 @@ export class FX {
     let t = 0; const T = 14; this.dyn.push({ update: (dt) => { t += dt; const s = size * Math.min(1, Math.sqrt(t / T)) / 128 + 0.0005; sp.scale.set(s * 1.2, s); if (t >= T) { this.decal(this.T.pool, x, y, size, sp.rotation, 0x4a0606, 0.88, 1.2); sp.destroy(); return true; } return false; } });
     this.pools = this.pools || []; this.pools.push({ x, y, r: size * 0.5 });
   }
-  footprint(x, y, ang, side, bloody, paw) {
-    if (paw) { for (const l of [0.17, -0.17]) this.decal(this.T.drop, x + Math.cos(ang) * l - Math.sin(ang) * 0.06 * side, y + Math.sin(ang) * l + Math.cos(ang) * 0.06 * side, 0.055, ang, bloody ? 0x4a0808 : 0x3a2c1a, bloody ? 0.45 * bloody : 0.2); return; }
-    const ox = Math.cos(ang + Math.PI / 2) * 0.1 * side, oy = Math.sin(ang + Math.PI / 2) * 0.1 * side;
-    this.decal(this.T.foot, x + ox, y + oy, 0.13, ang + Math.PI / 2, bloody ? 0x4a0808 : 0x4a3a26, bloody ? 0.45 * bloody : 0.16);
+  // kg: lo que pesa quien pisa · a: quién · run: a la carrera. En suelo blando queda la huella; con la suela manchada, además, su rastro de sangre
+  footprint(x, y, ang, side, bloody, kg = 90, a = null, run = false) {
+    const W = this.g.world, i = W.idx(x, y), gm = i < 0 ? -1 : W.debris[i] ? -1 : W.gmat[i], c = Math.cos(ang), s = Math.sin(ang), hid = !!a && a.team === 1 && a._vis === false;
+    if (a && a.k9) { const z = 0.06 + 0.0008 * a.br.kg, w = a.small ? 0.045 : 0.075, l = a.small ? 0.12 : 0.19; for (const [u, v] of run ? [[l * 0.7, side * w * 0.6], [l * 0.35, -side * w]] : [[l, side * w], [-l, side * w * 1.05]]) { const X = x + c * u - s * v, Y = y + s * u + c * v; this.prints.add(X, Y, ang + (Math.random() - 0.5) * 0.24, side, kg, gm, z, run, hid); if (bloody > 0.05) this.decal(this.T.drop, X, Y, 0.055, ang, 0x4a0808, 0.45 * bloody); } return; }
+    const X = x - s * 0.1 * side, Y = y + c * 0.1 * side; this.prints.add(X, Y, ang + side * 0.1, side, kg, gm, 0, run, hid); if (bloody > 0.05) this.decal(this.T.foot, X, Y, 0.13, ang + Math.PI / 2, 0x4a0808, 0.45 * bloody);
   }
   glassBreak(x0, y0, x1, y1) {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(x1 - x0, y1 - y0);

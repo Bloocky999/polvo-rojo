@@ -7,7 +7,7 @@ export class Saddle {
   constructor(g) { this.g = g; g.saddle = this; this.t = 0; }
   id(d) { return 'k' + d.id; }
   get(d) { return this.g.loot.boxes.get(this.id(d)) || null; }
-  size(d) { return d.small ? [4, 3] : [6, 4]; }
+  size(d) { return d.br.bag; } // según lo que pueda cargar su raza
   box(d) {
     let b = this.get(d); if (b || !this.g.loot.auth) return b; const [w, h] = this.size(d), L = this.g.loot; b = L.make(this.id(d), { kind: 'dog', dog: d, x: d.x, y: d.y, title: 'Alforjas de ' + d.k9.n, grid: new Grid(w, h, 'Alforjas') });
     this.stock(d, b); L.stamp(b); L.publish(b); return b;
@@ -32,7 +32,7 @@ export class Saddle {
   update(dt) {
     const g = this.g; for (const b of g.loot.boxes.values()) { if (b.kind !== 'dog') continue; const d = b.dog || (b.dog = g.actors.find((o) => o.id === +b.id.slice(1))); if (d) { b.x = d.x; b.y = d.y; } }
     if ((this.t -= dt) > 0) return; this.t = 0.5;
-    for (const d of g.actors) { if (!d.k9 || !d.alive || d.gone || d.asleep) continue; const b = this.box(d); if (!b) continue; d.bagK = 1 - Math.min(0.12, this.kg(b) * 0.012); if (!g.loot.auth || d.downed || d.speed > 1.4) continue;
+    for (const d of g.actors) { if (!d.k9 || !d.alive || d.gone || d.asleep) continue; const b = this.box(d); if (!b) continue; d.bagK = 1 - Math.min(0.2, this.kg(b) / d.br.kg * 0.36); if (!g.loot.auth || d.downed || d.speed > 1.4) continue;
       // a un compañero de la IA le basta con tenerlo al lado
       const M = g.squad.find((m) => !m.a.human && !m.a.k9 && m.a.inv && !m.a.downed && !m.a.veh && this.can(d, m.a) && spareAmmo(m.a) <= 1 && b.grid.items.some((it) => suits(it, m.a))); if (M && g.cargo.take(M.a, b, 3)) { M.a.gesture?.('pouch'); M.callout?.(`Gracias, ${d.k9.n}. Munición repuesta.`); g.audio?.foley('gear', d.x, d.y, 0.8); }
       // junto a la radio de una base nuestra, o detrás de un camión o un Humvee, se rellenan solas

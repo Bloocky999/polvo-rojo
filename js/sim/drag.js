@@ -4,13 +4,19 @@
 import { clamp, angDiff, dist } from '../core/util.js';
 import { near } from './spatial.js';
 import { VKEYS } from './vehicles.js';
+import { kgOf } from './breeds.js';
 const REACH = 1.35, HOLD = 0.84, MIN = 0.62, SLACK = 0.34, MAX = 2.6;
 export class Drag {
   constructor(g) { this.g = g; this.L = []; this.t = 0; }
   get auth() { return !this.g.net || this.g.net.isHost; }
   of(a) { return this.L.find((p) => p.a === a) || null; }
   on(o) { return this.L.find((p) => p.o === o) || null; }
-  can(a, o, r = REACH) { return !!(o && o !== a && o.team === a.team && o.alive && o.downed && !o.veh && !o.trans && !o.pull && !o.asleep && !this.on(o) && !(o.ai && o.ai.dragged) && a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !a.mort && !a.carry && dist(a.x, a.y, o.x, o.y) < r); }
+  // un perro solo puede con quien le permita su raza, contando lo que el herido lleva encima
+  lifts(a, o) { return !a.k9 || kgOf(o) <= a.br.pull; }
+  can(a, o, r = REACH) { return this.might(a, o, r) && this.lifts(a, o); }
+  // el caído de al lado que le viene grande
+  heavy(a) { if (!a.k9 || a.busy || this.of(a)) return null; for (const o of near(this.g, a.x, a.y, REACH)) if (this.might(a, o, REACH) && !this.lifts(a, o)) return o; return null; }
+  might(a, o, r) { return !!(o && o !== a && o.team === a.team && o.alive && o.downed && !o.veh && !o.trans && !o.pull && !o.asleep && !this.on(o) && !(o.ai && o.ai.dragged) && a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !a.mort && !a.carry && dist(a.x, a.y, o.x, o.y) < r); }
   // el caído más a mano
   near(a) { let b = null, bd = 9; if (a.busy || this.of(a)) return null; for (const o of near(this.g, a.x, a.y, REACH)) { if (!this.can(a, o)) continue; const d = dist(a.x, a.y, o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
   ask(a, o) { if (!this.can(a, o) || a.busy) return false; if (!this.auth) { this.g.net.toHost({ t: 'dreq', by: a.id, o: o.id }); return true; } return this.take(a, o); }
@@ -50,7 +56,7 @@ export class Drag {
   }
   // ---- red
   sync() { this.t = 2; if (this.g.net && this.auth) this.g.net.send({ t: 'drag', L: this.L.map((p) => [p.a.id, p.o.id]) }); }
-  onReq(a, id) { if (!id) { if (this.of(a)) this.drop(a); return; } if (!this.take(a, this.g.net.byId.get(id))) this.sync(); }
+  onReq(a, id) { if (!id) { if (this.of(a)) this.drop(a); return; } const o = this.g.net.byId.get(id); if (!this.take(a, o)) { if (o && a.k9 && !this.lifts(a, o)) this.g.k9.tell(a, `Pesa demasiado para ti: ${Math.round(kgOf(o))} kg`); this.sync(); } }
   apply(L) {
     const W = L.map(([a, o]) => [this.g.net.byId.get(a), this.g.net.byId.get(o)]).filter(([a, o]) => a && o); for (const p of this.L.slice()) if (!W.some(([a, o]) => a === p.a && o === p.o)) { this.L.splice(this.L.indexOf(p), 1); this.free(p); }
     for (const [a, o] of W) if (!this.of(a) && !(a === this.g.player.a && this.g.time - (this.out ?? -9) < 0.6)) this.L.push(this.hold(a, o));
