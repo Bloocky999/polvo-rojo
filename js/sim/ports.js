@@ -7,6 +7,6 @@ const nop = () => {};
 export const FX_EVENTS = ['muzzle', 'casing', 'magDrop', 'impact', 'holeDecal', 'blood', 'bloodPool', 'footprint', 'drip', 'dustStep', 'glassBreak', 'smokeTrail', 'light', 'decal', 'barrelSmoke', 'canBlow', 'launch', 'rocketSmoke', 'blast', 'shake', 'kick', 'fire'];
 export class NullFX { constructor() { for (const k of FX_EVENTS) this[k] = nop; } }
 export class NullAudio {
-  constructor() { for (const k of ['foley', 'play', 'impact', 'crack', 'gunshot', 'explosion', 'step', 'casing', 'radio', 'hurt', 'ring', 'oneShot', 'voice', 'resume', 'prewarm', 'addEmitter', 'setVolumes', 'update']) this[k] = nop; }
+  constructor() { for (const k of ['foley', 'play', 'impact', 'shard', 'crack', 'gunshot', 'explosion', 'step', 'casing', 'radio', 'hurt', 'ring', 'oneShot', 'voice', 'resume', 'prewarm', 'addEmitter', 'setVolumes', 'update']) this[k] = nop; }
   speak(lang, sit) { return speechDur(lang, sit); }
 }

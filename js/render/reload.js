@@ -1,6 +1,7 @@
 // Recargas: qué hace cada mano y cada pieza del arma a lo largo de la maniobra (t de 0 a 1). Una por familia: cargador que cae a
 // plomo (AR), cargador que bascula (AK), cinta con tapa, cartucho a cartucho, pistola, M203 y RPG. Coordenadas del arma en cm:
 // x hacia la boca, y hacia la derecha. La izquierda trabaja siempre por su lado, por la izquierda y por debajo del arma: el cargador sale y entra por ahí. Los tiempos van con los sonidos de sim/actors.js: sale a 0,12, entra a 0,60, cierre a 0,86.
+import { paintGun } from './gunArt.js';
 const PX = window.PIXI, C01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), ease = (u) => u * u * (3 - 2 * u);
 // valor entre claves [[t, v]…]; v puede ser número o punto
 export const kf = (t, K) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const [a, p] = K[i - 1], [b, q] = K[i], u = ease((t - a) / (b - a || 1)); return typeof p === 'number' ? p + (q - p) * u : [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; } return K[K.length - 1][1]; };
@@ -55,9 +56,9 @@ export class BeltParts {
   constructor(id) {
     const B = (this.B = BELT[id]), big = id === 'm2' || id === 'dshk', [bx, by, bw, bh] = B.box; this.root = new PX.Container(); this.tray = new PX.Graphics(); this.tape = new PX.Graphics(); this.box = new PX.Container(); this.lever = new PX.Graphics(); this.cov = new PX.Graphics(); this.big = big; this.root.addChild(this.tray, this.lever, this.box, this.tape, this.cov);
     const [hx, L, w] = B.cov; this.tray.beginFill(0x0d0e0d).drawRoundedRect(hx - L, -w + 0.6, L, w * 2 - 1.2, 0.8).endFill().beginFill(0x4a4d49).drawRect(hx - L + 3, -0.6, L - 6, 1.2).endFill(); this.tray.visible = false;
-    const b = new PX.Graphics(); b.beginFill(0x2c3121).drawRoundedRect(-bw / 2 - 0.5, -bh / 2 - 0.5, bw + 1, bh + 1, 1.6).endFill().beginFill(0x4a5136).drawRoundedRect(-bw / 2, -bh / 2, bw, bh, 1.4).endFill().beginFill(0x5f6845).drawRect(-bw / 2 + 1.5, -bh / 2 + bh * 0.14, bw - 3, bh * 0.16).endFill().beginFill(0x2c3121).drawRect(-bw / 2 + bw * 0.3, bh * 0.18, bw * 0.4, bh * 0.12).endFill(); this.box.addChild(b); this.c = [bx + bw / 2, B.side * (by + bh / 2)];
+    const b = new PX.Graphics(); paintGun(b, 'box_' + id); this.box.addChild(b); this.c = [bx + bw / 2, B.side * (by + bh / 2)];
     this.lever.beginFill(0x0c0c0c).drawRoundedRect(-1.2, -1.2, 2.4, 4.2, 0.8).endFill().beginFill(0x5a5c58).drawRect(-0.7, 1.4, 1.4, 1.2).endFill();
-    this.cov.beginFill(0x131412).drawRoundedRect(-L - 0.4, -w - 0.4, L + 0.8, w * 2 + 0.8, 1.2).endFill().beginFill(big ? 0x343733 : 0x35373a).drawRoundedRect(-L, -w, L, w * 2, 1).endFill().beginFill(0x4d504c).drawRect(-L + 2, -w + 0.9, L - 5, 1).endFill().beginFill(0x1c1d1b).drawRect(-L + 0.6, -1.4, 2.4, 2.8).endFill(); this.cov.position.set(hx, 0); this.pose(null);
+    paintGun(this.cov, 'cov_' + id); this.cov.position.set(hx, 0); this.pose(null);
   }
   pose(o) {
     const B = this.B, c = o ? o.cover : 0, m = o ? o.mag : { on: true, x: 0, y: 0, r: 0 }, k = o ? o.belt : 1; this.cov.scale.set(Math.max(0.12, Math.cos(c * 1.75)), 1 + c * 0.16); this.cov.tint = c > 0.6 ? 0x9a9c96 : 0xffffff; this.tray.visible = c > 0.05;

@@ -8,6 +8,8 @@ import { Space } from './space.js';
 import { Voices, output } from './mixer.js';
 import { dustAt } from '../sim/storm.js';
 import { realBank } from './realBank.js';
+import { BOOM } from './boomBank.js';
+import { BoomSound } from './boom.js';
 import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
 import { clip, radioize, LINES, speechDur, loadVoices } from './speech.js';
@@ -36,7 +38,7 @@ export class AudioEngine {
     const bank = await buildBank(C.sampleRate, onProgress);
     this.buf = new Map();
     for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
-    for (const [k, L] of await realBank(C)) this.buf.set(k, L); // montar piezas y disparos con supresor: grabaciones
+    for (const M of await Promise.all([realBank(C), realBank(C, null, BOOM)])) for (const [k, L] of M) this.buf.set(k, L); // montar piezas, disparos con supresor, explosiones y chasquidos: de grabaciones
     await this.loadManifest();
     this.space = new Space(this); this.rev = {};
     for (const t of ['small', 'medium', 'hall', 'alley', 'street', 'open']) { const cv = C.createConvolver(); cv.normalize = false; cv.buffer = this.buf.get('ir_' + t)[0]; const g = C.createGain(); g.gain.value = 0.85; cv.connect(g); g.connect(comp); this.rev[t] = cv; }
@@ -44,7 +46,7 @@ export class AudioEngine {
     // viento: un soplo grave y continuo, siempre del banco. Nace callado y solo lo abre update(): en la carga no suena nada
     this.windG = C.createGain(); this.windG.gain.value = 0; this.windLP = C.createBiquadFilter(); this.windLP.type = 'lowpass'; this.windLP.frequency.value = 900; this.windLP.Q.value = 0.3; this.windLP.connect(this.windG); this.windG.connect(this.ambBus);
     const w = C.createBufferSource(); w.buffer = this.buf.get('loop_wind')[0]; w.loop = true; w.connect(this.windLP); w.start(); this.gust = 0.5; this.gustT = 0;
-    this.vehicle = new VehicleAudio(this); this.war = new WarSound(this); this.air = new AirSound(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
+    this.boom = new BoomSound(this); this.vehicle = new VehicleAudio(this); this.war = new WarSound(this); this.air = new AirSound(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
   }
   async loadManifest() {
     for (const k in MANIFEST) { try { const list = []; for (const url of MANIFEST[k]) { const ab = await (await fetch(url)).arrayBuffer(); list.push(await this.ctx.decodeAudioData(ab)); } if (list.length) this.buf.set(k, list); } catch (e) { /* se mantiene la versión sintetizada */ } }
@@ -102,7 +104,7 @@ export class AudioEngine {
     const wet = o.wet ?? 0.25; const nodes = [s, g, f, pn]; if (tone) nodes.push(tone); if (!this.space.put(f, o.bus || this.sfx, P, nodes, b.numberOfChannels)) pn.connect(o.bus || this.sfx);
     if (wet > 0 && this.org) this.room.send(f, pn, nodes, x, y, o, P, lvl / P.g);
     else if (wet > 0) for (const [type, w] of this.envAt(x, y)) { if (w < 0.06) continue; const sg = C.createGain(); sg.gain.value = (o.gain ?? 1) * wet * w * Math.sqrt(P.g) * Math.sqrt(P.tr) * 0.6; f.connect(sg); sg.connect(this.rev[type]); nodes.push(sg); }
-    s.start(t); this.active++; const vc = this.vox.add({ s, g, t, id, lvl, say: !key, dur: b.duration / s.playbackRate.value }); s.onended = () => { this.active--; this.vox.end(vc); for (const n of nodes) try { n.disconnect(); } catch (e) {} };
+    if (o.off) s.start(t, o.off); else s.start(t); this.active++; const vc = this.vox.add({ s, g, t, id, lvl, say: !key, dur: b.duration / s.playbackRate.value }); s.onended = () => { this.active--; this.vox.end(vc); for (const n of nodes) try { n.disconnect(); } catch (e) {} };
     return s;
   }
   // ------------------------------------------------ eventos del juego
@@ -121,18 +123,15 @@ export class AudioEngine {
   }
   // disparar en un cuarto deja sordo un rato, según el calibre, el tamaño del sitio y si hay supresor (también si dispara el de al lado)
   deafBy(w, x, y, sil, d) { if (d > 12) return; const k = deafDose(this.g.world, x, y, w, sil, d) * 0.75; if (k < 0.004) return; const t = this.ctx.currentTime, D = this.dull || (this.dull = { v: 0, t }); D.v = Math.min(1, Math.max(0, D.v - (t - D.t) * 0.05) + k); D.t = t; this.ring(Math.min(0.32, k * 0.5 + D.v * 0.16)); }
-  crack(x, y, miss, sup, sx, sy) {
-    if (!this.ready) return; const P = this.prop(x, y, 1.5); P.delay = 0;
-    if (sup) this.play('crack', x, y, { pr: P, gain: clamp(2.2 / (miss + 0.7), 0.25, 2.4), wet: 0.35, noDelay: true });
-    else this.play('whiz', x, y, { pr: P, gain: clamp(1.2 / (miss + 0.5), 0.2, 1.5), wet: 0.1, noDelay: true });
-    if (miss < 1.2) this.ring(0.04);
-  }
+  crack(x, y, miss, sup, sx, sy, w, v) { if (this.ready) this.boom.pass(x, y, miss, sup, sx, sy, w, v); }
+  // metralla que da en algo
+  shard(snd, x, y, z, rico) { if (this.ready && snd !== 'none') this.boom.hit(snd, x, y, z, rico); }
   impact(snd, x, y, z, rico) {
     if (!this.ready || snd === 'none') return; if (snd === 'dirt' && z < 0.3 && this.g.world.groundAt(x, y) === GM.WATER) snd = 'water';
-    if (snd === 'ricochet') { this.play('ric', x, y, { gain: 0.9, wet: 0.3, z }); return; }
+    if (snd === 'ricochet') { this.boom.ric(x, y, z, 0.8); return; }
     const key = this.buf.has('imp_' + snd) ? 'imp_' + snd : 'imp_concrete';
     this.play(key, x, y, { gain: snd === 'flesh' ? 1.0 : snd === 'plate' || snd === 'helmet' ? 1.4 : 0.85, wet: 0.35, z });
-    if (rico) this.play('ric', x, y, { gain: 0.95, wet: 0.35, z, rate: rnd(0.88, 1.12) });
+    if (rico) this.boom.ric(x, y, z, 0.85);
   }
   // pasos: arena y tierra amortiguan, la baldosa y la madera suenan más; corriendo son otras tomas, con más golpe. Muy por debajo de un disparo y, los
   // ajenos, se apagan antes con la distancia que un ruido fuerte. Detrás de cada pisada, el roce de la ropa al pasar la pierna
@@ -150,15 +149,8 @@ export class AudioEngine {
       let d = a.aim - w.aim; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); w.aim = a.aim; w.turn = Math.max(0, w.turn + d - dt * 2.4); w.cd -= dt; const own = a.isPlayer ? 1 : 1.6, rub = (k, g, cd) => { if (w.cd > 0) return; w.cd = cd; w.turn = 0; this.play(k, a.x, a.y, { gain: g * own * rnd(0.8, 1.15), wet: 0.08, z: 1, rate: rnd(0.92, 1.08) }); };
       if (c !== w.c) { w.c = c; w.cd = 0; rub('cloth', 0.055, 0.35); } else if (a.sprint && !w.run) rub('cloth', 0.04, 0.5); else if (a.ads && !w.ads) rub('cloth_s', 0.03, 0.3); else if (w.turn > 1.7) rub('cloth_s', 0.032, 0.45); w.ads = a.ads; w.run = a.sprint; }
   }
-  // explosión: cercana y lejana mezcladas por distancia, con zumbido de oídos si es muy cerca
-  explosion(x, y, z = 0.5, size = 1) {
-    if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
-    const near = clamp(1 - (d - 45) / 110, 0, 1), far = clamp((d - 15) / 70, 0, 1);
-    if (near > 0.01) this.play('expl_close', x, y, { pr: P, gain: 3.2 * near * size, wet: 0.75, loud: 1 });
-    if (far > 0.01) this.play('expl_far', x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, 3000) }), gain: 5 * far * size, wet: 0.35 });
-    if (this.org) { this.room.distant('expl_far', x, y, P, 1.5 * size); this.room.thump(x, y, P, 2.2 * size); }
-    if (d < 14) this.ring(clamp(1.2 - d / 12, 0.15, 1));
-  }
+  // explosión (js/audio/boom.js): size, fuerza de la onda; kind y am, qué ha estallado
+  explosion(x, y, z = 0.5, size = 1, kind = 'frag', am) { if (this.ready) this.boom.blast(x, y, z, size, kind, am); }
   // el avión de un lanzamiento: suena por encima, más flojo cuanto más lejos pase su línea
   flyby(p) { if (!this.ready || !this.lis) return; const L = this.lis, c = Math.cos(p.dir), s = Math.sin(p.dir), sd = -(L.x - p.x) * s + (L.y - p.y) * c, off = Math.abs(sd); this.play('plane', L.x, L.y, { pr: { g: 0.62 / (1 + off / 260), lp: 20000 / (1 + off / 300), pan: 0, dx: s * sd, dy: -c * sd, up: 120, d: off, delay: 0, tr: 1 }, noDelay: true, wet: 0.12, rate: 1 }); }
   foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.32, wet: 0.25 }); }
@@ -192,8 +184,9 @@ export class AudioEngine {
   }
   radio(x, y) { this.play('radio', x, y, { gain: 0.4, wet: 0.1 }); }
   hurt(k) { if (!this.ready) return; this.play('hurt', this.lis.x, this.lis.y, { gain: 0.8 * k, wet: 0, noDelay: true }); this.ring(0.35 * k); }
-  ring(a) {
-    if (!this.ready) return; const t = this.ctx.currentTime, cur = this.tinG.gain.value;
+  // wait: el estampido que deja sordo se oye entero; el oído se cierra después
+  ring(a, wait = 0) {
+    if (!this.ready) return; const t = this.ctx.currentTime + wait, cur = this.tinG.gain.value;
     this.tinG.gain.cancelScheduledValues(t); this.tinG.gain.setValueAtTime(Math.max(cur, 0), t); this.tinG.gain.linearRampToValueAtTime(Math.min(0.06, cur + a * 0.12), t + 0.05); this.tinG.gain.setTargetAtTime(0, t + 0.3, 1.2 + a * 3);
     this.muffle.frequency.cancelScheduledValues(t); this.muffle.frequency.setValueAtTime(this.muffle.frequency.value, t); this.muffle.frequency.linearRampToValueAtTime(Math.max(700, 20000 - a * 50000), t + 0.04); this.muffle.frequency.setTargetAtTime(20000, t + 0.2, 0.6 + a * 2.5);
   }

@@ -8,6 +8,7 @@ import { lying, STAND, SEAT } from './downed.js';
 import { spring, nudge, foot, cycle, reachOf, HEFT } from './motion.js';
 import { BeltParts, FAMILY, BELT, kf, drawBelt } from './reload.js';
 import { gunWork, checkPose } from './handwork.js';
+import { paintGun, PORT, LEVER } from './gunArt.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
 const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return (r << 16) | (g << 8) | b; };
@@ -28,75 +29,21 @@ export const GUNS = {
   at4: { len: 104, grip: [46, 3.5], sup: [60, -0.5], mag: [52, 3], col: 0x59603f, furn: 0x3a3d2c },
   g19: { len: 19, grip: [30, 1.5], sup: [31, -1.5], pistol: 1, col: 0x1b1c1e },
 };
-// cargador (o caja, o cohete) aparte, para poder quitarlo; devuelve dónde tiene el centro
+// cargador (o cohete) aparte, para poder quitarlo; devuelve dónde tiene el centro
+const MAGS = { m4: 'mag_ar', m4gl: 'mag_ar', mk14: 'mag_mk', svd: 'mag_svd', g19: 'mag_g19', akm: 'mag_ak', rpk: 'mag_ak', ak74: 'mag_ak74' };
 function drawMag(g, id) {
-  const [x] = GUNS[id].mag || [0]; g.clear(); if (id === 'm4' || id === 'm4gl') g.beginFill(0x0e0f11).drawRect(-3.4, -2.2, 6.8, 5).endFill().beginFill(0x2a2d30).drawRect(-2.8, -1.7, 5.6, 4).endFill().beginFill(0x3d4044).drawRect(-2.8, 1.2, 5.6, 1.1).endFill();
-  else if (id === 'mk14') g.beginFill(0x0e0f11).drawRect(-3.4, -2.2, 6.8, 5.6).endFill().beginFill(0x26292c).drawRect(-2.8, -1.7, 5.6, 4.6).endFill(); else if (id === 'svd') g.beginFill(0x141414).drawRect(-3.6, -2.4, 7.2, 5.6).endFill().beginFill(0x2b2b2a).drawRect(-3, -1.8, 6, 4.4).endFill();
-  else if (id === 'g19') g.beginFill(0x121316).drawRect(-2, -1.4, 4.4, 3.4).endFill().beginFill(0x34373b).drawRect(-1.6, -1, 3.6, 2.2).endFill(); else if (id === 'rpg') g.beginFill(0x4a5236).drawRect(-16, -1.6, 10, 3.2).endFill().beginFill(0x3d4330).moveTo(-7, -4.2).lineTo(6, -3).lineTo(12, 0).lineTo(6, 3).lineTo(-7, 4.2).closePath().endFill();
-  else if (FAMILY[id] === 'ak') { const p = id === 'ak74' ? 0x5a2e22 : 0x2a2a29; g.beginFill(0x101010).drawPolygon([-3.8, -2.4, 4.2, -2.4, 6.4, 3.8, -1.4, 3.2]).endFill().beginFill(p).drawPolygon([-3, -1.8, 3.6, -1.8, 5.5, 3, -0.8, 2.5]).endFill(); }
+  const [x] = GUNS[id].mag || [0]; g.clear(); if (id === 'rpg') paintGun(g, 'rocket', -108); else if (MAGS[id]) paintGun(g, MAGS[id]);
   if (id !== 'rpg') g.scale.y = -1; else g.scale.y = 1; return id === 'g19' ? [28, -6] : id === 'rpg' ? [108, 0] : [x + 3, 0]; // en el eje: desde arriba lo tapa el cajón y solo asoma al ladear el arma
 }
-function drawGun(g, id, keep, bare) {
-  const G = GUNS[id]; if (!keep) g.clear();
-  if (G.pistol) { g.beginFill(0x111214).drawRoundedRect(22, -1.7, 19, 3.4, 1).endFill(); g.beginFill(0x2b2d30).drawRect(23, -1.0, 16, 2.0).endFill(); g.beginFill(0x8a8a86, 0.5).drawRect(39.5, -0.5, 1.2, 1).endFill(); return; }
-  const L = G.len, fu = G.furn, bc = G.col;
-  if (id === 'at4') { // tubo al hombro: la mitad queda detrás de la cabeza
-    g.beginFill(0x1a1b18).drawPolygon([-34, -4.6, -28, -3.9, -28, 3.9, -34, 4.6]).endFill(); g.beginFill(0x4a5034).drawRoundedRect(-29, -3.8, 96, 7.6, 1).endFill(); g.beginFill(0x6a7250).drawRect(-28, -2.4, 94, 1.8).endFill(); g.beginFill(0x3a402a).drawRect(-28, 1.8, 94, 1.6).endFill();
-    g.beginFill(0x1b1c19).drawRoundedRect(65, -4.8, 7, 9.6, 1.4).endFill(); g.beginFill(0xd9a93a).drawRect(-10, -3.8, 3, 7.6).endFill(); g.beginFill(0xd9a93a).drawRect(56, -3.8, 3, 7.6).endFill();
-    g.beginFill(0x2c2f22).drawRoundedRect(34, -4.3, 15, 8.6, 1).endFill(); g.beginFill(0x17181a).drawRect(38, -5.6, 6, 1.8).endFill(); g.beginFill(0x17181a).drawRect(50, -5.2, 4, 1.6).endFill(); return; }
-  if (id === 'rpg') { // RPG-7: tobera acampanada, tubo, protector de madera (lo que va al hombro), las dos empuñaduras por delante, visor a la izquierda y cohete PG-7V
-    g.beginFill(0x1f2119).drawPolygon([-2, -5.4, 7, -2.6, 7, 2.6, -2, 5.4]).endFill().beginFill(0x0c0c0c).drawRect(-3, -5.2, 2, 10.4).endFill();
-    g.beginFill(0x2e3224).drawRoundedRect(6, -2.4, 86, 4.8, 1.2).endFill(); g.beginFill(0x4b5138).drawRect(8, -1.5, 82, 1.3).endFill(); g.beginFill(0x24271c).drawRoundedRect(18, -3.1, 7, 6.2, 1).endFill();
-    g.beginFill(shade(G.furn, 0.75)).drawRoundedRect(27, -3.7, 25, 7.4, 1.8).endFill().beginFill(G.furn).drawRoundedRect(27.6, -3.1, 23.8, 5.6, 1.5).endFill().beginFill(0xffffff, 0.12).drawRect(29, -1.6, 21, 1).endFill(); g.beginFill(0x2a2a26).drawRect(35, -3.8, 1.4, 7.6).drawRect(44, -3.8, 1.4, 7.6).endFill();
-    g.beginFill(0x1a1a1a).drawRoundedRect(55, 1.8, 4, 3.6, 1).drawRoundedRect(64, 1.8, 4.4, 4.2, 1).endFill(); g.beginFill(0x202020).drawRoundedRect(56, -6.6, 11, 3.6, 0.9).endFill(); g.beginFill(0x3f5a66).drawRect(66.4, -5.9, 1.2, 2.2).endFill(); g.beginFill(0x15161a).drawRect(84, -3.2, 2.2, 1.6).endFill();
-    if (!bare) { g.beginFill(0x4a5236).drawRect(92, -1.6, 10, 3.2).endFill(); g.beginFill(0x3d4330).moveTo(101, -4.2).lineTo(114, -3).lineTo(120, 0).lineTo(114, 3).lineTo(101, 4.2).closePath().endFill(); } return; }
-  if (id === 'm1014') { // escopeta: culata, cajón, tubo cargador bajo el cañón, alza de anillo
-    g.beginFill(G.furn).drawRoundedRect(0, -3, 20, 6, 1.6).endFill(); g.beginFill(0x0e0f10).drawRect(17, -1.5, 6, 3).endFill();
-    g.beginFill(G.col).drawRoundedRect(21, -2.8, 28, 5.6, 1.2).endFill(); g.beginFill(0x0a0a0a).drawRect(30, -2.8, 9, 1.2).endFill();
-    g.beginFill(0x232527).drawRoundedRect(48, -2.6, 18, 5.2, 1.2).endFill(); g.beginFill(0x151617).drawRect(48, 0.4, 46, 2).endFill();
-    g.beginFill(0x111).drawRect(50, -1.4, 50, 1.9).endFill(); g.beginFill(0x2a2a2a).drawRect(97, -1.6, 3, 2.4).endFill(); g.beginFill(0x1a1a1a).drawRect(38, -3.8, 4, 1.3).endFill(); return; }
-  if (id === 'm4gl') { drawGun(g, 'm4', true, bare); if (bare) return;
-    // lanzagranadas M203 bajo el cañón: tubo de 40 mm y su gatillo
-    g.beginFill(0x24262a).drawRoundedRect(40, 1.4, 30, 5.2, 1.2).endFill(); g.beginFill(0x111).drawRect(69, 2.2, 1.6, 3.6).endFill(); g.beginFill(0x3a3c40).drawRect(42, 1.6, 3, 4.8).endFill(); return; }
-  if (id === 'm249') {
-    g.beginFill(fu).drawRoundedRect(0, -3.2, 22, 6.4, 1.8).endFill(); g.beginFill(bc).drawRoundedRect(22, -3.4, 30, 6.8, 1).endFill(); g.beginFill(0x2e3134).drawRect(30, -4, 14, 1.2).endFill();
-    g.beginFill(0x2b2e31).drawRoundedRect(50, -3, 22, 6, 1.4).endFill(); g.beginFill(0x111).drawRect(72, -1.1, 28, 2.2).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(99, -1.6, 6, 3.2, 0.8).endFill();
-    g.lineStyle(1.4, 0x222).moveTo(74, -1).lineTo(92, -3).moveTo(74, 1).lineTo(92, 3).lineStyle(0); g.lineStyle(1.6, 0x1a1a1a).moveTo(40, -5).quadraticCurveTo(46, -9, 52, -5).lineStyle(0);
-    if (bare) return; g.beginFill(0x4a5038).drawRoundedRect(31, -13.6, 13, 10, 1.6).endFill(); g.beginFill(0x5a6046).drawRect(32.5, -12, 10, 1.8).endFill(); drawBelt(g, 37, -6.4, -2.6, 5.7, 1.15); return; }
-  if (id === 'mk14') {
-    g.beginFill(fu).drawRoundedRect(0, -3.3, 24, 6.6, 1.8).endFill(); g.beginFill(0x000000, 0.35).drawRect(5, -2, 14, 4).endFill(); g.beginFill(bc).drawRoundedRect(24, -2.8, 30, 5.6, 1).endFill();
-    g.beginFill(0x3a3b36).drawRoundedRect(52, -3, 22, 6, 1.4).endFill(); for (let x = 54; x < 72; x += 3) g.beginFill(0x252621).drawRect(x, -3, 1.1, 6).endFill();
-    g.beginFill(0x111).drawRect(74, -1, 14, 2).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(87, -1.6, 6, 3.2, 0.8).endFill();
-    g.beginFill(0x1a1b1c).drawRoundedRect(28, -3.8, 22, 7.6, 3).endFill(); g.beginFill(0x3a5a6a, 0.85).drawCircle(49.5, 0, 2.2).endFill(); if (!bare) g.beginFill(0x15161a).drawRect(G.mag[0], 2.4, 6, 4).endFill(); return; }
-  if (id === 'm4') {
-    g.beginFill(fu).drawRoundedRect(0, -3, 17, 6, 1.6).endFill(); g.beginFill(0x0e0f10).drawRect(14, -1.5, 6, 3).endFill();
-    g.beginFill(bc).drawRoundedRect(18, -2.6, 25, 5.2, 1).endFill(); g.beginFill(0x2e3134).drawRoundedRect(42, -2.9, 25, 5.8, 1.4).endFill();
-    for (let x = 44; x < 66; x += 3) g.beginFill(0x15171a).drawRect(x, -2.9, 1.2, 5.8).endFill();
-    g.beginFill(0x111).drawRect(66, -1, 14, 2).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(79, -1.6, 6, 3.2, 0.8).endFill();
-    g.beginFill(0x2a2d30).drawRoundedRect(G.optic[0], -3.1, G.optic[1] - G.optic[0], 6.2, 1.5).endFill(); g.beginFill(0x3b5a6a, 0.9).drawRoundedRect(G.optic[1] - 2.5, -2, 1.6, 4, 0.6).endFill();
-    g.beginFill(0x202224).drawRoundedRect(57, -5.2, 7, 2.6, 1).endFill(); g.beginFill(0xd8e0e8, 0.8).drawRect(63.4, -4.8, 0.8, 1.8).endFill();
-    if (!bare) g.beginFill(0x15161a).drawRect(G.mag[0], 2.4, 6, 3).endFill();
-  } else if (id === 'pkm') {
-    g.lineStyle(2.2, 0x2a2826).moveTo(0, -3).lineTo(20, -2).moveTo(0, 3).lineTo(20, 2).lineStyle(0);
-    g.beginFill(bc).drawRoundedRect(20, -3.6, 42, 7.2, 1.2).endFill(); g.beginFill(0x3a3a38).drawRect(36, -4.2, 10, 1.2).endFill();
-    g.beginFill(0x161616).drawRect(62, -1.3, 52, 2.6).endFill(); for (let x = 64; x < 80; x += 2.2) g.beginFill(0x2c2c2c).drawRect(x, -1.6, 1, 3.2).endFill();
-    g.beginFill(0x0a0a0a).drawRoundedRect(112, -1.9, 7, 3.8, 0.8).endFill(); g.lineStyle(1.4, 0x262626).moveTo(84, -1).lineTo(108, -3).moveTo(84, 1).lineTo(108, 3).lineStyle(0);
-    if (bare) return; g.beginFill(0x3e4630).drawRoundedRect(31, 4.2, 14, 10, 1.5).endFill(); drawBelt(g, 38, 7.4, 2.8, 7.4, 1.4);
-  } else if (id === 'svd') {
-    // culata esqueleto, cajón largo, guardamanos de madera, cañón largo con apagallamas, visor PSO lateral, cargador corto recto
-    g.beginFill(fu).drawPolygon([0, -3.2, 24, -2.2, 24, 2.2, 0, 3.4]).endFill(); g.beginFill(0x000000, 0.45).drawRoundedRect(4, -1.6, 12, 3.2, 1.2).endFill();
-    g.beginFill(bc).drawRoundedRect(24, -2.5, 30, 5, 0.8).endFill(); g.beginFill(fu).drawRoundedRect(54, -2.7, 24, 5.4, 1.6).endFill();
-    g.beginFill(0x121212).drawRect(78, -0.9, 38, 1.8).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(114, -1.4, 8, 2.8, 0.6).endFill();
-    g.beginFill(0x1a1b1c).drawRoundedRect(30, -6.6, 22, 3.6, 1.4).endFill(); g.beginFill(0x3a5a6a, 0.8).drawRect(50.6, -6.0, 1.2, 2.4).endFill(); g.beginFill(0x1a1b1c).drawRect(36, -3.4, 4, 1.2).endFill();
-    if (!bare) g.beginFill(0x1b1b1b).drawRect(G.mag[0], 2.4, 7, 4.4).endFill();
-  } else {
-    g.beginFill(fu).drawPolygon([0, -3.2, 22, -2.2, 22, 2.2, 0, 3.4]).endFill(); g.beginFill(0x0e0f10, 0.5).drawRect(2, -2.6, 2, 5.4).endFill();
-    g.beginFill(bc).drawRoundedRect(22, -2.6, 27, 5.2, 0.8).endFill(); g.beginFill(fu).drawRoundedRect(48, -2.8, 18, 5.6, 1.6).endFill();
-    g.beginFill(0x121212).drawRect(66, -1, L - 70, 2).endFill(); g.beginFill(0x18191a).drawRect(L - 8, -1.6, 4, 3.2).endFill(); g.beginFill(0x0a0a0a).drawRect(L - 4, -1.3, 4.5, 2.6).endFill();
-    if (!bare) g.beginFill(0x1b1b1b).drawPolygon([G.mag[0], 2.4, G.mag[0] + 7, 2.4, G.mag[0] + 9, 7.8, G.mag[0] + 2, 7.2]).endFill();
-    g.beginFill(0x3a3a3a, 0.7).drawRect(30, -3.0, 6, 1).endFill();
-  }
+// el arma vista desde arriba (gunArt.js). bare: sin lo que se mueve aparte al recargar
+function drawGun(g, id, bare) {
+  g.clear(); if (id === 'g19') { g.beginFill(0x0f1011).drawRoundedRect(21.4, -1.5, 19.4, 3, 0.7).endFill().beginFill(0x6d7175).drawRect(30, -0.8, 11.2, 1.6).endFill(); if (!bare) paintGun(g, 'g19'); return; }
+  if (!bare) { if (id === 'rpg') paintGun(g, 'rocket'); else if (id === 'm4gl') paintGun(g, 'tube203', 0, 1.6); if (MAGS[id]) paintGun(g, MAGS[id], GUNS[id].mag[0] + 3, 2.2); }
+  paintGun(g, id); if (bare) return; if (LEVER[id]) drawLever(g, id); if (PORT[id]) drawPort(g, id);
+  const B = BELT[id]; if (B) { paintGun(g, 'cov_' + id, B.cov[0]); paintGun(g, 'box_' + id, B.box[0] + B.box[2] / 2, B.side * (B.box[1] + B.box[3] / 2)); drawBelt(g, B.at[0], B.side * (B.box[1] + B.box[3] * 0.42), B.side * (B.cov[2] - 0.4), B.rd[0], B.rd[1]); }
 }
+function drawLever(g, id) { const [a, b, y] = LEVER[id]; g.beginFill(0x0b0b0c).drawRoundedRect(a - 0.25, 1.7, b - a + 0.5, y - 1.45, 0.6).endFill().beginFill(0x494d51).drawRoundedRect(a, 1.9, b - a, y - 1.9, 0.5).endFill().beginFill(0x8e9397).drawRect(a + 0.3, 2.1, 0.35, y - 2.6).endFill(); }
+function drawPort(g, id) { const [a, y, b, z] = PORT[id]; g.beginFill(0x8b9094).drawRect(a, y, b - a, z - y).endFill().beginFill(0xc9cdd0).drawRect(a, y + 0.06, b - a, 0.18).endFill(); }
 function drawHead(g, k) {
   g.clear(); const t = k.wearH === undefined ? k.head : k.wearH ? 'helmet' : k.head === 'helmet' ? 'bare' : k.head, helm = k.head === 'helmet' ? k.helm : 0x525445;
   if (t === 'helmet') {
@@ -224,7 +171,7 @@ export class Rig {
     this.shadow = new PX.Graphics(); // silueta en el suelo (shade.js), en metros
     this.legs = new PX.Graphics(); this.waist = new PX.Graphics(); this.upper = new PX.Container(); this.torso = new PX.Graphics(); this.arms = new PX.Graphics(); this.armsL = new PX.Graphics(); // la izquierda, cuando trabaja por debajo del arma
    
-    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.boltG); this.head = new PX.Graphics();
+    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.portG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.portG, this.boltG); this.head = new PX.Graphics();
     this.fxG = new PX.Graphics();
     this.ovS = new PX.Graphics(); this.layers(false);
     this.root.addChild(this.legs, this.waist, this.upper);
@@ -236,22 +183,21 @@ export class Rig {
   // supresor en la boca del cañón. Mientras se enrosca se le ve girar por la raya que lleva pintada. wear: lo quemado que está
   setSil(on, wear = 0) {
     const key = on ? this.gunId + (wear >= 1 ? 'x' : wear > 0.4 ? 'q' : '') : ''; if (key === this.silK) return; this.silK = key; const g = this.silG || (this.silG = new PX.Graphics()); if (!g.parent) { this.gun.addChildAt(g, 0); this.silM = new PX.Graphics(); g.addChild(this.silM); } g.clear(); this.silM.clear(); this.canAt = null; if (!on) return; const G = GUNS[this.gunId], P = G.pistol, L = P ? 40 : G.len, n = P ? 13 : this.gunId === 'mk14' ? 20 : 17, r = P ? 1.7 : 2.1, c = wear >= 1 ? [0x070606, 0x1c1817, 0x2b2422] : wear > 0.4 ? [0x0c0b0b, 0x2b2320, 0x4a3a30] : [0x0c0d0e, 0x2a2d30, 0x43474b]; this.canAt = { n, r, L };
-    g.beginFill(c[0]).drawRoundedRect(L - 3.5, -r, n + 2, r * 2, 0.9).endFill().beginFill(c[1]).drawRoundedRect(L - 3, -r + 0.45, n + 1.1, r * 2 - 0.9, 0.7).endFill().beginFill(c[2]).drawRect(L - 2.6, -r + 0.8, n, 0.8).endFill(); g.beginFill(c[0]); for (const x of P ? [0.4] : [1.2, 5, 8, 11]) g.drawRect(L + x, -r, 0.45, r * 2); g.drawRect(L + n - 2, -0.7, 0.6, 1.4).endFill(); if (wear >= 1) { /* hinchado, teñido por el calor, con la raja a lo largo y la boca desgarrada */ g.clear(); const E = [L - 3.5, -r, L + 1, -r, L + n * 0.33, -r - 0.75, L + n * 0.6, -r - 0.15, L + n - 2, -r + 0.1, L + n - 1.2, -r + 1, L + n - 2.4, 0.2, L + n - 0.9, r - 0.6, L + n - 2.6, r + 0.2, L + n * 0.6, r + 0.2, L + n * 0.33, r + 0.7, L + 1, r, L - 3.5, r]; g.beginFill(0x0a0a0a).drawPolygon(E).endFill(); for (const [a, b, c0] of [[-2.8, 0.06, 0x3a3d40], [0.06, 0.2, 0x5b5548], [0.2, 0.32, 0x50423b], [0.32, 0.55, 0x3f3a46], [0.55, 0.76, 0x35414c], [0.76, 0.88, 0x3a3532]]) { const x0 = a < 0 ? L + a : L + n * a, x1 = L + n * b, m = r - 0.5 + (a > 0.1 && a < 0.5 ? 0.5 : 0); g.beginFill(c0).drawRect(x0, -m, x1 - x0, m * 2).endFill(); } g.beginFill(0x030303).drawPolygon([L + n * 0.16, -0.3, L + n * 0.36, -0.95, L + n * 0.56, -0.5, L + n * 0.82, 0.8, L + n * 0.54, 0.35, L + n * 0.34, 0.5]).endFill(); }
+    if (wear < 1) paintGun(g, 'can' + (P ? 'p' : this.gunId === 'mk14' ? 'm' : '') + (wear > 0.4 ? 'q' : ''), L); if (wear >= 1) { /* hinchado, teñido por el calor, con la raja a lo largo y la boca desgarrada */ g.clear(); const E = [L - 3.5, -r, L + 1, -r, L + n * 0.33, -r - 0.75, L + n * 0.6, -r - 0.15, L + n - 2, -r + 0.1, L + n - 1.2, -r + 1, L + n - 2.4, 0.2, L + n - 0.9, r - 0.6, L + n - 2.6, r + 0.2, L + n * 0.6, r + 0.2, L + n * 0.33, r + 0.7, L + 1, r, L - 3.5, r]; g.beginFill(0x0a0a0a).drawPolygon(E).endFill(); for (const [a, b, c0] of [[-2.8, 0.06, 0x3a3d40], [0.06, 0.2, 0x5b5548], [0.2, 0.32, 0x50423b], [0.32, 0.55, 0x3f3a46], [0.55, 0.76, 0x35414c], [0.76, 0.88, 0x3a3532]]) { const x0 = a < 0 ? L + a : L + n * a, x1 = L + n * b, m = r - 0.5 + (a > 0.1 && a < 0.5 ? 0.5 : 0); g.beginFill(c0).drawRect(x0, -m, x1 - x0, m * 2).endFill(); } g.beginFill(0x030303).drawPolygon([L + n * 0.16, -0.3, L + n * 0.36, -0.95, L + n * 0.56, -0.5, L + n * 0.82, 0.8, L + n * 0.54, 0.35, L + n * 0.34, 0.5]).endFill(); }
     this.silM.beginFill(0xd8dcd6, 0.85).drawRect(L + n * 0.2, -0.3, n * 0.5, 0.6).endFill(); this.silM.visible = false;
   }
   // láser y linterna infrarrojos en los raíles
-  setIr(b) { const key = b ? this.gunId + b : ''; if (key === this.irK) return; this.irK = key; const g = this.irG || (this.irG = new PX.Graphics()); if (!g.parent) this.gun.addChild(g); g.clear(); if (!b) return; const L = GUNS[this.gunId].len; if (b & 1) g.beginFill(0x1c170e).drawRoundedRect(L * 0.6, -2.1, 11, 4.2, 0.9).endFill().beginFill(0x8a7855).drawRoundedRect(L * 0.6 + 0.4, -1.7, 10.2, 3.4, 0.7).endFill().beginFill(0x1a1b1c).drawCircle(L * 0.6 + 3, 0, 0.9).drawRect(L * 0.6 + 10.2, -1.5, 0.9, 1.3).drawRect(L * 0.6 + 10.2, 0.3, 0.9, 1.1).endFill(); if (b & 2) g.beginFill(0x0b0c0d).drawRoundedRect(L * 0.57, -4.6, 10, 2.3, 0.8).drawRoundedRect(L * 0.57 + 8, -4.95, 4, 3, 0.7).endFill().beginFill(0x33373a).drawRect(L * 0.57 + 1, -4.1, 7, 0.6).endFill(); }
+  setIr(b) { const key = b ? this.gunId + b : ''; if (key === this.irK) return; this.irK = key; const g = this.irG || (this.irG = new PX.Graphics()); if (!g.parent) this.gun.addChild(g); g.clear(); if (!b) return; const L = GUNS[this.gunId].len; if (b & 1) paintGun(g, 'peq', L * 0.6); if (b & 2) paintGun(g, 'irl', L * 0.57, -3.7); }
   // un punto del arma (cm, en su propio dibujo) en el mundo (m)
   gunPoint(x, y) { const u = this.gun, U = this.upper, z = this.root.scale.x, c = Math.cos(u.rotation), s = Math.sin(u.rotation), X = x * u.scale.x, Y = y * u.scale.y, a = (u.position.x + X * c - Y * s) * U.scale.x, b = (u.position.y + X * s + Y * c) * U.scale.y, C = Math.cos(U.rotation), S = Math.sin(U.rotation); return [this.root.position.x + (U.position.x + a * C - b * S) * z, this.root.position.y + (U.position.y + a * S + b * C) * z]; }
   setGun(id) { if (id !== this.gunId) { this.gunId = id; this.buildGun(id); } }
   // el arma y, aparte, lo que se mueve al recargar: cargador, caja y tapa, cerrojo y tubo del M203
   buildGun(id) {
-    const own = FAMILY[id] || BELT[id]; drawGun(this.gunG, id, false, !!own); if (this.belt) { this.belt.root.destroy({ children: true }); this.belt = null; } this.magG.visible = false; this.boltG.clear(); this.glG.clear(); this.glG.position.set(0, 0);
+    const own = FAMILY[id] || BELT[id]; drawGun(this.gunG, id, !!own); if (this.belt) { this.belt.root.destroy({ children: true }); this.belt = null; } this.magG.visible = false; this.boltG.clear(); this.portG.clear(); this.glG.clear(); this.glG.position.set(0, 0);
     if (FAMILY[id] === 'belt') { this.belt = new BeltParts(id); this.gun.addChildAt(this.belt.root, 3); } else if (own && id !== 'm1014') this.magAt = drawMag(this.magG, id);
-    if (id === 'm4gl') { this.glG.beginFill(0x141518).drawRoundedRect(43, -3.3, 27, 6.6, 1.2).endFill().beginFill(0x34373c).drawRoundedRect(43.6, -2.8, 25.6, 5.6, 1).endFill().beginFill(0x4b4f55).drawRect(45, -2.2, 23.6, 1).endFill().beginFill(0x0b0b0c).drawRect(69, -2.3, 1.7, 4.6).endFill(); }
-    const F = FAMILY[id]; if (F === 'ak') this.boltG.beginFill(0x0e0e0e).drawRoundedRect(GUNS[id].mag[0] + 3.6, 2, 2, 3, 0.6).endFill(); else if (F === 'pist') this.boltG.beginFill(0x3a3d41).drawRoundedRect(22.4, -1.5, 18, 3, 0.8).endFill().beginFill(0x17181a).drawRect(30, -1.1, 4, 1.6).endFill(); else if (F === 'ar' || F === 'shell') this.boltG.beginFill(0x55585b).drawRect(id === 'm1014' ? 36 : 33, -2.2, 3.4, 1.4).endFill(); this.gunPose(null);
+    if (id === 'm4gl') paintGun(this.glG, 'tube203'); if (id === 'g19') paintGun(this.boltG, 'g19'); else if (own && LEVER[id]) drawLever(this.boltG, id); if (own && PORT[id]) drawPort(this.portG, id); this.gunPose(null);
   }
-  gunPose(o, hide) { if (this.belt) this.belt.pose(o); else if (this.magAt && this.gunId !== 'm1014') { const m = o ? o.mag : { on: this.gunId !== 'g19', x: 0, y: 0, r: 0 }; this.magG.visible = !!FAMILY[this.gunId] && m.on && !hide; this.magG.position.set(this.magAt[0] + m.x, this.magAt[1] + m.y); this.magG.rotation = m.r; } this.boltG.position.x = o ? -(o.bolt || o.slide || 0) : 0; this.glG.position.x = o && o.tube ? o.tube : 0; }
+  gunPose(o, hide) { if (this.belt) this.belt.pose(o); else if (this.magAt && this.gunId !== 'm1014') { const m = o ? o.mag : { on: this.gunId !== 'g19', x: 0, y: 0, r: 0 }; this.magG.visible = !!FAMILY[this.gunId] && m.on && !hide; this.magG.position.set(this.magAt[0] + m.x, this.magAt[1] + m.y); this.magG.rotation = m.r; } const bk = o ? o.bolt || o.slide || 0 : 0, W = PORT[this.gunId]; this.boltG.position.x = -bk; if (W) { const s = Math.max(0.02, 1 - bk / (W[2] - W[0])); this.portG.scale.x = s; this.portG.position.x = W[0] * (1 - s); } /* el cerrojo se mete hacia atrás y deja ver la recámara */ this.glG.position.x = o && o.tube ? o.tube : 0; }
   // a: { x, y, aim, vx, vy, crouch, ads, sprint, reload (0..1 o -1), empty, recoil, dead, dt,
   //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), stow (recogida contra el pecho, a bordo), look (giro de la cabeza), blind (fuego a ciegas), hurt (zona herida) }
   update(a) {

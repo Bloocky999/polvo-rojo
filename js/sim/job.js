@@ -55,7 +55,7 @@ export class Job {
   // cargas puestas: { t, x, y, by, f: qué se rompe }
   charge(x, y, by, t, f) { this.charges.push({ t, x, y, by, f }); this.g.audio?.play?.('gren_pin', x, y, { gain: 1, wet: 0.2 }); this.say(`Carga puesta: ${t} segundos. ¡Alejaos!`, 'mal'); }
   blows(q) { if (this.charges.length) this.charges = this.charges.filter((c) => { if ((c.t -= q) > 0) return true; this.boom(c.x, c.y, c.by, 4); c.f && c.f(); return false; }); }
-  boom(x, y, by, n = 3) { const g = this.g; for (const [dx, dy] of [[0, 0], [0.9, 0.6], [-0.8, -0.7], [0.5, -1.2], [-1.1, 0.8]].slice(0, n)) g.explosives.explode(x + dx, y + dy, 0.6, by || null, 'rpg'); g.noise(x, y, 400, 'shot', by || this.H[0]); g.events.emit('blast', x, y); }
+  boom(x, y, by, n = 3) { const g = this.g; for (const [dx, dy] of [[0, 0], [0.9, 0.6], [-0.8, -0.7], [0.5, -1.2], [-1.1, 0.8]].slice(0, n)) g.explosives.explode(x + dx, y + dy, 0.6, by || null, 'rpg', undefined, 'c4'); g.noise(x, y, 400, 'shot', by || this.H[0]); g.events.emit('blast', x, y); }
   // unos papeles o un ordenador que no son lo principal, en una casa
   papers(h) { const g = this.g, L = (h.rooms || []).filter((r) => r !== h.room && (r[2] - r[0]) * (r[3] - r[1]) > 4), r = L[g.seed % Math.max(1, L.length)] || h.room || h.r, W = g.world, n = W.nearestNav((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 3); if (n < 0) return; const [x, y] = W.navXY(n), Z = g.zeus; Z.free = 1; const p = Z.put('maletin', x, y, (g.seed % 63) / 10); this.doc = { x, y, s: 0, id: p && p.id, h }; }
   docAct() { const d = this.doc; return d && !d.s && this.team.some((o) => this.sees(o, d.x, d.y, 9, 0.3)) ? [{ id: 'doc', x: d.x, y: d.y, r: 1.7, l: 'Recoger los documentos', d: 1.6 }] : []; }

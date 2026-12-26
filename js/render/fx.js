@@ -5,19 +5,16 @@ import { Casings } from './casings.js';
 import { GUNS } from './rig.js';
 import { RNG, rnd, clamp, lerp, TAU, angDiff } from '../core/util.js';
 import { SMP } from '../world/materials.js';
-import { WEAPONS } from '../sim/weapons.js';
+import { Muzzle } from './muzzle.js';
 const PX = window.PIXI;
 
 function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); fn(x, w, h); return PX.Texture.from(c); }
 function puffTex(seed) { const r = new RNG(seed); return canvasTex(128, 128, (x) => { for (let i = 0; i < 26; i++) { const cx = 64 + r.gauss() * 16, cy = 64 + r.gauss() * 16, rr = r.range(14, 34); const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } }); }
 const radial = (stops) => canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 31); stops.forEach((s) => g.addColorStop(s[0], s[1])); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
 
-// gases de costado: [fuerza, ángulo desde el cañón, parte izquierda, parte derecha]. El AK-74 y el Mk 14 llevan freno de boca; el AKM, el corte en bisel, que
-// echa casi todo hacia la derecha; la jaula del M4 está cerrada por debajo y abierta a los lados
-const VENT = { m4: [0.62, 1.3, 1, 1], m4gl: [0.62, 1.3, 1, 1], m249: [0.72, 1.25, 1, 1], mk14: [0.95, 1.4, 1, 1], g19: [0.22, 1.2, 1, 1], akm: [0.7, 1.05, 0.35, 1], ak74: [1, 1.5, 1, 1], rpk: [0.6, 1.2, 1, 1], svd: [0.7, 1.2, 1, 1], pkm: [0.8, 1.2, 1, 1], pkm_t: [0.8, 1.2, 1, 1], pkt: [0.6, 1.2, 1, 1], m240_t: [0.8, 1.2, 1, 1], m1014: [0.45, 1.05, 1, 1], dshk: [1.6, 1.75, 1, 1], m2: [1.15, 1.2, 1, 1] };
 export class FX {
   constructor(game) {
-    this.g = game; const R = game.renderer; this.R = R; this.shotQ = [];
+    this.g = game; const R = game.renderer; this.R = R; this.shotQ = []; this.boca = new Muzzle(this);
     this.T = {
       puff: [puffTex(1), puffTex(2), puffTex(3)],
       // charco seco: borde nítido e irregular, más oscuro en el cerco, con goterones sueltos alrededor
@@ -46,15 +43,16 @@ export class FX {
   spawn(layer, tex, o) {
     let p = this.pool.pop(); if (!p) { p = { sp: new PX.Sprite() }; p.sp.anchor.set(0.5); }
     p.sp.texture = tex; p.sp.tint = o.tint ?? 0xffffff; p.sp.blendMode = o.add ? PX.BLEND_MODES.ADD : PX.BLEND_MODES.NORMAL; p.sp.visible = true;
-    Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, nb: 0, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0, solid: o.solid || 0, hitW: o.hitW || null, wb: 0, cov: layer === 'low' ? 0 : -1, vehs: null });
+    Object.assign(p, { x: o.x, y: o.y, z: o.z ?? 0, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life, max: o.life, s0: o.s0 ?? 0.1, s1: o.s1 ?? o.s0 ?? 0.1, a0: o.a0 ?? 1, a1: o.a1 ?? 0, rot: o.rot ?? rnd(TAU), vr: o.vr ?? 0, drag: o.drag ?? 1, grav: o.grav ?? 0, bounce: o.bounce ?? 0, land: o.land || null, nb: 0, stretch: o.stretch || 0, layer, sx: o.sx ?? 1, sy: o.sy ?? 1, rise: o.rise || 0, wind: o.wind || 0, solid: o.solid || 0, root: o.root || 0, ez: o.ez || 0, hitW: o.hitW || null, wb: 0, cov: layer === 'low' ? 0 : -1, vehs: null });
     (layer === 'fx' ? this.R.fxPart : layer === 'high' ? this.R.highPart : this.R.lowPart).addChild(p.sp);
     this._apply(p); this.live.push(p); if (this.live.length > 900) this.kill(0); return p;
   }
   // transforma el sprite a partir del estado de la partícula (también al nacer: si no, el primer fotograma
   // se dibujaría con la escala por defecto = 1 px de textura por metro)
   _apply(p) {
-    const t = 1 - p.life / p.max, s = lerp(p.s0, p.s1, t) * (1 + p.z * 0.05), sp = p.sp, tw = sp.texture.width;
-    sp.position.set(p.x, p.y); sp.rotation = p.stretch ? Math.atan2(p.vy, p.vx) : p.rot;
+    const t = 1 - p.life / p.max, s = lerp(p.s0, p.s1, p.ez ? 1 - Math.pow(1 - t, p.ez) : t) * (1 + p.z * 0.05), sp = p.sp, tw = sp.texture.width;
+    // root: la textura nace en su borde izquierdo, no en el centro. ez: crece de golpe y luego casi se para
+    if (p.root) sp.position.set(p.x + Math.cos(p.rot) * s * 0.5, p.y + Math.sin(p.rot) * s * 0.5); else sp.position.set(p.x, p.y); sp.rotation = p.stretch ? Math.atan2(p.vy, p.vx) : p.rot;
     if (p.stretch) { const v = Math.hypot(p.vx, p.vy); sp.scale.set(Math.max(s, v * p.stretch) / tw, (s / sp.texture.height) * 2); }
     else sp.scale.set((s / tw) * p.sx, (s / tw) * p.sy);
     sp.alpha = lerp(p.a0, p.a1, t); if (p.cov) { const c = this.covered(p.x, p.y, p.z); if (c >= 0) p.cov = p.cov < 0 ? c + 1 : p.cov + (c + 1 - p.cov) * 0.25; else if (p.cov < 0) p.cov = 2; if (p.cov > 1) sp.alpha *= Math.max(0, 2 - p.cov); }
@@ -107,19 +105,11 @@ export class FX {
   // ---------------------------------------------------------- disparos
   // sil: con supresor no hay fogonazo, solo un hilo de humo
   // a: quién dispara. Entonces no se pinta aún: espera a que el arma esté dibujada en su sitio (shots) y sale de la boca de verdad, no de la calculada
-  muzzle(x, y, ang, kind, sil, a) {
+  // by: quién ha disparado, cuando ya está colocado
+  muzzle(x, y, ang, kind, sil, a, by) {
     if (a) { this.shotQ.push([x, y, ang, kind, sil, a, a.mount ? a.mount.gun.id : a.gun.id]); return; } const id = this.shotId || kind;
-    if (sil) { this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x, y, vx: Math.cos(ang) * 1.6, vy: Math.sin(ang) * 1.6, s0: 0.08, s1: 0.4, a0: 0.2, a1: 0, life: rnd(0.5, 1), drag: 0.02, tint: 0xd8d4cc, wind: 1.3 }); return; }
-    this.vent(x, y, ang, id);
-    const W = WEAPONS[kind] || WEAPONS.m4, F = W.fl || [0.8, 0.6, 1, 0], nt = this.g.night, heavy = F[0] >= 1, c = Math.cos(ang), s = Math.sin(ang), small = kind === 'g19';
-    // los apagallamas del M4 o la M249 esconden parte de los fogonazos de día
-    const L = F[0] * rnd(0.8, 1.2) * (nt ? 1.2 : 1), jet = (a, l, w) => { const p = this.spawn('fx', this.T.flash[(Math.random() * 3) | 0], { x: x + Math.cos(a) * l * 0.42, y: y + Math.sin(a) * l * 0.42, s0: l, s1: l * 1.12, a0: 1, a1: 0.35, life: heavy ? 0.055 : 0.042, rot: a }); p.sy = w * rnd(0.8, 1.15); this._apply(p); };
-    if (nt || Math.random() < F[2]) { jet(ang, L, F[1]); if (F[3]) for (const q of [-1, 1]) jet(ang + q * 1.15, L * F[3] * rnd(0.8, 1.1), F[1]); this.spawn('fx', this.T.soft, { x, y, s0: L * 0.55, s1: L * 0.95, a0: 0.8, a1: 0, life: 0.05, tint: 0xffc070 }); } else this.spawn('fx', this.T.soft, { x, y, s0: 0.2, s1: 0.32, a0: 0.7, a1: 0, life: 0.04, tint: 0xffb060 });
-    this.light(x, y, 1.35, (small ? 5 : 5.5 + L * 2.4) * (nt ? 1.4 : 1), [1.0, 0.72, 0.38], (small ? 1.6 : 1.5 + L * 1.1) * (nt ? 2.6 : 1), 0.05, 5);
-    // humo: sale rápido, se frena en seco y se lo lleva el viento
-    const n = heavy ? 4 : small ? 1 : 2; for (let k = 0; k < n; k++) { const v = rnd(1.5, 5) * (0.6 + L); this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + c * 0.25, y: y + s * 0.25, vx: c * v + rnd(-0.35, 0.35), vy: s * v + rnd(-0.35, 0.35), s0: 0.14, s1: rnd(0.55, 0.95) * (0.7 + L * 0.7), a0: heavy ? 0.34 : 0.26, a1: 0, life: rnd(0.7, 1.7), drag: 0.02, tint: 0xd8d4cc, wind: 1.3, vr: rnd(-1, 1) }); }
-    // la onda de boca de lo gordo levanta el polvo del suelo por delante
-    if (heavy || kind === 'm1014') for (let k = 0; k < 2; k++) { const a = ang + rnd(-0.6, 0.6), d = rnd(0.4, 1.3); this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, z: 0.05, vx: Math.cos(a) * rnd(0.5, 1.8), vy: Math.sin(a) * rnd(0.5, 1.8), s0: 0.25, s1: rnd(0.7, 1.3), a0: 0.2, a1: 0, life: rnd(0.6, 1.3), drag: 0.08, tint: 0xbfae90, wind: 0.7, solid: 0.1 }); }
+    if (sil) { for (const v of [1.4, 4]) this.boca.smoke(x, y, { vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, s0: 0.05, s1: rnd(0.22, 0.42), sx: 1.3, rot: ang, a0: 0.3, life: rnd(0.5, 1.1), drag: 0.004 }); return; }
+    this.boca.shot(x, y, ang, id, by);
   }
   casing(x, y, ang, gun, onLand) { this.cases.eject(x + Math.cos(ang) * 0.12, y + Math.sin(ang) * 0.12, ang, gun, onLand); }
   // loot: queda en el suelo para recogerlo, así que no se pinta dos veces
@@ -210,18 +200,10 @@ export class FX {
     const R = a.rig, G = R && R.gunPoint && GUNS[R.gunId]; if (!G || !R.root.visible || R.root.renderable === false) return null; const L = (G.pistol ? 41 : G.len) + (R.canAt && a.gun.sil ? R.canAt.n : 0) - d, p = R.gunPoint(L, 0), q = R.gunPoint(L - 20, 0); return [p[0], p[1], Math.atan2(p[1] - q[1], p[0] - q[0])];
   }
   // los disparos de este fotograma, con todos ya colocados (lo llama views.js)
-  shots() { for (const [x, y, ang, kind, sil, a, id] of this.shotQ) { const t = this.tip(a), ok = t && Math.hypot(t[0] - x, t[1] - y) < 0.7; this.shotId = id; if (ok) this.muzzle(t[0], t[1], Math.abs(angDiff(t[2], ang)) < 0.35 ? t[2] : ang, kind, sil); else this.muzzle(x, y, ang, kind, sil); this.shotId = null; } this.shotQ.length = 0; }
-  // los gases que salen de lado por el apagallamas o el freno de boca: dos chorros rasantes que se frenan en seco y se quedan flotando junto a la boca
-  vent(x, y, ang, id) {
-    const V = VENT[id] || VENT.m4, [k, t, l, r] = V; if (!k) return; const nt = this.g.night; for (const s of [-1, 1]) {
-      const w = k * (s < 0 ? l : r); if (w < 0.08) continue; const n = w > 0.8 ? 6 : w > 0.4 ? 5 : 3, a0 = ang + s * t, V0 = (2.2 + 4.2 * w) * rnd(0.85, 1.15); // una estela seguida: lo de fuera, más rápido, más ancho y más tenue
-      for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, a = a0 + rnd(-0.1, 0.1) * (0.5 + u), v = V0 * (0.12 + 0.88 * u); this.spawn('low', this.T.puff[(Math.random() * 3) | 0], { x: x + Math.cos(a) * 0.05 * u, y: y + Math.sin(a) * 0.05 * u, z: 1.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s0: 0.09 + 0.05 * u, s1: (0.24 + 0.3 * u) * (0.7 + w * 0.5) * rnd(0.85, 1.15), sx: 1.25, rot: a, a0: (0.34 - 0.14 * u) * (0.75 + 0.35 * w), a1: 0, life: rnd(0.35, 0.6) * (0.8 + w * 0.35), drag: 0.0006, tint: 0xd9d4ca, wind: 0.9 }); }
-      if (nt || Math.random() < 0.5 * w) { const L = (0.1 + 0.22 * w) * rnd(0.8, 1.2), p = this.spawn('fx', this.T.flash[(Math.random() * 3) | 0], { x: x + Math.cos(a0) * L * 0.45, y: y + Math.sin(a0) * L * 0.45, s0: L, s1: L * 1.15, a0: 0.9, a1: 0.2, life: 0.04, rot: a0 }); p.sy = 0.6; this._apply(p); }
-    }
-  }
+  shots() { for (const [x, y, ang, kind, sil, a, id] of this.shotQ) { const t = this.tip(a), ok = t && Math.hypot(t[0] - x, t[1] - y) < 0.7; this.shotId = id; if (ok) this.muzzle(t[0], t[1], Math.abs(angDiff(t[2], ang)) < 0.35 ? t[2] : ang, kind, sil, null, a); else this.muzzle(x, y, ang, kind, sil, null, a); this.shotId = null; } this.shotQ.length = 0; }
   barrelSmoke(a, heat, dt, q = 9) {
     const k = q > 0.35 && q < 7 ? 1.9 : 1; if (Math.random() >= (heat - 0.4) * dt * 15 * k) return; const T = this.tip(a, rnd(0, 22)); if (!T) return;
-    this.spawn('high', this.T.puff[(Math.random() * 3) | 0], { x: T[0], y: T[1], z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55) * (0.8 + heat * 0.5), a0: 0.1 + heat * 0.24, a1: 0, life: rnd(1, 2), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) });
+    this.spawn('high', this.boca.wisps[(Math.random() * 4) | 0], { x: T[0], y: T[1], z: 1.3, vx: rnd(-0.1, 0.1), vy: rnd(-0.1, 0.1), s0: 0.05, s1: rnd(0.3, 0.55) * (0.8 + heat * 0.5), a0: 0.1 + heat * 0.24, a1: 0, life: rnd(1, 2), drag: 0.5, wind: 1.2, tint: 0xd4d2cc, vr: rnd(-1, 1) });
   }
   // un supresor quemado revienta: llamarada de costado, chispas y trozos de tabique
   canBlow(x, y, ang, a) {

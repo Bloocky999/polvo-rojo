@@ -110,7 +110,7 @@ export class Ballistics {
   hitSurface(b, x, y, z, m, nx, ny) {
     const g = this.g, P = SMP[m];
     const fr = b.w.frag; if (!fr || R.next() < 0.35) { g.fx.impact(x, y, z, P.fx, P.chip, nx, ny, false); g.fx.holeDecal(x, y, P.fx, b.dx, b.dy, P.chip); }
-    if (!fr || R.next() < 0.1) g.audio?.impact(P.snd, x, y, z, false);
+    if (fr) g.audio?.shard(P.snd, x, y, z, false); else g.audio?.impact(P.snd, x, y, z, false);
     if (!fr && !this.vis) g.noise(x, y, 7, 'impact', b.owner, b);
     if (!this.vis) g.events.emit('impact', x, y, m, b);
   }
@@ -120,7 +120,7 @@ export class Ballistics {
     if (hardG && Math.abs(b.dz) < 0.12 && S.next() < 0.55) { b.dz = Math.abs(b.dz) * 0.6; b.E *= 0.5; b.z = 0.02; g.fx.impact(x, y, 0.02, 'concrete', 0x999488, 0, 0, true); g.audio?.impact('ricochet', x, y, 0.1, true); return; }
     g.fx.impact(x, y, 0.02, st === 'sand' ? 'sand' : st === 'dirt' ? 'dirt' : st === 'wood' ? 'wood' : 'concrete', st === 'asphalt' ? 0x55534e : 0xa8a294, b.dx * -0.3, b.dy * -0.3, false);
     g.fx.holeDecal(x, y, st === 'sand' || st === 'dirt' ? st : 'concrete', 0, 0, st === 'asphalt' ? 0x55534e : 0xa8a294);
-    if (!b.w.frag || S.next() < 0.08) { g.audio?.impact(st, x, y, 0, false); g.noise(x, y, 6, 'impact', b.owner, b); }
+    if (b.w.frag) g.audio?.shard(st, x, y, 0, false); if (!b.w.frag || S.next() < 0.08) { if (!b.w.frag) g.audio?.impact(st, x, y, 0, false); g.noise(x, y, 6, 'impact', b.owner, b); }
   }
   glass(ci) { this.g.breakGlassCell(ci); }
   ricochet(b, r) {
@@ -129,7 +129,7 @@ export class Ballistics {
     b.dx += rnd(-0.12, 0.12); b.dy += rnd(-0.12, 0.12); b.dz += rnd(-0.05, 0.08); const n = Math.hypot(b.dx, b.dy, b.dz); b.dx /= n; b.dy /= n; b.dz /= n;
     b.E *= 0.45; b.v *= 0.7; b.x = r.x; b.y = r.y; b.z = r.z; b.inSolid = 0; b.ricos = (b.ricos || 0) + 1;
     const P = SMP[r.m]; g.fx.impact(r.x, r.y, r.z, P.fx === 'metal' ? 'metal' : P.fx, P.chip, r.nx, r.ny, true); g.fx.holeDecal(r.x, r.y, P.fx, -r.nx, -r.ny, P.chip);
-    if (!b.w.frag || S.next() < 0.1) { g.audio?.impact(P.snd, r.x, r.y, r.z, true); g.noise(r.x, r.y, 9, 'impact', b.owner, b); }
+    if (b.w.frag) g.audio?.shard(P.snd, r.x, r.y, r.z, true); if (!b.w.frag || S.next() < 0.1) { if (!b.w.frag) g.audio?.impact(P.snd, r.x, r.y, r.z, true); g.noise(r.x, r.y, 9, 'impact', b.owner, b); }
     if (b.ricos > 2) b.E = 0;
   }
   hitActor(b, a, z) {
@@ -170,7 +170,7 @@ export class Ballistics {
       if (d < 7) {
         b.cracked.add(a.id); a.supp = Math.min(1, a.supp + (d < 1.2 ? 0.6 : d < 3 ? 0.4 : d < 5 ? 0.2 : 0.08) * (b.owner && b.owner.team === a.team ? 0.25 : 1));
         if (a.ai && a.ai.friendly && b.owner && b.owner.team !== a.team) a.ai.firedOn(b.owner);
-        if (a.isPlayer) g.audio?.crack(cx, cy, d, b.v > 360, b.owner ? b.owner.x : ax, b.owner ? b.owner.y : ay);
+        if (a.isPlayer) g.audio?.crack(cx, cy, d, b.v > 360, b.owner ? b.owner.x : ax, b.owner ? b.owner.y : ay, b.w, b.v);
         a.onNearMiss && a.onNearMiss(b, d);
       }
     }

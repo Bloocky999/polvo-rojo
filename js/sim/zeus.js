@@ -145,7 +145,7 @@ export class Zeus {
     else if (k === 'revive') { const L = g.humans.filter((h) => !h.alive && !h.left); L.forEach((a, i) => { const p = this.spot(x + (i % 2), y + (i >> 1)); if (p) this.revive(a, p[0], p[1]); }); return L.length ? `${L.length === 1 ? 'Vuelve un jugador' : `Vuelven ${L.length} jugadores`}` : 'No hay jugadores caídos'; }
     else if (k === 'tp') { g.humans.filter((h) => h.alive).forEach((a, i) => { const p = this.spot(x + (i % 2) * 1.2, y + (i >> 1) * 1.2); if (p) this.place(a, p[0], p[1]); }); } return '';
   }
-  bolt(x, y) { const g = this.g; g.flashT = Math.max(g.flashT || 0, dist(g.player.a.x, g.player.a.y, x, y) < 40 ? 0.5 : 0.2); g.events.emit('bolt', x, y); g.audio?.explosion?.(x, y, 1, 2.6); }
+  bolt(x, y) { const g = this.g; g.flashT = Math.max(g.flashT || 0, dist(g.player.a.x, g.player.a.y, x, y) < 40 ? 0.5 : 0.2); g.events.emit('bolt', x, y); g.audio?.explosion?.(x, y, 1, 2.6, 'bolt'); }
   // ---------------------------------------------------------------- escenario
   setEnv(k, quiet) { const g = this.g, E = ENV[k]; if (!E) return; if (g.clock) { g.clock.set({ dawn: 6.8, noon: 12.5, dusk: 17.6, night: 1 }[k]); if (!quiet) this.send({ k: 'env', e: k }); return; } this.env = k; g.env = E; const was = g.night; g.night = E.night; if (g.stream) g.stream.lights(); else if (g.D.lights) g.lights = g.D.lights.filter((l) => l.fire || (l.night ? g.night : false)); if (g.civil) g.civil.out = !g.night; if (g.night && !was && this.auth) for (const h of g.hostiles) h.a.torch = h.a.torch || S.next() < 0.6; g.events.emit('env', E); if (!quiet) this.send({ k: 'env', e: k }); }
   setDust(v, quiet) { this.dust = clamp(v, 0, 1); this.g.dust = this.dust; if (!quiet) this.send({ k: 'dust', v: this.dust }); }

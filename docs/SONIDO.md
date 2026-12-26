@@ -40,3 +40,11 @@ En los tiroteos grandes el sonido se rompía sobre todo por exceso de voces: el 
 ## Puertas y persianas
 
 Grabaciones CC0 montadas en `tools/sonidos/hacer.py`: `*_open` y `*_close` duran lo que gira la hoja y `latch`, `mlatch`, `gate_end` y `shutter_end` suenan al llegar. `kick` es para madera y `mkick` para chapa.
+
+## Explosiones, metralla y balas que pasan (`js/audio/boom.js`)
+
+- Muestras en `boomBank.js`, montadas por `tools/sonidos/explosiones.py`. No hay grabaciones de explosivos: se parte de disparos reales de escopeta (0,0022 kg de pólvora) y se estiran con la raíz cúbica de la carga (Hopkinson-Cranz), con la onda de Friedlander, la bola de fuego y la caída de tierra encima.
+- Tipos: 40 mm, granada de mano, carga hueca, mortero y alto explosivo, mina y demolición, combustible, blindado que revienta, aturdidora y rayo. Cada uno tiene toma de cerca, toma de lejos, golpe grave y cascotes según el suelo.
+- La metralla pasa y pega antes que el estampido: vuela a entre 550 y 1000 m/s. `shard` limita a 9 golpes por cuarto de segundo y a 28 m.
+- Chasquidos: ondas en N reales, sacadas de tomas hechas lejos y por delante del tirador (5,56, 7,62×39 y .30-06). 5,45, 12,7, 9 mm y 12/70 salen de estirar esas. El volumen baja con la distancia elevada a 3/4 y el tono con la raíz quinta. El sonido sale del punto de la trayectoria que toca según la velocidad (cono de Mach).
+- `ring(a, wait)`: el oído se cierra 0,22 s después del estampido, para que se oiga entero.

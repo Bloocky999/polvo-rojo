@@ -61,7 +61,7 @@ El juego es de uso privado. Antes de distribuirlo habría que aclarar la licenci
   grava, roca, baldosa, madera y agua.
 - **RPG Audio e Impact Sounds, de Kenney** (kenney.nl) y **paquetes CC0 de rubberduck** (opengameart.org), en la misma copia que los de Ben Burnes:
   ropa, cuero, cristales, puertas, portones y patadas. Las persianas son chapa suelta y ejes rodando de los paquetes de Ben Burnes.
-- El eco lejano y el golpe de presión salen de los disparos de la Free Firearm Sound Library.
+- El eco lejano, el golpe de presión, las explosiones y los chasquidos de bala salen de los disparos de la Free Firearm Sound Library; el trueno y los cascotes, de los paquetes de rubberduck.
 - **Cloth Grabbing, de j1987** (freesound.org/s/237047) y **RPG Sound Pack, de artisticdude** (opengameart.org), ambos CC0: ropa.
 
 ### Perro

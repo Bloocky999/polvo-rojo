@@ -3,6 +3,7 @@
 // La dependencia va en un solo sentido: las vistas leen la simulación, la simulación no sabe que existen.
 import { irBits } from '../sim/weapons.js';
 import { drawM2 } from './vehicleArt.js';
+import { paintGun } from './gunArt.js';
 import { hatchOpen } from '../sim/turret.js';
 import { lerp, rnd, clamp, angDiff } from '../core/util.js';
 import { GM } from '../world/materials.js';
@@ -101,37 +102,9 @@ const tex = (draw, w, h) => { const c = document.createElement('canvas'); c.widt
 function limpOf(a) { const H = a.health; if (!H || !H.p || H.painkT > 0) return 0; const bad = (k) => (H.frac.has(k) || H.p[k] < H.max[k] * 0.45 ? 1 : 0); return bad('legR') - bad('legL'); }
 const PROJ_K = { stun: 0.13 / 30, gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
 
-function drawPKMt(g) {
-  g.clear();
-  // cajón, tapa de alimentación, cañón con apagallamas, asa, bípode recogido, caja de cinta a la izquierda
-  g.lineStyle(2.2, 0x26241f).moveTo(-26, -3).lineTo(-8, -2).moveTo(-26, 3).lineTo(-8, 2).lineStyle(0);
-  g.beginFill(0x2a2b2c).drawRoundedRect(-30, -4, 6, 8, 1.5).endFill();
-  g.beginFill(0x232425).drawRoundedRect(-8, -3.8, 42, 7.6, 1.2).endFill(); g.beginFill(0x35373a).drawRect(4, -4.4, 12, 1.4).endFill();
-  g.beginFill(0x171717).drawRect(34, -1.3, 54, 2.6).endFill(); for (let x = 36; x < 54; x += 2.3) g.beginFill(0x2c2c2c).drawRect(x, -1.7, 1, 3.4).endFill();
-  g.beginFill(0x0b0b0b).drawRoundedRect(86, -1.9, 7.5, 3.8, 0.8).endFill();
-  g.lineStyle(1.6, 0x2a2a2a).moveTo(18, -4).quadraticCurveTo(24, -9, 30, -4).lineStyle(0);
-  // asas de pala del afuste
-  g.lineStyle(2.4, 0x1e1e1e).moveTo(-30, -5).lineTo(-36, -9).moveTo(-30, 5).lineTo(-36, 9).lineStyle(0);
-}
-export function drawDShK(g) {
-  g.clear();
-  // escudo, cajón largo, radiador del cañón, freno de boca, mira de anillo, caja de 50
-  g.beginFill(0x1f2220).drawRoundedRect(-24, -5.5, 48, 11, 2).endFill(); g.beginFill(0x2c302d).drawRect(-20, -6.2, 30, 1.6).endFill();
-  g.beginFill(0x181a19).drawRect(24, -2.2, 92, 4.4).endFill(); for (let x = 26; x < 62; x += 3.2) g.beginFill(0x2a2d2b).drawRect(x, -3.2, 1.6, 6.4).endFill();
-  g.beginFill(0x0c0c0c).drawRoundedRect(112, -3.6, 11, 7.2, 1.2).endFill(); g.beginFill(0x2a2a2a).drawRect(114, -4.2, 2, 8.4).endFill();
-  g.lineStyle(1.2, 0x3a3a38).drawCircle(70, 0, 6).lineStyle(0);
-  g.lineStyle(3, 0x1a1a1a).moveTo(-24, -5).lineTo(-32, -10).moveTo(-24, 5).lineTo(-32, 10).lineStyle(0);
-  g.beginFill(0x111).drawCircle(-32, -10, 2.4).drawCircle(-32, 10, 2.4).endFill();
-  // escudo blindado transversal
-  g.beginFill(0x3a3f36).drawRoundedRect(14, -26, 5, 52, 1.5).endFill(); g.beginFill(0x4a5044).drawRect(15, -25, 2, 50).endFill();
-  g.beginFill(0x111).drawRect(14, -2.5, 5, 5).endFill();
-}
-// M240B desde arriba: cajón, tapa, cañón con funda térmica y apagallamas, asa de transporte y empuñaduras de pala
-function drawM240(g) {
-  g.clear(); g.beginFill(0x1f2122).drawRoundedRect(-24, -4.4, 56, 8.8, 1.4).endFill(); g.beginFill(0x33373a).drawRect(-2, -4.9, 24, 1.5).endFill(); g.beginFill(0x2a2d2f).drawRoundedRect(-24, -3, 10, 6, 1).endFill();
-  g.beginFill(0x26282a).drawRoundedRect(32, -3.6, 24, 7.2, 1.6).endFill(); for (let x = 34; x < 55; x += 3) g.beginFill(0x111213).drawRect(x, -2.2, 1.4, 4.4).endFill(); g.beginFill(0x1a1b1d).drawRect(54, -2.3, 34, 4.6).endFill(); g.beginFill(0x0a0a0a).drawRoundedRect(85, -3, 11, 6, 1).endFill();
-  g.lineStyle(2, 0x2c2e30).moveTo(34, -4).lineTo(44, -9).lineTo(50, -8).lineStyle(2.4, 0x1c1d1e).moveTo(-24, -4).lineTo(-32, -8).moveTo(-24, 4).lineTo(-32, 8).lineStyle(0); g.beginFill(0x0f0f10).drawCircle(-32, -8, 2).drawCircle(-32, 8, 2).endFill();
-}
+const drawPKMt = (g) => paintGun(g.clear(), 'pkm_t');
+export function drawDShK(g) { paintGun(g.clear(), 'dshk'); }
+const drawM240 = (g) => paintGun(g.clear(), 'm240');
 function drawTripod(g, kind) {
   if (kind === 'm2t' || kind === 'm240') { // M3 y M122: dos patas largas hacia atrás unidas por la barra de puntería, una corta delante, y las zapatas
     const b = kind === 'm2t', L = b ? 82 : 66, col = 0x3b3d30, w = b ? 5 : 3.8, P = [[-L * 0.86, -L * 0.52], [-L * 0.86, L * 0.52], [L * 0.62, 0]]; g.clear(); for (const [c, q] of [[0x1d1e18, w + 1.6], [col, w]]) { g.lineStyle({ width: q, color: c, cap: 'round' }); for (const p of P) g.moveTo(0, 0).lineTo(...p); } g.lineStyle(b ? 3 : 2.4, 0x2a2b24).moveTo(P[0][0] * 0.62, P[0][1] * 0.62).lineTo(P[1][0] * 0.62, P[1][1] * 0.62).lineStyle(0); g.beginFill(0x24251e); for (const p of P) g.drawRoundedRect(p[0] - 5, p[1] - 4, 10, 8, 2); g.endFill(); g.beginFill(0x1b1c17).drawCircle(0, 0, b ? 8 : 6).endFill().beginFill(0x4a4c3d).drawCircle(0, 0, b ? 4.5 : 3.2).endFill(); return; }
