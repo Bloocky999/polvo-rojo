@@ -67,3 +67,13 @@ Grabaciones CC0 montadas en `tools/sonidos/hacer.py`: `*_open` y `*_close` duran
 La mezcla va en un hilo propio del navegador. Se corta si ese hilo no llega a tiempo, así que lleva preparados 50 ms (antes 25). `AudioEngine.watch()` mira cada
 segundo si ha habido cortes (`playbackStats`): si los hay, baja las voces (48 → 38 → 28 → 22) y los primeros rebotes, y la partida siguiente empieza con 20 ms más de
 margen, hasta 100 (`uc2.snd`). Con el juego ahogado (`g.load`) también se aligera. Hay cuatro salas de reverberación a la vez (cada una cuesta cerca de un 3 % de un núcleo).
+
+## Disparos y explosiones según la distancia (`far.js`)
+
+- **Filtro**: absorción del aire de ISO 9613-1 (24 °C, 30 % de humedad). Corte de 3 dB: 7,2 kHz a 25 m, 3,4 kHz a 100, 1,7 kHz a 300 y 0,6 kHz a 900.
+- **Volumen** (`fall`): forma medida en un SA80 (Applied Acoustics 109, 2016: 144 dB a 8 m, 128 a 32, 119 a 100, 100 a 300), comprimida para que quepa en un altavoz.
+- **Tomas** (`mix`): la de cerca manda hasta unos 300 m y las de lejos entran por debajo, igualadas de volumen (`even`). Antes la de cerca desaparecía a los 100 m y la
+  sustituía otra apagada: por eso sonaba distante a media distancia, y a 300 m más fuerte que a 200.
+- **Explosiones**: misma ley con más alcance según la carga. Llevan realce por encima de 650 Hz (`shelf`): eran casi todo graves de menos de 120 Hz, que muchos cascos y
+  altavoces no dan. Apartan el resto del sonido hasta 17 dB.
+- `tests/distancia.mjs` graba la salida real del motor a diez distancias y mide sonoridad y espectro.

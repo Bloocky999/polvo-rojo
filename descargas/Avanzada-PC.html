@@ -1705,14 +1705,14 @@ void main(void)\r
   };
   var nvg = (k) => NVG[k] || NVG.green;
   function sample(x, W5, H14, k) {
-    const N9 = nvg(k), mix11 = (m) => {
+    const N9 = nvg(k), mix12 = (m) => {
       const [a, b, c] = N9.c, t = Math.pow(m, 0.92), u = Math.max(0, Math.min(1, (m - 0.78) / 0.47)), e = u * u * (3 - 2 * u);
       return `rgb(${[0, 1, 2].map((i) => {
         const q = a[i] + (b[i] - a[i]) * t;
         return Math.round(Math.min(1, q + (c[i] - q) * e) * 255);
       }).join()})`;
     }, R7 = (m, ...r) => {
-      x.fillStyle = mix11(m);
+      x.fillStyle = mix12(m);
       x.fillRect(...r);
     };
     R7(0.3, 0, 0, W5, H14);
@@ -1721,17 +1721,17 @@ void main(void)\r
     R7(0.12, W5 * 0.34, 0, W5 * 0.05, H14 * 0.5);
     R7(0.44, W5 * 0.04, H14 * 0.06, W5 * 0.26, H14 * 0.28);
     const G7 = x.createRadialGradient(W5 * 0.78, H14 * 0.3, 1, W5 * 0.78, H14 * 0.3, H14 * 0.6);
-    G7.addColorStop(0, mix11(1.3));
-    G7.addColorStop(0.25, mix11(0.95));
+    G7.addColorStop(0, mix12(1.3));
+    G7.addColorStop(0.25, mix12(0.95));
     G7.addColorStop(1, "transparent");
     x.fillStyle = G7;
     x.fillRect(0, 0, W5, H14);
     for (const [px, py] of [[0.56, 0.66], [0.66, 0.78]]) {
-      x.fillStyle = mix11(0.8);
+      x.fillStyle = mix12(0.8);
       x.beginPath();
       x.ellipse(px * W5, py * H14, H14 * 0.12, H14 * 0.09, 0.5, 0, 7);
       x.fill();
-      x.fillStyle = mix11(0.98);
+      x.fillStyle = mix12(0.98);
       x.beginPath();
       x.arc(px * W5, py * H14, H14 * 0.05, 0, 7);
       x.fill();
@@ -2578,15 +2578,15 @@ void main(void)\r
     },
     // corta la tela con las tijeras, limpia, despega el parche y lo alisa del centro hacia fuera
     ifak(c) {
-      const { t, s, D: D8, W: W5, q } = c, pp = [-S4(q), C2(q)], cut3 = in9(t, 0.12, 0.34), rub2 = t > 0.38 && t < 0.52, stick = in9(t, 0.6, 0.66);
+      const { t, s, D: D8, W: W5, q } = c, pp = [-S4(q), C2(q)], cut4 = in9(t, 0.12, 0.34), rub2 = t > 0.38 && t < 0.52, stick = in9(t, 0.6, 0.66);
       let l = add(W5, pp, -9), r;
-      if (cut3 > 0) D8.line([add(W5, pp, -9), add(W5, pp, -9 + 18 * cut3)], 3 + 2 * cut3, 12159594, 0.85);
+      if (cut4 > 0) D8.line([add(W5, pp, -9), add(W5, pp, -9 + 18 * cut4)], 3 + 2 * cut4, 12159594, 0.85);
       stain(D8, W5, 1 - in9(t, 0.4, 0.5));
       if (t < 0.12) {
         r = way2(t, [[0, R02], [0.08, from(c)], [0.12, add(W5, pp, -10)]]);
         l = mix4(L02, l, ease2(t / 0.12));
       } else if (t < 0.36) {
-        r = add(W5, pp, -11 + 18 * cut3);
+        r = add(W5, pp, -11 + 18 * cut4);
         shears(D8, r, Math.atan2(pp[1], pp[0]), 0.12 + 0.3 * Math.abs(S4(s * 11)));
         r = add(r, pp, -3);
       } else if (t < 0.52) {
@@ -2610,7 +2610,7 @@ void main(void)\r
         D8.dot(W5[0], W5[1], 1.6, 9412766, stick);
       }
       kit(D8, c.bag);
-      return { l, r, f: 2 * cut3, h: see(W5) };
+      return { l, r, f: 2 * cut4, h: see(W5) };
     },
     // tira del miembro para alinearlo, pone la férula por los dos lados y la ata por arriba y por abajo
     splint(c) {
@@ -2690,11 +2690,11 @@ void main(void)\r
     },
     // corte, pinza y puntadas: la aguja entra, el hilo sale tirante hacia fuera y vuelve. Al final corta el hilo y tapa
     surgical(c) {
-      const { t, s, D: D8, W: W5, q } = c, ax = [C2(q), S4(q)], pp = [-S4(q), C2(q)], cut3 = in9(t, 0.06, 0.2), se = in9(t, 0.24, 0.8), per = 1.25, u = s / per % 1, n = Math.floor(se * 6.99), at3 = (k) => add(W5, ax, -8 + k * 2.7), fine = S4(s * 23) * 0.25;
+      const { t, s, D: D8, W: W5, q } = c, ax = [C2(q), S4(q)], pp = [-S4(q), C2(q)], cut4 = in9(t, 0.06, 0.2), se = in9(t, 0.24, 0.8), per = 1.25, u = s / per % 1, n = Math.floor(se * 6.99), at3 = (k) => add(W5, ax, -8 + k * 2.7), fine = S4(s * 23) * 0.25;
       let l = add(W5, pp, -7), r;
       D8.rr(W5[0], W5[1], q, 24, 18, 6258566, 0.9 * in9(t, 0, 0.05), 1.5);
       D8.rr(W5[0], W5[1], q, 19, 9, 12884604, in9(t, 0, 0.05), 3);
-      D8.line([at3(0), add(W5, ax, -8 + 16 * cut3)], 1.8 * (1 - 0.5 * se), 8000784, cut3);
+      D8.line([at3(0), add(W5, ax, -8 + 16 * cut4)], 1.8 * (1 - 0.5 * se), 8000784, cut4);
       for (let i = 0; i < n; i++) {
         const p = at3(i);
         D8.line([add(p, pp, -2.6), add(p, pp, 2.6)], 0.8, 1382171);
@@ -2703,7 +2703,7 @@ void main(void)\r
         r = mix4(R02, at3(0), ease2(t / 0.06));
         l = mix4(L02, l, ease2(t / 0.06));
       } else if (t < 0.22) {
-        r = add(add(W5, ax, -8 + 16 * cut3), [-3, 2 + fine]);
+        r = add(add(W5, ax, -8 + 16 * cut4), [-3, 2 + fine]);
         D8.line([r, add(r, [4, -2.4])], 1.2, 13949146);
       } else if (t < 0.8) {
         const p = at3(n), o = u < 0.35 ? 0 : 19 * S4((u - 0.35) / 0.65 * PI);
@@ -2956,14 +2956,14 @@ void main(void)\r
       return { l: [34, -17], r, h: up3 > 0.5 && s * 0.3 % 1 < 0.4 ? [0, 3, 0.5] : [4, -4, -0.4] };
     },
     surgical(c) {
-      const { t, s, D: D8 } = c, arm2 = /arm/.test(c.part), W5 = arm2 ? [22, -22] : LEG, q = arm2 ? 0.35 : 0, ax = [C2(q), S4(q)], pp = [-S4(q), C2(q)], cut3 = in9(t, 0.08, 0.2), se = in9(t, 0.24, 0.82), u = s / 1.4 % 1, n = Math.floor(se * 5.99), at3 = (k) => add(W5, ax, -6 + k * 2.5);
+      const { t, s, D: D8 } = c, arm2 = /arm/.test(c.part), W5 = arm2 ? [22, -22] : LEG, q = arm2 ? 0.35 : 0, ax = [C2(q), S4(q)], pp = [-S4(q), C2(q)], cut4 = in9(t, 0.08, 0.2), se = in9(t, 0.24, 0.82), u = s / 1.4 % 1, n = Math.floor(se * 5.99), at3 = (k) => add(W5, ax, -6 + k * 2.5);
       let r, l = arm2 ? [35, -19] : add(W5, pp, -7);
       D8.rr(W5[0], W5[1], q, 17, 8, 12884604, in9(t, 0.02, 0.08), 3);
-      D8.line([at3(0), add(W5, ax, -6 + 12 * cut3)], 1.7, 8000784, cut3);
+      D8.line([at3(0), add(W5, ax, -6 + 12 * cut4)], 1.7, 8000784, cut4);
       for (let i = 0; i < n; i++) D8.line([add(at3(i), pp, -2.3), add(at3(i), pp, 2.3)], 0.8, 1382171);
       if (t < 0.08) r = way2(t, [[0, R02], [0.05, [-3, 22]], [0.08, at3(0)]]);
       else if (t < 0.22) {
-        r = add(W5, ax, -6 + 12 * cut3);
+        r = add(W5, ax, -6 + 12 * cut4);
         r = add(r, pp, 3);
         D8.line([r, add(r, pp, -4)], 1.2, 13949146);
       } else if (t < 0.83) {
@@ -5258,13 +5258,13 @@ void main(void)\r
       this.lT += h3;
       const o9 = this.where(ALL), t = this.lT, a = this.life > 0 ? ramp(t, this.life * 0.35, this.life) : 0, B = this.B, P4 = B.P, g = a * Math.min(1, t * 2), n = this.front()[2];
       if (t < 0.5 && (n > 0 ? "up" : "dn") !== this.side && Math.abs(n) > 0.4) this.choose(n > 0 ? "up" : "dn");
-      const fall = Math.min(1, t * 4), w = [0, 1].map((s) => g * this.rA * (0.5 - 0.5 * C3(t * this.om * (s === this.leg ? 1 : 0.8) + (s === this.leg ? 0 : 1.2))));
-      this.ease9(0.026 * fall, (0.016 + 0.014 * (1 - a)) * fall, 0, g > 0.15 ? this.hand : 0, w);
-      if (t < 1.4) for (const i of [SHL, SHR, 9, 10]) this.pull(i, P4[i].x, P4[i].y, P4[i].r + 0.01, 0.03 * fall);
+      const fall2 = Math.min(1, t * 4), w = [0, 1].map((s) => g * this.rA * (0.5 - 0.5 * C3(t * this.om * (s === this.leg ? 1 : 0.8) + (s === this.leg ? 0 : 1.2))));
+      this.ease9(0.026 * fall2, (0.016 + 0.014 * (1 - a)) * fall2, 0, g > 0.15 ? this.hand : 0, w);
+      if (t < 1.4) for (const i of [SHL, SHR, 9, 10]) this.pull(i, P4[i].x, P4[i].y, P4[i].r + 0.01, 0.03 * fall2);
       const nx = -(P4[NECK].y - P4[PEL].y), ny = P4[NECK].x - P4[PEL].x, q = S6(t * this.om * 2) * g;
       {
         const e = (this.roll > 0 ? 0.16 : -0.16) + q * 0.16, ux = (P4[NECK].x - P4[PEL].x) * 0.42, uy = (P4[NECK].y - P4[PEL].y) * 0.42;
-        this.pull(HEAD, P4[NECK].x + ux + nx * e, P4[NECK].y + uy + ny * e, P4[HEAD].r, 0.03 * fall);
+        this.pull(HEAD, P4[NECK].x + ux + nx * e, P4[NECK].y + uy + ny * e, P4[HEAD].r, 0.03 * fall2);
       }
       if (g > 0.15 && this.hand) {
         const wd = this.wound();
@@ -12981,9 +12981,9 @@ void main(void)\r
         if (ys === "s") S18[1] = r[3] - ch;
         else S18[3] = r[1] + ch;
       }
-      const sides2 = (rc, cut3) => {
+      const sides2 = (rc, cut4) => {
         const o = {};
-        for (const s2 of SIDES) o[s2] = cut3.includes(s2) ? "cut" : onSide(rc, r, s2) ? b.sides[s2] : "cut";
+        for (const s2 of SIDES) o[s2] = cut4.includes(s2) ? "cut" : onSide(rc, r, s2) ? b.sides[s2] : "cut";
         return o;
       };
       if (cutX) {
@@ -15406,7 +15406,7 @@ void main(void)\r
   }
   function genChunk(T10, key, diff = "veterano") {
     const C14 = T10.C, X2 = key % C14, Y = key / C14 | 0, s = T10.siteOfChunk(X2, Y), src = s ? town(T10, s) : wild(T10, X2, Y), W5 = src.W, D8 = src.D, gx = X2 * CH_M, gy = Y * CH_M, ox = s ? s.r[0] : gx, oy = s ? s.r[1] : gy, lx = gx - ox, ly = gy - oy, bx = lx * 8, by = ly * 8, nx = bx / 2, ny = by / 2;
-    const out3 = { key, site: s ? s.id : 0 }, cut3 = (a, w, x, y2, n) => {
+    const out3 = { key, site: s ? s.id : 0 }, cut4 = (a, w, x, y2, n) => {
       const o = new a.constructor(n * n);
       for (let r = 0; r < n; r++) {
         const i = (y2 + r) * w + x;
@@ -15414,8 +15414,8 @@ void main(void)\r
       }
       return o;
     };
-    for (const k of ["top", "lo", "hi", "smat", "lmat", "flag", "gmat", "gvar", "dust", "block", "bid"]) out3[k] = cut3(W5[k], W5.gw, bx, by, CH_C);
-    for (const k of ["walk", "nav", "air", "navDoor"]) out3[k] = cut3(W5[k], W5.nw, nx, ny, 256);
+    for (const k of ["top", "lo", "hi", "smat", "lmat", "flag", "gmat", "gvar", "dust", "block", "bid"]) out3[k] = cut4(W5[k], W5.gw, bx, by, CH_C);
+    for (const k of ["walk", "nav", "air", "navDoor"]) out3[k] = cut4(W5[k], W5.nw, nx, ny, 256);
     const inC = (x, y2) => x >= lx && x < lx + CH_M && y2 >= ly && y2 < ly + CH_M, G1 = (o, extra2) => Object.assign({}, o, { x: o.x + ox, y: o.y + oy }, extra2), base = (s ? s.c[1] * C14 + s.c[0] : key) * 1024;
     const has = /* @__PURE__ */ new Set();
     for (let i = 0; i < CELLS; i += 3) if (out3.bid[i]) has.add(out3.bid[i]);
@@ -17636,9 +17636,9 @@ void main(void)\r
     let C14 = X2(x1), E = Y(y1);
     const l = Math.hypot(C14 - A3, E - B);
     if (l < 26 * u) return;
-    const cut3 = Math.min(l * 0.25, 20 * u);
-    C14 -= (C14 - A3) / l * cut3;
-    E -= (E - B) / l * cut3;
+    const cut4 = Math.min(l * 0.25, 20 * u);
+    C14 -= (C14 - A3) / l * cut4;
+    E -= (E - B) / l * cut4;
     const dx = (C14 - A3) / l, dy = (E - B) / l, bend = l * 0.12 * (side3 ? 1 : -1), mx = (A3 + C14) / 2 - dy * bend, my = (B + E) / 2 + dx * bend, N9 = 18, P4 = [];
     for (let i = 0; i <= N9; i++) {
       const t = i / N9, k = 1 - t;
@@ -34152,7 +34152,7 @@ void main(void)\r
           this.push = 1;
         }
         if (this.mine(id)) continue;
-        const M3 = this.alive(id, true), T02 = this.alive(id, tw), inn = H14.filter((h3) => !h3.downed && inbox(S02.r, 22, h3.x, h3.y)).length, fire2 = d < 200 && M3.some((q) => ["combat", "reposition"].includes(q.state));
+        const M3 = this.alive(id, true), T03 = this.alive(id, tw), inn = H14.filter((h3) => !h3.downed && inbox(S02.r, 22, h3.x, h3.y)).length, fire2 = d < 200 && M3.some((q) => ["combat", "reposition"].includes(q.state));
         if (fire2) {
           this.call(S02);
           if (S02.t === "base") this.armour(S02);
@@ -34167,7 +34167,7 @@ void main(void)\r
           }
           continue;
         }
-        const rest = this.unseen(S02), n0 = tw ? Math.max(1, (this.men.get(id) || { L: [] }).L.length) : Math.max(1, (this.men.get(id) || { n: 0 }).n), few = T02.filter((q) => inbox(S02.r, 40, q.a.x, q.a.y)).length + (this.waves.some((w) => w.sec === id && !w.over && w.here) ? 9 : 0), ok2 = !rest && few <= Math.max(1, Math.floor(n0 * 0.14));
+        const rest = this.unseen(S02), n0 = tw ? Math.max(1, (this.men.get(id) || { L: [] }).L.length) : Math.max(1, (this.men.get(id) || { n: 0 }).n), few = T03.filter((q) => inbox(S02.r, 40, q.a.x, q.a.y)).length + (this.waves.some((w) => w.sec === id && !w.over && w.here) ? 9 : 0), ok2 = !rest && few <= Math.max(1, Math.floor(n0 * 0.14));
         if (!this.act) this.act = { id, few, rest, n0 };
         let p = this.hold.get(id) || 0;
         p = ok2 ? p + dt * (1 + Math.max(0, inn - 1) * 0.25) : Math.max(0, p - dt);
@@ -40203,8 +40203,8 @@ void main(void)\r
       if (d > far2 && (u.st !== "move" || w.t - u.gT > (mot ? 3 : 1.6) && go > (mot ? 9 : 5))) {
         let R7 = d > 60 || mot ? w.T.route(ux, uy, h3.x, h3.y, mot ? "wheels" : "foot") : null;
         if (mot && R7) {
-          const cut3 = h3.veh ? 12 : 20;
-          while (R7.length > 1 && dist(R7[R7.length - 1][0], R7[R7.length - 1][1], h3.x, h3.y) < cut3) R7.pop();
+          const cut4 = h3.veh ? 12 : 20;
+          while (R7.length > 1 && dist(R7[R7.length - 1][0], R7[R7.length - 1][1], h3.x, h3.y) < cut4) R7.pop();
           if (dist(R7[R7.length - 1][0], R7[R7.length - 1][1], ux, uy) < 8) R7 = null;
         }
         if (!R7 && mot) return;
@@ -42263,7 +42263,7 @@ void main(void)\r
           x.fillStyle = c;
           x.fill(d, "evenodd");
         }
-      }, v = (p) => D8 && D8.p === p ? 0 : this.a[p] ? this.a[p].v : 0, cut3 = (P4) => {
+      }, v = (p) => D8 && D8.p === p ? 0 : this.a[p] ? this.a[p].v : 0, cut4 = (P4) => {
         x.beginPath();
         x.rect(-400, -400, 4e3, 2e3);
         for (const q of P4) {
@@ -42276,7 +42276,7 @@ void main(void)\r
       x.scale(F3.k, F3.k);
       const gl = id === "m4gl", off = gl && (D8 && D8.p === "gl");
       x.save();
-      cut3([s.mag, gl && s.gl].filter(Boolean));
+      cut4([s.mag, gl && s.gl].filter(Boolean));
       body2();
       x.restore();
       if (s.mag) {
@@ -42782,7 +42782,7 @@ void main(void)\r
   var NH = { rescate: 3, captura: 1, bombas: 3, alijo: 3, derribo: 1 };
   function shape(g, players = 1, mode = "rescate") {
     const D8 = g.D, W5 = g.world, st3 = D8.start, L4 = lv(g), R7 = new RNG((g.seed ^ 85875726) >>> 0 || 5), far2 = (p) => dist(...cen(p.r), st3.x, st3.y);
-    const N9 = NH[mode] || 3, base = (D8.plans || []).filter((p) => p.bid && HOMES.includes(p.kind) && p.rooms.filter((q) => q.type !== "patio" && q.type !== "hall").length >= 3 && (mode !== "alijo" || yard(W5, p.r))), ok2 = [58, 46, 36].map((m) => base.filter((p) => far2(p) > m)).find((A3) => A3.length >= 3) || base, mix11 = (A3) => {
+    const N9 = NH[mode] || 3, base = (D8.plans || []).filter((p) => p.bid && HOMES.includes(p.kind) && p.rooms.filter((q) => q.type !== "patio" && q.type !== "hall").length >= 3 && (mode !== "alijo" || yard(W5, p.r))), ok2 = [58, 46, 36].map((m) => base.filter((p) => far2(p) > m)).find((A3) => A3.length >= 3) || base, mix12 = (A3) => {
       A3 = A3.slice();
       for (let i = A3.length - 1; i > 0; i--) {
         const j = R7.int(0, i);
@@ -42790,9 +42790,9 @@ void main(void)\r
       }
       return A3;
     };
-    if (mode === "derribo") return crash(g, players, R7, mix11);
+    if (mode === "derribo") return crash(g, players, R7, mix12);
     if (ok2.length < N9) return null;
-    const C14 = mix11(ok2), pick2 = [];
+    const C14 = mix12(ok2), pick2 = [];
     for (const gap2 of [42, 30, 18, 0]) {
       for (const p of C14) if (pick2.length < N9 && !pick2.includes(p) && (pick2.length || far2(p) > 80 && far2(p) < 185 || gap2 < 20) && pick2.every((q) => dist(...cen(q.r), ...cen(p.r)) > gap2)) pick2.push(p);
       if (pick2.length === N9) break;
@@ -42821,7 +42821,7 @@ void main(void)\r
       h3.real = true;
     });
     homes.forEach((h3, i) => {
-      const p = H14[i], n = all ? L4.dec + 1 + (players > 2 ? 1 : 0) : (h3.real ? L4.real : L4.dec) + (h3.real ? players > 2 ? 2 : players > 1 ? 1 : 0 : players > 2 ? 1 : 0) + (mode === "captura" ? 2 : 0), posts2 = mix11((p.posts || []).filter((q) => q.kind === "window")), rooms = mix11(p.rooms.filter((q) => q.type !== "patio"));
+      const p = H14[i], n = all ? L4.dec + 1 + (players > 2 ? 1 : 0) : (h3.real ? L4.real : L4.dec) + (h3.real ? players > 2 ? 2 : players > 1 ? 1 : 0 : players > 2 ? 1 : 0) + (mode === "captura" ? 2 : 0), posts2 = mix12((p.posts || []).filter((q) => q.kind === "window")), rooms = mix12(p.rooms.filter((q) => q.type !== "patio"));
       for (let k = 0; k < n; k++) {
         let x, y2, dir = R7.range(0, 6.283), crouch;
         if (mode === "captura" && k === 0) {
@@ -42858,7 +42858,7 @@ void main(void)\r
       const q = by.get(s.sq);
       q ? q.push(s) : by.set(s.sq, [s]);
     }
-    const G7 = mix11([...by.keys()].filter((k) => !drop2.has(k))).sort((a, b) => (/Patrulla/.test(b) ? 1 : 0) - (/Patrulla/.test(a) ? 1 : 0)), keep2 = [], max = L4.rest + (players - 1) * 2;
+    const G7 = mix12([...by.keys()].filter((k) => !drop2.has(k))).sort((a, b) => (/Patrulla/.test(b) ? 1 : 0) - (/Patrulla/.test(a) ? 1 : 0)), keep2 = [], max = L4.rest + (players - 1) * 2;
     let pat = 0;
     for (const k of G7) {
       const q = by.get(k);
@@ -42894,7 +42894,7 @@ void main(void)\r
     Object.defineProperty(r, "_yd", { value: b, enumerable: false });
     return b;
   }
-  function crash(g, players, R7, mix11) {
+  function crash(g, players, R7, mix12) {
     const D8 = g.D, W5 = g.world, st3 = D8.start, rd = D8.gate || D8.road || st3, T10 = D8.town || [0, 0, W5.wm, W5.hm], L4 = lv(g), C14 = [];
     const fits = (x, y2, a) => {
       let ok2 = true;
@@ -42924,7 +42924,7 @@ void main(void)\r
       q ? q.push(s) : by.set(s.sq, [s]);
     }
     const keep2 = [], max = L4.rest + 2 + (players - 1) * 2;
-    for (const k of mix11([...by.keys()])) {
+    for (const k of mix12([...by.keys()])) {
       const q = by.get(k);
       if (q.some((s) => dist(s.x, s.y, S17.x, S17.y) < 26) || keep2.length + q.length > max + 1 || q.some((s) => dist(s.x, s.y, st3.x, st3.y) < 110 && W5.los(s.x, s.y, 1.5, st3.x, st3.y, 1.5))) continue;
       for (const s of q) if (s.mount !== void 0) {
@@ -43665,16 +43665,16 @@ void main(void)\r
       let k = Q4.length - 1;
       while (k > 1 && W5.roofed(...Q4[k])) k--;
       const door2 = Q4[k].slice();
-      let cut3 = R7.range(18, 30), run = 0;
+      let cut4 = R7.range(18, 30), run = 0;
       for (let i = 0; i < Q4.length; i++) {
         if (run > 0) {
           run--;
           Q4[i][2] = 0;
         } else {
           Q4[i][2] = 1;
-          if (--cut3 <= 0 && i > 8 && i < k - 14) {
+          if (--cut4 <= 0 && i > 8 && i < k - 14) {
             run = R7.int(4, 7);
-            cut3 = R7.range(24, 38);
+            cut4 = R7.range(24, 38);
           }
         }
       }
@@ -58343,11 +58343,11 @@ void main(){
   var POKE = { technical: [0.1, 0.09], truck: [0.15, 0.12] };
   var poke = (D8) => POKE[D8.id] || [0.17, 0.05];
   function arches(x, D8) {
-    const [cut3] = poke(D8);
+    const [cut4] = poke(D8);
     x.save();
     x.globalCompositeOperation = "destination-out";
     for (const q of D8.comps) if (q.wheel && !(D8.id === "truck" && q.x < 0)) for (const e of [q.y > 0 ? 1 : -1]) {
-      const y0 = D8.W / 2 - cut3, h3 = 0.6;
+      const y0 = D8.W / 2 - cut4, h3 = 0.6;
       x.beginPath();
       x.moveTo(q.x - q.r * 1.22, e * (D8.W / 2 + 0.05));
       x.lineTo(q.x - q.r * 1.02, e * y0);
@@ -58362,12 +58362,12 @@ void main(){
     x.strokeStyle = "rgba(0,0,0,.6)";
     x.lineWidth = 0.03;
     for (const q of D8.comps) if (q.wheel && !(D8.id === "truck" && q.x < 0)) {
-      const e = q.y > 0 ? 1 : -1, y0 = D8.W / 2 - cut3;
+      const e = q.y > 0 ? 1 : -1, y0 = D8.W / 2 - cut4;
       x.beginPath();
-      x.moveTo(q.x - q.r * 1.1, e * (D8.W / 2 - cut3 * 0.55));
+      x.moveTo(q.x - q.r * 1.1, e * (D8.W / 2 - cut4 * 0.55));
       x.lineTo(q.x - q.r * 1.02, e * y0);
       x.lineTo(q.x + q.r * 1.02, e * y0);
-      x.lineTo(q.x + q.r * 1.1, e * (D8.W / 2 - cut3 * 0.55));
+      x.lineTo(q.x + q.r * 1.1, e * (D8.W / 2 - cut4 * 0.55));
       x.stroke();
     }
   }
@@ -63554,7 +63554,7 @@ void main(){
     render(dt, inp2) {
       const g = this.g, A3 = this.A, w = innerWidth, h3 = innerHeight, me = g.player.a;
       this.t += dt;
-      const t = A3.t, cut3 = $2("arrCut");
+      const t = A3.t, cut4 = $2("arrCut");
       if (!A3.scene) {
         if (!this.off) {
           this.off = 1;
@@ -63573,10 +63573,10 @@ void main(){
             $2("arrS").textContent = x;
           }
         }
-        cut3.style.opacity = clamp(1 - (this.outT - 0.12) / 0.7, 0, 1);
+        cut4.style.opacity = clamp(1 - (this.outT - 0.12) / 0.7, 0, 1);
         return false;
       }
-      cut3.style.opacity = Math.max(1 - ease8((t - 0.25) / 1.3), ease8((t - A3.S + 0.62) / 0.55));
+      cut4.style.opacity = Math.max(1 - ease8((t - 0.25) / 1.3), ease8((t - A3.S + 0.62) / 0.55));
       const L4 = this.lines.find((q2) => t >= q2[0] && t < q2[1]), tx2 = L4 ? L4[3] : "";
       if (tx2 !== this.tx) {
         this.tx = tx2;
@@ -63975,14 +63975,14 @@ void main(){
     // q: la acción del artefacto (con su semilla) · done(bien)
     show(q, done2) {
       this.hide();
-      const r = new RNG(q.sd * 7919 + 13 >>> 0 || 3), mix11 = (A3) => {
+      const r = new RNG(q.sd * 7919 + 13 >>> 0 || 3), mix12 = (A3) => {
         for (let i = A3.length - 1; i > 0; i--) {
           const j = r.int(0, i);
           [A3[i], A3[j]] = [A3[j], A3[i]];
         }
         return A3;
       };
-      const to = mix11([0, 1, 2, 3, 4]), col2 = mix11(COL2.slice()).slice(0, N6), Y = (i) => 48 + i * 39;
+      const to = mix12([0, 1, 2, 3, 4]), col2 = mix12(COL2.slice()).slice(0, N6), Y = (i) => 48 + i * 39;
       this.good = r.int(0, N6 - 1);
       col2[this.good] = col2[(this.good + 1 + r.int(0, 2)) % N6];
       this.L = to.map((k, i) => {
@@ -71444,7 +71444,7 @@ void main(){
       return this.g.emplacements.concat(this.g.fires.tubes).filter((M3) => M3.hit9).map((M3) => this.pack(M3));
     }
     apply(L4, now2) {
-      for (const [k, x, y2, d, aim2, over2, fall, ruin, mv] of L4) {
+      for (const [k, x, y2, d, aim2, over2, fall2, ruin, mv] of L4) {
         const M3 = this.find(k);
         if (!M3) continue;
         if (over2 && !M3.over) {
@@ -71452,7 +71452,7 @@ void main(){
         }
         if (!over2) M3.tilt = 0;
         M3.over = over2;
-        M3.fall = fall;
+        M3.fall = fall2;
         M3.ruin = ruin;
         if (M3.stock && ruin) M3.dead = true;
         if (M3.user && (over2 || mv)) {
@@ -73269,6 +73269,48 @@ void main(){
     perceive(g, dt);
   }
 
+  // js/audio/far.js
+  var T02 = 293.15;
+  var T01 = 273.16;
+  function absorb(f, C14 = 24, hum = 30) {
+    const T10 = C14 + 273.15, r = T10 / T02, ps = Math.pow(10, -6.8346 * Math.pow(T01 / T10, 1.261) + 4.6151), h3 = hum * ps, fo = 24 + 40400 * h3 * (0.02 + h3) / (0.391 + h3), fn = Math.pow(r, -0.5) * (9 + 280 * h3 * Math.exp(-4.17 * (Math.pow(r, -1 / 3) - 1)));
+    return 8.686 * f * f * (184e-13 * Math.sqrt(r) + Math.pow(r, -2.5) * (0.01275 * Math.exp(-2239.1 / T10) / (fo + f * f / fo) + 0.1068 * Math.exp(-3352 / T10) / (fn + f * f / fn)));
+  }
+  var TAB = [];
+  for (let i = 0; i <= 120; i++) {
+    const d = Math.pow(10, i / 120 * 3.5);
+    let lo = 60, hi = 2e4;
+    if (absorb(hi) * d < 3) lo = hi;
+    else for (let k = 0; k < 26; k++) {
+      const m = Math.sqrt(lo * hi);
+      absorb(m) * d < 3 ? lo = m : hi = m;
+    }
+    TAB.push(lo);
+  }
+  function cut3(d) {
+    const u = Math.max(0, Math.min(119.99, Math.log10(Math.max(1, d)) / 3.5 * 120)), i = u | 0;
+    return TAB[i] + (TAB[i + 1] - TAB[i]) * (u - i);
+  }
+  var fall = (d, r = 6, k = 2.7) => Math.pow(10, -(k * Math.log2(1 + d / r) + 7e-3 * d) / 20);
+  function mix10(d, s = 1) {
+    const n = 1 / (1 + (d / (320 * s)) ** 2), f = (d / (1e3 * s)) ** 2 / (1 + (d / (1e3 * s)) ** 2), m = Math.max(0, 1 - n - f);
+    return [Math.sqrt(n), Math.sqrt(m), Math.sqrt(f)];
+  }
+  function power2(b) {
+    const d = b.getChannelData ? b.getChannelData(0) : b, sr = b.sampleRate || 48e3, w = Math.min(d.length, 0.2 * sr | 0), k = 1 - Math.exp(-6.2832 * 90 / sr);
+    let lp = 0, e = 0, mx = 0;
+    const q = new Float32Array(d.length);
+    for (let i = 0; i < d.length; i++) {
+      lp += (d[i] - lp) * k;
+      const v = d[i] - lp;
+      q[i] = v * v;
+      e += q[i];
+      if (i >= w) e -= q[i - w];
+      if (e > mx) mx = e;
+    }
+    return Math.sqrt(mx / w) || 1e-6;
+  }
+
   // js/audio/mixer.js
   var MAX6 = 48;
   var SAME = 4;
@@ -73588,18 +73630,17 @@ class L extends AudioWorkletProcessor{constructor(){super();this.l=limiter(sampl
 
   // js/audio/boom.js
   var KIND4 = {
-    gl: { near: "ex_gl", far: "exf_s", k: 9, b: 1.6, deb: 0.45, fr: 5 },
+    gl: { near: "ex_gl", far: "exf_s", k: 12, b: 1.6, deb: 0.45, fr: 5 },
     frag: { near: "ex_frag", far: "exf_s", k: 10, b: 2, deb: 0.6, fr: 6 },
     heat: { near: "ex_heat", far: "exf_m", k: 15, b: 3.6, deb: 0.8, fr: 4 },
     he: { near: "ex_mort", far: "exf_m", k: 17, b: 4.4, deb: 1, fr: 8, rate: 0.9 },
     mort: { near: "ex_mort", far: "exf_m", k: 15, b: 3.8, deb: 1, fr: 8 },
-    big: { near: "ex_big", far: "exf_b", k: 17, b: 5.6, deb: 1.3, fr: 3 },
+    big: { near: "ex_big", far: "exf_b", k: 15, b: 5.6, deb: 1.3, fr: 3 },
     fuel: { near: "ex_fuel", far: "exf_m", k: 5, b: 2.6, deb: 0.3, fr: 0 },
     cook: { near: "ex_big", far: "exf_b", k: 14, b: 5, deb: 1, fr: 5, plus: "ex_fuel", metal: 1 },
     stun: { near: "ex_stun", far: null, k: 12, b: 0.8, deb: 0, fr: 0 },
     bolt: { near: "thunder", far: null, k: 8, b: 4, deb: 0, fr: 0 }
   };
-  var FARK = { exf_s: 13, exf_m: 14, exf_b: 12 };
   var AM = { at4hedp: "he", og15v: "he", at4cs: "mort", c4: "big", cook: "cook", fuel: "fuel" };
   var kindOf = (kind, am2) => KIND4[AM[am2]] || (kind === "rpg" ? KIND4.heat : kind === "mine" ? KIND4.big : KIND4[kind]) || KIND4.frag;
   var CAL4 = [[/^5\.45/, "crk_545", 0.92], [/^5\.56/, "crk_556", 1], [/^7\.62×39/, "crk_762s", 1.08], [/^7[.,]62/, "crk_762", 1.2], [/^12\.7/, "crk_127", 1.75], [/^9/, "crk_9", 0.72], [/^12\//, "crk_12", 0.5]];
@@ -73621,13 +73662,10 @@ class L extends AudioWorkletProcessor{constructor(){super();this.l=limiter(sampl
     }
     blast(x, y2, z, size, kind, am2) {
       const E = this.E, K6 = kindOf(kind, am2), P4 = E.prop(x, y2, z), d = P4.d, L4 = E.lis, W5 = E.g.world;
-      const far2 = K6.far ? clamp((d - 14 - 8 * size) / 90, 0, 1) : 0, near3 = K6.far ? clamp(1 - (d - 50 - 25 * size) / 130, 0, 1) : clamp(1 - (d - 160) / 400, 0, 1), air = 2e4 / (1 + d / 60);
-      const rate2 = (K6.rate || 1) * rnd(0.94, 1.06), lvl = K6.k * rnd(0.9, 1.08);
-      if (near3 > 0.01) {
-        E.play(K6.near, x, y2, { pr: Object.assign({}, P4, { lp: Math.min(P4.lp, air) }), gain: lvl * near3 * (1 + d / 45), wet: 0.7, blast: 1, rate: rate2 });
-        if (K6.plus) E.play(K6.plus, x, y2, { pr: P4, gain: 3 * near3, wet: 0.4, blast: 1, rate: rnd(0.85, 1), at: 0.05 });
-      }
-      if (far2 > 0.01) E.play(K6.far, x, y2, { pr: Object.assign({}, P4, { lp: Math.min(P4.lp, air * 0.5) }), gain: FARK[K6.far] * far2 * (1 + d / 110), wet: 0.35, blast: 1, rate: rnd(0.93, 1.05) });
+      const s = Math.cbrt(size), n = 1 / (1 + (d / (300 * s)) ** 2), Z3 = E.loudAt(P4, 11 * size, 3.5), rate2 = (K6.rate || 1) * rnd(0.94, 1.06), lvl = K6.k * 0.85 * rnd(0.92, 1.08), hi = 11 / (1 + d / 120);
+      E.play(K6.near, x, y2, { pr: Z3, gain: lvl * Math.sqrt(K6.far ? n : 1), wet: 0.6, blast: 1, rate: rate2, shelf: hi });
+      if (K6.plus) E.play(K6.plus, x, y2, { pr: Z3, gain: 3 * Math.sqrt(n), wet: 0.4, blast: 1, rate: rnd(0.85, 1), at: 0.05 });
+      if (K6.far && n < 0.985) E.play(K6.far, x, y2, { pr: Z3, gain: lvl * Math.sqrt(1 - n) * E.even(K6.far, K6.near), wet: 0.35, blast: 1, rate: rnd(0.93, 1.05) });
       if (E.org) {
         if (K6.far) E.room.distant(K6.far, x, y2, P4, 1.6 * Math.sqrt(size));
         E.room.thump(x, y2, P4, K6.b);
@@ -73641,10 +73679,10 @@ class L extends AudioWorkletProcessor{constructor(){super();this.l=limiter(sampl
         E.play(key, x, y2, { gain: K6.deb * (soft2 ? 0.5 : 0.42) * (1 + d / 40), wet: 0.3, z: 0.1, at: rnd(0.12, 0.3), rate: rnd(0.92, 1.08) });
       }
       if (K6.fr && open && d > 3 && d < 60) {
-        const n = Math.min(4, Math.round(K6.fr * rnd(0.6, 1.4) * 7 / (d + 5))), a = Math.atan2(L4.y - y2, L4.x - x);
-        for (let i = 0; i < n; i++) {
-          const s = (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 5), late2 = i * rnd(0.02, 0.09), key = Math.random() < 0.62 ? "frag_s" : "frag_b", lead = rnd(0.02, 0.09), at3 = d / rnd(550, 1e3) + late2;
-          E.play(key, L4.x - Math.sin(a) * s, L4.y + Math.cos(a) * s, { noDelay: true, gain: rnd(0.35, 0.8), wet: 0.15, z: rnd(1, 3), at: Math.max(0, at3 - lead), off: 0.28 - Math.min(lead, 0.25), rate: key === "frag_s" ? rnd(0.5, 0.85) : rnd(0.8, 1.2) });
+        const n2 = Math.min(4, Math.round(K6.fr * rnd(0.6, 1.4) * 7 / (d + 5))), a = Math.atan2(L4.y - y2, L4.x - x);
+        for (let i = 0; i < n2; i++) {
+          const s2 = (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 5), late2 = i * rnd(0.02, 0.09), key = Math.random() < 0.62 ? "frag_s" : "frag_b", lead = rnd(0.02, 0.09), at3 = d / rnd(550, 1e3) + late2;
+          E.play(key, L4.x - Math.sin(a) * s2, L4.y + Math.cos(a) * s2, { noDelay: true, gain: rnd(0.35, 0.8), wet: 0.15, z: rnd(1, 3), at: Math.max(0, at3 - lead), off: 0.28 - Math.min(lead, 0.25), rate: key === "frag_s" ? rnd(0.5, 0.85) : rnd(0.8, 1.2) });
         }
       }
     }
@@ -75993,15 +76031,22 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           }
         }
       }
+      let wl = lp;
       lp = Math.min(lp, 2e4 / (1 + de / 55));
       const att = Math.min(1.5, 2.6 / (de + 1.2));
       const pd = Math.hypot(px - L4.x, py - L4.y), pan = clamp((px - L4.x) / Math.max(2.5, pd), -1, 1) * 0.85;
-      if (shut) lp = Math.min(lp, 2e4 * Math.pow(0.075, shut));
+      if (shut) {
+        const c = 2e4 * Math.pow(0.075, shut);
+        lp = Math.min(lp, c);
+        wl = Math.min(wl, c);
+      }
       if (this.du > 0.05) {
         gd *= 1 - 0.5 * this.du * clamp(de / 45, 0, 1);
-        lp = Math.min(lp, 2e4 / (1 + this.du * de / 14));
+        const c = 2e4 / (1 + this.du * de / 14);
+        lp = Math.min(lp, c);
+        wl = Math.min(wl, c);
       }
-      return { g: att * gd * (1 - 0.62 * shut), lp, pan, dx: px - L4.x, dy: py - L4.y, up: z > 2.6 ? z - 1.6 : 0, d: de, delay: de / 343, tr: gd };
+      return { g: att * gd * (1 - 0.62 * shut), lp, pan, dx: px - L4.x, dy: py - L4.y, up: z > 2.6 ? z - 1.6 : 0, d: de, delay: de / 343, tr: gd, wl, ob: gd * (1 - 0.62 * shut) };
     }
     envAt(x, y2) {
       const k = (x / 2 | 0) * 1e3 + (y2 / 2 | 0), c = this.env.get(k);
@@ -76065,7 +76110,15 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       f.Q.value = 0.5;
       const pn = C14.createStereoPanner();
       pn.pan.value = P4.pan;
-      s.connect(g);
+      if (o.shelf) {
+        const h3 = C14.createBiquadFilter();
+        h3.type = "highshelf";
+        h3.frequency.value = 650;
+        h3.gain.value = o.shelf;
+        s.connect(h3);
+        h3.connect(g);
+        this.sh9 = h3;
+      } else s.connect(g);
       if (tone4) {
         g.connect(tone4);
         tone4.connect(f);
@@ -76075,6 +76128,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       const bus2 = o.bus || (o.blast ? this.blast : this.sfx), wet = o.wet ?? 0.25;
       const nodes = [s, g, f, pn];
       if (tone4) nodes.push(tone4);
+      if (o.shelf) nodes.push(this.sh9);
       if (!this.space.put(f, bus2, P4, nodes, b.numberOfChannels)) pn.connect(bus2);
       if (wet > 0 && this.org) this.room.send(f, pn, nodes, x, y2, o, P4, lvl / P4.g);
       else if (wet > 0) for (const [type, w] of this.envAt(x, y2)) {
@@ -76101,7 +76155,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     }
     // una explosión fuerte tapa lo demás: baja el resto hasta 13 dB en cuanto llega y lo deja volver despacio
     yieldTo(lvl, t) {
-      const k = clamp(20 * Math.log10(lvl / 0.22), 0, 13);
+      const k = clamp(20 * Math.log10(lvl / 0.2), 0, 17);
       if (k < 1) return;
       const g = this.duckG.gain, n = this.ctx.currentTime, h3 = 0.12 + k * 0.03;
       if (this.duckT > n && this.duckK >= k) return;
@@ -76111,6 +76165,23 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       g.setTargetAtTime(Math.pow(10, -k / 20), Math.max(n, t - 5e-3), 4e-3);
       g.setTargetAtTime(1, t + h3, 0.18 + k * 0.03);
     }
+    // un ruido muy fuerte a la distancia que esté (far.js): el mismo P, con el filtro del aire y sin la caída de los sonidos corrientes. r, k: ver fall
+    loudAt(P4, r, k) {
+      return Object.assign({}, P4, { g: fall(P4.d, r, k) * (P4.ob ?? P4.tr), lp: Math.min(P4.wl ?? P4.lp, cut3(P4.d)) });
+    }
+    // cuánto hay que subir o bajar una toma para que suene como la de referencia
+    even(key, ref) {
+      const M3 = this.pw || (this.pw = /* @__PURE__ */ new Map()), of2 = (k) => {
+        let v = M3.get(k);
+        if (v === void 0) {
+          const L4 = this.buf.get(k);
+          v = L4 ? L4.slice(0, 4).reduce((s, b) => s + power2(b), 0) / Math.min(4, L4.length) : 1;
+          M3.set(k, v);
+        }
+        return v;
+      };
+      return of2(ref) / of2(key);
+    }
     // ------------------------------------------------ eventos del juego
     gunshot(w, x, y2, z, isPlayer, sil) {
       if (!this.ready) return;
@@ -76119,16 +76190,16 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       if (sil) {
         const R7 = w === "g19" ? 110 : 300;
         if (d > R7) return;
-        const s = this.buf.has("guns_" + w) ? w : w === "pkm" || w === "svd" || w === "m240" ? "mk14" : "m4", k = Math.pow(clamp(1 - d / R7, 0, 1), 0.7), c = clamp(1 - (d - 12) / 30, 0, 1);
-        if (c > 0.02) this.play("guns_" + s, x, y2, { pr: P4, gain: (isPlayer ? 0.78 : 1.35) * c, wet: isPlayer ? 0.6 : 0.5, rate: (w === "m249" ? 0.88 : 1) * rnd(0.975, 1.025) });
-        if (c < 0.98) this.play("gunsf_" + s, x, y2, { pr: P4, gain: 2.4 * (1 - c) * k * (1 + d / 120), wet: 0.4, rate: rnd(0.96, 1.03) });
+        const s = this.buf.has("guns_" + w) ? w : w === "pkm" || w === "svd" || w === "m240" ? "mk14" : "m4", Z4 = this.loudAt(P4, 5, 3.6), k = Math.pow(clamp(1 - d / R7, 0, 1), 0.7), a2 = "guns_" + s, b2 = "gunsf_" + s, n2 = 1 / (1 + (d / 110) ** 2);
+        this.play(a2, x, y2, { pr: Z4, gain: (isPlayer ? 0.78 : 1.35) * Math.sqrt(n2) * k, wet: isPlayer ? 0.6 : 0.5, rate: (w === "m249" ? 0.88 : 1) * rnd(0.975, 1.025) });
+        if (n2 < 0.97) this.play(b2, x, y2, { pr: Z4, gain: 1.35 * Math.sqrt(1 - n2) * k * this.even(b2, a2), wet: 0.4, rate: rnd(0.96, 1.03) });
         this.deafBy(w, x, y2, 1, d);
         return;
       }
-      const near3 = clamp(1 - (d - 30) / 70, 0, 1), far2 = clamp((d - 170) / 170, 0, 1), mid = clamp((d - 14) / 55, 0, 1) * (1 - far2), K6 = LOUD2[w] ?? 1, air = 2e4 / (1 + d / 42), b = SAME2[w] || w, Q4 = REALK[b] || [1, 1, 1];
-      if (near3 > 0.01) this.play("gun_" + b, x, y2, { pr: P4, gain: (isPlayer ? 0.85 : 1.5) * near3 * Q4[0], wet: isPlayer ? 0.7 : 0.6, loud: !isPlayer });
-      if (mid > 0.01) this.play("gunm_" + b, x, y2, { pr: Object.assign({}, P4, { lp: Math.min(P4.lp, air) }), gain: 3 * Q4[1] * mid * K6 * (1 + d / 260), wet: 0.3 });
-      if (far2 > 0.01) this.play("gund_" + b, x, y2, { pr: Object.assign({}, P4, { lp: Math.min(P4.lp, air) }), gain: 3.4 * Q4[2] * far2 * K6 * (1 + d / 200), wet: 0.2 });
+      const K6 = LOUD2[w] ?? 1, b = SAME2[w] || w, a = "gun_" + b, Z3 = this.loudAt(P4, 6 * Math.sqrt(K6), 3.5), [n, m, f] = mix10(d, Math.sqrt(K6)), G7 = isPlayer ? 1.3 : 1.05;
+      if (n > 0.04) this.play(a, x, y2, { pr: Z3, gain: G7 * n * (REALK[b] ? REALK[b][0] : 1), wet: isPlayer ? 0.7 : 0.6, loud: !isPlayer });
+      if (m > 0.12) this.play("gunm_" + b, x, y2, { pr: Z3, gain: G7 * m * this.even("gunm_" + b, a) * (REALK[b] ? REALK[b][0] : 1), wet: 0.5 });
+      if (f > 0.12) this.play("gund_" + b, x, y2, { pr: Z3, gain: G7 * f * this.even("gund_" + b, a) * (REALK[b] ? REALK[b][0] : 1), wet: 0.4 });
       if (this.org && d < 420) {
         this.room.distant("gunm_" + b, x, y2, P4, 0.75 * K6);
         if (K6 > 1.2) this.room.thump(x, y2, P4, K6 > 1.5 ? 1.1 : 0.35);
@@ -76168,10 +76239,10 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     // ajenos, se apagan antes con la distancia que un ruido fuerte. Detrás de cada pisada, el roce de la ropa al pasar la pierna
     step(surf, x, y2, loud2, isPlayer, sprint, load = 1) {
       if (!this.ready) return;
-      const sf = STEP_GAIN[surf] ? surf : "concrete", k = "step_" + sf + (sprint ? "_r" : ""), d = this.lis ? Math.hypot(x - this.lis.x, y2 - this.lis.y) : 0, fall = isPlayer ? 1 : 1 / (1 + d / (this.g.player && this.g.player.a.k9 ? 26 : 10));
-      this.play(k, x, y2, { gain: loud2 * STEP_GAIN[sf] * fall * (isPlayer ? 0.17 : 0.55), wet: 0.12, z: 0.1, rate: rnd(0.95, 1.05) });
-      if (load > 1.12 && (isPlayer || d < 16) && Math.random() < load - 0.7) this.play("gear", x, y2, { gain: (load - 1) * (sprint ? 0.15 : 0.075) * fall * fall * (isPlayer ? 1 : 2.2) * rnd(0.6, 1.1), wet: 0.1, z: 1, at: rnd(0.02, 0.09), rate: rnd(0.95, 1.2) });
-      if ((isPlayer || d < 13) && Math.random() < 0.85) this.play("cloth_s", x, y2, { gain: (0.01 + 0.034 * loud2 * loud2) * fall * fall * (isPlayer ? 1 : 2.2) * rnd(0.6, 1.1), wet: 0.04, z: 0.8, at: sprint ? 0.07 : rnd(0.1, 0.16), rate: rnd(0.9, 1.1) * (sprint ? 1.08 : 1) });
+      const sf = STEP_GAIN[surf] ? surf : "concrete", k = "step_" + sf + (sprint ? "_r" : ""), d = this.lis ? Math.hypot(x - this.lis.x, y2 - this.lis.y) : 0, fall2 = isPlayer ? 1 : 1 / (1 + d / (this.g.player && this.g.player.a.k9 ? 26 : 10));
+      this.play(k, x, y2, { gain: loud2 * STEP_GAIN[sf] * fall2 * (isPlayer ? 0.17 : 0.55), wet: 0.12, z: 0.1, rate: rnd(0.95, 1.05) });
+      if (load > 1.12 && (isPlayer || d < 16) && Math.random() < load - 0.7) this.play("gear", x, y2, { gain: (load - 1) * (sprint ? 0.15 : 0.075) * fall2 * fall2 * (isPlayer ? 1 : 2.2) * rnd(0.6, 1.1), wet: 0.1, z: 1, at: rnd(0.02, 0.09), rate: rnd(0.95, 1.2) });
+      if ((isPlayer || d < 13) && Math.random() < 0.85) this.play("cloth_s", x, y2, { gain: (0.01 + 0.034 * loud2 * loud2) * fall2 * fall2 * (isPlayer ? 1 : 2.2) * rnd(0.6, 1.1), wet: 0.04, z: 0.8, at: sprint ? 0.07 : rnd(0.1, 0.16), rate: rnd(0.9, 1.1) * (sprint ? 1.08 : 1) });
     }
     // patas: las mismas superficies, mucho más ligeras y agudas
     paw(surf, x, y2, run, me) {
@@ -85983,13 +86054,13 @@ void main(){
     for (let i = 0; i < s.length; i++) h3 = Math.imul(h3 ^ s.charCodeAt(i), 16777619);
     return h3 >>> 0;
   };
-  var mix10 = (n) => {
+  var mix11 = (n) => {
     n = Math.imul(n ^ n >>> 15, 2246822507);
     return (n ^ n >>> 13) >>> 0;
   };
   var sum3 = (it, f) => {
     let h3 = 0;
-    for (const q of it) h3 = h3 + mix10(f(q)) >>> 0;
+    for (const q of it) h3 = h3 + mix11(f(q)) >>> 0;
     return h3;
   };
   var doorKey = (d) => d.open ? "a" : d.locked ? "l" + (d.lockHP ?? "") : "c";
