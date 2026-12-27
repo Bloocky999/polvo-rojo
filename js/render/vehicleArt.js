@@ -90,4 +90,16 @@ export const artOf = (D, col) => { if (D.body.ifv) return bmp(D, col); const A =
 export const PAINT = { bmp1: ['#b89f6e', '#b19a69', '#bfa87a'], truck: ['#5f6446', '#6e6748', '#566052'], technical: ['#b8b2a2', '#8c8468', '#a9a08c', '#6f7a72'] };
 // ---------------- armas (unidades: centímetros, cañón hacia +x)
 export function drawM2(g) { paintGun(g.clear(), 'm2'); }
-export function drawShield(g) { g.clear(); const A = 0x7d7253, B = 0x958963; g.beginFill(A); g.drawPolygon([62, -42, 67, -42, 67, 42, 62, 42]); g.drawPolygon([62, -42, 0, -55, 0, -60, 65, -47]); g.drawPolygon([62, 42, 0, 55, 0, 60, 65, 47]); g.endFill(); g.beginFill(B).drawRect(64.5, -41, 1.6, 82).endFill(); g.beginFill(0x24302c).drawRect(62.5, -34, 4, 17).drawRect(62.5, 17, 4, 17).endFill(); g.beginFill(0x151512).drawRect(61, -4.5, 7, 9).endFill(); }
+// el escudo del anillo, con la tronera abierta en el centro para que el cañón se mueva a los lados
+export function drawShield(g) {
+  g.clear(); const A = 0x7d7253, B = 0x958963; g.beginFill(0x000000, 0.25); for (const s of [-1, 1]) g.drawPolygon([60, s * 13, 60, s * 43, 0, s * 56, 0, s * 63, 68, s * 49, 69, s * 13]); g.endFill();
+  for (const s of [-1, 1]) { g.beginFill(A).drawPolygon([62, s * 14, 67, s * 14, 67, s * 42, 62, s * 42]).drawPolygon([62, s * 42, 0, s * 55, 0, s * 60, 65, s * 47]).endFill(); g.beginFill(B).drawRect(64.5, s > 0 ? 14 : -41, 1.6, 27).endFill().beginFill(0x24302c).drawRect(62.5, s > 0 ? 19 : -36, 4, 17).endFill(); g.beginFill(0x4b4431).drawRect(61, s > 0 ? 13 : -16, 7.5, 3).endFill(); for (const u of [8, 24, 40, 54]) g.beginFill(0x4b4431).drawCircle(u, s * (58.6 - u * 0.2), 0.9).endFill(); }
+}
+// el anillo que gira: la pista interior con sus pernos, el freno, el afuste con el pivote y lo que recorre el arma sin mover el anillo. En cm, desde el centro
+export function drawRing(g, R) {
+  const r = R.r * 100, P = (a, q) => [Math.cos(a) * q, Math.sin(a) * q]; g.clear(); g.lineStyle(6.4, 0x15140f, 0.55).drawCircle(0, 0, 44.6).lineStyle(5.2, 0x4d4a3a).drawCircle(0, 0, 44.6).lineStyle(1, 0x8b866a, 0.55).drawCircle(0, 0, 46.2).lineStyle(0.8, 0x14130e, 0.7).drawCircle(0, 0, 42.4).lineStyle(0);
+  for (let k = 0; k < 16; k++) { const [x, y] = P((k + 0.5) * Math.PI / 8, 44.6); g.beginFill(0x1c1b15).drawCircle(x, y + 0.3, 1.15).endFill().beginFill(0x8d8870).drawCircle(x, y, 0.8).endFill(); }
+  { const [x, y] = P(2.5, 43), [u, v] = P(2.5, 33); g.lineStyle(2.6, 0x15140f).moveTo(x, y).lineTo(u, v).lineStyle(1.6, 0x77725c).moveTo(x, y).lineTo(u, v).lineStyle(0).beginFill(0x22211b).drawCircle(u, v, 2.2).endFill(); } // palanca del freno
+  g.beginFill(0x100f0c, 0.5).drawPolygon([33, -19, 52, -16, 58, -8, 58, 9, 52, 18, 33, 21]).endFill(); g.beginFill(0x3f3d31).drawPolygon([35, -17, 50, -14.5, 56, -7, 56, 7, 50, 14.5, 35, 17, 38, 0]).endFill().beginFill(0x57533f).drawPolygon([38, -13.5, 49, -11.5, 53.5, -5.5, 53.5, 5.5, 49, 11.5, 38, 13.5, 41, 0]).endFill(); for (const s of [-1, 1]) for (const [u, v] of [[40, 11], [48.5, 9]]) g.beginFill(0x1a1914).drawCircle(u, s * v, 1.3).endFill().beginFill(0x9a957c).drawCircle(u, s * v - 0.3, 0.8).endFill();
+  g.beginFill(0x15140f).drawCircle(r, 0, 5.4).endFill().beginFill(0x6e6a55).drawCircle(r, 0, 4.4).endFill().beginFill(0x2a2821).drawCircle(r, 0, 2.2).endFill();
+}

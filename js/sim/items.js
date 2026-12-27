@@ -240,7 +240,7 @@ function buildLoadout0(role) {
 // botín de un miliciano: su arma con lo que quede en ella, los cargadores que llevaba y algo más
 // lo que lleva encima un miliciano, puesto en su sitio: para manejarlo desde Zeus igual que al propio operador
 export function fieldKit(a) {
-  const inv = new Inventory(), [P, Q] = a.guns, put = (id, d) => ITEMS[id] && inv.add(mkItem(id, d)); inv.slots.pack = mkItem('pack_assault'); if (P && ITEMS['w_' + P.id]) inv.slots.primary = mkItem('w_' + P.id, { gun: P }); if (Q && ITEMS['w_' + Q.id]) inv.slots.launcher = mkItem('w_' + Q.id, { gun: Q });
+  const inv = new Inventory(), [P, Q] = a.guns, put = (id, d) => ITEMS[id] && inv.add(mkItem(id, d)); inv.slots.pack = mkItem('pack_assault'); if (a.health.helmet) inv.slots.helmet = mkItem('helmet'); if (a.health.plateClass) inv.slots.armor = mkItem('armor'); /* lo que lleva puesto sigue puesto */ if (P && ITEMS['w_' + P.id]) inv.slots.primary = mkItem('w_' + P.id, { gun: P }); if (Q && ITEMS['w_' + Q.id]) inv.slots.launcher = mkItem('w_' + Q.id, { gun: Q });
   for (const gun of a.guns) for (const n of gun.mags) { const m = gun.id === 'rpk' ? 'mag_rpk45' : MAGITEM[MAGTYPE[gun.id]]; if (m) put(m, { count: Math.min(n, ITEMS[m].cap), ammo: gun.ammo }); }
   for (let k = 0; k < Math.max(1, a.grenades || 0); k++) put('frag'); for (let k = 0; k < Math.max(2, a.bandages || 0); k++) put('bandage'); put('tourniquet'); put('painkiller'); return inv;
 }

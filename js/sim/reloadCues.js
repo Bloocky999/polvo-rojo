@@ -1,5 +1,5 @@
 // Qué suena y cuándo en cada recarga. Los tiempos son fracciones de la recarga, los mismos en los que la animación (render/reload.js)
-// toca cada pieza. Cada arma usa sus propias piezas, sintetizadas en audio/reloadBank.js: clave `rl_<juego>_<gesto>`.
+// toca cada pieza. Cada arma usa sus propias grabaciones, en audio/handBank.js: clave `rl_<juego>_<gesto>`.
 const box = (s, k = 1) => ({ tac: [[0.03, 'cloth', 0.5], [0.12, s + '_out', 1], [0.37, 'pouch', 0.6], [0.45, 'draw', 0.7], [0.595, s + '_in', 1], [0.8, 'cloth', 0.35]], empty: [[0.03, 'cloth', 0.5], [0.12, s + '_out', 1], [0.37, 'pouch', 0.6], [0.45, 'draw', 0.7], [0.595, s + '_in', 1], [0.86, s + '_go', k]] });
 // los AK y el Mk 14: además de meter el cargador basculando, la derecha tira del cerrojo y lo suelta
 const rock = (s) => ({ tac: [[0.03, 'cloth', 0.5], [0.105, s + '_out', 1], [0.37, 'pouch', 0.6], [0.45, 'draw', 0.7], [0.54, s + '_hook', 0.8], [0.6, s + '_in', 1]], empty: [[0.03, 'cloth', 0.5], [0.105, s + '_out', 1], [0.37, 'pouch', 0.6], [0.45, 'draw', 0.7], [0.54, s + '_hook', 0.8], [0.6, s + '_in', 1], [0.795, s + '_back', 1], [0.88, s + '_go', 1]] });
@@ -9,7 +9,7 @@ const rush = (s, k) => { const L = [[0.03, 'cloth', 0.6], [0.11, s + '_out', 1.1
 const one = (L) => ({ tac: L, empty: L });
 export const CUES = {
   m4: box('m4'), m4gl: box('m4'), g19: box('g19'), mk14: rock('mk14'), akm: rock('akm'), ak74: rock('ak74'), rpk: rock('rpk'), svd: rock('svd'),
-  m249: belt('m249'), pkm: belt('pkm'), pkm_t: belt('pkm'), m240_t: belt('m249'), pkt: belt('pkm'), grom: one([]), m2: belt('m2'), dshk: belt('dshk'),
+  m249: belt('m249'), pkm: belt('pkm'), pkm_t: belt('pkm'), m240_t: belt('m240'), pkt: belt('pkm'), grom: one([]), m2: belt('m2'), dshk: belt('dshk'),
   m203: one([[0.05, 'm203_open', 1], [0.3, 'pouch', 0.5], [0.44, 'draw', 0.6], [0.6, 'm203_in', 1], [0.8, 'm203_shut', 1]]),
   rpg7: one([[0.08, 'cloth', 0.8], [0.34, 'rpg_grab', 1], [0.55, 'rpg_slide', 1], [0.67, 'rpg_seat', 1], [0.88, 'rpg_cock', 1]]),
   at4: one([[0.08, 'cloth', 0.9], [0.3, 'at4_sling', 1], [0.55, 'at4_pin', 1], [0.72, 'at4_sight', 0.9], [0.9, 'at4_cock', 1]]),
@@ -22,4 +22,4 @@ export const cuesOf = (gun) => { const C = (gun.fast && FAST[gun.id]) || CUES[gu
 // lo que toca sonar al pasar de la fracción a a la b de la recarga
 export function playCues(A, gun, a, b, x, y) { if (!A) return; for (const [t, k, g] of cuesOf(gun)) if (t > a && t <= b) A.foley('rl_' + k, x, y, g * (SOFT[k] || 1)); }
 // tirar del cerrojo fuera de una recarga (encasquillamiento, comprobar): atrás y adelante
-export const boltKeys = (gun) => { const s = { m4gl: 'm4', pkm_t: 'pkm', m240_t: 'm249', pkt: 'pkm', grom: 'dshk', rpg7: 'rpk' }[gun.id] || gun.id, has = CUES[gun.id] && JSON.stringify(CUES[gun.id]).includes(s + '_back'); return [`rl_${has ? s : 'm4'}_back`, `rl_${s === 'g19' ? 'g19' : s === 'm1014' ? 'm1014' : has ? s : 'm4'}_go`]; };
+export const boltKeys = (gun) => { const s = { m4gl: 'm4', pkm_t: 'pkm', m240_t: 'm240', pkt: 'pkm', grom: 'dshk', rpg7: 'rpk' }[gun.id] || gun.id, has = CUES[gun.id] && JSON.stringify(CUES[gun.id]).includes(s + '_back'); return [`rl_${has ? s : 'm4'}_back`, `rl_${s === 'g19' ? 'g19' : s === 'm1014' ? 'm1014' : has ? s : 'm4'}_go`]; };

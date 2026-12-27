@@ -9,6 +9,7 @@ import { Voices, output } from './mixer.js';
 import { dustAt } from '../sim/storm.js';
 import { realBank } from './realBank.js';
 import { BOOM } from './boomBank.js';
+import { HAND } from './handBank.js';
 import { BoomSound } from './boom.js';
 import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
@@ -24,7 +25,12 @@ import { deafDose } from '../world/room.js';
 
 // las grabaciones de los pasos (realBank.js) llegan todas con la misma energía: aquí, lo que suena cada suelo respecto a los demás, en dB
 const STEP_DB = -15.5, STEP_GAIN = Object.fromEntries(Object.entries({ sand: -5.5, dirt: -4.5, gravel: -1, asphalt: 0, concrete: 0.5, tile: 1, wood: 1, glass: 2, water: 1 }).map(([k, v]) => [k, Math.pow(10, (-18 - STEP_DB + v) / 20)]));
-const LOUD = { g19: 0.5, m4: 0.9, m249: 1.1, ak74: 0.95, akm: 1.1, pkm: 1.3, m1014: 1.15, dshk: 1.9 }; // cuánto se oye de lejos cada calibre
+const LOUD = { g19: 0.5, m4: 0.9, m249: 1.1, ak74: 0.95, akm: 1.1, pkm: 1.3, m240: 1.3, mk14: 1.25, svd: 1.25, m1014: 1.15, dshk: 1.9, m2: 1.9 }; // cuánto se oye de lejos cada calibre
+const SAME = { mk14: 'm240', svd: 'pkm' }; // mismo cartucho, mismo estampido; sin la maquinaria de una ametralladora
+const REALK = { m249: [1.4, 1, 1], m240: [1.5, 1.5, 1.3], pkm: [1.45, 1.4, 1.25], m2: [1.5, 1.5, 1.35], dshk: [1.45, 1.5, 1.4] }; // las grabadas tienen más pico y menos cuerpo que las sintetizadas: cerca, a media distancia y lejos
+const HAND_G = Math.pow(10, 8 / 20); // los gestos grabados vienen 8 dB por debajo para que quepa el pico (tools/sonidos/recargas.py)
+// casquillos: juego de tomas, afinación, volumen y tamaño (para los suelos que comparten todas)
+const CASE = { '556': ['556', 1, 1, 1], '9': ['9', 1, 0.8, 1], '545': ['st', 1.05, 0.9, 1.05], '39': ['st', 0.96, 0.95, 0.95], '54': ['st', 0.78, 1.1, 0.8], '51': ['762', 1, 1.1, 0.8], '50': ['50', 1, 2.3, 0.52], '108': ['st', 0.5, 2, 0.5], '12': ['12', 1, 1, 0.7], '40': ['40', 1, 1.3, 0.55], link: ['link', 1, 0.5, 1.1] };
 export class AudioEngine {
   constructor(game) { this.g = game; this.ready = false; this.vol = { master: 0.85, sfx: 1, amb: 0.8 }; this.active = 0; this.last = {}; this.lis = null; this.env = new Map(); this.emit = []; this.timers = { birds: 4, crick: 2, battle: 8, boom: 45, heli: 80, dog: 20 }; this.breathT = 0; this.heartT = 0; this.breathIn = true; }
   async init(onProgress) {
@@ -41,7 +47,7 @@ export class AudioEngine {
     const bank = await buildBank(C.sampleRate, onProgress);
     this.buf = new Map();
     for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
-    for (const M of await Promise.all([realBank(C), realBank(C, null, BOOM)])) for (const [k, L] of M) this.buf.set(k, L); // montar piezas, disparos con supresor, explosiones y chasquidos: de grabaciones
+    for (const M of await Promise.all([realBank(C), realBank(C, null, BOOM), realBank(C, null, HAND)])) for (const [k, L] of M) this.buf.set(k, L); // montar piezas, disparos con supresor, explosiones, chasquidos, recargas y casquillos: de grabaciones
     await this.loadManifest();
     this.space = new Space(this); this.rev = {};
     for (const t of ['small', 'medium', 'hall', 'alley', 'street', 'open']) { const cv = C.createConvolver(); cv.normalize = false; cv.buffer = this.buf.get('ir_' + t)[0]; const g = C.createGain(); g.gain.value = 0.85; cv.connect(g); g.connect(comp); this.rev[t] = cv; }
@@ -115,16 +121,16 @@ export class AudioEngine {
   // ------------------------------------------------ eventos del juego
   gunshot(w, x, y, z, isPlayer, sil) {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
-    if (w === 'm249' && d < 30) this.play('mech_m249', x, y, { pr: P, gain: (isPlayer ? 0.34 : 0.6) * clamp(1.2 - d / 25, 0, 1), wet: 0.15 }); // cerrojo y eslabones de la cinta
+    if (d < 30 && this.buf.has('mech_' + w)) this.play('mech_' + w, x, y, { pr: P, gain: (isPlayer ? 0.34 : 0.6) * clamp(1.2 - d / 25, 0, 1), wet: 0.15 }); // cerrojo y eslabones de la cinta
     if (sil) { // con supresor (realBank.js: tomas de verdad): falta el estampido, pero no el chasquido de la bala, que es fuerte y se oye lejos. Cerca se oye además el arma
-      const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : w === 'pkm' ? 'mk14' : 'm4', k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), c = clamp(1 - (d - 12) / 30, 0, 1); if (c > 0.02) this.play('guns_' + s, x, y, { pr: P, gain: (isPlayer ? 0.78 : 1.35) * c, wet: isPlayer ? 0.6 : 0.5, rate: (w === 'm249' ? 0.88 : 1) * rnd(0.975, 1.025) }); if (c < 0.98) this.play('gunsf_' + s, x, y, { pr: P, gain: 2.4 * (1 - c) * k * (1 + d / 120), wet: 0.4, rate: rnd(0.96, 1.03) }); this.deafBy(w, x, y, 1, d); return;
+      const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : w === 'pkm' || w === 'svd' || w === 'm240' ? 'mk14' : 'm4', k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), c = clamp(1 - (d - 12) / 30, 0, 1); if (c > 0.02) this.play('guns_' + s, x, y, { pr: P, gain: (isPlayer ? 0.78 : 1.35) * c, wet: isPlayer ? 0.6 : 0.5, rate: (w === 'm249' ? 0.88 : 1) * rnd(0.975, 1.025) }); if (c < 0.98) this.play('gunsf_' + s, x, y, { pr: P, gain: 2.4 * (1 - c) * k * (1 + d / 120), wet: 0.4, rate: rnd(0.96, 1.03) }); this.deafBy(w, x, y, 1, d); return;
     }
     // tres versiones del mismo tiro, encadenadas por distancia: cerca, a media distancia y lejos. Lo potente se oye más lejos
-    const near = clamp(1 - (d - 30) / 70, 0, 1), far = clamp((d - 170) / 170, 0, 1), mid = clamp((d - 14) / 55, 0, 1) * (1 - far), K = LOUD[w] ?? 1, air = 20000 / (1 + d / 42);
-    if (near > 0.01) this.play('gun_' + w, x, y, { pr: P, gain: (isPlayer ? 0.85 : 1.5) * near * (w === 'm249' ? 1.4 : 1), wet: isPlayer ? 0.7 : 0.6, loud: !isPlayer });
-    if (mid > 0.01) this.play('gunm_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: 3 * mid * K * (1 + d / 260), wet: 0.3 });
-    if (far > 0.01) this.play('gund_' + w, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: 3.4 * far * K * (1 + d / 200), wet: 0.2 });
-    if (this.org && d < 420) { this.room.distant('gunm_' + w, x, y, P, 0.75 * K); if (K > 1.2) this.room.thump(x, y, P, w === 'dshk' ? 1.1 : 0.35); else if (isPlayer && this.room.here && this.room.here.roof) this.room.thump(x, y, P, 0.28 * K); }
+    const near = clamp(1 - (d - 30) / 70, 0, 1), far = clamp((d - 170) / 170, 0, 1), mid = clamp((d - 14) / 55, 0, 1) * (1 - far), K = LOUD[w] ?? 1, air = 20000 / (1 + d / 42), b = SAME[w] || w, Q = REALK[b] || [1, 1, 1];
+    if (near > 0.01) this.play('gun_' + b, x, y, { pr: P, gain: (isPlayer ? 0.85 : 1.5) * near * Q[0], wet: isPlayer ? 0.7 : 0.6, loud: !isPlayer });
+    if (mid > 0.01) this.play('gunm_' + b, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: 3 * Q[1] * mid * K * (1 + d / 260), wet: 0.3 });
+    if (far > 0.01) this.play('gund_' + b, x, y, { pr: Object.assign({}, P, { lp: Math.min(P.lp, air) }), gain: 3.4 * Q[2] * far * K * (1 + d / 200), wet: 0.2 });
+    if (this.org && d < 420) { this.room.distant('gunm_' + b, x, y, P, 0.75 * K); if (K > 1.2) this.room.thump(x, y, P, K > 1.5 ? 1.1 : 0.35); else if (isPlayer && this.room.here && this.room.here.roof) this.room.thump(x, y, P, 0.28 * K); }
     this.deafBy(w, x, y, sil, d);
   }
   // disparar en un cuarto deja sordo un rato, según el calibre, el tamaño del sitio y si hay supresor (también si dispara el de al lado)
@@ -159,10 +165,15 @@ export class AudioEngine {
   explosion(x, y, z = 0.5, size = 1, kind = 'frag', am) { if (this.ready) this.boom.blast(x, y, z, size, kind, am); }
   // el avión de un lanzamiento: suena por encima, más flojo cuanto más lejos pase su línea
   flyby(p) { if (!this.ready || !this.lis) return; const L = this.lis, c = Math.cos(p.dir), s = Math.sin(p.dir), sd = -(L.x - p.x) * s + (L.y - p.y) * c, off = Math.abs(sd); this.play('plane', L.x, L.y, { pr: { g: 0.62 / (1 + off / 260), lp: 20000 / (1 + off / 300), pan: 0, dx: s * sd, dy: -c * sd, up: 120, d: off, delay: 0, tr: 1 }, noDelay: true, wet: 0.12, rate: 1 }); }
-  foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.32, wet: 0.25 }); }
+  foley(key, x, y, gn = 1) { if (this.ready && this.buf.has(key)) this.play(key, x, y, { gain: gn * 0.32 * (key in HAND ? HAND_G : 1), wet: 0.25 }); }
   oneShot(key, x, y, gn = 1) { this.foley(key, x, y, gn); }
-  // k: calibre. Los grandes suenan graves; el cartucho de escopeta, a plástico
-  casing(x, y, gm, final, k) { if (!this.ready) return; const big = k === '50' || k === '108', hull = k === '12' || k === '40'; const soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS; this.play(soft || hull ? 'casing_soft' : 'casing_hard', x, y, { rate: (big ? 0.6 : hull ? 0.7 : k === '9' ? 1.2 : k === '54' || k === '51' ? 0.9 : 1) * rnd(0.94, 1.06), gain: (big ? 0.55 : 1) * (soft ? 0.05 : 0.085) * (final ? 0.6 : 1), wet: 0.12, z: 0 }); }
+  // un casquillo que da en algo. k: calibre · v: velocidad del golpe · on: 'car' si ha caído en un vehículo, 'wall' si ha dado en un muro. Parado (final), en suelo duro
+  // repiquetea antes de quedarse quieto; a veces, además, sale rodando
+  casing(x, y, gm, final, k, v = 3, on = '') {
+    if (!this.ready || !this.lis || Math.hypot(x - this.lis.x, y - this.lis.y) > 32) return; const [set, tune, loud, size] = CASE[k] || CASE['556'], soft = gm === GM.SAND || gm === GM.DIRT || gm === GM.GRASS;
+    const how = on === 'car' ? 'metal' : on === 'wall' ? '' : soft ? 'soft' : gm === GM.GRAVEL || gm === GM.RUBBLE ? 'gravel' : gm === GM.WOODF ? 'wood' : gm === GM.WATER ? 'soft' : ''; if (final && how && how !== 'wood' && Math.random() < 0.6) return;
+    const key = how ? 'cas_' + how : final && this.buf.has(`cas_${set}_f`) ? `cas_${set}_f` : 'cas_' + set, rate = (how ? size : tune) * rnd(0.94, 1.07); this.play(key, x, y, { rate, gain: 0.26 * loud * (how === 'soft' ? 0.42 : how === 'gravel' ? 0.8 : 1) * (final ? (how ? 0.2 : 0.42) : clamp(Math.pow(v / 5, 0.85), 0.1, 1.1)), wet: 0.14, z: on === 'car' ? 1.6 : 0.05 });
+  }
   voice(kind, x, y, id) { if (!this.ready) return; const v = this.buf.get('voice_' + kind); if (!v) return; this.play('voice_' + kind, x, y, { buf: v[(id * 3 + R.int(0, 2)) % v.length], rate: 0.88 + (id % 6) * 0.045, gain: kind === 'pain' ? 0.9 : 1.15, wet: 0.4 }); }
   // voces: cada frase está grabada (voiceBank.js) y se descomprime la primera vez que hace falta; después se guarda
   initSpeech() { this.vcache = new Map(); this.vreq = new Map(); this.lastVar = {}; loadVoices(); }

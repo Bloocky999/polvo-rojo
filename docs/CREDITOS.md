@@ -66,6 +66,14 @@ El juego es de uso privado. Antes de distribuirlo habría que aclarar la licenci
 - El eco lejano, el golpe de presión, las explosiones y los chasquidos de bala salen de los disparos de la Free Firearm Sound Library; el trueno y los cascotes, de los paquetes de rubberduck.
 - **Cloth Grabbing, de j1987** (freesound.org/s/237047) y **RPG Sound Pack, de artisticdude** (opengameart.org), ambos CC0: ropa.
 - **M249**: AR-15 y .30-06 de la Free Firearm Sound Library, y metal de rubberduck.
+- **M240B, PKM, M2 y DShKM**: Springfield 1917, Tikka T3, Mosin Nagant y escopetas de la Free Firearm Sound Library, y metal de rubberduck.
+- **Recargas** (`js/audio/handBank.js`, con `tools/sonidos/recargas.py`): manejo de AR-15, AK-47, Walther PPQ, 1911, SKS, Tikka, Mossberg, Mosin, Arisaka, PPSh, Carl Gustav M45 y
+  escopetas de la Free Firearm Sound Library; cadena y herramientas de rubberduck; trinquete, bisagra y golpes de Ben Burnes; correajes, telas y metal de Kenney.
+
+### Casquillos
+
+Los golpes de vaina son de **FST180081** (freesound.org/s/441806 y freesound.org/s/441809), con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es).
+Están recortados, afinados según el calibre y mezclados con otros sonidos.
 
 ### Perro
 

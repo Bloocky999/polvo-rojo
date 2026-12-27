@@ -25,7 +25,7 @@ export class Traps {
   }
   keep(T) {
     const g = this.g, L = g.lib, W = g.world, near = L ? L.near(T.x, T.y) : 0, end = () => { T.over = 1; this.L.splice(this.L.indexOf(T), 1); };
-    if (!T.m) { if (near > 1500 || near < 100) { end(); return; } if (near < 330 && W.loadedAt(T.x, T.y) && W.loadedAt(T.x + 60, T.y) && W.loadedAt(T.x - 60, T.y) && W.loadedAt(T.x, T.y + 60) && W.loadedAt(T.x, T.y - 60)) { this.L.splice(this.L.indexOf(T), 1); const p = this.spot(T.x, T.y); if (p) { this.lay(T.x, T.y, p[0], p[1]); this.last = L.s.t; } } return; }
+    if (!T.m) { if (near > 1500 || near < 100) { end(); return; } if (near < 330 && W.loadedAt(T.x, T.y) && W.loadedAt(T.x + 60, T.y) && W.loadedAt(T.x - 60, T.y) && W.loadedAt(T.x, T.y + 60) && W.loadedAt(T.x, T.y - 60)) { this.L.splice(this.L.indexOf(T), 1); /* con una compañía aliada al lado nadie se pone a cavar */ const p = !(g.troops || []).some((q) => q.a.alive && !q.a.asleep && dist(q.a.x, q.a.y, T.x, T.y) < 160) && this.spot(T.x, T.y); if (p) { this.lay(T.x, T.y, p[0], p[1]); this.last = L.s.t; } } return; }
     if (T.m.st > 1) { end(); return; } if (L && near > 1300) { for (const q of T.men) if (!q.a.gone && q.a.alive && !q.a.human) g.zeus.gone(q.a); T.m.st = 2; g.mines.send(T.m); g.mines.extra.splice(g.mines.extra.indexOf(T.m), 1); end(); }
   }
   // el que sujeta el mando

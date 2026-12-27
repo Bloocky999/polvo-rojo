@@ -69,10 +69,10 @@ export class FX {
     const W = this.g.world, e = p.solid, n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vy) * dt / 0.09)), h = dt / n, z = p.z + 0.03, S = (x, y) => { const i = W.idx(x, y); return i >= 0 && W.solidAt(i, z); };
     if (S(p.x, p.y)) { const top = W.top[W.idx(p.x, p.y)]; if (p.grav && top < 1.5) { p.z = top + 0.01; p.vz = Math.abs(p.vz) * 0.3; const v = Math.hypot(p.vx, p.vy); if (v < 1.2) { p.vx = v > 0.05 ? p.vx / v * 1.2 : 1.2; p.vy = v > 0.05 ? p.vy / v * 1.2 : 0; } } p.x += p.vx * dt; p.y += p.vy * dt; return; }
     for (let k = 0; k < n; k++) {
-      const x = p.x + p.vx * h, y = p.y + p.vy * h; let hit = false;
+      const x = p.x + p.vx * h, y = p.y + p.vy * h; let hit = false, car = false;
       if (S(x, y)) { const bx = S(x, p.y), by = S(p.x, y); if (bx || !by) p.vx *= -e; if (by || !bx) p.vy *= -e; hit = true; }
-      else if (p.vehs && z < 1.5) for (const v of p.vehs) { const [lx, ly] = v.toLocal(x, y), a = v.def.L / 2 - Math.abs(lx), b = v.def.W / 2 - Math.abs(ly); if (a < 0 || b < 0) continue; const c = Math.cos(v.h), s = Math.sin(v.h); let vl = c * p.vx + s * p.vy, vt = -s * p.vx + c * p.vy; if (a < b) vl = Math.sign(lx) * Math.abs(vl) * e; else vt = Math.sign(ly) * Math.abs(vt) * e; p.vx = c * vl - s * vt; p.vy = s * vl + c * vt; hit = true; break; }
-      if (hit) { p.vr *= -0.7; if (p.hitW && ++p.wb < 3) p.hitW(p); } else { p.x = x; p.y = y; }
+      else if (p.vehs && z < 1.5) for (const v of p.vehs) { const [lx, ly] = v.toLocal(x, y), a = v.def.L / 2 - Math.abs(lx), b = v.def.W / 2 - Math.abs(ly); if (a < 0 || b < 0) continue; const c = Math.cos(v.h), s = Math.sin(v.h); let vl = c * p.vx + s * p.vy, vt = -s * p.vx + c * p.vy; if (a < b) vl = Math.sign(lx) * Math.abs(vl) * e; else vt = Math.sign(ly) * Math.abs(vt) * e; p.vx = c * vl - s * vt; p.vy = s * vl + c * vt; hit = true; car = true; break; }
+      if (hit) { p.vr *= -0.7; if (p.hitW && ++p.wb < 3) p.hitW(p, car); } else { p.x = x; p.y = y; }
     }
   }
   kill(i) { const p = this.live[i]; p.sp.parent && p.sp.parent.removeChild(p.sp); this.live[i] = this.live[this.live.length - 1]; this.live.pop(); this.pool.push(p); }

@@ -5,7 +5,7 @@ const S0 = Math.sin, PI = Math.PI, knock = (u, a, w) => { const q = (u - a) / w;
 const seat = (G) => [G.mag ? G.mag[0] + 3 : 30, G.mag ? -G.mag[1] - 2 : -4];
 // de emergencia: un golpe de muñeca escupe el cargador mientras la izquierda ya va a por el otro; entra de un manotazo y se encara sin mirar
 function rush(id, t, empty, G, pouch) {
-  const fam = FAMILY[id], S = G.sup, H = G.grip, mw = seat(G), o = { l: S, r: H, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0, slide: 0, shell: null }, hold = (p, r) => (o.mag = { on: true, x: p[0] - mw[0], y: p[1], r }), none = () => (o.mag = { on: false, x: 0, y: 0, r: 0 });
+  const fam = FAMILY[id], S = G.sup, H = G.grip, mw = seat(G), o = { top: empty && fam !== 'ak' && t > 0.75 && t < 0.94, l: S, r: H, dx: 0, dy: 0, rot: 0, mag: { on: true, x: 0, y: 0, r: 0 }, cover: 0, belt: 1, bolt: 0, slide: 0, shell: null }, hold = (p, r) => (o.mag = { on: true, x: p[0] - mw[0], y: p[1], r }), none = () => (o.mag = { on: false, x: 0, y: 0, r: 0 });
   if (fam === 'pist') {
     const w = [28, -6]; o.rot = kf(t, [[0, 0], [0.07, -0.55], [0.14, 0.2], [0.3, -0.3], [0.62, -0.36], [0.8, -0.1], [1, 0]]); o.dx = kf(t, [[0, 0], [0.1, -6], [0.68, -6], [1, 0]]); o.l = kf(t, [[0, S], [0.18, pouch], [0.28, pouch], [0.5, [w[0] - 2, w[1] - 7]], [0.585, w], [0.65, plus(w, [0, 2])], ...(empty ? [[0.78, [27, -4]], [0.85, [23, -5]]] : []), [1, S]]);
     if (t < 0.08) none(); else if (t < 0.17) o.mag = { on: true, x: (t - 0.08) * 60, y: -(t - 0.08) * 170, r: -(t - 0.08) * 16 }; else if (t < 0.28 || t >= 0.6) none(); else o.mag = { on: true, x: o.l[0] - w[0], y: o.l[1] - w[1], r: -0.2 }; o.slide = empty ? kf(t, [[0, 3.4], [0.84, 3.4], [0.87, 0]]) : 0; return o;

@@ -45,8 +45,16 @@ Grabaciones CC0 montadas en `tools/sonidos/hacer.py`: `*_open` y `*_close` duran
 
 - Muestras en `boomBank.js`, montadas por `tools/sonidos/explosiones.py`. No hay grabaciones de explosivos: se parte de disparos reales de escopeta (0,0022 kg de pólvora) y se estiran con la raíz cúbica de la carga (Hopkinson-Cranz), con la onda de Friedlander, la bola de fuego y la caída de tierra encima.
 - Van por su propia vía (`engine.blast`), sin el compresor general, con un tope suave. Mientras suenan, `yieldTo` baja el resto hasta 13 dB y lo deja volver. Referencia: un cohete a 25 m queda unos 7 dB por encima de un tiro de M4 a 10 m, y dura más. El lanzamiento del AT4 y del RPG usa la misma vía.
+- **M240B, PKM, M2 y DShKM** (mismo generador): cada una sale de su cartucho, grabado junto al tirador. La M240B y el Mk 14, de .30-06; la PKM y el SVD, de un Mosin en 7,62×54R; las del 12,7, de esas mismas tomas estiradas 1,6 veces, que es lo que da la raíz cúbica de cinco veces más pólvora. Tienen toma de cerca, a media distancia y de lejos (`gun_`, `gunm_`, `gund_`) y maquinaria aparte (`mech_`). `SAME` y `REALK`, en `engine.js`, dicen quién comparte estampido y cuánto se compensa.
 - **M249** (mismo generador): tomas reales de un AR-15 de la Free Firearm Sound Library, estiradas y con cuerpo de un .30-06, y aparte la maquinaria: cerrojo del AR-15 y eslabones de metal que caen (`mech_m249`). Con supresor comparte la toma del M4, más grave, y conserva la maquinaria.
 - Tipos: 40 mm, granada de mano, carga hueca, mortero y alto explosivo, mina y demolición, combustible, blindado que revienta, aturdidora y rayo. Cada uno tiene toma de cerca, toma de lejos, golpe grave y cascotes según el suelo.
 - La metralla pasa y pega antes que el estampido: vuela a entre 550 y 1000 m/s. `shard` limita a 9 golpes por cuarto de segundo y a 28 m.
 - Chasquidos: ondas en N reales, sacadas de tomas hechas lejos y por delante del tirador (5,56, 7,62×39 y .30-06). 5,45, 12,7, 9 mm y 12/70 salen de estirar esas. El volumen baja con la distancia elevada a 3/4 y el tono con la raíz quinta. El sonido sale del punto de la trayectoria que toca según la velocidad (cono de Mach).
 - `ring(a, wait)`: el oído se cierra 0,22 s después del estampido, para que se oiga entero.
+
+## Recargas, casquillos y anillo de la torreta (`js/audio/handBank.js`)
+
+- Lo monta `tools/sonidos/recargas.py` con manejo real de armas. Cada gesto (`rl_<arma>_<gesto>`) tiene de dos a cuatro tomas; cuándo suena cada uno está en `js/sim/reloadCues.js`. Se igualan por lo que suena, no por el pico, y vienen 8 dB por debajo (`HAND_G`).
+- Casquillos: los golpes son de una vaina de 5,56 mm real. Sus tres notas (9,6, 12,8 y 14,9 kHz) se llevan a cada calibre por tamaño: 0,8 veces en 7,62×51 y 0,48 en 12,7. Las de acero lacado (5,45, 7,62×39, 7,62×54R y 12,7×108) apenas cantan. El cartucho de escopeta suena a plástico y la vaina de 40 mm a aluminio.
+- Suelo: duro, madera, grava, tierra o arena, y chapa si cae sobre un vehículo. El volumen sale de la velocidad del golpe. Cada rebote cambia de altura y de dirección (`Casings.fly`) y, al parar, la vaina repiquetea (`cas_*_f`) y a veces rueda.
+- `ring_turn`: trinquete y bisagra al girar el anillo de la M2 del Humvee.

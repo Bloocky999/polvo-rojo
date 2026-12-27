@@ -1,7 +1,6 @@
 // Banco de sonido procedural, renderizado al cargar con DSP propio. Cada entrada tiene varias
 // variantes para que ninguna reproducción se repita exactamente. La arquitectura es la de un
 // banco de muestras: si existe una grabación en MANIFEST, se carga y sustituye a la síntesis.
-import { RELOAD_KEYS, reloadSound } from './reloadBank.js';
 import { RNG } from '../core/util.js';
 import { f32, white, pink, brown, filt, env, sat, add, gain, norm, normPair, fade, modal, rndModes, grains, grain, sweep, nwave, schroeder, delayed, am, Biquad } from './dsp.js';
 
@@ -13,8 +12,6 @@ const GP = {
   m4: { nw: 0.9, crack: 3200, body: [[640, 1.2, 1], [1450, 1.1, 0.75], [3000, 0.9, 0.45]], tau: 0.03, drive: 2.6, th: [150, 52], thT: 0.07, thG: 0.85, sz: 0.55, mech: [2150, 3650, 5300, 7600], mdel: 0.024, mg: 0.05, tail: 0.32, len: 1.0, dl: 950 },
   akm: { nw: 1.2, crack: 2300, body: [[430, 1.3, 1], [1050, 1.1, 0.8], [2300, 0.9, 0.5]], tau: 0.044, drive: 3.2, th: [118, 40], thT: 0.09, thG: 1.15, sz: 0.4, mech: [1500, 2750, 4150, 6300], mdel: 0.03, mg: 0.07, tail: 0.42, len: 1.15, dl: 750 },
   ak74: { nw: 1.0, crack: 2900, body: [[560, 1.2, 1], [1300, 1.1, 0.78], [2750, 0.9, 0.5]], tau: 0.037, drive: 2.9, th: [130, 46], thT: 0.08, thG: 1.0, sz: 0.5, mech: [1650, 2900, 4300, 6600], mdel: 0.029, mg: 0.065, tail: 0.38, len: 1.1, dl: 850 },
-  pkm: { nw: 1.3, crack: 1900, body: [[370, 1.3, 1], [900, 1.1, 0.85], [2050, 0.9, 0.5]], tau: 0.055, drive: 3.6, th: [100, 36], thT: 0.11, thG: 1.3, sz: 0.4, mech: [1250, 2350, 3850], mdel: 0.035, mg: 0.08, tail: 0.5, len: 1.25, dl: 650 },
-  dshk: { nw: 1.9, crack: 1250, body: [[260, 1.4, 1], [640, 1.15, 0.9], [1500, 0.9, 0.55]], tau: 0.085, drive: 4.4, th: [68, 27], thT: 0.17, thG: 1.9, sz: 0.3, mech: [880, 1650, 2850], mdel: 0.05, mg: 0.11, tail: 0.8, len: 1.55, dl: 430 },
   // escopeta del 12: estampido grave y largo, sin chasquido supersónico (perdigones subsónicos a distancia)
   m1014: { nw: 1.5, crack: 1500, body: [[300, 1.3, 1], [800, 1.1, 0.85], [1800, 0.9, 0.5]], tau: 0.06, drive: 3.8, th: [90, 32], thT: 0.12, thG: 1.5, sz: 0.35, mech: [1300, 2400, 3900], mdel: 0.06, mg: 0.09, tail: 0.55, len: 1.25, dl: 600 },
   g19: { nw: 0.6, crack: 3700, body: [[820, 1.2, 1], [1950, 1.1, 0.7], [3900, 0.9, 0.4]], tau: 0.021, drive: 2.2, th: [185, 70], thT: 0.05, thG: 0.55, sz: 0.4, mech: [2850, 4650, 6950], mdel: 0.012, mg: 0.09, tail: 0.24, len: 0.85, dl: 1300 },
@@ -176,8 +173,6 @@ function foley(key, sr, r) {
     case 'latch': return seq(sr, 0.2, [[clk(sr, r, 1900, 0.02), 0, 1]]);
     case 'crate_break': return seq(sr, 0.9, [[burst(sr, r, (0.05 * sr) | 0, 'bp', 1200, 1, 0.0002, 0.02, 1.5)[0], 0, 1], [modal(f32((0.4 * sr) | 0), sr, rndModes(r, 8, 150, 900, 0.03, 0.08, 0.5, 1), r), 0, 2], [DEB(sr, r, (0.8 * sr) | 0, 50, 0.6, 900, 3500, 1), 0, 1]]);
     case 'magdrop': return seq(sr, 0.5, [[clk(sr, r, 1200, 0.04), 0, 1], [thud(400, 0.02, 0.8), 0, 1], [clk(sr, r, 1500, 0.03), 0.09, 0.5], [clk(sr, r, 1800, 0.02), 0.15, 0.25]]);
-    case 'casing_hard': { const list = []; let t = 0, g = 1; for (let k = 0; k < 4; k++) { list.push([modal(f32((0.2 * sr) | 0), sr, [{ f: r.range(3800, 4700), d: r.range(0.05, 0.12), a: g }, { f: r.range(7000, 8600), d: r.range(0.04, 0.08), a: g * 0.6 }, { f: r.range(10500, 12500), d: 0.03, a: g * 0.3 }], r), t, 1]); t += r.range(0.05, 0.12) * (1 - k * 0.2); g *= r.range(0.35, 0.6); } return seq(sr, 0.6, list); }
-    case 'casing_soft': return seq(sr, 0.2, [[burst(sr, r, (0.03 * sr) | 0, 'lp', 1500, 0.8, 0.0005, 0.008, 1)[0], 0, 1], [modal(f32((0.08 * sr) | 0), sr, [{ f: r.range(3800, 4600), d: 0.01, a: 0.2 }], r), 0, 1]]);
     case 'bodyfall': return seq(sr, 1.0, [[thud(150, 0.12, 2), 0, 1], [sweep(f32((0.3 * sr) | 0), sr, 70, 45, 0.1, 1), 0, 1], [DEB(sr, r, (0.7 * sr) | 0, 25, 0.4, 1500, 5000, 1), 0.04, 1], [thud(220, 0.05, 0.8), 0.22, 1]]);
     case 'weapondrop': return seq(sr, 0.8, [[modal(f32((0.5 * sr) | 0), sr, rndModes(r, 10, 700, 3200, 0.03, 0.12, 0.4, 1), r), 0, 1.5], [thud(300, 0.02, 0.8), 0, 1], [modal(f32((0.4 * sr) | 0), sr, rndModes(r, 6, 900, 3000, 0.02, 0.08, 0.4, 1), r), 0.12, 0.8]]);
     case 'hurt': return seq(sr, 0.6, [[thud(120, 0.1, 2.2), 0, 1], [sweep(f32((0.4 * sr) | 0), sr, 60, 40, 0.15, 1.2), 0, 1]]);
@@ -344,13 +339,12 @@ function ir(type, sr, r) {
 export async function buildBank(sr, onProgress) {
   const bank = new Map(), jobs = [];
   const J = (key, n, fn) => jobs.push([key, n, fn]);
-  for (const w in GP) J('gun_' + w, 5, (r) => gunClose(sr, r, GP[w])); for (const w in FARP) { J('gunm_' + w, 3, (r) => gunDistant(sr, r, FARP[w], false)); J('gund_' + w, 3, (r) => gunDistant(sr, r, FARP[w], true)); }
+  for (const w in GP) J('gun_' + w, 5, (r) => gunClose(sr, r, GP[w])); for (const w in FARP) if (w !== 'pkm' && w !== 'dshk') { // esas dos, como la M249, la M240B y la M2, son grabadas (boomBank.js)
+    J('gunm_' + w, 3, (r) => gunDistant(sr, r, FARP[w], false)); J('gund_' + w, 3, (r) => gunDistant(sr, r, FARP[w], true)); }
   J('crack', 6, (r) => crack(sr, r)); J('whiz', 4, (r) => whiz(sr, r)); J('ric', 6, (r) => ricochet(sr, r));
   for (const k of ['concrete', 'plaster', 'brick', 'asphalt', 'adobe', 'sandbag', 'metal', 'metalDoor', 'vehicle', 'fence', 'wood', 'sand', 'dirt', 'tile', 'flesh', 'plate', 'helmet', 'fabric', 'foliage', 'plastic', 'rubber', 'cardboard', 'water']) J('imp_' + k, 4, (r) => impact(k, sr, r));
   J('chute_open', 3, (r) => chuteOpen(sr, r)); J('chute_man', 3, (r) => chuteMan(sr, r)); J('chute_box', 2, (r) => chuteBox(sr, r)); J('plane', 1, (r) => planePass(sr, r)); J('squelch', 3, (r) => squelch(sr, r));
-  for (const k of RELOAD_KEYS) J(k, 2, (r) => reloadSound(k, sr, r));
   for (const k of ['dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'nvg_on', 'nvg_off', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, 2, (r) => foley(k, sr, r));
-  J('casing_hard', 6, (r) => foley('casing_hard', sr, r)); J('casing_soft', 4, (r) => foley('casing_soft', sr, r));
   J('breath_in', 6, (r) => foley('breath_in', sr, r)); J('breath_out', 6, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)
   J('radio', 5, (r) => radio(sr, r));

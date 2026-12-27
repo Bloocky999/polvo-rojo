@@ -656,7 +656,7 @@ export class AI {
   }
   // ¿hay un aliado en la línea de tiro antes del objetivo?
   allyInLine(tx, ty) {
-    const a = this.a, dx = Math.cos(a.aim), dy = Math.sin(a.aim), dT = dist(a.x, a.y, tx, ty), m0 = this.cmd && a.team === 0 ? 0.85 : 0.55, m1 = m0 > 0.6 ? 0.035 : 0.02; // las compañías van más juntas: más margen
+    const a = this.a, dx = Math.cos(a.aim), dy = Math.sin(a.aim), dT = dist(a.x, a.y, tx, ty), m0 = (this.cmd && a.team === 0 ? 0.85 : 0.55) + (a.mount ? 0.7 : 0), m1 = m0 > 0.6 ? 0.035 : 0.02; // las compañías van más juntas: más margen
     for (const o of nearSeg(this.g, a.x, a.y, a.x + dx * (dT + 1), a.y + dy * (dT + 1), m0 + 0.05 + (dT + 1) * m1)) { if (o === a || !o.alive || isEnemy(a, o) || (o.team === 2 && a.team === 1 && o.id % 3 === 0) || (a.veh && o.veh === a.veh)) continue; const rx = o.x - a.x, ry = o.y - a.y, along = rx * dx + ry * dy; if (along < 0.3 || along > dT + 1) continue; if (Math.abs(rx * dy - ry * dx) < m0 + along * m1) return true; }
     return false;
   }

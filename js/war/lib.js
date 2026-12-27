@@ -194,7 +194,7 @@ export class Lib {
   launch(k, tx, ty, o = {}) { return this.pool.send(k, tx, ty, o); }
   gate(tx, ty, r0, r1) { const L = this.T.V.filter((v) => { if (v.adj.length < 2) return false; const d = dist(v.x, v.y, tx, ty); return d > r0 && d < r1 && this.near(v.x, v.y) > 230 && !this.fob(v.x, v.y, 260); }), F = this.src ? L.filter((v) => ctrl(this.src, v.x, v.y) < 0) : L; if (F.length) L.splice(0, L.length, ...F); return L.length ? L[(this.R() * L.length) | 0] : null; }
   radio(x, y, m = 3.4) { return this.s.fobs.find((f) => { const [a, b] = radioAt(f); return dist(a, b, x, y) < m; }) || null; }
-  focus() { const L = this.relay ? this.relay.focus() : []; if (this.g.traps) L.push(...this.g.traps.focus()); for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.vis(w.x, w.y) < 25)) L.push([w.x, w.y, w.col ? 44 : 58]); return L; }
+  focus() { const L = this.relay ? this.relay.focus() : []; if (this.g.traps) L.push(...this.g.traps.focus()); if (this.co) L.push(...this.co.focus()); for (const w of this.waves) if (!w.over && w.x && this.near(w.x, w.y) > 70 && (!w.col || w.G || this.vis(w.x, w.y) < 25)) L.push([w.x, w.y, w.col ? 44 : 58]); return L; }
   march() {
     const g = this.g, Z = g.zeus; for (const w of this.waves.slice()) {
       if (w.over) { this.waves.splice(this.waves.indexOf(w), 1); continue; } if (w.col) { this.pool.step(w); continue; }

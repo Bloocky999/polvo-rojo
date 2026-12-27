@@ -61,7 +61,7 @@ const humSeats = () => [
 ];
 const humAccess = [0, 1, 2, 3].map((i) => { const s = i % 2 ? 1 : -1, x = i < 2 ? 0.28 : -0.78; return { door: i, out: [x, s * 1.52], via: [x, s * 0.98], seats: [[0, 4, 1], [1, 4, 0], [2, 4, 3], [3, 4, 2]][i] }; });
 const humOpq = (z) => [[0.85, 2.28, -1.05, 1.05, 1.18], [-1.3, 0.85, -1.05, 1.05, z], [-2.28, -1.3, -1.05, 1.05, 1.35]];
-const humGun = (o) => [Object.assign({ w: 'm2', kind: 'm2', x: -0.42, y: 0, z: 2.08, dir: 0, arc: [-3.2, 3.2], elev: [-0.2, 0.75], traverse: 1.6, seatD: 0.3, off: 0.32 }, o)];
+const humGun = (o) => [Object.assign({ w: 'm2', kind: 'm2', x: -0.42, y: 0, z: 2.08, dir: 0, arc: [-3.2, 3.2], elev: [-0.2, 0.75], traverse: 2.4, seatD: 0.62, ring: { r: 0.5, lim: 0.62, w: 0.95 } }, o)]; // M66: el arma va en el borde del anillo (r), gira poco sobre él (lim) y el anillo da la vuelta entera (w, rad/s);
 const humBase = { lights: [[2.28, -0.75], [2.28, 0.75]], sound: { size: 1.15, exhaust: 1.1, rattle: 0.35 }, fuel: 95 };
 
 // M998 de carga: sin puertas ni techo sobre la caja. El más ligero y rápido, y no protege a nadie

@@ -13,7 +13,7 @@ export const EMPK = {
   pkm: { w: 'pkm_t', n: 'PKM en trípode', s: 'PKM', z: 0.82, len: 0.95, seatD: 0.66, low: 1, go: 'rl_pkm_go' },
   dshk: { w: 'dshk', n: 'DShK 12,7', s: 'DShK', z: 1.05, len: 1.25, seatD: 0.62, go: 'rl_dshk_go' },
   m2t: { w: 'm2', n: 'M2 en trípode', s: 'M2', z: 0.95, len: 1.25, seatD: 0.64, low: 1, go: 'rl_m2_go', port: 1 },
-  m240: { w: 'm240_t', n: 'M240B en trípode', s: 'M240B', z: 0.8, len: 0.98, seatD: 0.66, low: 1, go: 'rl_m249_go', port: 1 },
+  m240: { w: 'm240_t', n: 'M240B en trípode', s: 'M240B', z: 0.8, len: 0.98, seatD: 0.66, low: 1, go: 'rl_m240_go', port: 1 },
 };
 // cómo se le llama al dar una orden: «la M2 en trípode», «la M2 del Humvee M1025», «la torre del BMP-1»
 export const gunName = (M) => { if (!M.v) return 'la ' + (EMPK[M.kind] || EMPK.pkm).n; const n = M.v.def.name.replace(/ · .*/, ''); return M.list ? `la torre del ${n}` : `la ${{ m2: 'M2', dshk: 'DShK', pkm: 'PKM' }[M.o.kind] || 'ametralladora'} del ${n}`; };

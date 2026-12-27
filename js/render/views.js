@@ -3,7 +3,7 @@
 // La dependencia va en un solo sentido: las vistas leen la simulación, la simulación no sabe que existen.
 import { irBits } from '../sim/weapons.js';
 import { drawM2 } from './vehicleArt.js';
-import { paintGun } from './gunArt.js';
+import { paintGun, gunTex } from './gunArt.js';
 import { hatchOpen } from '../sim/turret.js';
 import { lerp, rnd, clamp, angDiff } from '../core/util.js';
 import { GM } from '../world/materials.js';
@@ -78,11 +78,11 @@ export class ActorView {
     // a bordo se dibuja sujeto al vehículo, con la misma posición y el mismo giro que la carrocería en este fotograma
     if (Q) { const T = a.trans, S = car.def.seats[T ? 0 : a.seat];
       if (T) { if (T.pos) [x, y] = Q.at(lerp(T.pos0[0], T.pos[0], alpha), lerp(T.pos0[1], T.pos[1], alpha)); }
-      else if (a.pull) { x = lerp(a.px, a.x, alpha); y = lerp(a.py, a.y, alpha); } else if (S.gun !== undefined) { const G = car.guns[S.gun], t = Q.aim(G); const e = G.o.side || 0; [x, y] = Q.at(G.o.x, G.o.y); x += Q.ox - Math.cos(t) * G.seatD - Math.sin(t) * e; y += Q.oy - Math.sin(t) * G.seatD + Math.cos(t) * e; } else if (S.port && a.pv && a.portK > 0) { /* cañón en la tronera: el cuerpo sigue de cara a la pared y solo se ladea lo justo para seguir la culata */ const k = a.portK * a.portK * (3 - 2 * a.portK), r = clamp(angDiff(a.aim, Q.h + S.dir), -0.7, 0.7), e = Math.sign(S.y); [x, y] = Q.at(S.x + e * Math.sin(r) * 0.33 * k, S.y + e * 0.05 * k); this.pivot = [...Q.at(S.port[0], S.port[1]), k]; } else { [x, y] = Q.at(S.x, S.y); if (S.open) { x += Q.ox; y += Q.oy; } } }
+      else if (a.pull) { x = lerp(a.px, a.x, alpha); y = lerp(a.py, a.y, alpha); } else if (S.gun !== undefined) { [x, y] = Q.stand(car.guns[S.gun]); x += Q.ox; y += Q.oy; } else if (S.port && a.pv && a.portK > 0) { /* cañón en la tronera: el cuerpo sigue de cara a la pared y solo se ladea lo justo para seguir la culata */ const k = a.portK * a.portK * (3 - 2 * a.portK), r = clamp(angDiff(a.aim, Q.h + S.dir), -0.7, 0.7), e = Math.sign(S.y); [x, y] = Q.at(S.x + e * Math.sin(r) * 0.33 * k, S.y + e * 0.05 * k); this.pivot = [...Q.at(S.port[0], S.port[1]), k]; } else { [x, y] = Q.at(S.x, S.y); if (S.open) { x += Q.ox; y += Q.oy; } } }
     a._dx = x; a._dy = y; // dónde queda dibujado: los rótulos de la interfaz van con él
-    let hold = null; if (a.alive && !a.trans) { if (a.mount && Q) { const M = a.mount, t = Q.aim(M) - M.aim, c = Math.cos(t), s = Math.sin(t), [gx, gy] = Q.at(M.o.x, M.o.y); a._mnt = [gx + Q.ox, gy + Q.oy, Q.aim(M)]; hold = M.hands().map(([X, Y]) => [gx + Q.ox + c * (X - M.x) - s * (Y - M.y), gy + Q.oy + s * (X - M.x) + c * (Y - M.y)]); } else if (a.mount) { hold = a.mount.hands(); a._mnt = null; } else if (a.veh && a.seat === 0) hold = wheelHands(car, Q || car); }
+    let hold = null; if (a.alive && !a.trans) { if (a.mount && Q) { const M = a.mount, t = Q.aim(M) - M.aim, c = Math.cos(t), s = Math.sin(t), [gx, gy] = Q.pin(M); a._mnt = [gx + Q.ox, gy + Q.oy, Q.aim(M)]; hold = M.hands().map(([X, Y]) => [gx + Q.ox + c * (X - M.x) - s * (Y - M.y), gy + Q.oy + s * (X - M.x) + c * (Y - M.y)]); } else if (a.mount) { hold = a.mount.hands(); a._mnt = null; } else if (a.veh && a.seat === 0) hold = wheelHands(car, Q || car); }
     // recargando un arma montada, las manos dejan las empuñaduras y trabajan sobre ella
-    if (hold && a.mount && a.mount.gun.reload >= 0) { const M = a.mount; let X = M.x, Y = M.y, t = M.aim; if (Q) { const [gx, gy] = Q.at(M.o.x, M.o.y); X = gx + Q.ox; Y = gy + Q.oy; t = Q.aim(M); } hold = mountedHands(M, X, Y, t).reverse(); }
+    if (hold && a.mount && a.mount.gun.reload >= 0) { const M = a.mount; let X = M.x, Y = M.y, t = M.aim; if (Q) { const [gx, gy] = Q.pin(M); X = gx + Q.ox; Y = gy + Q.oy; t = Q.aim(M); } hold = mountedHands(M, X, Y, t).reverse(); }
     { const i = a.tube, own = i >= 0; if (own || a.kit.tubes) this.rig.tubes(Math.max(0, (own ? a.tubes : a.remote ? 3 : 0) - (own && a.gi === i && a.guns[i].chamber ? 1 : 0))); }
     { const M = a.mort, A = a.act && a.act.type === 'mortar' ? a.act : null; this.work = M ? muzzleAt(M) : A ? [A.x ?? a.x + Math.cos(a.aim) * 0.6, A.y ?? a.y + Math.sin(a.aim) * 0.6] : null; this.rig.load(a.carry ? a.carry.kind || 'mort' : 0); }
     if (a.downed && a.alive && a.speed > 0.1 && !a.veh && a.health.bleeds && a.health.bleeds.length) { this.smear = (this.smear || 0) + a.speed * dt; if (this.smear > 0.22) { this.smear = 0; const fx = this.g.fx; fx.decal(fx.T.soft, x + rnd(-0.06, 0.06), y + rnd(-0.06, 0.06), 0.3, Math.atan2(a.vy, a.vx), 0x4a0c08, 0.34, 1.8); } } // el rastro de quien se arrastra sangrando
@@ -201,10 +201,10 @@ export class Views {
     for (const o of g.explosives.list) {
       let v = this.proj.get(o);
       if (!v) { v = { sp: new PX.Sprite(this.T[o.kind] || this.T.frag), sh: new PX.Sprite(soft) }; v.sp.anchor.set(0.5); v.sh.anchor.set(0.5); v.sh.tint = 0x000000; v.sh.scale.set(0.12 / soft.width); R.lowTop.addChild(v.sp); R.lowShadow.addChild(v.sh); this.proj.set(o, v); }
-      const flat = o.kind === 'gl' || o.kind === 'rpg'; if (o.am && o.am !== 'pg7v' && v.sp.texture !== this.T.at4) v.sp.texture = this.T.at4;
+      const flat = o.kind === 'gl' || o.kind === 'rpg', pg = o.kind === 'rpg' && (!o.am || o.am === 'pg7v'); if (pg && !v.pg) { v.pg = 1; v.sp.texture = gunTex('rocket_fly').tex; } if (o.am && o.am !== 'pg7v' && v.sp.texture !== this.T.at4) v.sp.texture = this.T.at4;
       // va en la capa de los objetos, bajo los techos; solo pasa por encima de uno si de verdad vuela más alto
       { const W = g.world, i = W.idx(o.x, o.y), L = i >= 0 && W.bid[i] && o.z > W.top[i] ? R.highPart : R.lowTop; if (v.sp.parent !== L) L.addChild(v.sp); }
-      v.sp.position.set(o.x, o.y); v.sp.rotation = flat ? Math.atan2(o.vy, o.vx) : o.t * 9; v.sp.scale.set((PROJ_K[o.kind] || PROJ_K.frag) * (1 + o.z * 0.08));
+      v.sp.position.set(o.x, o.y); v.sp.rotation = flat ? Math.atan2(o.vy, o.vx) : o.t * 9; v.sp.scale.set((pg ? 0.01 / 9 : PROJ_K[o.kind] || PROJ_K.frag) * (1 + o.z * 0.08));
       v.sh.position.set(o.x + sd[0] * o.z, o.y + sd[1] * o.z); v.sh.alpha = 0.35 / (1 + o.z * 0.3);
     }
   }

@@ -9,12 +9,26 @@ import { near } from './spatial.js';
 export class VehicleGun extends Emplacement {
   constructor(g, v, k) { const o = v.def.guns[k]; super(g, { id: 50000 + v.id * 4 + k, kind: o.kind, x: 0, y: 0, dir: 0, arc: o.arc }); this.v = v; this.k = k; this.o = o; this.gun = makeGun(o.w); this.w = this.gun.w; this.z = o.z; this.seatD = o.seatD; this.rel = 0; this.len = o.len || (o.w === 'pkm_t' ? 0.95 : 1.3); this.sync(true); }
   get rate() { return this.o.traverse; }
-  sync(first) { const v = this.v, [x, y] = v.toWorld(this.o.x, this.o.y); this.x = x; this.y = y; const dir = v.h + this.o.dir; if (first) this.aim = dir; else this.aim += angDiff(dir, this.dir); this.dir = dir; const e = this.o.off || 0; if (e) { this.x += Math.cos(this.aim) * e; this.y += Math.sin(this.aim) * e; } }
+  // dónde está el eje del arma en el vehículo, con el anillo en ese ángulo (sin anillo, siempre en su sitio)
+  pinOf(rg) { const o = this.o, R = o.ring; return R ? [o.x + Math.cos(rg) * R.r, o.y + Math.sin(rg) * R.r] : [o.x, o.y]; }
+  // dónde se pone el tirador. De pie en el anillo: acompaña al arma, pero no se sale de él
+  stand(rel, rg = this.rg) { const o = this.o, [x, y] = this.pinOf(rg), r = o.ring ? rg + angDiff(rel, rg) * 0.5 : rel, e = o.side || 0; return [x - Math.cos(r) * this.seatD - Math.sin(r) * e, y - Math.sin(r) * this.seatD + Math.cos(r) * e]; }
+  sync(first) { const v = this.v; if (first) this.rg = this.rv = 0; const [x, y] = v.toWorld(...this.pinOf(this.rg || 0)); this.x = x; this.y = y; const dir = v.h + this.o.dir; if (first) this.aim = dir; else this.aim += angDiff(dir, this.dir); this.dir = dir; }
+  // cuánto se pasa el ángulo pedido de lo que da el arma sin mover el anillo; 0 si llega
+  over(want) { const R = this.o.ring; if (!R) return 0; const d = angDiff(want, this.v.h + this.rg); return Math.abs(d) > R.lim ? d - Math.sign(d) * R.lim : 0; }
+  // el anillo pesa: tarda un poco en arrancar y en pararse, y se lleva el arma consigo. turn: -1, 0, 1 (lo pone quien lo maneja en cada paso)
+  spin(dt) {
+    const R = this.o.ring, u = this.user; if (!R || this.spT === this.g.time) return; this.spT = this.g.time; /* en un paso se llama dos veces: como arma del vehículo y como puesto de tiro */ if (u && u.remote) { const d = angDiff(this.aim, this.v.h + this.rg); if (Math.abs(d) > R.lim) this.rg += d - Math.sign(d) * R.lim; this.rv = 0; return; }
+    const w = (u && u.alive && !u.downed && this.gun.reload < 0 ? this.turn || 0 : 0) * R.w; this.turn = 0; this.rv += (w - this.rv) * Math.min(1, dt * (w ? 5 : 11)); if (Math.abs(this.rv) < 0.01) { this.rv = 0; this.grind = 0; return; } const d = this.rv * dt; this.rg = angDiff(this.rg + d, 0); this.aim += d;
+    this.grind = (this.grind || 0) - Math.abs(d); if (this.grind <= 0) { this.grind = 0.42; this.g.audio?.foley('ring_turn', this.x, this.y, 0.5 + Math.abs(this.rv) * 0.3); }
+  }
   free() { return false; } // no se usa andando: hay que subir y ocupar la plaza
-  traverse(want, dt) { const full = this.arc[1] - this.arc[0] > 6.28, t = full ? want : this.clampAng(want), d = angDiff(t, this.aim), m = this.rate * dt; this.aim += clamp(d, -m, m); return this.aim; }
+  traverse(want, dt) {
+    const R = this.o.ring; if (R) { const u = this.user, base = this.v.h + this.rg, d0 = angDiff(want, base); if (u && !u.isPlayer && Math.abs(d0) > R.lim * (this.auto ? 0.15 : 0.7)) { this.auto = 1; this.turn = clamp(d0 * 2.5, -1, 1); } else this.auto = 0; const d = angDiff(base + clamp(d0, -R.lim, R.lim), this.aim), m = this.rate * dt; this.aim += clamp(d, -m, m); return this.aim; }
+    const full = this.arc[1] - this.arc[0] > 6.28, t = full ? want : this.clampAng(want), d = angDiff(t, this.aim), m = this.rate * dt; this.aim += clamp(d, -m, m); return this.aim; }
   covers(x, y) { return this.arc[1] - this.arc[0] > 6.28 || super.covers(x, y); }
   take(a) { this.user = a; a.mount = this; a.vx = a.vy = 0; a.sprint = a.crouch = false; this.g.audio?.foley('rl_m2_go', this.x, this.y, 0.7); }
-  update(dt) { this.recoil = Math.max(0, this.recoil - dt * 12); if (this.user) this.user.aim = this.aim; }
+  update(dt) { this.recoil = Math.max(0, this.recoil - dt * 12); this.spin(dt); if (this.user) this.user.aim = this.aim; }
 }
 
 // Torre con dos armas en el mismo mantelete. El cañón lo carga una máquina, y solo con cargas huecas: las de fragmentación las mete el

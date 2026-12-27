@@ -112,6 +112,17 @@ const ak = (b, o) => {
   const [f0, f1, fw] = fsb; b.lathe([[f0, fw * 0.8], [f1, fw * 0.8]], 0x36393d).box([[f0 + 0.7 * u, Y - fw * 0.8], [f0 + 1.2 * u, Y - fw * 1.15], [f1 - 0.3 * u, Y - fw * 1.15], [f1 - 0.3 * u, Y + fw * 1.15], [f0 + 1.2 * u, Y + fw * 1.15], [f0 + 0.7 * u, Y + fw * 0.8]], 0x3b3e42, { up: 0.3, b: 0.16 }).hole([f0 + 1.35 * u, Y - fw * 0.62, f1 - 0.5 * u, Y + fw * 0.62], { r: 0.3, c: 0x1b1c1e }).drum((f0 + f1 + 0.85 * u) / 2, Y, 0.24 * u, 0xb9bdc2); // punto de mira entre las orejas
 };
 const legs = (b, x0, x1, y, w = 1.05) => { for (const s of [-1, 1]) { b.rod([[x0, b.y0 + s * y * 0.55], [x1 + 60, b.y0 + s * y], [x1, b.y0 + s * y]], w, 0x34373b); b.box([[x1 - 26, b.y0 + s * y - 15], [x1 + 26, b.y0 + s * y - 11], [x1 + 26, b.y0 + s * y + 11], [x1 - 26, b.y0 + s * y + 15]], 0x3d4044, { b: 0.14 }); } }; // bípode plegado hacia atrás, pegado al cañón
+const ZN = 0xb9bfc2, WH = 0x373d30; // zuncho de aluminio y pintura de la cabeza
+function booster(b, u0, u1) {
+  b.lathe([[u0, 40], [u1, 40]], 0x565a30, { g: 0.4 }); for (const [p, q] of [[660, 680], [686, 726], [804, 818], [893, 909]]) if (p >= u0) b.lathe([[p, 41], [q, 41]], ZN, { g: 0.85 }); if (!u0) b.lathe([[0, 41], [9, 41]], 0x8f9496, { g: 0.8 }).text('ПГ-7П', 280, 146, 1.2, 'rgba(18,20,12,.7)'); b.text('ПГ-7Д', 960, 146, 1.1, 'rgba(18,20,12,.7)');
+}
+function warhead(b) {
+  b.lathe([[1164, 41], [1202, 41]], 0xccd0d0, { g: 0.95 }); // el anillo claro
+  b.lathe([[1200, 62], [1216, 58], [1262, 41]], 0x2a2d29, { g: 0.5 }); for (const s of [-1.02, -0.42, 0.42, 1.02]) { const y = 149.5 + Math.sin(s) * 46; b.box([[1204, y - 8], [1246, y - 5], [1246, y + 5], [1204, y + 8]], 0x474b45, { b: 0.1 }).oval(1206, y, 3, 6, '#050505'); } // toberas
+  b.lathe([[1260, 37], [1312, 40], [1400, 58], [1480, 76], [1528, 83]], WH, { s: 1, g: 0.35 }).lathe([[1526, 84], [1580, 84]], 0x32372c, { g: 0.35 }).lathe([[1578, 82], [1640, 70], [1720, 48], [1768, 32], [1782, 27]], WH, { g: 0.35 }); b.rib(1534, 83).rib(1574, 83);
+  for (const s of [-0.5, 0, 0.5]) b.line([[1592, 149.5 + s * 82], [1764, 149.5 + s * 36]], 0.22, 'rgba(0,0,0,.35)').line([[1592, 147.5 + s * 82], [1764, 148 + s * 36]], 0.12, 'rgba(255,255,255,.14)'); // nervios de la ojiva
+  b.text('ПГ-7В', 1420, 144, 1.35, 'rgba(214,214,196,.5)'); b.lathe([[1780, 25], [1806, 23]], 0x2a2d2b, { g: 0.6 }).lathe([[1804, 17], [1836, 15], [1843, 8]], 0xa98f4e, { g: 0.8 }); // espoleta
+}
 const ART = {
   m4: { b: [-2, 88, 9], f: m4 }, m4gl: { b: [-2, 88, 9], f: m4 },
   akm: { b: [-2, 92, 7], f: (b) => { b.ref(66, 144, 0.0385, 1.1); ak(b, { wood: 1, col: WD, butt: [[66, 38], [72, 46], [90, 47]], stock: [[88, 46], [300, 45], [470, 43], [545, 38], [640, 38], [742, 43]], tr: [742], cov: [818, 1330, 44], sight: [1326, 1526], hg: [1524, 1828, 45, 55], gas: [[1826, 30], [1836, 27], [1964, 27]], bar: [[2020, 17], [2300, 17]], blk: [[1956, 30], [2026, 30], [2032, 25], [2076, 25]], fsb: [2196, 2292, 26] });
@@ -175,9 +186,11 @@ const ART = {
     b.lathe([[1170, 58], [1196, 60], [1204, 63], [1352, 63], [1384, 45], [1812, 44]], D, { g: 0.5 }); for (const [p, q] of [[1386, 1424], [1554, 1592], [1764, 1796]]) b.lathe([[p, 48], [q, 48]], 0x3d4038);
     b.wood([[404, 38], [414, 48], [704, 48], [760, 57], [812, 67], [1162, 68], [1174, 60]], WD); for (const [p, r] of [[418, 51], [672, 51], [1129, 71]]) b.lathe([[p, r], [p + 22, r]], 0x4a4d4a, { g: 0.8 }).drum(p + 11, 149, 6, 0x7a7e83, { slot: 1 }); // funda de madera y abrazaderas
     b.box([1190, 72, 1364, 82], 0x26282a, { b: 0.1 }).box([1222, 84, 1328, 146], 0x2a2c2e, { up: 0.4, b: 0.18 }).box([1238, 96, 1312, 134], 0x43474b, { b: 0.12 }); for (let u = 1248; u < 1306; u += 10) b.rect(u, 106, u + 2, 124, 'rgba(235,238,240,.45)'); b.box([1678, 95, 1790, 138], 0x2a2c2e, { up: 0.4, b: 0.16 }).box([1744, 101, 1778, 132], 0x45494d, { b: 0.1 }).drum(1760, 116, 6, 0x8d9296); } }, // alza y punto de mira, en su pletina de arriba a la izquierda
-  rocket: { b: [84, 121, 6], f: (b) => { // PG-7V: tubo con las aletas plegadas, cuerpo en huso con su cintura cilíndrica, cono largo y la espoleta en la punta
-    b.ref(66 + 2 / 0.0494, 149.5, 0.0494, 1.04); const O = 0x565e40; b.lathe([[1812, 41], [1900, 41]], 0x3c4232, { g: 0.35 }); for (const s of [-1, 1]) b.box([[1822, 149.5 + s * 58], [1870, 149.5 + s * 50], [1870, 149.5 + s * 38], [1816, 149.5 + s * 38]], 0x44493a, { b: 0.1 }); b.box([1822, 144, 1870, 155], 0x4a5040, { b: 0.08 });
-    b.lathe([[1898, 40], [1980, 57], [2060, 72], [2112, 79]], O, { s: 1, g: 0.35 }).lathe([[2110, 81], [2184, 81]], 0x4c5339, { g: 0.35 }).lathe([[2182, 79], [2240, 68], [2320, 48], [2404, 28], [2462, 25]], O, { g: 0.35 }); b.rib(2146, 78).rect(2404, 125, 2408, 174, 'rgba(0,0,0,.4)').text('ПГ-7В', 1996, 146, 1.15, 'rgba(20,22,14,.6)'); b.lathe([[2460, 20], [2474, 20], [2476, 16], [2494, 14], [2499, 8]], 0x8f8b7c, { g: 0.7 }); } },
+  // PG-7V entera, medida sobre la foto de una: tubo del propulsor con sus zunchos, anillo claro, el bloque de toberas, que se abre hacia atrás, y la cabeza.
+  // Metida en el lanzador, el tubo queda dentro (se dibuja debajo) y fuera asoman el final del propulsor, el anillo y las toberas
+  rocket: { b: [27, 123, 6], f: (b) => { b.ref(-578, 149.5, 0.0502, 1.03); booster(b, 0, 1166); warhead(b); } },
+  // ya disparada: sin la carga de salida, con el motor y las aletas abiertas en la cola
+  rocket_fly: { b: [-32, 34, 14], f: (b) => { b.ref(1200, 149.5, 0.0502, 1.03); b.lathe([[600, 13], [806, 13]], 0x4a4d50, { g: 0.7 }); for (const s of [-1, 1]) b.box([[640, 149.5 + s * 12], [772, 149.5 + s * 12], [664, 149.5 + s * 250], [622, 149.5 + s * 250]], 0x5b6064, { b: 0.1 }); b.box([626, 145, 780, 154], 0x6a7074, { b: 0.1 }).lathe([[590, 20], [612, 20]], 0x2f3234); booster(b, 800, 1166); warhead(b); } },
   tube203: { b: [41, 76, 5], f: (b) => { b.ref(0, 0, 1, 1.08); b.lathe([[43, 2.35], [73.4, 2.35]], 0x35383c, { g: 0.7 }).lathe([[43, 2.7], [46, 2.7]], 0x2a2c2f).lathe([[71.4, 2.55], [73.6, 2.55]], 0x3f4347).rect(73.4, -1.9, 73.75, 1.9, '#000'); for (let u = 50; u < 66; u += 1.6) b.rib(u, 2.2, 0); } },
   // ------------------------------------------------ armas montadas. Origen: el pivote del afuste
   dshk: { b: [-48, 116, 32], f: (b) => {

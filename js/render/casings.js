@@ -1,5 +1,6 @@
 // Casquillos: uno distinto por calibre, con su vuelo según el arma, y una capa propia para los que quedan en el suelo. No van al
 // mapa de calcos porque a 16 píxeles por metro no se verían. Se guardan los últimos MAX de la partida; el más viejo deja su sitio.
+import { GM } from '../world/materials.js';
 const MAX = 2400, K = 2.1; // K: algo mayores que en la realidad, para que se distingan desde arriba
 const BRASS = ['#ffe9a0', '#d9a441', '#7a5518'], STEEL = ['#c4c3a4', '#7d7c5e', '#3c3b2a'], COPPER = ['#f0b48a', '#a9683f', '#55301a'], GREEN = ['#a9b48e', '#66704c', '#2f3522'];
 //        largo y grueso (m), colores, forma: b botella, r recto, c cartucho, g 40 mm
@@ -23,17 +24,22 @@ export class Casings {
     let X = 4, row = 0; for (const k in CAL) { const [L, D, C, f] = CAL[k], w = Math.min(238, Math.round(28 + L * 560)), h = Math.max(7, Math.round(w * D / L)); if (X + w > 250) { X = 4; y += row + 8; row = 0; } draw(x, X, y, w, h, C, f); this.T[k] = new PX.Texture(base, new PX.Rectangle(X - 1, y - 1, w + 2, h + 2)); row = Math.max(row, h); X += w + 8; } base.update();
     this.fx = fx; this.g = fx.g; this.box = new PX.ParticleContainer(MAX, { position: true, rotation: true, uvs: true, tint: true, vertices: true }, MAX, false); R.low.addChildAt(this.box, 0); this.list = []; this.i = 0;
   }
-  // sale del arma: vuela, rebota y se queda. onLand(x, y, final, calibre)
+  // sale del arma: vuela, rebota y se queda. onLand(x, y, final, calibre, velocidad del golpe en m/s, en qué da: 'car', 'wall' o nada)
   eject(x, y, ang, gun, onLand) {
     const G = GUN[gun]; if (!G) return; const left = G[1] < 0; this.fly(G[0], x, y, ang + G[1] + (Math.random() - 0.5) * 0.5, G[2] * (0.75 + Math.random() * 0.5), G[2] < 1 ? 0.1 : 1.1 + Math.random() * 1.2, onLand);
-    if (G[3]) this.fly('link', x, y, ang + (left ? -1 : 1) * (1.2 + Math.random() * 0.9), 1 + Math.random(), 0.4, null);
+    if (G[3]) this.fly('link', x, y, ang + (left ? -1 : 1) * (1.2 + Math.random() * 0.9), 1 + Math.random(), 0.4, onLand && ((x, y, fin, k, v, on) => { if (!fin && v > 2) onLand(x, y, fin, k, v, on); }));
   }
   fly(k, x, y, a, sp, vz, onLand) {
     // si el arma está pegada a un muro, nace un poco más atrás para no quedar dentro
     const W = this.g.world, L = CAL[k][0] * K, no = (d) => { const i = W.idx(x - Math.cos(a) * d, y - Math.sin(a) * d); return i < 0 || W.solidAt(i, 1.2); }; if (no(0)) for (let d = 0.12; d < 0.9; d += 0.12) if (!no(d)) { x -= Math.cos(a) * d; y -= Math.sin(a) * d; break; }
-    const p = this.fx.spawn('low', this.T[k], { x, y, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz, grav: 9.8, bounce: k === '12' ? 0.22 : 0.38, s0: L, a1: 1, life: 4, vr: (Math.random() - 0.5) * 50, drag: 0.6, solid: k === '12' ? 0.3 : 0.48, hitW: onLand ? (q) => onLand(q.x, q.y, false, k) : null, land: (q, final) => { if (final) this.rest(k, q.x, q.y, q.rot, L); if (onLand) onLand(q.x, q.y, final, k); } });
+    // cada rebote es distinto: un tubo que gira cae de culote, de boca o de lado, y según eso salta más o menos y hacia otro sitio. En tierra o arena apenas salta
+    const soft = (q) => { const m = W.groundAt(q.x, q.y); return m === GM.SAND || m === GM.DIRT || m === GM.GRASS ? 1 : m === GM.GRAVEL || m === GM.RUBBLE ? 0.6 : 0; };
+    const land = (q, final) => { const v = final ? 0.6 : q.vz / q.bounce, car = this.onCar(q.x, q.y); if (final) this.rest(k, q.x, q.y, q.rot, L); else { const s = car ? 0 : soft(q), t = (Math.random() - 0.5) * 2.4, c = Math.cos(t), n = Math.sin(t), vx = q.vx, w = Math.random(); q.vz *= (0.45 + w * 1.05) * (1 - 0.8 * s); q.vx = (vx * c - q.vy * n) * (1 - 0.6 * s) + (Math.random() - 0.5) * 0.7 * (1 - s); q.vy = (vx * n + q.vy * c) * (1 - 0.6 * s) + (Math.random() - 0.5) * 0.7 * (1 - s); q.vr = (Math.random() - 0.5) * 60 * (1 - 0.7 * s); } if (onLand) onLand(q.x, q.y, final, k, v, car ? 'car' : ''); };
+    const p = this.fx.spawn('low', this.T[k], { x, y, z: 1.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz, grav: 9.8, bounce: (k === '12' ? 0.18 : 0.34) + Math.random() * 0.1, s0: L, a1: 1, life: 4, vr: (Math.random() - 0.5) * 50, drag: 0.6, solid: k === '12' ? 0.3 : 0.48, hitW: onLand ? (q, car) => onLand(q.x, q.y, false, k, Math.hypot(q.vx, q.vy) * 2, car ? 'car' : 'wall') : null, land });
     const near = (this.g.vehicles ? this.g.vehicles.list : []).filter((v) => { if (Math.hypot(v.x - x, v.y - y) > 7) return false; const [lx, ly] = v.toLocal(x, y); return Math.abs(lx) > v.def.L / 2 || Math.abs(ly) > v.def.W / 2; }); if (near.length) p.vehs = near; return p;
   }
+  // ¿ha caído encima de un vehículo? (el techo del Humvee, bajo la M2)
+  onCar(x, y) { for (const v of this.g.vehicles ? this.g.vehicles.list : []) if (Math.abs(v.x - x) < 5 && Math.abs(v.y - y) < 5) { const [a, b] = v.toLocal(x, y); if (Math.abs(a) < v.def.L / 2 && Math.abs(b) < v.def.W / 2) return true; } return false; }
   // ya parado
   rest(k, x, y, rot, L) {
     let s = this.list[this.i]; if (!s) { s = this.list[this.i] = new window.PIXI.Sprite(this.T[k]); s.anchor.set(0.5); this.box.addChild(s); } s.texture = this.T[k]; s.position.set(x, y); s.rotation = rot; s.scale.set(L / this.T[k].width); s.kind = k; this.i = (this.i + 1) % MAX;

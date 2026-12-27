@@ -41,8 +41,12 @@ export function reloadPose(id, t, empty, G, pouch) {
     if (t < 0.12) none(); else if (t < 0.22) o.mag = { on: true, x: 0, y: -(t - 0.12) * 90, r: -(t - 0.12) * 4 }; else if (t < 0.44 || t >= 0.6) none(); else o.mag = { on: true, x: o.l[0] - w[0], y: o.l[1] - w[1], r: -0.2 }; o.slide = empty ? kf(t, [[0, 3.4], [0.84, 3.4], [0.87, 0]]) : 0;
   } else if (fam === 'shell') { // cada cartucho es una vuelta entera de la mano
     const port = [44, -4.5]; o.rot = 0.13; o.dx = -2; o.dy = -1.5; o.l = kf(t, [[0, port], [0.4, pouch], [0.5, pouch], [0.8, [port[0] - 3, port[1] - 1.5]], [0.95, [port[0] + 4, port[1]]], [1, port]]); if (t > 0.45 && t < 0.94) o.shell = [o.l[0] + 4, o.l[1]]; o.dx += bump(t, 0.88, 0.12) * 1.2; o.bolt = empty ? kf(t, [[0, 6], [0.92, 6], [1, 0]]) : 0;
-  } else if (fam === 'rpg') { const nose = [96, 0], back = [-12, -16]; o.rot = kf(t, [[0, 0], [0.15, -0.25], [0.8, -0.25], [1, 0]]); o.dx = kf(t, [[0, 0], [0.2, -46], [0.75, -46], [1, 0]]); o.l = kf(t, [[0, S], [0.3, back], [0.4, back], [0.56, [nose[0] + 6, nose[1]]], [0.66, [nose[0] - 6, 0]], [0.72, [nose[0] - 6, 0]], [1, S]]); if (t < 0.38) none(); else if (t < 0.66) o.mag = { on: true, x: o.l[0] - 90, y: o.l[1], r: 0 };
+  } else if (fam === 'rpg') { // la granada entera sale de la espalda, se presenta por delante de la boca y se mete empujándola hasta que las toberas hacen tope
+    const back = [-12, -16], X = kf(t, [[0, -72], [0.38, -72], [0.49, 42], [0.56, 50], [0.7, 0], [1, 0]]), Y = kf(t, [[0, -16], [0.38, -16], [0.49, -13], [0.56, 0], [1, 0]]), h = kf(t, [[0, 60], [0.56, 60], [0.7, 97], [1, 97]]); o.rot = kf(t, [[0, 0], [0.15, -0.25], [0.8, -0.25], [1, 0]]); o.dx = kf(t, [[0, 0], [0.2, -56], [0.75, -56], [1, 0]]);
+    o.l = t < 0.3 ? kf(t, [[0, S], [0.3, back]]) : t < 0.75 ? [h + X, Y] : kf(t, [[0.75, [97, 0]], [1, S]]); if (t < 0.38) none(); else o.mag = { on: true, x: X, y: Y, r: 0 }; o.top = t > 0.36 && t < 0.77;
   } else if (fam === 'belt') belt(o, t, BELT[id], S, H, pouch);
+  // top: la izquierda está encima del arma, no debajo (tapa y cinta, corredera, aleta del cierre)
+  if (fam === 'belt') o.top = (t > 0.035 && t < 0.2) || (t > 0.64 && t < 0.87); else if (empty && (fam === 'ar' || fam === 'pist')) o.top = t > 0.75 && t < 0.94;
   return o;
 }
 // ametralladora: abrir la tapa, quitar la caja vacía, colgar la nueva, tender la cinta, cerrar de un golpe y montar
