@@ -196,3 +196,15 @@ Lo que el perro lleva en la boca es una caja `k: 'mouth'` con identificador `q` 
 - Gesto nuevo al final de la lista: `magchk`, comprobar el cargador.
 - El anfitrión reparte las gotas de los heridos cada 0,4 s: `{ t: 'gota', L: [[<personaje>, x, y, <tamaño>], …] }`. Cada uno las pinta y las guarda para el olfato del perro.
 - Los cargadores que caen al suelo van por el botín de siempre (`drop`).
+
+## Amigos, presencia e invitaciones
+
+`js/net/social.js` (red) y `js/ui/friends.js` (panel). Va aparte de la partida y no cambia `PROTO`: usa los mismos servidores MQTT que la retransmisión, solo
+si se tiene algún amigo, se ha copiado el enlace de amistad o se está en una sala.
+
+- Cada instalación tiene un identificador al azar (`uc2.yo`) y su lista (`uc2.amigos`). No hay cuentas: otro navegador es otra persona.
+- Canales `polvorojo/v1/s/<huella>`: un buzón por persona, para pedir amistad, y uno por pareja y sentido, para el estado. La huella y la clave AES-GCM salen de los identificadores; en el servidor propio, sin HTTPS, van sin cifrar.
+- Estado: `{ s: menu|sala|juego|off, n, c, k, m, q, i }`, cada 25 s y al cambiar algo; a los 160 s sin noticias se da por desconectado. `i` lo convierte en invitación. Se publica solo a quien está en la lista: quitar a alguien basta para que deje de verte.
+- Llega por hasta tres servidores a la vez: `ts` descarta repetidos y atrasados.
+- Enlaces: `#sala=ABCDE` entra directo; `#amigo=<id>.<clave>.<nombre>` empareja sin preguntar. La clave cambia cada semana y la anterior vale otra más.
+- `hello.fid` y `lobby.players[].fid` llevan el identificador, para poder añadir a quien está en la sala.

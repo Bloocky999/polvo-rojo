@@ -50,6 +50,7 @@ import { TouchControls, touchCapable } from './ui/touch.js';
 import { warm } from './render/skins.js';
 import { wardrobe } from './sim/kit.js';
 import { Lobby } from './net/lobby.js';
+import { Friends } from './ui/friends.js';
 import { NetGame } from './net/net.js';
 import { clamp, lerp, store } from './core/util.js';
 const PX = window.PIXI, $ = (id) => document.getElementById(id);
@@ -192,24 +193,24 @@ requestAnimationFrame(() => { const again = store.get('again', null), back = sto
 
 // ---- multijugador: sala de espera en la pestaña «Multijugador»
 const lobby = new Lobby(opts, (cfg, T) => startNet(cfg, T), updateGo); lobby.myKit = () => { const c = equip.char(opts.role); return c ? { char: c, gun: equip.own().slots.primary.def.gun } : null; }; lobby.plan = () => (menu.camp || opts.map === 'terr' ? theatre.war && theatre.share() : null); lobby.mapAt = () => (menu.camp ? 'terr' : opts.map); lobby.startAt = () => (menu.camp || opts.map === 'terr' ? theatre.start : opts.map === 'karz' ? KZ.start : null);
+const friends = (menu.friends = new Friends({ lobby, menu, game, what: () => (menu.camp ? 'Campaña' : opts.map === 'karz' ? 'Karzhán' : menu.plan() || 'Partida suelta') }));
 lobby.mates = (n) => (opts.map === 'karz' && !menu.camp ? kzTeam(KZ.war, n) : undefined);
 lobby.equip = async (roster) => { if (!menu.camp) return null; const no = campUI.can(); if (no) throw new Error(no.toLowerCase()); const P = theatre.deploy(), d = await campUI.depart(P, roster); lobby.held = P; return { roster: d.roster, seed: campUI.c.seed, time: d.night ? 'night' : 'dusk', camp: { n: d.n, crew: d.crew, clock: d.clock, name: campUI.c.name } }; };
 menu.campText = () => (campUI.c ? (campUI.can() || (() => { const { L, rest } = campUI.crew([{ name: '', role: 'rifle' }]), o = theatre.pl.op; return `${o ? o.name + '. ' : ''}Sales con ${rest.map((m) => m.name).join(', ').replace(/, ([^,]*)$/, ' y $1') || 'nadie más'}${L[0] && !L[0].me ? `, llevando a ${L[0].name}` : ''}, ${campUI.c.night ? 'de noche' : 'de día'}.`; })()) : 'Elige una de las guerras guardadas.');
 menu.onCamp = (v) => { if (v) { $('planSec').hidden = !campUI.c; $('cityInfo').hidden = true; if (!campUI.c) $('opList').innerHTML = $('plan').innerHTML = $('depL').innerHTML = ''; campUI.open().then(() => { if (menu.camp && campUI.c && !theatre.isCamp) campUI.use(true); updateGo(lobby); }); } else { if (theatre.isCamp) theatre.off(); mapPreview(); } updateGo(lobby); };
 menu.onRole = () => lobby.roleChanged();
 // el invitado ve el mapa que ha elegido el anfitrión
-lobby.onHost = (m) => { const mp = ['bravo', 'terr', 'karz'].includes(m.map) ? m.map : 'proc', sd = m.seed >>> 0, md = modeOf(m.mode, 'limpiar'), en = String(m.ent || 'helo'); if (mp !== opts.map || sd !== opts.seed || md !== opts.mode || en !== opts.ent || (mp !== 'terr' && !theatre.pl.city)) { opts.map = mp; opts.seed = sd; opts.mode = md; opts.ent = en; mapPreview(); } if (m.plan && mp === 'terr') { theatre.show(m.plan); } }; $('mpName').addEventListener('change', () => { lobby.nameChanged(); menu.summary(); });
+lobby.onHost = (m) => { const mp = ['bravo', 'terr', 'karz'].includes(m.map) ? m.map : 'proc', sd = m.seed >>> 0, md = modeOf(m.mode, 'limpiar'), en = String(m.ent || 'helo'); if (mp !== opts.map || sd !== opts.seed || md !== opts.mode || en !== opts.ent || (mp !== 'terr' && !theatre.pl.city)) { opts.map = mp; opts.seed = sd; opts.mode = md; opts.ent = en; mapPreview(); } if (m.plan && mp === 'terr') { theatre.show(m.plan); } }; $('mpName').addEventListener('change', () => { lobby.nameChanged(); menu.summary(); menu.friends.S.touch(); });
 function updateGo(L) {
-  const b = $('go'); document.body.classList.toggle('mpClient', L.state === 'client'); menu.setRoomOpen(L.state !== 'idle'); menu.lobbyState = L.state; menu.summary(); if (game.booting) return;
+  const b = $('go'); document.body.classList.toggle('mpClient', L.state === 'client'); menu.lobbyState = L.state; menu.setRoomOpen(L.state !== 'idle'); menu.summary(); menu.friends?.changed(); if (game.booting) return;
   if (menu.camp && L.state !== 'client') { const no = campUI.can(); if (no) { b.disabled = true; b.textContent = campUI.c ? 'No se puede salir' : 'Sin campaña'; return; } }
   if (L.state === 'host') { b.disabled = false; b.textContent = `Desplegar con ${L.players.length} jugador${L.players.length > 1 ? 'es' : ''}`; }
   else if (L.state === 'client') { b.disabled = true; b.textContent = 'Esperando al anfitrión…'; }
-  else if (menu.mode === 'coop') { b.disabled = true; b.textContent = 'Crea una sala o únete'; }
   else { b.disabled = false; b.textContent = 'Desplegar'; }
 }
 menu.onMode = () => updateGo(lobby);
 // mientras carga, la hoja de preparación se queda abierta
-function lockMenu() { $('netBtn').disabled = true; if (['home', 'set', 'log', 'ars'].includes(menu.cur)) menu.view('dep'); menu.locked = true; document.body.classList.add('booting'); document.querySelectorAll('#mNav button, .logo').forEach((b) => (b.disabled = true)); }
+function lockMenu() { $('netBtn').disabled = true; menu.soc = false; $('invites').innerHTML = ''; if (['home', 'set', 'log', 'ars'].includes(menu.cur)) menu.view('dep'); menu.locked = true; document.body.classList.add('booting'); document.querySelectorAll('#mNav button, .logo').forEach((b) => (b.disabled = true)); }
 $('go').onclick = async () => {
   if (lobby.state === 'host') { lobby.start(); return; }
   if (lobby.state === 'client') return;
@@ -304,7 +305,7 @@ function maybeGo(force) {
 }
 function startRunning() {
   if (game.running || game.ended) return;
-  $('scrStart').hidden = true; menu.bd?.drop(); game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false; game.storm.chance();
+  $('scrStart').hidden = true; menu.bd?.drop(); game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false; menu.friends.S.touch(); game.storm.chance();
   const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida', A = game.arr, ready = () => { if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Falcon listo.' : 'Falcon listo. A tus órdenes.', 'ready')); };
   if (A) { document.body.classList.add('arriving'); const J = MODES[opts.mode]; game.apr = new Approach(game, { title: J.n, place: `${game.D.name}, ${game.env.label || (game.night ? 'de noche' : 'al atardecer')}`, lines: J.ini, nv: nvg(opts.nvg).c[1] }); game.events.on('landed', (q) => { if (q !== A) return; document.body.classList.remove('arriving'); inp.press.clear(); game.hud.toast(A.k === 'hum' ? 'Entrando en el barrio' : `Al ${A.e.n.split('al ')[1] || 'este'} del barrio`.replace(/^Al este del barrio$/, 'Extremo este de la avenida')); }); game.events.on('arrived', ready); } else { game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : '')); ready(); }
   if (game.night && game.player.a.goggles) game.later(4, () => { if (!game.player.a.nvg) game.hud.toast('N baja el visor nocturno'); });

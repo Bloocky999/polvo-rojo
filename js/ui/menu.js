@@ -29,23 +29,23 @@ export class Menu {
     const N = $('mNav'); for (const [v, t, ic] of NAV) { const b = ic ? h('button.ic', { type: 'button', data: { go: v, tip: t }, ariaLabel: t }, icon(v)) : h('button', { type: 'button', data: { go: v } }, t); if (v === 'camp') b.dataset.camp = 1; add(N, b); }
     document.querySelectorAll('#scrStart [data-go]').forEach((b) => (b.onclick = () => this.go(b.dataset.go)));
     this.ctx = seg([['solo', 'Suelta'], ['camp', 'Campaña']], 'solo', (v) => { if (v === 'camp') this.go('camp'); else this.loose(); }); $('ctxSeg').replaceWith(this.ctx);
-    add($('netBtn'), icon('mp'), 'En red'); $('netBtn').onclick = () => { if (!this.roomOpen) this.setNet(this.mode !== 'coop'); };
+    $('netBtn').onclick = () => { if (this.cur === 'ops') { if (!this.roomOpen) this.setNet(this.mode !== 'coop'); } else this.social(!this.soc); }; addEventListener('pointerdown', (e) => { if (this.soc && !e.target.closest('#netPop,#netBtn,.modal,.tile,#invites,#tipBox')) this.social(false); });
     this.kitSeg = seg([['kit', 'Mi equipo'], ['ars', 'Arsenal']], 'kit', (v) => { this.sub = v; this.view('kit'); }); add($('kitTop'), (this.back = h('button.btn.sm', { type: 'button', hidden: true, onclick: () => this.view(this.from) })), this.kitSeg);
-    addEventListener('keydown', (e) => { if ($('scrStart').hidden || this.locked || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape' && this.cur !== 'home') { e.preventDefault(); this.view('home'); return; } if ((e.target.closest?.('#mNav,#hmGo') || (this.cur === 'home' && e.target === document.body)) && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const L = [...(e.target.closest('#mNav') ? N : $('hmGo')).children].filter((b) => !b.disabled), k = L.indexOf(document.activeElement); L[(k + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length].focus(); } });
+    addEventListener('keydown', (e) => { if ($('scrStart').hidden || this.locked || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape' && this.soc) { e.preventDefault(); this.social(false); return; } if (e.key === 'Escape' && this.cur !== 'home') { e.preventDefault(); this.view('home'); return; } if ((e.target.closest?.('#mNav,#hmGo') || (this.cur === 'home' && e.target === document.body)) && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const L = [...(e.target.closest('#mNav') ? N : $('hmGo')).children].filter((b) => !b.disabled), k = L.indexOf(document.activeElement); L[(k + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length].focus(); } });
     addEventListener('resize', () => { clearTimeout(this._rz); this._rz = setTimeout(() => { if (this.cur === 'home') this.backdrop(); if (this.cur === 'kit') this.equip.render(); }, 150); }); window.__menuGo = (v, m) => (v === 'old' ? this.old() : this.view(v, m));
   }
   hasCamp() { return !!(this.campaign && this.campaign()); }
   start() { this.team(); this.view(this.cur); this.backdrop(); }
   // pulsar una sección: Campaña abre su contexto; el resto conserva el que haya
   // la campaña es Karzhán. Las guerras que se guardaron antes con la campaña vieja se abren desde su enlace y siguen como estaban
-  go(v) { if (this.locked) return; if (v === 'camp') { if (this.camp && this.hasCamp()) { this.view('camp'); return; } if (this.roomOpen && this.o.map !== 'karz') return; this.karz(); return; } if (v === 'ops' && this.camp && !this.hasCamp()) this.setCamp(false); if (v === 'ops' && !this.camp && this.o.map === 'karz' && !this.roomOpen) { this.loose(); return; } this.view(v); }
-  loose() { this.setCamp(false); this.toLoose && this.toLoose(); this.view('ops'); }
+  go(v) { if (this.locked) return; if (v === 'camp') { if (this.camp && this.hasCamp()) { this.view('camp'); return; } if (this.roomOpen && this.lobbyState === 'client') { this.view('ops'); return; } this.karz(); return; } if (v === 'ops' && this.camp && !this.hasCamp()) this.setCamp(false); if (v === 'ops' && !this.camp && this.o.map === 'karz' && !this.roomOpen) { this.loose(); return; } this.view(v); }
+  loose() { if (this.roomOpen && this.lobbyState === 'client') { this.view('ops'); return; } this.setCamp(false); this.toLoose && this.toLoose(); this.view('ops'); }
   old() { this.setCamp(true); this.view('camp'); }
   get big() { return this.camp || this.o.map === 'karz'; }
   // «dep» y «mp» son la misma pantalla que «ops»; «ars», la otra mitad de «kit»
   view(v, mode) {
     if (v === 'play') v = this.cur !== 'home' && this.locked ? this.cur : 'ops'; if (v === 'mp') { v = 'ops'; mode = 'coop'; } if (v === 'dep') v = 'ops'; if (v === 'ars') { v = 'kit'; this.sub = 'ars'; }
-    if (this.locked && !['ops', 'camp', 'kit'].includes(v)) return; if (mode) this.setNet(mode === 'coop'); if (v === 'kit' && this.cur !== 'kit') { this.from = ['ops', 'camp'].includes(this.cur) ? this.cur : ''; this.back.hidden = !this.from; this.back.textContent = this.from === 'camp' ? 'Volver a la campaña' : 'Volver a la operación'; if (this.from) this.sub = 'kit'; } this.cur = v; $('scrStart').dataset.v = v;
+    if (this.locked && !['ops', 'camp', 'kit'].includes(v)) return; if (mode) this.setNet(mode === 'coop'); if (v === 'kit' && this.cur !== 'kit') { this.from = ['ops', 'camp'].includes(this.cur) ? this.cur : ''; this.back.hidden = !this.from; this.back.textContent = this.from === 'camp' ? 'Volver a la campaña' : 'Volver a la operación'; if (this.from) this.sub = 'kit'; } this.cur = v; $('scrStart').dataset.v = v; this.soc = false; this.placeNet();
     document.querySelectorAll('#stageM>.view').forEach((e) => (e.hidden = e.dataset.v !== v)); this.lit();
     const slot = document.querySelector(`#stageM [data-slot="${v}"]`); if (slot && this.map) { add(slot, this.map.el); this.map.pad = () => this.pads(v); this.onSlot && this.onSlot(v); this.map.paint(); }
     if (v === 'kit') { const a = this.sub === 'ars'; this.kitSeg.set(this.sub); $('kitM').hidden = a; $('kitA').hidden = !a; if (a) this.equip.paintArs(); else this.equip.render(); } if (v === 'log') paintRecord(); if (v === 'home') { this.home(); this.bd && this.bd.wake(); } this.summary();
@@ -54,10 +54,13 @@ export class Menu {
   // lo que tapan los paneles que flotan sobre el mapa: el territorio se centra en lo que queda libre
   pads(v) { const V = document.querySelector(`#stageM>.view[data-v="${v}"]`), w = (k) => { const e = V && V.querySelector(`[data-pad=${k}]`); return e && !e.hidden && innerWidth > 860 ? e.offsetWidth + 14 : 0; }; return [w('l'), 10, w('r'), 54]; }
   setCamp(v) { if (this.roomOpen && v !== this.camp) return; this.camp = v; document.body.classList.toggle('camp', v); this.lit(); this.onCamp && this.onCamp(v); }
-  setNet(v) { if (this.roomOpen) v = true; $('netBox').hidden = !v; $('netBtn').classList.toggle('on', v); this.setMode(v ? 'coop' : 'solo'); }
+  setNet(v) { if (this.roomOpen) v = true; this.setMode(v ? 'coop' : 'solo'); this.placeNet(); }
+  // la sala y los amigos (js/ui/friends.js): con el mapa delante, en la columna de la izquierda; en las demás pantallas, desplegado bajo su botón
+  social(v) { if (this.cur === 'ops') { this.setNet(v); return; } this.soc = v; this.placeNet(); }
+  placeNet() { const B = $('netBox'), ops = this.cur === 'ops', on = ops ? this.mode === 'coop' : !!this.soc; if (ops) { const c = document.querySelector('.flL .ctx'); if (c.nextElementSibling !== B) c.after(B); } else if (B.parentNode !== $('netPop')) add($('netPop'), B); B.hidden = !on; $('netBtn').classList.toggle('on', on); }
   setMode(m) { if (this.roomOpen && m === 'solo') return; if (this.mode === m) return; this.mode = m; this.summary(); this.onMode && this.onMode(m); }
-  // con la sala abierta no se cambia de campaña a partida suelta: los demás ya están viendo ese mapa
-  setRoomOpen(open) { this.roomOpen = open; for (const b of this.ctx.children) b.disabled = open; document.querySelector('#mNav [data-camp]').disabled = open && !this.camp; $('netBtn').classList.toggle('live', open); if (open) this.setNet(true); }
+  // el anfitrión puede cambiar de Karzhán a partida suelta con la sala abierta, y los demás ven el cambio; quien entra ve lo que él elija
+  setRoomOpen(open) { this.roomOpen = open; const fix = open && (this.lobbyState === 'client' || this.camp); for (const b of this.ctx.children) b.disabled = fix; document.querySelector('#mNav [data-camp]').disabled = fix && !this.camp; if (open) this.setNet(true); }
   // portada: una escena en movimiento detrás (backdrop.js) y, abajo, lo que se puede hacer. Cada recuadro enseña el juego de verdad
   backdrop() { if (!this.bd) { this.bd = window.__bd = new Backdrop($('hero'), () => this.cur === 'home' && !$('scrStart').hidden); add($('hmEsc'), icon('scene')); $('hmEsc').onclick = () => this.bd.next(); return; } this.bd.wake(); }
   tile(k, t, d, f, o = {}) {
@@ -68,8 +71,8 @@ export class Menu {
   async home() {
     const saves = this.listCamps ? await this.listCamps() : [], c = saves.find((s) => s.ok && !s.kz), k = saves.find((s) => s.ok && s.kz); if (this.cur !== 'home') return; const G = $('hmGo'), had = document.activeElement?.closest?.('.tile')?.dataset.k, gun = h('span.tlG'), wt = h('small'); G.innerHTML = '';
     const kit = this.tile('kit', this.myRole ? this.myRole() : ROLES[this.o.role].name, '', () => this.go('kit'), { in: gun }); kit.querySelector('small').replaceWith(wt); if (this.equip) this.equip.brief(gun, wt, 260, 96);
-    add(G, this.tile('karz', k ? 'Continuar' : 'Karzhán', k ? `Karzhán${k.meta.txt ? ', ' + k.meta.txt : ''}` : 'Una región entera por recuperar', () => this.karz(), { big: 1, pic: 'karzhan', bar: k ? (k.meta.own || 0) * 2 : undefined }), this.tile('loose', 'Partida suelta', 'Un barrio, una misión', () => this.loose(), { pic: 'barrio' }), this.tile('net', 'En red', 'De 2 a 4 jugadores', () => { this.karz(); this.setNet(true); }, { pic: 'red' }), kit); if (had) G.querySelector(`[data-k=${had}]`)?.focus();
-    const L = $('hmLk'); L.innerHTML = ''; add(L, c ? h('button.lnk', { type: 'button', onclick: () => this.openCamp(c.id) }, `Guerra anterior: ${c.meta.name}, día ${c.meta.day}`) : null, this.sndLink());
+    add(G, this.tile('karz', k ? 'Continuar' : 'Karzhán', k ? `Karzhán${k.meta.txt ? ', ' + k.meta.txt : ''}` : 'Una región entera por recuperar', () => this.go('camp'), { big: 1, pic: 'karzhan', bar: k ? (k.meta.own || 0) * 2 : undefined }), this.tile('loose', 'Partida suelta', 'Un barrio, una misión', () => this.loose(), { pic: 'barrio' }), this.tile('net', 'En red', 'De 2 a 4 jugadores', () => this.social(!this.soc), { pic: 'red' }), kit); if (had) G.querySelector(`[data-k=${had}]`)?.focus();
+    this.friends?.later(); const L = $('hmLk'); L.innerHTML = ''; add(L, c ? h('button.lnk', { type: 'button', onclick: () => this.openCamp(c.id) }, `Guerra anterior: ${c.meta.name}, día ${c.meta.day}`) : null, this.sndLink());
   }
   // primera visita: enlace a la prueba a ciegas de los sonidos; después queda en Ajustes, Audio
   sndLink() { if (store.get('uiBlind', 0)) return null; const b = h('button.lnk', { type: 'button', onclick: () => { store.set('uiBlind', 1); b.remove(); blindTest(); } }, 'Elige a ciegas cómo suenan los menús'); return b; }

@@ -112,7 +112,7 @@ kbd{display:inline-grid;place-items:center;min-width:1.45rem;height:1.45rem;padd
 .vMap{padding:0}.mapSlot{position:absolute;inset:0}
 .fl{position:absolute;top:var(--s3);z-index:2;display:flex;flex-direction:column;gap:var(--s2);width:18rem;max-height:calc(100% - var(--s3)*2);pointer-events:none}.fl>*{pointer-events:auto}.flL{left:var(--s3)}.flR{right:var(--s3);width:20rem;animation:sl .16s ease-out}.vMap[data-v="ops"] .flR{max-height:calc(100% - var(--s3)*3 - 3rem)}
 .fl .pnl{flex:none;background:rgba(17,19,18,.94)}.fl .pnl.grow{flex:0 1 auto}.fl .pnl>header{min-height:2.1rem;padding:0 var(--s3);color:var(--t2);font-size:var(--f1)}.fl .pb{padding:var(--s3)}.fl .pb.flush{padding:0}
-.ctx{display:flex;gap:var(--s2)}.ctx .seg{flex:1;background:rgba(17,19,18,.94)}.ctx .btn{min-height:2.2rem;padding:0 var(--s3);background:rgba(17,19,18,.94)}.ctx .btn.on{background:var(--ac);border-color:var(--ac);color:var(--ac-ink)}.ctx .btn.live::after{content:'';width:.45rem;height:.45rem;background:#3c7a2e}
+.ctx{display:flex;gap:var(--s2)}.ctx .seg{flex:1;background:rgba(17,19,18,.94)}
 .li{padding:.45rem var(--s3)}.li:last-child{border-bottom:0}.li>b{font:600 var(--f2)/1.25 var(--hd)}
 .plOp .ico{color:var(--ac);flex:none}.opN{display:grid;gap:.12rem;min-width:0;text-align:left;padding:.3rem 0}.opN small{color:var(--t3);font:500 var(--f1)/1.1 var(--bd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plOp.on .opN small{color:inherit;opacity:.8}.plOp.on .ico{color:inherit}.thr{display:flex;align-items:flex-end;gap:2px;margin-left:auto}.thr u{width:3px;height:.4rem;background:currentColor;opacity:.22}.thr u:nth-child(2){height:.6rem}.thr u:nth-child(3){height:.8rem}.thr.t1 u:first-child,.thr.t2 u:not(:last-child),.thr.t3 u{opacity:1}.li:not(.on) .thr.t3{color:var(--no)}.li:not(.on) .thr.t2{color:var(--wa)}
 /* fila que enseña lo elegido y se abre para cambiarlo */
@@ -123,7 +123,15 @@ kbd{display:inline-grid;place-items:center;min-width:1.45rem;height:1.45rem;padd
 body.mpClient .hostOnly{opacity:.5;pointer-events:none}body.camp:not(.mpClient) .noCamp{display:none!important}body:not(.camp) .campOnly,body.mpClient .campOnly{display:none!important}
 .req{display:flex;flex-direction:column}.req li{padding:.4rem var(--s3) .4rem 1.6rem;border-top:1px solid var(--ln);color:var(--wa);font-size:var(--f1);position:relative}.req li::before{content:'';position:absolute;left:var(--s3);top:.85em;width:.42rem;height:.42rem;background:currentColor}.req li.no{color:var(--no)}
 /* red */
-#netBox .pb{display:grid;gap:var(--s2)}#mpIdle{display:grid;gap:var(--s2)}.join{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}.join .inp.code{flex:1;min-width:0;max-width:none}.join.lo{justify-content:space-between}.join.lo small{color:var(--t3)}.mpCode{margin-right:auto;font:400 1.9rem/1 var(--lg);letter-spacing:.08em}#netBox .mNote:empty,.mpList:empty{display:none}
+#netBox .pb{display:grid;gap:var(--s3)}#mpIdle,#mpRoom:not([hidden]){display:grid;gap:var(--s2)}.join{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}.join .inp{flex:1;min-width:0;height:2.1rem}.join .btn:not(.sm){min-height:2.1rem}.join.lo{justify-content:space-between}#mpIdle>.btn{min-height:2.1rem}.mpCode{margin-left:auto;font:600 var(--f2)/1 var(--hd);letter-spacing:.14em;color:var(--t2);user-select:text}#netBox .mNote:empty,.mpList:empty,.frList:empty{display:none}
+#netPop{position:absolute;top:3.6rem;right:var(--s3);z-index:6;width:23rem;max-width:calc(100vw - 1.5rem)}.shell[data-v="home"] #netPop{top:calc(2.6vh + 3.4rem);right:var(--mg)}#netPop #netBox{max-height:calc(100vh - 6rem);background:rgba(17,19,18,.97);border-color:var(--ln2);box-shadow:0 1rem 3rem rgba(0,0,0,.5);animation:fd .12s}
+/* botón de la cabecera: amigos conectados o los cuatro puestos de la sala */
+.netB{display:flex;align-items:center;gap:.3rem;padding:0 var(--s4) 0 var(--s3);background:none;border:0;color:var(--t2);font-size:1.125rem;cursor:pointer;transition:color var(--q)}.netB:hover,.netB.on{color:var(--t1)}.netB:disabled{opacity:.4;cursor:default}.netB em{display:grid;place-items:center;min-width:1.15rem;height:1.15rem;padding:0 .25rem;background:var(--ok);color:#10140d;font:600 var(--f0)/1 var(--hd)}.shell[data-v="home"] .netB{padding-right:var(--s3);color:var(--t1);filter:drop-shadow(0 0 .4rem rgba(10,11,11,.8))}
+.av{position:relative;display:grid;place-items:center;flex:none;width:1.7rem;height:1.7rem;background:var(--c4);color:var(--t1);font:600 var(--f2)/1 var(--hd)}.av::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:transparent}.av.ok::after{background:var(--ok)}.av.wa::after{background:var(--wa)}.av.no{background:rgba(17,19,18,.6);box-shadow:inset 0 0 0 1px var(--ln2);color:var(--t3)}.av.no .ico{width:.9rem;height:.9rem}.netB:hover .av.no{color:var(--t1);box-shadow:inset 0 0 0 1px var(--ln3)}
+.frList{display:grid;gap:2px;max-height:min(22rem,42vh);overflow:auto}.frList .sh{margin:var(--s2) 0 0}.fr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:var(--s2);align-items:center;min-height:2.6rem;padding:0 .2rem 0 .3rem;transition:background var(--q)}.fr:hover{background:var(--c2)}.fr b{display:block;font:600 var(--f2)/1.2 var(--hd)}.fr small{display:block;overflow:hidden;color:var(--t3);font-size:var(--f0);line-height:1.3;text-overflow:ellipsis;white-space:nowrap}.fr.on small{color:var(--t2)}.fr:not(.on){opacity:.62}.fr .btn.sm{min-height:1.7rem}.frX,.invX{display:grid;place-items:center;width:1.5rem;height:1.7rem;padding:0;background:none;border:0;color:var(--t3);opacity:0;cursor:pointer}.frX .ico,.invX .ico{width:.95rem;height:.95rem}.fr:hover .frX,.frX:focus-visible,.invX{opacity:1}.frX:hover,.invX:hover{color:var(--no)}@media (hover:none){.frX{opacity:1}}
+.frMe{display:flex;align-items:center;gap:var(--s3);padding-top:var(--s2);border-top:1px solid var(--ln);color:var(--t3);font-size:var(--f1);white-space:nowrap}.frMe .inp{height:1.8rem}
+/* invitaciones y peticiones: arriba, en el centro */
+.invites{position:absolute;top:1rem;left:50%;z-index:8;display:grid;gap:var(--s2);transform:translateX(-50%)}.invC{display:grid;grid-template-columns:auto minmax(9rem,1fr) auto auto;gap:var(--s3);align-items:center;padding:var(--s2) var(--s2) var(--s2) var(--s3);background:rgba(17,19,18,.97);border:1px solid var(--ac);box-shadow:0 .8rem 2.4rem rgba(0,0,0,.5);animation:invE .22s ease-out}.invC .av{width:2.1rem;height:2.1rem}.invC b{display:block;font:600 1.125rem/1.15 var(--hd)}.invC small{color:var(--t2);font-size:var(--f1)}@keyframes invE{from{opacity:0;transform:translateY(-.8rem)}}
 .mpList{display:grid}.mpRow{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s2);align-items:baseline;padding:.3rem 0 .3rem .7rem;border-left:3px solid var(--wa);font-size:var(--f1)}.mpRow+.mpRow{margin-top:2px}.mpRow.ok{border-color:var(--ok)}.mpRow b{font:600 var(--f2) var(--hd)}.mpRow span{color:var(--t2)}.mpRow small{color:var(--t3)}.mpRow.empty{grid-template-columns:auto 1fr;border-color:var(--c4);color:var(--t3)}.mpRow.empty b{font-weight:500}
 /* mapa táctico: herramientas en una barra, abajo en el centro */
 .tmap{position:absolute;inset:0;overflow:hidden}.plMap{position:absolute;inset:0}.plMap canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -444,20 +452,21 @@ body.k9 #weapon,body.k9 #quick,body.k9 #orders,body.k9 #vPlate{display:none!impo
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="marca" viewBox="0 0 684 100"><path fill="currentColor" fill-rule="evenodd" d="M0 100L34 0L58 0L92 100L67.5 100L46 35L24.5 100zM67 0L91.5 0L113 65L134.5 0L159 0L125 100L101 100zM134 100L168 0L192 0L226 100L201.5 100L180 35L158.5 100zM233 100L233 0L255 0L291 62L291 0L314 0L314 100L292 100L256 38L256 100zM324 0L404 0L404 19L355 79L404 79L404 100L324 100L324 81L373 21L324 21zM410 100L444 0L468 0L502 100L477.5 100L456 35L434.5 100zM509 0L565 0L593 28L593 72L565 100L509 100zM532 21L532 79L556 79L570 64L570 36L556 21zM592 100L626 0L650 0L684 100L659.5 100L638 35L616.5 100z"/></symbol></svg>
 <section id="scrStart" class="shell" data-v="home">
   <canvas id="hero"></canvas>
-  <header class="top"><button class="logo" data-go="home" aria-label="Avanzada, portada"><svg viewBox="0 0 684 100" aria-hidden="true"><use href="#marca"/></svg></button><nav id="mNav" aria-label="Secciones"></nav></header>
+  <header class="top"><button class="logo" data-go="home" aria-label="Avanzada, portada"><svg viewBox="0 0 684 100" aria-hidden="true"><use href="#marca"/></svg></button><nav id="mNav" aria-label="Secciones"></nav><button class="netB" id="netBtn" type="button"></button></header>
   <main class="stage" id="stageM">
     <section class="view vHome" data-v="home"><h1 class="mTitle" aria-label="Avanzada"><svg viewBox="0 0 684 100" aria-hidden="true"><use href="#marca"/></svg></h1><div class="hmGo" id="hmGo"></div><div class="hmLk" id="hmLk"></div><button class="hmEsc" id="hmEsc" type="button" aria-label="Cambiar de fondo" data-tip="Cambiar de fondo"></button></section>
     <section class="view vMap" data-v="ops" hidden>
       <div class="mapSlot" data-slot="ops"></div>
       <aside class="fl flL" data-pad="l">
-        <div class="ctx"><div class="seg" id="ctxSeg"></div><button class="btn" id="netBtn" data-tip="Jugar en red, de 2 a 4"></button></div>
+        <div class="ctx"><div class="seg" id="ctxSeg"></div></div>
         <section class="pnl" id="netBox" hidden><div class="pb">
           <p class="mu" id="mpOwnNote" hidden>Estás en tu propio servidor: que cree la partida aquí el anfitrión.</p>
-          <input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Tu nombre" data-tip="Tu nombre">
-          <div id="mpIdle"><button class="btn pri" id="mpHost">Crear sala</button><div class="join"><input id="mpCode" class="inp code" maxlength="5" placeholder="Código" autocomplete="off" spellcheck="false" aria-label="Código de la sala"><button class="btn" id="mpJoin">Unirse</button></div></div>
-          <div id="mpRoom" hidden><div class="join"><div id="mpCodeShow" class="mpCode" data-tip="Pásale este código a los demás"></div><button class="btn sm" id="mpCopy">Copiar</button><button class="btn sm" id="mpReady">Estoy listo</button><button class="btn sm gho bad" id="mpLeave">Salir</button></div></div>
-          <div id="mpList" class="mpList"></div><p id="mpMsg" class="mNote"></p>
-          <div class="join lo"><button class="lnk" id="mpProbe">Probar mi conexión</button><small id="mpN"></small></div><p id="mpProbeOut" class="mNote"></p></div></section>
+          <div id="mpRoom" hidden><div id="mpList" class="mpList"></div><div class="join"><button class="btn sm pri" id="mpCopy">Copiar enlace de la sala</button><button class="btn sm" id="mpReady">Estoy listo</button><span id="mpCodeShow" class="mpCode" data-tip="Código de la sala, por si alguien prefiere escribirlo"></span><button class="btn sm gho bad" id="mpLeave">Salir</button></div></div>
+          <p id="mpMsg" class="mNote" aria-live="polite"></p>
+          <div id="frList" class="frList"></div>
+          <div id="mpIdle"><div class="join"><input id="mpCode" class="inp" placeholder="Pega un enlace o un código" autocomplete="off" spellcheck="false" aria-label="Enlace o código"><button class="btn" id="mpJoin">Entrar</button></div><button class="btn" id="mpHost">Abrir una sala</button></div>
+          <div class="join lo"><button class="lnk" id="mpMine">Copiar mi enlace de amigo</button><button class="lnk" id="mpProbe">Probar mi conexión</button><small id="mpN" hidden></small></div><p id="mpProbeOut" class="mNote"></p>
+          <label class="frMe"><span>Te ven como</span><input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Tu nombre"></label></div></section>
         <section class="pnl noCamp hostOnly" id="world"><details class="pr" id="rWorld"><summary><span>Mapa</span><b id="vWorld"></b></summary><div>
           <div class="seg" id="optMap"><button data-v="proc">Barrio</button><button data-v="terr">Territorio</button><button data-v="bravo">Bravo</button><button data-v="karz" hidden>Karzhán</button></div>
           <div class="seg" id="optDiff" data-tip="Cuántos disparan a la vez, cuánto descansan y cuántos refuerzos llegan"><button data-v="recluta">Recluta</button><button data-v="veterano">Veterano</button><button data-v="elite">Élite</button></div>
@@ -481,6 +490,7 @@ body.k9 #weapon,body.k9 #quick,body.k9 #orders,body.k9 #vPlate{display:none!impo
     <section class="view vLog" data-v="log" hidden><section class="pnl"><div id="logS"></div><div class="pb" id="logL"></div></section></section>
     <section class="view vSet" data-v="set" hidden><div id="setBox"></div></section>
   </main>
+  <div id="netPop"></div><div id="invites" class="invites" aria-live="polite"></div>
   <footer class="dock"><div class="dockCtx"><b id="mCtx"></b><div id="mSum" class="mSum"></div></div><div class="mProg" id="mProgBox" hidden><i class="bar"><u id="prog" style="width:0"></u></i><div id="loadTxt"></div></div><button class="btn pri mGo" id="go">Desplegar</button></footer>
 </section>
 <div id="arr" hidden><i class="bar1"></i><i class="bar2"></i><div class="arrH"><h2 id="arrT"></h2><p id="arrP"></p></div><p id="arrS"></p><div id="arrK"><kbd>Espacio</kbd><span>Saltar</span></div><i id="arrCut"></i></div>
@@ -489,6 +499,6 @@ body.k9 #weapon,body.k9 #quick,body.k9 #orders,body.k9 #vPlate{display:none!impo
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
 <script>window.__genWorkerURL = "build/trozos.ca8b94af0b.js";</script>
-<script src="build/avanzada.04fcfa7c2b.js"></script>
+<script src="build/avanzada.17c67cdc4b.js"></script>
 </body>
 </html>

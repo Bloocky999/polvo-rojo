@@ -112,7 +112,7 @@ kbd{display:inline-grid;place-items:center;min-width:1.45rem;height:1.45rem;padd
 .vMap{padding:0}.mapSlot{position:absolute;inset:0}
 .fl{position:absolute;top:var(--s3);z-index:2;display:flex;flex-direction:column;gap:var(--s2);width:18rem;max-height:calc(100% - var(--s3)*2);pointer-events:none}.fl>*{pointer-events:auto}.flL{left:var(--s3)}.flR{right:var(--s3);width:20rem;animation:sl .16s ease-out}.vMap[data-v="ops"] .flR{max-height:calc(100% - var(--s3)*3 - 3rem)}
 .fl .pnl{flex:none;background:rgba(17,19,18,.94)}.fl .pnl.grow{flex:0 1 auto}.fl .pnl>header{min-height:2.1rem;padding:0 var(--s3);color:var(--t2);font-size:var(--f1)}.fl .pb{padding:var(--s3)}.fl .pb.flush{padding:0}
-.ctx{display:flex;gap:var(--s2)}.ctx .seg{flex:1;background:rgba(17,19,18,.94)}.ctx .btn{min-height:2.2rem;padding:0 var(--s3);background:rgba(17,19,18,.94)}.ctx .btn.on{background:var(--ac);border-color:var(--ac);color:var(--ac-ink)}.ctx .btn.live::after{content:'';width:.45rem;height:.45rem;background:#3c7a2e}
+.ctx{display:flex;gap:var(--s2)}.ctx .seg{flex:1;background:rgba(17,19,18,.94)}
 .li{padding:.45rem var(--s3)}.li:last-child{border-bottom:0}.li>b{font:600 var(--f2)/1.25 var(--hd)}
 .plOp .ico{color:var(--ac);flex:none}.opN{display:grid;gap:.12rem;min-width:0;text-align:left;padding:.3rem 0}.opN small{color:var(--t3);font:500 var(--f1)/1.1 var(--bd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plOp.on .opN small{color:inherit;opacity:.8}.plOp.on .ico{color:inherit}.thr{display:flex;align-items:flex-end;gap:2px;margin-left:auto}.thr u{width:3px;height:.4rem;background:currentColor;opacity:.22}.thr u:nth-child(2){height:.6rem}.thr u:nth-child(3){height:.8rem}.thr.t1 u:first-child,.thr.t2 u:not(:last-child),.thr.t3 u{opacity:1}.li:not(.on) .thr.t3{color:var(--no)}.li:not(.on) .thr.t2{color:var(--wa)}
 /* fila que enseña lo elegido y se abre para cambiarlo */
@@ -123,7 +123,15 @@ kbd{display:inline-grid;place-items:center;min-width:1.45rem;height:1.45rem;padd
 body.mpClient .hostOnly{opacity:.5;pointer-events:none}body.camp:not(.mpClient) .noCamp{display:none!important}body:not(.camp) .campOnly,body.mpClient .campOnly{display:none!important}
 .req{display:flex;flex-direction:column}.req li{padding:.4rem var(--s3) .4rem 1.6rem;border-top:1px solid var(--ln);color:var(--wa);font-size:var(--f1);position:relative}.req li::before{content:'';position:absolute;left:var(--s3);top:.85em;width:.42rem;height:.42rem;background:currentColor}.req li.no{color:var(--no)}
 /* red */
-#netBox .pb{display:grid;gap:var(--s2)}#mpIdle{display:grid;gap:var(--s2)}.join{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}.join .inp.code{flex:1;min-width:0;max-width:none}.join.lo{justify-content:space-between}.join.lo small{color:var(--t3)}.mpCode{margin-right:auto;font:400 1.9rem/1 var(--lg);letter-spacing:.08em}#netBox .mNote:empty,.mpList:empty{display:none}
+#netBox .pb{display:grid;gap:var(--s3)}#mpIdle,#mpRoom:not([hidden]){display:grid;gap:var(--s2)}.join{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}.join .inp{flex:1;min-width:0;height:2.1rem}.join .btn:not(.sm){min-height:2.1rem}.join.lo{justify-content:space-between}#mpIdle>.btn{min-height:2.1rem}.mpCode{margin-left:auto;font:600 var(--f2)/1 var(--hd);letter-spacing:.14em;color:var(--t2);user-select:text}#netBox .mNote:empty,.mpList:empty,.frList:empty{display:none}
+#netPop{position:absolute;top:3.6rem;right:var(--s3);z-index:6;width:23rem;max-width:calc(100vw - 1.5rem)}.shell[data-v="home"] #netPop{top:calc(2.6vh + 3.4rem);right:var(--mg)}#netPop #netBox{max-height:calc(100vh - 6rem);background:rgba(17,19,18,.97);border-color:var(--ln2);box-shadow:0 1rem 3rem rgba(0,0,0,.5);animation:fd .12s}
+/* botón de la cabecera: amigos conectados o los cuatro puestos de la sala */
+.netB{display:flex;align-items:center;gap:.3rem;padding:0 var(--s4) 0 var(--s3);background:none;border:0;color:var(--t2);font-size:1.125rem;cursor:pointer;transition:color var(--q)}.netB:hover,.netB.on{color:var(--t1)}.netB:disabled{opacity:.4;cursor:default}.netB em{display:grid;place-items:center;min-width:1.15rem;height:1.15rem;padding:0 .25rem;background:var(--ok);color:#10140d;font:600 var(--f0)/1 var(--hd)}.shell[data-v="home"] .netB{padding-right:var(--s3);color:var(--t1);filter:drop-shadow(0 0 .4rem rgba(10,11,11,.8))}
+.av{position:relative;display:grid;place-items:center;flex:none;width:1.7rem;height:1.7rem;background:var(--c4);color:var(--t1);font:600 var(--f2)/1 var(--hd)}.av::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:transparent}.av.ok::after{background:var(--ok)}.av.wa::after{background:var(--wa)}.av.no{background:rgba(17,19,18,.6);box-shadow:inset 0 0 0 1px var(--ln2);color:var(--t3)}.av.no .ico{width:.9rem;height:.9rem}.netB:hover .av.no{color:var(--t1);box-shadow:inset 0 0 0 1px var(--ln3)}
+.frList{display:grid;gap:2px;max-height:min(22rem,42vh);overflow:auto}.frList .sh{margin:var(--s2) 0 0}.fr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:var(--s2);align-items:center;min-height:2.6rem;padding:0 .2rem 0 .3rem;transition:background var(--q)}.fr:hover{background:var(--c2)}.fr b{display:block;font:600 var(--f2)/1.2 var(--hd)}.fr small{display:block;overflow:hidden;color:var(--t3);font-size:var(--f0);line-height:1.3;text-overflow:ellipsis;white-space:nowrap}.fr.on small{color:var(--t2)}.fr:not(.on){opacity:.62}.fr .btn.sm{min-height:1.7rem}.frX,.invX{display:grid;place-items:center;width:1.5rem;height:1.7rem;padding:0;background:none;border:0;color:var(--t3);opacity:0;cursor:pointer}.frX .ico,.invX .ico{width:.95rem;height:.95rem}.fr:hover .frX,.frX:focus-visible,.invX{opacity:1}.frX:hover,.invX:hover{color:var(--no)}@media (hover:none){.frX{opacity:1}}
+.frMe{display:flex;align-items:center;gap:var(--s3);padding-top:var(--s2);border-top:1px solid var(--ln);color:var(--t3);font-size:var(--f1);white-space:nowrap}.frMe .inp{height:1.8rem}
+/* invitaciones y peticiones: arriba, en el centro */
+.invites{position:absolute;top:1rem;left:50%;z-index:8;display:grid;gap:var(--s2);transform:translateX(-50%)}.invC{display:grid;grid-template-columns:auto minmax(9rem,1fr) auto auto;gap:var(--s3);align-items:center;padding:var(--s2) var(--s2) var(--s2) var(--s3);background:rgba(17,19,18,.97);border:1px solid var(--ac);box-shadow:0 .8rem 2.4rem rgba(0,0,0,.5);animation:invE .22s ease-out}.invC .av{width:2.1rem;height:2.1rem}.invC b{display:block;font:600 1.125rem/1.15 var(--hd)}.invC small{color:var(--t2);font-size:var(--f1)}@keyframes invE{from{opacity:0;transform:translateY(-.8rem)}}
 .mpList{display:grid}.mpRow{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s2);align-items:baseline;padding:.3rem 0 .3rem .7rem;border-left:3px solid var(--wa);font-size:var(--f1)}.mpRow+.mpRow{margin-top:2px}.mpRow.ok{border-color:var(--ok)}.mpRow b{font:600 var(--f2) var(--hd)}.mpRow span{color:var(--t2)}.mpRow small{color:var(--t3)}.mpRow.empty{grid-template-columns:auto 1fr;border-color:var(--c4);color:var(--t3)}.mpRow.empty b{font-weight:500}
 /* mapa táctico: herramientas en una barra, abajo en el centro */
 .tmap{position:absolute;inset:0;overflow:hidden}.plMap{position:absolute;inset:0}.plMap canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -444,20 +452,21 @@ body.k9 #weapon,body.k9 #quick,body.k9 #orders,body.k9 #vPlate{display:none!impo
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="marca" viewBox="0 0 684 100"><path fill="currentColor" fill-rule="evenodd" d="M0 100L34 0L58 0L92 100L67.5 100L46 35L24.5 100zM67 0L91.5 0L113 65L134.5 0L159 0L125 100L101 100zM134 100L168 0L192 0L226 100L201.5 100L180 35L158.5 100zM233 100L233 0L255 0L291 62L291 0L314 0L314 100L292 100L256 38L256 100zM324 0L404 0L404 19L355 79L404 79L404 100L324 100L324 81L373 21L324 21zM410 100L444 0L468 0L502 100L477.5 100L456 35L434.5 100zM509 0L565 0L593 28L593 72L565 100L509 100zM532 21L532 79L556 79L570 64L570 36L556 21zM592 100L626 0L650 0L684 100L659.5 100L638 35L616.5 100z"/></symbol></svg>
 <section id="scrStart" class="shell" data-v="home">
   <canvas id="hero"></canvas>
-  <header class="top"><button class="logo" data-go="home" aria-label="Avanzada, portada"><svg viewBox="0 0 684 100" aria-hidden="true"><use href="#marca"/></svg></button><nav id="mNav" aria-label="Secciones"></nav></header>
+  <header class="top"><button class="logo" data-go="home" aria-label="Avanzada, portada"><svg viewBox="0 0 684 100" aria-hidden="true"><use href="#marca"/></svg></button><nav id="mNav" aria-label="Secciones"></nav><button class="netB" id="netBtn" type="button"></button></header>
   <main class="stage" id="stageM">
     <section class="view vHome" data-v="home"><h1 class="mTitle" aria-label="Avanzada"><svg viewBox="0 0 684 100" aria-hidden="true"><use href="#marca"/></svg></h1><div class="hmGo" id="hmGo"></div><div class="hmLk" id="hmLk"></div><button class="hmEsc" id="hmEsc" type="button" aria-label="Cambiar de fondo" data-tip="Cambiar de fondo"></button></section>
     <section class="view vMap" data-v="ops" hidden>
       <div class="mapSlot" data-slot="ops"></div>
       <aside class="fl flL" data-pad="l">
-        <div class="ctx"><div class="seg" id="ctxSeg"></div><button class="btn" id="netBtn" data-tip="Jugar en red, de 2 a 4"></button></div>
+        <div class="ctx"><div class="seg" id="ctxSeg"></div></div>
         <section class="pnl" id="netBox" hidden><div class="pb">
           <p class="mu" id="mpOwnNote" hidden>Estás en tu propio servidor: que cree la partida aquí el anfitrión.</p>
-          <input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Tu nombre" data-tip="Tu nombre">
-          <div id="mpIdle"><button class="btn pri" id="mpHost">Crear sala</button><div class="join"><input id="mpCode" class="inp code" maxlength="5" placeholder="Código" autocomplete="off" spellcheck="false" aria-label="Código de la sala"><button class="btn" id="mpJoin">Unirse</button></div></div>
-          <div id="mpRoom" hidden><div class="join"><div id="mpCodeShow" class="mpCode" data-tip="Pásale este código a los demás"></div><button class="btn sm" id="mpCopy">Copiar</button><button class="btn sm" id="mpReady">Estoy listo</button><button class="btn sm gho bad" id="mpLeave">Salir</button></div></div>
-          <div id="mpList" class="mpList"></div><p id="mpMsg" class="mNote"></p>
-          <div class="join lo"><button class="lnk" id="mpProbe">Probar mi conexión</button><small id="mpN"></small></div><p id="mpProbeOut" class="mNote"></p></div></section>
+          <div id="mpRoom" hidden><div id="mpList" class="mpList"></div><div class="join"><button class="btn sm pri" id="mpCopy">Copiar enlace de la sala</button><button class="btn sm" id="mpReady">Estoy listo</button><span id="mpCodeShow" class="mpCode" data-tip="Código de la sala, por si alguien prefiere escribirlo"></span><button class="btn sm gho bad" id="mpLeave">Salir</button></div></div>
+          <p id="mpMsg" class="mNote" aria-live="polite"></p>
+          <div id="frList" class="frList"></div>
+          <div id="mpIdle"><div class="join"><input id="mpCode" class="inp" placeholder="Pega un enlace o un código" autocomplete="off" spellcheck="false" aria-label="Enlace o código"><button class="btn" id="mpJoin">Entrar</button></div><button class="btn" id="mpHost">Abrir una sala</button></div>
+          <div class="join lo"><button class="lnk" id="mpMine">Copiar mi enlace de amigo</button><button class="lnk" id="mpProbe">Probar mi conexión</button><small id="mpN" hidden></small></div><p id="mpProbeOut" class="mNote"></p>
+          <label class="frMe"><span>Te ven como</span><input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Tu nombre"></label></div></section>
         <section class="pnl noCamp hostOnly" id="world"><details class="pr" id="rWorld"><summary><span>Mapa</span><b id="vWorld"></b></summary><div>
           <div class="seg" id="optMap"><button data-v="proc">Barrio</button><button data-v="terr">Territorio</button><button data-v="bravo">Bravo</button><button data-v="karz" hidden>Karzhán</button></div>
           <div class="seg" id="optDiff" data-tip="Cuántos disparan a la vez, cuánto descansan y cuántos refuerzos llegan"><button data-v="recluta">Recluta</button><button data-v="veterano">Veterano</button><button data-v="elite">Élite</button></div>
@@ -481,6 +490,7 @@ body.k9 #weapon,body.k9 #quick,body.k9 #orders,body.k9 #vPlate{display:none!impo
     <section class="view vLog" data-v="log" hidden><section class="pnl"><div id="logS"></div><div class="pb" id="logL"></div></section></section>
     <section class="view vSet" data-v="set" hidden><div id="setBox"></div></section>
   </main>
+  <div id="netPop"></div><div id="invites" class="invites" aria-live="polite"></div>
   <footer class="dock"><div class="dockCtx"><b id="mCtx"></b><div id="mSum" class="mSum"></div></div><div class="mProg" id="mProgBox" hidden><i class="bar"><u id="prog" style="width:0"></u></i><div id="loadTxt"></div></div><button class="btn pri mGo" id="go">Desplegar</button></footer>
 </section>
 <div id="arr" hidden><i class="bar1"></i><i class="bar2"></i><div class="arrH"><h2 id="arrT"></h2><p id="arrP"></p></div><p id="arrS"></p><div id="arrK"><kbd>Espacio</kbd><span>Saltar</span></div><i id="arrCut"></i></div>
@@ -14453,12 +14463,12 @@ void main(void)\r
       }
       const my = S17 / 2, ex = { w: free3(0, clamp(my + R6.range(-0.25, 0.25) * S17, 40, S17 - 40)), e: free3(S17, my + 0) };
       this.exits = ex;
-      const walk = (a, da, b, db, cls) => {
+      const walk = (a, da2, b, db, cls) => {
         const cell = (v, d) => {
           let i = clamp(Math.floor((v.x + d * G * 0.6) / G), 0, n - 1), j = clamp(Math.floor(v.y / G), 0, n - 1);
           while (blocked(i, j) && i > 0 && i < n - 1) i += d;
           return key(i, j);
-        }, s = cell(a, da), t = cell(b, db), ti = t % n, tj = t / n | 0, g = /* @__PURE__ */ new Map([[s, 0]]), p = /* @__PURE__ */ new Map(), done2 = /* @__PURE__ */ new Set(), Q4 = [[0, s]];
+        }, s = cell(a, da2), t = cell(b, db), ti = t % n, tj = t / n | 0, g = /* @__PURE__ */ new Map([[s, 0]]), p = /* @__PURE__ */ new Map(), done2 = /* @__PURE__ */ new Set(), Q4 = [[0, s]];
         while (Q4.length) {
           let m = 0;
           for (let k = 1; k < Q4.length; k++) if (Q4[k][0] < Q4[m][0]) m = k;
@@ -14497,8 +14507,8 @@ void main(void)\r
       const nodes = this.sites.map((s) => ({ s, x: (s.r[0] + s.r[2]) / 2, y: s.r[1] + s.ay }));
       nodes.push({ ex: ex.w, x: 0, y: ex.w.y, d: 1 }, { ex: ex.e, x: S17, y: ex.e.y, d: -1 });
       const join = (A3, B) => {
-        const cls = (A3.ex || A3.s.kind === "town") && (B.ex || B.s.kind === "town") ? "road" : "track", end2 = (N9, O2) => N9.ex ? [N9.ex, N9.d] : O2.x < N9.x ? [N9.s.w, -1] : [N9.s.e, 1], [a, da] = end2(A3, B), [b, db] = end2(B, A3);
-        return walk(a, da, b, db, cls);
+        const cls = (A3.ex || A3.s.kind === "town") && (B.ex || B.s.kind === "town") ? "road" : "track", end2 = (N9, O2) => N9.ex ? [N9.ex, N9.d] : O2.x < N9.x ? [N9.s.w, -1] : [N9.s.e, 1], [a, da2] = end2(A3, B), [b, db] = end2(B, A3);
+        return walk(a, da2, b, db, cls);
       };
       const main = nodes.filter((q) => q.ex || q.s.kind === "town").sort((a, b) => a.x - b.x);
       for (let k = 0; k + 1 < main.length; k++) join(main[k], main[k + 1]);
@@ -16988,6 +16998,7 @@ void main(void)\r
     set: "M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19",
     sel: "M5 3l13 9-6 1 4 7-3 1.5-3.5-7L5 18z",
     route: "M5 19a2 2 0 1 0 0-.1M19 5a2 2 0 1 0 0-.1M7 18l4-1-1-6 4-1 3-4",
+    cerrar: "M6 6l12 12M18 6L6 18",
     scene: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M16 9h.01",
     mark: "M12 21s-6-6.5-6-11a6 6 0 1 1 12 0c0 4.500-6 11-6 11M12 8v4",
     rule: "M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2",
@@ -20862,16 +20873,16 @@ void main(void)\r
       hit2[k] = [x + ux * d[k], y2 + uy * d[k]];
       furn += low2 / RAYS;
     }
-    const da = Math.PI * 2 / RAYS;
+    const da2 = Math.PI * 2 / RAYS;
     let area2 = 0, per = 0, open = 0;
     for (let k = 0; k < RAYS; k++) {
-      area2 += d[k] * d[k] * da / 2;
-      per += d[k] * da * 1.2;
-      if (!m[k]) open += d[k] * da * 1.2;
+      area2 += d[k] * d[k] * da2 / 2;
+      per += d[k] * da2 * 1.2;
+      if (!m[k]) open += d[k] * da2 * 1.2;
     }
     const h3 = roof ? Math.max(2, W5.hi[i0]) : 3.4, V2 = area2 * h3, fl = floorAbs(W5.groundAt(x, y2)), Q4 = per * h3 + 2 * area2, rt2 = [0, 1, 2].map((b) => {
       let A3 = area2 * (fl[b] + 0.05) + area2 * (roof ? W5.smat[i0] === SM.SHEET ? ABS[SM.SHEET][b] : ABS[SM.ROOF][b] : 1) + area2 * furn * [0.1, 0.3, 0.45][b];
-      for (let k = 0; k < RAYS; k++) A3 += d[k] * da * 1.2 * h3 * (m[k] ? ABS[m[k]][b] : 1);
+      for (let k = 0; k < RAYS; k++) A3 += d[k] * da2 * 1.2 * h3 * (m[k] ? ABS[m[k]][b] : 1);
       A3 = Math.min(A3, Q4 * 0.98);
       const t = 0.161 * V2 / (-Q4 * Math.log(1 - A3 / Q4));
       return Math.min(4, 1 / (1 / Math.max(0.12, t) + [0, 0.05, 0.6][b]));
@@ -22109,7 +22120,7 @@ void main(void)\r
       return this.zs ? this.zs[0] * 0.45 + this.zs[1] * 0.55 : this.sit && this.sit.t > 0.6 ? 0.52 : this.downed ? 0.25 : this.crouch ? 0.78 : 1.28;
     }
     // ---------------- movimiento con inercia y colisión con la rejilla
-    move(dt, tvx, tvy, acc2 = 14, dec2 = 18) {
+    move(dt, tvx, tvy, acc2 = 14, dec3 = 18) {
       if (this.veh || this.trans) return;
       if (this.mount) {
         this.speed = 0;
@@ -22120,7 +22131,7 @@ void main(void)\r
       this.py = this.y;
       if (!this.downed && this.g.time < (this.fallT || 0)) {
         tvx = tvy = 0;
-        dec2 = 6;
+        dec3 = 6;
         this.sprint = this.ads = false;
       }
       if (tvx || tvy) {
@@ -22131,7 +22142,7 @@ void main(void)\r
           tvy *= k;
         }
       }
-      const ax = tvx - this.vx, ay = tvy - this.vy, al2 = Math.hypot(ax, ay), maxA = (tvx || tvy ? acc2 : dec2) * dt;
+      const ax = tvx - this.vx, ay = tvy - this.vy, al2 = Math.hypot(ax, ay), maxA = (tvx || tvy ? acc2 : dec3) * dt;
       if (al2 > maxA) {
         this.vx += ax / al2 * maxA;
         this.vy += ay / al2 * maxA;
@@ -31456,12 +31467,12 @@ void main(void)\r
         const p = R6[a - 1], q = R6[b + 1], A02 = Math.atan2(p[1] - zy, p[0] - zx), A12 = Math.atan2(q[1] - zy, q[0] - zx);
         let best = null;
         for (const r of [r0 + 6, r0 + 45, r0 + 90, r0 + 140]) for (const s of [1, -1]) {
-          let da = (A12 - A02) * s;
-          da = (da % 6.2832 + 6.2832) % 6.2832;
-          const n = Math.max(2, Math.ceil(da * r / 22)), M3 = [];
+          let da2 = (A12 - A02) * s;
+          da2 = (da2 % 6.2832 + 6.2832) % 6.2832;
+          const n = Math.max(2, Math.ceil(da2 * r / 22)), M3 = [];
           let bad = 0;
           for (let k = 1; k < n; k++) {
-            const an = A02 + s * da * k / n;
+            const an = A02 + s * da2 * k / n;
             let ok2 = null;
             for (const e of [0, 14, -14, 28, 44]) {
               const X2 = zx + Math.cos(an) * (r + e), Y = zy + Math.sin(an) * (r + e);
@@ -31476,7 +31487,7 @@ void main(void)\r
             }
             M3.push(ok2);
           }
-          const cost = da * r + bad * 160 + P4.reduce((m, w) => m + (M3.some((u) => dist(u[0], u[1], w.x, w.y) < 120) ? 240 : 0), 0);
+          const cost = da2 * r + bad * 160 + P4.reduce((m, w) => m + (M3.some((u) => dist(u[0], u[1], w.x, w.y) < 120) ? 240 : 0), 0);
           if (!best || cost < best[0]) best = [cost, M3];
         }
         if (best) R6 = [...R6.slice(0, a), ...best[1], ...R6.slice(b + 1)];
@@ -35910,10 +35921,10 @@ void main(void)\r
         if (am2) this.push(a, jx, jy, c.x, c.y);
         if (bm) this.push(b, -jx, -jy, c.x, c.y);
         else if (!this.auth) this.g.net.toHost({ t: "vram", v: b.id, by: a.id, jx: Math.round(-jx), jy: Math.round(-jy), x: +c.x.toFixed(2), y: +c.y.toFixed(2) });
-        const da = J / ma, db = J / mb;
-        if (Math.max(da, db) > 0.8) {
-          if (am2) this.crash(a, c.x, c.y, c.nx, c.ny, da, SM.VEHICLE);
-          else if (this.auth && bm) this.damageHit(a, c.x, c.y, da);
+        const da2 = J / ma, db = J / mb;
+        if (Math.max(da2, db) > 0.8) {
+          if (am2) this.crash(a, c.x, c.y, c.nx, c.ny, da2, SM.VEHICLE);
+          else if (this.auth && bm) this.damageHit(a, c.x, c.y, da2);
           if (bm) this.crash(b, c.x, c.y, -c.nx, -c.ny, db, SM.VEHICLE);
         }
       }
@@ -74159,7 +74170,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
         wt = 0.08 + Math.random() * 0.3;
         wob = rnd4() * (0.012 + 0.03 * dmg + 0.035 * Math.max(0, 1 - rk * 2.2));
       }
-      const fps = Math.max(0, rpm * (1 + wob)) / 60 * N9 / 2, dec1 = Math.exp(-1 / (sr * (0.012 * sz))), dec2 = Math.exp(-1 / (sr * 28e-4)), dec3 = Math.exp(-1 / (sr * (6e-3 + 8e-3 / (1 + rk))));
+      const fps = Math.max(0, rpm * (1 + wob)) / 60 * N9 / 2, dec1 = Math.exp(-1 / (sr * (0.012 * sz))), dec22 = Math.exp(-1 / (sr * 28e-4)), dec3 = Math.exp(-1 / (sr * (6e-3 + 8e-3 / (1 + rk))));
       turbo += (cl6(load * rk * 1.5, 0, 1.4) - turbo) * 0.02;
       mech.set(700 + rpm * 0.45);
       trans.set(160 + v * 46);
@@ -74198,7 +74209,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
             pk = amp;
           }
           e1 *= dec1;
-          e22 *= dec2;
+          e22 *= dec22;
           e3 *= dec3;
           const L2 = 0.35 + 0.65 * load, press = e1 * (0.55 + 0.45 * lpn * 4) - pk * 0.1;
           pk *= 0.9992;
@@ -83989,10 +84000,14 @@ void main(){
         else this.loose();
       });
       $("ctxSeg").replaceWith(this.ctx);
-      add2($("netBtn"), icon("mp"), "En red");
       $("netBtn").onclick = () => {
-        if (!this.roomOpen) this.setNet(this.mode !== "coop");
+        if (this.cur === "ops") {
+          if (!this.roomOpen) this.setNet(this.mode !== "coop");
+        } else this.social(!this.soc);
       };
+      addEventListener("pointerdown", (e) => {
+        if (this.soc && !e.target.closest("#netPop,#netBtn,.modal,.tile,#invites,#tipBox")) this.social(false);
+      });
       this.kitSeg = seg2([["kit", "Mi equipo"], ["ars", "Arsenal"]], "kit", (v) => {
         this.sub = v;
         this.view("kit");
@@ -84000,6 +84015,11 @@ void main(){
       add2($("kitTop"), this.back = h("button.btn.sm", { type: "button", hidden: true, onclick: () => this.view(this.from) }), this.kitSeg);
       addEventListener("keydown", (e) => {
         if ($("scrStart").hidden || this.locked || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+        if (e.key === "Escape" && this.soc) {
+          e.preventDefault();
+          this.social(false);
+          return;
+        }
         if (e.key === "Escape" && this.cur !== "home") {
           e.preventDefault();
           this.view("home");
@@ -84037,7 +84057,10 @@ void main(){
           this.view("camp");
           return;
         }
-        if (this.roomOpen && this.o.map !== "karz") return;
+        if (this.roomOpen && this.lobbyState === "client") {
+          this.view("ops");
+          return;
+        }
         this.karz();
         return;
       }
@@ -84049,6 +84072,10 @@ void main(){
       this.view(v);
     }
     loose() {
+      if (this.roomOpen && this.lobbyState === "client") {
+        this.view("ops");
+        return;
+      }
       this.setCamp(false);
       this.toLoose && this.toLoose();
       this.view("ops");
@@ -84082,6 +84109,8 @@ void main(){
       }
       this.cur = v;
       $("scrStart").dataset.v = v;
+      this.soc = false;
+      this.placeNet();
       document.querySelectorAll("#stageM>.view").forEach((e) => e.hidden = e.dataset.v !== v);
       this.lit();
       const slot2 = document.querySelector(`#stageM [data-slot="${v}"]`);
@@ -84129,9 +84158,26 @@ void main(){
     }
     setNet(v) {
       if (this.roomOpen) v = true;
-      $("netBox").hidden = !v;
-      $("netBtn").classList.toggle("on", v);
       this.setMode(v ? "coop" : "solo");
+      this.placeNet();
+    }
+    // la sala y los amigos (js/ui/friends.js): con el mapa delante, en la columna de la izquierda; en las demás pantallas, desplegado bajo su botón
+    social(v) {
+      if (this.cur === "ops") {
+        this.setNet(v);
+        return;
+      }
+      this.soc = v;
+      this.placeNet();
+    }
+    placeNet() {
+      const B = $("netBox"), ops = this.cur === "ops", on2 = ops ? this.mode === "coop" : !!this.soc;
+      if (ops) {
+        const c = document.querySelector(".flL .ctx");
+        if (c.nextElementSibling !== B) c.after(B);
+      } else if (B.parentNode !== $("netPop")) add2($("netPop"), B);
+      B.hidden = !on2;
+      $("netBtn").classList.toggle("on", on2);
     }
     setMode(m) {
       if (this.roomOpen && m === "solo") return;
@@ -84140,12 +84186,12 @@ void main(){
       this.summary();
       this.onMode && this.onMode(m);
     }
-    // con la sala abierta no se cambia de campaña a partida suelta: los demás ya están viendo ese mapa
+    // el anfitrión puede cambiar de Karzhán a partida suelta con la sala abierta, y los demás ven el cambio; quien entra ve lo que él elija
     setRoomOpen(open) {
       this.roomOpen = open;
-      for (const b of this.ctx.children) b.disabled = open;
-      document.querySelector("#mNav [data-camp]").disabled = open && !this.camp;
-      $("netBtn").classList.toggle("live", open);
+      const fix = open && (this.lobbyState === "client" || this.camp);
+      for (const b of this.ctx.children) b.disabled = fix;
+      document.querySelector("#mNav [data-camp]").disabled = fix && !this.camp;
       if (open) this.setNet(true);
     }
     // portada: una escena en movimiento detrás (backdrop.js) y, abajo, lo que se puede hacer. Cada recuadro enseña el juego de verdad
@@ -84175,11 +84221,9 @@ void main(){
       const kit2 = this.tile("kit", this.myRole ? this.myRole() : ROLES[this.o.role].name, "", () => this.go("kit"), { in: gun });
       kit2.querySelector("small").replaceWith(wt);
       if (this.equip) this.equip.brief(gun, wt, 260, 96);
-      add2(G7, this.tile("karz", k ? "Continuar" : "Karzh\xE1n", k ? `Karzh\xE1n${k.meta.txt ? ", " + k.meta.txt : ""}` : "Una regi\xF3n entera por recuperar", () => this.karz(), { big: 1, pic: "karzhan", bar: k ? (k.meta.own || 0) * 2 : void 0 }), this.tile("loose", "Partida suelta", "Un barrio, una misi\xF3n", () => this.loose(), { pic: "barrio" }), this.tile("net", "En red", "De 2 a 4 jugadores", () => {
-        this.karz();
-        this.setNet(true);
-      }, { pic: "red" }), kit2);
+      add2(G7, this.tile("karz", k ? "Continuar" : "Karzh\xE1n", k ? `Karzh\xE1n${k.meta.txt ? ", " + k.meta.txt : ""}` : "Una regi\xF3n entera por recuperar", () => this.go("camp"), { big: 1, pic: "karzhan", bar: k ? (k.meta.own || 0) * 2 : void 0 }), this.tile("loose", "Partida suelta", "Un barrio, una misi\xF3n", () => this.loose(), { pic: "barrio" }), this.tile("net", "En red", "De 2 a 4 jugadores", () => this.social(!this.soc), { pic: "red" }), kit2);
       if (had) G7.querySelector(`[data-k=${had}]`)?.focus();
+      this.friends?.later();
       const L2 = $("hmLk");
       L2.innerHTML = "";
       add2(L2, c ? h("button.lnk", { type: "button", onclick: () => this.openCamp(c.id) }, `Guerra anterior: ${c.meta.name}, d\xEDa ${c.meta.day}`) : null, this.sndLink());
@@ -85298,6 +85342,292 @@ void main(){
     return JSON.parse(P4.join(""));
   }
 
+  // js/net/social.js
+  var RAIZ = "polvorojo/v1/s/";
+  var ABC = "abcdefghijkmnpqrstuvwxyz23456789";
+  var BEAT = 25e3;
+  var FUERA = 16e4;
+  var WEB = "https://bloocky999.github.io/polvo-rojo/";
+  var enc2 = new TextEncoder();
+  var dec2 = new TextDecoder();
+  var azar = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => ABC[b & 31]).join("");
+  var nombre = (s) => String(s || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 14) || "Operador";
+  var okId = (s) => typeof s === "string" && /^[a-km-np-z2-9]{20}$/.test(s);
+  var okCode = (s) => typeof s === "string" && /^[A-Z]{5}$/.test(s);
+  function lee(s) {
+    s = String(s || "").trim();
+    const a = /[#?&]amigo=([a-z2-9]{20})(?:\.([a-z2-9]{8}))?(?:\.([^&\s#]*))?/.exec(s);
+    if (a && okId(a[1])) {
+      let n = "";
+      try {
+        n = decodeURIComponent(a[3] || "");
+      } catch (e) {
+      }
+      return { amigo: a[1], k: a[2] || "", n: nombre(n) };
+    }
+    const r = /[#?&]sala=([A-Za-z]{5})\b/.exec(s);
+    if (r) return { sala: r[1].toUpperCase() };
+    return /^[A-Za-z]{5}$/.test(s) ? { sala: s.toUpperCase() } : null;
+  }
+  var casa = () => ownServer() ? /^(localhost|127\.|\[)/.test(location.hostname) ? "" : location.origin + location.pathname : WEB;
+  var linkSala = (c) => casa() ? casa() + "#sala=" + c : "";
+  var Social = class {
+    // o: { name(), state() → { s, c, k, m }, change(), invite(inv), ask(p), friend(p) }
+    constructor(o) {
+      this.o = o;
+      let id = store.get("yo", "");
+      if (!okId(id)) {
+        id = azar(20);
+        store.set("yo", id);
+      }
+      this.id = id;
+      this.L = store.get("amigos", []).filter((f) => f && okId(f.id)).slice(0, 60);
+      this.seen = store.get("vistos", []).filter((f) => f && okId(f.id)).slice(0, 12);
+      this.on = /* @__PURE__ */ new Map();
+      this.asks = [];
+      this.last = /* @__PURE__ */ new Map();
+      this.keys = /* @__PURE__ */ new Map();
+      this.conns = [];
+      this.known = /* @__PURE__ */ new Map();
+      this.sub = !!(crypto.subtle && window.isSecureContext);
+      this.ok = this.sub || ownServer();
+      this.up = false;
+      if (this.ok && (this.L.length || store.get("buzon", 0))) this.start();
+      addEventListener("pagehide", () => {
+        for (const c of this.conns) for (const [t, p] of this.bye || []) c.publish(t, p);
+      });
+    }
+    save() {
+      store.set("amigos", this.L);
+      store.set("vistos", this.seen);
+      this.o.change();
+    }
+    get(id) {
+      return this.L.find((f) => f.id === id);
+    }
+    // clave del enlace de amistad: cambia a la semana, y la anterior vale otra más
+    get tok() {
+      let k = store.get("clave", null);
+      if (!k || Date.now() - k.t > 6048e5) {
+        k = { v: azar(8), a: k && Date.now() - k.t < 12096e5 ? k.v : "", t: Date.now() };
+        store.set("clave", k);
+      }
+      return k;
+    }
+    link() {
+      store.set("buzon", 1);
+      this.start();
+      return casa() ? `${casa()}#amigo=${this.id}.${this.tok.v}.${encodeURIComponent(this.o.name())}` : "";
+    }
+    // ---------------------------------------------------------------- canales y cifrado
+    key(label2) {
+      let k = this.keys.get(label2);
+      if (!k) this.keys.set(label2, k = (async () => {
+        if (!this.sub) return { t: RAIZ + label2.replace(/[^a-z0-9]/g, "-"), k: null };
+        const H14 = async (s) => new Uint8Array(await crypto.subtle.digest("SHA-256", enc2.encode(s))), t = await H14("canal|" + label2), b = await H14("clave|" + label2);
+        return { t: RAIZ + [...t.slice(0, 12)].map((x) => x.toString(16).padStart(2, "0")).join(""), k: await crypto.subtle.importKey("raw", b, "AES-GCM", false, ["encrypt", "decrypt"]) };
+      })());
+      return k;
+    }
+    async pack(label2, m) {
+      const K6 = await this.key(label2), b = enc2.encode(JSON.stringify(m));
+      if (!K6.k) return [K6.t, b];
+      const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, K6.k, b)), o = new Uint8Array(12 + c.length);
+      o.set(iv);
+      o.set(c, 12);
+      return [K6.t, o];
+    }
+    async open(topic, p) {
+      const w = this.known.get(topic);
+      if (!w || p.length > 2e3) return;
+      let m;
+      try {
+        const K6 = await this.key(w.label);
+        m = JSON.parse(dec2.decode(K6.k ? await crypto.subtle.decrypt({ name: "AES-GCM", iv: p.slice(0, 12) }, K6.k, p.slice(12)) : p));
+      } catch (e) {
+        return;
+      }
+      if (!m || typeof m !== "object") return;
+      const who = (w.id || "b" + m.id) + (m.i ? "i" : "");
+      if (m.s !== "off") {
+        if (!(m.ts > (this.last.get(who) || 0))) return;
+        this.last.set(who, m.ts);
+      }
+      w.id ? this.fromFriend(w.id, m) : this.fromBox(m);
+    }
+    // repetido (llega por varios servidores) o antiguo: fuera
+    async send(label2, m) {
+      if (!this.conns.length) return;
+      m.ts = this.ts = Math.max(Date.now(), (this.ts || 0) + 1);
+      const [t, p] = await this.pack(label2, m);
+      for (const c of this.conns) c.publish(t, p);
+    }
+    // ---------------------------------------------------------------- conexión
+    start() {
+      if (this.up || !this.ok) return;
+      this.up = true;
+      for (const b of brokerList()) this.dial(b, 8e3);
+      this.hb = setInterval(() => this.beat(), BEAT);
+    }
+    async dial(b, wait) {
+      let c;
+      try {
+        c = await new Mqtt(b).connect();
+      } catch (e) {
+        setTimeout(() => this.dial(b, Math.min(wait * 2, 12e4)), wait);
+        return;
+      }
+      c.onmsg = (t, p) => this.open(t, p);
+      c.onclose = () => {
+        this.conns = this.conns.filter((q) => q !== c);
+        this.o.change();
+        setTimeout(() => this.dial(b, 8e3), 4e3);
+      };
+      this.conns.push(c);
+      for (const t of this.known.keys()) c.subscribe(t);
+      await this.listen();
+      this.beat(1);
+      this.o.change();
+    }
+    async hear(label2, id) {
+      const t = (await this.key(label2)).t;
+      if (this.known.has(t)) return;
+      this.known.set(t, { label: label2, id });
+      for (const c of this.conns) c.subscribe(t);
+    }
+    async listen() {
+      await this.hear("b|" + this.id, "");
+      for (const f of this.L) await this.hear(`p|${f.id}|${this.id}`, f.id);
+    }
+    status(q) {
+      const s = this.o.state();
+      return { s: s.s, c: s.c, k: s.k, m: s.m, n: this.o.name(), q: q ? 1 : void 0 };
+    }
+    // latido: el estado a cada amigo, y la petición otra vez a quien aún no ha contestado
+    async beat(q) {
+      if (!this.conns.length) return;
+      const now2 = Date.now();
+      let ch = false;
+      for (const [id, p] of this.on) if (now2 - p.at > FUERA) {
+        this.on.delete(id);
+        ch = true;
+      }
+      const bye = [];
+      for (const f of this.L.slice()) {
+        if (f.st === "pend") this.send("b|" + f.id, { t: "add", id: this.id, n: this.o.name(), k: f.k });
+        this.send(`p|${this.id}|${f.id}`, this.status(q));
+        bye.push(await this.pack(`p|${this.id}|${f.id}`, { s: "off" }));
+      }
+      this.bye = bye;
+      if (ch) this.o.change();
+    }
+    // algo ha cambiado (sala, partida, nombre): se avisa enseguida, juntando los cambios seguidos
+    touch() {
+      if (!this.up) return;
+      const s = JSON.stringify(this.status());
+      if (s === this.was) return;
+      this.was = s;
+      clearTimeout(this.tt);
+      this.tt = setTimeout(() => this.beat(), 350);
+    }
+    // ---------------------------------------------------------------- lo que llega
+    fromFriend(id, m) {
+      const f = this.get(id);
+      if (!f) return;
+      if (m.s === "off") {
+        if (this.on.delete(id)) this.o.change();
+        return;
+      }
+      if (!["menu", "sala", "juego"].includes(m.s)) return;
+      const was = this.on.get(id), n = nombre(m.n);
+      this.on.set(id, { at: Date.now(), s: m.s, c: okCode(m.c) ? m.c : "", k: Math.max(1, Math.min(4, m.k | 0)), m: String(m.m || "").slice(0, 24) });
+      if (f.n !== n || f.st === "pend") {
+        const nuevo = f.st === "pend";
+        f.n = n;
+        f.st = "ok";
+        delete f.k;
+        this.save();
+        if (nuevo) this.o.friend(f);
+      }
+      if (m.q) this.send(`p|${this.id}|${id}`, this.status());
+      if (m.i && okCode(m.c)) this.o.invite({ id, n, c: m.c, k: Math.max(1, Math.min(4, m.k | 0)), m: String(m.m || "").slice(0, 24), at: Date.now() });
+      const p = this.on.get(id);
+      if (!was || was.s !== p.s || was.c !== p.c || was.k !== p.k || was.m !== p.m) this.o.change();
+    }
+    fromBox(m) {
+      if (m.t !== "add" || !okId(m.id) || m.id === this.id) return;
+      const f = this.get(m.id), n = nombre(m.n), k = this.tok;
+      if (f || m.k && (m.k === k.v || m.k === k.a)) {
+        if (!f) {
+          this.put(m.id, n, "ok");
+          this.o.friend(this.get(m.id));
+        } else if (f.st === "pend") {
+          f.st = "ok";
+          delete f.k;
+          f.n = n;
+          this.save();
+          this.o.friend(f);
+        }
+        this.send(`p|${this.id}|${m.id}`, this.status(1));
+        return;
+      }
+      if (this.asks.some((a2) => a2.id === m.id) || store.get("no", []).includes(m.id) || this.asks.length > 5) return;
+      const a = { id: m.id, n };
+      this.asks.push(a);
+      this.o.ask(a);
+      this.o.change();
+    }
+    // ---------------------------------------------------------------- lo que se hace
+    put(id, n, st3, k) {
+      this.L.unshift({ id, n, st: st3, k });
+      this.seen = this.seen.filter((q) => q.id !== id);
+      this.hear(`p|${id}|${this.id}`, id);
+      this.save();
+    }
+    add(id, n, k = "") {
+      if (!this.ok || !okId(id) || id === this.id) return false;
+      if (this.get(id)) return true;
+      const a = this.asks.find((q) => q.id === id);
+      if (a) {
+        this.accept(a);
+        return true;
+      }
+      store.set("no", store.get("no", []).filter((q) => q !== id));
+      this.put(id, nombre(n), "pend", k);
+      this.start();
+      setTimeout(() => this.beat(1), this.conns.length ? 60 : 1500);
+      return true;
+    }
+    accept(a) {
+      this.asks = this.asks.filter((q) => q !== a);
+      this.put(a.id, a.n, "ok");
+      this.start();
+      setTimeout(() => this.beat(1), 60);
+    }
+    refuse(a) {
+      this.asks = this.asks.filter((q) => q !== a);
+      store.set("no", [...store.get("no", []), a.id].slice(-40));
+      this.o.change();
+    }
+    remove(id) {
+      this.send(`p|${this.id}|${id}`, { s: "off" });
+      this.L = this.L.filter((f) => f.id !== id);
+      this.on.delete(id);
+      this.save();
+    }
+    invite(id) {
+      this.send(`p|${this.id}|${id}`, Object.assign(this.status(), { i: 1 }));
+    }
+    // gente con la que se ha compartido sala: para añadirla después
+    saw(id, n) {
+      if (!okId(id) || id === this.id || this.get(id)) return;
+      const L2 = [{ id, n: nombre(n) }, ...this.seen.filter((q) => q.id !== id)].slice(0, 8);
+      if (JSON.stringify(L2) === JSON.stringify(this.seen)) return;
+      this.seen = L2;
+      store.set("vistos", L2);
+    }
+  };
+
   // js/net/lobby.js
   var $5 = (id) => document.getElementById(id);
   var esc3 = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -85326,9 +85656,6 @@ void main(){
       nm2.oninput = () => {
         store.set("mpName", this.name);
       };
-      $5("mpCode").oninput = (e) => {
-        e.target.value = cleanCode(e.target.value);
-      };
       $5("mpCode").onkeydown = (e) => {
         if (e.key === "Enter") this.join();
       };
@@ -85337,14 +85664,6 @@ void main(){
       $5("mpLeave").onclick = () => this.leave();
       $5("mpReady").onclick = () => this.ready(!this.rdy);
       $5("mpProbe").onclick = () => this.probe();
-      $5("mpCopy").onclick = () => {
-        try {
-          navigator.clipboard.writeText(this.T.code);
-          this.msg("C\xF3digo copiado");
-        } catch (e) {
-          this.msg("C\xF3pialo a mano: " + this.T.code);
-        }
-      };
       this.render();
     }
     // diagnóstico de la red de este jugador
@@ -85396,13 +85715,13 @@ void main(){
         await T9.host();
         this.state = "host";
         this.me = 0;
-        this.players = [{ idx: 0, name: this.name, role: this.opts.role, ammo: this.myAmmo(), L: null, rdy: 1 }];
+        this.players = [{ idx: 0, fid: this.fid, name: this.name, role: this.opts.role, ammo: this.myAmmo(), L: null, rdy: 1 }];
         T9.on.msg = (L2, m) => this.hostMsg(L2, m);
         T9.on.drop = (L2) => {
           this.players = this.players.filter((p) => p.L !== L2);
           this.sendLobby();
         };
-        this.msg("Comparte el c\xF3digo. Cuando est\xE9n todos, pulsa \xABDesplegar\xBB.");
+        this.msg("");
         this.sendLobby();
         clearInterval(this.pingT);
         this.pingT = setInterval(() => this.state === "host" ? this.render() : clearInterval(this.pingT), 2e3);
@@ -85426,7 +85745,7 @@ void main(){
         let idx = 1;
         while (this.players.some((p) => p.idx === idx)) idx++;
         L2.idx = idx;
-        this.players.push({ idx, name: String(m.name || "Operador").slice(0, 14), role: ROLES[m.role] ? m.role : "rifle", ammo: typeof m.ammo === "string" ? m.ammo.slice(0, 8) : "mix", L: L2 });
+        this.players.push({ idx, fid: okId(m.fid) ? m.fid : void 0, name: String(m.name || "Operador").slice(0, 14), role: ROLES[m.role] ? m.role : "rifle", ammo: typeof m.ammo === "string" ? m.ammo.slice(0, 8) : "mix", L: L2 });
         this.sendLobby();
         return;
       }
@@ -85464,14 +85783,14 @@ void main(){
       this.players[0].role = this.opts.role;
       this.players[0].ammo = this.myAmmo();
       this.players[0].gun = this.myGun();
-      const list = this.players.map((p) => ({ idx: p.idx, name: p.name, role: p.role, gun: p.gun, rdy: p.rdy ? 1 : 0, ms: p.L && p.L.rtt ? Math.round(p.L.rtt) : 0, rl: p.L && p.L.relay ? 1 : 0 }));
+      const list = this.players.map((p) => ({ idx: p.idx, fid: p.fid, name: p.name, role: p.role, gun: p.gun, rdy: p.rdy ? 1 : 0, ms: p.L && p.L.rtt ? Math.round(p.L.rtt) : 0, rl: p.L && p.L.relay ? 1 : 0 }));
       for (const p of this.players) if (p.L) p.L.send({ t: "lobby", players: list, you: p.idx, time: this.opts.time, mode: this.opts.mode, ent: this.opts.ent, map: this.mapAt ? this.mapAt() : this.opts.map, seed: this.opts.seed, plan: this.plan ? this.plan() : null });
       this.render();
     }
     // ---------------------------------------------------------------- invitado
     async join() {
       if (this.active) return;
-      const code = cleanCode($5("mpCode").value);
+      const code = cleanCode((lee($5("mpCode").value) || {}).sala || $5("mpCode").value);
       if (code.length !== 5) {
         this.msg("El c\xF3digo tiene 5 letras.", true);
         return;
@@ -85489,7 +85808,7 @@ void main(){
             this.msg("Se cerr\xF3 la conexi\xF3n con el anfitri\xF3n.", true);
           }
         };
-        L2.send({ t: "hello", p: PROTO, name: this.name, role: this.opts.role, ammo: this.myAmmo() });
+        L2.send({ t: "hello", p: PROTO, fid: this.fid, name: this.name, role: this.opts.role, ammo: this.myAmmo() });
         this.sendRole();
         this.msg(ownServer() ? "Conectado a tu servidor. Esperando al anfitri\xF3n\u2026" : L2.relay ? `Conectado por el servidor de retransmisi\xF3n ${L2.via} (algo m\xE1s de retardo). Esperando al anfitri\xF3n\u2026` : "Conectado directamente. Esperando al anfitri\xF3n\u2026");
       } catch (e) {
@@ -85521,6 +85840,7 @@ void main(){
       }
       if (m.t === "start") {
         if (this.state === "started") return;
+        this.friends?.group(this.players.map((p) => p.fid));
         this.state = "started";
         this.onStart({ roster: m.roster, me: m.you, time: m.time, squad: m.squad, diff: m.diff, map: m.map, mode: m.mode, ent: m.ent, seed: m.seed, start: m.start, camp: m.camp, mates: m.mates }, this.T);
       }
@@ -85586,6 +85906,7 @@ void main(){
       }
       this.going = false;
       const mates = this.mates ? this.mates(roster.length) : void 0;
+      this.friends?.group(ps.map((p) => p.fid));
       this.state = "started";
       this.T.started = true;
       this.T.peer?.disconnect();
@@ -85614,9 +85935,10 @@ void main(){
       }
       $5("mpIdle").hidden = on2;
       $5("mpRoom").hidden = !on2;
+      const L04 = this.players.length;
       if (on2) {
         $5("mpCodeShow").textContent = this.T?.code || "";
-        $5("mpCopy").hidden = this.state !== "host";
+        $5("mpCopy").hidden = L04 >= MAX8;
         $5("mpReady").hidden = this.state !== "client";
         $5("mpReady").textContent = this.rdy ? "Ya no estoy listo" : "Estoy listo";
         $5("mpReady").classList.toggle("on", !!this.rdy);
@@ -85632,7 +85954,7 @@ void main(){
         const p = L2[k], e = document.createElement("div");
         e.className = "mpRow" + (p ? (p.idx === this.me ? " me" : "") + (p.idx === 0 || p.rdy ? " ok" : "") : " empty");
         if (!p) {
-          e.innerHTML = "<b>Libre</b><small>compa\xF1ero de IA</small>";
+          e.innerHTML = "<b>Libre</b><small>compa\xF1ero de IA si nadie entra</small>";
           N9.append(e);
           continue;
         }
@@ -85641,6 +85963,254 @@ void main(){
         N9.append(e);
       }
       this.onChange(this);
+    }
+  };
+
+  // js/ui/friends.js
+  var copia = async (t) => {
+    try {
+      await navigator.clipboard.writeText(t);
+      return true;
+    } catch (e) {
+      const a = document.createElement("textarea");
+      a.value = t;
+      a.style.cssText = "position:fixed;opacity:0";
+      document.body.append(a);
+      a.select();
+      let ok2 = false;
+      try {
+        ok2 = document.execCommand("copy");
+      } catch (x) {
+      }
+      a.remove();
+      return ok2;
+    }
+  };
+  var da = async (t, title) => {
+    if (matchMedia("(pointer:coarse)").matches && navigator.share) {
+      try {
+        await navigator.share({ title, url: t });
+        return "share";
+      } catch (e) {
+        if (e.name === "AbortError") return "share";
+      }
+    }
+    return await copia(t) ? "copy" : "";
+  };
+  var Friends = class {
+    constructor(o) {
+      this.o = o;
+      this.lobby = o.lobby;
+      this.menu = o.menu;
+      this.sent = /* @__PURE__ */ new Map();
+      this.cards = $("invites");
+      this.tit = document.title;
+      this.S = window.__social = new Social({ name: () => this.lobby.name, state: () => this.state(), change: () => this.later(), invite: (v2) => this.invited(v2), ask: () => this.askCards(), friend: (f) => {
+        this.say(`${f.n} y t\xFA ya sois amigos`);
+        this.askCards();
+      } });
+      this.lobby.fid = this.S.id;
+      this.lobby.friends = this;
+      $("mpCopy").onclick = () => this.share();
+      $("mpCode").oninput = (e) => {
+        const v2 = e.target.value, q = lee(v2);
+        if (q && (q.amigo || /sala=/.test(v2))) {
+          e.target.value = q.sala || "";
+          this.take(q);
+        } else if (!/[/:#]/.test(v2)) e.target.value = v2.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+      };
+      $("mpMine").onclick = async () => {
+        const L2 = this.S.link();
+        if (!L2) {
+          this.lobby.msg("En un servidor propio abierto como localhost no hay enlace que dar.", true);
+          return;
+        }
+        const r = await da(L2, "Avanzada");
+        if (r === "copy") this.lobby.msg("Enlace copiado. Quien lo abra queda como amigo tuyo.");
+        else if (!r) this.lobby.msg("C\xF3pialo a mano: " + L2);
+      };
+      addEventListener("hashchange", () => this.fromUrl());
+      setTimeout(() => this.fromUrl(), 0);
+      const v = store.get("invita", null);
+      if (v && Date.now() - v.at < 9e5) setTimeout(() => this.S.on.get(v.id)?.c === v.c && this.invited(v), 9e3);
+      store.set("invita", null);
+      this.paint();
+    }
+    // ---------------------------------------------------------------- qué ven de mí
+    state() {
+      const L2 = this.lobby, g = this.o.game;
+      if (g.running || g.booting) return { s: "juego", k: g.humans?.length || 1, m: this.o.what() };
+      if (L2.active && L2.T?.code) return { s: "sala", c: L2.T.code, k: L2.players.length || 1, m: this.o.what() };
+      return { s: "menu" };
+    }
+    changed() {
+      const L2 = this.lobby;
+      if (L2.active) {
+        this.S.start();
+        for (const p of L2.players) if (p.idx !== L2.me) this.S.saw(p.fid, p.name);
+      }
+      this.S.touch();
+      this.paint();
+    }
+    // la partida sale con esta gente: al volver al menú se la puede reunir de un clic
+    group(ids) {
+      store.set("grupo", { at: Date.now(), ids: ids.filter((q) => okId(q) && q !== this.S.id) });
+    }
+    say(t) {
+      this.lobby.msg(t);
+      if (this.o.game.running) this.o.game.hud?.toast(t);
+      else uiPlay("set");
+    }
+    // ---------------------------------------------------------------- enlaces
+    async share() {
+      const c = this.lobby.T?.code;
+      if (!c) return;
+      const L2 = linkSala(c), r = await da(L2 || c, "Avanzada");
+      this.lobby.msg(r === "copy" ? L2 ? "Enlace copiado. Quien lo abra entra directo en la sala." : "C\xF3digo copiado" : r ? "" : "C\xF3pialo a mano: " + (L2 || c));
+    }
+    fromUrl() {
+      const q = lee(location.hash) || lee(location.search);
+      if (!q || !/(sala|amigo)=/.test(location.hash + location.search)) return;
+      history.replaceState(null, "", location.pathname + location.search.replace(/[?&](sala|amigo)=[^&]*/g, "").replace(/^&/, "?"));
+      this.take(q, true);
+    }
+    async take(q, url) {
+      if (this.o.game.running || this.o.game.booting) return;
+      if (q.amigo) {
+        this.menu.social(true);
+        if (q.amigo === this.S.id) {
+          this.lobby.msg("Ese enlace es el tuyo: p\xE1saselo a los dem\xE1s.");
+          return;
+        }
+        const had = this.S.get(q.amigo);
+        if (this.S.add(q.amigo, q.n, q.k)) this.lobby.msg(had ? `${q.n} ya est\xE1 en tu lista.` : `${q.n} a\xF1adido. En cuanto est\xE9 conectado podr\xE9is invitaros.`);
+        else this.lobby.msg("Aqu\xED no se pueden guardar amigos.", true);
+        return;
+      }
+      if (url && store.get("mpName", null) === null) {
+        const i = h("input.inp", { value: "", maxLength: 14, placeholder: "Tu nombre", autocomplete: "off", spellcheck: false });
+        setTimeout(() => i.focus(), 60);
+        i.onkeydown = (e) => {
+          if (e.key === "Enter") i.closest(".modal").querySelector("footer .btn").click();
+        };
+        if (!await modal("Te han invitado a una sala", i, [[1, "Entrar"], [0, "Ahora no"]])) return;
+        $("mpName").value = i.value.trim() || "Operador";
+        $("mpName").oninput();
+      }
+      this.enter(q.sala);
+    }
+    async enter(code) {
+      const L2 = this.lobby;
+      if (L2.active) {
+        if (L2.T?.code === code) return;
+        L2.leave();
+      }
+      this.menu.view("ops", "coop");
+      $("mpCode").value = code;
+      await L2.join();
+    }
+    // invitar: sin sala se abre una; si ya se está en la de otro, se invita a esa
+    async invite(ids) {
+      const L2 = this.lobby;
+      if (!L2.active) {
+        await L2.host();
+        if (!L2.active) return;
+      }
+      for (const id of ids) {
+        this.S.invite(id);
+        this.sent.set(id, Date.now());
+      }
+      this.paint();
+      setTimeout(() => this.paint(), 20500);
+    }
+    // ---------------------------------------------------------------- tarjetas
+    invited(v) {
+      const L2 = this.lobby, g = this.o.game;
+      if (L2.T?.code === v.c) return;
+      if (g.running || g.booting) {
+        store.set("invita", v);
+        g.hud?.toast(`${v.n} te invita a su sala`);
+        return;
+      }
+      const id = "i" + v.id;
+      this.cards.querySelector(`[data-i=${id}]`)?.remove();
+      const end2 = () => {
+        e.remove();
+        this.title();
+      }, e = h("div.invC", { data: { i: id }, role: "alertdialog" }, h("span.av", v.n[0].toUpperCase()), h("div", h("b", `${v.n} te invita`), h("small", `${v.m ? v.m + ", " : ""}${v.k} de 4`)), h("button.btn.pri", { type: "button", onclick: () => {
+        end2();
+        this.enter(v.c);
+      } }, "Entrar"), h("button.invX", { type: "button", ariaLabel: "Ahora no", onclick: end2 }, icon("cerrar")));
+      add2(this.cards, e);
+      uiPlay("go");
+      this.title();
+      setTimeout(end2, 9e4);
+    }
+    askCards() {
+      if (this.o.game.running) return;
+      for (const e of this.cards.querySelectorAll("[data-a]")) e.remove();
+      for (const a of this.S.asks) add2(this.cards, h("div.invC", { data: { a: a.id } }, h("span.av", a.n[0].toUpperCase()), h("div", h("b", a.n), h("small", "quiere ser tu amigo")), h("button.btn.pri", { type: "button", onclick: () => {
+        this.S.accept(a);
+        this.askCards();
+      } }, "Aceptar"), h("button.invX", { type: "button", ariaLabel: "No aceptar", onclick: () => {
+        this.S.refuse(a);
+        this.askCards();
+      } }, icon("cerrar"))));
+      this.title();
+    }
+    title() {
+      const n = this.cards.children.length;
+      document.title = n && !this.o.game.running ? `(${n}) ${this.tit}` : this.tit;
+    }
+    // ---------------------------------------------------------------- dibujo
+    later() {
+      clearTimeout(this.pt);
+      this.pt = setTimeout(() => this.paint(), 60);
+    }
+    paint() {
+      if (this.o.game.running) return;
+      const S17 = this.S, L2 = this.lobby, act = L2.active, inn = new Set(act ? L2.players.map((p) => p.fid) : []), B = $("netBtn"), on2 = S17.L.filter((f) => S17.on.has(f.id));
+      B.innerHTML = "";
+      B.classList.toggle("live", act);
+      if (act) for (let k = 0; k < 4; k++) {
+        const p = L2.players[k];
+        add2(B, h("span.av" + (p ? p.idx === 0 || p.rdy ? ".ok" : "" : ".no"), { data: { tip: p ? p.name : "Hueco libre" } }, p ? p.name[0].toUpperCase() : icon("plus")));
+      }
+      else add2(B, icon("mp"), on2.length ? h("em", String(on2.length)) : null);
+      B.ariaLabel = act ? `Sala, ${L2.players.length} de 4` : `Amigos, ${on2.length} conectados`;
+      B.dataset.tip = act ? "Sala y amigos" : "Amigos y partida en red";
+      if (act) delete B.dataset.tip;
+      const nt = document.querySelector("#hmGo [data-k=net] small");
+      if (nt) nt.textContent = act ? `Sala abierta, ${L2.players.length} de 4` : on2.length ? `${on2.length} ${on2.length > 1 ? "amigos conectados" : "amigo conectado"}` : "De 2 a 4 jugadores";
+      const F3 = $("frList"), G7 = store.get("grupo", null);
+      F3.innerHTML = "";
+      if (!S17.ok) {
+        add2(F3, h("p.mNote", "Este navegador no deja guardar amigos. El c\xF3digo de la sala funciona igual."));
+        return;
+      }
+      const grp = !act && G7 && Date.now() - G7.at < 432e5 ? G7.ids.filter((id) => S17.on.get(id) && S17.on.get(id).s !== "juego") : [];
+      if (grp.length) add2(F3, h("button.btn.pri", { type: "button", onclick: () => this.invite(grp) }, "Reunir al \xFAltimo grupo"));
+      const rank = (f) => {
+        const p = S17.on.get(f.id);
+        return p ? p.s === "sala" ? 0 : p.s === "menu" ? 1 : 2 : f.st === "pend" ? 3 : 4;
+      };
+      for (const f of S17.L.filter((q) => !inn.has(q.id)).sort((a, b) => rank(a) - rank(b) || a.n.localeCompare(b.n))) {
+        const p = S17.on.get(f.id), full = p && p.k >= 4, sent = Date.now() - (this.sent.get(f.id) || 0) < 2e4, t = !p ? f.st === "pend" ? "Falta que se conecte" : "Desconectado" : p.s === "sala" ? `En una sala${p.m ? ", " + p.m : ""}, ${p.k} de 4` : p.s === "juego" ? `Jugando${p.m ? ", " + p.m : ""}` : "En el men\xFA";
+        const b = !p ? null : p.s === "sala" && p.c && !full && !(act && L2.players.length > 1) ? h("button.btn.sm.pri", { type: "button", onclick: () => this.enter(p.c) }, "Entrar") : act && L2.players.length >= 4 ? null : h("button.btn.sm", { type: "button", disabled: sent, onclick: () => this.invite([f.id]) }, sent ? "Invitado" : "Invitar");
+        add2(F3, h("div.fr" + (p ? ".on" : ""), h("span.av" + (p ? p.s === "juego" ? ".wa" : ".ok" : ""), f.n[0].toUpperCase()), h("div", h("b", f.n), h("small", t)), b, h("button.frX", { type: "button", ariaLabel: "Quitar a " + f.n, data: { tip: "Quitar de amigos" }, onclick: async () => {
+          if (await modal("Quitar de amigos", `${f.n} dejar\xE1 de verte conectado y t\xFA a \xE9l.`, [[1, "Quitar", "bad"], [0, "Cancelar"]])) S17.remove(f.id);
+        } }, icon("del"))));
+      }
+      const R6 = S17.seen.filter((q) => !S17.get(q.id));
+      if (R6.length) {
+        add2(F3, h("div.sh", "A\xF1adir como amigo"));
+        for (const q of R6.slice(0, 4)) add2(F3, h("div.fr.on", h("span.av", q.n[0].toUpperCase()), h("div", h("b", q.n)), h("button.btn.sm", { type: "button", onclick: () => {
+          S17.add(q.id, q.n);
+          this.lobby.msg(`Petici\xF3n enviada a ${q.n}.`);
+        } }, "A\xF1adir")));
+      }
+      if (!S17.L.length && !R6.length) add2(F3, h("p.mNote", "Pasa tu enlace a quien juegue contigo. Os ver\xE9is conectados y os invitar\xE9is con un clic."));
+      else if (S17.up && !S17.conns.length) add2(F3, h("p.mNote", "Conectando con la lista de amigos\u2026"));
     }
   };
 
@@ -87715,6 +88285,7 @@ void main(){
   lobby.plan = () => menu.camp || opts.map === "terr" ? theatre.war && theatre.share() : null;
   lobby.mapAt = () => menu.camp ? "terr" : opts.map;
   lobby.startAt = () => menu.camp || opts.map === "terr" ? theatre.start : opts.map === "karz" ? KZ.start : null;
+  var friends = menu.friends = new Friends({ lobby, menu, game, what: () => menu.camp ? "Campa\xF1a" : opts.map === "karz" ? "Karzh\xE1n" : menu.plan() || "Partida suelta" });
   lobby.mates = (n) => opts.map === "karz" && !menu.camp ? team(KZ.war, n) : void 0;
   lobby.equip = async (roster) => {
     if (!menu.camp) return null;
@@ -87760,13 +88331,15 @@ void main(){
   $6("mpName").addEventListener("change", () => {
     lobby.nameChanged();
     menu.summary();
+    menu.friends.S.touch();
   });
   function updateGo(L2) {
     const b = $6("go");
     document.body.classList.toggle("mpClient", L2.state === "client");
-    menu.setRoomOpen(L2.state !== "idle");
     menu.lobbyState = L2.state;
+    menu.setRoomOpen(L2.state !== "idle");
     menu.summary();
+    menu.friends?.changed();
     if (game.booting) return;
     if (menu.camp && L2.state !== "client") {
       const no = campUI.can();
@@ -87782,9 +88355,6 @@ void main(){
     } else if (L2.state === "client") {
       b.disabled = true;
       b.textContent = "Esperando al anfitri\xF3n\u2026";
-    } else if (menu.mode === "coop") {
-      b.disabled = true;
-      b.textContent = "Crea una sala o \xFAnete";
     } else {
       b.disabled = false;
       b.textContent = "Desplegar";
@@ -87793,6 +88363,8 @@ void main(){
   menu.onMode = () => updateGo(lobby);
   function lockMenu() {
     $6("netBtn").disabled = true;
+    menu.soc = false;
+    $6("invites").innerHTML = "";
     if (["home", "set", "log", "ars"].includes(menu.cur)) menu.view("dep");
     menu.locked = true;
     document.body.classList.add("booting");
@@ -88117,6 +88689,7 @@ void main(){
     document.activeElement?.blur?.();
     game.running = true;
     game.booting = false;
+    menu.friends.S.touch();
     game.storm.chance();
     const at3 = game.terr ? game.D.start.n || "La carretera del este" : "Extremo este de la avenida", A3 = game.arr, ready = () => {
       if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? "Falcon listo." : "Falcon listo. A tus \xF3rdenes.", "ready"));
