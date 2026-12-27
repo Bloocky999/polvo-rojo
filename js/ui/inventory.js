@@ -2,6 +2,7 @@
 // del portaplacas, los bolsillos y la mochila, y lo que tenga al lado (un cuerpo, un maletero, el suelo). Las cosas se arrastran a donde hacen
 // falta: una venda a la pierna herida, un cargador al arma, munición suelta a un cargador. R gira lo que se arrastra, doble clic lo usa o lo pasa
 // de un sitio a otro y clic derecho abre el resto de acciones. Los iconos se dibujan por código, a la escala de la rejilla.
+import { arena } from '../core/arena.js';
 import { rough, ROUGH } from '../sim/mags.js';
 import { ui } from './kit.js';
 import { AMMO, CAL, AMMO_DEF } from '../sim/weapons.js';
@@ -27,7 +28,7 @@ export class InventoryUI {
     document.body.appendChild(root);
     root.addEventListener('pointermove', (e) => this.onMove(e)); root.addEventListener('pointerup', (e) => this.onUp(e));
     root.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('keydown', (e) => { if (!this.open || e.repeat) return; if (!this.drag && this.loot) { if (e.code === 'KeyE' || e.code === 'ArrowRight') return this.step(1); if (e.code === 'KeyQ' || e.code === 'ArrowLeft') return this.step(-1); if (e.code === 'KeyF') return this.takeAmmo(); } if (e.code === 'KeyR' && this.drag) { const D = this.drag; D.rot = !D.rot; const t = D.gx; D.gx = D.gy; D.gy = t; this.ghost(); this.onMove(this.lastE); } });
+    arena.on(window, 'keydown', (e) => { if (!this.open || e.repeat) return; if (!this.drag && this.loot) { if (e.code === 'KeyE' || e.code === 'ArrowRight') return this.step(1); if (e.code === 'KeyQ' || e.code === 'ArrowLeft') return this.step(-1); if (e.code === 'KeyF') return this.takeAmmo(); } if (e.code === 'KeyR' && this.drag) { const D = this.drag; D.rot = !D.rot; const t = D.gx; D.gx = D.gy; D.gy = t; this.ghost(); this.onMove(this.lastE); } });
     root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.invMenu')) $('invMenu').hidden = true; });
   }
   get inv() { return this.g.player.a.inv; }

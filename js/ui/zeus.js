@@ -1,5 +1,6 @@
 // Interfaz de Zeus: abrir y cerrar (mantener 0), cámara libre, lo que se dibuja sobre el terreno, el ratón y el teclado. Los paneles de los lados
 // están en ui/zeusPanels.js y lo que de verdad cambia la partida, en sim/zeus.js. Solo la tiene quien dirige; a un invitado el 0 le sirve para avisar.
+import { arena } from '../core/arena.js';
 import { h, col, modal } from './kit.js';
 import { CAT } from '../world/props.js';
 import { defOf } from '../sim/vehicleDefs.js';
@@ -17,7 +18,7 @@ export class ZeusUI {
     addEventListener('keydown', (e) => this.key(e)); addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'Digit0') this.up0(); }); addEventListener('blur', () => { this.keys.clear(); this.h0 = 0; this.drag = null; });
   }
   attach(g, ctl) {
-    this.g = g; this.ctl = ctl; this.on = false; this.sel = []; this.cv = h('canvas#zOv', { hidden: true }); this.x = this.cv.getContext('2d'); this.ring = h('div#zHold', { hidden: true }, h('u'), h('span', 'Abriendo Zeus')); this.tag = h('div#zBody', { hidden: true }); document.body.append(this.cv, this.ring, this.tag); this.pan = new Panels(this); this.map = null; const sz = () => { const d = Math.min(devicePixelRatio || 1, 2); this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; this.x.setTransform(d, 0, 0, d, 0, 0); }; addEventListener('resize', sz); sz();
+    this.g = g; this.ctl = ctl; this.on = this.nv = this.inner = this.freeze = this.hide = false; this.plc = this.drag = this.hov = null; this.sets = {}; this.made = []; this.fades = []; this.sel = []; this.cv = h('canvas#zOv', { hidden: true }); this.x = this.cv.getContext('2d'); this.ring = h('div#zHold', { hidden: true }, h('u'), h('span', 'Abriendo Zeus')); this.tag = h('div#zBody', { hidden: true }); document.body.append(this.cv, this.ring, this.tag); this.pan = new Panels(this); this.map = null; const sz = () => { const d = Math.min(devicePixelRatio || 1, 2); this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; this.x.setTransform(d, 0, 0, d, 0, 0); }; arena.on(window, 'resize', sz); sz();
     const c = this.cv; c.addEventListener('pointerdown', (e) => this.down(e)); c.addEventListener('pointermove', (e) => this.moveP(e)); c.addEventListener('pointerup', (e) => this.up(e)); c.addEventListener('dblclick', (e) => this.dbl(e)); c.addEventListener('contextmenu', (e) => e.preventDefault()); c.addEventListener('wheel', (e) => { e.preventDefault(); this.wheel(e); }, { passive: false });
     g.events.on('zping', (a, x, y) => { this.say(`${g.net ? g.net.nameOf(a) : 'Un jugador'} te avisa${this.on ? ': Espacio para ir' : ' (mantén 0)'}`); g.audio?.radio(g.player.a.x, g.player.a.y); this.lastPing = [x, y]; });
     g.events.on('zmsg', (t) => this.say(t)); g.events.on('zlost', () => { if (g.zeus.body) { const a = g.player.a; g.zeus.release(); this.open(a.x, a.y); this.say('Ha muerto el soldado que llevabas'); } }); g.events.on('over', () => this.close());

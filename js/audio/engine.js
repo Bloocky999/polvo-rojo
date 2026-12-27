@@ -33,7 +33,9 @@ const HAND_G = Math.pow(10, 8 / 20); // los gestos grabados vienen 8 dB por deba
 const CASE = { '556': ['556', 1, 1, 1], '9': ['9', 1, 0.8, 1], '545': ['st', 1.05, 0.9, 1.05], '39': ['st', 0.96, 0.95, 0.95], '54': ['st', 0.78, 1.1, 0.8], '51': ['762', 1, 1.1, 0.8], '50': ['50', 1, 2.3, 0.52], '108': ['st', 0.5, 2, 0.5], '12': ['12', 1, 1, 0.7], '40': ['40', 1, 1.3, 0.55], link: ['link', 1, 0.5, 1.1] };
 export class AudioEngine {
   constructor(game) { this.g = game; this.ready = false; this.vol = { master: 0.85, sfx: 1, amb: 0.8 }; this.active = 0; this.last = {}; this.lis = null; this.env = new Map(); this.emit = []; this.timers = { birds: 4, crick: 2, battle: 8, boom: 45, heli: 80, dog: 20 }; this.breathT = 0; this.heartT = 0; this.breathIn = true; }
-  async init(onProgress) {
+  // prev: el motor de la partida anterior. Se cierra entero, con su contexto, y de él solo quedan los sonidos ya hechos
+  close() { try { this.ctx && this.ctx.close(); } catch (e) { /* ya cerrado */ } this.over = true; this.ready = false; clearTimeout(this.hushT); for (const q of [this.field, this.room]) if (q && q.w) { q.w.terminate(); q.w = null; } return this.buf && this.vcache ? { buf: this.buf, voz: this.vcache } : null; }
+  async init(onProgress, prev) {
     const C = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.025 }));
     this.sfx = C.createGain(); this.ambBus = C.createGain(); this.ambBus.gain.value = this.vol.amb; this.sfx.gain.value = this.vol.sfx;
     const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.25;
@@ -44,18 +46,20 @@ export class AudioEngine {
     this.duckG = C.createGain(); comp.connect(this.duckG); this.duckG.connect(this.muffle); this.blast = C.createGain(); this.blast.gain.value = this.vol.sfx; const pre = C.createGain(), sh = C.createWaveShaper(), cv = new Float32Array(4097); pre.gain.value = 1 / 8; for (let i = 0; i < 4097; i++) cv[i] = Math.tanh((i / 2048 - 1) * 8) * 0.97; sh.curve = cv; sh.oversample = '2x'; this.blast.connect(pre); pre.connect(sh); sh.connect(this.muffle);
      this.muffle.connect(this.master); this.master.connect(await output(C)); this.vox = new Voices(C);
     this.tin = C.createOscillator(); this.tin.frequency.value = 6100; this.tinG = C.createGain(); this.tinG.gain.value = 0; this.tin.connect(this.tinG); this.tinG.connect(this.master); this.tin.start();
-    const bank = await buildBank(C.sampleRate, onProgress);
-    this.buf = new Map();
-    for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
-    for (const M of await Promise.all([realBank(C), realBank(C, null, BOOM), realBank(C, null, HAND)])) for (const [k, L] of M) this.buf.set(k, L); // montar piezas, disparos con supresor, explosiones, chasquidos, recargas y casquillos: de grabaciones
-    await this.loadManifest();
+    if (prev) this.buf = prev.buf; else {
+      const bank = await buildBank(C.sampleRate, onProgress);
+      this.buf = new Map();
+      for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
+      for (const M of await Promise.all([realBank(C), realBank(C, null, BOOM), realBank(C, null, HAND)])) for (const [k, L] of M) this.buf.set(k, L); // montar piezas, disparos con supresor, explosiones, chasquidos, recargas y casquillos: de grabaciones
+      await this.loadManifest();
+    }
     this.space = new Space(this); this.rev = {};
     for (const t of ['small', 'medium', 'hall', 'alley', 'street', 'open']) { const cv = C.createConvolver(); cv.normalize = false; cv.buffer = this.buf.get('ir_' + t)[0]; const g = C.createGain(); g.gain.value = 0.85; cv.connect(g); g.connect(comp); this.rev[t] = cv; }
     this.room = new RoomSound(this, comp);
     // viento: un soplo grave y continuo, siempre del banco. Nace callado y solo lo abre update(): en la carga no suena nada
     this.windG = C.createGain(); this.windG.gain.value = 0; this.windLP = C.createBiquadFilter(); this.windLP.type = 'lowpass'; this.windLP.frequency.value = 900; this.windLP.Q.value = 0.3; this.windLP.connect(this.windG); this.windG.connect(this.ambBus);
     const w = C.createBufferSource(); w.buffer = this.buf.get('loop_wind')[0]; w.loop = true; w.connect(this.windLP); w.start(); this.gust = 0.5; this.gustT = 0;
-    this.boom = new BoomSound(this); this.vehicle = new VehicleAudio(this); this.war = new WarSound(this); this.air = new AirSound(this); await this.vehicle.init(); this.ready = true; this.initSpeech();
+    this.boom = new BoomSound(this); this.vehicle = new VehicleAudio(this); this.war = new WarSound(this); this.air = new AirSound(this); await this.vehicle.init(); this.ready = true; this.initSpeech(); if (prev) this.vcache = prev.voz;
   }
   async loadManifest() {
     for (const k in MANIFEST) { try { const list = []; for (const url of MANIFEST[k]) { const ab = await (await fetch(url)).arrayBuffer(); list.push(await this.ctx.decodeAudioData(ab)); } if (list.length) this.buf.set(k, list); } catch (e) { /* se mantiene la versión sintetizada */ } }
@@ -68,7 +72,7 @@ export class AudioEngine {
   wire() { if (this._org === this.org) return; this._org = this.org; for (const e of this.emit) this.loopTo(e.sd, e.x, e.y); for (const V of this.vehicle.voices.values()) this.loopTo(V.sd, V.v.x, V.v.y); }
   // se acabó la partida: todo lo del mundo se apaga en medio segundo (motores, viento, radios, alarmas, ecos) y no vuelve a sonar nada. Los sonidos
   // del menú van aparte (uiSound.js)
-  hush() { if (this.over || !this.ctx) return; this.over = true; const C = this.ctx, t = C.currentTime; if (this.master) { this.master.gain.cancelScheduledValues(t); this.master.gain.setValueAtTime(this.master.gain.value, t); this.master.gain.linearRampToValueAtTime(0, t + 0.5); } if (C.state === 'running') setTimeout(() => { try { C.suspend(); } catch (e) { /* ya cerrado */ } }, 650); this.ready = false; }
+  hush() { if (this.over || !this.ctx) return; this.over = true; const C = this.ctx, t = C.currentTime; if (this.master) { this.master.gain.cancelScheduledValues(t); this.master.gain.setValueAtTime(this.master.gain.value, t); this.master.gain.linearRampToValueAtTime(0, t + 0.5); } if (C.state === 'running') this.hushT = setTimeout(() => { try { C.suspend(); } catch (e) { /* ya cerrado */ } }, 650); this.ready = false; }
   resume() { if (this.over) return; if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
   // ------------------------------------------------ propagación
   prop(x, y, z = 1.2) {

@@ -1,5 +1,6 @@
 // Los paneles de Zeus: arriba, el reloj y cuánto queda por colocar; a la izquierda, lo que hay en el mapa, el escenario y la misión; a la derecha,
 // lo que se puede crear; abajo, qué hacer con lo seleccionado. Solo enseñan y piden: la lógica está en ui/zeus.js y sim/zeus.js.
+import { arena } from '../core/arena.js';
 import { h, add, icon, btn, seg, tabs, col } from './kit.js';
 import { UNITS, GROUPS, VEHS, PROPS, COMPS, TOOLS, TASKS, WPS, LIMITS, LIMN, SIDES } from '../sim/zeusCat.js';
 import { ENV } from '../world/env.js';
@@ -14,7 +15,7 @@ export class Panels {
     this.top = h('header#zTop', { hidden: true }); this.L = h('aside#zL', { hidden: true }); this.R = h('aside#zR', { hidden: true }); this.B = h('div#zB', { hidden: true }); this.A = h('section.pnl#zAtt', { hidden: true }); this.H = h('section.pnl#zHelp', { hidden: true }, h('header', 'Mandos de Zeus', btn('Cerrar', () => (this.H.hidden = true), 'sm gho')), h('div.pb', h('dl', HELP.map(([k, t]) => [h('dt', k), h('dd', t)])))); document.body.append(this.top, this.L, this.R, this.B, this.A, this.H);
     for (const e of [this.top, this.L, this.R, this.B, this.A, this.H]) for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu']) e.addEventListener(t, (v) => { v.stopPropagation(); if (t === 'contextmenu') v.preventDefault(); });
     // con el teclado en un botón, las teclas de la cámara seguirían yendo a él
-    addEventListener('click', (e) => { if (Z.on && e.target.closest && e.target.closest('#zTop,#zL,#zR,#zB,#zAtt') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) document.activeElement?.blur(); });
+    arena.on(window, 'click', (e) => { if (Z.on && e.target.closest && e.target.closest('#zTop,#zL,#zR,#zB,#zAtt') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) document.activeElement?.blur(); });
     this.pv = new Preview(this.g); this.head(); this.right(); this.left();
   }
   show(v) { for (const e of [this.top, this.L, this.R]) e.hidden = !v; if (!v) { this.pv.hide(); this.B.hidden = this.A.hidden = this.H.hidden = true; this.att = null; } else { this.dirty = true; this.left(); } if (v && !this.seen) { this.seen = 1; } }

@@ -49,6 +49,7 @@ import { hookUi, bindVol } from './audio/uiSound.js';
 import { TouchControls, touchCapable } from './ui/touch.js';
 import { warm } from './render/skins.js';
 import { wardrobe } from './sim/kit.js';
+import { arena } from './core/arena.js';
 import { Lobby } from './net/lobby.js';
 import { Friends } from './ui/friends.js';
 import { NetGame } from './net/net.js';
@@ -134,16 +135,17 @@ bindVol(() => opts.vol); hookUi((e) => !e.closest('[data-mute]') && !!e.closest(
 for (const [k, q] of Object.entries(MODES)) $('optMode').append(h('button', { type: 'button', data: { v: k, tip: q.s } }, icon(q.i), h('span', q.n))); $('optMap').hidden = !opts.arch;
 const menu = new Menu(opts); seg('optTime', 'time', () => { menu.summary(); lobby?.roleChanged(); }); seg('optDiff', 'diff', () => { if (opts.map === 'terr') mapPreview(); menu.summary(); }); seg('optMap', 'map', () => { mapPreview(); lobby?.roleChanged(); }); seg('optMode', 'mode', () => { mapPreview(); lobby?.roleChanged(); });
 const setOpts = { opts, volumes: (v) => game.audio?.setVolumes(v), quality: (v) => game.renderer?.setQuality(v), fps: (v) => { game.showFps = v; }, voice: sayVoice, arch: (v) => { opts.arch = v; store.set('arch', v); $('optMap').hidden = !v; if (!v && opts.map !== looseMap(opts.map)) $('optMap').querySelector('[data-v=proc]').click(); } }; new Settings($('setBox'), Object.assign({ main: 1 }, setOpts)); new Settings($('setBox2'), setOpts);
-$('resume').onclick = () => { if (game.fsWanted) enterLock(); togglePause(false); }; $('again').onclick = leave;
+$('resume').onclick = () => { if (game.fsWanted) enterLock(); togglePause(false); }; $('again').onclick = () => toMenu();
 // reiniciar y abandonar salen de la partida: se pregunta antes, porque lo que no se haya guardado se pierde
-$('restart').onclick = async () => { if (await modal('Reiniciar', 'Vuelves a la pantalla de despliegue con el mismo mapa, la misma hora y el mismo equipo. Lo que llevas de partida se pierde.', [[1, 'Reiniciar'], [0, 'Seguir jugando']])) { store.set('again', { map: opts.map, seed: opts.seed }); leave(); } };
+$('restart').onclick = async () => { if (await modal('Reiniciar', 'Empiezas otra vez en el mismo mapa, a la misma hora y con el mismo equipo. Lo que llevas de partida se pierde.', [[1, 'Reiniciar'], [0, 'Seguir jugando']])) { again(); } };
 $('pzRep').onclick = () => openReport(game);
-$('quit').onclick = async () => { const N = game.net; if (game.lib && !N) { if (await modal('Dejarlo por hoy', 'La Reconquista queda guardada. Antes de volver al menú verás el parte de la jornada.', [[1, 'Ver el parte y salir'], [0, 'Seguir jugando']])) { game.lib.save?.(); togglePause(false); endGame(true, 'jornada'); } return; } if (await modal('Abandonar la operación', N ? (N.isHost ? 'Eres el anfitrión: la partida termina para todos.' : 'Sales de la partida; los demás siguen.') : menu.camp ? 'La campaña quedará como estaba justo después de salir: la operación no cuenta como hecha.' : 'Se pierde lo que llevas de partida.', [[1, 'Abandonar', 'bad'], [0, 'Seguir jugando']])) leave(); };
+$('quit').onclick = async () => { const N = game.net; if (game.lib && !N) { if (await modal('Dejarlo por hoy', 'La Reconquista queda guardada. Antes de volver al menú verás el parte de la jornada.', [[1, 'Ver el parte y salir'], [0, 'Seguir jugando']])) { game.lib.save?.(); togglePause(false); endGame(true, 'jornada'); } return; } if (await modal('Abandonar la operación', N ? (N.isHost ? 'Eres el anfitrión: la partida termina para todos y volvéis juntos a la sala.' : 'Sales de la partida y de la sala; los demás siguen.') : menu.camp ? 'La campaña quedará como estaba justo después de salir: la operación no cuenta como hecha.' : 'Se pierde lo que llevas de partida.', [[1, 'Abandonar', 'bad'], [0, 'Seguir jugando']])) {
+  if (N && N.isHost) { const why = 'El anfitrión ha terminado la partida.'; game.lib?.save?.(); N.send({ t: 'end', win: false, why }); togglePause(false); endGame(false, why); return; } if (N) lobby.leave(); toMenu(); } };
 const prog = (p, t) => { $('mProgBox').hidden = false; $('prog').style.width = Math.round(p * 100) + '%'; $('loadTxt').textContent = t; };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 const game = newGame({ showFps: opts.fps });
-window.__game = game; game.wires = new Wires(game);
+{ const H0 = {}; for (const k in game.events.h) H0[k] = game.events.h[k].length; game.h0 = H0; } window.__game = game; game.wires = new Wires(game);
 // desactivar un artefacto: se abre de cerca y, cortado el cable, se avisa a quien lleva la misión
 game.puzzle = (q) => { closeUI(); const a = game.player.a; lockUI(); idleHands(a) && a.startAct?.('disarm', 60, { soft: 1 }); game.wires.show(q, (ok) => { closeUI(); if (a.act && a.act.type === 'disarm') a.act = null; const id = q.id + (ok ? '' : '!'); if (game.net && !game.net.isHost) game.net.toHost({ t: 'opact', id, by: a.id }); else game.mission?.act(id, a); }); };
 
@@ -220,6 +222,7 @@ $('go').onclick = async () => {
 };
 async function startNet(cfg, T) {
   // una partida en red se arranca una sola vez (un segundo arranque dejaría la conexión en manos de una capa de red sin personajes)
+  if (game.ended) toMenu({ same: 1 }); // el anfitrión empieza otra mientras aquí aún se miraba el resultado de la anterior
   if (game.net) { console.warn('red: arranque duplicado ignorado'); return; }
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
   game.booting = true; $('go').disabled = true; $('go').textContent = 'Preparando…'; document.body.classList.add('netGame'); lockMenu();
@@ -240,16 +243,18 @@ const NET_HOOKS = {
 };
 
 setTimeout(() => warm(wardrobe()), 1200); // la ropa de todos se va dibujando mientras se está en el menú
+let SND = null, own = null; // sonidos ya hechos de la partida anterior, y lo que había en la página antes de empezar esta
 async function boot(cfg) {
+  arena.live = true; own = new Set(document.body.children); if (!SND) store.set('again', null);
   const N = game.net, client = !!N && !N.isHost;
   // dificultad: en red manda la del anfitrión, que es quien simula la milicia
   const camp = cfg && cfg.camp, kzT = !camp && opts.map === 'karz'; let env = Object.assign({}, ENV[cfg ? cfg.time : opts.time]); if (camp && camp.clock) { const [hh, mm] = String(camp.clock).split(':').map(Number); if (Number.isFinite(hh)) env = Object.assign(envAt(hh + (mm || 0) / 60), { label: camp.clock }); } // en campaña, la luz de la hora a la que se sale game.diff = camp && !client ? campUI.c.w.diff : opts.diff;
-  game.audio = new AudioEngine(game); const audioP = game.audio.init((p, k) => prog(0.45 + p * 0.45, 'Sintetizando sonido: ' + k));
+  game.audio = new AudioEngine(game); const audioP = game.audio.init((p, k) => prog(0.45 + p * 0.45, 'Sintetizando sonido: ' + k), SND);
   // mapa: el sector Bravo o uno generado con la semilla (en red, la del anfitrión: el mismo plano en todas las máquinas)
   const mapK = camp ? 'terr' : ['bravo', 'terr', 'karz'].includes(opts.map) ? opts.map : 'proc', kz = mapK === 'karz', terr = mapK === 'terr' || kz, seed = (camp ? cfg.seed : opts.seed) >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
   if (kz && !client) await KZ.open(); if (kzT) env = envAt((KZ.on && !client && KZ.st && KZ.st.h) || H0); const PL = terr && !kz && !client ? (camp ? lobby.held : theatre.deploy()) : null, start = kz ? (client ? cfg.start : KZ.start) : terr ? (PL ? PL.start : cfg.start) : null;
   prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : kz ? 'Trazando Karzhán' : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick();
-  game.mode = mapK === 'proc' && JOBS[opts.mode] ? opts.mode : ''; game.entry = mapK === 'proc' && opts.ent !== 'no' ? opts.ent : ''; /* 'no': sin llegada, ya en el sitio (pruebas) */ game.drawn = true; const gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null, W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: kz ? 64 : 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
+  game.mode = mapK === 'proc' && JOBS[opts.mode] ? opts.mode : ''; game.entry = mapK === 'proc' && opts.ent !== 'no' ? opts.ent : ''; /* 'no': sin llegada, ya en el sitio (pruebas) */ game.drawn = true; const gen = (game.gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null), W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: kz ? 64 : 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
   prog(0.12, 'Inicializando WebGL'); await tick();
   const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env); R.prepare();
   prog(0.18, 'Pintando objetos y vehículos'); await tick();
@@ -267,12 +272,12 @@ async function boot(cfg) {
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   { const S = theatre.pl.sel; game.tac = { mk: JSON.parse(JSON.stringify(S.mk || [])), rt: JSON.parse(JSON.stringify(S.rt || [])) }; } // ruta y marcadores del plan
   game.hud = new HUD(game); game.orderMenu?.destroy(); game.orderMenu = new OrderMenu(game);
-  game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game); if (kz) { game.libUI = new LibUI(game); game.events.on('radio', () => game.openRadio()); if (game.lib) { game.lib.save = () => KZ.save(game.lib.pack()); setInterval(() => { if (game.running && !game.ended && !game.paused) game.lib.save(); }, 60000); addEventListener('pagehide', () => { if (game.running && !game.ended) game.lib.save(); }); } } zeus.attach(game, { close: closeUI, map: openMap, pause: togglePause });
+  game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game); if (kz) { game.libUI = new LibUI(game); game.events.on('radio', () => game.openRadio()); if (game.lib) { game.lib.save = () => KZ.save(game.lib.pack()); arena.every(() => { if (game.running && !game.ended && !game.paused) game.lib.save(); }, 60000); arena.on(window, 'pagehide', () => { if (game.running && !game.ended) game.lib.save(); }); } } zeus.attach(game, { close: closeUI, map: openMap, pause: togglePause });
   game.events.on('bolt', (x, y) => { const R = Math.random, zig = (x0, y0, x1, y1, n, s) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = i && i < n ? s : 0; return [x0 + (x1 - x0) * t + (R() - 0.5) * e, y0 + (y1 - y0) * t + (R() - 0.5) * e * 0.5]; }), M = zig(x + (R() - 0.5) * 8, y - 17, x, y, 11, 2.2); (game.bolts || (game.bolts = [])).push({ x, y, t: 0, L: [{ w: 1, p: M }, ...[3, 5, 8].map((i) => ({ w: 0.5, p: zig(...M[i], M[i][0] + (R() - 0.5) * 9, M[i][1] + 3 + R() * 3, 5, 1.4) }))] }); });
   // el reloj de Karzhán: la luz cambia sola; las sombras del suelo y las de la gente siguen al sol
   if (game.clock) { let lab = ''; const sky = (E, move, jump) => { R.sky(E, move, jump); const s = E.real || E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; if (E.label !== lab) { lab = E.label; $('objK').textContent = `${D.name}, ${lab}`; } }; game.events.on('sky', sky); sky(game.env, true); }
   game.events.on('env', (E) => { game.renderer.setEnvironment(E); game.renderer.rebake(); const s = E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; $('objK').textContent = `${D.name}, ${E.label}`; });
-  if (touchCapable() && !game.touch) { game.touch = new TouchControls(game, inp); game.zoomT = Math.min(game.zoomT || 1, 0.8); }
+  if (touchCapable() && !game.touch) { { const antes = new Set(document.body.children); game.touch = new TouchControls(game, inp); for (const e of document.body.children) if (!antes.has(e)) own.add(e); } game.zoomT = Math.min(game.zoomT || 1, 0.8); }
   const tree = (p) => p.type === 'palm' || p.type === 'olive' || p.type === 'shrub'; game.trees = D.props.filter(tree);
   await audioP; prog(0.95, 'Colocando fuentes de sonido'); game.audio.setVolumes(opts.vol);
   for (const e of D.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain);
@@ -309,10 +314,10 @@ function startRunning() {
   const at = game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida', A = game.arr, ready = () => { if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.net ? 'Falcon listo.' : 'Falcon listo. A tus órdenes.', 'ready')); };
   if (A) { document.body.classList.add('arriving'); const J = MODES[opts.mode]; game.apr = new Approach(game, { title: J.n, place: `${game.D.name}, ${game.env.label || (game.night ? 'de noche' : 'al atardecer')}`, lines: J.ini, nv: nvg(opts.nvg).c[1] }); game.events.on('landed', (q) => { if (q !== A) return; document.body.classList.remove('arriving'); inp.press.clear(); game.hud.toast(A.k === 'hum' ? 'Entrando en el barrio' : `Al ${A.e.n.split('al ')[1] || 'este'} del barrio`.replace(/^Al este del barrio$/, 'Extremo este de la avenida')); }); game.events.on('arrived', ready); } else { game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : '')); ready(); }
   if (game.night && game.player.a.goggles) game.later(4, () => { if (!game.player.a.nvg) game.hud.toast('N baja el visor nocturno'); });
-  if (game.net) game.net.T.grace = performance.now() + 120000; requestAnimationFrame(frame);
+  if (game.net) game.net.T.grace = performance.now() + 120000; last = acc = 0; if (game.net) keepAlive(); raf = requestAnimationFrame(frame);
 }
 // quien cierra la pestaña se despide, y los demás no esperan a darle por perdido
-addEventListener('pagehide', () => { if (game.net && !game.ended) game.net.T.destroy(); });
+addEventListener('pagehide', () => { if (game.net && !game.ended) game.net.T.destroy(); else if (lobby.active) lobby.T?.destroy(); });
 
 // objeto roto: queda aplastado y oscuro
 game.events.on('propBroken', (p) => game.scenery?.crush(p));
@@ -325,15 +330,35 @@ function endGame(win, why, done) {
   $('endS').textContent = win ? 'Todos los hostiles del ' + (game.D?.name || 'Sector Bravo').toLowerCase() + ' han sido neutralizados.' : why ? why : 'Causa: ' + (pc.a.health.cause || 'heridas') + '.';
   $('endOps').innerHTML = ''; $('again').textContent = 'Volver al menú'; if (why === 'jornada') { const V = game.warView || {}; $('endT').textContent = 'Fin de la jornada'; $('endS').textContent = `La Reconquista queda guardada. ${V.own || 0} ${V.own === 1 ? 'sector nuestro' : 'sectores nuestros'}, ${V.nc || 0} de 6 capitales.`; }
   game.rep?.destroy(); game.rep = game.diary.tr.size && game.diary.length > 5 ? new Report(game) : null; $('endRep').hidden = !game.rep; if (game.rep) $('endRep').replaceChildren(game.rep.el);
-  if (done) { const F = { exito: ['Operación cumplida', 'El equipo cumple los objetivos.'], parcial: ['Resultado parcial', 'Parte de los objetivos se ha cumplido.'], fracaso: ['Operación fallida', 'No se ha cumplido el objetivo.'], fin: ['Equipo extraído', 'El equipo sale del territorio.'] }[done.st]; $('endT').textContent = done.again ? (done.st === 'exito' ? 'Misión cumplida' : done.st === 'parcial' ? 'Misión a medias' : 'Misión fallida') : F[0]; if (done.again && !game.net) { $('againQ').hidden = false; $('againQ').onclick = () => { store.set('again', { map: opts.map, seed: opts.seed }); leave(); }; $('again').classList.remove('pri'); } $('endS').textContent = done.txt ? done.txt : `${done.name}. ${F[1]}${game.humans.every((h) => !h.alive || h.gone) ? ' Han caído todos los operadores.' : ''}`; $('endOps').innerHTML = [...done.main, ...done.sec].map(([q, k]) => `<p class="${k === 1 ? 'ok' : k === 2 ? 'no' : ''}">${k === 1 ? 'Cumplido' : k === 2 ? 'Fallido' : 'Sin cumplir'}: ${q}</p>`).join(''); }
+  if (done) { const F = { exito: ['Operación cumplida', 'El equipo cumple los objetivos.'], parcial: ['Resultado parcial', 'Parte de los objetivos se ha cumplido.'], fracaso: ['Operación fallida', 'No se ha cumplido el objetivo.'], fin: ['Equipo extraído', 'El equipo sale del territorio.'] }[done.st]; $('endT').textContent = done.again ? (done.st === 'exito' ? 'Misión cumplida' : done.st === 'parcial' ? 'Misión a medias' : 'Misión fallida') : F[0]; if (done.again && (!game.net || game.net.isHost)) { $('againQ').hidden = false; $('againQ').onclick = again; $('again').classList.remove('pri'); } $('endS').textContent = done.txt ? done.txt : `${done.name}. ${F[1]}${game.humans.every((h) => !h.alive || h.gone) ? ' Han caído todos los operadores.' : ''}`; $('endOps').innerHTML = [...done.main, ...done.sec].map(([q, k]) => `<p class="${k === 1 ? 'ok' : k === 2 ? 'no' : ''}">${k === 1 ? 'Cumplido' : k === 2 ? 'Fallido' : 'Sin cumplir'}: ${q}</p>`).join(''); }
   const acc = pc.shots ? Math.round((game.stats.hits / pc.shots) * 100) : 0;
   $('endStats').innerHTML = [['Tiempo', `${((t = done ? done.t : t) / 60) | 0}:${String(t % 60).padStart(2, '0')}`], ['Disparos', pc.shots], ['Impactos', game.stats.hits], ['Precisión', acc + ' %'], ['Hostiles neutralizados', done ? done.kills : `${game.hostiles.filter((x) => !x.a.alive).length} / ${game.hostiles.length}`], ['Equipo', `${(game.mates || game.squad).filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} / ${(game.mates || game.squad).length + 1} en pie`], ['Bajas propias', pc.kills], ...(game.civil && (done ? done.civ : game.civil.killed[0]) ? [['Civiles muertos por nuestro fuego', done ? done.civ : game.civil.killed[0]]] : []), ['Daño recibido', Math.round(pc.dmgTaken)], ['Sangre', Math.max(0, Math.round(pc.a.health.blood)) + ' ml'], ['Material médico usado', pc.a.medUsed || 0]].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   if (done && done.fx) { $('endOps').insertAdjacentHTML('beforeend', `<h4>Consecuencias</h4>${done.fx.map((q) => `<p>${q}</p>`).join('')}`); $('again').textContent = 'Volver a la campaña'; if (done.saved === false) $('endOps').insertAdjacentHTML('beforeend', '<p class="no">El navegador no ha dejado guardar la campaña.</p>'); }
   // partidas sueltas: los compañeros que vuelven ganan experiencia; de quien cae no queda nada
   if (!menu.camp && !game.lib && !(game.net && !game.net.isHost) && game.time > 90 && !/conexión|anfitrión/.test(why || '')) { const V = store.get('vets', {}), up = [], st = done ? done.st : win ? 'exito' : 'fracaso'; for (const m of game.squad) { if (m.a.rec || m.human) continue; if (!m.a.alive) { delete V[m.name]; continue; } const r = rankIx(m.xp); setVet(m, (m.xp || 0) + gain(st, m.a.kc)); V[m.name] = m.xp; if (rankIx(m.xp) > r) up.push(`${m.name} ya es ${rankOf(m.xp)}`); } store.set('vets', V); $('endOps').innerHTML += up.map((q) => `<p class="ok">${q}</p>`).join(''); }
   if (!/conexión|anfitrión/.test(why || '')) { const MT = game.mates || game.squad; addRecord({ at: Date.now(), n: why === 'jornada' ? 'Reconquista de Karzhán' : done ? done.name : `Limpieza de ${game.D.name}`, m: game.net ? 'En red' : '', r: why === 'jornada' ? 'fin' : done ? done.st : win ? 'limpio' : 'caido', role: pc.a.role, t, k: pc.kills, sh: pc.shots, hi: game.stats.hits, dead: pc.a.alive ? 0 : 1, eq: `${MT.filter((x) => x.a.alive).length + (pc.a.alive ? 1 : 0)} de ${MT.length + 1}` }); }
+  // en red, la conexión sigue: desde ya se está otra vez en la sala, aunque aún se mire el resultado
+  if (game.net) { const sala = lobby.resume(); $('again').textContent = sala ? 'Volver a la sala' : 'Volver al menú'; if (!sala) $('againQ').hidden = true; }
   $('scrEnd').hidden = false; document.body.classList.remove('playing'); if (game.rep) requestAnimationFrame(() => { game.rep.fit(); game.rep.toggle(true); });
 }
+// ---- de la partida al menú, sin recargar la página. Se suelta lo de ese mapa y se conserva lo que cuesta hacer (sonidos, efectos de la gráfica, dibujos) y
+// la conexión con los demás. Si algo falla, se recarga, como se hacía antes. Las guerras de la campaña antigua también recargan
+const BODY = new Set(['touch', 'camp', 'karz', 'mpClient']);
+function clean() {
+  const g = game, A = g.audio, touch = g.touch; cancelAnimationFrame(raf); raf = 0; clearTimeout(g.waitT); g.running = false; if (g.invUI) closeUI(); if (zeus.on) zeus.close(); g.running = g.ended = g.booting = g.paused = false;
+  g.apr?.destroy(); g.rep?.destroy(); g.orderMenu?.destroy(); g.wires.hide(); g.eyeA = null; arena.clear(); if (g.gen && g.gen.w) g.gen.w.terminate(); g.renderer?.free(); SND = (A.close && A.close()) || SND;
+  for (const e of [...document.body.children]) if (own && !own.has(e)) e.remove(); for (const id of ['mapSlot', 'radio', 'prompt', 'quick', 'sqRows']) document.getElementById(id)?.replaceChildren(); for (const e of [...$('mapov').children]) if (!['mapSlot', 'mapInfo'].includes(e.id)) e.remove(); $('mapov').className = ''; $('mapov').hidden = true; $('mapInfo').hidden = false; $('toast').style.opacity = 0; for (const c of [...document.body.classList]) if (!BODY.has(c)) document.body.classList.remove(c);
+  for (const k in g) if (!(k in KEEP)) delete g[k]; newGame({ showFps: opts.fps }, g); Object.assign(g, KEEP); g.touch = touch; for (const k in EVS) for (const f of EVS[k]) g.events.on(k, f); inp.locked = false; inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; inp.touchAim = null; acc = last = 0;
+}
+function toMenu(o = {}) {
+  if (menu.camp) { leave(); return false; } try { clean(); } catch (e) { console.error('al volver al menú', e); leave(); return false; }
+  $('scrEnd').hidden = $('scrPause').hidden = true; $('scrStart').hidden = false; $('mProgBox').hidden = true; $('restart').hidden = false; $('setBox2').hidden = true; $('againQ').hidden = true; $('again').classList.add('pri'); menu.locked = false; $('netBtn').disabled = false; document.querySelectorAll('#mNav button, .logo').forEach((b) => (b.disabled = false)); try { navigator.keyboard?.unlock(); } catch (e) { /* no lo tiene */ }
+  // en red el invitado llevaba los ajustes del anfitrión; fuera de la sala vuelven los suyos, y el barrio cambia si no se pidió repetirlo
+  if (lobby.state !== 'client') { opts.diff = store.get('diff', 'veterano'); opts.time = store.get('time', 'dusk'); } const sq = store.get('squad', null); opts.squad = Array.isArray(sq) && sq.length && sq.length < SQUAD_MAX && !sq.some((r) => !ROLES[r]) ? sq : squadRoles(opts.role); if (!o.same && lobby.state !== 'client' && opts.map === 'proc' && !opts.seedLock) { opts.seed = (Math.random() * 1e9) >>> 0 || 1; store.set('seed', opts.seed); }
+  menu.view('ops', lobby.active ? 'coop' : 'solo'); menu.team(); if (lobby.state !== 'started') mapPreview(); updateGo(lobby); if (lobby.state === 'host') lobby.sendLobby(); menu.bd?.back(); friends.pending(1200); return true;
+}
+// la misma misión otra vez, sin pasar por el menú. En red la empieza el anfitrión y a los demás les arranca sola
+function again() { const map = opts.map, seed = opts.seed; if (menu.camp) { store.set('again', { map, seed }); leave(); return; } if (!toMenu({ same: 1 })) return; opts.map = map; opts.seed = seed; setTimeout(() => { if (lobby.state === 'client') return; if (lobby.state === 'host') lobby.start(); else $('go').click(); }, 160); }
 // botón «atrás» de la app Android: pausa en lugar de salir
 window.__back = () => { if (uiOpen()) closeUI(); else togglePause(); };
 function togglePause(v) {
@@ -348,7 +373,7 @@ function togglePause(v) {
 }
 
 // ---------------------------------------------------------------- bucle
-let acc = 0, last = 0;
+let acc = 0, last = 0, raf = 0;
 // a quién sigue la cámara: tu operador; en red, si has caído, a un compañero en pie (unos segundos después)
 function viewActor() {
   const me = game.player.a; if (game.zeus && game.zeus.body) return me; if (!game.net || me.alive || game.time - (me.deathT ?? game.time) < 3) return me;
@@ -419,11 +444,19 @@ function step(dt) {
   stepWorld(game, dt, inp); inp.press.clear();
 }
 game.onInput = squadOrders;
+// el tiempo que pasa, en pasos de simulación. Lo que no da tiempo a simular se apunta en `lost`: el reloj que ven los demás no se retrasa con un tirón de aquí
+function advance(now) {
+  const dtMs = (game.dtMs = last ? now - last : 16); last = now; const dt = Math.min(0.1, dtMs / 1000); game.lost = (game.lost || 0) + dtMs / 1000 - dt;
+  if (!game.paused && !game.ended && !zeus.frozen) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) { game.lost += acc; acc = 0; } } else game.lost += dt; return dt;
+}
+// en red, con la ventana tapada o minimizada, el navegador deja de dibujar y la partida se congelaba para todos: un reloj aparte la sigue llevando
+function keepAlive() {
+  const f = () => { if (document.hidden && game.running && !game.ended && game.net) advance(performance.now()); }; try { const u = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'])), w = new Worker(u); w.onmessage = f; w.onerror = () => arena.every(f, 33); arena.add(() => { w.terminate(); URL.revokeObjectURL(u); }); } catch (e) { arena.every(f, 33); }
+}
 function frame(now) {
-  if (!game.running && !game.ended) return; requestAnimationFrame(frame);
-  const dtMs = last ? now - last : 16; last = now; const dt = Math.min(0.1, dtMs / 1000);
+  if (!game.running && !game.ended) return; raf = requestAnimationFrame(frame);
+  game.frameN = (game.frameN || 0) + 1; const dt = advance(now);
   const R = game.renderer, W = game.world, pc = game.player, me = pc.a, pa = viewActor();
-  game.frameN = (game.frameN || 0) + 1; if (!game.paused && !game.ended && !zeus.frozen) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) acc = 0; }
   const alpha = clamp(acc / DT, 0, 1), rt = game.paused ? 0 : dt;
   // de camino: mientras dura la escena no hace falta dibujar la partida
   if (game.apr) { const A = game.arr; if (game.apr.render(rt, inp)) { game.audio.update(rt, { listener: { x: me.x, y: me.y }, indoor: false, night: game.night, trees: [], player: { breath: 0, heart: 0 } }); R.adaptive(16); game.camCut = 1; return; } if (A.over && A.t > A.S + 4) { game.apr.destroy(); game.apr = null; } }
@@ -484,8 +517,11 @@ function frame(now) {
   // el ojo: adaptación a la oscuridad y al deslumbramiento
   { const dk = game.env.dark ?? (game.night ? 1 : 0), eye = game.eyeA || (game.eyeA = new Eye()), k = eye.update(rt, { dark: dk, nv: game.nvK, nvK: { amber: 0.55, white: 0.38 }[opts.nvg] || 0.3, indoor: W.indoor(pa.x, pa.y), own: pa.flashlight, x: pa.lx, y: pa.ly, lights, los: (x, y) => W.los(pa.lx, pa.ly, 1.5, x, y, 1.4) }); R.compShader.uniforms.uExpo = game.env.expo * game.adX * (Z ? (dk > 0.5 ? 1.7 : 0.82) : pa.alive ? k : lerp(1, 0.8, dk)); }
   R.frame({ haze: game.gunFx.haze, time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z || (pa.ride && pa.ride.z > 3) ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
-  R.adaptive(dtMs);
+  R.adaptive(game.dtMs);
   game.audio.update(rt, { listener: Z ? { x: cam.x, y: cam.y } : { x: pa.x, y: pa.y }, indoor: !Z && W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
   if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); game.invUI.update(); game.libUI?.update(); }
   if (game.mapOpen) game.hud.showMap(true); zeus.frame(dt);
 }
+// lo que no es de una partida sino del programa: lo que main.js ha colgado de `game` y lo que escucha de ella. Se repone al empezar otra (clean)
+const EVS = {}; for (const k in game.events.h) { const L = game.events.h[k].slice(game.h0[k] || 0); if (L.length) EVS[k] = L; }
+const KEEP = {}; for (const k of ['wires', 'puzzle', 'onInput', 'giveOrder', 'askEvac', 'askLead', 'askFire', 'mapShut', 'openLib', 'openRadio', 'askLib', 'askSupport']) KEEP[k] = game[k];

@@ -61,7 +61,7 @@ export class Backdrop {
   }
   // la otra escena: se apaga la que hay, se cambia y se enciende
   next() { this.k = (this.k + 1) % ESC.length; store.set('uiEsc', this.k); if (this.dead || this.lost) { this.flat(); return; } if (still() || !this.E || !this.raf) { this.load(); return; } this.goal = 0; clearTimeout(this.tn); this.tn = setTimeout(() => this.load(), 380); }
-  wake() { if (this.dead || this.lost || !this.E) return; if (still()) { this.fade = 1; this.frame(0); return; } if (!this.raf && !this.frozen) { this.last = 0; this.raf = requestAnimationFrame((t) => this.tick(t)); } else if (this.frozen) this.frame(0); }
+  wake() { if (this.dead || this.lost || this.gone || !this.E) return; if (still()) { this.fade = 1; this.frame(0); return; } if (!this.raf && !this.frozen) { this.last = 0; this.raf = requestAnimationFrame((t) => this.tick(t)); } else if (this.frozen) this.frame(0); }
   tick(ts) { this.raf = 0; if (this.lost || still()) return; if (!this.on() || document.hidden) return; this.raf = requestAnimationFrame((t) => this.tick(t)); if (ts - this.last < 14 || !this.ready(ts)) return; if (this.frozen) { cancelAnimationFrame(this.raf); this.raf = 0; return; } const dt = this.last ? Math.min(0.1, (ts - this.last) / 1000) : 0.016; this.last = ts; this.frame(dt); this.sync = this.g.fenceSync(this.g.SYNC_GPU_COMMANDS_COMPLETE, 0); this.sent = ts; this.g.flush(); }
   frame(dt) {
     const g = this.g, u = this.u, E = this.E, cv = this.cv, k = Math.min(1.25, devicePixelRatio || 1) * (innerWidth > 2000 ? 0.75 : 1) * (this.res || 1), W = Math.max(2, Math.round(cv.clientWidth * k)), H = Math.max(2, Math.round(cv.clientHeight * k)); if (W < 8) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -75,7 +75,8 @@ export class Backdrop {
   ready(ts) {
     const g = this.g; if (!this.sync) return true; const s = g.clientWaitSync(this.sync, 0, 0); if (s === g.TIMEOUT_EXPIRED) return false; g.deleteSync(this.sync); this.sync = null; const ms = ts - this.sent; this.slow = (this.slow || 0) + (ms > 70 ? 1 : -0.5); if (this.slow < 0) this.slow = 0; if (this.slow > 6 && this.fade > 0.99) { this.slow = 0; if ((this.res = (this.res || 1) * 0.6) < 0.3) this.frozen = true; } return true;
   }
-  // al salir a la partida solo se para. Soltar ahora las texturas o el contexto obliga a esperar a que la gráfica acabe todo lo que tiene en cola, también lo
-  // de la partida que se está preparando; se sueltan bastante después, con la gráfica ya libre
-  drop() { this.gone = true; if (this.dead || this.lost) return; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.lost = true; this.cv.style.display = 'none'; setTimeout(() => { for (const t of this.tex) this.g.deleteTexture(t); this.E = null; }, 60000); }
+  // al salir a la partida solo se para. Soltar ahora las texturas obliga a esperar a que la gráfica acabe todo lo que tiene en cola, también lo de la
+  // partida que se está preparando; se sueltan bastante después, con la gráfica ya libre. Al volver a la portada se cargan otra vez
+  drop() { this.gone = true; if (this.dead || this.lost) return; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; clearTimeout(this.ft); this.ft = setTimeout(() => { const g = this.g; this.tex.forEach((t, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, 1, 1, 0, g.RGB, g.UNSIGNED_BYTE, new Uint8Array(3)); }); this.E = null; }, 60000); }
+  back() { if (!this.gone) return; this.gone = false; clearTimeout(this.ft); if (this.dead || this.lost) return; this.sync = null; this.fade = 0; if (this.E) this.wake(); else this.load(); }
 }

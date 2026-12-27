@@ -7,16 +7,19 @@
 import { Mqtt, brokerList, frameJSON, frameBin, unframe, ownServer, BROKERS } from './relay.js';
 // PROTO cambia con cada cambio de formato y se comprueba al entrar en la sala. El nombre de la sala NO cambia: así una
 // versión vieja y una nueva se encuentran y reciben «Tenéis versiones distintas del juego», en vez de no verse.
-export const PROTO = 'uc-v14';
+export const PROTO = 'uc-v15';
 const ID_PREFIX = 'urbancombat-uc-v1-';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const newCode = () => Array.from({ length: 5 }, () => ALPHA[(Math.random() * ALPHA.length) | 0]).join('');
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
 
+// PeerJS abre el canal «u» sin orden, pero reenviando lo perdido: con mala conexión las posiciones viejas atascan a las nuevas. Lo que se pierde, se pierde
+function looseU() { const P = window.RTCPeerConnection && RTCPeerConnection.prototype; if (!P || P.__suelto) return; const mk = P.createDataChannel; P.__suelto = true; P.createDataChannel = function (l, o) { return mk.call(this, l, l === 'u' ? { ordered: false, maxRetransmits: 0 } : o); }; }
+const FULL = 32768; // más que esto sin salir: la conexión no da abasto y la instantánea se salta
 let libP = null;
 export function loadPeerLib() {
   if (window.Peer) return Promise.resolve();
-  if (!libP) libP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => (window.Peer ? res() : rej(new Error('PeerJS no se ha cargado'))); s.onerror = () => rej(new Error('No se pudo cargar vendor/peerjs.min.js')); document.head.appendChild(s); });
+  if (!libP) libP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => (window.Peer ? (looseU(), res()) : rej(new Error('PeerJS no se ha cargado'))); s.onerror = () => rej(new Error('No se pudo cargar vendor/peerjs.min.js')); document.head.appendChild(s); });
   return libP;
 }
 // Servidores ICE. STUN descubre la dirección pública (basta en la mayoría de routers domésticos); TURN retransmite
@@ -70,7 +73,7 @@ class Link {
   constructor(t, peerId) { this.t = t; this.peerId = peerId; this.r = null; this.u = null; this.idx = -1; this.lastRx = performance.now(); this.rtt = 0; this.closed = false; }
   isOpen() { return !!(this.r && this.r.open); }
   send(m) { if (this.r && this.r.open) { try { this.r.send(m); } catch (e) { console.warn('envío fallido', e); } } }
-  sendBin(b) { const c = this.u && this.u.open ? this.u : null; if (!c) return; try { c.send(b); } catch (e) { /* canal lleno o cerrado: la siguiente instantánea lo corrige */ } }
+  sendBin(b) { const c = this.u && this.u.open ? this.u : null; if (!c || (c.dataChannel && c.dataChannel.bufferedAmount > FULL)) return; try { c.send(b); } catch (e) { /* canal lleno o cerrado: la siguiente instantánea lo corrige */ } }
 }
 
 // jugador conectado por un servidor de retransmisión MQTT
@@ -78,7 +81,7 @@ class RLink {
   constructor(t, conn, base, cid, out) { this.t = t; this.conn = conn; this.base = base; this.cid = cid; this.peerId = 'r:' + cid; this.out = out; this.idx = -1; this.lastRx = performance.now(); this.rtt = 0; this.closed = false; this.relay = true; this.via = conn.b.name; }
   isOpen() { return this.conn.open; }
   send(m) { this.conn.publish(this.out, frameJSON(m)); }
-  sendBin(b) { this.conn.publish(this.out, frameBin(b)); }
+  sendBin(b) { if (!this.conn.jam(FULL)) this.conn.publish(this.out, frameBin(b)); }
 }
 const topicBase = (code) => 'polvorojo/v1/' + code + '/';
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -137,11 +140,10 @@ export class Transport {
     onStatus && onStatus(ownServer() ? 'Conectando con el servidor de la partida…' : 'Sin conexión directa: probando por servidor de retransmisión…');
     return await this.joinRelay(code);
   }
+  // se prueban todos los servidores a la vez y se queda el que antes conteste, que es el de menos retardo
   async joinRelay(code) {
-    const base = topicBase(code), cid = rid();
-    for (const b of brokerList()) {
-      let c; try { c = await new Mqtt(b).connect(); } catch (e) { continue; }
-      const L = new RLink(this, c, base, cid, base + 'h/' + cid); L.idx = 0;
+    const base = topicBase(code), go = brokerList().map(async (b) => {
+      const c = await new Mqtt(b).connect(), cid = rid(), L = new RLink(this, c, base, cid, base + 'h/' + cid); L.idx = 0;
       const ok = await new Promise((res) => {
         const to = setTimeout(() => res(false), 5000);
         c.onmsg = (topic, p) => { const f = unframe(p); if (!f) return;
@@ -152,10 +154,10 @@ export class Transport {
         c.subscribe(base + 'c/' + cid); c.subscribe(base + 'all');
         setTimeout(() => L.send({ t: '_hi' }), 150);
       });
-      if (!ok) { c.close(); continue; }
-      this.mq = [c]; c.onclose = () => this.drop(L, 'servidor caído'); this.links.set(L.peerId, L); this.startHeartbeat(); return L;
-    }
-    throw { type: 'relay-none' };
+      if (!ok) { c.close(); throw new Error('sin respuesta'); } return L;
+    });
+    let L; try { L = await Promise.any(go); } catch (e) { throw { type: 'relay-none' }; } for (const p of go) p.then((q) => { if (q !== L) { q.send({ t: '_bye' }); q.conn.close(); } }, () => {});
+    this.mq = [L.conn]; L.conn.onclose = () => this.drop(L, 'servidor caído'); this.links.set(L.peerId, L); this.startHeartbeat(); return L;
   }
   async joinRTC(code) {
     await this.open(null);
@@ -188,10 +190,12 @@ export class Transport {
   startHeartbeat() { clearInterval(this.hb); let last = performance.now(); this.hb = setInterval(() => { const now = performance.now(), stalled = now - last > 2500; last = now;
     for (const L of [...this.links.values()]) { if (L.closed) continue; if (stalled) L.lastRx = now; L.send({ t: '_ping', s: now }); if (now - L.lastRx > this.patience()) this.drop(L, 'sin respuesta'); } }, 1000); }
   drop(L, why) { if (L.closed) return; L.closed = true; this.links.delete(L.peerId); try { if (L.relay) { L.send({ t: '_bye' }); if (!this.isHost) L.conn.close(); } else { L.r?.close(); L.u?.close(); } } catch (e) {} this.emit('drop', L, why); }
+  // acabada la partida, la sala vuelve a admitir gente con el mismo código
+  reopen() { this.started = false; this.on = {}; this.grace = performance.now() + 60000; for (const L of this.links.values()) L.lastRx = performance.now(); const p = this.peer; if (this.isHost && p && p.disconnected && !p.destroyed) try { p.reconnect(); } catch (e) { console.warn('señalización', e.message); } }
   list() { return [...this.links.values()].filter((L) => !L.closed && L.isOpen()); }
   broadcast(m, except) { for (const L of this.list()) if (L !== except) L.send(m); }
   // grupos de envío de instantáneas: cada invitado directo por su cuenta; los de un mismo servidor de retransmisión,
   // juntos (una sola publicación les llega a todos)
-  binGroups() { const out = [], by = new Map(); for (const L of this.list()) { if (!L.relay) { out.push({ links: [L], send: (b) => L.sendBin(b) }); continue; } let G = by.get(L.conn); if (!G) { G = { links: [], send: (b) => L.conn.publish(L.base + 'all', frameBin(b)) }; by.set(L.conn, G); out.push(G); } G.links.push(L); } return out; }
+  binGroups() { const out = [], by = new Map(); for (const L of this.list()) { if (!L.relay) { out.push({ links: [L], send: (b) => L.sendBin(b) }); continue; } let G = by.get(L.conn); if (!G) { G = { links: [], send: (b) => { if (!L.conn.jam(FULL)) L.conn.publish(L.base + 'all', frameBin(b)); } }; by.set(L.conn, G); out.push(G); } G.links.push(L); } return out; }
   destroy() { this.closing = true; clearInterval(this.hb); for (const L of this.links.values()) { L.closed = true; try { if (L.relay) L.send({ t: '_bye' }); else { L.r?.close(); L.u?.close(); } } catch (e) {} } this.links.clear(); for (const c of this.mq || []) try { c.close(); } catch (e) {} this.mq = []; try { this.peer?.destroy(); } catch (e) {} this.peer = null; this.closing = false; }
 }

@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v14
+# Protocolo de red · uc-v15
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -208,3 +208,23 @@ si se tiene algún amigo, se ha copiado el enlace de amistad o se está en una s
 - Llega por hasta tres servidores a la vez: `ts` descarta repetidos y atrasados.
 - Enlaces: `#sala=ABCDE` entra directo; `#amigo=<id>.<clave>.<nombre>` empareja sin preguntar. La clave cambia cada semana y la anterior vale otra más.
 - `hello.fid` y `lobby.players[].fid` llevan el identificador, para poder añadir a quien está en la sala.
+
+## Fluidez (uc-v15)
+
+- **Hora de los paquetes**: es la de la partida más `game.lost`, lo que esa máquina no ha podido simular por un tirón. Así un atasco del que manda no
+  retrasa su reloj ante los demás.
+- **Reproducción** (`js/net/clock.js`): cada máquina lleva un reloj por emisor, que avanza al paso de la simulación. El colchón (50–400 ms) se mide con lo que
+  tarda y se separa lo recibido en los últimos 2,5 s. Sin datos, el movimiento se prolonga 0,15 s como mucho y la diferencia se corrige sin salto.
+- **Disparos de un invitado**: `fire.vt` es la hora del anfitrión que tenía en pantalla. El anfitrión comprueba esas balas contra dónde estaba cada enemigo
+  entonces (`past`, hasta 0,45 s atrás).
+- **Canal `u`**: sin reenvíos (`maxRetransmits: 0`). Con más de 32 KB sin salir se salta la instantánea. Por retransmisión se prueban todos los servidores a la
+  vez y se usa el que antes contesta.
+- **Ventana tapada o minimizada**: un Worker sigue llevando la simulación, para que la partida no se congele a los demás.
+- **`state`** lleva a todos los personajes, también en los mapas de barrio: faltaban los vecinos creados mientras el invitado cargaba, y el resumen no
+  coincidía nunca (se repetía el mundo entero cada 3 s).
+- **`carga {id}`** (anfitrión → todos): alguien ha puesto una carga en esa instalación (`js/sim/demo.js`).
+
+## De una partida a la siguiente
+
+Al acabar, `Lobby.resume()` devuelve a todos a la misma sala con la conexión abierta; `clean()` y `toMenu()` (main.js) sueltan solo lo de esa partida
+(`js/core/arena.js`) y no recargan la página. Al empezar la siguiente, a los invitados les arranca aunque sigan mirando el resultado.

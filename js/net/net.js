@@ -3,7 +3,8 @@
 //    cristales y objetos. Es la autoridad sobre el daño a todo el mundo, también a los demás jugadores.
 //  · Cada JUGADOR controla su propio operador en su máquina (movimiento, puntería, inventario, menú
 //    médico, recargas): no hay retraso al moverse. Envía su estado 30 veces por segundo y sus disparos.
-//  · El resto de personajes son MARIONETAS: se colocan interpolando instantáneas (75 ms de colchón).
+//  · El resto de personajes son MARIONETAS: se colocan interpolando instantáneas, con un colchón que se ajusta a la conexión (clock.js).
+//    Las balas de un invitado se comprueban contra donde él veía a cada enemigo al disparar (past).
 //  · Las balas que se ven en los invitados son visuales (impactos, agujeros, chasquidos); el daño llega
 //    del anfitrión como mensaje («hurt»/«hfx»). Las granadas igual: el anfitrión decide dónde estallan.
 //  · Lo compartido (cerraduras, botín, munición que cambia de manos) lo decide el anfitrión: el invitado pide y él valida.
@@ -18,6 +19,7 @@ import { applyTreat, strideOf } from '../sim/actors.js';
 import { uidSpace, ROLES, ammoState, packItem, unpackItem, suits, receiveItems } from '../sim/items.js';
 import { clamp, lerp } from '../core/util.js';
 import { packAct, openAct, careCues } from '../sim/care.js';
+import { Play, around, pace, coast, glide } from './clock.js';
 import { encode, decode, encodeVeh, decodeVeh, wrapA } from './codec.js';
 import { healthOf } from '../war/return.js';
 import { packInv } from '../sim/items.js';
@@ -27,7 +29,7 @@ export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 
   'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea', 'lace', 'watch', 'roll', 'dust', 'salute', 'fist', 'chute', 'wave', 'shoo', 'armup', 'vault', 'daze', 'flung', 'canon', 'canoff', 'bitten', 'bite', 'bitehold', 'bark', 'sniff', 'scratch', 'dogshake', 'magchk', 'take'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
-const DELAY = 0.075, now = () => performance.now() / 1000;
+const now = () => performance.now() / 1000;
 const F = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192, over: 16384, sit: 32768 };
 // quien está a más de esto de un invitado no se ve ni se oye con detalle desde allí (más lo que alcance de más hacia donde mira: ranges.js):
 // su posición va una de cada FAR_N instantáneas en vez de en todas
@@ -52,13 +54,17 @@ export class NetGame {
   // T: Transport ya conectado · roster: [{ name, role }] (índice 0 = anfitrión) · me: mi índice · hooks: funciones de main.js
   constructor(game, T, roster, me, hooks) {
     this.g = game; this.T = T; this.roster = roster; this.me = me; this.isHost = me === 0; this.h = hooks;
-    this.byId = new Map(); this.off = {}; this.sendT = 0; this.teamT = 0; this.hpT = 0; this.xseq = 0; this.cseq = 0; this.xmap = new Map(); this.loaded = new Set(); this.started = false; this.stats = { rx: 0, tx: 0 };
+    this.byId = new Map(); this.play = {}; this.sendT = 0; this.teamT = 0; this.hpT = 0; this.xseq = 0; this.cseq = 0; this.xmap = new Map(); this.loaded = new Set(); this.started = false; this.stats = { rx: 0, tx: 0 };
     this.snapN = 0; this.digT = 1; this.mis = 0; this.acks = {}; this.no = {}; this.parts = {}; this.hold = null; this.syncs = 0; uidSpace(me);
     T.started = true; T.grace = Infinity;
     T.on.msg = (L, m) => { try { this.onMsg(L, m); } catch (e) { console.error('red: mensaje', m && m.t, e); } };
     T.on.bin = (L, b) => { try { this.onBin(L, b); } catch (e) { console.error('red: instantánea', e); } };
     T.on.drop = (L, why) => this.onDrop(L, why);
   }
+  // hora de esta máquina para los demás: la de la partida más lo que se haya perdido en tirones. Así un atasco aquí no descuadra el reloj de nadie
+  get clk() { return this.g.time + (this.g.lost || 0); }
+  // dónde estaba un enemigo hace `lag` segundos, tal como se mandó
+  past(a, lag) { const H = a.hs; if (!H || !H.length || a.team === 0 || a.veh) return a; const t = this.clk - lag, n = H.length; if (t >= H[n - 1][0]) { const q = H[n - 1], k = clamp((t - q[0]) / Math.max(1e-3, this.clk - q[0]), 0, 1); return { x: lerp(q[1], a.x, k), y: lerp(q[2], a.y, k) }; } for (let i = n - 2; i >= 0; i--) if (H[i][0] <= t) { const p = H[i], q = H[i + 1], k = (t - p[0]) / Math.max(1e-3, q[0] - p[0]); return { x: lerp(p[1], q[1], k), y: lerp(p[2], q[2], k) }; } return { x: H[0][1], y: H[0][2] }; }
   get name() { return this.roster[this.me].name; }
   link(idx) { return this.T.list().find((L) => L.idx === idx); }
   // ---------------------------------------------------------------- envío
@@ -90,9 +96,8 @@ export class NetGame {
   // el movimiento lo manda quien conduce; el estado (piezas, puertas, plazas, fuego), el anfitrión, cuando cambia
   sendVehicles(dt) { this.vehT = (this.vehT || 0) - dt; if (this.vehT > 0) return; this.vehT = 0.1; const V = this.g.vehicles; for (const v of V.list) if (v.dirty) { v.dirty = false; v.rev++; this.toReady(Object.assign({ t: 'veh' }, V.state(v))); } }
   moveVehicle(v, dt) {
-    const B = v.nb || (v.nb = []), d = v.seats[0], src = this.isHost ? (d ? d.owner : 0) : 0, off = this.off[src]; if (!B.length || off === undefined) { v.vx *= 0.9; v.vy *= 0.9; v.w *= 0.9; return; } const rt = now() + off - DELAY; let s0 = B[0], s1 = B[0], k = 0;
-    if (rt >= B[B.length - 1].t) s0 = s1 = B[B.length - 1]; else if (rt > B[0].t) for (let i = 0; i + 1 < B.length; i++) if (B[i].t <= rt && B[i + 1].t >= rt) { s0 = B[i]; s1 = B[i + 1]; k = (rt - s0.t) / Math.max(1e-4, s1.t - s0.t); break; }
-    if (s0 === s1) { const e = clamp(rt - s1.t, 0, 0.25); v.x = s1.x + s1.vx * e; v.y = s1.y + s1.vy * e; v.h = s1.h + s1.w * e; } else { v.x = lerp(s0.x, s1.x, k); v.y = lerp(s0.y, s1.y, k); v.h = lerpA(s0.h, s1.h, k); }
+    const B = v.nb || (v.nb = []), d = v.seats[0], src = this.isHost ? (d ? d.owner : 0) : 0, P = this.play[src]; if (!B.length || !P || P.t === null) { v.vx *= 0.9; v.vy *= 0.9; v.w *= 0.9; return; } const rt = P.t, [s0, s1, k] = around(B, rt), ext = s0 === s1; let x, y;
+    if (ext) { const e = coast(rt - s1.t); x = s1.x + s1.vx * e; y = s1.y + s1.vy * e; v.h = s1.h + s1.w * e; } else { x = lerp(s0.x, s1.x, k); y = lerp(s0.y, s1.y, k); v.h = lerpA(s0.h, s1.h, k); } const V = pace(s0, s1), q = glide(v, x, y, V[0], V[1], ext && rt > s1.t, P.snap, dt, 6); v.x = x + q.ex; v.y = y + q.ey;
     if (Math.abs(v.h - v.ph) > Math.PI) v.ph += Math.sign(v.h - v.ph) * Math.PI * 2; const fin = rt - s1.t > 0.3 ? 0 : 1; v.vx = lerp(s0.vx, s1.vx, k) * fin; v.vy = lerp(s0.vy, s1.vy, k) * fin; v.w = lerp(s0.w, s1.w, k) * fin; v.st = s1.st; v.thr = s1.thr; v.rpm += (s1.rpm - v.rpm) * Math.min(1, dt * 12); v.skid = s1.skid; v.slip = s1.slip; if (!v.over) v.roll = s1.roll; }
   onVeh(L, S) {
     const g = this.g, src = this.isHost ? L.idx : 0; for (const s of S.list) { const v = g.vehicles.get(s.id); if (!v || !(Number.isFinite(s.x) && Number.isFinite(s.y))) continue; if (g.vehicles.mine(v)) continue; const d = v.seats[0]; if (this.isHost && !(d && d.owner === src)) continue; const B = v.nb || (v.nb = []), p = B[B.length - 1]; if (p && S.t <= p.t) continue;
@@ -108,7 +113,7 @@ export class NetGame {
   // ---------------------------------------------------------------- por paso de simulación
   update(dt) {
     if (this.camp && !this.isHost) { this.bagT = (this.bagT ?? 3) - dt; if (this.bagT <= 0) { this.bagT = 5; this.sendBag(); } }
-    const g = this.g; this.updatePuppets(dt);
+    const g = this.g, tn = now(); for (const k in this.play) this.play[k].step(dt, tn); this.updatePuppets(dt);
     this.sendT -= dt; this.teamT -= dt; this.hpT -= dt;
     if (this.isHost) {
       this.sendVehicles(dt); if (this.sendT <= 0) { this.sendT = 0.05; this.snapshot(); }
@@ -117,21 +122,22 @@ export class NetGame {
       if (this.hpT <= 0) { this.hpT = 0.5; for (const a of [g.player.a, ...g.squad.map((m) => m.a)]) if (a.alive) this.T.broadcast({ t: 'hp', id: a.id, h: packHealth(a), am: ammoStr(a), w: ammoState(a) }); }
     } else {
       const me = g.player.a;
-      if (this.sendT <= 0) { this.sendT = this.T.list()[0]?.relay ? 0.05 : 1 / 30; const emps = me.mount ? [[me.mount.id, me.mount.aim]] : []; const L = this.T.list()[0]; if (L) for (const b of encode(g.time, me.alive ? [stateOf(me)] : [], emps)) L.sendBin(b); if (L && me.veh && me.seat === 0 && me.alive) for (const b of encodeVeh(g.time, [me.veh])) L.sendBin(b); }
+      if (this.sendT <= 0) { this.sendT = this.T.list()[0]?.relay ? 0.05 : 1 / 30; const emps = me.mount ? [[me.mount.id, me.mount.aim]] : []; const L = this.T.list()[0]; if (L) for (const b of encode(this.clk, me.alive ? [stateOf(me)] : [], emps)) L.sendBin(b); if (L && me.veh && me.seat === 0 && me.alive) for (const b of encodeVeh(this.clk, [me.veh])) L.sendBin(b); }
       if (this.hpT <= 0) { this.hpT = 0.5; if (me.alive) this.toHost({ t: 'hp', id: me.id, h: packHealth(me), am: ammoStr(me), w: ammoState(me) }); }
     }
   }
   // cada invitado recibe a todos los suyos, a quien tiene cerca, y al resto con menos frecuencia
   snapshot() {
     const g = this.g, all = (g.stream ? g.actors.concat(g.stream.sleeping.filter((q) => q.friendly).map((q) => q.a)) : g.actors).filter((a) => a.alive && !a.gone), st = new Map(), far = this.snapN++ % FAR_N === 0, guns = g.emplacements.filter((M) => !M.off);
-    const state = (a) => { let s = st.get(a); if (!s) st.set(a, (s = a.remote && !a.veh ? a.netLast || stateOf(a) : stateOf(a))); return s; };
+    const state = (a) => { let s = st.get(a); if (!s) st.set(a, (s = a.remote && !a.veh && a.netLast ? Object.assign({}, a.netLast, { x: a.x, y: a.y, vx: a.vx, vy: a.vy, aim: a.aim }) : stateOf(a))); return s; };
     const close = (m, x, y) => { const n = NEAR + extra(g, m, x, y); return Math.abs(m.x - x) < n && Math.abs(m.y - y) < n; };
+    { const t = this.clk; for (const a of all) if (a.team !== 0) { const H = a.hs || (a.hs = []); H.push([t, a.x, a.y]); if (H.length > 14) H.shift(); } }
     for (const G of this.T.binGroups()) {
       const me = G.links.map((L) => g.humans.find((h) => h.owner === L.idx)), full = far || me.some((a) => !a || !a.alive); // un caído observa a otro: lo recibe todo
       const own = me.length === 1 ? me[0] : null, ents = [];
       for (const a of all) if (a !== own && (full || a.team === 0 || me.some((m) => close(m, a.x, a.y)))) ents.push(state(a));
-      const emps = guns.filter((M) => full || me.some((m) => close(m, M.x, M.y))).map((M) => [M.id, M.aim]); for (const b of encode(g.time, ents, emps)) { G.send(b); this.stats.tx += b.byteLength; }
-      const vs = g.vehicles.list.filter((v) => !v.asleep && (far || v.rest < 0.5) && !(own && own.veh === v && own.seat === 0) && (far || me.some((m) => !m || Math.abs(m.x - v.x) < NEAR * 1.6 + extra(g, m, v.x, v.y) && Math.abs(m.y - v.y) < NEAR * 1.6 + extra(g, m, v.x, v.y)))); if (vs.length) for (const b of encodeVeh(g.time, vs)) { G.send(b); this.stats.tx += b.byteLength; }
+      const emps = guns.filter((M) => full || me.some((m) => close(m, M.x, M.y))).map((M) => [M.id, M.aim]); for (const b of encode(this.clk, ents, emps)) { G.send(b); this.stats.tx += b.byteLength; }
+      const vs = g.vehicles.list.filter((v) => !v.asleep && (far || v.rest < 0.5) && !(own && own.veh === v && own.seat === 0) && (far || me.some((m) => !m || Math.abs(m.x - v.x) < NEAR * 1.6 + extra(g, m, v.x, v.y) && Math.abs(m.y - v.y) < NEAR * 1.6 + extra(g, m, v.x, v.y)))); if (vs.length) for (const b of encodeVeh(this.clk, vs)) { G.send(b); this.stats.tx += b.byteLength; }
     }
   }
   sendTeam() {
@@ -141,9 +147,7 @@ export class NetGame {
   }
   // ---------------------------------------------------------------- recepción
   onBin(L, b) {
-    const VS = b.byteLength && new Uint8Array(b, 0, 1)[0] === 3 ? decodeVeh(b) : null, S = VS || decode(b); if (!S) return; this.stats.rx += b.byteLength; const tl = now(), o = S.t - tl, src = this.isHost ? L.idx : 0;
-    // reloj del emisor: nos quedamos con el desfase de los paquetes que llegan antes (menor latencia)
-    const prev = this.off[src]; this.off[src] = prev === undefined || o > prev ? o : prev + (o - prev) * 0.02;
+    const VS = b.byteLength && new Uint8Array(b, 0, 1)[0] === 3 ? decodeVeh(b) : null, S = VS || decode(b); if (!S) return; this.stats.rx += b.byteLength; const src = this.isHost ? L.idx : 0; (this.play[src] || (this.play[src] = new Play())).recv(S.t, now());
     if (VS) { this.onVeh(L, VS); return; } for (const s of S.ents) { const a = this.byId.get(s.id); if (!a || !a.remote || a.gone) continue; if (this.isHost && a.owner !== L.idx) continue; if (!(Number.isFinite(s.x) && Number.isFinite(s.y))) continue; this.ingest(a, S.t, s); }
     const g = this.g; for (const [i, ang] of S.emps) { const M = g.emp(i); if (!M || M.user === g.player.a) continue; if (this.isHost && !(M.user && M.user.owner === L.idx)) continue; M.aim = ang; }
   }
@@ -160,7 +164,7 @@ export class NetGame {
     const B = a.nb || (a.nb = []); if (B.length && t <= B[B.length - 1].t) return; s.t = t; B.push(s); if (B.length > 12) B.shift(); a.netLast = s;
   }
   updatePuppets(dt) {
-    const g = this.g, tl = now();
+    const g = this.g;
     for (const a of g.actors) {
       if (!a.remote || a.gone) continue;
       if (a.gun.recoil > 0) a.gun.recoil = Math.max(0, a.gun.recoil - dt * 9);
@@ -168,11 +172,10 @@ export class NetGame {
       if (a.veh || a.trans) { const q = a.nb && a.nb[a.nb.length - 1]; if (q && a.alive) { if (!a.mount) a.aim = lerpA(a.aim, q.aim, Math.min(1, dt * 14)); this.applyDiscrete(a, q); a.crouch = false; } continue; }
       if (a.act && a.act.net) a.act.cyc = (a.act.cyc || 0) + dt;
       const B = a.nb; if (!B || !B.length || !a.alive) { if (g.stream) this.zone(a); continue; }
-      const off = this.off[this.isHost ? a.owner : 0]; if (off === undefined) continue; const rt = tl + off - DELAY;
-      let s0 = B[0], s1 = B[0], k = 0;
-      if (rt >= B[B.length - 1].t) { s0 = s1 = B[B.length - 1]; } else if (rt > B[0].t) { for (let i = 0; i + 1 < B.length; i++) if (B[i].t <= rt && B[i + 1].t >= rt) { s0 = B[i]; s1 = B[i + 1]; k = (rt - s0.t) / Math.max(1e-4, s1.t - s0.t); break; } }
-      // posición: interpolada; si faltan datos, se prolonga con la velocidad hasta 0,25 s
-      let x, y; if (s0 === s1) { const ex = clamp(rt - s1.t, 0, 0.25); x = s1.x + s1.vx * ex; y = s1.y + s1.vy * ex; } else { x = lerp(s0.x, s1.x, k); y = lerp(s0.y, s1.y, k); }
+      const P = this.play[this.isHost ? a.owner : 0]; if (!P || P.t === null) continue; const rt = P.t, [s0, s1, k] = around(B, rt), ext = s0 === s1;
+      // posición: interpolada; si faltan datos, se prolonga cada vez más despacio, y al volver se corrige sin salto
+      let x, y; if (ext) { const e = coast(rt - s1.t); x = s1.x + s1.vx * e; y = s1.y + s1.vy * e; } else { x = lerp(s0.x, s1.x, k); y = lerp(s0.y, s1.y, k); }
+      { const V = pace(s0, s1), q = glide(a, x, y, V[0], V[1], ext && rt > s1.t, P.snap, dt); x += q.ex; y += q.ey; }
       a.px = a.x; a.py = a.y; a.x = x; a.y = y; a.aim = s0 === s1 ? s1.aim : lerpA(s0.aim, s1.aim, k);
       a.vx = lerp(s0.vx, s1.vx, k); a.vy = lerp(s0.vy, s1.vy, k); a.speed = Math.hypot(a.vx, a.vy);
       if (g.stream) this.zone(a); this.applyDiscrete(a, s1); if (a.asleep) continue;
@@ -249,6 +252,7 @@ export class NetGame {
       case 'kreq': { const by = H && actor(m.by), M = by && typeof m.k === 'string' && g.knock.find(m.k); if (M && by.owner === from && g.knock.can(by, M)) g.knock.righted(M, by); return; }
       case 'treq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive && [m.x, m.y].every((v) => v === undefined || Number.isFinite(v))) g.trips.onReq(m, by); return; }
       case 'shell': if (!H) g.fires.fly(Object.assign({}, m.o)); return;
+      case 'carga': if (!H) g.demo.apply(m); return;
       case 'mine': if (!H) g.mines.apply(m.m); return;
       case 'pris': if (!H) g.yields.apply(m); return;
       case 'evac': if (H) { const by = actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.evac.call(by, m.x, m.y); if (t) L.send({ t: 'optoast', x: t }); } } else g.evac.apply(m.s); return;
@@ -318,10 +322,10 @@ export class NetGame {
     }
   }
   // ---------------------------------------------------------------- disparos
-  localFire(a, d) { this.send(Object.assign({ t: 'fire', o: a.id }, d)); }
+  localFire(a, d) { const P = !this.isHost && this.play[0]; this.send(Object.assign({ t: 'fire', o: a.id, vt: P && P.t !== null ? +P.t.toFixed(3) : undefined }, d)); }
   remoteFire(a, m) {
     const g = this.g, base = m.w === 'frag' ? FRAG_W : WEAPONS[m.w]; if (!base) return; const wb = ammoW(base, m.am);
-    for (const p of m.p) g.ballistics.fire(a, wb, m.ox, m.oy, m.z, p[0], p[1], p[2]);
+    const lag = this.isHost && Number.isFinite(m.vt) ? clamp(this.clk - m.vt, 0, 0.45) : 0; for (const p of m.p) { g.ballistics.fire(a, wb, m.ox, m.oy, m.z, p[0], p[1], p[2]); if (lag > 0.02) g.ballistics.list[g.ballistics.list.length - 1].lag = lag; }
     g.fx.muzzle(m.mx, m.my, m.a, m.mf, m.sl, a); if (m.mf2) g.fx.muzzle(m.mx, m.my, m.a, m.mf2, 0, a);
     { const M = m.mt >= 0 && g.emp(m.mt); if (M) { if (m.w !== 'pkt') M.recoil = 1; if ((M.v || M.port) && this.isHost) { const q = M.list ? (m.w === 'pkt' ? M.coax : M.main) : M.gun; if (q.mag > 0) q.mag--; else if (q.mags.length) { q.mag = q.mags.pop() - 1; } if (M.v) M.v.gunT = (M.v.gunT || 0) + 1; if (M.v && M.v.gunT % 25 === 0) M.v.dirty = true; } } }
     if (!base.launcher && !base.rocket) g.fx.casing(m.ox, m.oy, m.a, m.w, (x, y, ...q) => g.audio?.casing(x, y, g.world.groundAt(x, y), ...q));

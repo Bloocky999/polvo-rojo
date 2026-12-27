@@ -14,9 +14,10 @@ export function digest(g, N) {
     v: sum(g.vehicles.list, (v) => h32(v.id + ':' + v.rev)), b: sum(g.loot.list.filter((b) => !b.tmp), (b) => h32(b.id + ':' + b.rev)) };
 }
 export const sameDigest = (p, q) => p.d === q.d && p.g === q.g && p.p === q.p && p.a === q.a && p.b === q.b && p.v === q.v;
+// van todos los personajes: quien ya los tiene los salta, y así no falta nadie de los que aparecieron mientras el invitado cargaba
 export function fullState(g, N, L) {
   return { t: 'state', doors: g.stream ? [...g.doors.log] : g.doors.list.map((d) => [d.idx, state(d)]),
-    actors: [...N.byId.values()].filter((a) => (g.stream || a.zeus) && (a.team || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)), zeus: g.zeus ? g.zeus.state() : null, glass: [...g.brokenGlass], huecos: g.breaches, props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
+    actors: [...N.byId.values()].filter((a) => !a.human && (a.team || (g.troops || []).some((t) => t.a === a) || a.captive) && !a.gone).map((a) => N.describe(a)), zeus: g.zeus ? g.zeus.state() : null, glass: [...g.brokenGlass], huecos: g.breaches, props: g.brokenProps.slice(), gone: gone(N), vehs: g.vehicles.list.map((v) => g.vehicles.state(v)),
     dead: [...N.byId.values()].filter((a) => !a.alive && !a.gone).map((a) => [a.id, +(a.fall ? a.fall.ang : a.aim).toFixed(2), a.health.cause || '', +a.x.toFixed(2), +a.y.toFixed(2)]), boxes: g.loot.list.map((b) => N.packBox(b, L)), mort: g.fires ? g.fires.state() : null, trip: g.trips ? g.trips.state() : null, knock: g.knock ? g.knock.state() : [], evac: g.evac.pack(), mines: g.mines ? g.mines.state() : [], rec: g.allies ? g.allies.state() : [] };
 }
 export function applyState(g, N, m) {

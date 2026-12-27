@@ -23,6 +23,8 @@ export class Social {
   constructor(o) {
     this.o = o; let id = store.get('yo', ''); if (!okId(id)) { id = azar(20); store.set('yo', id); } this.id = id; this.L = store.get('amigos', []).filter((f) => f && okId(f.id)).slice(0, 60); this.seen = store.get('vistos', []).filter((f) => f && okId(f.id)).slice(0, 12);
     this.on = new Map(); this.asks = []; this.last = new Map(); this.keys = new Map(); this.conns = []; this.known = new Map(); this.sub = !!(crypto.subtle && window.isSecureContext); this.ok = this.sub || ownServer(); this.up = false; if (this.ok && (this.L.length || store.get('buzon', 0))) this.start();
+    // al volver a la pestaña, o al volver la red, se comprueba que las conexiones siguen vivas y se dice «aquí estoy»
+    const ya = () => { if (!this.up || document.hidden) return; for (const c of this.conns) if (Date.now() - (c.rx || 0) > 45000) c.ws.close(); this.beat(1); }; document.addEventListener('visibilitychange', ya); addEventListener('online', ya);
     addEventListener('pagehide', () => { for (const c of this.conns) for (const [t, p] of this.bye || []) c.publish(t, p); });
   }
   save() { store.set('amigos', this.L); store.set('vistos', this.seen); this.o.change(); }
@@ -38,7 +40,7 @@ export class Social {
   // ---------------------------------------------------------------- conexión
   start() { if (this.up || !this.ok) return; this.up = true; for (const b of brokerList()) this.dial(b, 8000); this.hb = setInterval(() => this.beat(), BEAT); }
   async dial(b, wait) {
-    let c; try { c = await new Mqtt(b).connect(); } catch (e) { setTimeout(() => this.dial(b, Math.min(wait * 2, 120000)), wait); return; }
+    let c; try { c = await new Mqtt(b).connect(8000, 300); } catch (e) { setTimeout(() => this.dial(b, Math.min(wait * 2, 120000)), wait); return; }
     c.onmsg = (t, p) => this.open(t, p); c.onclose = () => { this.conns = this.conns.filter((q) => q !== c); this.o.change(); setTimeout(() => this.dial(b, 8000), 4000); }; this.conns.push(c); for (const t of this.known.keys()) c.subscribe(t); await this.listen(); this.beat(1); this.o.change();
   }
   async hear(label, id) { const t = (await this.key(label)).t; if (this.known.has(t)) return; this.known.set(t, { label, id }); for (const c of this.conns) c.subscribe(t); }
@@ -46,7 +48,7 @@ export class Social {
   status(q) { const s = this.o.state(); return { s: s.s, c: s.c, k: s.k, m: s.m, n: this.o.name(), q: q ? 1 : undefined }; }
   // latido: el estado a cada amigo, y la petición otra vez a quien aún no ha contestado
   async beat(q) {
-    if (!this.conns.length) return; const now = Date.now(); let ch = false; for (const [id, p] of this.on) if (now - p.at > FUERA) { this.on.delete(id); ch = true; } const bye = []; for (const f of this.L.slice()) { if (f.st === 'pend') this.send('b|' + f.id, { t: 'add', id: this.id, n: this.o.name(), k: f.k }); this.send(`p|${this.id}|${f.id}`, this.status(q)); bye.push(await this.pack(`p|${this.id}|${f.id}`, { s: 'off' })); } this.bye = bye; if (ch) this.o.change();
+    const now = Date.now(); for (const c of this.conns) if (now - (c.rx || now) > 150000) c.ws.close(); if (!this.conns.length) return; let ch = false; for (const [id, p] of this.on) if (now - p.at > FUERA) { this.on.delete(id); ch = true; } const bye = []; for (const f of this.L.slice()) { if (f.st === 'pend') this.send('b|' + f.id, { t: 'add', id: this.id, n: this.o.name(), k: f.k }); this.send(`p|${this.id}|${f.id}`, this.status(q)); bye.push(await this.pack(`p|${this.id}|${f.id}`, { s: 'off' })); } this.bye = bye; if (ch) this.o.change();
   }
   // algo ha cambiado (sala, partida, nombre): se avisa enseguida, juntando los cambios seguidos
   touch() { if (!this.up) return; const s = JSON.stringify(this.status()); if (s === this.was) return; this.was = s; clearTimeout(this.tt); this.tt = setTimeout(() => this.beat(), 350); }
@@ -65,7 +67,10 @@ export class Social {
   add(id, n, k = '') { if (!this.ok || !okId(id) || id === this.id) return false; if (this.get(id)) return true; const a = this.asks.find((q) => q.id === id); if (a) { this.accept(a); return true; } store.set('no', store.get('no', []).filter((q) => q !== id)); this.put(id, nombre(n), 'pend', k); this.start(); setTimeout(() => this.beat(1), this.conns.length ? 60 : 1500); return true; }
   accept(a) { this.asks = this.asks.filter((q) => q !== a); this.put(a.id, a.n, 'ok'); this.start(); setTimeout(() => this.beat(1), 60); }
   refuse(a) { this.asks = this.asks.filter((q) => q !== a); store.set('no', [...store.get('no', []), a.id].slice(-40)); this.o.change(); }
-  remove(id) { this.send(`p|${this.id}|${id}`, { s: 'off' }); this.L = this.L.filter((f) => f.id !== id); this.on.delete(id); this.save(); }
+  // compartir sala ya es conocerse: quedáis como amigos sin pedirlo, salvo que lo quitaras antes. Si a esa persona la tenías pendiente con otro
+  // identificador (el enlace lo hizo en otro navegador), se cambia por el que usa de verdad
+  meet(id, n) { if (!okId(id) || id === this.id) return; const f = this.get(id); if (f) { if (f.st === 'pend') { f.st = 'ok'; delete f.k; this.save(); } return; } if (store.get('no', []).includes(id)) { this.saw(id, n); return; } n = nombre(n); this.L = this.L.filter((q) => !(q.st === 'pend' && q.n === n)); this.asks = this.asks.filter((q) => q.id !== id); this.start(); this.put(id, n, 'ok'); setTimeout(() => this.beat(1), 300); }
+  remove(id) { store.set('no', [...store.get('no', []).filter((q) => q !== id), id].slice(-40)); this.send(`p|${this.id}|${id}`, { s: 'off' }); this.L = this.L.filter((f) => f.id !== id); this.on.delete(id); this.save(); }
   invite(id) { this.send(`p|${this.id}|${id}`, Object.assign(this.status(), { i: 1 })); }
   // gente con la que se ha compartido sala: para añadirla después
   saw(id, n) { if (!okId(id) || id === this.id || this.get(id)) return; const L = [{ id, n: nombre(n) }, ...this.seen.filter((q) => q.id !== id)].slice(0, 8); if (JSON.stringify(L) === JSON.stringify(this.seen)) return; this.seen = L; store.set('vistos', L); }

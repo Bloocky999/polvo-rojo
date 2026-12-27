@@ -30,7 +30,7 @@ export function vehicleBank(sr) {
 export class VehicleAudio {
   constructor(eng) { this.e = eng; this.voices = new Map(); this.ready = false; this.T = 0; this.ws = null; }
   async init() {
-    const C = this.e.ctx; for (const [k, L] of vehicleBank(C.sampleRate)) this.e.buf.set(k, L.map((d) => { const b = C.createBuffer(1, d.length, C.sampleRate); b.copyToChannel(d, 0); return b; }));
+    const C = this.e.ctx; if (!this.e.buf.has('veh_click')) for (const [k, L] of vehicleBank(C.sampleRate)) this.e.buf.set(k, L.map((d) => { const b = C.createBuffer(1, d.length, C.sampleRate); b.copyToChannel(d, 0); return b; }));
     try { await C.audioWorklet.addModule(URL.createObjectURL(new Blob([SRC], { type: 'application/javascript' }))); this.ws = true; } catch (e) { this.ws = false; } this.ready = true;
   }
   node(v) { const C = this.e.ctx, K = Object.assign({ cyl: v.def.drive.cyl, diesel: v.def.drive.diesel, turbo: v.type === 'humvee_armor' }, v.def.sound); if (this.ws) { const n = new AudioWorkletNode(C, 'uc-veh', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: K }); return { n, set: (p) => n.port.postMessage(p), stop: () => { n.port.postMessage(0); n.disconnect(); } }; }

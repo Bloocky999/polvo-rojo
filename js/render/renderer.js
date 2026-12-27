@@ -1,11 +1,14 @@
 // Pipeline de render sobre PixiJS/WebGL2. Pasadas por fotograma:
 // capas de sprites (baja / alta / emisiva) → mapas de sombra polares (ojos + luces)
 // → composición con materiales e iluminación → brillo → desenfoque → post-proceso.
+import { arena } from '../core/arena.js';
 import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS } from './shaders.js';
 import { clamp, lerp, noise1 } from '../core/util.js';
 import { MAXB, land } from './shade.js';
 import { Lamps, isLamp } from './lamps.js';
 
+// el lienzo y su contexto son siempre los mismos: así los efectos ya compilados y los dibujos ya subidos valen para la partida siguiente
+let APP = null; const MADE = new Set();
 const PX = window.PIXI;
 export const QUALITY = {
   baja: { rs: 0.7, max: 1366, bake: 0, bloom: 0.25, bs: 1 },
@@ -26,7 +29,7 @@ export const SPAN = 23.5;
 export class Renderer {
   constructor(game, quality = 'alta') {
     this.g = game; const W = game.world, big = (this.big = !!W.chunked), gw = big ? 2048 : W.gw, gh = big ? 2048 : W.gh, wm = gw / 8, hm = gh / 8, cfg = (s) => (big ? s.replace('#version 300 es', '#version 300 es\n#define CHUNKED') : s); this.tw = gw; this.th = gh;
-    this.app = new PX.Application({ width: innerWidth, height: innerHeight, antialias: false, autoDensity: true, resolution: 1, backgroundColor: 0x000000, powerPreference: 'high-performance', autoStart: false, hello: false });
+    this.app = APP || (APP = new PX.Application({ width: innerWidth, height: innerHeight, antialias: false, autoDensity: true, resolution: 1, backgroundColor: 0x000000, powerPreference: 'high-performance', autoStart: false, hello: false }));
     this.app.ticker.stop();
     this.R = this.app.renderer; this.view = this.app.view;
     document.getElementById('stage').appendChild(this.view);
@@ -64,7 +67,7 @@ export class Renderer {
     this.cam = { x: 50, y: 40, zoom: 1, shake: 0, kx: 0, ky: 0 };
     this.bldRoofHidden = []; this.frameMs = 16; this.adapt = 1;
     this.setQuality(quality);
-    addEventListener('resize', () => this.resize());
+    arena.on(window, 'resize', () => this.resize());
   }
   setQuality(q) { this.q = QUALITY[q] || QUALITY.alta; this.qName = q; this.compShader.uniforms.uQ = this.q.bake; this.resize(); }
   resize() {
@@ -83,7 +86,7 @@ export class Renderer {
   // esperar (KHR_parallel_shader_compile); al final de la carga se comprueba que ha terminado y se pinta un fotograma, para que el primero de la
   // partida no pare el juego (ni la conexión)
   prepare() {
-    const gl = this.R.gl, x = gl.getExtension('KHR_parallel_shader_compile'), mk = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); return q; }; this.jobs = x ? [this.compShader, this.polarShader, this.postShader, this.brightShader, this.bakeShader].filter((s) => s && s.program).map((s) => { const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, s.program.vertexSrc)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, s.program.fragmentSrc)); gl.linkProgram(p); return p; }) : []; this.par = x; gl.flush();
+    const gl = this.R.gl, x = gl.getExtension('KHR_parallel_shader_compile'), mk = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); return q; }; this.jobs = x ? [this.compShader, this.polarShader, this.postShader, this.brightShader, this.bakeShader].filter((s) => s && s.program && !MADE.has(s.program.fragmentSrc)).map((s) => { const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, s.program.vertexSrc)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, s.program.fragmentSrc)); gl.linkProgram(p); MADE.add(s.program.fragmentSrc); return p; }) : []; this.par = x; gl.flush();
   }
   async warm(st, tick) {
     const gl = this.R.gl, t0 = performance.now(); while (this.jobs && this.jobs.length && performance.now() - t0 < 120000) { this.jobs = this.jobs.filter((p) => !gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR)); if (this.jobs.length) await tick(60); }
@@ -233,6 +236,11 @@ export class Renderer {
     p.uFX = st.post.fx; p.uFX2 = st.post.fx2; p.uGrain = st.post.grain ?? 0.028; p.uNV = st.nv ? st.nv[0] : 0; if (st.nvg && st.nvg !== this.nvg) { this.nvg = st.nvg; p.uNVC.set(st.nvg.c.flat()); p.uNVN = [st.nvg.n, st.nvg.v]; }
     { const h = st.haze; p.uHzK = h ? h[4] : 0; if (h) { p.uHz = [(h[0] - x0) / vw, (h[1] - y0) / vh, (h[2] - x0) / vw, (h[3] - y0) / vh]; p.uHzR = 0.13 * ppm; } }
     R.render(this.postStage, { clear: true });
+  }
+  // se acabó la partida: se suelta lo de este mapa y se conservan el contexto, los efectos y los dibujos de personajes, armas y objetos
+  free() {
+    const gone = new Set(); for (const k of ['rtLight', 'rtDecal', 'rtPolar', 'rtLamp', 'rtLow', 'rtAct', 'rtShd', 'rtShN', 'rtHigh', 'rtFx', 'rtLit', 'rtB1', 'rtB2', 'texHgt', 'texMat', 'texBld', 'texNear']) if (this[k] && !gone.has(this[k])) { gone.add(this[k]); this[k].destroy(true); }
+    for (const k of ['low', 'act', 'lowShadow', 'high', 'fx', 'lampShadow', 'polarMesh', 'compMesh', 'brightMesh', 'postStage', 'bloomSprite', 'shSprite', '_er']) { const c = this[k]; if (c && c.destroy && !c.destroyed) c.destroy({ children: true }); } this.statics = null; land.w = null; this.g = null;
   }
   // conversiones pantalla ↔ mundo (píxeles CSS)
   toWorld(px, py) { const v = this.view0; if (!v) return [0, 0]; return [v.x0 + px / v.ppm, v.y0 + py / v.ppm]; }

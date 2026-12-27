@@ -1,6 +1,7 @@
 // Curas. No es una pantalla aparte: es la columna del cuerpo en el inventario (Tab la enseña; H la abre con quien más lo necesita delante). El
 // material se arrastra de donde se lleve hasta la zona herida y se ve puesto: la venda, el torniquete, la férula. Doble clic en un objeto lo
 // pone donde más falta haga y Espacio trata todo lo urgente seguido. Se puede atender a cualquiera que esté al lado.
+import { arena } from '../core/arena.js';
 import { treatPlan } from '../sim/ai.js';
 import { ITEMS } from '../sim/items.js';
 import { Body, ZN, znOf } from './body.js';
@@ -10,7 +11,7 @@ export class MedicalUI {
   constructor(game) {
     this.g = game; this.zone = null; this.patient = null; this.queue = []; this.hov = null; this.body = new Body({ pick: (z) => { this.zone = z; this.paint(); }, hover: (z) => { this.hov = z; this.paint(); } });
     this.pats = h('div.medPats'); this.vit = h('div.medVit'); this.say = h('p.medSay'); this.go = h('button.btn.pri.medGo', { type: 'button', onclick: () => this.auto() }); this.el = h('div.medCol', this.pats, this.body.el, this.say, this.vit, this.go); this.k = '';
-    addEventListener('keydown', (e) => { if (this.host && this.host.open && e.code === 'Space') { e.preventDefault(); this.auto(); } });
+    arena.on(window, 'keydown', (e) => { if (this.host && this.host.open && e.code === 'Space') { e.preventDefault(); this.auto(); } });
   }
   get host() { return this.g.invUI; } get open() { return !!(this.host && this.host.open && this.host.med); }
   patients() { const a = this.g.player.a, L = [a]; for (const m of this.g.mates || this.g.squad) if (m.a.alive && Math.hypot(m.a.x - a.x, m.a.y - a.y) < 2.4) L.push(m.a); if (this.g.warView && this.g.warView.city) for (const o of this.g.actors) if (o.hostage && o.alive && !o.captive && Math.hypot(o.x - a.x, o.y - a.y) < 2.4) L.push(o); return L; }

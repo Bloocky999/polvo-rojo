@@ -1,5 +1,6 @@
 // HUD: estado físico por zonas, sangre/resistencia/placas, arma y cargadores reales,
 // brújula, objetivo, retícula que refleja la dispersión real y avisos de dirección de impacto.
+import { arena } from '../core/arena.js';
 import { rough, ROUGH, RFILL, SLIPS, canCheck } from '../sim/mags.js';
 import { DOG, pawPips } from './dogBody.js';
 import { drawSigns } from './dogSign.js';
@@ -27,9 +28,9 @@ const $ = (id) => { let e = EL.get(id); if (e && e.isConnected) return e; e = do
 const g_at = (v) => v.toWorld(...v.def.trunk.at);
 export class HUD {
   constructor(game) {
-    this.g = game; this.geo = 1; { const R = new ResizeObserver(() => (this.geo = 1)); R.observe($('obj')); R.observe($('squad')); } this.ov = $('ov'); this.ox = this.ov.getContext('2d'); this.cmp = $('cmp').getContext('2d');
+    this.g = game; this.geo = 1; { const R = new ResizeObserver(() => (this.geo = 1)); R.observe($('obj')); R.observe($('squad')); arena.add(() => R.disconnect()); } this.ov = $('ov'); this.ox = this.ov.getContext('2d'); this.cmp = $('cmp').getContext('2d');
     this.ids = ['shade', 'obj', 'mini', 'compass', 'status', 'weapon', 'prompt', 'squad', 'radio', 'orders', 'quick']; this.qIcons = {}; this.msgs = []; this.toastT = 0; this.domT = 0; this.goals = []; this.mm = new MiniMap(game); this.car = new VehHud(game); this.field = new FieldMap(game); this.mort = new MortarPanel(game); this.scent = new Scent(game); this.on = {}; for (const [i, k] of [['icBlood', 'hurt'], ['icStam', 'lung'], ['icPlate', 'plate']]) $(i).innerHTML = icon(k); onUi(() => { this.qKey = null; for (const k in this.qIcons) delete this.qIcons[k]; });
-    addEventListener('resize', () => this.resize()); this.resize();
+    arena.on(window, 'resize', () => this.resize()); this.resize();
   }
   resize() { const d = Math.min(devicePixelRatio || 1, 2); this.ov.width = innerWidth * d; this.ov.height = innerHeight * d; this.ov.style.width = innerWidth + 'px'; this.ov.style.height = innerHeight + 'px'; this.ox.setTransform(d, 0, 0, d, 0, 0); }
   show(v) { for (const id of this.ids) $(id).hidden = !v; document.body.classList.toggle('playing', v); if (!v) this.ox.clearRect(0, 0, innerWidth, innerHeight); }

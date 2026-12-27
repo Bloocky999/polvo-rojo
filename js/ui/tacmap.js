@@ -1,6 +1,7 @@
 // Mapa táctico: el mismo en el menú (operaciones, despliegue, campaña) y en la partida. Se acerca, se desplaza, admite rutas,
 // marcadores y mediciones, y dibuja solo lo que el bando propio sabe: lleno, lo confirmado; hueco, lo comunicado o estimado;
 // apagado, lo antiguo; con interrogante, lo que no se ha reconocido.
+import { arena } from '../core/arena.js';
 import TOWNS from '../world/karzhanTowns.js';
 import { SMALL } from '../war/works.js';
 import { h, icon, col, HD, BD, onUi, ui } from './kit.js';
@@ -128,7 +129,7 @@ export class TacMap {
     c.addEventListener('pointercancel', () => { if (d && d.gr) this.dropAt(1); d = null; }); c.addEventListener('pointerup', (e) => { const D = d; d = null; if (D && D.gr) { this.dropAt(!D.mv); if (D.mv) return; } if (!D || D.mv) return; const p = at(e), w = this.world(p), q = hitAt(this.hits, ...p), N = this.notes && this.notes(); if (w[0] < 0 || w[1] < 0 || w[0] > this.base.w || w[1] > this.base.h) return; const R = [Math.round(w[0]), Math.round(w[1])];
       if (D.b === 2) { if (this.tool === 'route' && N.rt.length) N.rt.pop(); else if (q && q.t === 'mark') N.mk.splice(q.i, 1); else return; this.note(); return; } if (D.b !== 0) return; if (this.tool === 'route') { N.rt.push(R); this.note(); } else if (this.tool === 'mark') { if (q && q.t === 'mark') N.mk.splice(q.i, 1); else if (N.mk.length < 12) N.mk.push({ x: R[0], y: R[1], k: this.kind }); this.note(); } else if (this.tool === 'sel') this.pick && this.pick(q, R[0], R[1]); });
     c.addEventListener('pointerleave', () => this.say('')); c.addEventListener('contextmenu', (e) => e.preventDefault()); c.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); this.zoomBy(e.deltaY < 0 ? 1.22 : 1 / 1.22, at(e)); }, { passive: false }); c.addEventListener('keydown', (e) => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (k) { e.preventDefault(); this.cx += k[0] * 60 / this.s; this.cy += k[1] * 60 / this.s; this.paint(); } else if (e.key === '+') this.zoomBy(1.3); else if (e.key === '-') this.zoomBy(1 / 1.3); });
-    new ResizeObserver(() => this.paint()).observe(this.wrap); onUi(() => { this.legend(); this.bgk = ''; if (this.fl) this.fl.vb = this.fl.vf = -1; this.paint(); }); this.legend();
+    { const O = new ResizeObserver(() => this.paint()); O.observe(this.wrap); arena.add(() => O.disconnect()); } onUi(() => { this.legend(); this.bgk = ''; if (this.fl) this.fl.vb = this.fl.vf = -1; this.paint(); }); this.legend();
   }
   note() { this.changed && this.changed(); this.paint(); this.say(''); }
   setTool(k) { this.tool = k; this.meas = null; for (const b of this.bar.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === k); this.mk.hidden = k !== 'mark'; for (const b of this.mk.children) b.classList.toggle('on', b.dataset.k === this.kind); this.cv.style.cursor = k === 'sel' ? 'default' : 'crosshair'; this.paint(); this.say(''); }

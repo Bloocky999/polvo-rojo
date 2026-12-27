@@ -77,3 +77,8 @@ Aparte, sin ser gestos: encogerse bajo el fuego, respirar fuerte tras correr, co
 ## Rueda de órdenes
 
 `js/ui/orders.js`. Primer nivel fijo de ocho: arriba lo que pide lo señalado, después suprimir, ir, fuego, «Más», alto, seguidme y la que más se use de las demás. El resto, en los siguientes niveles, de ocho en ocho. Tocar º y pulsar, o mantener, mover y soltar; 1 a 8, el sector; clic en el centro, clic derecho o Esc, atrás.
+
+## Al acabar una partida
+
+En red, el resultado ofrece «Volver a la sala» y, al anfitrión, repetir la misión. Nadie sale de la sala ni recarga. Quien comparte sala queda como amigo sin
+pedirlo, salvo que se le hubiera quitado antes.

@@ -172,7 +172,7 @@ export class Explosives {
       if (k > 0) a.blast(a.veh && a.veh.def.body.ifv && !exposed(a) ? k * 0.05 : k, x, y, owner); // tras la coraza cerrada llega el ruido, no la onda
       if (a.isPlayer) { g.fx.shake(0.4 * (1 - d / far)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / far)); }
     }
-    this.g.vehicles.blast(x, y, z, big, owner); g.mines?.near(x, y, kind === 'mine' ? 2.6 : 0.5 + big * 0.7); if (kind !== 'mort') g.fires?.hitTubes(x, y, 0.9 + big * 0.6);
+    g.demo?.blast(x, y, kind, owner); this.g.vehicles.blast(x, y, z, big, owner); g.mines?.near(x, y, kind === 'mine' ? 2.6 : 0.5 + big * 0.7); if (kind !== 'mort') g.fires?.hitTubes(x, y, 0.9 + big * 0.6);
     // cristales y puertas
     this.panes(x, y, z, kind === 'rpg' ? RR + 6 : PANE[kind] || 7);
     for (const d of g.doors.list) if (!d.open && d.kind === 'door' && dist(d.cx, d.cy, x, y) < (kind === 'rpg' ? RR * 0.6 : 3)) g.doors.toggle(d, null, true);

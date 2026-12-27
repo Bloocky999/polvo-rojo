@@ -33,13 +33,13 @@ export class Ballistics {
       const ax = b.x, ay = b.y, az = b.z, len = rem;
       const bx = ax + b.dx * len, by = ay + b.dy * len, bz = az + b.dz * len;
       // 1) personajes: impacto más cercano a lo largo del tramo
-      let hitA = null, hitT = 2, hitZ = 0; const around = this.vis ? [] : nearSeg(g, ax, ay, bx, by, 1.1); // solo quien esté junto al tramo
+      let hitA = null, hitT = 2, hitZ = 0; const around = this.vis ? [] : nearSeg(g, ax, ay, bx, by, b.lag ? 4.5 : 1.1); // solo quien esté junto al tramo
       if (!this.vis) for (const a of around) {
-        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue;
+        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue; const at = b.lag ? g.net.past(a, b.lag) : a; // bala de un invitado: el otro está donde él lo veía al disparar
         // un herido tumbado ocupa casi lo que mide una persona, no solo el ancho del tronco
         // inclinado, aquí solo quedan piernas y caderas: el tronco y la cabeza se comprueban aparte, donde están de verdad
         const rr = a.lying ? 0.55 : a.r, top = Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) > 0.1 ? a.height * 0.55 : a.height;
-        const ex = bx - ax, ey = by - ay, fx = ax - a.x, fy = ay - a.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
+        const ex = bx - ax, ey = by - ay, fx = ax - at.x, fy = ay - at.y, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
         const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
         // a quemarropa la bala nace ya dentro del cuerpo del otro (la boca del arma queda más allá): eso es un impacto
         let t = (-B - Math.sqrt(disc)) / (2 * A); const inside = Cc <= 0; if (inside) t = 0; if (t < 0 || t > 1 || t >= hitT) continue;
@@ -52,8 +52,8 @@ export class Ballistics {
       }
       // inclinado: tronco (a medio camino) y cabeza (en el extremo), fuera de la vertical de los pies
       if (!this.vis) for (const a of around) {
-        if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue;
-        for (const [k, rr, z0, z1] of LEAN_PARTS) { const cx = a.x + a.leanX * k, cy = a.y + a.leanY * k;
+        if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue; const at = b.lag ? g.net.past(a, b.lag) : a;
+        for (const [k, rr, z0, z1] of LEAN_PARTS) { const cx = at.x + a.leanX * k, cy = at.y + a.leanY * k;
           const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
           const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
           let t = (-B - Math.sqrt(disc)) / (2 * A); if (Cc <= 0) t = 0; if (t < 0 || t > 1 || t >= hitT) continue;
@@ -136,13 +136,14 @@ export class Ballistics {
     if (b.ricos > 2) b.E = 0;
   }
   hitActor(b, a, z) {
+    const at = b.lag ? this.g.net.past(a, b.lag) : a, bx = b.x - at.x, by = b.y - at.y;
     (b.hitIds || (b.hitIds = new Set())).add(a.id); // una bala alcanza a cada cuerpo una sola vez
     const h = a.height, rel = a.zs ? clamp((z - a.zs[0]) / (h - a.zs[0]), 0, 1) * 0.62 + 0.38 : z / h; // sentado, por encima del asiento asoman tronco y cabeza
     // zona por altura y desplazamiento lateral respecto al eje del cuerpo
-    const lk = rel > 0.86 ? 1 : rel > 0.5 ? 0.7 : 0, lat = ((b.x - a.x - (a.leanX || 0) * lk) * Math.sin(a.aim) - (b.y - a.y - (a.leanY || 0) * lk) * Math.cos(a.aim));
+    const lk = rel > 0.86 ? 1 : rel > 0.5 ? 0.7 : 0, lat = ((bx - (a.leanX || 0) * lk) * Math.sin(a.aim) - (by - (a.leanY || 0) * lk) * Math.cos(a.aim));
     let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');
     if ((part === 'thorax' || part === 'stomach') && Math.abs(lat) > 0.17) part = lat > 0 ? 'armR' : 'armL';
-    if (a.k9) part = a.partAt(b.x, b.y, S.next()); else if (a.lying) part = S.next() < 0.5 ? 'thorax' : S.next() < 0.5 ? 'stomach' : 'legL';
+    if (a.k9) part = a.partAt(a.x + bx, a.y + by, S.next()); else if (a.lying) part = S.next() < 0.5 ? 'thorax' : S.next() < 0.5 ? 'stomach' : 'legL';
     const E = b.E, dmgK = (a.isPlayer || a.human ? 0.85 : 1), dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
     // de perfil, el brazo está delante del costado: la bala que lo atraviesa sigue hacia el tronco con la energía que le queda
     const side = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;

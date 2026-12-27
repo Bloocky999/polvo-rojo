@@ -30,20 +30,22 @@ function packet(h, parts) {
 // cliente MQTT 3.1.1 mínimo: conectar, suscribirse y publicar con QoS 0 (en orden y sin pérdidas mientras dure la conexión TCP)
 export class Mqtt {
   constructor(broker) { this.b = broker; this.ws = null; this.buf = new Uint8Array(0); this.onmsg = null; this.onclose = null; this.pid = 1; this.open = false; }
-  connect(timeout = 6000) {
+  // keep: segundos que aguanta el servidor sin noticias. Una pestaña de fondo solo puede avisar una vez por minuto
+  connect(timeout = 6000, keep = 30) {
     return new Promise((res, rej) => {
       let done = false; const fail = (e) => { if (done) return; done = true; try { this.ws && this.ws.close(); } catch (x) {} rej(e); };
       const to = setTimeout(() => fail(new Error('sin respuesta de ' + this.b.name)), timeout);
       try { this.ws = new WebSocket(this.b.url, 'mqtt'); } catch (e) { clearTimeout(to); return fail(e); }
       this.ws.binaryType = 'arraybuffer';
       this.ws.onopen = () => { const flags = 0x02 | (this.b.user ? 0x80 : 0), id = 'pr' + Math.random().toString(36).slice(2, 12);
-        this.ws.send(packet(0x10, [str('MQTT'), new Uint8Array([4, flags, 0, 30]), str(id), ...(this.b.user ? [str(this.b.user)] : [])])); };
+        this.ws.send(packet(0x10, [str('MQTT'), new Uint8Array([4, flags, keep >> 8, keep & 255]), str(id), ...(this.b.user ? [str(this.b.user)] : [])])); };
       this.ws.onerror = () => fail(new Error('no se pudo conectar con ' + this.b.name));
       this.ws.onclose = () => { const was = this.open; this.open = false; clearInterval(this.ka); if (!done) fail(new Error('conexión cerrada por ' + this.b.name)); else if (was) this.onclose && this.onclose(); };
-      this.ws.onmessage = (e) => this.feed(new Uint8Array(e.data), (rc) => { clearTimeout(to); if (done) return; done = true; if (rc === 0) { this.open = true; this.ka = setInterval(() => this.raw(new Uint8Array([0xc0, 0])), 20000); res(this); } else rej(new Error(this.b.name + ' rechazó la conexión (' + rc + ')')); });
+      this.ws.onmessage = (e) => { this.rx = Date.now(); this.feed(new Uint8Array(e.data), (rc) => { clearTimeout(to); if (done) return; done = true; if (rc === 0) { this.open = true; this.ka = setInterval(() => this.raw(new Uint8Array([0xc0, 0])), 20000); res(this); } else rej(new Error(this.b.name + ' rechazó la conexión (' + rc + ')')); }); };
     });
   }
   raw(b) { if (this.ws && this.ws.readyState === 1) { try { this.ws.send(b); } catch (e) {} } }
+  jam(n) { return !!this.ws && this.ws.bufferedAmount > n; }
   subscribe(topic) { const id = this.pid++ & 0xffff || 1; this.raw(packet(0x82, [new Uint8Array([id >> 8, id & 255]), str(topic), new Uint8Array([0])])); }
   publish(topic, payload) { this.raw(packet(0x30, [str(topic), payload])); }
   close() { this.open = false; this.raw(new Uint8Array([0xe0, 0])); try { this.ws && this.ws.close(); } catch (e) {} clearInterval(this.ka); }

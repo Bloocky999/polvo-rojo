@@ -1,5 +1,6 @@
 // Piezas de interfaz que comparten todas las pantallas: crear elementos, iconos, pestañas, selectores, barras, ventanas,
 // ayudas al pasar el ratón y preferencias de interfaz. El aspecto está en css/polvo.css; aquí no hay nada del juego.
+import { arena } from '../core/arena.js';
 import { store } from '../core/util.js';
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,7 +42,7 @@ export function modal(title, body, acts) { return new Promise((res) => { const e
 // ---------------------------------------------------------------- preferencias de interfaz
 const DEF = { scale: 1, hud: 'din', op: 1, comp: true, squad: true, orders: true, pal: 'std', con: false, mov: false, shake: 1, names: true, cross: 1, mini: 'si', mag: 'chk' };
 export const ui = Object.assign({}, DEF, store.get('ui', {})); const subs = new Set();
-export const onUi = (f) => (subs.add(f), f);
+export const onUi = (f) => (subs.add(f), arena.add(() => subs.delete(f)), f);
 export function applyUi() { const r = document.documentElement; r.style.setProperty('--ui', ui.scale); r.style.setProperty('--ho', ui.op); r.dataset.pal = ui.pal; r.dataset.con = ui.con ? 1 : 0; r.dataset.mov = ui.mov ? 1 : 0; css.clear(); for (const f of subs) f(ui); }
 export function setUi(k, v) { ui[k] = v; store.set('ui', ui); applyUi(); }
 // color de la hoja de estilos, para lo que se dibuja en lienzos

@@ -49,10 +49,16 @@ export class Lobby {
     if (this.active) return; this.busy(true); this.msg('Creando la sala…');
     try {
       const T = (this.T = new Transport()); await T.host(); this.state = 'host'; this.me = 0; this.players = [{ idx: 0, fid: this.fid, name: this.name, role: this.opts.role, ammo: this.myAmmo(), L: null, rdy: 1 }];
-      T.on.msg = (L, m) => this.hostMsg(L, m); T.on.drop = (L) => { this.players = this.players.filter((p) => p.L !== L); this.sendLobby(); };
-      this.msg(''); this.sendLobby(); clearInterval(this.pingT); this.pingT = setInterval(() => this.state === 'host' ? this.render() : clearInterval(this.pingT), 2000);
+      this.bindHost(); this.msg(''); this.sendLobby();
     } catch (e) { console.warn(e); this.reset(); this.msg('No se pudo crear la partida: ' + errText(e), true); }
     this.busy(false);
+  }
+  bindHost() { const T = this.T; T.on.msg = (L, m) => this.hostMsg(L, m); T.on.drop = (L) => { this.players = this.players.filter((p) => p.L !== L); this.sendLobby(); }; clearInterval(this.pingT); this.pingT = setInterval(() => (this.state === 'host' ? this.render() : clearInterval(this.pingT)), 2000); }
+  bindClient() { const T = this.T; T.on.msg = (L2, m) => this.clientMsg(m); T.on.drop = () => { if (this.state === 'client') { this.reset(); this.msg('Se cerró la conexión con el anfitrión.', true); } }; }
+  // la partida ha acabado y la conexión sigue: todos vuelven a esta misma sala, sin código ni recargar. Devuelve si queda sala
+  resume() {
+    const T = this.T; if (!T || this.state !== 'started') return false; if (!T.isHost && !T.list().length) { this.reset(); return false; } T.reopen(); this.rdy = false; this.going = false; this.parts = null;
+    if (T.isHost) { this.state = 'host'; this.me = 0; this.players = this.players.filter((p) => !p.L || (!p.L.closed && p.L.isOpen())); for (const p of this.players) p.rdy = p.L ? 0 : 1; this.bindHost(); this.sendLobby(); } else { this.state = 'client'; for (const p of this.players) p.rdy = 0; this.bindClient(); this.sendRole(); this.render(); } this.msg(''); return true;
   }
   hostMsg(L, m) {
     if (m.t === 'hello') {
@@ -77,7 +83,7 @@ export class Lobby {
     this.busy(true); this.msg('Conectando con ' + code + '…');
     try {
       const T = (this.T = new Transport()); const L = await T.join(code, (s) => this.msg(s)); this.state = 'client';
-      T.on.msg = (L2, m) => this.clientMsg(m); T.on.drop = () => { if (this.state === 'client') { this.reset(); this.msg('Se cerró la conexión con el anfitrión.', true); } };
+      this.bindClient();
       L.send({ t: 'hello', p: PROTO, fid: this.fid, name: this.name, role: this.opts.role, ammo: this.myAmmo() }); this.sendRole(); this.msg(ownServer() ? 'Conectado a tu servidor. Esperando al anfitrión…' : L.relay ? `Conectado por el servidor de retransmisión ${L.via} (algo más de retardo). Esperando al anfitrión…` : 'Conectado directamente. Esperando al anfitrión…');
     } catch (e) { console.warn(e); this.reset(); this.msg('No se pudo unir: ' + errText(e), true); }
     this.busy(false); this.render();
