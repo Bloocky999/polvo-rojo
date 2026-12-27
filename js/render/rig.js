@@ -9,7 +9,7 @@ import { careDraw, jolt } from './care.js';
 import { spring, nudge, foot, cycle, reachOf, HEFT } from './motion.js';
 import { BeltParts, FAMILY, BELT, kf, layBelt } from './reload.js';
 import { gunWork, checkPose } from './handwork.js';
-import { paintGun, PORT, LEVER } from './gunArt.js';
+import { paintGun, gunTex, PORT, LEVER } from './gunArt.js';
 import { Reflex } from './reflex.js';
 import { stand } from './shade.js';
 import { Skin, Parts, clothTex, news, ARM1, LEG1, LONG, HALF } from './skins.js';
@@ -82,6 +82,10 @@ const set = (s, q) => { s.texture = q.t; s.anchor.set(q.ax, q.ay); s.scale.set(q
 const CAREACT = /^(bandage|aid|take)$/; const WOUND = { armL: [14, -25], armR: [14, 25], legL: [24, -12], legR: [24, 12], thorax: [7, -3], stomach: [2, 5], head: [8, 0] };
 
 // brazo estirado, en planta (cm): hasta aquí llega la mano; el hombro adelanta un poco antes de llegar al tope
+// los tubos que lleva a la espalda, por encima de la mochila y cruzados: la boca asoma tras el hombro izquierdo. SLUNG: dónde queda el centro del haz y su giro
+const SLUNG = [-20.5, -Math.PI / 2 + 0.27], TUBES = {};
+const tubePiece = (n) => TUBES[n] || (() => { const t = gunTex('at4_x' + n); return (TUBES[n] = { t: t.tex, ax: -t.x / t.w, ay: 0.5, s: t.w / t.tex.width }); })();
+function putTubes(g, n, x, y, r, k = 1, tint = 0xffffff) { const q = tubePiece(n); g.put(q, x - 0.9, y + 1.1, r, k * 1.02, k * 1.05, 0x000000).alpha = 0.38; g.put(q, x, y, r, k, k, tint).alpha = 1; }
 const SHOULDER = { at4: [-20, 14.2], rpg: [-38, 14.2] }, HANDS2 = /^(bandage|aid|treat|extract|drag|switch|mortar|throw)$/; // dónde queda el origen del arma para que el tubo descanse en el hombro
 const ARM = 53, SHO = 6, REACH = ARM + SHO, SH = [[4, 18], [4, -18]];
 const STOW = [13, 13, -1.05, 0.5]; // arma recogida: x, y, giro y escorzo
@@ -99,7 +103,7 @@ export class Rig {
   hat() { set(this.headS, this.skin.get((this.lying || 'head') + ':' + this.headKind)); if (this.nv) this.nv.visible = this.headKind === 'helmet' && !this.lying; }
   dress() { set(this.torsoS, this.body9.get('torso:' + this.vested)); }
   // lo que lleva cruzado a la espalda
-  haul() { const k = this.k, n = Math.min(3, k.tubesN ?? k.tubes ?? 0), B = this.back; B.begin(); if (n) B.put(this.skin.get('load:t' + n), 0, 0); if (k.mort) B.put(this.skin.get('load:' + (k.mort === 'm2t' || k.mort === 'm240' ? k.mort : 'mort')), 0, 0); B.end(); }
+  haul() { const k = this.k, n = Math.min(3, k.tubesN ?? k.tubes ?? 0), B = this.back; B.begin(); this.slung.begin(); if (n) putTubes(this.slung, n, SLUNG[0], 0, SLUNG[1]); this.slung.end(); if (k.mort) B.put(this.skin.get('load:' + (k.mort === 'm2t' || k.mort === 'm240' ? k.mort : 'mort')), 0, 0); B.end(); }
   // visor: 0 subido sobre el casco, 1 bajado. A mitad de camino pasa de un dibujo al otro
   nvPose(k) { this.nvK = k; const d = k > 0.45 ? 1 : 0, q = this.skin.get('nvg:' + d); set(this.nv, q); if (d) { this.nv.position.x = (k - 1) * 6; this.nv.scale.x = q.s * (0.72 + 0.28 * k); } else { this.nv.position.x = k * 9; this.nv.scale.x = q.s * (1 + k * 0.5); } }
   // tendido boca arriba se le ve la cara, y muerto boca abajo, la nuca ('face', 'nape'); de pie o reptando, la coronilla
@@ -111,7 +115,7 @@ export class Rig {
     this.k = kit; this.gunId = gunId;
     this.root = new PX.Container(); this.root.scale.set(0.01);
     this.shadow = new PX.Graphics(); // silueta en el suelo (shade.js), en metros
-    this.skin = new Skin(kit); this.legs = new Parts(); this.waist = new PX.Graphics(); this.drag = new Parts(); this.upper = new PX.Container(); this.torso = new PX.Container(); this.back = new Parts(); this.torsoS = new PX.Sprite(); this.torso.addChild(this.back, this.torsoS); this.arms = new Parts(); this.armsL = new Parts(); // la izquierda, cuando trabaja por debajo del arma
+    this.skin = new Skin(kit); this.legs = new Parts(); this.waist = new PX.Graphics(); this.drag = new Parts(); this.upper = new PX.Container(); this.torso = new PX.Container(); this.back = new Parts(); this.torsoS = new PX.Sprite(); this.slung = new Parts(); this.torso.addChild(this.back, this.torsoS, this.slung); this.arms = new Parts(); this.armsL = new Parts(); // la izquierda, cuando trabaja por debajo del arma
    
     this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.portG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.portG, this.boltG); this.head = new PX.Container(); this.headS = new PX.Sprite(); this.head.addChild(this.headS); this.lying = '';
     this.fxG = new PX.Graphics(); this.fxU = new PX.Graphics(); // fxU: lo que tiene entre manos, por debajo de su propia cabeza
@@ -518,7 +522,7 @@ export class Ragdoll {
   draw(g, rig) {
     const P = this.P, S = LIE * 100, q = (n) => P[IX[n]], K = rig.skin, headG = rig.head; // mismas proporciones que de pie: hombros, casco y miembros del mismo grueso, y el largo algo recogido
     const n = this.normal(), up = n[2] * this.sgn / (Math.hypot(n[0], n[1], n[2]) || 1); // >0 boca arriba
-    const items = [], at = (p) => [p.x * S, p.y * S];
+    const nt = Math.min(3, rig.k.tubesN ?? rig.k.tubes ?? 0), items = [], at = (p) => [p.x * S, p.y * S];
     const seg = (a, b, w, piece, L, f, zAdd = 0) => { const A = q(a), B = q(b); items.push({ z: (A.z + B.z) / 2 + zAdd, f: () => g.seg(K.get(piece), at(A), at(B), L, w * (1 + (A.z + B.z) * 0.03), grey(f)) }); };
     for (const sd of ['L', 'R']) { const f = sd === 'L' ? 0.88 : 1;
       seg('hip' + sd, 'kn' + sd, 0.9, 'thigh:' + sd, LEG1, f, 0.005); seg('kn' + sd, 'ft' + sd, 0.92, 'shin:' + sd, 28, f);
@@ -529,8 +533,9 @@ export class Ragdoll {
     // tronco: el pecho si yace boca arriba, la espalda si yace boca abajo, encogido según se le vea de frente o de canto
     items.push({ z: (q('neck').z + q('pelvis').z) / 2, f: () => {
       const a = q('shL'), b = q('shR'), ne = q('neck'), pe = q('pelvis'); let sx = ne.x - pe.x, sy = ne.y - pe.y; const Ls = Math.hypot(sx, sy); if (Ls < 1e-3) { sx = Math.cos(this.fa); sy = Math.sin(this.fa); }
-      const uz = (ne.z - pe.z) / (Math.hypot(ne.x - pe.x, ne.y - pe.y, ne.z - pe.z) || 1); if (uz > 0.72) { const m = (this.sgn || 1), r = Math.atan2(n[1] * m, n[0] * m); g.put(rig.body9.get('torso:' + rig.vested), (a.x + b.x) / 2 * S, (a.y + b.y) / 2 * S, r); return; }
-      const half = Math.max(9.5, Math.hypot(b.x - a.x, b.y - a.y) * S / 2 + 6); g.put(rig.body9.get(`lie:${up > 0 ? 1 : 0}:${rig.vested}`), (ne.x + pe.x) / 2 * S, (ne.y + pe.y) / 2 * S, Math.atan2(sy, sx), Math.max(0.42, Ls * S / LONG), half / HALF);
+      const uz = (ne.z - pe.z) / (Math.hypot(ne.x - pe.x, ne.y - pe.y, ne.z - pe.z) || 1); if (uz > 0.72) { const m = (this.sgn || 1), r = Math.atan2(n[1] * m, n[0] * m); g.put(rig.body9.get('torso:' + rig.vested), (a.x + b.x) / 2 * S, (a.y + b.y) / 2 * S, r); if (nt) putTubes(g, nt, (a.x + b.x) / 2 * S + Math.cos(r) * SLUNG[0], (a.y + b.y) / 2 * S + Math.sin(r) * SLUNG[0], r + SLUNG[1]); return; }
+      const mx = (ne.x + pe.x) / 2 * S, my = (ne.y + pe.y) / 2 * S, ta = Math.atan2(sy, sx) + (up > 0 ? 1.05 : -1.05), tubes = () => putTubes(g, nt, mx + Math.cos(Math.atan2(sy, sx)) * 4, my + Math.sin(Math.atan2(sy, sx)) * 4, ta, 1.06); if (nt && up > 0) tubes(); // boca arriba, los tiene debajo y asoman por los lados
+      const half = Math.max(9.5, Math.hypot(b.x - a.x, b.y - a.y) * S / 2 + 6); g.put(rig.body9.get(`lie:${up > 0 ? 1 : 0}:${rig.vested}`), (ne.x + pe.x) / 2 * S, (ne.y + pe.y) / 2 * S, Math.atan2(sy, sx), Math.max(0.42, Ls * S / LONG), half / HALF); if (nt && up <= 0) tubes();
     } });
     items.sort((p, r) => p.z - r.z);
     g.begin(); for (const it of items) it.f(); g.end();

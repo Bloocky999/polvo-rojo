@@ -46,7 +46,7 @@ export class Parts extends PX.Container {
   constructor() { super(); this.n = 0; this._tn = 0xffffff; }
   begin() { this.n = 0; return this; }
   // pone una pieza con su origen en (x, y); sx, sy: estirón a lo largo y a lo ancho
-  put(q, x, y, r = 0, sx = 1, sy = 1, tint = 0xffffff) { let s = this.children[this.n]; if (!s) { s = new PX.Sprite(q.t); this.addChild(s); } if (s.texture !== q.t) s.texture = q.t; s.anchor.set(q.ax, q.ay); s.position.set(x, y); s.rotation = r; s.scale.set(sx * q.s, sy * q.s); s.tint = this._tn === 0xffffff ? tint : this._tn; s.visible = true; this.n++; return s; }
+  put(q, x, y, r = 0, sx = 1, sy = 1, tint = 0xffffff) { let s = this.children[this.n]; if (!s) { s = new PX.Sprite(q.t); this.addChild(s); } if (s.texture !== q.t) s.texture = q.t; s.anchor.set(q.ax, q.ay); s.position.set(x, y); s.rotation = r; s.scale.set(sx * q.s, sy * q.s); s.tint = this._tn === 0xffffff ? tint : this._tn; s.alpha = 1; s.visible = true; this.n++; return s; }
   // de un punto a otro: la pieza mide L cm y se estira o se encoge a lo que haya
   seg(q, a, b, L, sy = 1, tint = 0xffffff) { const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); return this.put(q, a[0], a[1], d > 0.4 ? Math.atan2(dy, dx) : this.lastR || 0, Math.max(0.24, d / L), sy, tint); }
   end() { for (let i = this.n; i < this.children.length; i++) this.children[i].visible = false; return this; }

@@ -66,6 +66,27 @@ class Brush {
   // cartucho: vaina, cuello y bala. En cm
   round(X, Y, L, d) { const x = this.x, G = strip(0xc19a48, 'round', 0.8), B = strip(0xb9713c, 'round', 0.6); x.drawImage(G, 0, 0, 1, 96, X, Y - d / 2, L * 0.6, d); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(X + L * 0.035, Y - d / 2, L * 0.02, d); x.drawImage(G, 0, 0, 1, 96, X + L * 0.6, Y - d * 0.38, L * 0.1, d * 0.76); x.save(); x.beginPath(); x.moveTo(X + L * 0.7, Y - d * 0.33); x.quadraticCurveTo(X + L * 0.9, Y - d * 0.27, X + L, Y); x.quadraticCurveTo(X + L * 0.9, Y + d * 0.27, X + L * 0.7, Y + d * 0.33); x.closePath(); x.clip(); x.drawImage(B, 0, 0, 1, 96, X + L * 0.7, Y - d * 0.33, L * 0.3, d * 0.66); x.restore(); return this; }
 }
+// un AT4 colgado, con su centro en (dx, y). i: cuál, para que no haya dos iguales · z: más cerca de quien mira
+const slung = (b, y, i, dx = 0, z = 1) => {
+  const q = 0.0798 * z, U = 0.066 * z; b.ref(640 - dx / U, 152 - y / q, U, q / U); const L = (P, c, o) => b.lathe(P, c, Object.assign({ y: 152 }, o)), O = [0x5c6343, 0x565d40, 0x626849][i], t = [0, 9, -7][i];
+  L([[212, 61], [560, 62], [620, 58], [1200, 57]], O, { g: 0.28, up: 0.9 }); for (const u of [226, 566, 1186]) b.rib(u, 55, 152); b.line([[640, 152 + 41], [1180, 152 + 41]], 0.12, 'rgba(0,0,0,.28)').line([[640, 152 + 43], [1180, 152 + 43]], 0.1, 'rgba(255,255,255,.1)');
+  b.box([300, 170 + t, 560, 194 + t], 0x4d5437, { up: 0.3, b: 0.18 }).box([566, 172 + t, 596, 190 + t], 0x9c2f22, { b: 0.1 }).hole([330, 178 + t, 520, 183 + t]); // mecanismo de disparo y seguro
+  b.box([700, 104 + t, 800, 134 + t], 0x2a2c2e, { up: 0.45, b: 0.2, r: 0.35 }).box([1010, 106 + t, 1104, 133 + t], 0x2a2c2e, { up: 0.45, b: 0.2, r: 0.35 }); for (const u of [716, 1090]) b.drum(u, 119 + t, 8, 0x686c70, { slot: 1 }); // miras cerradas bajo sus tapas
+  b.box([842, 158 + t, 1000, 200 + t], 0x35392a, { b: 0.05, crown: 0.1 }).text(['AT4', 'AT4', 'M136'][i], 850, 174 + t, 1.35).text('84 MM HEAT', 850, 190 + t, 0.85, 'rgba(232,224,190,.6)', ''); for (const v of [168, 176, 184, 192]) b.rect(938, v + t, 992, v + 2 + t, 'rgba(232,224,190,.32)');
+  for (const [u, w] of [[1128, 24]]) { b.rect(u, 95, u + w, 209, 'rgba(206,160,54,.82)').rect(u, 95, u + 2, 209, 'rgba(0,0,0,.4)').rect(u + w - 2, 95, u + w, 209, 'rgba(0,0,0,.4)').rect(u, 95, u + w, 112, 'rgba(0,0,0,.34)').rect(u, 188, u + w, 209, 'rgba(0,0,0,.42)'); } // franja amarilla, que se oscurece hacia los cantos
+  // la tobera, abocinada, con su tapa; y el protector de goma de la boca
+  L([[36, 90], [42, 97], [70, 97], [80, 87], [146, 66], [228, 63]], 0x26272a, { g: 0.25, up: 0.3 }); for (const v of [103, 176]) b.box([[82, v - 12], [150, v - 4], [150, v + 6], [82, v + 13]], 0x34363a, { b: 0.12 }); for (const u of [48, 58]) b.rib(u, 92, 152);
+  L([[1192, 66], [1200, 78], [1262, 80]], 0x232427, { g: 0.22, up: 0.3 }); for (const u of [1212, 1226, 1240]) b.rib(u, 74, 152); const e = 80; b.oval(1262, 152, 30, e, 0x2b2d30).oval(1265, 152, 26, e - 9, 0x3a3d40).oval(1267, 152, 20, e - 24, 0x2e3033); b.line([[1267, 152 - e + 26], [1267, 152 + e - 26]], 0.32, 'rgba(255,255,255,.13)').line([[1250, 152], [1284, 152]], 0.32, 'rgba(0,0,0,.4)');
+  { const x = b.x, a = b.X(36), c = b.X(1292), G = x.createLinearGradient(a, 0, c, 0); G.addColorStop(0, 'rgba(0,0,0,.34)'); G.addColorStop(0.5, 'rgba(0,0,0,.06)'); G.addColorStop(1, 'rgba(255,255,255,.05)'); x.save(); x.globalCompositeOperation = 'source-atop'; x.fillStyle = G; x.fillRect(a, y - 7, c - a, 14); x.restore(); } // el extremo de abajo queda más lejos y en sombra
+};
+// lo que los sujeta: dos cinchas con su hebilla y la correa del hombro. h: medio ancho del haz
+const lash = (b, h, n) => {
+  b.ref(0, 0, 1, 1); const W = 0x6d6547, x = b.x; b.rod([[-27, h - 1.2], [-20, h + 3.4], [-6, h + 6], [8, h + 5.4], [20, h + 2.6], [28, h - 1.4]], 2, 0x5b553c, { up: 0.5 });
+  for (const [u, s] of [[-14.5, 1], [15.5, -1]]) { b.box([[u - 1.25, -h - 0.1], [u + 1.25, -h - 0.1], [u + 1.35, 0], [u + 1.25, h + 0.1], [u - 1.25, h + 0.1], [u - 1.35, 0]], W, { up: 0.55, b: 0.14, r: 0.1, crown: 0.7 }); for (const e of [-0.75, 0.75]) { x.save(); x.setLineDash([0.45, 0.3]); b.line([[u + e, -h], [u + e, h]], 0.1, 'rgba(226,214,170,.4)'); x.restore(); }
+    // se hunde entre tubo y tubo
+    if (n > 1) for (const v of n === 2 ? [0] : [-4.9, 4.9]) { const G = x.createLinearGradient(0, v - 1.6, 0, v + 1.6); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(0.5, 'rgba(0,0,0,.5)'); G.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = G; x.fillRect(u - 1.3, v - 1.6, 2.6, 3.2); }
+    const v = n === 2 ? -4.6 * s : n === 3 ? 0.6 * s : 0; b.box([u - 1.9, v - 1.5, u + 1.9, v + 1.5], 0x1f2123, { up: 0.4, b: 0.2, r: 0.3 }).box([u - 1.2, v - 0.4, u + 1.2, v + 0.4], 0x4a4e52, { b: 0.1 }); b.rod([[u + 0.6 * s, v + 1.4], [u + 1.9 * s, v + 3], [u + 2.3 * s, v + 4.6]], 1.1, W, { cap: 'butt', up: 0.3 }); } // el cabo suelto
+};
 const PXF = (f) => (f - 34) * 2 + 66; // las vistas enteras, a la escala de las ampliadas
 
 // ------------------------------------------------ fusiles y escopeta
@@ -181,6 +202,11 @@ const ART = {
     b.box([872, 164, 1128, 206], 0x35392a, { b: 0.05, crown: 0.1 }); b.text('AT4', 884, 178, 1.5).text('84 MM HEAT', 884, 194, 0.95, 'rgba(232,224,190,.6)', ''); for (const v of [173, 180, 187, 194]) b.rect(1012, v, 1116, v + 2, 'rgba(232,224,190,.35)'); b.rect(1150, 96, 1176, 208, 'rgba(206,160,54,.85)'); for (const u of [1150, 1174]) b.rect(u, 96, u + 1, 208, 'rgba(0,0,0,.4)');
     b.box([776, 92, 864, 126], 0x26282a, { up: 0.3, b: 0.16 }).box([860, 80, 978, 134], 0x2f3234, { up: 0.5, b: 0.24 }).rod([[782, 60], [782, 100]], 0.5, 0x3b3e42).box([1016, 90, 1124, 127], 0x2f3234, { up: 0.5, b: 0.2 }).box([1120, 94, 1208, 125], 0x26282a, { up: 0.3, b: 0.16 }).rod([[1206, 50], [1206, 100]], 0.5, 0x3b3e42); // miras plegables, arriba a la izquierda, con las tapas abiertas
     b.lathe([[34, 92], [38, 99], [66, 99], [76, 88], [140, 66], [222, 63]], 0x26272a, { g: 0.25 }); for (const v of [102, 175]) b.box([[74, v - 14], [144, v - 4], [144, v + 6], [74, v + 14]], 0x34363a, { b: 0.12 }); b.rect(34, 66, 40, 238, 'rgba(0,0,0,.5)'); b.lathe([[1212, 74], [1218, 82], [1240, 82], [1248, 74]], 0x232427, { g: 0.2 }).rect(1244, 90, 1249, 214, '#000'); } },
+  // los mismos AT4 como se llevan: con las miras cerradas, las bocas tapadas, atados con dos cinchas y en bandolera. Van de través y algo inclinados
+  // (el extremo +x, la boca, queda más alto): por eso se ven algo más cortos y se les ve la tapa
+  at4_x1: { b: [-46, 47, 19], f: (b) => { slung(b, 0, 0); lash(b, 5.2, 1); } },
+  at4_x2: { b: [-46, 47, 19], f: (b) => { slung(b, 4.9, 1, -1.6); slung(b, -4.9, 0, 0.6); lash(b, 10, 2); } },
+  at4_x3: { b: [-46, 47, 19], f: (b) => { slung(b, 5.1, 1, -1.8); slung(b, -5.1, 2, -0.8); slung(b, 0, 0, 1.4, 1.05); lash(b, 10.2, 3); } },
   rpg: { b: [-4, 94, 8], f: (b) => {
     b.ref(66 + 2 / 0.0494, 149.5, 0.0494, 1.04); const D = 0x34372f; b.lathe([[68, 84], [76, 108], [86, 117], [104, 117], [114, 98], [124, 78], [240, 60], [375, 43], [408, 41]], 0x2f3230, { g: 0.35 }).rect(68, 74, 74, 226, 'rgba(0,0,0,.65)'); // tobera acampanada
     b.lathe([[1170, 58], [1196, 60], [1204, 63], [1352, 63], [1384, 45], [1812, 44]], D, { g: 0.5 }); for (const [p, q] of [[1386, 1424], [1554, 1592], [1764, 1796]]) b.lathe([[p, 48], [q, 48]], 0x3d4038);
