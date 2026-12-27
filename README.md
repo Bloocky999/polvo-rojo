@@ -1,6 +1,6 @@
-# POLVO ROJO
+# AVANZADA
 
-Juego táctico de infantería urbana en vista cenital y en tiempo real, para jugar en solitario o en cooperativo de 2 a 4 jugadores. Se inspira en Door Kickers 2, Ready or Not y Arma.
+Juego táctico de infantería urbana en vista cenital y en tiempo real, para jugar en solitario o en cooperativo de 2 a 4 jugadores. Se inspira en Door Kickers 2, Ready or Not y Arma. Antes se llamaba Polvo Rojo: la dirección web y las partidas guardadas siguen siendo las mismas.
 
 **▶ Jugar en el navegador:** https://bloocky999.github.io/polvo-rojo/
 
@@ -8,7 +8,7 @@ Juego táctico de infantería urbana en vista cenital y en tiempo real, para jug
 
 | | |
 |---|---|
-| PC sin conexión | [PolvoRojo-PC.html](descargas/PolvoRojo-PC.html). Es un solo archivo: descárgalo y ábrelo con doble clic en Chrome o Edge. |
+| PC sin conexión | [Avanzada-PC.html](descargas/Avanzada-PC.html). Es un solo archivo: descárgalo y ábrelo con doble clic en Chrome o Edge. |
 
 ## Qué hay
 

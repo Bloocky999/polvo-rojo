@@ -7,7 +7,7 @@ import { store } from '../core/util.js';
 import { rankOf } from '../sim/vet.js';
 import { $, h, add, icon, seg } from './kit.js';
 import { paintRecord } from './record.js';
-import { Backdrop } from './backdrop.js';
+import { Backdrop, img } from './backdrop.js';
 import { blindTest } from './blind.js';
 import { clip, radioize, LINES, loadVoices } from '../audio/speech.js';
 export { POOL as NAMES };
@@ -31,7 +31,7 @@ export class Menu {
     this.ctx = seg([['solo', 'Suelta'], ['camp', 'Campaña']], 'solo', (v) => { if (v === 'camp') this.go('camp'); else this.loose(); }); $('ctxSeg').replaceWith(this.ctx);
     add($('netBtn'), icon('mp'), 'En red'); $('netBtn').onclick = () => { if (!this.roomOpen) this.setNet(this.mode !== 'coop'); };
     this.kitSeg = seg([['kit', 'Mi equipo'], ['ars', 'Arsenal']], 'kit', (v) => { this.sub = v; this.view('kit'); }); add($('kitTop'), (this.back = h('button.btn.sm', { type: 'button', hidden: true, onclick: () => this.view(this.from) })), this.kitSeg);
-    addEventListener('keydown', (e) => { if ($('scrStart').hidden || this.locked || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape' && this.cur !== 'home') { e.preventDefault(); this.view('home'); return; } if (e.target.closest?.('#mNav') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const L = [...N.children].filter((b) => !b.disabled), k = L.indexOf(document.activeElement); L[(k + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length].focus(); } });
+    addEventListener('keydown', (e) => { if ($('scrStart').hidden || this.locked || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape' && this.cur !== 'home') { e.preventDefault(); this.view('home'); return; } if ((e.target.closest?.('#mNav,#hmGo') || (this.cur === 'home' && e.target === document.body)) && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const L = [...(e.target.closest('#mNav') ? N : $('hmGo')).children].filter((b) => !b.disabled), k = L.indexOf(document.activeElement); L[(k + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length].focus(); } });
     addEventListener('resize', () => { clearTimeout(this._rz); this._rz = setTimeout(() => { if (this.cur === 'home') this.backdrop(); if (this.cur === 'kit') this.equip.render(); }, 150); }); window.__menuGo = (v, m) => (v === 'old' ? this.old() : this.view(v, m));
   }
   hasCamp() { return !!(this.campaign && this.campaign()); }
@@ -58,11 +58,18 @@ export class Menu {
   setMode(m) { if (this.roomOpen && m === 'solo') return; if (this.mode === m) return; this.mode = m; this.summary(); this.onMode && this.onMode(m); }
   // con la sala abierta no se cambia de campaña a partida suelta: los demás ya están viendo ese mapa
   setRoomOpen(open) { this.roomOpen = open; for (const b of this.ctx.children) b.disabled = open; document.querySelector('#mNav [data-camp]').disabled = open && !this.camp; $('netBtn').classList.toggle('live', open); if (open) this.setNet(true); }
-  // portada: el territorio de la próxima partida desde el aire, en movimiento (backdrop.js). Sin WebGL 2, la misma vista, quieta
-  backdrop() { const c = $('hero'), B = this.base && this.base(); if (!B || !c.clientWidth) return; if (!this.bd) this.bd = window.__bd = new Backdrop(c, () => this.cur === 'home' && !$('scrStart').hidden, () => (this.land ? this.land() : null)); if (!this.bd.dead) { this.bd.set(B); return; } const d = Math.min(1.5, devicePixelRatio || 1), W = (c.width = Math.round(c.clientWidth * d)), H = (c.height = Math.round(c.clientHeight * d)), x = c.getContext('2d'), s = Math.max(W, H * 1.4) / B.w * 1.75; x.fillStyle = '#0a0b0b'; x.fillRect(0, 0, W, H); x.save(); x.translate(W * 0.56, H * 0.5); x.rotate(-0.19); x.scale(s, s); x.translate(-B.w * 0.52, -B.h * 0.5); x.imageSmoothingQuality = 'high'; x.drawImage(B.c, 0, 0, B.w, B.h); x.lineWidth = 1 / s; x.strokeStyle = 'rgba(233,231,221,.13)'; x.beginPath(); for (let v = -B.grid * 4; v <= B.w + B.grid * 4; v += B.grid) { x.moveTo(v, -B.h); x.lineTo(v, B.h * 2); x.moveTo(-B.w, v); x.lineTo(B.w * 2, v); } x.stroke(); x.restore(); const g = x.createLinearGradient(0, 0, W * 0.75, 0); g.addColorStop(0, 'rgba(10,11,11,.62)'); g.addColorStop(1, 'rgba(10,11,11,.05)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  // portada: una escena en movimiento detrás (backdrop.js) y, abajo, lo que se puede hacer. Cada recuadro enseña el juego de verdad
+  backdrop() { if (!this.bd) { this.bd = window.__bd = new Backdrop($('hero'), () => this.cur === 'home' && !$('scrStart').hidden); add($('hmEsc'), icon('scene')); $('hmEsc').onclick = () => this.bd.next(); return; } this.bd.wake(); }
+  tile(k, t, d, f, o = {}) {
+    const p = h('i.tlI', o.pic ? { style: `background-image:url("${img(o.pic)}")` } : null, o.in || null), b = h('button.tile' + (o.big ? '.maj' : ''), { type: 'button', data: { k }, onclick: f }, p, h('span.tlT', h('b', t), h('small', d), o.bar !== undefined ? `<i class="bar own"><u style="width:${o.bar}%"></u></i>` : null));
+    // la imagen se asoma hacia donde está el ratón
+    b.onpointermove = (e) => { const r = b.getBoundingClientRect(); p.style.setProperty('--x', ((e.clientX - r.left) / r.width - 0.5).toFixed(3)); p.style.setProperty('--y', ((e.clientY - r.top) / r.height - 0.5).toFixed(3)); }; return b;
+  }
   async home() {
-    const saves = this.listCamps ? await this.listCamps() : [], c = saves.find((s) => s.ok && !s.kz), k = saves.find((s) => s.ok && s.kz); if (this.cur !== 'home') return; const G = $('hmGo'), B = (t, d, f, p) => h('button.hmB' + (p ? '.pri' : ''), { type: 'button', onclick: f }, h('b', t), h('span', d)); G.innerHTML = '';
-    add(G, B(k ? 'Continuar' : 'Campaña', k ? `Karzhán${k.meta.txt ? ', ' + k.meta.txt : ''}` : 'Karzhán: una región entera por recuperar', () => this.karz(), true), B('Partida suelta', 'Un barrio y una misión, de una sentada', () => this.loose()), B('En red', 'De 2 a 4 jugadores', () => { this.karz(); this.setNet(true); }), c ? h('button.lnk', { type: 'button', onclick: () => this.openCamp(c.id) }, `Guerra anterior: ${c.meta.name}, día ${c.meta.day}`) : null, this.sndLink());
+    const saves = this.listCamps ? await this.listCamps() : [], c = saves.find((s) => s.ok && !s.kz), k = saves.find((s) => s.ok && s.kz); if (this.cur !== 'home') return; const G = $('hmGo'), had = document.activeElement?.closest?.('.tile')?.dataset.k, gun = h('span.tlG'), wt = h('small'); G.innerHTML = '';
+    const kit = this.tile('kit', this.myRole ? this.myRole() : ROLES[this.o.role].name, '', () => this.go('kit'), { in: gun }); kit.querySelector('small').replaceWith(wt); if (this.equip) this.equip.brief(gun, wt, 260, 96);
+    add(G, this.tile('karz', k ? 'Continuar' : 'Karzhán', k ? `Karzhán${k.meta.txt ? ', ' + k.meta.txt : ''}` : 'Una región entera por recuperar', () => this.karz(), { big: 1, pic: 'karzhan', bar: k ? (k.meta.own || 0) * 2 : undefined }), this.tile('loose', 'Partida suelta', 'Un barrio, una misión', () => this.loose(), { pic: 'barrio' }), this.tile('net', 'En red', 'De 2 a 4 jugadores', () => { this.karz(); this.setNet(true); }, { pic: 'red' }), kit); if (had) G.querySelector(`[data-k=${had}]`)?.focus();
+    const L = $('hmLk'); L.innerHTML = ''; add(L, c ? h('button.lnk', { type: 'button', onclick: () => this.openCamp(c.id) }, `Guerra anterior: ${c.meta.name}, día ${c.meta.day}`) : null, this.sndLink());
   }
   // primera visita: enlace a la prueba a ciegas de los sonidos; después queda en Ajustes, Audio
   sndLink() { if (store.get('uiBlind', 0)) return null; const b = h('button.lnk', { type: 'button', onclick: () => { store.set('uiBlind', 1); b.remove(); blindTest(); } }, 'Elige a ciegas cómo suenan los menús'); return b; }

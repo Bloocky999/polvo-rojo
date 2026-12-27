@@ -29,14 +29,14 @@ export class Lobby {
   async probe() {
     const b = $('mpProbe'), out = $('mpProbeOut'); b.disabled = true; out.textContent = 'Probando la conexión (unos segundos)…';
     try {
-      if (ownServer()) { out.textContent = 'Estás en un servidor propio de Polvo Rojo: la partida va por él, no hace falta nada más.'; b.disabled = false; return; }
+      if (ownServer()) { out.textContent = 'Estás en un servidor propio de Avanzada: la partida va por él, no hace falta nada más.'; b.disabled = false; return; }
       const [r, br] = await Promise.all([probeNetwork(), probeBrokers()]);
       const brTxt = 'Servidores de retransmisión web: ' + br.map((x) => x.name + (x.ok ? ' sí (' + x.ms + ' ms)' : ' no')).join(', ') + '.';
       if (!r.ok) out.textContent = 'WebRTC no disponible en este navegador. ' + brTxt;
       else out.textContent = [
         r.srflx ? 'Conexión directa por internet: posible (tu router deja ver tu dirección pública).' : 'Conexión directa por internet: no (tu red oculta tu dirección; pasa en datos móviles o routers con CGNAT).',
         r.relay ? 'Retransmisión WebRTC (TURN): alcanzada.' : 'Retransmisión WebRTC (TURN): no alcanzada.',
-        brTxt, br.some((x) => x.ok) ? '' : 'Ningún servidor de retransmisión responde desde esta red: la única opción es un servidor propio con redirección de puertos (Polvo Rojo para PC).',
+        brTxt, br.some((x) => x.ok) ? '' : 'Ningún servidor de retransmisión responde desde esta red: la única opción es un servidor propio con redirección de puertos (Avanzada para PC).',
       ].filter(Boolean).join(' ');
     } catch (e) { out.textContent = 'No se pudo hacer la prueba: ' + (e.message || e); }
     b.disabled = false;

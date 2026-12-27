@@ -1,6 +1,6 @@
 # Karzhán y la Reconquista
 
-Región fija e inventada de 12,8 × 12,8 km, con su propio modo de juego. Mapa, nombres y reglas son de Polvo Rojo.
+Región fija e inventada de 12,8 × 12,8 km, con su propio modo de juego. Mapa, nombres y reglas son de Avanzada.
 
 | Archivo | Qué hace |
 |---|---|

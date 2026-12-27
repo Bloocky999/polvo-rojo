@@ -1,0 +1,7 @@
+# Pasa las escenas reveladas a img/menu: foto a 1920, luces y mapa a la mitad. python exporta.py carpeta
+import sys, cv2, os; O = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../img/menu/'); os.makedirs(O, exist_ok=True)
+for n in ('desierto', 'bosque'):
+    for s, d, q in (('_base', '', 90), ('_luces', '-luces', 82), ('_mapa', '-mapa', 88)):
+        i = cv2.imread(f'{sys.argv[1]}/{n}{s}.png')
+        if i is None: continue
+        i = i if not d else cv2.resize(i, (960, 540), interpolation=cv2.INTER_AREA); cv2.imwrite(O + n + d + '.webp', i, [cv2.IMWRITE_WEBP_QUALITY, q]); print(n + d, i.shape, os.path.getsize(O + n + d + '.webp') // 1024, 'kB')

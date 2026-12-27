@@ -3,7 +3,7 @@
 // Va por el mismo tipo de conexión que una página web, así que pasa casi cualquier red; a cambio añade el retardo
 // de ida y vuelta al servidor (unos 50 ms con los de la lista desde España).
 //
-// Temas: polvorojo/v1/<CÓDIGO>/h/<id>  invitado → anfitrión
+// Temas (conservan el nombre antiguo del juego, para que no cambie nada en la red): polvorojo/v1/<CÓDIGO>/h/<id>  invitado → anfitrión
 //        polvorojo/v1/<CÓDIGO>/c/<id>  anfitrión → un invitado
 //        polvorojo/v1/<CÓDIGO>/all     anfitrión → todos (instantáneas)
 // Cada mensaje empieza por un byte: 1 = JSON, 2 = binario.
@@ -13,7 +13,7 @@ export const BROKERS = [
   { url: 'wss://broker.hivemq.com:8884/mqtt', name: 'HiveMQ' },
   { url: 'wss://broker.emqx.io:8084/mqtt', name: 'EMQX' },
 ];
-// servido por el servidor propio de Polvo Rojo (redirección de puertos): todo va por él
+// servido por el servidor propio de Avanzada (redirección de puertos): todo va por él
 export const ownServer = () => !!window.__ownServer;
 export function brokerList() {
   if (ownServer()) return [{ url: (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/mqtt', name: 'tu servidor' }];
