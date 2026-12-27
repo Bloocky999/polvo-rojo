@@ -20,7 +20,7 @@ export function districts(S) { const L = S.sites.length >= 4 ? S.sites.map((s) =
 export class Capitals {
   constructor(L) { this.L = L; this.g = L.g; this.T = L.T; this.X = new Map(); this.B = new Map(); this.d = 1e9; }
   st(id) { const C = this.L.s.caps; return C[id] || (C[id] = { ph: 0, own: [0, 0, 0, 0], ob: [], hit: [], tw: '', dep: null, depd: 0, guide: 0, gate: null, chief: 1, pl: null, t: 0, kia: 0, tries: 0, fill: [] }); }
-  x(id) { let x = this.X.get(id); if (!x) this.X.set(id, (x = { p: [0, 0, 0, 0], bad: [0, 0, 0, 0], n0: [0, 0, 0, 0], look: new Map(), inT: 0, away: 0, W: [], pr: 0 })); return x; }
+  x(id) { let x = this.X.get(id); if (!x) this.X.set(id, (x = { p: [0, 0, 0, 0], bad: [0, 0, 0, 0], n0: this.st(id).n0 || (this.st(id).n0 = [0, 0, 0, 0]), look: new Map(), inT: 0, away: 0, W: [], pr: 0 })); return x; }
   bars(S) { let b = this.B.get(S.id); if (!b) this.B.set(S.id, (b = districts(S))); return b; }
   get id() { return this.L.s.fr; } get S() { return this.id ? this.L.sec(this.id) : null; }
   // ---------------------------------------------------------------- el frente: una capital cada vez
@@ -33,7 +33,7 @@ export class Capitals {
   // cuánta milicia trae un trozo de la capital la primera vez que se carga
   crowd() { return { 1: 0.6, 2: 0.76, 3: 0.9 }[this.L.g.humans.filter((h) => !h.gone).length] || 1; }
   weight(id, k, P) { const S = this.L.sec(id); if (!S || S.t !== 'capital') return this.crowd(); const q = this.st(id); const wt = this.L.wits; if (P) return (q.hit.includes(P.id) ? (q.ans && q.ans.includes('dispersos') ? 0.62 : 0.3) : 1) * this.crowd() * wt.weight(S, q); const x = ((k % this.T.C) + 0.5) * CH_M, y = (((k / this.T.C) | 0) + 0.5) * CH_M, i = this.bars(S).findIndex((b) => inr(b.r, 1, x, y)); if (i >= 0 && q.own[i]) return 0; return this.crowd() * wt.weight(S, q, i >= 0 ? this.bars(S)[i] : null) * (S.sites.length > 2 ? 0.72 : 0.95) * (q.guide && q.gate && q.gate[2] === i ? 0.5 : 1); }
-  foes(r, m = 3) { return this.g.hostiles.filter((h) => h.a.alive && !h.a.downed && !h.a.gone && inr(r, m, h.a.x, h.a.y)); }
+  foes(r, m = 3) { return this.g.hostiles.filter((h) => h.a.alive && !h.a.downed && !h.a.gone && !h.held && inr(r, m, h.a.x, h.a.y)); }
   ours(r, m = 3) { return this.g.actors.filter((a) => a.team === 0 && a.alive && !a.downed && !a.asleep && inr(r, m, a.x, a.y)); }
   unseen(r) { const D = this.g.stream.done; for (let y = Math.floor((r[1] + 1) / CH_M); y < (r[3] - 1) / CH_M; y++) for (let x = Math.floor((r[0] + 1) / CH_M); x < (r[2] - 1) / CH_M; x++) if (!D.has(y * this.T.C + x)) return true; return false; }
   // grupos que suman, más o menos, tanta gente
@@ -56,7 +56,7 @@ export class Capitals {
       if (!v) continue; const t = (x.look.get(p.id) || 0) + dt * v; x.look.set(p.id, t); if (t < 2.4) continue; q.ob.push(p.id); this.L.s.intel += 1; this.L.push = 1; const n = S.posts.filter((k) => q.ob.includes(k.id)).length; this.L.say(`${POST[p.kind]} ${n < S.posts.length ? `localizado: ${n} de ${S.posts.length}` : 'localizado. Ya sabemos dónde están todas sus defensas'}`, 'ok'); }
   }
   camp(S, q, x) { // el polvorín. También los de las otras capitales, si alguien pasa cerca
-    const L = this.L, g = this.g, Z = g.zeus; if (q.depd) return; const [X, Y] = q.dep, d = L.near(X, Y); if (!x.dep) { if (d > 170 || !g.world.loadedAt(X, Y)) return; let p = null; for (let i = 0; i < 16 && !p; i++) { const n = Z.spot(X + rnd(-15, 15), Y + rnd(9, 20) * (i % 2 ? 1 : -1)); if (n && this.T.road(n[0], n[1]).d > 5) p = Z.put('ammo_dump', n[0], n[1], rnd(0, 3)); } if (!p) return; const P = Z.props.get(p.id); x.dep = p.id; q.dep = [Math.round(P.x), Math.round(P.y)]; for (const [k, a, r] of [['c_cell', 0.6, 4], ['c_mg', 3.4, 7]]) { const G = Z.squad(k, P.x + Math.cos(a) * r, P.y + Math.sin(a) * r, a); if (G && G.order) { G.order({ k: 'defend', x: P.x, y: P.y }); (x.dg = x.dg || []).push(G); } } return; }
+    const L = this.L, g = this.g, Z = g.zeus; if (q.depd) return; const [X, Y] = q.dep, d = L.near(X, Y); if (!x.dep) { if (d > 170 || !g.world.loadedAt(X, Y)) return; let p = null; for (let i = 0; i < 16 && !p; i++) { const n = Z.spot(X + rnd(-15, 15), Y + rnd(9, 20) * (i % 2 ? 1 : -1)); if (n && this.T.road(n[0], n[1]).d > 5) p = Z.put('ammo_dump', n[0], n[1], rnd(0, 3)); } if (!p) return; const P = Z.props.get(p.id); x.dep = p.id; q.dep = [Math.round(P.x), Math.round(P.y)]; if (!q.cg) for (const [k, a, r] of [['c_cell', 0.6, 4], ['c_mg', 3.4, 7]]) { const G = Z.squad(k, P.x + Math.cos(a) * r, P.y + Math.sin(a) * r, a); if (G && G.order) { G.order({ k: 'defend', x: P.x, y: P.y }); (x.dg = x.dg || []).push(G); } } q.cg = 1; /* la guardia se pone una vez */ return; }
     const P = Z.props.get(x.dep); if (P && !P.broken && !g.brokenIds.has(x.dep)) return; q.depd = 1; L.alarm(4); L.s.intel += 3; L.say(`Polvorín destruido. En ${S.n} no habrá vehículos en el contraataque`, 'ok'); L.push = 1; L.save?.();
   }
   // alguien del lugar enseña dónde están y por dónde no miran
@@ -64,14 +64,14 @@ export class Capitals {
   arty(id) { const L = this.L, g = this.g, S = this.S, q = S && this.st(S.id), p = S && S.posts.find((k) => k.id === id); if (!p || !q.ob.includes(id)) return 'Primero hay que localizarla'; if (L.s.gone.includes(id)) return 'Esa posición ya no existe'; if (q.hit.includes(id)) return 'Ya se ha bombardeado'; if (!L.can([0, 25, 0])) return 'Falta munición: cuesta 25'; if (L.near(p.x, p.y) < 45) return 'Estáis demasiado cerca'; L.take([0, 25, 0]); q.hit.push(id); L.wits.shell(); if (g.world.loadedAt(p.x, p.y)) { g.zeus.tool('f_he', p.x, p.y); g.later(5, () => g.zeus.tool('f_he', p.x, p.y)); } L.alarm(2); L.say(`Artillería en camino. Objetivo: ${POST[p.kind].toLowerCase()}`, 'info'); return 'Doce granadas en camino'; }
   // ---------------------------------------------------------------- cómo se defiende cada jefe
   style(S, q, x) {
-    x.sty = 1; if (!q.chief || q.ph > 1) return; const g = this.g, Z = g.zeus, T = this.T, k = CHIEF[S.id][1], B = this.bars(S), later = (X, Y, f) => (x.todo = x.todo || []).push([X, Y, f]), def = (n, X, Y, r = 0) => later(X, Y, () => { const G = Z.squad(n, X, Y, Math.atan2(Y - S.y, X - S.x)); if (G && G.order) { if (!G.kit) G.order({ k: 'defend', x: X, y: Y, r }); for (const a of G.ais) a.sec = S.id; } });
+    x.sty = 1; if (!q.chief || q.ph > 1) return; const g = this.g, Z = g.zeus, T = this.T, k = CHIEF[S.id][1], B = this.bars(S), seen = new Map(), sd = q.sd || (q.sd = []), later = (X, Y, f) => { /* lo que ya se desplegó en otra sesión no se despliega otra vez: su gente está en el padrón */ const p = `${Math.round(X)},${Math.round(Y)}`, k = `${p},${seen.set(p, (seen.get(p) || 0) + 1).get(p)}`; (x.todo = x.todo || []).push([X, Y, () => { const old = sd.includes(k); if (!old) sd.push(k); f(old); }]); }, def = (n, X, Y, r = 0) => later(X, Y, (old) => { if (old) return; const G = Z.squad(n, X, Y, Math.atan2(Y - S.y, X - S.x)); if (G && G.order) { if (!G.kit) G.order({ k: 'defend', x: X, y: Y, r }); for (const a of G.ais) a.sec = S.id; } });
     const V = (a, b) => { const L = T.V.filter((v) => { const d = box(S.r, v.x, v.y); return d > a && d < b && v.adj.length > 1 && !this.T.siteAt(v.x, v.y); }), R = new RNG((S.id * 131 + 5) >>> 0); for (let i = L.length - 1; i > 0; i--) { const j = (R.next() * (i + 1)) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; };
     if (k === 'minas') { let n = 0; for (const v of V(40, 330)) { if (n >= 9) break; if (S.posts.some((p) => dist(p.x, p.y, v.x, v.y) < 26) || (g.mines.extra || []).some((m) => dist(m.x, m.y, v.x, v.y) < 34)) continue; Z.put('n:mine', v.x + rnd(-1.6, 1.6), v.y + rnd(-1.6, 1.6)); n++; } }
     else if (k === 'fortin') B.forEach((b, i) => { if (!q.own[i]) def(i % 2 ? 'c_dshk' : 'c_mg', b.x, b.y); });
     else if (k === 'emboscada') { for (const v of V(130, 260).slice(0, 2)) def('c_amb', v.x + 14, v.y + 12); x.shut = 1; }
     else if (k === 'tiradores') for (const a of [0.7, 2.7, 4.8]) { const X = S.x + Math.cos(a) * ((S.r[2] - S.r[0]) / 2 + 95), Y = S.y + Math.sin(a) * ((S.r[3] - S.r[1]) / 2 + 95); def('c_snipe', X, Y); }
     else if (k === 'blindados') { const v = V(20, 200)[0]; if (v) def('c_tech', v.x, v.y); }
-    else if (k === 'mortero') { const v = V(300, 560)[0]; if (v) { x.mort = { x: v.x + 16, y: v.y + 16, cd: 70 }; later(v.x + 16, v.y + 16, () => { Z.compose('k_pit', v.x + 16, v.y + 16, 0); const G = Z.squad('c_cell', v.x + 19, v.y + 13, 0); if (G && G.order) { G.order({ k: 'defend', x: v.x + 16, y: v.y + 16 }); x.mort.G = G; } }); } }
+    else if (k === 'mortero') { const v = V(300, 560)[0]; if (v) { x.mort = { x: v.x + 16, y: v.y + 16, cd: 70 }; later(v.x + 16, v.y + 16, (old) => { Z.compose('k_pit', v.x + 16, v.y + 16, 0); if (old) { const G = this.L.roll.tags.get('mort:' + S.id); if (G && G.up.length) x.mort.G = G; else x.mort.off = 1; return; } const G = Z.squad('c_cell', v.x + 19, v.y + 13, 0); if (G && G.order) { G.order({ k: 'defend', x: v.x + 16, y: v.y + 16 }); G.tag = 'mort:' + S.id; x.mort.G = G; } }); } }
     this.L.wits.dress(S, q, x, { V, def, later, B });
   }
   // lo que estaba previsto en un punto sale cuando ese punto se carga y nadie lo tiene delante
@@ -79,7 +79,7 @@ export class Capitals {
   shell(S, q, x) { const M = x.mort, g = this.g, L = this.L; if (M.off) return; if (M.G && !M.G.up.length) { M.off = 1; L.s.intel += 3; L.say('El mortero ha callado', 'ok'); return; } if (q.ph < 1 || !q.own.some((v) => v) || g.time < (M.t || 0)) return; const B = this.bars(S), H = L.humans.filter((h) => !h.downed && B.some((b, i) => q.own[i] && inr(b.r, 4, h.x, h.y))); if (!H.length) return; M.t = g.time + rnd(75, 115); const h = H[(L.R() * H.length) | 0], X = h.x + rnd(-9, 9), Y = h.y + rnd(-9, 9); if (!M.told) { M.told = 1; L.s.mt = [Math.round(M.x), Math.round(M.y)]; } L.say(`¡Morteros sobre ${B.find((b) => inr(b.r, 6, h.x, h.y))?.n || S.n}! Disparan desde el ${side(M.x - S.x, M.y - S.y)}`, 'mal'); for (let i = 0; i < 4; i++) g.later(3 + i * 2.2, () => g.fires.shoot({ x0: M.x, y0: M.y, x: X + rnd(-9, 9), y: Y + rnd(-9, 9), sh: 'he', by: 0, side: 1, tube: 0, far: 1 })); }
   // ---------------------------------------------------------------- 1 · los barrios
   fight(dt, S, q, x) {
-    const L = this.L, g = this.g, B = this.bars(S); this.refill(S, q, x);
+    const L = this.L, g = this.g, B = this.bars(S);
     B.forEach((b, i) => {
       const F = this.foes(b.r), O = this.ours(b.r), hum = O.filter((a) => a.human).length; x.n0[i] = Math.max(x.n0[i], F.length); x.foe = x.foe || []; x.foe[i] = F.length;
       if (q.own[i]) { x.bad[i] = F.length >= 3 && !O.length ? x.bad[i] + dt : 0; if (x.bad[i] > 45) { x.bad[i] = 0; q.own[i] = 0; x.p[i] = 0; L.push = 1; L.say(`La milicia ha recuperado ${b.n}`, 'mal'); } return; }
@@ -124,9 +124,17 @@ export class Capitals {
   }
   // manda grupos desde los sectores que les queden cerca
   send(K, X, Y, o = {}, out) { for (const k of K) { const w = this.L.launch(k, X, Y, Object.assign({ cap: this.id, not: this.id }, o)); if (w && out) out.push(w); } }
-  // se pierde un barrio: el último que se tomó
-  drop(S, q, x, why) { const L = this.L, B = this.bars(S), i = q.own[q.last] ? q.last : q.own.findIndex((v) => v); q.ph = 1; q.at = 0; x.W = []; x.tot = 0; x.p = x.p.map(() => 0); if (i < 0) return; q.own[i] = 0; q.tries++; q.fill.push(i); L.alarm(-5); L.push = 1; L.say(`${why}. La milicia recupera ${B[i].n}; lo demás aguanta`, 'mal'); L.save?.(); }
-  refill(S, q) { if (!q.fill.length) return; const g = this.g, B = this.bars(S); q.fill = q.fill.filter((i) => { if (q.own[i]) return false; const b = B[i]; if (this.unseen(b.r)) return false; if (!g.world.loadedAt(b.x, b.y) || this.L.near(b.x, b.y) < 70) return true; for (const k of this.fit(this.men(), ['c_aslt', 'c_cell'])) { const G = g.zeus.squad(k, b.x + rnd(-14, 14), b.y + rnd(-14, 14), rnd(0, 6)); if (G && G.order) { G.order({ k: 'defend', x: b.x, y: b.y }); for (const a of G.ais) a.sec = S.id; } } return false; }); }
+  // se pierde un barrio, el último que se tomó, solo si queda milicia en la ciudad que vaya a ocuparlo: los que quedaban en los otros barrios y los
+  // que han venido al contraataque. Si no queda nadie, sigue siendo nuestro
+  drop(S, q, x, why) {
+    const L = this.L, B = this.bars(S), i = q.own[q.last] ? q.last : q.own.findIndex((v) => v), was = q.ph; q.at = 0; x.tot = 0; x.p = x.p.map(() => 0); const ok = i >= 0 && this.retake(S, B[i]); x.W = []; if (!ok) { if (was >= 2 && q.own.every((v) => v)) { q.ph = 2; q.at = L.s.t + 40; } else q.ph = Math.min(was, 1); return; }
+    q.ph = 1; q.own[i] = 0; q.tries++; L.alarm(-5); L.push = 1; L.say(`${why}. La milicia recupera ${B[i].n}; lo demás aguanta`, 'mal'); L.save?.();
+  }
+  // manda a los de cerca. Los que nadie tiene cargados ya han tenido tiempo de llegar; a los demás se les ve ir
+  retake(S, b) {
+    const g = this.g, L = this.L, near = (h) => dist(h.a.x, h.a.y, b.x, b.y), A = g.hostiles.filter((h) => h.a.alive && !h.a.downed && !h.a.gone && !h.a.captive && !h.held && !h.a.mount && !h.a.veh && h.wasOn === undefined && !h.visible && (h.sec === S.id || h.wave) && box(S.r, h.a.x, h.a.y) < 60).sort((p, q) => near(p) - near(q)); const n = Math.min(this.men(), Math.max(3, Math.ceil(A.length * 0.6))), Q = A.slice(0, n); if (Q.length < 3) return false;
+    const G = g.zeus.adopt(Q); if (!G) return false; for (const h of Q) h.sec = S.id; L.roll.join(S, Q); if (Q.every((h) => h.a.asleep)) L.roll.ground(G, b.x, b.y, 14); else G.order({ k: 'sad', x: b.x, y: b.y }), G.order({ k: 'defend', x: b.x, y: b.y, r: 14 }, true); return true;
+  }
   // han caído todos los jugadores: no se pierde todo, solo el último barrio, si no hay compañeros que lo sostengan
   fell(a) { const S = this.S; if (!S) return; const q = this.st(S.id), x = this.x(S.id); if (box(S.r, a.x, a.y) < 400) q.kia++; if (!q.ph || this.g.humans.some((h) => h !== a && h.alive && !h.gone && !h.downed)) return; if (this.ours(S.r, 30).length >= 3 && q.ph < 3) return; if (q.ph === 3 && this.ours(S.r, 30).length >= 2) return; this.drop(S, q, x, 'Habéis caído'); }
   win(S, q, x) { const L = this.L, ci = this.g.civil ? this.g.civil.killed[0] : 0; q.ph = 4; x.W = []; L.s.fin = { id: S.id, n: S.n, t: Math.round(q.t), kia: q.kia, tw: q.tw, twr: q.twr || 0, chief: q.chief, dep: q.depd, guide: q.guide, tries: q.tries, civ: ci, k: (L.s.fin ? L.s.fin.k : 0) + 1 }; L.win(S); L.wits.fade(); L.push = 1; }

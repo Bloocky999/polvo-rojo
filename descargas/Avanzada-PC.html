@@ -3246,10 +3246,10 @@ void main(void)\r
         this.col(G7, u, yc, p[1] + (q[1] - p[1]) * t, st3, sl);
       }
       if (o.e !== 0) {
-        const r0 = L4[0][1], r1 = L4[L4.length - 1][1];
+        const r0 = L4[0][1], r12 = L4[L4.length - 1][1];
         x.fillStyle = "rgba(0,0,0,.55)";
         x.fillRect(a - 0.05, yc - r0, 0.13, r0 * 2);
-        x.fillRect(b - 0.08, yc - r1, 0.13, r1 * 2);
+        x.fillRect(b - 0.08, yc - r12, 0.13, r12 * 2);
         x.fillStyle = "rgba(255,255,255,.16)";
         x.fillRect(a + 0.08, yc - r0 * 0.8, 0.1, r0 * 1.6);
       }
@@ -5826,10 +5826,10 @@ void main(void)\r
       });
     }
     // cápsula entre dos puntos con radio que cambia; fl: cuánto se aplasta en alto
-    cap(m, x0, y0, z0, r0, x1, y1, z1, r1, k = 0, fl = 1) {
-      const q = Math.max(r0, r1), dx = x1 - x0, dy = y1 - y0, L4 = dx * dx + dy * dy || 1e-6;
+    cap(m, x0, y0, z0, r0, x1, y1, z1, r12, k = 0, fl = 1) {
+      const q = Math.max(r0, r12), dx = x1 - x0, dy = y1 - y0, L4 = dx * dx + dy * dy || 1e-6;
       return this._box(Math.min(x0, x1) - q, Math.min(y0, y1) - q, Math.max(x0, x1) + q, Math.max(y0, y1) + q, (X2, Y, i) => {
-        const t = cl3(((X2 - x0) * dx + (Y - y0) * dy) / L4), r = lerp2(r0, r1, t), a = X2 - x0 - dx * t, b = Y - y0 - dy * t, d = r * r - a * a - b * b;
+        const t = cl3(((X2 - x0) * dx + (Y - y0) * dy) / L4), r = lerp2(r0, r12, t), a = X2 - x0 - dx * t, b = Y - y0 - dy * t, d = r * r - a * a - b * b;
         if (d > 0) this._set(i, lerp2(z0, z1, t) + sq(d) * fl, m, k);
       });
     }
@@ -8625,12 +8625,12 @@ void main(void)\r
         gy += 9 * q + w;
       }
       {
-        const r1 = rec * 4.5, z = act || a.reload >= 0 ? 0.86 : 0.7;
+        const r12 = rec * 4.5, z = act || a.reload >= 0 ? 0.86 : 0.7;
         if (a.port && a.port.k > 0.02) {
           S17.gx = S17.gy = S17.gr = null;
         } else {
           const g1 = gait * (1 - this.ads * 0.7), wb = Math.sin(this.ph * 2) * 0.7 * g1, wl = Math.sin(this.ph) * 1.1 * g1, id = 1 - Math.min(1, gait * 2);
-          gx = spring(S17, "gx", gx + r1 + wb, heft, z, dt) - r1;
+          gx = spring(S17, "gx", gx + r12 + wb, heft, z, dt) - r12;
           gy = spring(S17, "gy", gy + wl + Math.sin(this.idT * 0.9) * 0.25 * id, heft, z, dt);
           gr = spring(S17, "gr", gr - turn4 * 0.16 + wl * 0.012 + Math.sin(this.idT * 0.7 + 1) * 8e-3 * id * (1 - this.ads), heft, z, dt);
         }
@@ -12131,7 +12131,7 @@ void main(void)\r
     const TOWN2 = !!opt.town;
     const W5 = world, R7 = new RNG((seed ^ 1540483477) >>> 0 || 7);
     const out3 = { props: [], doors: [], lights: [], emitters: [], spawns: [], marks: [], emplacements: [], labels: [], start: null, seed, name: sectorName(seed), zones: [], dbg: { rooms: [] } };
-    const KEEP6 = [];
+    const KEEP7 = [];
     const P4 = (type, x, y2, rot = 0, o = {}) => {
       const inst = placeProp(W5, Object.assign({ type, x, y: y2, rot, v: R7.int(0, 999) }, o));
       out3.props.push(inst);
@@ -12149,7 +12149,7 @@ void main(void)\r
     };
     const areaFree = (r) => {
       if (r[0] < 0.3 || r[1] < 0.3 || r[2] > W5.wm - 0.3 || r[3] > W5.hm - 0.3) return false;
-      for (const k of KEEP6) if (hit(r, k)) return false;
+      for (const k of KEEP7) if (hit(r, k)) return false;
       let ok2 = true;
       W5.rect(r[0], r[1], r[2], r[3], (i) => {
         if (ok2 && (W5.flag[i] & 4 || W5.top[i] > 0.05 && !(W5.hi[i] > W5.lo[i] && W5.lo[i] < 0.05))) ok2 = false;
@@ -12181,11 +12181,11 @@ void main(void)\r
     }
     const keepDoor = (x, y2, o, w) => {
       const a = w / 2 + 0.3, p = w + 0.3;
-      KEEP6.push(o === "h" ? [x - a, y2 - p, x + a, y2 + p] : [x - p, y2 - a, x + p, y2 + a]);
+      KEEP7.push(o === "h" ? [x - a, y2 - p, x + a, y2 + p] : [x - p, y2 - a, x + p, y2 + a]);
     };
     const keepWin = (x, y2, o, w) => {
       const a = w / 2 + 0.25, p = 0.95;
-      KEEP6.push(o === "h" ? [x - a, y2 - p, x + a, y2 + p] : [x - p, y2 - a, x + p, y2 + a]);
+      KEEP7.push(o === "h" ? [x - a, y2 - p, x + a, y2 + p] : [x - p, y2 - a, x + p, y2 + a]);
     };
     function parapets(bid2, h3, p) {
       if (p <= 0) return;
@@ -12221,7 +12221,7 @@ void main(void)\r
         P4("sandbags", x + Math.cos(a) * ring3, y2 + Math.sin(a) * ring3, a + Math.PI / 2, { w: 1 });
       }
       P4("ammo", x - Math.cos(dir) * 1.1 + Math.cos(dir + 1.6) * 0.7, y2 - Math.sin(dir) * 1.1 + Math.sin(dir + 1.6) * 0.7, dir);
-      KEEP6.push([x - ring3 - 0.6, y2 - ring3 - 0.6, x + ring3 + 0.6, y2 + ring3 + 0.6]);
+      KEEP7.push([x - ring3 - 0.6, y2 - ring3 - 0.6, x + ring3 + 0.6, y2 + ring3 + 0.6]);
       return id;
     };
     const hx3 = (x0, y0, x1, y1) => {
@@ -13081,13 +13081,13 @@ void main(void)\r
           door2(g.o === "h" ? p : g.c, g.o === "h" ? g.c : p, g.o, wd, wd > 2 ? SM.DOOR_METAL : SM.DOOR_WOOD, R7.chance(0.5) ? 1 : -1, wd > 2 ? "gate" : "door", false, t);
         }
       }
-      const inr3 = grow(rc, -0.3);
-      if (R7.chance(0.6)) tryP(R7.pick(["olive", "palm"]), (inr3[0] + inr3[2]) / 2 + R7.range(-1, 1), (inr3[1] + inr3[3]) / 2 + R7.range(-1, 1), R7.range(0, 6));
+      const inr4 = grow(rc, -0.3);
+      if (R7.chance(0.6)) tryP(R7.pick(["olive", "palm"]), (inr4[0] + inr4[2]) / 2 + R7.range(-1, 1), (inr4[1] + inr4[3]) / 2 + R7.range(-1, 1), R7.range(0, 6));
       for (const t2 of shuffle(["water_tank", "table_p", "motorbike", "barrel", "generator", "crate", "chair_p", "gascyl"]).slice(0, R7.int(2, 4))) {
-        const p = scatter(inr3, t2, 1);
-        if (p && t2 === "generator" && R7.chance(0.5)) E("generator", (inr3[0] + inr3[2]) / 2, (inr3[1] + inr3[3]) / 2, 0.6);
+        const p = scatter(inr4, t2, 1);
+        if (p && t2 === "generator" && R7.chance(0.5)) E("generator", (inr4[0] + inr4[2]) / 2, (inr4[1] + inr4[3]) / 2, 0.6);
       }
-      if (R7.chance(0.35) && inr3[2] - inr3[0] > 5) P4("laundry", (inr3[0] + inr3[2]) / 2, (inr3[1] + inr3[3]) / 2, inr3[2] - inr3[0] > inr3[3] - inr3[1] ? 0 : Math.PI / 2, { w: Math.min(6, Math.max(inr3[2] - inr3[0], inr3[3] - inr3[1]) - 1) });
+      if (R7.chance(0.35) && inr4[2] - inr4[0] > 5) P4("laundry", (inr4[0] + inr4[2]) / 2, (inr4[1] + inr4[3]) / 2, inr4[2] - inr4[0] > inr4[3] - inr4[1] ? 0 : Math.PI / 2, { w: Math.min(6, Math.max(inr4[2] - inr4[0], inr4[3] - inr4[1]) - 1) });
     }
     function lotRow(fr0, v0, v1, kinds, opt2 = {}) {
       const fr = opt2.frontAt ? Object.assign({}, fr0, { rect: (u0, a, u1, b) => fr0.rect(u0, v1 - b, u1, v1 - a), pt: (u2, v) => fr0.pt(u2, v1 - v), F: fr0.B, B: fr0.F }) : fr0;
@@ -13189,7 +13189,7 @@ void main(void)\r
       } else if (two) {
         const a = fr.rect(0, d1, fr.L, d1 + 4);
         W5.ground(a[0], a[1], a[2], a[3], GM.DIRT, 1);
-        KEEP6.push(a);
+        KEEP7.push(a);
         for (let k = 0; k < 4; k++) M3("stain", R7.range(a[0], a[2]), R7.range(a[1], a[3]), R7.range(0.6, 1.6), R7.range(0.5, 1.2), R7.range(0, 3));
         const fa = Object.assign({}, fr, { rect: (u0, v0, u1, v1) => fr.rect(u0, d1 + 4 + v0, u1, d1 + 4 + v1), pt: (u, v) => fr.pt(u, d1 + 4 + v), F: fr.B, B: fr.F });
         const fb = frame2(b.r, OPP[f]);
@@ -13251,14 +13251,14 @@ void main(void)\r
         } else if (q.o === "h") hx3(q.a, q.c - 0.5, q.b, q.c + 0.5);
         else hx3(q.c - 0.5, q.a, q.c + 0.5, q.b);
       }
-      KEEP6.push(g.o === "h" ? [gap0, g.c - 3, gap1, g.c + 3] : [g.c - 3, gap0, g.c + 3, gap1]);
+      KEEP7.push(g.o === "h" ? [gap0, g.c - 3, gap1, g.c + 3] : [g.c - 3, gap0, g.c + 3, gap1]);
       const ey = f === "s" ? b.r[3] + 2 : b.r[1] - 2, ex = b.r[2] - 3.2;
       const emp = EMP("pkm", ex, ey, east, f === "s" ? [-0.5, 1.15] : [-1.15, 0.5], 1.45);
       for (const [dx, dy, a] of [[-10, f === "s" ? 2.5 : -2.5, 0.1], [-4, f === "s" ? 7 : -7, -0.08], [-7, f === "s" ? 5 : -5, Math.PI / 2]]) P4("jersey", ex + dx, ey + dy, a);
-      const inr3 = grow(r, -1.6), bw = Math.min(14, inr3[2] - inr3[0] - 1), bh = Math.min(9, inr3[3] - inr3[1] - 1);
-      const bx0 = sn(f === "s" || f === "n" ? inr3[0] + 0.5 : inr3[0] + 0.5), by0 = sn(f === "s" ? inr3[1] + 0.5 : f === "n" ? inr3[3] - bh - 0.5 : inr3[1] + 0.5);
+      const inr4 = grow(r, -1.6), bw = Math.min(14, inr4[2] - inr4[0] - 1), bh = Math.min(9, inr4[3] - inr4[1] - 1);
+      const bx0 = sn(f === "s" || f === "n" ? inr4[0] + 0.5 : inr4[0] + 0.5), by0 = sn(f === "s" ? inr4[1] + 0.5 : f === "n" ? inr4[3] - bh - 0.5 : inr4[1] + 0.5);
       const pl = raise(plan5([bx0, by0, sn(bx0 + bw), sn(by0 + bh)], f, "barracks"), { mat: SM.BLOCK, pal: 7, tint: 1, name: "Cuartel", mil: true });
-      const yard2 = f === "s" ? [inr3[0], by0 + bh + 1, inr3[2], inr3[3]] : f === "n" ? [inr3[0], inr3[1], inr3[2], by0 - 1] : [bx0 + bw + 1, inr3[1], inr3[2], inr3[3]];
+      const yard2 = f === "s" ? [inr4[0], by0 + bh + 1, inr4[2], inr4[3]] : f === "n" ? [inr4[0], inr4[1], inr4[2], by0 - 1] : [bx0 + bw + 1, inr4[1], inr4[2], inr4[3]];
       tryP("technical", yard2[2] - 4, (yard2[1] + yard2[3]) / 2, R7.range(-0.1, 0.1), { color: 6 });
       const gx = yard2[0] + 2, gy = yard2[1] + 1.5;
       if (tryP("generator", gx, gy, 0)) E("generator", gx, gy, 0.9);
@@ -13358,7 +13358,7 @@ void main(void)\r
         for (const [a, c] of pieces2) if (q.o === "h") wallSeg(a, q.c - iw2 / 2, c, q.c + iw2 / 2, ih2, SM.BLOCK, 7);
         else wallSeg(q.c - iw2 / 2, a, q.c + iw2 / 2, c, ih2, SM.BLOCK, 7);
       }
-      KEEP6.push(g.o === "h" ? [gp - gw / 2, g.c - 4, gp + gw / 2, g.c + 4] : [g.c - 4, gp - gw / 2, g.c + 4, gp + gw / 2]);
+      KEEP7.push(g.o === "h" ? [gp - gw / 2, g.c - 4, gp + gw / 2, g.c + 4] : [g.c - 4, gp - gw / 2, g.c + 4, gp + gw / 2]);
       const fr = frame2(r, f), nw2 = sn(Math.min(26, fr.L * 0.6)), nd = sn(Math.min(20, fr.D - 9)), u0 = sn(fr.L - nw2 - 1.5 > gp - (f === "w" || f === "e" ? r[1] : r[0]) ? fr.L - nw2 - 1.5 : 1.5), v0 = sn(fr.D - nd - 1.5);
       const N9 = fr.rect(u0, v0, u0 + nw2, v0 + nd);
       const ow = 6, od = 5.5, ofs = f;
@@ -13424,19 +13424,19 @@ void main(void)\r
       PLANS2.push({ r: N9, rooms: [{ r: N9 }], posts: [] });
       furnish(npl, off, { mil: true });
       const hall = grow(N9, -0.13), rack2 = CAT.rack, horiz = hall[2] - hall[0] >= hall[3] - hall[1];
-      const okR = (rc) => !hit(rc, grow(Orc, 1)) && !KEEP6.some((k) => hit(rc, k)) && inside(rc, hall);
+      const okR = (rc) => !hit(rc, grow(Orc, 1)) && !KEEP7.some((k) => hit(rc, k)) && inside(rc, hall);
       const mainAisle = pg.o === "h" ? [op - 2.6, hall[1], op + 2.6, hall[3]] : [hall[0], op - 2.6, hall[2], op + 2.6];
       for (let a = (horiz ? hall[1] : hall[0]) + 2.6; a < (horiz ? hall[3] : hall[2]) - 2.2; a += 3.6) for (let c = (horiz ? hall[0] : hall[1]) + 2.4; c < (horiz ? hall[2] : hall[3]) - 2.4; c += rack2.w + 0.15) {
         const x = horiz ? c : a, y2 = horiz ? a : c, rc = foot2("rack", x, y2, horiz ? 0 : Math.PI / 2);
         if (!okR(grow(rc, 0.4)) || hit(rc, mainAisle)) continue;
         P4("rack", x, y2, horiz ? 0 : Math.PI / 2, { goods: R7.int(0, 3) });
-        KEEP6.push(rc);
+        KEEP7.push(rc);
       }
-      KEEP6.push(mainAisle);
+      KEEP7.push(mainAisle);
       if (horiz) {
-        KEEP6.push([hall[0] + 0.7, hall[1], hall[0] + 2.35, hall[3]], [hall[2] - 2.35, hall[1], hall[2] - 0.7, hall[3]]);
+        KEEP7.push([hall[0] + 0.7, hall[1], hall[0] + 2.35, hall[3]], [hall[2] - 2.35, hall[1], hall[2] - 0.7, hall[3]]);
       } else {
-        KEEP6.push([hall[0], hall[1] + 0.7, hall[2], hall[1] + 2.35], [hall[0], hall[3] - 2.35, hall[2], hall[3] - 0.7]);
+        KEEP7.push([hall[0], hall[1] + 0.7, hall[2], hall[1] + 2.35], [hall[0], hall[3] - 2.35, hall[2], hall[3] - 0.7]);
       }
       const nfree = [];
       for (let k = 0; k < 60; k++) {
@@ -13570,7 +13570,7 @@ void main(void)\r
         for (const [a, c] of pieces2) if (q.o === "h") W5.solid(a, q.c - 0.06, c, q.c + 0.06, 2, SM.FENCE);
         else W5.solid(q.c - 0.06, a, q.c + 0.06, c, 2, SM.FENCE);
       }
-      KEEP6.push(g.o === "h" ? [gp - gw / 2, g.c - 3, gp + gw / 2, g.c + 3] : [g.c - 3, gp - gw / 2, g.c + 3, gp + gw / 2]);
+      KEEP7.push(g.o === "h" ? [gp - gw / 2, g.c - 3, gp + gw / 2, g.c + 3] : [g.c - 3, gp - gw / 2, g.c + 3, gp + gw / 2]);
       const S02 = grow(r, -2.5), sw = Math.min(S02[2] - S02[0], 20), shh = Math.min(S02[3] - S02[1], 20), s0 = [S02[0], S02[1], S02[0] + sw, S02[1] + shh];
       W5.ground(s0[0], s0[1], s0[2], s0[3], GM.SLAB, 2);
       const nxC = Math.max(2, Math.round(sw / 4.6)), nyC = Math.max(2, Math.round(shh / 4.6));
@@ -13622,7 +13622,7 @@ void main(void)\r
         if (d < 4.2) W5.ground(X2, Y, X2 + 0.125, Y + 0.125, d < 3.2 ? GM.TILE : GM.TERRAZZO, 0);
         if (d > 3.2 && d < 3.65 || d < 0.55) W5.solid(X2, Y, X2 + 0.125, Y + 0.125, d < 0.55 ? 1.9 : 0.62, SM.STONE, 0);
       }
-      KEEP6.push([cx - 8, PZ.s ? r[1] - 9 : cy, cx + 8, PZ.s ? cy : r[3] + 9], [cx - 5, cy - 5, cx + 5, cy + 5], [cx - 4.4, fy - 4.4, cx + 4.4, fy + 4.4]);
+      KEEP7.push([cx - 8, PZ.s ? r[1] - 9 : cy, cx + 8, PZ.s ? cy : r[3] + 9], [cx - 5, cy - 5, cx + 5, cy + 5], [cx - 4.4, fy - 4.4, cx + 4.4, fy + 4.4]);
       for (const s of [-1, 1]) {
         const x = s < 0 ? r[0] : r[2];
         for (let y2 = r[1] + 4; y2 < r[3] - 3; y2 += 4.4) tryP("stall", x - s * 2.6, y2 + R7.range(-0.5, 0.5), Math.PI / 2 * s, { col: R7.int(0, 4) });
@@ -13802,15 +13802,15 @@ void main(void)\r
             if (bad) continue;
             const o = [x + nx * 0.9, y2 + ny * 0.9], ii = [x - nx * 0.9, y2 - ny * 0.9];
             if (!reach3(o[0], o[1], 2)) continue;
-            const zone2 = (c) => g.o === "h" ? [c[0] - 0.8, c[1] - 0.55, c[0] + 0.8, c[1] + 0.55] : [c[0] - 0.55, c[1] - 0.8, c[0] + 0.55, c[1] + 0.8], inr3 = zone2(ii), outr = zone2(o);
-            const clearOf = (r22) => {
+            const zone2 = (c) => g.o === "h" ? [c[0] - 0.8, c[1] - 0.55, c[0] + 0.8, c[1] + 0.55] : [c[0] - 0.55, c[1] - 0.8, c[0] + 0.55, c[1] + 0.8], inr4 = zone2(ii), outr = zone2(o);
+            const clearOf = (r23) => {
               let ok2 = true;
-              W5.rect(r22[0], r22[1], r22[2], r22[3], (i) => {
+              W5.rect(r23[0], r23[1], r23[2], r23[3], (i) => {
                 if (W5.flag[i] & 4 || (W5.hi[i] > W5.lo[i] ? W5.lo[i] > 0.05 : W5.top[i] > 0.05)) ok2 = false;
               });
               return ok2;
             };
-            if (!clearOf(inr3) || !clearOf(outr)) continue;
+            if (!clearOf(inr4) || !clearOf(outr)) continue;
             door2(x, y2, g.o, 0.95, pl.t ? SM.DOOR_WOOD : SM.DOOR_METAL, 1, "door", false, pl.t || T3);
             const a = [Math.min(x, ii[0], o[0]) - 2, Math.min(y2, ii[1], o[1]) - 2, Math.max(x, ii[0], o[0]) + 2, Math.max(y2, ii[1], o[1]) + 2];
             W5.computeBlock(a[0], a[1], a[2], a[3]);
@@ -13835,7 +13835,7 @@ void main(void)\r
     });
     out3.blocks = blocks.map((b) => ({ r: b.r, theme: b.theme }));
     out3.plans = PLANS2;
-    out3.keep = KEEP6;
+    out3.keep = KEEP7;
     W5.dirtRoads(out3.marks);
     dress(W5, out3, seed);
     return out3;
@@ -16955,17 +16955,17 @@ void main(void)\r
     // ================================================================ guardar y cargar
     // lo que sabe el bando propio: es lo único que llega al mapa, al menú y a los invitados
     view() {
-      const w = this, r1 = (v) => Math.round(v), L4 = [];
+      const w = this, r12 = (v) => Math.round(v), L4 = [];
       for (const e of w.intel[0].values()) {
         const c = w.conf(e);
         if (c < 0.06 && e.k[0] !== "i") continue;
         const i = e.k[0] === "i" && w.inst(+e.k.slice(1));
         if (i && i.side === 0) continue;
-        L4.push({ k: e.k, x: r1(e.x), y: r1(e.y), er: r1(e.err || 0), a: r1(w.t - e.t), l: w.label(e), n: e.n || 0, ty: i ? i.kind : e.ty || "", nm: i ? i.name : "", m: e.mot || 0, s: e.src || "" });
+        L4.push({ k: e.k, x: r12(e.x), y: r12(e.y), er: r12(e.err || 0), a: r12(w.t - e.t), l: w.label(e), n: e.n || 0, ty: i ? i.kind : e.ty || "", nm: i ? i.name : "", m: e.mot || 0, s: e.src || "" });
       }
-      return { ...this.situation(), t: r1(w.t), c: L4, i: w.insts.filter((i) => i.side === 0 || i.own === 0).map((i) => ({ id: i.id, k: i.kind, n: i.name, s: i.side, x: r1(i.x), y: r1(i.y), g: i.gar ? w.able(w.unit(i.gar)).length : 0, th: w.t - i.sec < 60 && i.sec > 0 ? 1 : 0 })), u: w.units.filter((u) => u.side === 0 && !u.dead && u.type !== "gar").map((u) => {
+      return { ...this.situation(), t: r12(w.t), c: L4, i: w.insts.filter((i) => i.side === 0 || i.own === 0).map((i) => ({ id: i.id, k: i.kind, n: i.name, s: i.side, x: r12(i.x), y: r12(i.y), g: i.gar ? w.able(w.unit(i.gar)).length : 0, th: w.t - i.sec < 60 && i.sec > 0 ? 1 : 0 })), u: w.units.filter((u) => u.side === 0 && !u.dead && u.type !== "gar").map((u) => {
         const lv2 = w.live.has(u.id);
-        return { id: u.id, n: u.name, ty: u.type, x: r1(lv2 ? u.x : u.rep.x), y: r1(lv2 ? u.y : u.rep.y), a: lv2 ? 0 : r1(w.t - u.rep.t), c: w.able(u).length, g: u.fight ? "fight" : u.fol ? "fol" : u.goal ? u.goal.k : u.st, f: u.fol ? 1 : void 0, v: w.motor(u) ? 1 : void 0 };
+        return { id: u.id, n: u.name, ty: u.type, x: r12(lv2 ? u.x : u.rep.x), y: r12(lv2 ? u.y : u.rep.y), a: lv2 ? 0 : r12(w.t - u.rep.t), c: w.able(u).length, g: u.fight ? "fight" : u.fol ? "fol" : u.goal ? u.goal.k : u.st, f: u.fol ? 1 : void 0, v: w.motor(u) ? 1 : void 0 };
       }), o: null, rd: w.radio(1) };
     }
     // en campaña, además, el estado de cada zona y por dónde se abastecen las posiciones propias (se recalcula cada pocos segundos)
@@ -17711,7 +17711,7 @@ void main(void)\r
     }
     x(id) {
       let x = this.X.get(id);
-      if (!x) this.X.set(id, x = { p: [0, 0, 0, 0], bad: [0, 0, 0, 0], n0: [0, 0, 0, 0], look: /* @__PURE__ */ new Map(), inT: 0, away: 0, W: [], pr: 0 });
+      if (!x) this.X.set(id, x = { p: [0, 0, 0, 0], bad: [0, 0, 0, 0], n0: this.st(id).n0 || (this.st(id).n0 = [0, 0, 0, 0]), look: /* @__PURE__ */ new Map(), inT: 0, away: 0, W: [], pr: 0 });
       return x;
     }
     bars(S17) {
@@ -17770,7 +17770,7 @@ void main(void)\r
       return this.crowd() * wt.weight(S17, q, i >= 0 ? this.bars(S17)[i] : null) * (S17.sites.length > 2 ? 0.72 : 0.95) * (q.guide && q.gate && q.gate[2] === i ? 0.5 : 1);
     }
     foes(r, m = 3) {
-      return this.g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && !h3.a.gone && inr(r, m, h3.a.x, h3.a.y));
+      return this.g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && !h3.a.gone && !h3.held && inr(r, m, h3.a.x, h3.a.y));
     }
     ours(r, m = 3) {
       return this.g.actors.filter((a) => a.team === 0 && a.alive && !a.downed && !a.asleep && inr(r, m, a.x, a.y));
@@ -17904,13 +17904,14 @@ void main(void)\r
         const P5 = Z3.props.get(p.id);
         x.dep = p.id;
         q.dep = [Math.round(P5.x), Math.round(P5.y)];
-        for (const [k, a, r] of [["c_cell", 0.6, 4], ["c_mg", 3.4, 7]]) {
+        if (!q.cg) for (const [k, a, r] of [["c_cell", 0.6, 4], ["c_mg", 3.4, 7]]) {
           const G7 = Z3.squad(k, P5.x + Math.cos(a) * r, P5.y + Math.sin(a) * r, a);
           if (G7 && G7.order) {
             G7.order({ k: "defend", x: P5.x, y: P5.y });
             (x.dg = x.dg || []).push(G7);
           }
         }
+        q.cg = 1;
         return;
       }
       const P4 = Z3.props.get(x.dep);
@@ -17971,7 +17972,15 @@ void main(void)\r
     style(S17, q, x) {
       x.sty = 1;
       if (!q.chief || q.ph > 1) return;
-      const g = this.g, Z3 = g.zeus, T10 = this.T, k = CHIEF[S17.id][1], B = this.bars(S17), later2 = (X2, Y, f) => (x.todo = x.todo || []).push([X2, Y, f]), def = (n, X2, Y, r = 0) => later2(X2, Y, () => {
+      const g = this.g, Z3 = g.zeus, T10 = this.T, k = CHIEF[S17.id][1], B = this.bars(S17), seen3 = /* @__PURE__ */ new Map(), sd = q.sd || (q.sd = []), later2 = (X2, Y, f) => {
+        const p = `${Math.round(X2)},${Math.round(Y)}`, k2 = `${p},${seen3.set(p, (seen3.get(p) || 0) + 1).get(p)}`;
+        (x.todo = x.todo || []).push([X2, Y, () => {
+          const old = sd.includes(k2);
+          if (!old) sd.push(k2);
+          f(old);
+        }]);
+      }, def = (n, X2, Y, r = 0) => later2(X2, Y, (old) => {
+        if (old) return;
         const G7 = Z3.squad(n, X2, Y, Math.atan2(Y - S17.y, X2 - S17.x));
         if (G7 && G7.order) {
           if (!G7.kit) G7.order({ k: "defend", x: X2, y: Y, r });
@@ -18014,11 +18023,18 @@ void main(void)\r
         const v = V3(300, 560)[0];
         if (v) {
           x.mort = { x: v.x + 16, y: v.y + 16, cd: 70 };
-          later2(v.x + 16, v.y + 16, () => {
+          later2(v.x + 16, v.y + 16, (old) => {
             Z3.compose("k_pit", v.x + 16, v.y + 16, 0);
+            if (old) {
+              const G8 = this.L.roll.tags.get("mort:" + S17.id);
+              if (G8 && G8.up.length) x.mort.G = G8;
+              else x.mort.off = 1;
+              return;
+            }
             const G7 = Z3.squad("c_cell", v.x + 19, v.y + 13, 0);
             if (G7 && G7.order) {
               G7.order({ k: "defend", x: v.x + 16, y: v.y + 16 });
+              G7.tag = "mort:" + S17.id;
               x.mort.G = G7;
             }
           });
@@ -18059,7 +18075,6 @@ void main(void)\r
     // ---------------------------------------------------------------- 1 · los barrios
     fight(dt, S17, q, x) {
       const L4 = this.L, g = this.g, B = this.bars(S17);
-      this.refill(S17, q, x);
       B.forEach((b, i) => {
         const F3 = this.foes(b.r), O2 = this.ours(b.r), hum = O2.filter((a) => a.human).length;
         x.n0[i] = Math.max(x.n0[i], F3.length);
@@ -18292,40 +18307,42 @@ void main(void)\r
         if (w && out3) out3.push(w);
       }
     }
-    // se pierde un barrio: el último que se tomó
+    // se pierde un barrio, el último que se tomó, solo si queda milicia en la ciudad que vaya a ocuparlo: los que quedaban en los otros barrios y los
+    // que han venido al contraataque. Si no queda nadie, sigue siendo nuestro
     drop(S17, q, x, why) {
-      const L4 = this.L, B = this.bars(S17), i = q.own[q.last] ? q.last : q.own.findIndex((v) => v);
-      q.ph = 1;
+      const L4 = this.L, B = this.bars(S17), i = q.own[q.last] ? q.last : q.own.findIndex((v) => v), was = q.ph;
       q.at = 0;
-      x.W = [];
       x.tot = 0;
       x.p = x.p.map(() => 0);
-      if (i < 0) return;
+      const ok2 = i >= 0 && this.retake(S17, B[i]);
+      x.W = [];
+      if (!ok2) {
+        if (was >= 2 && q.own.every((v) => v)) {
+          q.ph = 2;
+          q.at = L4.s.t + 40;
+        } else q.ph = Math.min(was, 1);
+        return;
+      }
+      q.ph = 1;
       q.own[i] = 0;
       q.tries++;
-      q.fill.push(i);
       L4.alarm(-5);
       L4.push = 1;
       L4.say(`${why}. La milicia recupera ${B[i].n}; lo dem\xE1s aguanta`, "mal");
       L4.save?.();
     }
-    refill(S17, q) {
-      if (!q.fill.length) return;
-      const g = this.g, B = this.bars(S17);
-      q.fill = q.fill.filter((i) => {
-        if (q.own[i]) return false;
-        const b = B[i];
-        if (this.unseen(b.r)) return false;
-        if (!g.world.loadedAt(b.x, b.y) || this.L.near(b.x, b.y) < 70) return true;
-        for (const k of this.fit(this.men(), ["c_aslt", "c_cell"])) {
-          const G7 = g.zeus.squad(k, b.x + srnd(-14, 14), b.y + srnd(-14, 14), srnd(0, 6));
-          if (G7 && G7.order) {
-            G7.order({ k: "defend", x: b.x, y: b.y });
-            for (const a of G7.ais) a.sec = S17.id;
-          }
-        }
-        return false;
-      });
+    // manda a los de cerca. Los que nadie tiene cargados ya han tenido tiempo de llegar; a los demás se les ve ir
+    retake(S17, b) {
+      const g = this.g, L4 = this.L, near3 = (h3) => dist(h3.a.x, h3.a.y, b.x, b.y), A3 = g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && !h3.a.gone && !h3.a.captive && !h3.held && !h3.a.mount && !h3.a.veh && h3.wasOn === void 0 && !h3.visible && (h3.sec === S17.id || h3.wave) && box2(S17.r, h3.a.x, h3.a.y) < 60).sort((p, q) => near3(p) - near3(q));
+      const n = Math.min(this.men(), Math.max(3, Math.ceil(A3.length * 0.6))), Q4 = A3.slice(0, n);
+      if (Q4.length < 3) return false;
+      const G7 = g.zeus.adopt(Q4);
+      if (!G7) return false;
+      for (const h3 of Q4) h3.sec = S17.id;
+      L4.roll.join(S17, Q4);
+      if (Q4.every((h3) => h3.a.asleep)) L4.roll.ground(G7, b.x, b.y, 14);
+      else G7.order({ k: "sad", x: b.x, y: b.y }), G7.order({ k: "defend", x: b.x, y: b.y, r: 14 }, true);
+      return true;
     }
     // han caído todos los jugadores: no se pierde todo, solo el último barrio, si no hay compañeros que lo sostengan
     fell(a) {
@@ -19976,10 +19993,10 @@ void main(void)\r
       };
       for (const s of this.secs) if (s.t === "torre") put("radio", s.x, s.y, Math.atan2(S17 / 2 - s.y, S17 / 2 - s.x), s.id);
       const M3 = { redoubt: [20, 17, 24, 80], dugin: [13, 9, 14, 46], trench: [17, 15, 18, 70], pit: [12, 8, 30, 160], nest: [11, 7, 10, 40], fort: [16, 12, 18, 50], obs: [16, 6, 45, 400] };
-      const off = (kind, s, r0, r1) => {
+      const off = (kind, s, r0, r12) => {
         const [m, r, d0, d1] = M3[kind];
         for (let t = 0; t < 260; t++) {
-          const a = R7.range(0, 6.283), q = R7.range(r0, r1), x = s.x + Math.cos(a) * ((s.r ? (s.r[2] - s.r[0]) / 2 : 0) + q), y2 = s.y + Math.sin(a) * ((s.r ? (s.r[3] - s.r[1]) / 2 : 0) + q);
+          const a = R7.range(0, 6.283), q = R7.range(r0, r12), x = s.x + Math.cos(a) * ((s.r ? (s.r[2] - s.r[0]) / 2 : 0) + q), y2 = s.y + Math.sin(a) * ((s.r ? (s.r[3] - s.r[1]) / 2 : 0) + q);
           if (!room(x, y2, m) || !home(x, y2) || this.wadiD(x, y2) < r + 8 || busy2(x, y2, r, t < 160 ? 95 : 72) || !flat2(x, y2, r)) continue;
           const g = this.wide(x, y2, d1);
           if (!g || g.d < Math.max(d0, r + 6) || g.d > d1) continue;
@@ -19987,13 +20004,13 @@ void main(void)\r
         }
         return null;
       };
-      const onroad = (kind, s, r0, r1) => {
+      const onroad = (kind, s, r0, r12) => {
         for (let t = 0; t < 200; t++) {
           const v = R7.pick(this.V);
           if (v.adj.length !== 2 || v.fix) continue;
           if (s) {
             const d = boxd(s.r, v.x, v.y);
-            if (d < r0 || d > r1) continue;
+            if (d < r0 || d > r12) continue;
           } else if (this.secAt(v.x, v.y, 420)) continue;
           if (!room(v.x, v.y, 15) || !home(v.x, v.y) || this.wadiD(v.x, v.y) < 18 || busy2(v.x, v.y, 14, 150) || !flat2(v.x, v.y, 14)) continue;
           const [a, b] = v.adj;
@@ -25670,11 +25687,11 @@ void main(void)\r
     const men2 = L4.filter((m) => !base.includes(m) && m.role !== "dm" && (m.role !== "leader" || L4.length < 4) && !m.mg && t > (m.runT || 0) + 2 && t > (m.covT || 0) && m.a.supp < 0.68 && m.a.gun.reload < 0 && dist(m.a.x, m.a.y, k.x, k.y) > 9);
     if (t - k.t < 20 && t - sq2.stillK.t > (g.diff === "recluta" ? 6 : 3) && base.length && (pinned || t - sq2.stillK.t > 11) && t - (sq2.flankT ?? -99) > (GAP4[g.diff] || 15) && men2.length && L4.length >= (heavy.length ? 2 : 3) && !arm2) flank(sq2, men2, base, k, t);
   }
-  function flankSpot(m, k, ang, r0, r1, list) {
+  function flankSpot(m, k, ang, r0, r12, list) {
     const W5 = m.g.world, a = m.a;
     let b = null;
     for (let i = 0; i < 26; i++) {
-      const an = ang + srnd(-0.45, 0.45), r = srnd(r0, r1), n = W5.nearestNav(k.x + Math.cos(an) * r, k.y + Math.sin(an) * r, 4);
+      const an = ang + srnd(-0.45, 0.45), r = srnd(r0, r12), n = W5.nearestNav(k.x + Math.cos(an) * r, k.y + Math.sin(an) * r, 4);
       if (n < 0) continue;
       const [x, y2] = W5.navXY(n), d0 = dist(a.x, a.y, x, y2);
       if (d0 < 6 || d0 > 75 || list.some((q) => dist(q[0], q[1], x, y2) < 3)) continue;
@@ -30509,6 +30526,494 @@ void main(void)\r
     }
   };
 
+  // js/war/return.js
+  function worldSave(g, old) {
+    const hp = new Map(g.propHp);
+    for (const [id, r] of g.refs) if (r.hp0 !== void 0 && !g.brokenIds.has(id)) hp.set(id, r.hp);
+    const tg = Object.assign({}, old && old.tg);
+    for (const i of g.war.insts) {
+      const T10 = TARGET[i.kind];
+      if (!T10) continue;
+      const L4 = (g.front.felled || []).filter((p) => p.type === T10 && p.x > i.r[0] && p.x < i.r[2] && p.y > i.r[1] && p.y < i.r[3]).map((p) => p.id);
+      if (L4.length) tg[i.id] = [...new Set((tg[i.id] || []).concat(L4))];
+    }
+    return { d: [...g.doors.log], g: [...g.brokenGlass], p: [...g.brokenIds], h: [...hp].map(([k, v]) => [k, Math.round(v)]), b: g.breaches.slice(), tg };
+  }
+  function worldLoad(g, d) {
+    if (!d) return;
+    for (const b of d.b || []) g.breaches.push(b);
+    for (const [k, v] of d.d) g.doors.log.set(k, v);
+    for (const k of d.p) if (!g.brokenIds.has(k)) {
+      g.brokenIds.add(k);
+      g.brokenProps.push(k);
+    }
+    for (const [k, v] of d.h) g.propHp.set(k, v);
+    const W5 = g.world;
+    for (const c of d.g) {
+      if (g.brokenGlass.has(c)) continue;
+      g.brokenGlass.add(c);
+      const k = (Math.floor(c / W5.gw) >> 9) * W5.C + (c % W5.gw >> 9), L4 = g.stream.glass.get(k);
+      L4 ? L4.push(c) : g.stream.glass.set(k, [c]);
+    }
+  }
+  function repaired(d, inst) {
+    if (!d || !d.tg || !d.tg[inst]) return;
+    const L4 = new Set(d.tg[inst]);
+    d.p = d.p.filter((k) => !L4.has(k));
+    d.h = d.h.filter(([k]) => !L4.has(k));
+    delete d.tg[inst];
+  }
+  var wear = (a, m) => {
+    if (!m) return;
+    a.cid = m.id;
+    if (m.inv) a.setInventory(unpackInv(m.inv));
+    if (m.H) {
+      Object.assign(a.health.p, m.H.p);
+      a.health.blood = m.H.b;
+      if (m.H.pl !== void 0) a.health.plate = m.H.pl;
+    }
+  };
+  var healthOf = (a) => {
+    const H14 = a.health, p = {};
+    for (const k in H14.p) p[k] = +Math.max(0, Math.min(H14.p[k], H14.max[k])).toFixed(1);
+    return { p, b: Math.round(H14.blood), pl: Math.round(H14.plate) };
+  };
+  function bringBack(g, done2) {
+    const ops = g.front.ops;
+    g.front.flush();
+    const w = g.war;
+    for (const u of w.units) {
+      if (u.wait > 1e6) u.wait = 60;
+      delete u.hold;
+      delete u.fol;
+      delete u.sent;
+      delete u.opGo;
+      delete u.route0;
+    }
+    const o = ops && ops.op.main[0];
+    const crew2 = [...g.humans, ...g.squad.map((m) => m.a)].filter((a) => a.cid).map((a) => {
+      const bag2 = a.bag;
+      return { id: a.cid, dead: !a.alive, down: !!a.downed && a.alive, H: !a.alive ? null : a.remote && bag2 && bag2.H ? bag2.H : healthOf(a), inv: !a.alive ? null : a.remote ? bag2 && bag2.inv || null : a.inv ? packInv(a.inv) : null, kills: a.kc || 0 };
+    });
+    const rec = g.squad.filter((m) => m.a.rec && m.a.alive).map((m) => ({ name: m.name, role: m.a.role, u: m.a.rec.u, un: m.a.rec.un, m: m.a.rec.m, H: healthOf(m.a), inv: m.a.inv ? packInv(m.a.inv) : null, kills: m.a.kc || 0 }));
+    return { rec, war: w.save(), world: worldSave(g, g.worldOld), crew: crew2, ext: ops ? { x: ops.ext.x, y: ops.ext.y } : null, done: Object.assign({}, done2, { inst: o ? o.inst : 0 }) };
+  }
+
+  // js/war/roll.js
+  var FULL = { capital: 60, base: 24, fabrica: 13, pueblo: 13, torre: 5 };
+  var KEEP4 = 0.45;
+  var RESERVE = { recluta: 110, veterano: 180, elite: 270 };
+  var EVERY = 420;
+  var FARP = 1600;
+  var QUIET = 1500;
+  var r1 = (v) => +v.toFixed(1);
+  var r2 = (v) => +v.toFixed(2);
+  var packCar = (v) => ({ hp: v.def.comps.map((c) => r2(v.hp[c.id] ?? 1)), w: v.wear.map(r2), d: v.dents.slice(-8), h: (v.holes || []).slice(-30).map((q) => q.map((k) => typeof k === "number" ? r2(k) : k)), f: r1(v.fuel), lk: r2(v.leak || 0), g: v.guns.map((M3) => [M3.gun.mag, M3.gun.chamber, M3.gun.mags.slice()]), c: v.crates || void 0 });
+  function dressCar(v, d) {
+    if (!v || !d) return v;
+    v.def.comps.forEach((c, i) => {
+      if (d.hp[i] !== void 0) v.hp[c.id] = d.hp[i];
+    });
+    v.wear = d.w.slice();
+    v.dents = d.d.slice();
+    v.holes = d.h.slice();
+    v.fuel = d.f;
+    v.leak = d.lk;
+    (d.g || []).forEach((q, i) => {
+      const G7 = v.guns[i] && v.guns[i].gun;
+      if (G7) {
+        G7.mag = q[0];
+        G7.chamber = q[1];
+        G7.mags = q[2].slice();
+      }
+    });
+    if (d.c) v.crates = d.c;
+    v.dirty = true;
+    return v;
+  }
+  var Roll = class {
+    constructor(L4) {
+      this.L = L4;
+      this.g = L4.g;
+      this.T = L4.T;
+      this.t = EVERY;
+      this.seen = /* @__PURE__ */ new Map();
+      this.tags = /* @__PURE__ */ new Map();
+      if (L4.s.fp === void 0) L4.s.fp = RESERVE[L4.g.diff] ?? 180;
+    }
+    // ---------------------------------------------------------------- un grupo entra y sale del detalle
+    // gente nueva, dormida: solo la que se compra, la que llega de fuera (con cargo a la reserva) o la de un sitio que nadie había pisado
+    muster(K6, n, x, y2, dir = 0, side3 = 1, name) {
+      const Z3 = this.g.zeus, G7 = Z3.group(side3, name);
+      for (let i = 0; i < n; i++) Z3.unit(K6[i % K6.length], x, y2, dir, G7, true);
+      return G7;
+    }
+    kinds(k) {
+      return (GROUPS[k] || GROUPS.c_squad).u;
+    }
+    // se apartan todos los que están en pie. Los caídos se quedan donde cayeron
+    stow(G7) {
+      const g = this.g, Z3 = g.zeus, st3 = g.stream;
+      for (const q of G7.ais.slice()) {
+        const a = q.a;
+        if (a.human) continue;
+        if (!a.alive || a.downed) {
+          if (a.veh || a.trans) {
+            const v = a.veh || a.trans.v;
+            g.vehicles.remove(a);
+            if (v) {
+              a.x = a.px = v.x - Math.sin(v.h) * 2.2;
+              a.y = a.py = v.y + Math.cos(v.h) * 2.2;
+            }
+          }
+          a.alive ? Z3.adopt([q]) : Z3.detach(q);
+          continue;
+        }
+        if (a.veh || a.trans) g.vehicles.remove(a);
+        if (a.mount) a.mount.dismount();
+        if (a.mort) g.fires.leave(a);
+        if (!a.asleep) st3.sleep(q);
+        q.held = 1;
+        q.seat = null;
+        q.route = null;
+        q.path = null;
+        q.out = 0;
+        q.wasOn = void 0;
+        q.goMount = null;
+      }
+      G7.wps = [];
+      G7.i = 0;
+      G7.run = 0;
+      G7.held = 1;
+      G7.due = null;
+      return G7;
+    }
+    carry(G7, x, y2) {
+      if (G7 && G7.held) {
+        for (const q of G7.ais) if (q.held) {
+          q.a.x = q.a.px = x;
+          q.a.y = q.a.py = y2;
+        }
+      }
+    }
+    // vuelven, en fila detrás del primero o ya montados. V: sus vehículos
+    bring(G7, x, y2, dir = 0, V3 = []) {
+      const g = this.g, Z3 = g.zeus, st3 = g.stream, c = Math.cos(dir), s = Math.sin(dir), L4 = G7.up;
+      G7.held = 0;
+      G7.due = null;
+      L4.forEach((q, i) => {
+        const a = q.a, b = (i + 1 >> 1) * 1.5, d = (i % 2 ? 1 : -1) * (i + 1 >> 1) * 1.1, p = Z3.spot(x - c * b - s * d, y2 - s * b + c * d) || [x, y2];
+        q.held = 0;
+        a.x = a.px = p[0];
+        a.y = a.py = p[1];
+        a.aim = dir;
+        a.vx = a.vy = 0;
+        q.home = { x: p[0], y: p[1], dir };
+        q.lookAng = dir;
+        if (a.asleep) st3.rouse(q);
+        if (G7.fix) {
+          Z3.fresh(a);
+          Z3.supply(a);
+        }
+      });
+      G7.fix = 0;
+      const S17 = V3.flatMap((v) => (SEATS[v.type] || v.def.seats.map((_, i) => i)).map((k, i) => [i === 0 ? 0 : v.def.seats[k].gun !== void 0 ? 1 : 2, v, k])).sort((a, b) => a[0] - b[0]);
+      L4.forEach((q, i) => {
+        if (!S17[i]) return;
+        g.vehicles.sit(S17[i][1], S17[i][2], q.a);
+        q.seat = [S17[i][1], S17[i][2]];
+        S17[i][1].dirty = true;
+      });
+      return G7;
+    }
+    // se quedan en un sitio, dormidos y repartidos; quien llegue los encontrará allí
+    ground(G7, x, y2, r = 8) {
+      G7.held = 0;
+      G7.up.forEach((q, i) => {
+        const a = q.a, an = i * 2.4 + G7.id, d = 1.5 + r * Math.sqrt(i / 8);
+        q.held = 0;
+        if (!a.asleep) return;
+        a.x = a.px = x + Math.cos(an) * d;
+        a.y = a.py = y2 + Math.sin(an) * d;
+        a.aim = an;
+        q.home = { x: a.x, y: a.y, dir: an };
+        q.lookAng = an;
+      });
+      G7.due = { k: "defend", x, y: y2, r: Math.max(8, r) };
+      return G7;
+    }
+    // las bajas de un combate que se calcula: caen los últimos, el jefe el que más aguanta
+    trim(G7, n) {
+      if (!G7) return;
+      const L4 = G7.up;
+      while (L4.length > Math.max(0, n)) this.g.zeus.gone(L4.pop().a);
+    }
+    // ---------------------------------------------------------------- de qué sitio es cada uno
+    frac(S17) {
+      let n = 0;
+      for (const s of S17.sites) n += (s.c[2] - s.c[0]) * (s.c[3] - s.c[1]);
+      return n ? clamp(this.L.unseen(S17) / n, 0, 1) : this.L.unseen(S17) ? 1 : 0;
+    }
+    // lo que le queda a un sector respecto a lo que tenía (1 = entero): los que se han visto, uno a uno; lo que nadie ha pisado, a ojo
+    now(S17) {
+      return this.L.alive(S17.id, S17.t === "torre").length + this.rest(S17);
+    }
+    rest(S17) {
+      return (FULL[S17.t] || 8) * this.frac(S17) * Math.min(1, this.L.s.str[S17.id] ?? 1);
+    }
+    full(S17) {
+      const M3 = this.L.men.get(S17.id);
+      return Math.max(1, (FULL[S17.t] || 8) * this.frac(S17) + (M3 ? S17.t === "torre" ? M3.L.length : M3.n : 0));
+    }
+    pow(id) {
+      const S17 = this.L.sec(id);
+      return S17 ? clamp(this.now(S17) / this.full(S17), 0, 1.4) : 0;
+    }
+    // saca hasta n hombres de un sector para mandarlos a otra parte. Siempre se queda algo menos de la mitad. null si no hay a quién mandar
+    draft(S17, n) {
+      const L4 = this.L, s = L4.s, out3 = Math.min(n, Math.floor(this.now(S17) - this.full(S17) * KEEP4));
+      if (out3 < 2) return null;
+      const A3 = L4.alive(S17.id, true).filter((q) => q.a.asleep && !q.held && !q.a.veh && q.wasOn === void 0 && !q.a.captive).slice(0, out3);
+      let k = out3 - A3.length;
+      const R7 = this.rest(S17);
+      k = Math.min(k, Math.floor(R7));
+      if (A3.length + k < 2) return null;
+      let G7 = null;
+      if (A3.length) {
+        G7 = this.g.zeus.adopt(A3);
+        const M3 = L4.men.get(S17.id);
+        if (M3) M3.L = M3.L.filter((q) => !A3.includes(q));
+        for (const q of A3) {
+          const P4 = L4.posts.get(q.pst);
+          if (P4) L4.posts.set(q.pst, P4.filter((o) => o !== q));
+          q.pst = -1;
+        }
+      }
+      if (k > 0) {
+        s.str[S17.id] = Math.max(0, +((s.str[S17.id] ?? 1) * (1 - k / R7)).toFixed(3));
+        const K6 = this.kinds(A3.length + k > 5 ? "c_squad" : "c_cell");
+        if (!G7) G7 = this.muster(K6, k, S17.x, S17.y);
+        else for (let i = 0; i < k; i++) this.g.zeus.unit(K6[(i + A3.length) % K6.length], S17.x, S17.y, 0, G7, true);
+      }
+      for (const q of G7.ais) {
+        q.sec = 0;
+        q.pst = -1;
+      }
+      return this.stow(G7);
+    }
+    // el sector suyo más cercano
+    close(x, y2, not, max = 1e9) {
+      const L4 = this.L;
+      return this.T.secs.filter((q) => q.t !== "torre" && q.id !== not && !L4.mine(q.id)).map((q) => [dist(q.x, q.y, x, y2), q]).filter((p) => p[0] < max).sort((a, b) => a[0] - b[0]).map((p) => p[1])[0] || null;
+    }
+    // pasan a ser de un sector: se quedan allí, donde no haya nadie mirando
+    settle(S17, G7) {
+      const L4 = this.L;
+      if (!G7 || !G7.up.length) return;
+      const P4 = L4.pool.spots(S17).filter((p2) => L4.near(p2[0], p2[1]) > 120), p = P4.length ? P4[G7.id * 7 % P4.length] : [S17.x, S17.y];
+      this.ground(G7, p[0], p[1], 9);
+      this.join(S17, G7.up);
+    }
+    join(S17, Q4) {
+      const L4 = this.L, M3 = L4.men.get(S17.id) || { L: [], n: 0 };
+      for (const q of Q4) {
+        q.wave = 0;
+        q.sec = S17.id;
+        q.pst = -1;
+        if (!M3.L.includes(q)) M3.L.push(q);
+      }
+      L4.men.set(S17.id, M3);
+      M3.n = Math.max(M3.n, L4.alive(S17.id).length);
+    }
+    // se van a pie al sitio suyo más cercano
+    retreat(Q4, x, y2, not) {
+      const L4 = this.L, S17 = this.close(x, y2, not);
+      Q4 = Q4.filter((q) => q.a.alive && !q.a.downed && !q.a.captive);
+      if (!Q4.length) return;
+      for (const M3 of L4.men.values()) M3.L = M3.L.filter((q) => !Q4.includes(q));
+      const G7 = this.g.zeus.adopt(Q4);
+      if (!G7) return;
+      this.stow(G7);
+      this.carry(G7, x, y2);
+      if (!S17) {
+        this.ground(G7, x, y2);
+        return;
+      }
+      const w = L4.pool.trip({ k: G7.up.length > 4 ? "c_squad" : "c_cell", q: 0, src: S17.id, tx: S17.x, ty: S17.y, men: G7.up.length, col: 1, back: 1, wp: "move", t: this.g.time, H: G7 }, [x, y2], "pie");
+      if (w) L4.pool.out(w);
+      else this.settle(S17, G7);
+    }
+    // los que montan una emboscada salen de un sitio cercano. Devuelve cuántos pueden venir
+    lend(x, y2, n) {
+      const S17 = this.close(x, y2, 0, 4500), G7 = S17 && this.draft(S17, Math.max(2, n));
+      if (!G7) return 0;
+      const k = Math.min(n, G7.up.length);
+      this.settle(S17, G7);
+      const M3 = this.L.men.get(S17.id);
+      for (const q of G7.up.slice(-k)) {
+        M3.L = M3.L.filter((o) => o !== q);
+        this.g.zeus.gone(q.a);
+      }
+      return k;
+    }
+    // ---------------------------------------------------------------- la reserva: refuerzos que llegan de fuera de la región a sus bases y de ahí salen en camión
+    // a los sitios flojos. Nunca a uno en el que haya habido alguien hace poco, ni cerca de nadie; y cuando se acaba, se acabó
+    supply(dt) {
+      const L4 = this.L, s = L4.s;
+      for (const S17 of this.T.secs) if (L4.near(S17.x, S17.y) < 700) this.seen.set(S17.id, s.t);
+      if ((this.t -= dt) > 0) return;
+      this.t = EVERY;
+      if (s.fp < 4 || L4.waves.some((w2) => w2.rein && !w2.over && !w2.back)) return;
+      const calm2 = (S17) => !L4.mine(S17.id) && L4.near(S17.x, S17.y) > FARP && s.t - (this.seen.get(S17.id) ?? -1e9) > QUIET, to = this.T.secs.filter((S17) => S17.t !== "torre" && calm2(S17) && this.pow(S17.id) < 0.55).sort((a, b) => this.pow(a.id) - this.pow(b.id))[0];
+      if (!to) return;
+      const w = L4.pool.send("c_truck", to.x, to.y, { sec: to.id, not: to.id, rein: 1, wp: "move", men: Math.min(8, s.fp), only: (S17) => ["base", "capital"].includes(S17.t) && calm2(S17) });
+      if (w) s.fp -= w.men;
+    }
+    // ---------------------------------------------------------------- guardar a cada uno
+    pack() {
+      const g = this.g, L4 = this.L, out3 = { n: {}, done: [...g.stream.done], q: [], m: [], v: [], e: [] }, Q4 = /* @__PURE__ */ new Map(), V3 = /* @__PURE__ */ new Map(), tag = /* @__PURE__ */ new Map(), skip = new Set(g.squad);
+      for (const [id, M3] of L4.men) out3.n[id] = M3.n;
+      for (const [k, G7] of L4.gr || []) tag.set(G7, "gar:" + k);
+      if (L4.co) for (const c of L4.s.co) {
+        const G7 = L4.co.G.get(c) || c.H;
+        if (G7) tag.set(G7, "co:" + c.n);
+      }
+      for (const l of L4.haul.list) {
+        const x = L4.haul.x(l);
+        if (x.G || x.H) tag.set(x.G || x.H, "haul:" + l.id);
+        if (x.foe) tag.set(x.foe, "stop:" + l.id);
+      }
+      for (const o of L4.relay.list) if (o.G) for (const q of o.G.ais) skip.add(q);
+      const from3 = /* @__PURE__ */ new Map();
+      for (const w of L4.waves) {
+        const G7 = w.G || w.H;
+        if (!G7 || w.ally) continue;
+        if (w.tag) tag.set(G7, w.tag);
+        else from3.set(G7, w.sec && !L4.mine(w.sec) && w.back ? w.sec : w.src || 0);
+      }
+      for (const v of g.vehicles.list) {
+        if (v.dead || v.over || v.pool || v.co || v.dlv || !v.seats.some((a) => a && a.alive && a.team === 1 && !a.captive)) continue;
+        V3.set(v, out3.v.length);
+        out3.v.push([v.type, r1(v.x), r1(v.y), r2(v.h), v.fixed ? 1 : 0, packCar(v)]);
+      }
+      const E = new Map([...g.zeus.emps.values()].map((e) => [e.id, e])), eo = /* @__PURE__ */ new Set();
+      for (const q of [...g.hostiles, ...g.troops || []]) {
+        const a = q.a;
+        if (!a.alive || a.gone || a.human || a.remote || a.captive || a.hostage || a.k9 || a.team > 1 || skip.has(q)) continue;
+        const G7 = q.zg || null, k = G7 || q.squad && q.squad.name || "?", sp = a.sp || q.sp || {};
+        let i = Q4.get(k);
+        if (i === void 0) {
+          i = out3.q.length;
+          Q4.set(k, i);
+          const w = G7 && G7.wp;
+          out3.q.push(Object.assign({ n: G7 ? G7.name : k, s: a.team }, G7 ? { z: 1, t: tag.get(G7) || G7.tag, w: from3.get(G7), h: w && w.k === "defend" ? [r1(w.x), r1(w.y), w.r] : G7.due ? [r1(G7.due.x), r1(G7.due.y), G7.due.r] : void 0 } : { r: q.route && q.route.length ? q.route.map((p) => [r1(p[0]), r1(p[1])]) : void 0 }));
+        }
+        const M3 = a.mount && !a.veh ? a.mount.id : q.wasOn, m = { q: i, k: a.zk, w: a.guns.map((G22) => G22.id), r: sp.role, x: r1(a.x), y: r1(a.y), d: r2(a.aim), s: q.sec || 0, p: q.pst ?? -1, l: sp.reb ?? sp.look ?? a.id, b: sp.reb ? 1 : void 0, H: healthOf(a), dn: a.downed ? 1 : void 0, a: a.guns.map((G22) => [G22.mag, G22.chamber, G22.mags.slice(), G22.ammo]), gr: a.grenades || void 0, pl: sp.pl, i: q.ri, sk: q.skill, v: a.veh && V3.has(a.veh) ? [V3.get(a.veh), a.seat] : void 0, e: M3, hv: q.hvt };
+        if (M3 !== void 0 && E.has(M3) && !eo.has(M3)) {
+          eo.add(M3);
+          const e = E.get(M3);
+          out3.e.push([e.id, e.kind, e.x, e.y, e.dir]);
+        }
+        out3.m.push(m);
+      }
+      return out3;
+    }
+    load(d) {
+      if (!d) return;
+      const g = this.g, L4 = this.L, Z3 = g.zeus, em = /* @__PURE__ */ new Map(), V3 = d.v.map(([t, x, y2, h3, fx, c]) => {
+        const v = g.vehicles.add({ type: t, x, y: y2, h: h3, color: 1 });
+        v.zeus = 1;
+        if (fx) {
+          v.fixed = 1;
+          v.rest = 2;
+        }
+        return dressCar(v, c);
+      }), Q4 = d.q.map((q) => q.z ? Object.assign(Z3.group(q.s, q.n.replace(/-\d+$/, "")), { tag: q.t, rec: q }) : null);
+      for (const [id, k, x, y2, dir] of d.e) {
+        const e = Z3.put("e:" + k, x, y2, dir);
+        if (e) em.set(id, e.id);
+      }
+      for (const m of d.m) {
+        const q = d.q[m.q], G7 = Q4[m.q];
+        let ai = null;
+        if (m.k && G7) ai = Z3.unit(m.k, m.x, m.y, m.d, G7, true, m.l);
+        else {
+          const sp = { sq: G7 ? G7.name : q.n, x: m.x, y: m.y, dir: m.d, wpn: m.w[0], extra: m.w[1], role: m.r, st: q.r ? "patrol" : "idle", route: q.r, pl: m.pl, look: m.l, reb: m.b ? m.l : void 0 };
+          if (q.s) ai = g.spawnHostile(sp, true);
+          else ai = Z3.unit("s_rifle", m.x, m.y, m.d, G7 || Z3.group(0), true, m.l);
+          if (ai && G7 && q.s) G7.add(ai);
+        }
+        if (!ai) continue;
+        const a = ai.a;
+        Object.assign(a.health.p, m.H.p);
+        a.health.blood = m.H.b;
+        if (m.H.pl !== void 0) a.health.plate = m.H.pl;
+        if (m.dn) a.downed = true;
+        m.a.forEach((n, i) => {
+          const w = a.guns[i];
+          if (w) {
+            w.mag = n[0];
+            w.chamber = n[1];
+            w.mags = n[2].slice();
+            if (n[3]) w.ammo = n[3];
+          }
+        });
+        a.grenades = m.gr || 0;
+        if (m.sk) ai.skill = m.sk;
+        if (m.i !== void 0 && ai.route) ai.ri = m.i % ai.route.length;
+        ai.sec = m.s;
+        ai.pst = m.p;
+        ai.home = { x: m.x, y: m.y, dir: m.d };
+        ai.lookAng = m.d;
+        ai.hvt = m.hv;
+        if (m.e !== void 0) ai.wasOn = em.get(m.e) ?? m.e;
+        if (m.v && V3[m.v[0]]) g.vehicles.sit(V3[m.v[0]], m.v[1], a);
+        if (m.s && !(q.w && G7)) {
+          const M3 = L4.men.get(m.s) || { L: [], n: 0 };
+          M3.L.push(ai);
+          L4.men.set(m.s, M3);
+        }
+        if (m.p >= 0) L4.posts.set(m.p, (L4.posts.get(m.p) || []).concat(ai));
+      }
+      for (const id in d.n) {
+        const M3 = L4.men.get(+id) || { L: [], n: 0 };
+        M3.n = d.n[id];
+        L4.men.set(+id, M3);
+      }
+      for (const G7 of Q4) {
+        if (!G7 || !G7.ais.length) continue;
+        const q = G7.rec, t = G7.tag;
+        G7.rec = null;
+        if (q.h) G7.due = { k: "defend", x: q.h[0], y: q.h[1], r: q.h[2] };
+        if (t) this.tags.set(t, G7);
+        if (t && t.startsWith("gar:")) {
+          L4.gr = L4.gr || /* @__PURE__ */ new Map();
+          L4.gr.set(t.slice(4), G7);
+        } else if (t && t.startsWith("co:")) {
+          const c = L4.s.co.find((o) => o.n === t.slice(3));
+          if (c) {
+            this.stow(G7);
+            c.H = G7;
+            c.men = Math.max(c.men, 0);
+          }
+        } else if (t && /^(haul|conv):/.test(t)) this.stow(G7);
+        else if (q.w) {
+          const S17 = L4.sec(q.w), T10 = S17 && !L4.mine(S17.id) ? S17 : this.close(G7.up[0] ? G7.up[0].a.x : 0, G7.up[0] ? G7.up[0].a.y : 0);
+          if (T10) {
+            this.stow(G7);
+            this.settle(T10, G7);
+          }
+        } else if (!G7.due && !G7.held) G7.due = { k: "defend", x: G7.ais[0].a.x, y: G7.ais[0].a.y, r: 9 };
+      }
+    }
+    // un grupo guardado con nombre; solo se entrega una vez
+    take(t) {
+      const G7 = this.tags.get(t) || null;
+      this.tags.delete(t);
+      return G7 && G7.up.length ? G7 : null;
+    }
+  };
+
   // js/war/pool.js
   var REAL = 300;
   var FAR4 = 90;
@@ -30590,15 +31095,15 @@ void main(void)\r
       let C14 = this.C.get(S17.id);
       if (C14) return C14;
       C14 = [];
-      const T10 = this.T, r = S17.r, inr3 = (x, y2, m) => x > r[0] - m && x < r[2] + m && y2 > r[1] - m && y2 < r[3] + m, seen3 = /* @__PURE__ */ new Set();
+      const T10 = this.T, r = S17.r, inr4 = (x, y2, m) => x > r[0] - m && x < r[2] + m && y2 > r[1] - m && y2 < r[3] + m, seen3 = /* @__PURE__ */ new Set();
       for (const v of T10.V) for (const { v: w } of v.adj) {
         const k = Math.min(v.id, w.id) + "-" + Math.max(v.id, w.id);
-        if (seen3.has(k) || !inr3(v.x, v.y, 40) && !inr3(w.x, w.y, 40)) continue;
+        if (seen3.has(k) || !inr4(v.x, v.y, 40) && !inr4(w.x, w.y, 40)) continue;
         seen3.add(k);
         const D8 = dist(v.x, v.y, w.x, w.y), a = Math.atan2(w.y - v.y, w.x - v.x);
         for (let d = 6; d < D8 - 4; d += 8) for (const z of [5.4, -5.4, 7.5, -7.5]) {
           const x = v.x + Math.cos(a) * d - Math.sin(a) * z, y2 = v.y + Math.sin(a) * d + Math.cos(a) * z;
-          if (inr3(x, y2, 34) && T10.road(x, y2).d > 1.6 && !S17.posts.some((p) => dist(p.x, p.y, x, y2) < 14)) C14.push([x, y2, a]);
+          if (inr4(x, y2, 34) && T10.road(x, y2).d > 1.6 && !S17.posts.some((p) => dist(p.x, p.y, x, y2) < 14)) C14.push([x, y2, a]);
         }
       }
       const R7 = new RNG(S17.id * 313 + 11);
@@ -30626,6 +31131,7 @@ void main(void)\r
             continue;
           }
           if (L4.near(v.x, v.y) > 420 && !W5.loadedAt(v.x, v.y) && !v.seats.some((k) => k && k.alive)) {
+            q.car = packCar(v);
             this.live.delete(q.id);
             Z3.del({ k: "v", id: v.id });
           }
@@ -30642,8 +31148,10 @@ void main(void)\r
         if (q.x !== void 0) {
           if (W5.loadedAt(q.x, q.y)) {
             const n2 = Z3.vehicle(q.t, q.x, q.y, q.h);
-            if (n2) this.own(q, n2);
-            else if ((q.bad = (q.bad || 0) + 1) > 4) {
+            if (n2) {
+              dressCar(n2, q.car);
+              this.own(q, n2);
+            } else if ((q.bad = (q.bad || 0) + 1) > 4) {
               delete q.x;
               q.bad = 0;
             }
@@ -30660,6 +31168,7 @@ void main(void)\r
           q.x = +v2.x.toFixed(1);
           q.y = +v2.y.toFixed(1);
           q.h = +a.toFixed(2);
+          dressCar(v2, q.car);
           this.own(q, v2);
           break;
         }
@@ -30688,11 +31197,11 @@ void main(void)\r
     // ---------------------------------------------------------------- mandar gente. Devuelve la columna o null si no tienen con qué
     // o: { from: solo de ese sector, not: menos de ese, foot: a pie, max: distancia, wp: orden al llegar, ... lo demás se queda en la columna }
     send(k, tx2, ty, o = {}) {
-      const L4 = this.L, { from: from3, not, foot: foot2, max = REACH5, ...rest } = o, base = Object.assign({ k, tx: tx2, ty, t: this.g.time, x: 0, y: 0, men: SIZE[k] || 4, col: 1, src: 0, q: 0, d: 0 }, rest);
+      const L4 = this.L, { from: from3, not, foot: foot2, max = REACH5, only, ...rest } = o, roll2 = L4.roll, men2 = (S17, n) => rest.rein ? roll2.stow(roll2.muster(roll2.kinds("c_squad"), n, S17.x, S17.y)) : roll2.draft(S17, n), base = Object.assign({ k, tx: tx2, ty, t: this.g.time, x: 0, y: 0, men: SIZE[k] || 4, col: 1, src: 0, q: 0, d: 0 }, rest);
       const T10 = foot2 ? [] : NEXT[CAR3[k] || "truck"], C14 = [];
       for (const q of this.all) {
         const S17 = L4.sec(q.s), n = T10.indexOf(q.t);
-        if (q.o || n < 0 || L4.mine(q.s) || (from3 ? q.s !== from3 : q.s === not)) continue;
+        if (q.o || n < 0 || L4.mine(q.s) || (from3 ? q.s !== from3 : q.s === not) || only && !only(S17)) continue;
         const D8 = dist(S17.x, S17.y, tx2, ty);
         if (!from3 && (D8 > max || D8 < 200)) continue;
         C14.push([D8 + n * 700, q, S17]);
@@ -30706,18 +31215,23 @@ void main(void)\r
           if (w2) return this.out(w2);
           if (near3) continue;
         } else if (near3) continue;
-        const a = v ? [v.x, v.y] : q.x !== void 0 ? [q.x, q.y] : [S17.x, S17.y], w = this.trip(Object.assign({}, base, { k: KIND2[q.t], q: q.id, src: S17.id, men: Math.min(SIZE[KIND2[q.t]], CAR3[k] ? 9 : base.men) }), a, q.t);
+        const a = v ? [v.x, v.y] : q.x !== void 0 ? [q.x, q.y] : [S17.x, S17.y], w = this.trip(Object.assign({}, base, { k: KIND2[q.t], q: q.id, src: S17.id, men: Math.min(SIZE[KIND2[q.t]], CAR3[k] ? 9 : base.men, rest.men ?? 9) }), a, q.t);
         if (!w) continue;
+        const H14 = men2(S17, w.men);
+        if (!H14) continue;
+        w.H = H14;
+        w.men = H14.up.length;
+        w.rein = rest.rein;
         if (v) {
+          q.car = packCar(v);
           this.live.delete(q.id);
           v.pool = 0;
           this.g.zeus.del({ k: "v", id: v.id });
         }
         q.o = 1;
-        this.drain(S17, w.men);
         return this.out(w);
       }
-      if (CAR3[k] && !foot2) return null;
+      if (CAR3[k] && !foot2 || rest.rein) return null;
       const F3 = this.T.secs.filter((S17) => !L4.mine(S17.id) && (from3 ? S17.id === from3 : S17.id !== not) && dist(S17.x, S17.y, tx2, ty) < HOMEFOOT).sort((a, b) => dist(a.x, a.y, tx2, ty) - dist(b.x, b.y, tx2, ty));
       for (const S17 of F3) {
         if (L4.near(S17.x, S17.y) < REAL) {
@@ -30727,7 +31241,10 @@ void main(void)\r
         }
         const w = this.trip(Object.assign({}, base, { src: S17.id }), [S17.x, S17.y], "pie");
         if (w) {
-          this.drain(S17, w.men);
+          const H14 = men2(S17, w.men);
+          if (!H14) continue;
+          w.H = H14;
+          w.men = H14.up.length;
           return this.out(w);
         }
       }
@@ -30736,10 +31253,6 @@ void main(void)\r
     out(w) {
       this.L.waves.push(w);
       return w;
-    }
-    drain(S17, n) {
-      const s = this.L.s;
-      s.str[S17.id] = clamp((s.str[S17.id] ?? 1) - n * 0.012, 0.4, 1);
     }
     trip(w, a, pace2) {
       const R7 = this.T.route(a[0], a[1], w.tx, w.ty, pace2 === "pie" ? "foot" : "wheels");
@@ -30798,6 +31311,7 @@ void main(void)\r
         if (w.over) return;
       }
       if (!w.G) {
+        if (w.H && w.H.up.length > w.men) L4.roll.trim(w.H, w.men);
         if (!w.arr) {
           w.d += (PACE2[w.pace] || 10) * 0.5;
           const p = along2(w.R, w.d), n2 = L4.near(p[0], p[1]);
@@ -30815,6 +31329,7 @@ void main(void)\r
             w.arr = g.time;
           }
         }
+        L4.roll.carry(w.H, w.x, w.y);
         this.spot(w, w.l - w.d);
         const n = L4.near(w.x, w.y);
         if (L4.vis(w.x, w.y) < 0 && n >= 110 && g.world.loadedAt(w.x, w.y)) this.show(w);
@@ -30853,6 +31368,7 @@ void main(void)\r
             for (const m of G7.ais) m.home = { x: m.a.x, y: m.a.y, dir: m.a.aim };
             if (q && v) this.lost(q);
             w.over = 1;
+            w.G.tag = void 0;
             return;
           }
           this.orders(w);
@@ -30882,6 +31398,7 @@ void main(void)\r
       if (!S17 || L4.mine(S17.id)) S17 = this.T.secs.filter((k) => (w.q ? STOCK[k.t] : 1) && !L4.mine(k.id)).sort((a, b) => dist(a.x, a.y, w.x, w.y) - dist(b.x, b.y, w.x, w.y))[0];
       if (!S17) {
         w.over = 1;
+        if (w.H) L4.roll.ground(w.H, w.x, w.y);
         return;
       }
       const q = w.q && this.get(w.q);
@@ -30901,22 +31418,16 @@ void main(void)\r
         if (!n) this.home(w);
       }
     }
-    // en casa: el vehículo queda aparcado y la gente vuelve a ser de allí
+    // en casa: el vehículo queda aparcado y la gente pasa a ser de allí
     home(w) {
-      const L4 = this.L, q = w.q && this.get(w.q), v = this.car(w);
+      const L4 = this.L, q = w.q && this.get(w.q), v = this.car(w), S17 = L4.sec(w.src);
       w.over = 1;
       if (w.G) {
-        const M3 = L4.men.get(w.src) || { L: [], n: 0 };
-        for (const m of w.G.up) {
-          m.wave = 0;
-          m.sec = w.src;
-          m.pst = -1;
-          M3.L.push(m);
-        }
-        L4.men.set(w.src, M3);
+        L4.roll.join(S17, w.G.up);
         w.G.order({ k: "out", x: w.x, y: w.y });
         w.G.order({ k: "defend", x: w.x, y: w.y }, true);
-      } else L4.s.str[w.src] = clamp((L4.s.str[w.src] ?? 1) + w.men * 0.012, 0, 1);
+      } else L4.roll.settle(S17, w.H);
+      w.H = null;
       if (q) {
         q.o = 0;
         if (v) {
@@ -30927,34 +31438,47 @@ void main(void)\r
         }
       }
     }
+    // a la vista de alguien: los mismos hombres, en su vehículo tal como estaba
     show(w) {
-      const g = this.g, Z3 = g.zeus, G7 = Z3.squad(w.q ? w.k : { c_tech: "c_cell", c_truck: "c_squad", c_bmp: "c_aslt" }[w.k] || w.k, w.x, w.y, w.dir || 0);
-      if (!G7 || !G7.order) return;
-      for (const m of G7.ais.slice().reverse()) if (G7.ais.length > Math.max(2, w.men)) Z3.gone(m.a);
-      w.G = G7;
+      const g = this.g, L4 = this.L, q = w.q && this.get(w.q);
+      if (!w.H || !w.H.up.length) {
+        w.over = 1;
+        if (q) this.lost(q);
+        return;
+      }
+      let v = null;
+      if (q) {
+        v = g.zeus.vehicle(q.t, w.x, w.y, w.dir || 0);
+        if (!v) return;
+        dressCar(v, q.car);
+      }
+      const G7 = w.G = L4.roll.bring(w.H, w.x, w.y, w.dir || 0, v ? [v] : []);
+      w.H = null;
       w.t1 = g.time;
       for (const m of G7.ais) {
         m.wave = 1;
         m.sec = 0;
       }
-      const v = G7.cars[0], q = w.q && this.get(w.q);
-      if (v && q) this.own(q, v);
+      if (v) this.own(q, v);
       this.orders(w);
       w.made?.(w);
     }
     fold(w, q, v) {
-      const Z3 = this.g.zeus, L4 = this.L;
-      if (w.gone) {
-        if (q) this.lost(q);
-      }
-      for (const m of w.G.ais.slice()) if (!m.a.human) Z3.gone(m.a);
+      const Z3 = this.g.zeus, L4 = this.L, H14 = L4.roll.stow(w.G);
+      w.H = H14;
+      w.G = null;
+      w.men = H14.up.length;
       if (v) {
+        q.car = packCar(v);
         this.live.delete(w.q);
         Z3.del({ k: "v", id: v.id });
       }
-      w.G = null;
       if (w.gone) {
+        if (q) this.lost(q);
         w.over = 1;
+        const S17 = L4.roll.close(w.x, w.y, w.cap);
+        if (S17) L4.roll.settle(S17, H14);
+        else L4.roll.ground(H14, w.x, w.y);
         return;
       }
       if (w.q && !v) {
@@ -30971,7 +31495,10 @@ void main(void)\r
         return;
       }
       w.arr = 0;
-      if (!this.trip(w, [w.x, w.y], w.pace)) w.over = 1;
+      if (!this.trip(w, [w.x, w.y], w.pace)) {
+        w.over = 1;
+        L4.roll.ground(H14, w.x, w.y);
+      }
     }
     // ---------------------------------------------------------------- lo que saben los nuestros: solo lo que alguien ha visto
     seen(w) {
@@ -31014,6 +31541,9 @@ void main(void)\r
           o.y = q.y;
           o.h = q.h;
         }
+        const v = this.live.get(q.id);
+        if (v && !v.dead) o.car = packCar(v);
+        else if (q.car) o.car = q.car;
         return o;
       });
     }
@@ -31621,7 +32151,7 @@ void main(void)\r
   var stormFor = (G7, w) => w.S || (w.S = new Storm2(G7, w));
 
   // js/war/coal.js
-  var FULL = 8;
+  var FULL2 = 8;
   var PACE3 = 9;
   var NEAR5 = 300;
   var FAR5 = 90;
@@ -31647,13 +32177,15 @@ void main(void)\r
     }
     return [R7[0][0], R7[0][1]];
   };
+  var inr2 = (r, m, x, y2) => x > r[0] - m && x < r[2] + m && y2 > r[1] - m && y2 < r[3] + m;
   var Companies = class {
     constructor(L4) {
       this.L = L4;
       this.g = L4.g;
       this.T = L4.T;
       const s = L4.s, f = s.fobs[0] || L4.T.start;
-      if (!s.co || !s.co.length) s.co = CO.map((n, i) => ({ n, men: FULL, x: Math.round(f.x + 12 + i * 5), y: Math.round(f.y - 14), st: "base", k: "auto", id: 0, rest: 90 + i * 140, p: 0 }));
+      if (!s.co || !s.co.length) s.co = CO.map((n, i) => ({ n, men: FULL2, x: Math.round(f.x + 12 + i * 5), y: Math.round(f.y - 14), st: "base", k: "auto", id: 0, rest: 90 + i * 140, p: 0 }));
+      else s.co = s.co.map((c) => Object.assign({}, c));
       for (const c of s.co) {
         c.cars = c.cars || [];
         c.take = null;
@@ -31822,7 +32354,7 @@ void main(void)\r
       return V3;
     }
     store(c, v) {
-      c.cars.push([v.type, Math.round(v.fuel)]);
+      c.cars.push([v.type, Math.round(v.fuel), packCar(v)]);
       v.co = 0;
       this.g.zeus.del({ k: "v", id: v.id });
     }
@@ -31836,6 +32368,7 @@ void main(void)\r
         const v = this.g.zeus.vehicle(q[0], h3.x + u, h3.y + w, 0);
         if (v) {
           v.fuel = q[1];
+          dressCar(v, q[2]);
           c.cars.shift();
         }
       }
@@ -31852,7 +32385,7 @@ void main(void)\r
     }
     what(c) {
       const S17 = c.id ? this.L.sec(c.id) : null;
-      return c.k === "seg" ? c.st === "marcha" ? "van con vosotros" : "est\xE1n con vosotros" : c.k === "pt" ? c.st === "marcha" ? "van al punto que les dijisteis" : "aguantan el punto que les dijisteis" : c.k === "base" || !S17 && c.st !== "base" ? "vuelven a la base" : c.st === "base" ? c.men < FULL ? "reponen gente en la base" : "listos en la base" : c.k === "def" ? `${c.st === "marcha" ? "van a defender" : "defienden"} ${S17.n}` : c.k === "cap" ? `${c.st === "marcha" ? "van a" : c.st === "combate" ? `asaltan ${this.bar(S17)} en` : "sostienen"} ${S17.n}` : `${c.st === "marcha" ? "van a por" : "combaten en"} ${S17.n}`;
+      return c.k === "seg" ? c.st === "marcha" ? "van con vosotros" : "est\xE1n con vosotros" : c.k === "pt" ? c.st === "marcha" ? "van al punto que les dijisteis" : "aguantan el punto que les dijisteis" : c.k === "base" || !S17 && c.st !== "base" ? "vuelven a la base" : c.st === "base" ? c.men < FULL2 ? "reponen gente en la base" : "listos en la base" : c.k === "def" ? `${c.st === "marcha" ? "van a defender" : "defienden"} ${S17.n}` : c.k === "cap" ? `${c.st === "marcha" ? "van a" : c.st === "combate" ? `asaltan ${this.bar(S17)} en` : "sostienen"} ${S17.n}` : `${c.st === "marcha" ? "van a por" : "combaten en"} ${S17.n}`;
     }
     // en qué barrio están: el que falte y tengan más cerca
     goalB(c, S17) {
@@ -31989,7 +32522,7 @@ void main(void)\r
       this.voice(c, "base_cogo");
       return true;
     }
-    // acabado lo que tenían: a lo siguiente desde aquí mismo. Si quedan pocos, se quedan a rehacerse; si no hay nada, a la base
+    // acabado lo que tenían: a lo siguiente desde aquí mismo. Si quedan pocos o no hay nada, a la base: solo allí les llega gente nueva
     on(c) {
       if (c.back) {
         c.back = 0;
@@ -31998,10 +32531,6 @@ void main(void)\r
       c.def = 0;
       c.b = void 0;
       if (c.k === "auto" && c.men >= 5 && this.choose(c)) return;
-      if (c.k === "auto" && c.men < 5 && c.men > 2 && c.id && this.L.mine(c.id)) {
-        c.rest = 60;
-        return;
-      }
       this.off(c);
     }
     rally(S17) {
@@ -32017,6 +32546,11 @@ void main(void)\r
     update(dt) {
       const L4 = this.L, s = L4.s;
       if (L4.over) return;
+      for (const c of s.co) if (c.H) {
+        L4.roll.trim(c.H, c.men);
+        L4.roll.carry(c.H, c.x, c.y);
+        if (c.st === "base" && c.rest < 60) c.H.fix = 1;
+      }
       for (const c of s.co) {
         const G7 = this.G.get(c), S17 = c.id ? L4.sec(c.id) : null;
         if (c.k === "seg" && !this.boss(c)) {
@@ -32043,16 +32577,16 @@ void main(void)\r
         }
         if (c.st === "base") {
           c.rest -= dt;
-          if (c.men < FULL) {
+          if (c.men < FULL2) {
             c.w = (c.w || 0) + dt;
             if (c.w > 38) {
               c.w = 0;
               c.men++;
             }
           }
-          if (c.k === "auto" && c.rest <= 0 && c.men >= FULL - 1) {
+          if (c.k === "auto" && c.rest <= 0 && c.men >= FULL2 - 1) {
             if (!this.choose(c)) c.rest = 45;
-          } else if (c.rest <= 0 && !["auto", "base"].includes(c.k) && c.men >= FULL - 1 && c.id && !(c.k === "atk" && L4.mine(c.id))) {
+          } else if (c.rest <= 0 && !["auto", "base"].includes(c.k) && c.men >= FULL2 - 1 && c.id && !(c.k === "atk" && L4.mine(c.id))) {
             this.claim(c);
             this.go(c);
           } else if (c.rest <= 0 && c.k === "atk" && L4.mine(c.id)) c.k = "auto";
@@ -32078,13 +32612,6 @@ void main(void)\r
           continue;
         }
         if (c.st === "puesto") {
-          if (L4.mine(c.id) && c.men < FULL) {
-            c.w = (c.w || 0) + dt;
-            if (c.w > 55) {
-              c.w = 0;
-              c.men++;
-            }
-          }
           if (S17 && S17.t === "capital" && !L4.mine(c.id)) {
             if (this.left(S17)) {
               c.st = "combate";
@@ -32152,12 +32679,13 @@ void main(void)\r
         c.b = void 0;
         return;
       }
-      const f = (L4.s.str[S17.id] ?? 1) * HARD3[S17.t];
-      c.p += dt / (DUR[S17.t] * (0.6 + f * 0.4)) * clamp(c.men / FULL + 0.2, 0.4, 1.1);
+      const f = L4.roll.pow(S17.id) * HARD3[S17.t];
+      c.p += dt / (DUR[S17.t] * (0.6 + f * 0.4)) * clamp(c.men / FULL2 + 0.2, 0.4, 1.1);
       if (L4.R() < dt * f / 95) {
         c.men--;
         L4.push = 1;
       }
+      this.wear(c, S17, G7 && G7[0]);
       if (c.men < 3) {
         L4.say(`${c.n} no puede con ${S17.n} y se retira`, "mal");
         c.st = "marcha";
@@ -32166,7 +32694,6 @@ void main(void)\r
         c.b = void 0;
         c.id = 0;
         this.voice(c, "base_colost");
-        L4.s.str[S17.id] = clamp((L4.s.str[S17.id] ?? 1) - 0.3 * c.p, 0.3, 1);
         this.go(c);
         return;
       }
@@ -32182,10 +32709,30 @@ void main(void)\r
         this.voice(c, "base_codone");
       }
     }
+    // lo que adelantan les cuesta gente a los de dentro, uno a uno: la de un barrio (b) o la de todo el sitio. Lo que nadie ha pisado baja a la vez
+    wear(c, S17, b) {
+      const L4 = this.L, k = `${S17.id}:${b ? c.b : ""}`, A3 = L4.alive(S17.id, true).filter((q) => q.a.asleep && !q.held && (!b || inr2(b.r, 6, q.a.x, q.a.y)));
+      if (c.fs !== k) {
+        c.fs = k;
+        c.n1 = A3.length;
+        c.p1 = Math.min(c.p, 0.95);
+        c.s1 = L4.s.str[S17.id] ?? 1;
+      }
+      const u = 0.9 * clamp((c.p - c.p1) / (1 - c.p1), 0, 1), n = Math.round(c.n1 * (1 - u));
+      while (A3.length > n) this.g.zeus.gone(A3.pop().a);
+      if (!b && L4.roll.frac(S17) > 0) L4.s.str[S17.id] = +Math.max(0.05, c.s1 * (1 - u)).toFixed(3);
+    }
     // un barrio de una capital, tomado lejos de los jugadores
     took(c, S17, i) {
       const L4 = this.L, q = L4.cap.st(S17.id), n = q.own.filter((v) => v).length + 1;
       if (!q.ph) q.ph = 1;
+      {
+        const r = L4.cap.bars(S17)[i].r, A3 = L4.alive(S17.id, true).filter((m) => m.a.asleep && !m.held && !m.a.veh && inr2(r, 6, m.a.x, m.a.y)), T22 = L4.cap.bars(S17).filter((_, j) => j !== i && !q.own[j])[0];
+        if (A3.length && T22) {
+          const Gx = this.g.zeus.adopt(A3);
+          if (Gx) L4.roll.ground(Gx, T22.x, T22.y, 14);
+        }
+      }
       q.own[i] = 1;
       q.last = i;
       c.p = 0;
@@ -32205,20 +32752,26 @@ void main(void)\r
       if (!p) return false;
       const E = this.wheels(c);
       if (!E) return false;
-      const K6 = ["s_lead", "s_mg", "s_med", "s_gren", "s_rifle", "s_dm", "s_rifle", "s_mg"], G7 = Z3.group(0, c.n);
-      for (let i = 0; i < c.men; i++) Z3.unit(K6[i], p[0] + srnd(-4, 4), p[1] + srnd(-4, 4), 0, G7);
-      if (!G7.ais.length) return false;
+      const K6 = ["s_lead", "s_mg", "s_med", "s_gren", "s_rifle", "s_dm", "s_rifle", "s_mg"], old = c.H, G7 = old || Z3.group(0, c.n);
+      c.H = null;
+      if (old) L4.roll.bring(G7, p[0], p[1], 0);
+      for (let i = G7.up.length; i < c.men; i++) Z3.unit(K6[i], p[0] + srnd(-4, 4), p[1] + srnd(-4, 4), 0, G7);
+      if (!G7.up.length) return false;
       c.blk = null;
       for (const q of G7.ais) {
         q.a.co = c.n;
         for (const w of q.a.guns) if (CAN.has(w.id)) w.sil = 1;
       }
       this.G.set(c, G7);
-      G7.n0 = G7.ais.length;
+      G7.n0 = G7.up.length;
       G7.vs = E.V;
+      G7.blk = void 0;
+      G7.fight = 0;
+      G7.idle = G7.lost = G7.zz = 0;
+      G7.ck = void 0;
       if (E.on) {
         const P4 = E.V.flatMap((v) => Z3.seatsOf(v).map((s, i) => [i === 0 ? 0 : v.def.seats[s].gun !== void 0 ? 1 : 2, v, s])).sort((a, b) => a[0] - b[0]);
-        G7.ais.forEach((q, i) => {
+        G7.up.forEach((q, i) => {
           if (P4[i]) {
             g.vehicles.sit(P4[i][1], P4[i][2], q.a);
             q.seat = [P4[i][1], P4[i][2]];
@@ -32228,7 +32781,7 @@ void main(void)\r
       this.tell(c, G7);
       return true;
     }
-    // alguien llega a donde ya estaban peleando: aparecen en las afueras, por el lado por el que entraron, y lo que habían adelantado ya se nota dentro
+    // alguien llega a donde ya estaban peleando: aparecen en las afueras, por el lado por el que entraron, y lo que habían adelantado ya se nota dentro (wear)
     enter(c) {
       const L4 = this.L, S17 = this.L.sec(c.id);
       if (!S17) return;
@@ -32238,11 +32791,7 @@ void main(void)\r
         c.y = y2;
       }
       if (S17.t === "capital") return;
-      const p0 = c.p0 || 0, k = clamp((c.p - p0) / (1 - p0 || 1), 0, 0.9);
-      if (k < 0.08) return;
       c.p0 = c.p;
-      L4.s.str[S17.id] = clamp((L4.s.str[S17.id] ?? 1) * (1 - k * 0.8), 0.15, 1.4);
-      for (const q of L4.alive(S17.id)) if (q.a.asleep && L4.R() < k) this.g.zeus.gone(q.a);
     }
     // cortes y posiciones de la milicia en el camino, por orden: [metros de ruta, posición, x, y]. Los del sitio al que van son cosa del asalto
     blocks(c, R7) {
@@ -32316,6 +32865,7 @@ void main(void)\r
         const k = V3.length, a = on2 ? along3(c.R, Math.max(0, c.d - k * 13)) : [e[0] + k * 7, e[1] + k * 2], b = on2 ? along3(c.R, Math.max(0, c.d - k * 13) + 6) : [S17.x, S17.y], v = Z3.vehicle(q[0], a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]));
         if (!v) continue;
         v.fuel = q[1];
+        dressCar(v, q[2]);
         v.co = 1;
         V3.push(v);
         c.cars.splice(c.cars.indexOf(q), 1);
@@ -32472,7 +33022,7 @@ void main(void)\r
       const l = G7.lead || up3[0];
       c.x = l.a.x;
       c.y = l.a.y;
-      c.men = Math.min(FULL, up3.length);
+      c.men = Math.min(FULL2, up3.length);
       if (c.st === "marcha" && S17 && dist(c.x, c.y, S17.x, S17.y) < 130) {
         c.st = c.k === "def" || c.def || L4.mine(S17.id) ? "puesto" : "combate";
         if (c.st === "combate") this.voice(c, "base_coin");
@@ -32636,7 +33186,10 @@ void main(void)\r
     }
     fold(c, G7) {
       this.G.delete(c);
-      for (const q of G7.ais.slice()) if (!q.a.human) this.g.zeus.gone(q.a);
+      c.fs = "";
+      this.L.roll.stow(G7);
+      c.H = G7;
+      c.men = Math.min(FULL2, G7.up.length);
       for (const v of G7.vs || []) if (this.L.near(v.x, v.y) < NEAR5 || v.seats.some((o) => o && o.alive)) this.let(v);
       else this.store(c, v);
       G7.vs = [];
@@ -32654,7 +33207,7 @@ void main(void)\r
       return this.L.s.co.map((c, i) => ({ i, n: c.n, men: c.men, x: Math.round(c.x), y: Math.round(c.y), st: c.st, k: c.k, id: c.id, p: +(c.p || 0).toFixed(2), t: this.what(c) + this.how(c), v: this.rides(c), to: c.st === "marcha" && c.R ? c.R[c.R.length - 1].map(Math.round) : null }));
     }
     pack() {
-      return this.L.s.co.map((c) => ({ n: c.n, men: Math.max(c.men, 0), x: Math.round(c.x), y: Math.round(c.y), st: c.st, k: c.k === "seg" ? "auto" : c.k, pt: c.pt, asl: c.asl, id: c.id, rest: Math.round(Math.min(c.rest || 0, 1e9)), p: +(c.p || 0).toFixed(2), def: c.def, back: c.back, b: c.b, cars: [...c.cars, ...((this.G.get(c) || {}).vs || (c.take || []).map((id) => this.g.vehicles.get(id)).filter(Boolean)).map((v) => [v.type, Math.round(v.fuel)])] }));
+      return this.L.s.co.map((c) => ({ n: c.n, men: Math.max(c.men, 0), x: Math.round(c.x), y: Math.round(c.y), st: c.st, k: c.k === "seg" ? "auto" : c.k, pt: c.pt, asl: c.asl, id: c.id, rest: Math.round(Math.min(c.rest || 0, 1e9)), p: +(c.p || 0).toFixed(2), def: c.def, back: c.back, b: c.b, cars: [...c.cars, ...((this.G.get(c) || {}).vs || (c.take || []).map((id) => this.g.vehicles.get(id)).filter(Boolean)).map((v) => [v.type, Math.round(v.fuel), packCar(v)])] }));
     }
   };
 
@@ -32822,7 +33375,8 @@ void main(void)\r
       if (k.has("dispersos")) {
         x.disp = 1;
         H14.B.forEach((b, i) => {
-          if (!q.own[i] && i % 2 === 0) H14.later(b.x, b.y, () => {
+          if (!q.own[i] && i % 2 === 0) H14.later(b.x, b.y, (old) => {
+            if (old) return;
             const G7 = Z3.squad("c_cell", b.x, b.y, 0);
             if (G7 && G7.order) {
               G7.order({ k: "house", x: b.x, y: b.y });
@@ -32833,9 +33387,10 @@ void main(void)\r
       }
       if (k.has("tapon")) {
         const v = H14.V(12, 170).find((o) => at(S17, o.x, o.y) === (q.anl | 0) && free3(o, 30));
-        if (v) H14.later(v.x, v.y, () => {
+        if (v) H14.later(v.x, v.y, (old) => {
           const R7 = T10.V[v.id] || v, n = v.adj && v.adj.length ? T10.V[v.adj[0]] || v.adj[0] : null, dir = n && Number.isFinite(n.x) ? Math.atan2(n.y - v.y, n.x - v.x) : Math.atan2(v.y - S17.y, v.x - S17.x), o = Math.atan2(v.y - S17.y, v.x - S17.x), a = Math.cos(dir - o) < 0 ? dir + Math.PI : dir;
           Z3.compose("k_check", v.x, v.y, a);
+          if (old) return;
           const G7 = Z3.squad("c_mg", v.x - Math.cos(a) * 5, v.y - Math.sin(a) * 5, a);
           if (G7 && G7.order) {
             G7.order({ k: "defend", x: v.x - Math.cos(a) * 5, y: v.y - Math.sin(a) * 5, dir: a });
@@ -32856,7 +33411,8 @@ void main(void)\r
       });
     }
     round(H14, P4, S17) {
-      H14.later(P4[0][0], P4[0][1], () => {
+      H14.later(P4[0][0], P4[0][1], (old) => {
+        if (old) return;
         const Z3 = this.g.zeus, p = Z3.spot(P4[0][0], P4[0][1]), G7 = p && Z3.squad("c_patrol", p[0], p[1], 0);
         if (!G7 || !G7.order) return;
         for (const a of G7.ais) a.sec = S17.id;
@@ -32883,8 +33439,10 @@ void main(void)\r
     // un pueblo o una base copia lo que ha funcionado contra vosotros en otra parte: una sola cosa y en pequeño
     lesson(S17) {
       const R7 = this.rank().filter((r) => r[1] !== "dispersos" && r[1] !== "tapon");
+      const les = this.L.s.les || (this.L.s.les = []);
       this.small.set(S17.id, "");
-      if (!R7.length || this.L.R() > 0.55) return;
+      if (les.includes(S17.id) || !R7.length || this.L.R() > 0.55) return;
+      les.push(S17.id);
       const k = R7[0][1], T10 = this.L.T, g = this.g, Z3 = g.zeus, V3 = (a, b) => T10.V.filter((v) => {
         const d = out(S17, v.x, v.y);
         return d >= a && d < b && v.adj.length > 1 && this.L.near(v.x, v.y) > 70;
@@ -33034,6 +33592,9 @@ void main(void)\r
       return `Cami\xF3n de ${S17.n} a ${f.n}${r > 0.25 ? ". Cruza terreno de la milicia: puede que lo paren" : ""}`;
     }
     drop(l) {
+      const x9 = this.x(l);
+      if (x9.H) this.L.roll.trim(x9.H, 0);
+      x9.H = null;
       const i = this.list.indexOf(l);
       if (i >= 0) this.list.splice(i, 1);
       this.X.delete(l.id);
@@ -33060,6 +33621,7 @@ void main(void)\r
           this.held(dt, l, x, S17, f);
           continue;
         }
+        if (!x.H && !x.w) x.H = L4.roll.take("haul:" + l.id);
         if (x.w) {
           this.real(l, x, S17, f);
           continue;
@@ -33085,6 +33647,8 @@ void main(void)\r
           continue;
         }
         if (l.st === "baja") {
+          if (x.H) x.H.fix = 1;
+          x.cs = null;
           l.t += dt;
           if (l.t > 18) {
             l.st = "va";
@@ -33093,6 +33657,7 @@ void main(void)\r
           continue;
         }
         const p = along4(R7, l.d);
+        L4.roll.carry(x.H, p[0], p[1]);
         if (L4.vis(p[0], p[1]) < 0 && L4.near(p[0], p[1]) > 60 && l.d > 30 && l.d < x.l - 30 && this.g.world.loadedAt(p[0], p[1])) {
           this.spawn(l, x, p, f, S17);
           continue;
@@ -33126,7 +33691,8 @@ void main(void)\r
     }
     // ---------------------------------------------------------------- de cerca, de verdad
     spawn(l, x, p, f, S17) {
-      const L4 = this.L, R7 = x.R, to = l.st === "viene" ? R7[R7.length - 1] : R7[0], o = { k: KEY, tx: to[0], ty: to[1], x: p[0], y: p[1], dir: l.st === "viene" ? p[2] : p[2] + Math.PI, t: this.g.time, wp: "move", keep: 1, ally: 1, made: (w) => {
+      const L4 = this.L, R7 = x.R, to = l.st === "viene" ? R7[R7.length - 1] : R7[0], o = { k: KEY, tx: to[0], ty: to[1], x: p[0], y: p[1], dir: l.st === "viene" ? p[2] : p[2] + Math.PI, t: this.g.time, wp: "move", keep: 1, ally: 1, H: x.H, car: x.cs, made: (w) => {
+        x.H = null;
         x.G = w.G;
         x.v = w.G.cars[0];
         if (x.v) {
@@ -33178,7 +33744,13 @@ void main(void)\r
         x.v.dlv = 0;
       }
       if (x.w) {
-        if (x.w.G) L4.drop(x.w);
+        if (x.w.G) {
+          x.H = L4.roll.stow(x.w.G);
+          if (x.v) {
+            x.cs = packCar(x.v);
+            this.g.zeus.del({ k: "v", id: x.v.id });
+          }
+        } else x.H = x.w.H || x.H;
         x.w.over = 1;
       }
       x.w = x.G = x.v = null;
@@ -33209,6 +33781,7 @@ void main(void)\r
         L4.say(t, "ok");
         L4.push = 1;
       };
+      if (!x.foe) x.foe = L4.roll.take("stop:" + l.id);
       if (!x.foe) {
         l.t -= dt;
         if (d < 250 && g.world.loadedAt(l.x, l.y)) {
@@ -33271,7 +33844,7 @@ void main(void)\r
   };
 
   // js/war/edit.js
-  var inr2 = (r, m, x, y2) => x > r[0] - m && x < r[2] + m && y2 > r[1] - m && y2 < r[3] + m;
+  var inr3 = (r, m, x, y2) => x > r[0] - m && x < r[2] + m && y2 > r[1] - m && y2 < r[3] + m;
   var copy = (v) => JSON.parse(JSON.stringify(v));
   var KEYS = ["own", "str", "op", "stock", "caps", "gone", "gar", "res", "armd"];
   var ONE = ["zt", "fr", "intel", "alert", "rep"];
@@ -33355,7 +33928,7 @@ void main(void)\r
     out(id, r) {
       const L4 = this.L, M3 = L4.men.get(id), mine3 = L4.mine(id), A3 = new Set(M3 ? M3.L : []);
       for (const q of this.g.hostiles) if (q.sec === id && !q.wave) A3.add(q);
-      for (const q of A3) if (!r || inr2(r, 3, q.a.x, q.a.y)) this.bye(q, mine3);
+      for (const q of A3) if (!r || inr3(r, 3, q.a.x, q.a.y)) this.bye(q, mine3);
       if (r && M3) {
         M3.L = M3.L.filter((q) => q.a.alive && !q.a.gone && q.sec === id);
         M3.n = M3.L.filter((q) => q.pst < 0).length;
@@ -33365,7 +33938,7 @@ void main(void)\r
     // trozos del mapa de un sector
     keys(S17, r) {
       const C14 = this.T.C, K6 = /* @__PURE__ */ new Set();
-      for (const q of S17.sites) for (let y2 = q.c[1]; y2 < q.c[3]; y2++) for (let x = q.c[0]; x < q.c[2]; x++) if (!r || inr2(r, 1, (x + 0.5) * CH_M, (y2 + 0.5) * CH_M)) K6.add(y2 * C14 + x);
+      for (const q of S17.sites) for (let y2 = q.c[1]; y2 < q.c[3]; y2++) for (let x = q.c[0]; x < q.c[2]; x++) if (!r || inr3(r, 1, (x + 0.5) * CH_M, (y2 + 0.5) * CH_M)) K6.add(y2 * C14 + x);
       if (!r) for (const p of S17.posts) K6.add(p.key);
       return K6;
     }
@@ -33546,11 +34119,12 @@ void main(void)\r
       f.y = y2;
       const G7 = this.L.gr && this.L.gr.get("f" + f.id);
       if (G7) {
-        for (const q of G7.ais.slice()) this.g.zeus.gone(q.a);
-        this.L.gr.delete("f" + f.id);
+        this.L.roll.stow(G7);
+        this.L.roll.ground(G7, x, y2, 10);
       }
       this.L.raise(f);
     }
+    // la guarnición se muda con la base
     move(id, x, y2) {
       const f = this.L.s.fobs.find((q) => q.id === id), [no, p] = f ? this.ground(x, y2, f) : [""];
       if (no || !p) return no;
@@ -33616,11 +34190,11 @@ void main(void)\r
       }
       if (!to) return;
       for (const S17 of this.T.secs) {
-        if (!inr2(S17.r, r, x, y2)) continue;
+        if (!inr3(S17.r, r, x, y2)) continue;
         if (S17.t === "capital") L4.cap.bars(S17).forEach((b, i) => {
-          if (inr2(b.r, 0, x, y2) || dist(b.x, b.y, x, y2) < r) this.bar(S17.id, i, to > 0 ? 0 : 1);
+          if (inr3(b.r, 0, x, y2) || dist(b.x, b.y, x, y2) < r) this.bar(S17.id, i, to > 0 ? 0 : 1);
         });
-        else if (inr2(S17.r, 0, x, y2) || dist(S17.x, S17.y, x, y2) < r) this.side(S17.id, to > 0 ? 0 : 1);
+        else if (inr3(S17.r, 0, x, y2) || dist(S17.x, S17.y, x, y2) < r) this.side(S17.id, to > 0 ? 0 : 1);
       }
       for (const p of this.T.posts) if (!p.sec && dist(p.x, p.y, x, y2) < r) this.post(p.id, to < 0);
     }
@@ -33667,6 +34241,8 @@ void main(void)\r
     men: [["mate", "Operador para Falcon", [15, 5, 0], 0, "Va con vosotros si hay sitio; si no, a la reserva de la base"], ["g_fire", "Equipo de fuego", [40, 25, 0], 0, "Cuatro soldados, uno es m\xE9dico. Defienden, o te siguen con F"], ["g_squad", "Escuadra", [75, 45, 0], 0, "Ocho soldados, uno es m\xE9dico"], ["g_hmg", "Humvee con dotaci\xF3n", [115, 60, 30], 1, "Pide haber tomado 1 base"]],
     def: [["e:m2t", "M2 en tr\xEDpode", [30, 25, 0], 0, "Se coloca delante de ti"], ["e:m240", "M240B en tr\xEDpode", [20, 15, 0], 0, "Se coloca delante de ti"], ["t:mort", "Mortero de 60 mm", [35, 40, 0], 0, "Con 30 granadas"], ["k_wall", "Muro de HESCO", [12, 0, 0], 0, "Nueve cestones"], ["k_check", "Control de carretera", [20, 0, 0], 0, "Barreras y sacos"]]
   };
+  var BODIES = 90;
+  var WRECKS = 18;
   var COST = { fob: [60, 0, 0], arm: [0, 6, 0], fix: [8, 0, 12], gar: [35, 30, 0], aid: [30, 0, 0], back: [10, 0, 0], arty: [0, 25, 0], go: [0, 0, 6] };
   var TASK = { cache: ["Volar un alijo", "Hay munici\xF3n escondida. Destr\xFAyela", 4], hvt: ["Eliminar a un jefe", "Un mando de la milicia y su escolta", 6], scout: ["Reconocer un sector", "Obs\xE9rvalo desde menos de 260 m durante 20 s", 0], convoy: ["Emboscar un convoy", "Un cami\xF3n con escolta entre dos sectores", 5] };
   var RAD3 = [0.4, -9.1];
@@ -33720,6 +34296,10 @@ void main(void)\r
       this.riseT = 0;
       this.reb = /* @__PURE__ */ new Map();
       this.cap = new Capitals(this);
+      this.roll = new Roll(this);
+      this.ppl = this.s.ppl;
+      delete this.s.ppl;
+      if (this.ppl && g.stream) for (const k of this.ppl.done) g.stream.done.add(k);
       this.wits = new Wits(this);
       this.crew = new Crew(this);
       this.pool = new Pool(this);
@@ -33930,6 +34510,8 @@ void main(void)\r
       this.pool.begin();
       if (!s.offers.length) this.offer();
       this.co = new Companies(this);
+      this.roll.load(this.ppl);
+      this.ppl = null;
       {
         const nu = !s.fr, S02 = this.cap.S && !this.mine(s.fr) ? this.cap.S : this.cap.pick();
         if (S02) {
@@ -34210,6 +34792,7 @@ void main(void)\r
         if (q.set && !q.a.veh && this.R() < 0.7) q.set("flee");
       }
       this.love(this.town(S02) ? 3 : 1);
+      if (by) this.roll.retreat(this.alive(id).filter((q) => q.a.asleep && !q.a.veh), S02.x, S02.y, id);
       if (this.town(S02)) this.sway(id, 0.08, "Echamos a la milicia");
       for (const m of this.g.squad) if (m.a.alive && !m.a.downed) this.g.later(srnd(0.5, 2.5), () => m.a.alive && !m.visible && m.a.gesture("fist"));
       this.alarm({ capital: 12, base: 9, fabrica: 6, pueblo: 4, torre: 3 }[S02.t]);
@@ -34340,7 +34923,10 @@ void main(void)\r
           end2();
           if (this.R() < p) this.lose(a, Q4);
           else {
-            for (const w of W5) if (!w.G) w.men = Math.max(2, Math.ceil(w.men / 2));
+            for (const w of W5) if (!w.G) {
+              w.men = Math.min(w.men, Math.max(2, Math.ceil(w.men / 2)));
+              this.roll.trim(w.H, w.men);
+            }
             this.say(`${Q4.n} ha resistido el ataque${G7 ? " gracias a su guarnici\xF3n" : ""}`, "ok");
           }
           continue;
@@ -34357,9 +34943,13 @@ void main(void)\r
       }
     }
     lose(a, Q4) {
-      const s = this.s;
+      const s = this.s, gk = (a.f ? "f" : "s") + a.id, G9 = this.gr && this.gr.get(gk);
       s.lost++;
-      s.gar = s.gar.filter((k) => k !== (a.f ? "f" : "s") + a.id);
+      s.gar = s.gar.filter((k) => k !== gk);
+      if (G9) {
+        this.gr.delete(gk);
+        if (!G9.up.some((q) => !q.a.asleep)) this.roll.trim(G9, 0);
+      }
       if (a.f) {
         if (s.fobs.length < 2) {
           this.say(`${Q4.n} ha aguantado por poco. Se han llevado material`, "mal");
@@ -34374,28 +34964,23 @@ void main(void)\r
         delete s.own[a.id];
         delete s.stock[a.id];
         this.edit.yield(Q4.x, Q4.y, (Q4.r[2] - Q4.r[0]) / 2 + 450, -1);
-        s.str[a.id] = 0.7;
-        this.men.delete(a.id);
-        for (const S1 of [this.sec(a.id)]) for (const q of S1.sites) for (let y2 = q.c[1]; y2 < q.c[3]; y2++) for (let x = q.c[0]; x < q.c[2]; x++) this.again(y2 * this.T.C + x);
+        for (const q of Q4.sites) for (let y2 = q.c[1]; y2 < q.c[3]; y2++) for (let x = q.c[0]; x < q.c[2]; x++) this.g.stream.done.add(y2 * this.T.C + x);
+        for (const w of this.waves) if (w.atk === a) w.sec = a.id;
         this.love(-4);
         this.say(`La milicia ha recuperado ${Q4.n}`, "mal");
       }
       this.save?.();
-    }
-    // un trozo que ya se había vaciado vuelve a tener gente la próxima vez que se cargue
-    again(k) {
-      if (!this.g.world.slots.has(k)) this.g.stream.done.delete(k);
     }
     // ---------------------------------------------------------------- columnas que vienen de lejos
     // salen de un sitio suyo, con un vehículo de los que tienen allí, y hacen todo el camino (war/pool.js). null si no tienen con qué
     launch(k, tx2, ty, o = {}) {
       return this.pool.send(k, tx2, ty, o);
     }
-    gate(tx2, ty, r0, r1) {
+    gate(tx2, ty, r0, r12) {
       const L4 = this.T.V.filter((v) => {
         if (v.adj.length < 2) return false;
         const d = dist(v.x, v.y, tx2, ty);
-        return d > r0 && d < r1 && this.near(v.x, v.y) > 230 && !this.fob(v.x, v.y, 260);
+        return d > r0 && d < r12 && this.near(v.x, v.y) > 230 && !this.fob(v.x, v.y, 260);
       }), F3 = this.src ? L4.filter((v) => ctrl(this.src, v.x, v.y) < 0) : L4;
       if (F3.length) L4.splice(0, L4.length, ...F3);
       return L4.length ? L4[this.R() * L4.length | 0] : null;
@@ -34441,13 +35026,15 @@ void main(void)\r
             if (g.time - w.t > 90) w.over = 1;
             continue;
           }
-          const G7 = Z3.squad(w.k, w.x, w.y, w.dir);
+          const G7 = w.H ? this.bring(w) : Z3.squad(w.k, w.x, w.y, w.dir);
           if (!G7 || !G7.order) {
             if ((w.try = (w.try || 0) + 1) > 6) w.over = 1;
             else w.x = 0;
             continue;
           }
           w.G = G7;
+          w.H = null;
+          G7.tag = w.tag;
           w.t1 = g.time;
           G7.order({ k: w.wp || "sad", x: w.tx, y: w.ty });
           w.wp || this.pool.orders(w);
@@ -34469,18 +35056,20 @@ void main(void)\r
         w.y = l.a.y;
         w.here = dist(w.x, w.y, w.tx, w.ty) < 120;
         if (this.near(w.x, w.y) > 1100 && g.time - w.t1 > 30 && !w.keep) {
-          this.drop(w);
           w.over = 1;
+          const S92 = w.ally ? null : this.roll.close(w.x, w.y);
+          this.roll.stow(w.G);
+          if (S92) this.roll.settle(S92, w.G);
+          else this.roll.ground(w.G, w.x, w.y);
         } else if (L4.length && w.here && g.time - w.t1 > 420 && !w.keep) w.over = 1;
       }
     }
-    drop(w) {
-      const Z3 = this.g.zeus;
-      for (const q of w.G.ais.slice()) {
-        const v = q.a.veh;
-        if (!q.a.human) Z3.gone(q.a);
-        if (v && !v.seats.some((o) => o && o.alive)) Z3.del({ k: "v", id: v.id });
-      }
+    // un camión nuestro que vuelve a verse: su gente y sus averías
+    bring(w) {
+      const k = GROUPS[w.k], v = k && k.v ? this.g.zeus.vehicle(k.v, w.x, w.y, w.dir || 0) : null;
+      if (k && k.v && !v) return null;
+      dressCar(v, w.car);
+      return this.roll.bring(w.H, w.x, w.y, w.dir || 0, v ? [v] : []);
     }
     // ---------------------------------------------------------------- cada cinco segundos: economía, ánimo, patrullas
     slow(dt) {
@@ -34488,7 +35077,7 @@ void main(void)\r
       if (this.over) return;
       this.assaults();
       s.alert = Math.max(4, s.alert - dt / 95);
-      for (const S02 of this.T.secs) if (!this.mine(S02.id) && (s.str[S02.id] ?? 1) < 1 && this.near(S02.x, S02.y) > 900) s.str[S02.id] = Math.min(1, s.str[S02.id] + dt / 2400);
+      this.roll.supply(dt);
       for (const S02 of this.T.secs) if (S02.t === "fabrica" && this.mine(S02.id)) {
         const K6 = s.stock[S02.id] || (s.stock[S02.id] = [0, 0, 0]), f = this.fab = this.fab || {};
         f[S02.id] = (f[S02.id] || 0) + dt;
@@ -34580,36 +35169,42 @@ void main(void)\r
       }, null);
       return q && q[0] < 500 && this.mine(q[1].id);
     }
-    // guarniciones pagadas: aparecen al acercarse alguien y se recogen al irse
+    // guarniciones pagadas: ocho hombres (cuatro en una base) que están allí desde que se pagan. Los que caen no vuelven
     guards() {
       const g = this.g;
       this.gr = this.gr || /* @__PURE__ */ new Map();
-      for (const k of this.s.gar) {
+      for (const k of this.s.gar.slice()) {
         const f = k[0] === "f", Q4 = this.target({ f, id: +k.slice(1) });
         if (!Q4) continue;
-        const d = this.near(Q4.x, Q4.y), G7 = this.gr.get(k);
-        if (!G7 && d < 230 && g.world.loadedAt(Q4.x, Q4.y)) {
-          const q = g.zeus.squad(f ? "g_fire" : "g_squad", Q4.x, Q4.y, 0);
-          if (q && q.order) {
-            q.order({ k: "defend", x: Q4.x, y: Q4.y });
-            this.gr.set(k, q);
-          }
-        } else if (G7 && (!G7.up.length || d > 800)) {
-          if (!G7.up.length) {
-            this.s.gar = this.s.gar.filter((z) => z !== k);
-            this.say(`La guarnici\xF3n de ${Q4.n} ha ca\xEDdo`, "mal");
-          } else for (const q of G7.ais.slice()) g.zeus.gone(q.a);
+        let G7 = this.gr.get(k);
+        if (!G7) {
+          const K6 = GROUPS[f ? "g_fire" : "g_squad"].u;
+          G7 = this.roll.muster(K6, K6.length, Q4.x, Q4.y, 0, 0);
+          this.roll.ground(G7, Q4.x, Q4.y, 10);
+          this.gr.set(k, G7);
+        } else if (!G7.up.length) {
+          this.s.gar = this.s.gar.filter((z) => z !== k);
+          this.say(`La guarnici\xF3n de ${Q4.n} ha ca\xEDdo`, "mal");
           this.gr.delete(k);
         }
       }
     }
-    // los muertos y los restos que ya nadie va a ver
+    // los cuerpos y los restos también se quedan. Solo se retiran los más antiguos, lejos de todos, cuando ya son muchos
     tidy() {
       const g = this.g;
       if ((this.tdt = (this.tdt || 0) + 5) < 40) return;
       this.tdt = 0;
-      for (const L4 of [g.actors, g.stream.sleeping.map((q) => q.a)]) for (const a of L4.slice()) if (!a.alive && !a.human && a.team !== 2 && !g.squad.some((m) => m.a === a) && this.near(a.x, a.y) > 420) g.zeus.gone(a);
-      for (const v of g.vehicles.list.slice()) if ((v.dead || v.over) && this.near(v.x, v.y) > 500 && !v.seats.some((o) => o && o.alive)) g.zeus.del({ k: "v", id: v.id });
+      const D8 = this.dead = this.dead || /* @__PURE__ */ new Map(), B = [...g.actors, ...g.stream.sleeping.map((q) => q.a)].filter((a) => !a.alive && !a.gone && !a.human && a.team !== 2 && !g.squad.some((m) => m.a === a));
+      for (const a of B) if (!D8.has(a)) D8.set(a, this.s.t);
+      for (const a of D8.keys()) if (a.gone || a.alive) D8.delete(a);
+      let n = B.length - BODIES;
+      if (n > 0) for (const a of B.filter((q) => this.near(q.x, q.y) > 420).sort((p, q) => D8.get(p) - D8.get(q)).slice(0, n)) {
+        D8.delete(a);
+        g.zeus.gone(a);
+      }
+      const V3 = g.vehicles.list.filter((v) => (v.dead || v.over) && !v.seats.some((o) => o && o.alive));
+      n = V3.length - WRECKS;
+      if (n > 0) for (const v of V3.filter((q) => this.near(q.x, q.y) > 500).slice(0, n)) g.zeus.del({ k: "v", id: v.id });
     }
     // ---------------------------------------------------------------- encargos
     offer() {
@@ -34665,8 +35260,11 @@ void main(void)\r
             const P4 = Z3.props.get(p.id);
             q.x = Math.round(P4.x);
             q.y = Math.round(P4.y);
-            const G7 = Z3.squad("c_cell", q.x + 3, q.y + 3, 0);
-            G7 && G7.order && G7.order({ k: "defend", x: q.x, y: q.y });
+            if (!q.gd) {
+              q.gd = 1;
+              const G7 = Z3.squad("c_cell", q.x + 3, q.y + 3, 0);
+              G7 && G7.order && G7.order({ k: "defend", x: q.x, y: q.y });
+            }
             this.live[q.id] = { p: p.id };
           } else if (v) {
             const P4 = Z3.props.get(v.p);
@@ -34678,12 +35276,17 @@ void main(void)\r
             }
           }
         } else if (q.k === "hvt") {
-          if (!v && d < 230 && g.world.loadedAt(q.x, q.y)) {
+          const old = !v && q.gd && this.roll.tags.get("hvt:" + q.id), boss = old && old.ais.find((m) => m.hvt);
+          if (boss) this.live[q.id] = { a: boss.a };
+          else if (!v && d < 230 && g.world.loadedAt(q.x, q.y)) {
             const G7 = Z3.squad("c_squad", q.x, q.y, 0);
             if (G7 && G7.order) {
               G7.order({ k: "defend", x: q.x, y: q.y });
+              G7.tag = "hvt:" + q.id;
+              G7.ais[0].hvt = 1;
+              if (!q.gd) Z3.vehicle("technical", q.x + 5, q.y + 4, 0);
+              q.gd = 1;
               this.live[q.id] = { a: G7.ais[0].a };
-              Z3.vehicle("technical", q.x + 5, q.y + 4, 0);
             }
           } else if (v && !v.a.alive) {
             this.alarm(-14);
@@ -34733,7 +35336,7 @@ void main(void)\r
               this.live[q.id] = W5;
               for (const [k, b] of [["c_truck", 0], ["c_tech", 1]]) {
                 const r = q.R[Math.max(0, (q.u | 0) - b)];
-                this.waves.push({ k, tx: e[0], ty: e[1], x: r[0], y: r[1], dir: Math.atan2(n[1] - p[1], n[0] - p[0]), t: g.time, wp: "calm", keep: 1, made: (w) => {
+                this.waves.push({ k, tx: e[0], ty: e[1], x: r[0], y: r[1], dir: Math.atan2(n[1] - p[1], n[0] - p[0]), t: g.time, wp: "calm", keep: 1, tag: `conv:${q.id}:${b}`, H: this.roll.take(`conv:${q.id}:${b}`), made: (w) => {
                   if (!b) W5.w = w;
                 } });
               }
@@ -35107,11 +35710,7 @@ void main(void)\r
     // ---------------------------------------------------------------- guardar
     pack() {
       const s = this.s, g = this.g;
-      for (const S02 of this.T.secs) {
-        const M3 = this.men.get(S02.id);
-        if (M3 && !this.mine(S02.id) && M3.n) s.str[S02.id] = clamp(+(this.alive(S02.id).length / M3.n * (s.str[S02.id] ?? 1)).toFixed(2), 0.15, Math.max(1, s.str[S02.id] ?? 1));
-      }
-      const o = JSON.parse(JSON.stringify(s, (k, v) => k === "props" && Array.isArray(v) && typeof v[0] === "number" ? void 0 : v));
+      const o = JSON.parse(JSON.stringify(s, (k, v) => k === "H" || k === "props" && Array.isArray(v) && typeof v[0] === "number" ? void 0 : v));
       for (const q of o.tasks) {
         delete q.R;
         if (q.k === "convoy") {
@@ -35121,6 +35720,7 @@ void main(void)\r
       }
       for (const a of o.atk) a.st = 0;
       o.pool = this.pool.pack();
+      o.ppl = this.roll.pack();
       if (this.co) o.co = this.co.pack();
       o.lines = this.haul.pack();
       {
@@ -43889,7 +44489,7 @@ void main(void)\r
   };
 
   // js/sim/decoy.js
-  var QUIET = { idle: 1, patrol: 1 };
+  var QUIET2 = { idle: 1, patrol: 1 };
   var SEEN = 5.5;
   var FAR7 = 24;
   var BURN2 = 100;
@@ -43925,7 +44525,7 @@ void main(void)\r
           return false;
         }
       }
-      if (QUIET[h3.state] && !h3.lure && !h3.a.act?.two && r < 17 && d.speed > 2 && t > (h3.gazeN || 0)) {
+      if (QUIET2[h3.state] && !h3.lure && !h3.a.act?.two && r < 17 && d.speed > 2 && t > (h3.gazeN || 0)) {
         h3.gaze = d;
         h3.gazeT = t + srnd(2.4, 4);
         h3.gazeN = h3.gazeT + srnd(9, 15);
@@ -43944,7 +44544,7 @@ void main(void)\r
       if (!this.stray(d)) return false;
       if (type !== "voice") return true;
       const g = this.g, t = g.time, a = h3.a;
-      if (!QUIET[h3.state] || t < (h3.dgN || 0)) return true;
+      if (!QUIET2[h3.state] || t < (h3.dgN || 0)) return true;
       const B = h3.dgB = (h3.dgB || []).filter((q) => t - q < 7);
       B.push(t);
       if (h3.lure) {
@@ -43974,7 +44574,7 @@ void main(void)\r
       const d = dist(h3.a.x, h3.a.y, x, y2);
       for (const o of near(this.g, x, y2, FAR7)) {
         const q = o.ai;
-        if (o === h3.a || o.team !== 1 || !o.alive || o.downed || !q || !QUIET[q.state] || o.mount || o.veh || q.role === "gunner" || !(q.dgB && q.dgB.length)) continue;
+        if (o === h3.a || o.team !== 1 || !o.alive || o.downed || !q || !QUIET2[q.state] || o.mount || o.veh || q.role === "gunner" || !(q.dgB && q.dgB.length)) continue;
         if (dist(o.x, o.y, x, y2) < d - 0.5) return false;
       }
       return true;
@@ -43982,7 +44582,7 @@ void main(void)\r
     // va a por él, lo echa a voces y vuelve
     step(h3) {
       const L4 = h3.lure, g = this.g, t = g.time, a = h3.a, d = L4.d;
-      if (!QUIET[h3.state]) {
+      if (!QUIET2[h3.state]) {
         h3.lure = null;
         return false;
       }
@@ -44087,12 +44687,12 @@ void main(void)\r
       return b && b.p;
     }
     // la coloca: carga, cable y gente
-    lay(x, y2, tx2, ty) {
+    lay(x, y2, tx2, ty, max = 9) {
       const g = this.g, m = { id: ID + ++this.n, x: +x.toFixed(2), y: +y2.toFixed(2), st: 0, w: [+tx2.toFixed(2), +ty.toFixed(2)] };
       g.mines.extra.push(m);
       g.mines.send(m);
       const dir = Math.atan2(y2 - ty, x - tx2), sq2 = "Emboscada " + this.n, T10 = { m, x, y: y2, tx: tx2, ty, men: [], t: 0 };
-      const n = g.diff === "recluta" ? 1 : g.diff === "elite" ? 3 : 2;
+      const n = Math.min(max, g.diff === "recluta" ? 1 : g.diff === "elite" ? 3 : 2);
       for (let i = 0; i < n; i++) {
         const c = i ? g.world.nearestNav(tx2 + srnd(-7, 7), ty + srnd(-7, 7), 4) : -1, p = c >= 0 ? g.world.navXY(c) : [tx2, ty], ai = g.spawnHostile({ sq: sq2, x: p[0], y: p[1], dir, wpn: i === 1 ? "rpk" : "akm", st: "idle", crouch: 1, role: i ? void 0 : "leader" });
         if (!ai) continue;
@@ -44222,13 +44822,14 @@ void main(void)\r
         if (near3 < 330 && W5.loadedAt(T10.x, T10.y) && W5.loadedAt(T10.x + 60, T10.y) && W5.loadedAt(T10.x - 60, T10.y) && W5.loadedAt(T10.x, T10.y + 60) && W5.loadedAt(T10.x, T10.y - 60)) {
           this.L.splice(this.L.indexOf(T10), 1);
           if (T10.str) {
-            const o = T10.str, n = S2.next() < 0.5 ? g.diff === "elite" ? 3 : 2 : 0;
+            const o = T10.str, n0 = S2.next() < 0.5 ? g.diff === "elite" ? 3 : 2 : 0, n = n0 && L4 ? L4.roll.lend(T10.x, T10.y, n0) : n0;
             if (this.string(T10.x, T10.y, o[0], o[1], o[2], n)) this.last = L4.s.t;
             return;
           }
           const p = !(g.troops || []).some((q) => q.a.alive && !q.a.asleep && dist(q.a.x, q.a.y, T10.x, T10.y) < 160) && this.spot(T10.x, T10.y);
-          if (p) {
-            this.lay(T10.x, T10.y, p[0], p[1]);
+          const k = p ? L4 ? L4.roll.lend(T10.x, T10.y, g.diff === "recluta" ? 1 : g.diff === "elite" ? 3 : 2) : 9 : 0;
+          if (k) {
+            this.lay(T10.x, T10.y, p[0], p[1], k);
             this.last = L4.s.t;
           }
         }
@@ -44239,7 +44840,7 @@ void main(void)\r
         return;
       }
       if (L4 && near3 > 1300) {
-        for (const q of T10.men) if (!q.a.gone && q.a.alive && !q.a.human) g.zeus.gone(q.a);
+        L4.roll.retreat(T10.men.filter((q) => !q.a.gone && q.a.asleep), T10.x, T10.y);
         T10.m.st = 2;
         g.mines.send(T10.m);
         g.mines.extra.splice(g.mines.extra.indexOf(T10.m), 1);
@@ -44599,7 +45200,7 @@ void main(void)\r
   // js/sim/signal.js
   var LOUD = 75;
   var SOFT3 = 17;
-  var KEEP4 = 7;
+  var KEEP5 = 7;
   var RANGE = (q) => q ? SOFT3 : LOUD;
   var SAY2 = { foe: (n) => `${n} marca a alguien ah\xED.`, mine: (n) => `${n} huele explosivos por ah\xED.`, hurt: (n) => `${n} ha encontrado a un herido.`, door: (n) => `${n} se planta: es ah\xED.`, doc: (n) => `${n} ha encontrado algo.`, gun: (n) => `${n} ha encontrado munici\xF3n.`, arm: (n) => `${n} ha encontrado un arma.`, "": (n) => `\xBFQu\xE9 pasa, ${n}?` };
   var Signal = class {
@@ -44725,7 +45326,7 @@ void main(void)\r
       if (!d || !a) return;
       if (d !== a && dist(d.x, d.y, a.x, a.y) > RANGE(q)) return;
       const P4 = this.L.get(id);
-      this.L.set(id, { d, k: String(k), an, q, n: clamp(n | 0, 1, 9), t: g.time, t0: P4 && g.time - P4.t < KEEP4 && P4.k === k ? P4.t0 : g.time, end: g.time + KEEP4 });
+      this.L.set(id, { d, k: String(k), an, q, n: clamp(n | 0, 1, 9), t: g.time, t0: P4 && g.time - P4.t < KEEP5 && P4.k === k ? P4.t0 : g.time, end: g.time + KEEP5 });
     }
     update() {
       for (const [id, s] of this.L) if (this.g.time > s.end || s.d.gone || s.d.downed) this.L.delete(id);
@@ -49581,79 +50182,6 @@ void main(void)\r
     }
   };
 
-  // js/war/return.js
-  function worldSave(g, old) {
-    const hp = new Map(g.propHp);
-    for (const [id, r] of g.refs) if (r.hp0 !== void 0 && !g.brokenIds.has(id)) hp.set(id, r.hp);
-    const tg = Object.assign({}, old && old.tg);
-    for (const i of g.war.insts) {
-      const T10 = TARGET[i.kind];
-      if (!T10) continue;
-      const L4 = (g.front.felled || []).filter((p) => p.type === T10 && p.x > i.r[0] && p.x < i.r[2] && p.y > i.r[1] && p.y < i.r[3]).map((p) => p.id);
-      if (L4.length) tg[i.id] = [...new Set((tg[i.id] || []).concat(L4))];
-    }
-    return { d: [...g.doors.log], g: [...g.brokenGlass], p: [...g.brokenIds], h: [...hp].map(([k, v]) => [k, Math.round(v)]), b: g.breaches.slice(), tg };
-  }
-  function worldLoad(g, d) {
-    if (!d) return;
-    for (const b of d.b || []) g.breaches.push(b);
-    for (const [k, v] of d.d) g.doors.log.set(k, v);
-    for (const k of d.p) if (!g.brokenIds.has(k)) {
-      g.brokenIds.add(k);
-      g.brokenProps.push(k);
-    }
-    for (const [k, v] of d.h) g.propHp.set(k, v);
-    const W5 = g.world;
-    for (const c of d.g) {
-      if (g.brokenGlass.has(c)) continue;
-      g.brokenGlass.add(c);
-      const k = (Math.floor(c / W5.gw) >> 9) * W5.C + (c % W5.gw >> 9), L4 = g.stream.glass.get(k);
-      L4 ? L4.push(c) : g.stream.glass.set(k, [c]);
-    }
-  }
-  function repaired(d, inst) {
-    if (!d || !d.tg || !d.tg[inst]) return;
-    const L4 = new Set(d.tg[inst]);
-    d.p = d.p.filter((k) => !L4.has(k));
-    d.h = d.h.filter(([k]) => !L4.has(k));
-    delete d.tg[inst];
-  }
-  var wear = (a, m) => {
-    if (!m) return;
-    a.cid = m.id;
-    if (m.inv) a.setInventory(unpackInv(m.inv));
-    if (m.H) {
-      Object.assign(a.health.p, m.H.p);
-      a.health.blood = m.H.b;
-      if (m.H.pl !== void 0) a.health.plate = m.H.pl;
-    }
-  };
-  var healthOf = (a) => {
-    const H14 = a.health, p = {};
-    for (const k in H14.p) p[k] = +Math.max(0, Math.min(H14.p[k], H14.max[k])).toFixed(1);
-    return { p, b: Math.round(H14.blood), pl: Math.round(H14.plate) };
-  };
-  function bringBack(g, done2) {
-    const ops = g.front.ops;
-    g.front.flush();
-    const w = g.war;
-    for (const u of w.units) {
-      if (u.wait > 1e6) u.wait = 60;
-      delete u.hold;
-      delete u.fol;
-      delete u.sent;
-      delete u.opGo;
-      delete u.route0;
-    }
-    const o = ops && ops.op.main[0];
-    const crew2 = [...g.humans, ...g.squad.map((m) => m.a)].filter((a) => a.cid).map((a) => {
-      const bag2 = a.bag;
-      return { id: a.cid, dead: !a.alive, down: !!a.downed && a.alive, H: !a.alive ? null : a.remote && bag2 && bag2.H ? bag2.H : healthOf(a), inv: !a.alive ? null : a.remote ? bag2 && bag2.inv || null : a.inv ? packInv(a.inv) : null, kills: a.kc || 0 };
-    });
-    const rec = g.squad.filter((m) => m.a.rec && m.a.alive).map((m) => ({ name: m.name, role: m.a.role, u: m.a.rec.u, un: m.a.rec.un, m: m.a.rec.m, H: healthOf(m.a), inv: m.a.inv ? packInv(m.a.inv) : null, kills: m.a.kc || 0 }));
-    return { rec, war: w.save(), world: worldSave(g, g.worldOld), crew: crew2, ext: ops ? { x: ops.ext.x, y: ops.ext.y } : null, done: Object.assign({}, done2, { inst: o ? o.inst : 0 }) };
-  }
-
   // js/war/campaign.js
   var CVER = 1;
   var H9 = 3600;
@@ -53643,8 +54171,8 @@ void main(){
     stops.forEach((s, i) => g.addColorStop(s[0], s[1]));
     return g;
   }
-  function rg(x, cx, cy, r0, r1, stops) {
-    const g = x.createRadialGradient(cx, cy, r0, cx, cy, r1);
+  function rg(x, cx, cy, r0, r12, stops) {
+    const g = x.createRadialGradient(cx, cy, r0, cx, cy, r12);
     stops.forEach((s) => g.addColorStop(s[0], s[1]));
     return g;
   }
@@ -65515,7 +66043,7 @@ void main(){
       if (!this.auth) return;
       for (const ai of this.sleeping.slice()) {
         const a = ai.a;
-        if (ai.cmd) continue;
+        if (ai.cmd || ai.held) continue;
         if (a.alive && !a.veh) this.travel(ai);
         if (this.W.loadedAt(a.x, a.y)) this.rouse(ai);
       }
@@ -66101,16 +66629,16 @@ void main(){
       const E = b.E, dmgK = a.isPlayer || a.human ? 0.85 : 1, dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
       const side3 = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;
       if ((part2 === "armL" || part2 === "armR") && side3 && !a.downed) {
-        const r1 = a.takeHit(part2, dmgOf(E) * 0.55, E * (b.w.plate || 1), b.dx, b.dy, b.owner);
-        this.g.events.emit("hit", a, b.owner, r1, b.dx, b.dy);
-        if (!r1 || !r1.pen || !a.alive) return false;
+        const r12 = a.takeHit(part2, dmgOf(E) * 0.55, E * (b.w.plate || 1), b.dx, b.dy, b.owner);
+        this.g.events.emit("hit", a, b.owner, r12, b.dx, b.dy);
+        if (!r12 || !r12.pen || !a.alive) return false;
         const E2 = E - 380 - b.w.E0 * 0.12;
         if (E2 < 120) return false;
         const torso = rel > 0.6 ? "thorax" : "stomach";
-        const r22 = a.takeHit(torso, dmgOf(E2), E2 * (b.w.plate || 1), b.dx, b.dy, b.owner);
-        this.g.events.emit("hit", a, b.owner, r22, b.dx, b.dy);
+        const r23 = a.takeHit(torso, dmgOf(E2), E2 * (b.w.plate || 1), b.dx, b.dy, b.owner);
+        this.g.events.emit("hit", a, b.owner, r23, b.dx, b.dy);
         b.E = E2;
-        if (!r22 || !r22.pen) return false;
+        if (!r23 || !r23.pen) return false;
         b.E -= 900;
         b.inSolid = 0;
         b.x += b.dx * a.r * 2.1;
@@ -67158,9 +67686,9 @@ void main(){
       this.sync();
     }
     // sitio para un tubo: suelo firme, a cielo abierto y sin nadie ni nada encima
-    spot(x, y2, r0 = 3.5, r1 = 12, ok2 = null) {
+    spot(x, y2, r0 = 3.5, r12 = 12, ok2 = null) {
       const g = this.g, W5 = g.world;
-      for (let r = r0; r <= r1; r += 1.2) for (let k = 0; k < 14; k++) {
+      for (let r = r0; r <= r12; r += 1.2) for (let k = 0; k < 14; k++) {
         const a = k * 2.4 + r, px = x + Math.cos(a) * r, py = y2 + Math.sin(a) * r;
         if (this.clear(px, py) && (!ok2 || ok2(px, py)) && !g.vehicles.list.some((v) => dist(v.x, v.y, px, py) < v.rad + 1.3) && !g.actors.some((q) => dist(q.x, q.y, px, py) < 1.4) && W5.losHard(x, y2, 1.2, px, py, 0.8)) return [px, py];
       }
@@ -69330,12 +69858,18 @@ void main(){
       this.t -= dt;
       if (this.t > 0) return;
       this.t = 0.25;
+      if (this.held) return;
       const g = this.g;
       if (g.stream) {
-        for (const q of this.ais) if (q.a.asleep && q.a.alive) {
+        for (const q of this.ais) if (q.a.asleep && q.a.alive && !q.held) {
           if (q.route) g.stream.travel(q);
           if (g.world.loadedAt(q.a.x, q.a.y)) g.stream.rouse(q);
         }
+      }
+      if (this.due && this.up.some((q) => !q.a.asleep)) {
+        const w2 = this.due;
+        this.due = null;
+        this.order(w2);
       }
       {
         const w2 = this.wp, l2 = this.lead, f = w2 && this.run && w2.k === "storm" && l2 && l2.a.veh && !(l2.a.veh.driver && l2.a.veh.driver.alive) && this.up.find((q) => !q.a.veh && !q.a.asleep);
@@ -69684,7 +70218,7 @@ void main(){
   var MID2 = 9e6;
   var TAU13 = Math.PI * 2;
   var PN = Object.fromEntries(PROPS.flatMap(([, L4]) => L4));
-  var r2 = (v) => +v.toFixed(2);
+  var r22 = (v) => +v.toFixed(2);
   var Zeus = class {
     constructor(g) {
       this.g = g;
@@ -69752,10 +70286,11 @@ void main(){
       }
       return W5.navXY(n);
     }
-    unit(k, x, y2, dir = 0, G7 = null) {
+    // asleep: lejos de todos, sin terreno debajo (war/roll.js). look: la cara y la ropa que ya tenía
+    unit(k, x, y2, dir = 0, G7 = null, asleep = false, look) {
       const g = this.g, U = UNITS2[k];
       if (!U || !this.room("ai")) return null;
-      const p = this.spot(x, y2);
+      const p = asleep ? [x, y2] : this.spot(x, y2);
       if (!p) return null;
       let ai;
       if (U.side === 2) {
@@ -69765,18 +70300,24 @@ void main(){
       }
       if (U.dog) return this.dog(p[0], p[1], dir);
       if (!G7) G7 = this.group(U.side);
-      const sp = { sq: G7.name, x: p[0], y: p[1], dir, wpn: U.w, extra: U.x, role: U.r, st: "idle", tm: U.side };
-      if (U.side) ai = g.spawnHostile(sp);
+      const sp = { sq: G7.name, x: p[0], y: p[1], dir, wpn: U.w, extra: U.x, role: U.r, st: "idle", tm: U.side, look };
+      if (U.side) ai = g.spawnHostile(sp, asleep);
       else {
-        const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir, guns: U.x ? [U.w, U.x] : [U.w], kit: "operator", role: U.r || null, armor: { plate: 2, helmet: 1 }, mags: 6, bandages: 2 });
+        const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir, guns: U.x ? [U.w, U.x] : [U.w], kit: "operator", seed: look, role: U.r || null, armor: { plate: 2, helmet: 1 }, mags: 6, bandages: 2 });
         a.sp = sp;
         a.indoor = g.world.indoor(p[0], p[1]);
         a.owner = 0;
         a.grenades = 1;
         ai = new TroopAI(g, a, sp, g.squads[G7.name]);
         (g.troops || (g.troops = [])).push(ai);
-        g.addActor(a);
-        g.ai.push(ai);
+        if (asleep) {
+          a.asleep = true;
+          ai.slept = g.time;
+          g.stream.sleeping.push(ai);
+        } else {
+          g.addActor(a);
+          g.ai.push(ai);
+        }
       }
       {
         const a = ai.a;
@@ -69996,14 +70537,14 @@ void main(){
         if (!this.room("sys")) return null;
         let id = EID;
         while (g.emp(id)) id++;
-        const e = { id, kind: k.slice(2), x: r2(x), y: r2(y2), dir: r2(rot), arc: [-1.1, 1.1] };
+        const e = { id, kind: k.slice(2), x: r22(x), y: r22(y2), dir: r22(rot), arc: [-1.1, 1.1] };
         this.addEmp(e);
         this.send({ k: "emp", e });
         return { k: "e", id };
       }
       if (k === "t:mort") {
         if (!this.room("sys")) return null;
-        const M3 = g.fires.add({ side: 0, x: r2(x), y: r2(y2), aim: rot, stock: { he: 16, smk: 8, ill: 6 } });
+        const M3 = g.fires.add({ side: 0, x: r22(x), y: r22(y2), aim: rot, stock: { he: 16, smk: 8, ill: 6 } });
         return { k: "t", id: M3.id };
       }
       if (k === "n:trip") {
@@ -70019,13 +70560,13 @@ void main(){
       }
       if (k === "n:mine") {
         if (!this.room("sys")) return null;
-        const m = { id: MID2 + this.nid++, x: r2(x), y: r2(y2), st: 0, z: 1 };
+        const m = { id: MID2 + this.nid++, x: r22(x), y: r22(y2), st: 0, z: 1 };
         g.mines.extra.push(m);
         g.mines.send(m);
         return { k: "n", id: m.id };
       }
       if (!CAT[k] || !this.room("obj")) return null;
-      const p = { id: PID + this.nid++, type: k, x: r2(x), y: r2(y2), rot: r2(rot), v: this.nid * 37 % 997 };
+      const p = { id: PID + this.nid++, type: k, x: r22(x), y: r22(y2), rot: r22(rot), v: this.nid * 37 % 997 };
       this.addProp(p);
       this.send({ k: "prop", p });
       return { k: "p", id: p.id };
@@ -70220,8 +70761,8 @@ void main(){
           return !!n;
         }
         case "t":
-          q.x = r2(x);
-          q.y = r2(y2);
+          q.x = r22(x);
+          q.y = r22(y2);
           if (rot !== void 0) q.aim = q.face = rot;
           if (q.user) g.fires.leave(q.user);
           g.fires.sync();
@@ -70236,8 +70777,8 @@ void main(){
           return true;
         case "o":
         case "m":
-          q.x = r2(x);
-          q.y = r2(y2);
+          q.x = r22(x);
+          q.y = r22(y2);
           this.share();
           return true;
       }
@@ -70247,7 +70788,7 @@ void main(){
     place(a, x, y2, rot) {
       const g = this.g;
       if (a.remote) {
-        this.toOwner(a, { k: "tp", x: r2(x), y: r2(y2) });
+        this.toOwner(a, { k: "tp", x: r22(x), y: r22(y2) });
         a.nb = [];
       }
       if (a.veh || a.trans) g.vehicles.remove(a);
@@ -70525,7 +71066,7 @@ void main(){
       g.events.emit("back", a);
       if (!g.actors.includes(a)) g.actors.push(a);
       g.overT = false;
-      if (!net) this.send({ k: "rev", id: a.id, x: r2(x), y: r2(y2) });
+      if (!net) this.send({ k: "rev", id: a.id, x: r22(x), y: r22(y2) });
       if (a === g.player.a) {
         g.player.trigLatch = true;
         g.hud?.toast("Vuelves a estar en pie");
@@ -70552,7 +71093,7 @@ void main(){
       } else if (k === "f_ill") sh("ill", x, y2, 260);
       else if (k === "bolt") {
         this.bolt(x, y2);
-        this.send({ k: "bolt", x: r2(x), y: r2(y2) });
+        this.send({ k: "bolt", x: r22(x), y: r22(y2) });
         for (const a of near(g, x, y2, 4).slice()) if (a.alive && dist(a.x, a.y, x, y2) < 1.1) this.kill({ k: "a", id: a.id });
         g.explosives.explode(x, y2, 0.2, null, "gl");
       } else if (k === "boom") g.explosives.explode(x, y2, 0.4, null, "mort");
@@ -70633,7 +71174,7 @@ void main(){
         return q2;
       }
       if (!this.room("sys")) return null;
-      const q = { id: this.nid++, k: TASKS.includes(o.k) ? o.k : TASKS[0], n: String(o.n || o.k || TASKS[0]).slice(0, 60), x: r2(o.x), y: r2(o.y), s: 0 };
+      const q = { id: this.nid++, k: TASKS.includes(o.k) ? o.k : TASKS[0], n: String(o.n || o.k || TASKS[0]).slice(0, 60), x: r22(o.x), y: r22(o.y), s: 0 };
       this.tasks.push(q);
       this.share();
       this.say(`Nuevo objetivo: ${q.n}`);
@@ -70647,7 +71188,7 @@ void main(){
         return q2;
       }
       if (!this.room("sys")) return null;
-      const q = { id: this.nid++, n: String(o.n || "Marca").slice(0, 40), c: o.c || "ac", x: r2(o.x), y: r2(o.y) };
+      const q = { id: this.nid++, n: String(o.n || "Marca").slice(0, 40), c: o.c || "ac", x: r22(o.x), y: r22(o.y) };
       this.marks.push(q);
       this.share();
       return q;
@@ -72001,6 +72542,7 @@ void main(){
       this.houses = /* @__PURE__ */ new Map();
       this.bare = /* @__PURE__ */ new Set();
       this.memo = /* @__PURE__ */ new Map();
+      this.nk = /* @__PURE__ */ new Map();
       this.t = 0;
       this.killed = [0, 0];
       this.sq = new Squad(g, "Civiles");
@@ -72101,8 +72643,12 @@ void main(){
         if (!h3.door) continue;
         this.bare.delete(k);
         const inB = (o) => B.rects.some((q) => o.x > q[0] && o.x < q[2] && o.y > q[1] && o.y < q[3]);
-        if (g.hostiles.some((q) => q.a.alive && inB(q.a)) && S2.next() < 0.8) h3.n = 0;
-        if (g.D.start && dist(h3.x, h3.y, g.D.start.x, g.D.start.y) < 16) h3.n = 0;
+        if (this.nk.has(k)) h3.n = this.nk.get(k);
+        else {
+          if (g.hostiles.some((q) => q.a.alive && inB(q.a)) && S2.next() < 0.8) h3.n = 0;
+          if (g.D.start && dist(h3.x, h3.y, g.D.start.x, g.D.start.y) < 16) h3.n = 0;
+          this.nk.set(k, h3.n);
+        }
         const m = this.memo.get(k);
         if (m) h3.dead = m;
         this.houses.set(k, h3);
@@ -72648,7 +73194,7 @@ void main(){
     if (s.civ) return g.civil.puppet(s);
     if (s.tm === 0) return spawnAlly(g, s);
     const W5 = g.world, client = !!g.net && !g.net.isHost, [x, y2] = s.mount !== void 0 || asleep || s.id ? [s.x, s.y] : snapTo(W5, s.x, s.y);
-    const a = new Actor(g, { id: s.id, team: 1, x, y: y2, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: s.reb ? "rebel" : "militia", seed: s.reb, role: s.role || (s.wpn === "svd" ? "dm" : null), armor: { helmet: 0 }, mags: s.wpn === "pkm" ? 3 : 4, crouch: s.crouch, bandages: s.role === "leader" ? 3 : 2 });
+    const a = new Actor(g, { id: s.id, team: 1, x, y: y2, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: s.reb ? "rebel" : "militia", seed: s.reb ?? s.look, role: s.role || (s.wpn === "svd" ? "dm" : null), armor: { helmet: 0 }, mags: s.wpn === "pkm" ? 3 : 4, crouch: s.crouch, bandages: s.role === "leader" ? 3 : 2 });
     a.sp = s;
     if (s.ba) setBare(a, 1);
     a.indoor = W5.indoor(a.x, a.y);
@@ -72693,7 +73239,7 @@ void main(){
     return ai;
   }
   function spawnAlly(g, s) {
-    const a = s.k9 ? new Dog(g, { id: s.id, x: s.x, y: s.y, dir: s.dir, k9: s.k9 }) : new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? "civil" : s.cap === 3 ? "militia" : s.cap === 4 ? "rebel" : "operator", seed: s.reb, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } });
+    const a = s.k9 ? new Dog(g, { id: s.id, x: s.x, y: s.y, dir: s.dir, k9: s.k9 }) : new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? "civil" : s.cap === 3 ? "militia" : s.cap === 4 ? "rebel" : "operator", seed: s.reb ?? s.look, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } });
     a.sp = s;
     a.owner = 0;
     a.remote = true;
@@ -72726,9 +73272,9 @@ void main(){
         const i = W5.idx(x, y2);
         return i >= 0 && !W5.bid[i] && W5.nav[W5.navCell(x, y2)] && Math.hypot(x - st0.x, y2 - st0.y) > 60 && !(Math.hypot(x - st0.x, y2 - st0.y) < 115 && W5.los(x, y2, 1.5, st0.x, st0.y, 1.5));
       };
-      const pick2 = (fx, fy, r0, r1) => {
+      const pick2 = (fx, fy, r0, r12) => {
         for (let t = 0; t < 300; t++) {
-          const x = fx === null ? 6 + rr4() * (W5.wm - 12) : fx + Math.cos(rr4() * 6.283) * (r0 + rr4() * (r1 - r0)), y2 = fx === null ? 6 + rr4() * (W5.hm - 12) : fy + Math.sin(rr4() * 6.283) * (r0 + rr4() * (r1 - r0));
+          const x = fx === null ? 6 + rr4() * (W5.wm - 12) : fx + Math.cos(rr4() * 6.283) * (r0 + rr4() * (r12 - r0)), y2 = fx === null ? 6 + rr4() * (W5.hm - 12) : fy + Math.sin(rr4() * 6.283) * (r0 + rr4() * (r12 - r0));
           if (ok2(x, y2)) return [x, y2];
         }
         return null;
@@ -73916,7 +74462,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
     fade(R7, sr, 0, 0.16);
     return [L4, R7];
   }
-  var FARP = { g19: { f: 470, t: 0.014, low: 0.15, tail: 0.5, snap: 0.75 }, m4: { f: 345, t: 0.02, low: 0.35, tail: 0.85, snap: 1 }, m249: { f: 255, t: 0.03, low: 0.7, tail: 1.2, snap: 1.15 }, ak74: { f: 300, t: 0.024, low: 0.45, tail: 0.95, snap: 0.9 }, akm: { f: 225, t: 0.032, low: 0.75, tail: 1.15, snap: 0.65 }, pkm: { f: 180, t: 0.038, low: 1, tail: 1.5, snap: 0.7 }, m1014: { f: 135, t: 0.05, low: 1.2, tail: 1.1, snap: 0.2 }, dshk: { f: 88, t: 0.075, low: 1.9, tail: 2.3, snap: 0.45 } };
+  var FARP2 = { g19: { f: 470, t: 0.014, low: 0.15, tail: 0.5, snap: 0.75 }, m4: { f: 345, t: 0.02, low: 0.35, tail: 0.85, snap: 1 }, m249: { f: 255, t: 0.03, low: 0.7, tail: 1.2, snap: 1.15 }, ak74: { f: 300, t: 0.024, low: 0.45, tail: 0.95, snap: 0.9 }, akm: { f: 225, t: 0.032, low: 0.75, tail: 1.15, snap: 0.65 }, pkm: { f: 180, t: 0.038, low: 1, tail: 1.5, snap: 0.7 }, m1014: { f: 135, t: 0.05, low: 1.2, tail: 1.1, snap: 0.2 }, dshk: { f: 88, t: 0.075, low: 1.9, tail: 2.3, snap: 0.45 } };
   function gunDistant(sr, r, c, lejos) {
     const n = (lejos ? 1.4 : 1) * sr * (0.9 + c.tail) | 0, a = f32(n), f = c.f * r.range(0.95, 1.05) * (lejos ? 0.82 : 1), top = f * (lejos ? 3.2 : 8);
     const w = nwave(n, sr, 380 / f * (lejos ? 1.5 : 1), 1, 8e-4);
@@ -74759,9 +75305,9 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
     const bank = /* @__PURE__ */ new Map(), jobs = [];
     const J = (key, n, fn) => jobs.push([key, n, fn]);
     for (const w in GP) J("gun_" + w, 5, (r) => gunClose(sr, r, GP[w]));
-    for (const w in FARP) if (w !== "pkm" && w !== "dshk") {
-      J("gunm_" + w, 3, (r) => gunDistant(sr, r, FARP[w], false));
-      J("gund_" + w, 3, (r) => gunDistant(sr, r, FARP[w], true));
+    for (const w in FARP2) if (w !== "pkm" && w !== "dshk") {
+      J("gunm_" + w, 3, (r) => gunDistant(sr, r, FARP2[w], false));
+      J("gund_" + w, 3, (r) => gunDistant(sr, r, FARP2[w], true));
     }
     J("crack", 6, (r) => crack(sr, r));
     J("whiz", 4, (r) => whiz(sr, r));
@@ -74827,7 +75373,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
     const sz = K6.size || 1, P4 = { rpm: 0, load: 0, v: 0, hum: 0, grit: 0, soft: 0, rough: 0, skid: 0, slip: 0, dmg: 0, on: 0, crank: 0, flat: 0, brake: 0, scrape: 0 }, T10 = Object.assign({}, P4);
     const N9 = K6.cyl || 4, fire2 = Array.from({ length: N9 }, (_, i) => 0.82 + 0.36 * ((i * 7 + 3) % N9) / N9);
     let ph = 0, cyl = 0, e1 = 0, e22 = 0, e3 = 0, amp = 1, pk = 0, tq = 0, wob = 0, wt = 0, br = 0, lpn = 0, wheel = 0, thump = 0, rat = 0, link = 0, le = 0, sq2 = 0, sqt = 0, grn = 0, grq = 0, cr = 0, crp = 0, turbo = 0, dcx = 0, dcy = 0, jit = 1;
-    const block = svf(95 / sz, 1.6), block2 = svf(210 / sz, 2.2), clat = svf(1700 / sz, 2.4), clat2 = svf(3100 / sz, 3.2), mech = svf(1100, 0.8), exh = svf(130 / sz, 1.3), exh2 = svf(420 / sz, 1.1), trans = svf(500, 9), trans2 = svf(900, 7), turb = svf(3e3, 14), roll2 = svf(500, 0.7), roll22 = svf(1800, 0.7), gr = svf(2600, 1.4), sk1 = svf(780, 16), sk2 = svf(1130, 20), sk3 = svf(1640, 18), scrub = svf(900, 0.8), r1 = svf(640, 18), r22 = svf(1480, 24), r3 = svf(2650, 20), t1 = svf(330 / sz, 9), t2 = svf(870 / sz, 12), t3 = svf(1950 / sz, 14), bk = svf(2500, 24), scr = svf(1250, 5), scr2 = svf(2900, 7), cab = svf(70, 2);
+    const block = svf(95 / sz, 1.6), block2 = svf(210 / sz, 2.2), clat = svf(1700 / sz, 2.4), clat2 = svf(3100 / sz, 3.2), mech = svf(1100, 0.8), exh = svf(130 / sz, 1.3), exh2 = svf(420 / sz, 1.1), trans = svf(500, 9), trans2 = svf(900, 7), turb = svf(3e3, 14), roll2 = svf(500, 0.7), roll22 = svf(1800, 0.7), gr = svf(2600, 1.4), sk1 = svf(780, 16), sk2 = svf(1130, 20), sk3 = svf(1640, 18), scrub = svf(900, 0.8), r12 = svf(640, 18), r23 = svf(1480, 24), r3 = svf(2650, 20), t1 = svf(330 / sz, 9), t2 = svf(870 / sz, 12), t3 = svf(1950 / sz, 14), bk = svf(2500, 24), scr = svf(1250, 5), scr2 = svf(2900, 7), cab = svf(70, 2);
     const LEN = Math.max(64, Math.round(sr * (95e-4 * sz + 4e-3))), pipe = new Float32Array(LEN);
     let pi = 0, plp = 0;
     const set3 = (q) => {
@@ -74926,7 +75472,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
           if (rat > 1e-3) {
             rat *= 1 - 95 / sr;
             const x = w * rat;
-            y2 += r1.p(x) * 0.12 + r22.p(x) * 0.09 + r3.p(x) * 0.06;
+            y2 += r12.p(x) * 0.12 + r23.p(x) * 0.09 + r3.p(x) * 0.06;
             if (rat > 0.4) y2 += br * rat * 1.2;
           }
           if (K6.tracks) {
@@ -85539,7 +86085,7 @@ void main(){
       return mk2.call(this, l, l === "u" ? { ordered: false, maxRetransmits: 0 } : o);
     };
   }
-  var FULL2 = 32768;
+  var FULL3 = 32768;
   var libP = null;
   function loadPeerLib() {
     if (window.Peer) return Promise.resolve();
@@ -85659,7 +86205,7 @@ void main(){
     }
     sendBin(b) {
       const c = this.u && this.u.open ? this.u : null;
-      if (!c || c.dataChannel && c.dataChannel.bufferedAmount > FULL2) return;
+      if (!c || c.dataChannel && c.dataChannel.bufferedAmount > FULL3) return;
       try {
         c.send(b);
       } catch (e) {
@@ -85688,7 +86234,7 @@ void main(){
       this.conn.publish(this.out, frameJSON(m));
     }
     sendBin(b) {
-      if (!this.conn.jam(FULL2)) this.conn.publish(this.out, frameBin(b));
+      if (!this.conn.jam(FULL3)) this.conn.publish(this.out, frameBin(b));
     }
   };
   var topicBase = (code) => "polvorojo/v1/" + code + "/";
@@ -86010,7 +86556,7 @@ void main(){
         let G7 = by.get(L4.conn);
         if (!G7) {
           G7 = { links: [], send: (b) => {
-            if (!L4.conn.jam(FULL2)) L4.conn.publish(L4.base + "all", frameBin(b));
+            if (!L4.conn.jam(FULL3)) L4.conn.publish(L4.base + "all", frameBin(b));
           } };
           by.set(L4.conn, G7);
           out3.push(G7);
@@ -87843,7 +88389,7 @@ void main(){
     }
     describe(a) {
       const s = a.sp || {};
-      return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : void 0, role: s.role, crouch: a.crouch ? 1 : void 0, z: a.asleep ? 1 : 0, tm: a.team ? void 0 : 0, civ: a.team === 2 ? 1 : void 0, reb: s.reb, cap: a.captive || s.cap >= 3 ? s.cap || 1 : void 0, pr: s.pr, k9: a.k9, ba: a.bare9 ? 1 : void 0, v: a.veh ? [a.veh.id, a.seat] : void 0 };
+      return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : void 0, role: s.role, crouch: a.crouch ? 1 : void 0, z: a.asleep ? 1 : 0, tm: a.team ? void 0 : 0, civ: a.team === 2 ? 1 : void 0, reb: s.reb, look: s.look, cap: a.captive || s.cap >= 3 ? s.cap || 1 : void 0, pr: s.pr, k9: a.k9, ba: a.bare9 ? 1 : void 0, v: a.veh ? [a.veh.id, a.seat] : void 0 };
     }
     // campaña: el invitado manda cada pocos segundos lo que lleva y cómo está, para que el anfitrión pueda guardarlo aunque se vaya
     sendBag() {
@@ -89865,9 +90411,9 @@ void main(){
     $6("mapInfo").hidden = false;
     $6("toast").style.opacity = 0;
     for (const c of [...document.body.classList]) if (!BODY3.has(c)) document.body.classList.remove(c);
-    for (const k in g) if (!(k in KEEP5)) delete g[k];
+    for (const k in g) if (!(k in KEEP6)) delete g[k];
     newGame({ showFps: opts.fps }, g);
-    Object.assign(g, KEEP5);
+    Object.assign(g, KEEP6);
     g.touch = touch;
     for (const k in EVS) for (const f of EVS[k]) g.events.on(k, f);
     inp.locked = false;
@@ -90398,8 +90944,8 @@ void main(){
     const L4 = game.events.h[k].slice(game.h0[k] || 0);
     if (L4.length) EVS[k] = L4;
   }
-  var KEEP5 = {};
-  for (const k of ["wires", "puzzle", "onInput", "giveOrder", "askEvac", "askLead", "askFire", "mapShut", "openLib", "openRadio", "askLib", "askSupport"]) KEEP5[k] = game[k];
+  var KEEP6 = {};
+  for (const k of ["wires", "puzzle", "onInput", "giveOrder", "askEvac", "askLead", "askFire", "mapShut", "openLib", "openRadio", "askLib", "askSupport"]) KEEP6[k] = game[k];
 })();
 </script>
 </body>

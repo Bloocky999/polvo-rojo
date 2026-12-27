@@ -34,12 +34,13 @@ export class Zeus {
   ai(a) { return a && a.ai ? a.ai : null; }
   // sitio que se pueda pisar y del que se pueda salir: nadie nace encerrado en un patio sin puerta
   spot(x, y) { const W = this.g.world, n = W.nearestNav(x, y, 12); if (n < 0) return null; if (!W.tab || !W.shut(n)) return W.navXY(n); for (let r = 3; r <= 24; r += 3) for (let k = 0; k < 10; k++) { const m = W.nearestNav(x + Math.cos(k * 0.628 + r) * r, y + Math.sin(k * 0.628 + r) * r, 2); if (m >= 0 && !W.shut(m)) return W.navXY(m); } return W.navXY(n); }
-  unit(k, x, y, dir = 0, G = null) {
-    const g = this.g, U = UNITS[k]; if (!U || !this.room('ai')) return null; const p = this.spot(x, y); if (!p) return null; let ai;
+  // asleep: lejos de todos, sin terreno debajo (war/roll.js). look: la cara y la ropa que ya tenía
+  unit(k, x, y, dir = 0, G = null, asleep = false, look) {
+    const g = this.g, U = UNITS[k]; if (!U || !this.room('ai')) return null; const p = asleep ? [x, y] : this.spot(x, y); if (!p) return null; let ai;
     if (U.side === 2) { ai = g.civil.spawn(p[0], p[1], dir); if (ai) ai.a.zeus = 1; return ai; }
     if (U.dog) return this.dog(p[0], p[1], dir);
-    if (!G) G = this.group(U.side); const sp = { sq: G.name, x: p[0], y: p[1], dir, wpn: U.w, extra: U.x, role: U.r, st: 'idle', tm: U.side };
-    if (U.side) ai = g.spawnHostile(sp); else { const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir, guns: U.x ? [U.w, U.x] : [U.w], kit: 'operator', role: U.r || null, armor: { plate: 2, helmet: 1 }, mags: 6, bandages: 2 }); a.sp = sp; a.indoor = g.world.indoor(p[0], p[1]); a.owner = 0; a.grenades = 1; ai = new TroopAI(g, a, sp, g.squads[G.name]); (g.troops || (g.troops = [])).push(ai); g.addActor(a); g.ai.push(ai); }
+    if (!G) G = this.group(U.side); const sp = { sq: G.name, x: p[0], y: p[1], dir, wpn: U.w, extra: U.x, role: U.r, st: 'idle', tm: U.side, look };
+    if (U.side) ai = g.spawnHostile(sp, asleep); else { const a = new Actor(g, { team: 0, x: p[0], y: p[1], dir, guns: U.x ? [U.w, U.x] : [U.w], kit: 'operator', seed: look, role: U.r || null, armor: { plate: 2, helmet: 1 }, mags: 6, bandages: 2 }); a.sp = sp; a.indoor = g.world.indoor(p[0], p[1]); a.owner = 0; a.grenades = 1; ai = new TroopAI(g, a, sp, g.squads[G.name]); (g.troops || (g.troops = [])).push(ai); if (asleep) { a.asleep = true; ai.slept = g.time; g.stream.sleeping.push(ai); } else { g.addActor(a); g.ai.push(ai); } }
     { const a = ai.a; a.zk = k; if (U.r === 'ammo') a.ammoBag = BAG; if (U.am) for (const q of a.guns) if (q.id === U.w) q.ammo = U.am; if (U.gr) a.grenades = U.gr; if (U.sk) ai.skill = U.sk; if (U.lamp) a.torch = a.watch = true; if (!U.side && U.x) for (const q of a.guns) if (q.w.rocket) { q.mag = 0; q.chamber = 1; q.mags = []; if (U.xa) q.ammo = U.xa; } }
     ai.a.zeus = 1; G.add(ai); return ai;
   }

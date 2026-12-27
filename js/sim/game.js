@@ -145,7 +145,7 @@ const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W
 // un miliciano a partir de su puesto. asleep: nace fuera de la zona de detalle (territorio)
 function spawnHostile(g, s, asleep) {
   if (s.civ) return g.civil.puppet(s); if (s.tm === 0) return spawnAlly(g, s); const W = g.world, client = !!g.net && !g.net.isHost, [x, y] = s.mount !== undefined || asleep || s.id ? [s.x, s.y] : snapTo(W, s.x, s.y);
-  const a = new Actor(g, { id: s.id, team: 1, x, y, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: s.reb ? 'rebel' : 'militia', seed: s.reb, role: s.role || (s.wpn === 'svd' ? 'dm' : null), armor: { helmet: 0 }, mags: s.wpn === 'pkm' ? 3 : 4, crouch: s.crouch, bandages: s.role === 'leader' ? 3 : 2 }); a.sp = s; if (s.ba) setBare(a, 1);
+  const a = new Actor(g, { id: s.id, team: 1, x, y, dir: s.dir, guns: s.extra ? [s.wpn, s.extra] : [s.wpn], kit: s.reb ? 'rebel' : 'militia', seed: s.reb ?? s.look, role: s.role || (s.wpn === 'svd' ? 'dm' : null), armor: { helmet: 0 }, mags: s.wpn === 'pkm' ? 3 : 4, crouch: s.crouch, bandages: s.role === 'leader' ? 3 : 2 }); a.sp = s; if (s.ba) setBare(a, 1);
   a.indoor = W.indoor(a.x, a.y); if (a.kit.head === 'helmet') a.health.helmet = 1; a.owner = 0; a.remote = client; let ai = null;
   if (client) g.hostiles.push({ a, state: 'idle', squad: { name: s.sq }, say() {} });
   else { const sq = g.squads[s.sq] || (g.squads[s.sq] = new Squad(g, s.sq)); ai = new AI(g, a, s, sq); g.hostiles.push(ai); }
@@ -159,7 +159,7 @@ function spawnHostile(g, s, asleep) {
   a.grenades = s.role === 'leader' ? 2 : s.mount === undefined && s.wpn !== 'pkm' && S.next() < 0.35 ? 1 : 0; return ai;
 }
 // un invitado crea la marioneta de un soldado propio que no es del equipo, o del rehén
-function spawnAlly(g, s) { const a = s.k9 ? new Dog(g, { id: s.id, x: s.x, y: s.y, dir: s.dir, k9: s.k9 }) : new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? 'civil' : s.cap === 3 ? 'militia' : s.cap === 4 ? 'rebel' : 'operator', seed: s.reb, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap && s.pr !== 2; a.hostage = s.cap >= 2 ? 1 : 0; if (s.cap >= 3) { captiveLook(a); a.pr = s.pr || 0; } g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
+function spawnAlly(g, s) { const a = s.k9 ? new Dog(g, { id: s.id, x: s.x, y: s.y, dir: s.dir, k9: s.k9 }) : new Actor(g, { id: s.id, team: 0, x: s.x, y: s.y, dir: s.dir, guns: [s.wpn], kit: s.cap === 2 ? 'civil' : s.cap === 3 ? 'militia' : s.cap === 4 ? 'rebel' : 'operator', seed: s.reb ?? s.look, role: s.role || null, armor: { plate: s.cap ? 0 : 2, helmet: s.cap ? 0 : 1 } }); a.sp = s; a.owner = 0; a.remote = true; a.captive = !!s.cap && s.pr !== 2; a.hostage = s.cap >= 2 ? 1 : 0; if (s.cap >= 3) { captiveLook(a); a.pr = s.pr || 0; } g.addActor(a); g.troops.push({ a, sp: s, state: 'idle', say() {} }); return null; }
 // reparto de la milicia: cuántos quedan según la dificultad, patrullas móviles y armas de apoyo
 function planHostiles(g) {
   const W = g.world, D = g.D;

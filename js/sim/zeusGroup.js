@@ -44,7 +44,8 @@ export class Group {
   unload(all) { for (const q of this.up) { const v = q.a.veh; if (!v) continue; if (all !== true && ((!all && q.a.seat === 0) || GUNNER(v, q.a.seat)) && !v.dead && !v.over) continue; q.seat = null; q.out = 1; } for (const v of this.cars) v.pilot = null; }
   // ---------------------------------------------------------------- cada cuarto de segundo
   update(dt) {
-    this.t -= dt; if (this.t > 0) return; this.t = 0.25; const g = this.g; if (g.stream) for (const q of this.ais) if (q.a.asleep && q.a.alive) { if (q.route) g.stream.travel(q); if (g.world.loadedAt(q.a.x, q.a.y)) g.stream.rouse(q); }
+    this.t -= dt; if (this.t > 0) return; this.t = 0.25; if (this.held) return; const g = this.g; if (g.stream) for (const q of this.ais) if (q.a.asleep && q.a.alive && !q.held) { if (q.route) g.stream.travel(q); if (g.world.loadedAt(q.a.x, q.a.y)) g.stream.rouse(q); }
+    if (this.due && this.up.some((q) => !q.a.asleep)) { const w = this.due; this.due = null; this.order(w); } // held: guardado entero (war/roll.js) · due: lo que harán en cuanto haya terreno
     { // el jefe no puede ser quien se ha quedado en la ametralladora del coche: el asalto lo lleva uno de los que van a pie
       const w = this.wp, l = this.lead, f = w && this.run && w.k === 'storm' && l && l.a.veh && !(l.a.veh.driver && l.a.veh.driver.alive) && this.up.find((q) => !q.a.veh && !q.a.asleep); if (f) { const k = f.sp.pl; f.sp.pl = l.sp.pl; l.sp.pl = k; } }
     if (g.lib && this.side === 1) for (const v of this.cars) if (v.def.guns.length && (this.wp ? this.wp.arr || !this.run : true)) gunCar(g, v, this.up, 0.25);

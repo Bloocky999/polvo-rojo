@@ -92,7 +92,7 @@ export class Stream {
     if (a.alive && g.time - ai.slept > 40 && !ai.friendly && !ai.civ) { a.supp = 0; ai.squad.engaged = false; if (ai.state !== 'wounded') ai.set(ai.route ? 'patrol' : 'idle'); ai.know = null; }
     if (a.announced) g.events.emit('wake', a); else { a.announced = true; g.events.emit('spawn', a); }
   }
-  wake() { if (!this.auth) return; for (const ai of this.sleeping.slice()) { const a = ai.a; if (ai.cmd) continue; if (a.alive && !a.veh) this.travel(ai); if (this.W.loadedAt(a.x, a.y)) this.rouse(ai); } }
+  wake() { if (!this.auth) return; for (const ai of this.sleeping.slice()) { const a = ai.a; if (ai.cmd || ai.held) continue; if (a.alive && !a.veh) this.travel(ai); if (this.W.loadedAt(a.x, a.y)) this.rouse(ai); } }
   // avance de un dormido: sin celdas, a paso constante por la red de caminos (0,2 s cada vez)
   travel(ai) {
     const a = ai.a, g = this.g; let v = 0, L = null; if (ai.friendly) { const O = ai.order; if (O.type === 'hold') return; const P = O.type === 'move' ? O : O.type === 'route' ? { x: O.pts[O.i][0], y: O.pts[O.i][1] } : ai.L || g.player.a; if (!ai.far || ai.fi >= ai.far.length || Math.hypot(P.x - ai.farX, P.y - ai.farY) > 25) { ai.far = this.T.route(a.x, a.y, P.x, P.y); ai.fi = 0; ai.farX = P.x; ai.farY = P.y; } L = ai.far; v = 3; }

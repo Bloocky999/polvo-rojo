@@ -69,7 +69,7 @@ export class WarEdit {
   ground(x, y, not) { const L = this.L; if (L.s.fobs.some((f) => f !== not && dist(f.x, f.y, x, y) < 260)) return ['Hay otra base al lado']; const p = L.bad(x, y) ? L.site(x, y, 90) : [Math.round(x), Math.round(y)]; return p ? ['', p] : [`${L.bad(x, y)}. Prueba un poco más allá`]; }
   fob(x, y) { const [no, p] = this.ground(x, y); if (no) return no; const f = this.L.found(p[0], p[1]); return f ? '' : 'No caben más bases'; }
   unprop(f) { for (const id of f.props || []) this.g.zeus.del({ k: 'p', id }); f.props = []; }
-  shift(f, x, y) { this.unprop(f); f.x = x; f.y = y; const G = this.L.gr && this.L.gr.get('f' + f.id); if (G) { for (const q of G.ais.slice()) this.g.zeus.gone(q.a); this.L.gr.delete('f' + f.id); } this.L.raise(f); }
+  shift(f, x, y) { this.unprop(f); f.x = x; f.y = y; const G = this.L.gr && this.L.gr.get('f' + f.id); if (G) { this.L.roll.stow(G); this.L.roll.ground(G, x, y, 10); } this.L.raise(f); } // la guarnición se muda con la base
   move(id, x, y) { const f = this.L.s.fobs.find((q) => q.id === id), [no, p] = f ? this.ground(x, y, f) : ['']; if (no || !p) return no; this.shift(f, p[0], p[1]); return ''; }
   dropFob(f) { const s = this.L.s; this.unprop(f); this.ungar('f' + f.id); s.atk = s.atk.filter((q) => !q.f || q.id !== f.id); s.fobs.splice(s.fobs.indexOf(f), 1); }
   raze(id) { const s = this.L.s, f = s.fobs.find((q) => q.id === id); if (!f) return ''; if (s.fobs.length < 2) return 'Es la única que queda: los jugadores no tendrían dónde volver'; this.dropFob(f); return ''; }

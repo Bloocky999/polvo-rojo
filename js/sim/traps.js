@@ -19,9 +19,9 @@ export class Traps {
     return b && b.p;
   }
   // la coloca: carga, cable y gente
-  lay(x, y, tx, ty) {
+  lay(x, y, tx, ty, max = 9) {
     const g = this.g, m = { id: ID + ++this.n, x: +x.toFixed(2), y: +y.toFixed(2), st: 0, w: [+tx.toFixed(2), +ty.toFixed(2)] }; g.mines.extra.push(m); g.mines.send(m); const dir = Math.atan2(y - ty, x - tx), sq = 'Emboscada ' + this.n, T = { m, x, y, tx, ty, men: [], t: 0 };
-    const n = g.diff === 'recluta' ? 1 : g.diff === 'elite' ? 3 : 2; for (let i = 0; i < n; i++) { const c = i ? g.world.nearestNav(tx + rnd(-7, 7), ty + rnd(-7, 7), 4) : -1, p = c >= 0 ? g.world.navXY(c) : [tx, ty], ai = g.spawnHostile({ sq, x: p[0], y: p[1], dir, wpn: i === 1 ? 'rpk' : 'akm', st: 'idle', crouch: 1, role: i ? undefined : 'leader' }); if (!ai) continue; ai.sec = 0; ai.post = -1; T.men.push(ai); } T.man = T.men[0]; if (!T.man) { m.st = 2; g.mines.send(m); return null; } this.L.push(T); return T;
+    const n = Math.min(max, g.diff === 'recluta' ? 1 : g.diff === 'elite' ? 3 : 2); for (let i = 0; i < n; i++) { const c = i ? g.world.nearestNav(tx + rnd(-7, 7), ty + rnd(-7, 7), 4) : -1, p = c >= 0 ? g.world.navXY(c) : [tx, ty], ai = g.spawnHostile({ sq, x: p[0], y: p[1], dir, wpn: i === 1 ? 'rpk' : 'akm', st: 'idle', crouch: 1, role: i ? undefined : 'leader' }); if (!ai) continue; ai.sec = 0; ai.post = -1; T.men.push(ai); } T.man = T.men[0]; if (!T.man) { m.st = 2; g.mines.send(m); return null; } this.L.push(T); return T;
   }
   // de lado a lado: desde el centro, hasta dónde llega cada extremo sin chocar con nada
   span(x, y, nx, ny, max) { const W = this.g.world, go = (s) => { let r = 0; for (let q = 0.25; q <= max; q += 0.25) { const i = W.idx(x + nx * q * s, y + ny * q * s); if (i < 0 || W.block[i] || W.top[i] > 0.3) break; r = q; } return r; }; return [go(1), go(-1)]; }
@@ -46,8 +46,8 @@ export class Traps {
   }
   keep(T) {
     const g = this.g, L = g.lib, W = g.world, near = L ? L.near(T.x, T.y) : 0, end = () => { T.over = 1; this.L.splice(this.L.indexOf(T), 1); };
-    if (!T.m) { if (near > 1500 || near < 100) { end(); return; } if (near < 330 && W.loadedAt(T.x, T.y) && W.loadedAt(T.x + 60, T.y) && W.loadedAt(T.x - 60, T.y) && W.loadedAt(T.x, T.y + 60) && W.loadedAt(T.x, T.y - 60)) { this.L.splice(this.L.indexOf(T), 1); /* con una compañía aliada al lado nadie se pone a cavar */ if (T.str) { const o = T.str, n = RG.next() < 0.5 ? (g.diff === 'elite' ? 3 : 2) : 0; if (this.string(T.x, T.y, o[0], o[1], o[2], n)) this.last = L.s.t; return; } const p = !(g.troops || []).some((q) => q.a.alive && !q.a.asleep && dist(q.a.x, q.a.y, T.x, T.y) < 160) && this.spot(T.x, T.y); if (p) { this.lay(T.x, T.y, p[0], p[1]); this.last = L.s.t; } } return; }
-    if (T.m.st > 1) { end(); return; } if (L && near > 1300) { for (const q of T.men) if (!q.a.gone && q.a.alive && !q.a.human) g.zeus.gone(q.a); T.m.st = 2; g.mines.send(T.m); g.mines.extra.splice(g.mines.extra.indexOf(T.m), 1); end(); }
+    if (!T.m) { if (near > 1500 || near < 100) { end(); return; } if (near < 330 && W.loadedAt(T.x, T.y) && W.loadedAt(T.x + 60, T.y) && W.loadedAt(T.x - 60, T.y) && W.loadedAt(T.x, T.y + 60) && W.loadedAt(T.x, T.y - 60)) { this.L.splice(this.L.indexOf(T), 1); /* con una compañía aliada al lado nadie se pone a cavar */ if (T.str) { const o = T.str, n0 = RG.next() < 0.5 ? (g.diff === 'elite' ? 3 : 2) : 0, n = n0 && L ? L.roll.lend(T.x, T.y, n0) : n0; if (this.string(T.x, T.y, o[0], o[1], o[2], n)) this.last = L.s.t; return; } const p = !(g.troops || []).some((q) => q.a.alive && !q.a.asleep && dist(q.a.x, q.a.y, T.x, T.y) < 160) && this.spot(T.x, T.y); const k = p ? (L ? L.roll.lend(T.x, T.y, g.diff === 'recluta' ? 1 : g.diff === 'elite' ? 3 : 2) : 9) : 0; /* los que la montan salen de un sitio de cerca */ if (k) { this.lay(T.x, T.y, p[0], p[1], k); this.last = L.s.t; } } return; }
+    if (T.m.st > 1) { end(); return; } if (L && near > 1300) { L.roll.retreat(T.men.filter((q) => !q.a.gone && q.a.asleep), T.x, T.y); /* recogen y se vuelven andando */ T.m.st = 2; g.mines.send(T.m); g.mines.extra.splice(g.mines.extra.indexOf(T.m), 1); end(); }
   }
   // el que sujeta el mando
   ready(T) { const g = this.g, q = T.man, a = q && q.a; return !!a && a.alive && !a.gone && !a.downed && !a.asleep && !(a.stunT > g.time) && q.state !== 'flee' && dist(a.x, a.y, T.tx, T.ty) < 8 && g.world.los(a.x, a.y, Math.max(1, a.eyeZ), T.x, T.y, 0.9); }

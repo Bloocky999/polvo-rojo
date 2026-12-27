@@ -98,7 +98,7 @@ class House {
 }
 // quién vive dónde, cuándo entran en detalle, qué opina cada pueblo y qué se cuenta
 export class Civil {
-  constructor(g) { this.g = g; g.civil = this; g.civs = []; this.houses = new Map(); this.bare = new Set(); /* donde ya se ha mirado y no vive nadie */ this.memo = new Map(); this.t = 0; this.killed = [0, 0]; this.sq = new Squad(g, 'Civiles'); this.mood0 = new Map(); this.told = new Set(); this.graves = []; this.tipT = -99; this.out = !g.night; this.sites = g.terr ? g.terr.sites.filter((s) => !s.inst && (s.kind === 'town' || s.kind === 'village')) : null; }
+  constructor(g) { this.g = g; g.civil = this; g.civs = []; this.houses = new Map(); this.bare = new Set(); /* donde ya se ha mirado y no vive nadie */ this.memo = new Map(); this.nk = new Map(); /* cuántos viven en cada casa: se decide una vez */ this.t = 0; this.killed = [0, 0]; this.sq = new Squad(g, 'Civiles'); this.mood0 = new Map(); this.told = new Set(); this.graves = []; this.tipT = -99; this.out = !g.night; this.sites = g.terr ? g.terr.sites.filter((s) => !s.inst && (s.kind === 'town' || s.kind === 'village')) : null; }
   get auth() { return !this.g.net || this.g.net.isHost; }
   siteAt(x, y) { if (!this.sites) return { id: 0 }; return this.sites.find((s) => x > s.r[0] && x < s.r[2] && y > s.r[1] && y < s.r[3]) || null; }
   // opinión que tiene de nosotros un pueblo (0 mala, 1 buena). En campaña se guarda con la guerra
@@ -116,7 +116,7 @@ export class Civil {
   look(dh, max) {
     const g = this.g, W = g.world, seen = new Set(); let more = false; for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B || !B.rects.length || MIL.test(B.name || '')) continue; const r = B.rects[0], k = Math.round(r[0] * 8) * 8192 + Math.round(r[1] * 8); if (dh(r[0], r[1]) > FAR) continue; seen.add(k); let h = this.houses.get(k); if (h) { h.on = true; h.bid = b; continue; } if (!this.siteAt(r[0], r[1]) || this.bare.has(k)) continue; if (max-- <= 0) { more = true; continue; } const R = roomsOf(g, b); this.bare.add(k); if (!R || !R.in.length || !R.doors.some((d) => d.a < 0 || d.b < 0) || R.in.reduce((s, q) => s + q.area, 0) < 9) continue; h = new House(this, b, R, k); if (!h.door) continue; this.bare.delete(k);
       // donde se ha metido la milicia casi nunca queda nadie
-      const inB = (o) => B.rects.some((q) => o.x > q[0] && o.x < q[2] && o.y > q[1] && o.y < q[3]); if (g.hostiles.some((q) => q.a.alive && inB(q.a)) && RG.next() < 0.8) h.n = 0; if (g.D.start && dist(h.x, h.y, g.D.start.x, g.D.start.y) < 16) h.n = 0; const m = this.memo.get(k); if (m) h.dead = m; this.houses.set(k, h); }
+      const inB = (o) => B.rects.some((q) => o.x > q[0] && o.x < q[2] && o.y > q[1] && o.y < q[3]); if (this.nk.has(k)) h.n = this.nk.get(k); else { if (g.hostiles.some((q) => q.a.alive && inB(q.a)) && RG.next() < 0.8) h.n = 0; if (g.D.start && dist(h.x, h.y, g.D.start.x, g.D.start.y) < 16) h.n = 0; this.nk.set(k, h.n); } const m = this.memo.get(k); if (m) h.dead = m; this.houses.set(k, h); }
     for (const [k, h] of this.houses) if (!seen.has(k)) { h.on = false; if (!h.in) { if (h.dead) this.memo.set(k, h.dead); this.houses.delete(k); } }
     if (!more) for (const k of this.bare) if (!seen.has(k)) this.bare.delete(k); return more;
   }
