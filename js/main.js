@@ -47,6 +47,8 @@ import { MedicalUI } from './ui/medical.js';
 import { Menu, sayVoice } from './ui/menu.js';
 import { hookUi, bindVol } from './audio/uiSound.js';
 import { TouchControls, touchCapable } from './ui/touch.js';
+import { warm } from './render/skins.js';
+import { wardrobe } from './sim/kit.js';
 import { Lobby } from './net/lobby.js';
 import { NetGame } from './net/net.js';
 import { clamp, lerp, store } from './core/util.js';
@@ -236,6 +238,7 @@ const NET_HOOKS = {
   end: (win, why, done) => endGame(win, why, done),
 };
 
+setTimeout(() => warm(wardrobe()), 1200); // la ropa de todos se va dibujando mientras se está en el menú
 async function boot(cfg) {
   const N = game.net, client = !!N && !N.isHost;
   // dificultad: en red manda la del anfitrión, que es quien simula la milicia

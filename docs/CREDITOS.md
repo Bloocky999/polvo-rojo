@@ -33,6 +33,14 @@ Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licen
 
 Las armas que se ven en las manos y sobre trípode (`js/render/gunArt.js`) son dibujo propio. Las proporciones se midieron en vista superior sobre modelos 3D publicados en Sketchfab por veightyfive, TastyTony, leondp, dan741vlasov, SeveN-Models, haoliu95, calcman, Amapsis, ThomasBeerens y rave.Ar4ik. No se incluye ni la geometría ni las texturas de ninguno.
 
+## Soldados, milicia y vecinos
+
+Modelos propios (`js/render/mold.js` y `js/render/skins.js`), sin partes de otros. Se han mirado como referencia:
+
+- La vista superior de «US Army Soldier», de AxiØm (Sketchfab), para las proporciones de casco, chaleco y hombros.
+- Los tonos del OCP: patrones de color de la DLA (MIL-DTL-44436) y la tabla de Wikipedia. El dibujo del estampado es propio.
+- Muestras de M81, KLMK, Flora, DCU y DPM desértico en Wikimedia Commons, y artículos del Ejército de EE. UU. de 2010 sobre el uniforme para Afganistán.
+
 ## Granadas, material médico, equipo y cartuchos
 
 `js/ui/itemArt.js` no parte de fotografías: son modelos propios en 3D, con medidas reales, que `tools/objetos/hacer.py` reduce a los mismos tonos planos.

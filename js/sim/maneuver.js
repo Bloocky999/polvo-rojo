@@ -34,7 +34,7 @@ export function plan(V, v) {
 }
 // sigue la maniobra. Devuelve true mientras dure
 export function follow(V, v, dt) {
-  const P = v.pilot, M = P.man, C = v.ctl, T = M.T[M.i]; C.hand = 0; C.brake = 0; if (!T) { P.i = Math.max(P.i, M.k); P.man = null; P.blk = 0; P.stuck = 0; P.st = undefined; P.dn = 0; return false; } M.t += dt; if (M.t > 45) { P.man = null; return false; }
+  const P = v.pilot, M = P.man, C = v.ctl, T = M.T[M.i]; C.hand = 0; C.brake = 0; if (!T) { P.i = Math.min(P.L.length - 1, Math.max(P.i, M.k)); /* la ruta ha podido acortarse mientras maniobraba */ P.man = null; P.blk = 0; P.stuck = 0; P.st = undefined; P.dn = 0; return false; } M.t += dt; if (M.t > 45) { P.man = null; return false; }
   const e = T.p[T.p.length - 1], last = M.i === M.T.length - 1; { const at = (k) => dist(T.p[k][0], T.p[k][1], v.x, v.y); let n = M.n || 0; for (let k = n; k < Math.min(T.p.length, n + 5); k++) if (at(k) < at(n)) n = k; M.n = n; const see = 1.5 + Math.abs(v.vf) * 0.35; M.j = Math.max(M.j, n); while (M.j < T.p.length - 1 && at(M.j) < see) M.j++; if (at(n) > 1.8) { P.man = null; P.need = 1; P.manN = V.g.time; return false; } } // se ha salido de lo previsto: lo piensa otra vez
   const [tx, ty] = T.p[M.j], [lx, ly] = v.toLocal(tx, ty), l2 = lx * lx + ly * ly, past = M.j === T.p.length - 1 && (dist(e[0], e[1], v.x, v.y) < 0.55 || lx * T.d < 0.12), left = dist(e[0], e[1], v.x, v.y);
   if (past) { if (last) { M.i++; return true; } C.thr = 0; C.brake = 1; if (Math.abs(v.vf) < 0.25) { M.i++; M.j = 0; M.n = 0; M.set = 0; } return true; }

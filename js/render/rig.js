@@ -9,6 +9,7 @@ import { spring, nudge, foot, cycle, reachOf, HEFT } from './motion.js';
 import { BeltParts, FAMILY, BELT, kf, layBelt } from './reload.js';
 import { gunWork, checkPose } from './handwork.js';
 import { paintGun, PORT, LEVER } from './gunArt.js';
+import { Skin, Parts, clothTex, ARM1, LEG1, LONG, HALF } from './skins.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
 const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return (r << 16) | (g << 8) | b; };
@@ -44,111 +45,37 @@ function drawGun(g, id, bare) {
 }
 function drawLever(g, id) { const [a, b, y] = LEVER[id]; g.beginFill(0x0b0b0c).drawRoundedRect(a - 0.25, 1.7, b - a + 0.5, y - 1.45, 0.6).endFill().beginFill(0x494d51).drawRoundedRect(a, 1.9, b - a, y - 1.9, 0.5).endFill().beginFill(0x8e9397).drawRect(a + 0.3, 2.1, 0.35, y - 2.6).endFill(); }
 function drawPort(g, id) { const [a, y, b, z] = PORT[id]; g.beginFill(0x8b9094).drawRect(a, y, b - a, z - y).endFill().beginFill(0xc9cdd0).drawRect(a, y + 0.06, b - a, 0.18).endFill(); }
-function drawHead(g, k) {
-  g.clear(); const t = k.wearH === undefined ? k.head : k.wearH ? 'helmet' : k.head === 'helmet' ? 'bare' : k.head, helm = k.head === 'helmet' ? k.helm : 0x525445;
-  if (t === 'helmet') {
-    g.beginFill(shade(helm, 0.75)).drawCircle(0, 0, 13.2).endFill(); g.beginFill(helm).drawCircle(-0.8, -0.6, 12.2).endFill();
-    if (k.camo || k.civ) { const r = new RNG(5); for (let i = 0; i < 7; i++) g.beginFill(shade(helm, r.pick([0.78, 1.22])), 0.5).drawEllipse(r.range(-7.5, 7.5), r.range(-7.5, 7.5), r.range(2.6, 4.4), r.range(1.6, 2.8)).endFill(); }
-    g.beginFill(0xffffff, 0.12).drawEllipse(-3, -4, 6, 4).endFill();
-    g.lineStyle(1.2, 0x2a2622, 0.7).moveTo(-10, -6).lineTo(10, -6).moveTo(-10, 6).lineTo(10, 6).lineStyle(0);
-    g.beginFill(0x161616).drawRoundedRect(10, -3.2, 4.5, 6.4, 1.2).endFill();
-    if (k.headset) { g.beginFill(0x252525).drawEllipse(1, -12.6, 4.6, 3.4).drawEllipse(1, 12.6, 4.6, 3.4).endFill(); g.beginFill(0x1a1a1a).drawRect(-1, 12, 2, 7).endFill(); }
-  } else if (t === 'cap') {
-    g.beginFill(k.skin).drawCircle(0, 0, 11).endFill(); g.beginFill(k.scarfAcc || 0x2a2a2a).drawCircle(-1, 0, 10.5).endFill(); g.beginFill(shade(k.scarfAcc || 0x2a2a2a, 0.7)).drawRoundedRect(7, -6.5, 8, 13, 4).endFill();
-  } else if (t === 'beanie') {
-    g.beginFill(0x2a2a2a).drawCircle(0, 0, 11.4).endFill(); g.lineStyle(0.8, 0x111, 0.6); for (let a = 0; a < 6.28; a += 0.5) g.moveTo(0, 0).lineTo(Math.cos(a) * 11, Math.sin(a) * 11); g.lineStyle(0);
-  } else if (t === 'hijab') { // pañuelo que cubre la cabeza y cae sobre los hombros
-    const s = k.scarf; g.beginFill(shade(s, 0.78)).drawEllipse(-6, 0, 12.5, 15.5).endFill(); g.beginFill(k.skin).drawEllipse(6, 0, 6.4, 6.6).endFill(); g.beginFill(s).drawEllipse(-2, 0, 11.6, 12).endFill(); g.lineStyle(1.1, shade(s, 0.72), 0.8).moveTo(6, -8).quadraticCurveTo(-6, -7, -15, -10).moveTo(7, 6).quadraticCurveTo(-5, 4, -16, 5).lineStyle(0); g.beginFill(0xffffff, 0.09).drawEllipse(-3, -4, 6, 4).endFill();
-  } else if (t === 'kufi') {
-    g.beginFill(k.skin).drawCircle(0.8, 0, 10.8).endFill(); g.beginFill(k.hair ?? 0x15120e).drawEllipse(-1.6, 0, 9.6, 10.8).endFill(); g.beginFill(0xcfc8b6).drawCircle(-0.8, 0, 8.6).endFill(); g.lineStyle(0.9, 0xa49a84, 0.9).drawCircle(-0.8, 0, 6).lineStyle(0);
-  } else if (t === 'bare') {
-    { const c = k.hair ?? (k.camo ? 0x3b2c20 : 0x15120e); g.beginFill(k.skin).drawCircle(0, 0, 11).endFill(); g.beginFill(c).drawEllipse(-2.5, 0, 9, 10.5).endFill(); if (k.camo) g.beginFill(shade(c, 1.35), 0.7).drawEllipse(-3.4, -1.6, 5.6, 6.6).endFill().beginFill(shade(k.skin, 0.9)).drawEllipse(0.5, -11, 2.4, 1.6).drawEllipse(0.5, 11, 2.4, 1.6).endFill(); }
-  } else {
-    const sc = k.scarf, ac = k.scarfAcc; g.beginFill(shade(sc, 0.8)).drawPolygon([-6, -4, -19, -2, -20, 3, -6, 5]).endFill();
-    g.beginFill(sc).drawCircle(0, 0, 12.6).endFill();
-    g.lineStyle(1.0, ac, t === 'shemagh2' ? 0.9 : 0.6); for (let i = -10; i <= 10; i += 3.3) { g.moveTo(i, -Math.sqrt(150 - i * i)).lineTo(i, Math.sqrt(150 - i * i)); g.moveTo(-Math.sqrt(150 - i * i), i).lineTo(Math.sqrt(150 - i * i), i); } g.lineStyle(0);
-    g.beginFill(0xffffff, 0.1).drawEllipse(-3, -4, 6, 4).endFill(); g.beginFill(shade(sc, 0.7)).drawEllipse(-2, 9, 6, 3).endFill();
-  }
-}
-// visor de dos tubos en el soporte del casco. k: 0 subido, tumbado sobre el casco y con las lentes hacia arriba · 1 bajado, delante de los ojos
-function drawNvg(g, k) {
-  g.clear(); g.beginFill(0x1b1c19).drawRoundedRect(-14.6, -4.4, 5, 8.8, 1.4).endFill().beginFill(0x33352e).drawRect(-13.8, -3.4, 1.6, 6.8).endFill(); g.lineStyle(0.9, 0x151612, 0.9).moveTo(-10, 2.4).quadraticCurveTo(0, 4.8, 9, 1.8).lineStyle(0); // baterías detrás, de contrapeso, y su cable
-  const x = 5.2 + 8.6 * k, L = 5.6 + 5.2 * k; g.beginFill(0x20221e).drawRoundedRect(8.6, -1.9, x - 6, 3.8, 1).endFill(); g.beginFill(0x2b2d28).drawRoundedRect(x + 0.8, -5.2, 2.8, 10.4, 1.2).endFill();
-  for (const s of [-1, 1]) { const y = s * 3.7; g.beginFill(0x0f100e).drawRoundedRect(x - 0.4, y - 3.3, L + 0.8, 6.6, 2.8).endFill(); g.beginFill(0x34372f).drawRoundedRect(x, y - 2.7, L, 5.4, 2.4).endFill(); g.beginFill(0xffffff, 0.1).drawRoundedRect(x + 0.8, y - 2.1, L - 1.8, 1.5, 0.7).endFill();
-    if (k < 0.75) { const a = 1 - k / 0.75; g.beginFill(0x0b0d0c, a).drawCircle(x + 2.9, y, 2.35).endFill().beginFill(0x3c7a63, 0.85 * a).drawCircle(x + 2.9, y, 1.7).endFill().beginFill(0xcfeee0, 0.75 * a).drawCircle(x + 2.2, y - 0.7, 0.6).endFill(); }
-    if (k > 0.4) { const a = (k - 0.4) / 0.6; g.beginFill(0x15171a, a).drawRoundedRect(x + L - 2, y - 3, 2.6, 6, 0.9).endFill().beginFill(0x4b8f76, 0.9 * a).drawRoundedRect(x + L + 0.2, y - 2.1, 0.8, 4.2, 0.4).endFill(); } }
-  if (k > 0.9) g.beginFill(0x7dff9a, 0.35).drawEllipse(x - 0.8, -3.7, 0.9, 2).drawEllipse(x - 0.8, 3.7, 0.9, 2).endFill();
-}
 // granada de 60 mm vista de lado, con la punta hacia a. c: color del cuerpo · b: banda
 export const MORT = { he: [0x4d5638, 0xd9a93a], smk: [0x8fa695, 0xd9c14a], ill: [0xd4d6cf, 0x2a2a28] };
 export function drawShell(g, x, y, a, sh = 'he', s = 1, ch = 0) { const [c, b] = MORT[sh] || MORT.he, q = Math.cos(a), n = Math.sin(a), P = (L) => L.flatMap(([u, v]) => [x + (u * q - v * n) * s, y + (u * n + v * q) * s]); g.beginFill(0x24261f).drawPolygon(P([[-15, -2.7], [-10, -2.7], [-10, 2.7], [-15, 2.7]])).endFill(); g.beginFill(0x3a3c34).drawPolygon(P([[-11, -1.1], [-4, -1.4], [-4, 1.4], [-11, 1.1]])).endFill(); g.beginFill(c).drawPolygon(P([[-5, -1.8], [-1, -3], [6, -3], [10, -1.9], [10, 1.9], [6, 3], [-1, 3], [-5, 1.8]])).endFill(); g.beginFill(0xffffff, 0.14).drawPolygon(P([[-3, -2.2], [6, -2.5], [8, -1.6], [-3, -1.2]])).endFill(); g.beginFill(b).drawPolygon(P([[4.6, -3], [6, -3], [6, 3], [4.6, 3]])).endFill(); g.beginFill(0xb9b6a8).drawPolygon(P([[10, -1.7], [14, -0.5], [14, 0.5], [10, 1.7]])).endFill(); for (let k = 0; k < ch; k++) g.beginFill(0x6b6248).drawPolygon(P([[-9.9 + k, -2.5], [-9 + k, -2.5], [-9 + k, 2.5], [-9.9 + k, 2.5]])).endFill().beginFill(0xe9ddb4).drawPolygon(P([[-9.8 + k, -2.2], [-9.2 + k, -2.2], [-9.2 + k, 2.2], [-9.8 + k, 2.2]])).endFill(); } // anillos de pólvora en la cola
-function drawTorso(g, k, gunId) {
-  g.clear();
-  if (k.medpack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-27, -16, 20, 32, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-26, -14.5, 17, 29, 4).endFill(); g.beginFill(0xe6e2d6).drawRoundedRect(-24.6, -7.4, 14.2, 14.8, 2).endFill(); g.beginFill(0xb3261e).drawRect(-19.4, -5.6, 3.8, 11.2).drawRect(-23.1, -1.9, 11.2, 3.8).endFill(); }
-  if (k.ammopack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-26, -15, 18, 30, 4).endFill(); g.beginFill(k.pack).drawRoundedRect(-25, -13.5, 15, 27, 3).endFill(); for (const y of [-9, 0, 9]) g.beginFill(shade(k.pack, 0.7)).drawRect(-24, y - 3, 13, 5).endFill(); }
-  if (k.pack && !k.medpack && !k.ammopack) { g.beginFill(shade(k.pack, 0.8)).drawRoundedRect(-24, -14, 16, 28, 5).endFill(); g.beginFill(k.pack).drawRoundedRect(-23, -12.5, 13, 25, 4).endFill(); g.lineStyle(1.3, shade(k.pack, 0.6)).moveTo(-20, -11).lineTo(-20, 11).moveTo(-14, -11).lineTo(-14, 11).lineStyle(0); }
-  if (k.tubesN ?? k.tubes) { // tubos AT4 cruzados sobre la mochila, tantos como le queden
-    const N = Math.min(3, k.tubesN ?? k.tubes); for (let i = 0; i < N; i++) { const X = -13 - i * 6.4, y = 34 - i * 2; g.beginFill(0x3b4129).drawRoundedRect(X - 3.6, -y, 7.2, y * 2, 1.4).endFill(); g.beginFill(0x666e4a).drawRect(X - 1.8, -y + 1, 2.1, y * 2 - 2).endFill(); g.beginFill(0x191a17).drawRoundedRect(X - 4.4, -y - 1, 8.8, 6, 1.4).endFill(); g.beginFill(0x191a17).drawRoundedRect(X - 4.4, y - 5, 8.8, 6, 1.4).endFill(); g.beginFill([0xd9a93a, 0xc4502e, 0x6fa3c8][i]).drawRect(X - 3.6, -y + 13, 7.2, 3).endFill(); } }
-  if (k.mort === 'm2t' || k.mort === 'm240') { // ametralladora cruzada a la espalda, con el trípode plegado debajo
-    const b = k.mort === 'm2t', L = b ? 74 : 56, w = b ? 9.5 : 7, Y = (y) => -L * 0.5 + y; g.lineStyle({ width: w * 0.7, color: 0x24251e, cap: 'round' }).moveTo(-33, Y(6)).lineTo(-29, Y(L * 0.86)).lineStyle({ width: w * 0.55, color: 0x44463a, cap: 'round' }).moveTo(-36, Y(10)).lineTo(-26, Y(L * 0.8)).lineStyle(0); g.beginFill(0x1c1d1e).drawRoundedRect(-27, Y(L * 0.42), w + 2, L * 0.62, 2).endFill().beginFill(0x373a3c).drawRect(-25.5, Y(L * 0.46), 2, L * 0.5).endFill().beginFill(0x131415).drawRect(-27 + w * 0.32, Y(-L * 0.12), w * 0.5, L * 0.56).endFill().beginFill(0x0a0a0a).drawRect(-27 + w * 0.2, Y(-L * 0.18), w * 0.75, 7).endFill(); }
-  else if (k.mort) { // mortero a cuestas: tubo cruzado, placa y bípode plegado
-    g.beginFill(0x2b2e28).drawRoundedRect(-33, -17, 12, 34, 4).endFill().beginFill(0x474b40).drawRoundedRect(-31.6, -15, 8, 30, 3).endFill(); g.lineStyle({ width: 9, color: 0x1c1e1b, cap: 'round' }).moveTo(-24, -44).lineTo(-15, 40).lineStyle({ width: 6.6, color: 0x4b5044, cap: 'round' }).moveTo(-24, -44).lineTo(-15, 40).lineStyle({ width: 1.4, color: 0x80867a, cap: 'round', alpha: 0.7 }).moveTo(-25.4, -42).lineTo(-16.6, 38).lineStyle(0); g.beginFill(0x0c0d0c).drawCircle(-24.2, -46, 3.2).endFill(); g.lineStyle(2.4, 0x2a2c28).moveTo(-30, -28).lineTo(-22, 26).lineStyle(0); }
-  g.beginFill(shade(k.uni, 0.78)).drawEllipse(0, 0, 14.5, 24).endFill(); g.beginFill(k.uni).drawEllipse(0.5, 0, 13, 22.5).endFill();
-  if (k.chestRig) {
-    // portacargadores de pecho: tirantes cruzados a la espalda y fila de bolsillos para cargadores de AK
-    g.lineStyle(2.6, shade(k.vest, 0.7)).moveTo(-11, -12).lineTo(4, 12).moveTo(-11, 12).lineTo(4, -12).lineStyle(0);
-    g.beginFill(shade(k.vest, 0.72)).drawRoundedRect(3, -15, 11, 30, 3).endFill(); g.beginFill(k.vest).drawRoundedRect(3.6, -14.2, 9.6, 28.4, 2.6).endFill();
-    for (const y of [-13, -6.4, 0.2, 6.8]) { g.beginFill(shade(k.pouch, 0.7)).drawRoundedRect(6.4, y, 7.4, 6.0, 1.3).endFill(); g.beginFill(shade(k.pouch, 1.05)).drawRect(7.2, y + 0.6, 5.8, 1.6).endFill(); }
-    if (k.radio) { g.beginFill(0x1e1e1e).drawRoundedRect(-6, -21, 7, 6, 1.5).endFill(); g.lineStyle(1, 0x111).moveTo(-3, -21).lineTo(-9, -33).lineStyle(0); g.beginFill(0x2a2a2a).drawCircle(-9, -33, 1).endFill(); }
-  } else if (k.civ && !k.wearV) { // sin equipo: pliegues, cuello y hombros de la ropa
-    if (k.thobe) { g.beginFill(shade(k.uni, 0.88)).drawEllipse(-5, 0, 11, 17).endFill(); g.lineStyle(1.1, shade(k.uni, 0.74), 0.8).moveTo(-12, -9).lineTo(4, -12).moveTo(-12, 9).lineTo(4, 12).moveTo(-13, 0).lineTo(-3, 0).lineStyle(0); if (!k.woman) g.beginFill(shade(k.uni, 1.12)).drawEllipse(5, 0, 5, 6.5).endFill(); }
-    else { g.beginFill(shade(k.uni, 1.1)).drawEllipse(-3, 0, 9, 18).endFill(); g.lineStyle(1.3, shade(k.uni, 0.68), 0.9).moveTo(4, -7).lineTo(10, 0).lineTo(4, 7).moveTo(9.5, 0).lineTo(13, 0).lineStyle(0); g.lineStyle(1, shade(k.uni, 0.76), 0.7).moveTo(-3, -20).lineTo(-6, -11).moveTo(-3, 20).lineTo(-6, 11).lineStyle(0); }
-  } else if (k.wearV === 0) { g.lineStyle(1.3, shade(k.uni, 0.68), 0.9).moveTo(4, -7).lineTo(10, 0).lineTo(4, 7).lineStyle(0).beginFill(shade(k.uni, 1.1), 0.7).drawEllipse(-3, 0, 9, 17).endFill();
-  } else if (k.thobe && !k.wearV) {
-    g.lineStyle(1.2, shade(k.uni, 0.8)).moveTo(8, -3).lineTo(13, 0).lineTo(8, 3).lineStyle(0);
-  } else {
-    if (k.civ) k = Object.assign({}, k, { vest: 0x43463a, pouch: 0x535648 });
-    g.beginFill(shade(k.vest, 0.75)).drawRoundedRect(-12, -15.5, 26, 31, 6).endFill(); g.beginFill(k.vest).drawRoundedRect(-11, -14.5, 24, 29, 5).endFill();
-    g.lineStyle(2.4, shade(k.vest, 0.7)).moveTo(-3, -15).lineTo(3, -20).moveTo(-3, 15).lineTo(3, 20).lineStyle(0);
-    for (const y of [-10, -3.4, 3.2]) { g.beginFill(shade(k.pouch, 0.75)).drawRoundedRect(6.5, y - 0.4, 7.2, 6.4, 1.4).endFill(); g.beginFill(k.pouch).drawRoundedRect(7, y, 6.2, 5.6, 1.2).endFill(); }
-    g.beginFill(0x1e1e1e).drawRoundedRect(-8, -21, 8, 6, 1.5).endFill(); g.lineStyle(1, 0x111).moveTo(-4, -21).lineTo(-6, -27).lineStyle(0);
-    g.beginFill(shade(k.vest, 0.6)).drawRoundedRect(-9, 9, 7, 5, 1).endFill();
-    if (k.bando) { for (let i = 0; i < 6; i++) { const y = -12 + i * 4.6; g.beginFill(0x9c7d36).drawCircle(-2, y, 1.9).endFill(); g.beginFill(0x4a5038).drawCircle(-2, y, 1.1).endFill(); } }
-  }
-}
 // envolvente convexa (para la silueta del tronco volcado)
 function hull(P) { P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), H = []; for (const pass of [P, P.slice().reverse()]) { const s = H.length; for (const p of pass) { while (H.length >= s + 2 && X(H[H.length - 2], H[H.length - 1], p) <= 0) H.pop(); H.push(p); } H.pop(); } return H; }
+const grey = (f) => { const v = Math.max(0, Math.min(255, Math.round(f * 255))); return v << 16 | v << 8 | v; };
 // sentado en el suelo: una pierna estirada y la otra con la rodilla en alto (más clara, está más cerca)
-function drawSeat(g, k) {
-  g.clear(); const D = shade(k.pants, 0.7), P = shade(k.pants, 0.95), limb = (L, w, c) => { g.lineStyle({ width: w, color: c, cap: 'round', join: 'round' }).moveTo(...L[0]); for (const p of L.slice(1)) g.lineTo(...p); g.lineStyle(0); };
-  g.beginFill(P).drawEllipse(-1, 0, 12.5, 16).endFill(); const A = [[2, -8], [36, -12], [66, -15]], B = [[2, 9], [31, 14], [38, 15]]; limb(A, 14.5, D); limb(A, 11.5, P); g.beginFill(k.boot).drawEllipse(70, -16, 7, 6.4).endFill().beginFill(0xffffff, 0.08).drawEllipse(71, -17.5, 4, 2).endFill();
-  g.beginFill(k.boot).drawEllipse(43, 15.5, 11, 5.6).endFill(); limb(B, 15.5, D); limb(B, 12.5, P); g.beginFill(shade(k.pants, 1.18), 0.75).drawEllipse(31, 13.6, 6.4, 5.2).endFill();
+function drawSeat(g, S) {
+  g.begin(); g.put(S.get('hips'), 0, 0); g.seg(S.get('thigh:L'), [2, -8], [36, -12], LEG1).tint = grey(0.9); g.seg(S.get('shin:L'), [36, -12], [66, -15], 28, 1, grey(0.88)); g.put(S.get('boot:L'), 69, -15.5, -0.25, 0.62, 1.05); g.put(S.get('boot:R'), 41, 15.5, 0.04, 0.92); g.seg(S.get('shin:R'), [31, 14], [39, 15], 28); g.seg(S.get('thigh:R'), [2, 9], [32, 14], LEG1, 1.05); g.end();
 }
 // de pie, recostado: un pie plantado delante y la otra rodilla doblada, con la suela en la pared
-function drawLean(g, k) {
-  g.clear(); g.beginFill(k.boot).drawEllipse(13, 9.5, 12.5, 5.6).endFill().beginFill(0xffffff, 0.07).drawEllipse(16, 8, 6, 2).endFill(); g.beginFill(shade(k.pants, 0.72)).drawEllipse(4, 9.5, 10.5, 7).endFill().beginFill(shade(k.pants, 0.92)).drawEllipse(4, 9.5, 9, 5.8).endFill();
-  g.beginFill(shade(k.pants, 0.72)).drawEllipse(9, -9.5, 13, 7.4).endFill().beginFill(shade(k.pants, 1.02)).drawEllipse(9, -9.5, 11.6, 6.2).endFill().beginFill(shade(k.pants, 1.2), 0.6).drawEllipse(15, -10, 5, 4.2).endFill();
-  if (k.thobe) g.beginFill(shade(k.uni, 0.88)).drawEllipse(1, 0, 15, 18).endFill();
+function drawLean(g, S, k) {
+  g.begin(); g.put(S.get('boot:R'), 11, 9.5); g.seg(S.get('shin:R'), [2, 9.5], [9, 9.5], 28, 1, grey(0.8)); g.seg(S.get('thigh:R'), [-2, 8.5], [6, 9.5], LEG1, 1, grey(0.9)); g.seg(S.get('shin:L'), [16, -10], [2, -9.5], 28, 1, grey(0.75)); g.seg(S.get('thigh:L'), [-2, -8.5], [16, -10], LEG1, 1.03); if (k.thobe) g.put(S.get('skirt'), 0, 0, 0, 0.9, 0.95); else g.put(S.get('hips'), 0, 0); g.end();
 }
-function drawLegs(g, k, ph, amp, crouch, kick = 0, ln = null, limp = 0, run = 0, dir = 0) {
+function drawLegs(g, S, k, ph, amp, crouch, kick = 0, ln = null, limp = 0, run = 0, dir = 0) {
+  g.begin();
   if (ln && Math.abs(ln[0]) + Math.abs(ln[1]) > 0.02) { // peso cargado sobre la pierna del lado al que se inclina; la otra, estirada
-    g.clear(); const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11.5, hx = ln[0] * 5.9, hy = ln[1] * 5.9;
-    for (const sd of [-1, 1]) { const w = clamp(sd * ln[1] - sd * ln[0] * 0.8, -1, 1), o = w * 7 + 1, q = Math.hypot(ln[0], ln[1]), fx = 5 + sd * -s + kx + ln[0] * o, fy = sd * (sp + 2.5 * q) + ln[1] * o;
-      g.lineStyle({ width: 13, color: shade(k.pants, 0.72), cap: 'round' }).moveTo(hx - 2, hy + sd * 7).lineTo(fx - 7, fy).lineStyle({ width: 10.5, color: shade(k.pants, 0.88), cap: 'round' }).moveTo(hx - 2, hy + sd * 7).lineTo(fx - 7, fy).lineStyle(0);
-      g.beginFill(k.boot).drawEllipse(fx, fy, 12.5, 5.6).endFill(); g.beginFill(0xffffff, 0.07).drawEllipse(fx + 3, fy - 1.5, 6, 2).endFill(); }
-    return; }
-  g.clear(); const u = ph / 6.28318, kx = crouch ? 9 : 0, sp = crouch ? 13 : 10.5, kk = Math.sin(Math.min(1, kick) * Math.PI) * 34, moving = clamp(amp / 14, 0, 1); // cojo: la pierna mala apenas adelanta
+    const s = Math.sin(ph) * amp, kx = crouch ? 9 : 0, sp = crouch ? 13 : 11.5, hx = ln[0] * 5.9, hy = ln[1] * 5.9;
+    for (const sd of [-1, 1]) { const e = sd > 0 ? 'R' : 'L', w = clamp(sd * ln[1] - sd * ln[0] * 0.8, -1, 1), o = w * 7 + 1, q = Math.hypot(ln[0], ln[1]), fx = 5 + sd * -s + kx + ln[0] * o, fy = sd * (sp + 2.5 * q) + ln[1] * o, kn = [(hx - 2 + fx) / 2 + (crouch ? 5 : 1), (hy + sd * 7 + fy) / 2 + sd * 1.5]; g.put(S.get('boot:' + e), fx, fy); g.seg(S.get('shin:' + e), kn, [fx - 5, fy], 28, 1, grey(0.84)); g.seg(S.get('thigh:' + e), [hx - 2, hy + sd * 7], kn, LEG1, 1, grey(0.93)); }
+    g.end(); return; }
+  const u = ph / 6.28318, kx = crouch ? 9 : 0, sp = crouch ? 13 : 10.5, kk = Math.sin(Math.min(1, kick) * Math.PI) * 34, moving = clamp(amp / 14, 0, 1); // cojo: la pierna mala apenas adelanta
   // cada pierna va de la cadera al pie, con la rodilla por delante cuando la lleva en el aire; la que queda atrás, más oscura
   const D = [], cd = Math.cos(dir), sdr = Math.sin(dir); for (const sd of [-1, 1]) { const [q, up] = foot(u + (sd > 0 ? 0.5 : 0), run), A = amp * ((sd < 0 ? limp < 0 : limp > 0) ? 0.4 : 1), ox = q * A * cd, oy = q * A * sdr * 0.72, fx = 5 + ox + kx + (sd > 0 ? kk : 0), lift = up * moving, fy = sd * (sp - lift * 2.2 - moving * 1.2 + Math.abs(sdr) * 2) + oy, hx = -3, hy = sd * 6.5, knx = (hx + fx) / 2 + 4 * lift + (crouch ? 7 : 1.5), kny = (hy + fy) / 2 + sd * (crouch ? 4 : 1); D.push({ fx, fy, hx, hy, knx, kny, lift, back: clamp(-q, 0, 1) * moving, sd }); }
   D.sort((p, q) => p.lift - q.lift); for (const L of D) {
-    const c = shade(k.pants, 0.86 - 0.16 * L.back + 0.08 * L.lift), dk = shade(k.pants, 0.62 - 0.08 * L.back), heel = L.back * (1 - L.lift) * 0.5 + L.lift * 0.25;
-    g.beginFill(k.boot).drawEllipse(L.fx + 2.5, L.fy, 12.6 * (1 - heel * 0.55), 5.6).endFill(); g.beginFill(0xffffff, 0.07 + 0.05 * L.lift).drawEllipse(L.fx + 5, L.fy - 1.4, 5.5 * (1 - heel * 0.6), 1.9).endFill();
-    g.lineStyle({ width: 13.6, color: dk, cap: 'round', join: 'round' }).moveTo(L.hx, L.hy).lineTo(L.knx, L.kny).lineTo(L.fx - 3, L.fy); g.lineStyle({ width: 11.2, color: c, cap: 'round', join: 'round' }).moveTo(L.hx, L.hy).lineTo(L.knx, L.kny).lineTo(L.fx - 3.4, L.fy).lineStyle(0);
-    if (L.lift > 0.15 || crouch) g.beginFill(shade(k.pants, 1.12), 0.35 + 0.3 * L.lift).drawEllipse(L.knx + 1, L.kny, 5, 4.2).endFill(); }
-  if (k.thobe) { const s = D[0].fx - D[1].fx; g.beginFill(shade(k.uni, 0.88)).drawEllipse(-2 + kx * 0.3, 0, 15 + Math.abs(s) * 0.12, 19).endFill(); g.lineStyle(1, shade(k.uni, 0.75), 0.7).moveTo(-2, -12).lineTo(-2, 12).moveTo(-12, -6).quadraticCurveTo(0, -4 + s * 0.06, 11, -8).lineStyle(0); }
-  else g.beginFill(shade(k.pants, 0.95)).drawEllipse(-3, 0, 11.5, 16).endFill();
+    const e = L.sd > 0 ? 'R' : 'L', c = 0.92 - 0.16 * L.back + 0.08 * L.lift, heel = L.back * (1 - L.lift) * 0.5 + L.lift * 0.25, kn = [L.knx, L.kny];
+    g.put(S.get('boot:' + e), L.fx, L.fy, Math.atan2(L.fy - L.hy, 60) * 0.5, 1 - heel * 0.45, 1, grey(0.94 + 0.06 * L.lift)); g.seg(S.get('shin:' + e), kn, [L.fx - 4, L.fy], 28, 1, grey(c - 0.05)); g.seg(S.get('thigh:' + e), [L.hx, L.hy], kn, LEG1, 1 + 0.05 * L.lift, grey(c)); }
+  if (k.thobe) { const s = Math.abs(D[0].fx - D[1].fx); g.put(S.get('skirt'), -1 + kx * 0.3, 0, 0, 0.94 + s * 0.006, 0.97); } else g.put(S.get('hips'), 0, 0);
+  g.end();
 }
 // posición de cada zona herida en coordenadas del tronco (cm; x adelante, y a la derecha)
+const set = (s, q) => { s.texture = q.t; s.anchor.set(q.ax, q.ay); s.scale.set(q.s); }, dye = (q, v) => { if (q instanceof Parts || !q.children.length) q.tint = v; else for (const s of q.children) if ('tint' in s) s.tint = v; };
 const WOUND = { armL: [14, -25], armR: [14, 25], legL: [24, -12], legR: [24, 12], thorax: [7, -3], stomach: [2, 5], head: [8, 0] };
 
 // brazo estirado, en planta (cm): hasta aquí llega la mano; el hombro adelanta un poco antes de llegar al tope
@@ -159,23 +86,35 @@ const STOW = [13, 13, -1.05, 0.5]; // arma recogida: x, y, giro y escorzo
 export const LIE = 0.84;
 export class Rig {
   // tubos AT4 que lleva a la espalda ahora mismo
-  tubes(n) { if ((this.k.tubesN ?? this.k.tubes ?? 0) === n) return; this.k.tubesN = n; drawTorso(this.torso, this.k, this.gunId); }
+  tubes(n) { if ((this.k.tubesN ?? this.k.tubes ?? 0) === n) return; this.k.tubesN = n; this.haul(); }
   // casco y portaplacas que lleva ahora mismo: quien se los quita se queda sin ellos, y a quien se los dan se le ven
-  wear(h, v) { const k = this.k; h = h ? 1 : 0; v = v ? 1 : 0; if ((k.wearH ?? (k.head === 'helmet' ? 1 : 0)) !== h) { k.wearH = h; drawHead(this.head, k); if (this.nv) this.nv.visible = !!h; } if ((k.wearV ?? (k.civ ? 0 : 1)) !== v) { k.wearV = v; drawTorso(this.torso, k, this.gunId); } }
+  wear(h, v) { const k = this.k; h = h ? 1 : 0; v = v ? 1 : 0; if ((k.wearH ?? (k.head === 'helmet' ? 1 : 0)) !== h) { k.wearH = h; this.hat(); } if ((k.wearV ?? (k.civ ? 0 : 1)) !== v) { k.wearV = v; this.dress(); } }
+  // qué cabeza y qué tronco tocan. Un vecino con chaleco prestado lleva uno cualquiera encima de su ropa
+  get headKind() { const k = this.k; return k.wearH === undefined ? k.head : k.wearH ? 'helmet' : k.head === 'helmet' ? 'bare' : k.head; }
+  get vested() { const k = this.k; return (k.wearV ?? (k.civ ? 0 : 1)) ? 1 : 0; }
+  get body9() { const k = this.k; if (!(k.civ && this.vested)) return this.skin; return this.skV || (this.skV = new Skin(Object.assign({}, k, { rigk: 'vest', rigc: '#474c38' }))); }
+  hat() { set(this.headS, this.skin.get((this.lying || 'head') + ':' + this.headKind)); if (this.nv) this.nv.visible = this.headKind === 'helmet' && !this.lying; }
+  dress() { set(this.torsoS, this.body9.get('torso:' + this.vested)); }
+  // lo que lleva cruzado a la espalda
+  haul() { const k = this.k, n = Math.min(3, k.tubesN ?? k.tubes ?? 0), B = this.back; B.begin(); if (n) B.put(this.skin.get('load:t' + n), 0, 0); if (k.mort) B.put(this.skin.get('load:' + (k.mort === 'm2t' || k.mort === 'm240' ? k.mort : 'mort')), 0, 0); B.end(); }
+  // visor: 0 subido sobre el casco, 1 bajado. A mitad de camino pasa de un dibujo al otro
+  nvPose(k) { this.nvK = k; const d = k > 0.45 ? 1 : 0, q = this.skin.get('nvg:' + d); set(this.nv, q); if (d) { this.nv.position.x = (k - 1) * 6; this.nv.scale.x = q.s * (0.72 + 0.28 * k); } else { this.nv.position.x = k * 9; this.nv.scale.x = q.s * (1 + k * 0.5); } }
+  // tendido boca arriba se le ve la cara, y muerto boca abajo, la nuca ('face', 'nape'); de pie o reptando, la coronilla
+  look9(m) { if (this.lying !== m) { this.lying = m; this.hat(); } }
   // mortero a la espalda
-  load(v) { if ((this.k.mort || 0) === v) return; this.k.mort = v; drawTorso(this.torso, this.k, this.gunId); }
+  load(v) { if ((this.k.mort || 0) === v) return; this.k.mort = v; this.haul(); }
   constructor(kit, gunId) {
     this.lowT = 0; this.emberT = 0; this.S = {}; this.twist = 0;
     this.k = kit; this.gunId = gunId;
     this.root = new PX.Container(); this.root.scale.set(0.01);
     this.shadow = new PX.Graphics(); // silueta en el suelo (shade.js), en metros
-    this.legs = new PX.Graphics(); this.waist = new PX.Graphics(); this.upper = new PX.Container(); this.torso = new PX.Graphics(); this.arms = new PX.Graphics(); this.armsL = new PX.Graphics(); // la izquierda, cuando trabaja por debajo del arma
+    this.skin = new Skin(kit); this.legs = new Parts(); this.waist = new PX.Graphics(); this.drag = new Parts(); this.upper = new PX.Container(); this.torso = new PX.Container(); this.back = new Parts(); this.torsoS = new PX.Sprite(); this.torso.addChild(this.back, this.torsoS); this.arms = new Parts(); this.armsL = new Parts(); // la izquierda, cuando trabaja por debajo del arma
    
-    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.portG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.portG, this.boltG); this.head = new PX.Graphics();
+    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.portG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.portG, this.boltG); this.head = new PX.Container(); this.headS = new PX.Sprite(); this.head.addChild(this.headS); this.lying = '';
     this.fxG = new PX.Graphics();
     this.ovS = new PX.Graphics(); this.layers(false);
-    this.root.addChild(this.legs, this.waist, this.upper);
-    drawTorso(this.torso, kit, gunId); drawHead(this.head, kit); this.buildGun(gunId); if (kit.head === 'helmet' && kit.headset) { this.nv = new PX.Graphics(); this.nvK = 0; drawNvg(this.nv, 0); this.head.addChild(this.nv); }
+    this.root.addChild(this.legs, this.waist, this.drag, this.upper);
+    this.haul(); this.dress(); this.hat(); this.buildGun(gunId); if (kit.head === 'helmet' && kit.headset) { this.nv = new PX.Sprite(); this.nvPose(0); this.head.addChild(this.nv); }
     this.legAng = 0; this.ph = 0; this.flinch = 0; this.deadT = -1; this.ads = 0; this.sprint = 0; this.crouch = 0;
   }
   // orden del tronco: con el arma en alto, la cabeza queda debajo de ella y de los brazos (ovS: la sombra que el arma les echa)
@@ -218,7 +157,7 @@ export class Rig {
     const lc = Math.cos(this.legAng), ls = Math.sin(this.legAng), lnl = [(lnx * lc + lny * ls) / 42, (-lnx * ls + lny * lc) / 42];
     const low = this.crouch > 0.5, run = a.sprint ? 1 : 0; this.run = lerp(this.run || 0, run, Math.min(1, dt * 6)); this.ph += rev * sp * dt * 6.28318 / (a.stp ? a.stp.l * 2 : cycle(sp, low, run)); if (a.stp) { const q = rev * ((a.stp.f > 0 ? 0 : 0.5) + a.stp.u * 0.5) * 6.28318; this.ph += angDiff(q, this.ph) * Math.min(1, dt * 9); } /* el pie toca el suelo cuando suena la pisada, también cojeando */ const amp = Math.max(step, spring(this.S, 'amp', reachOf(sp, low, run) * (a.stp ? clamp(a.stp.l * 2 / cycle(sp, low, run), 0.8, 1.35) : 1), 16, 1, dt));
     const kick = act && act.type === 'kick' ? act.t : 0, vlt = act && act.type === 'vault' ? Math.sin(Math.min(1, act.t) * Math.PI) : 0; this.stride = foot(this.ph / 6.28318, this.run)[0] * amp; this.amp = amp;
-    this.seat = a.sit ? 1 : 0; if (this.seat) { this.legAng = a.sit.look; this.legs.rotation = this.legAng; drawSeat(this.legs, k); } else if (a.back && act && act.type === 'smoke') { this.legAng = a.aim; this.legs.rotation = a.aim; drawLean(this.legs, k); } else this.legs.rotation = this.legAng, drawLegs(this.legs, k, this.ph, vlt ? 26 * vlt : amp, low, kick || vlt * 0.6 || (a.board ? a.board.step : 0), lnl, a.limp || 0, this.run, this.stepDir);
+    this.seat = a.sit ? 1 : 0; if (this.seat) { this.legAng = a.sit.look; this.legs.rotation = this.legAng; drawSeat(this.legs, this.skin); } else if (a.back && act && act.type === 'smoke') { this.legAng = a.aim; this.legs.rotation = a.aim; drawLean(this.legs, this.skin, k); } else this.legs.rotation = this.legAng, drawLegs(this.legs, this.skin, k, this.ph, vlt ? 26 * vlt : amp, low, kick || vlt * 0.6 || (a.board ? a.board.step : 0), lnl, a.limp || 0, this.run, this.stepDir);
     { const z = a.board ? 1 + Math.min(1.6, a.board.lift) * 0.05 : 1 + vlt * 0.11, b = this.bkT = lerp(this.bkT || 0, a.back || 0, Math.min(1, dt * 4)); this.root.scale.set(0.01 * z); this.legs.position.set(0, 0); } // subido a algo se ve un poco mayor; recostado, los pies por delante
     const S = this.S; this.flinch = spring(S, 'fl', 0, 15, 0.42, dt);
     // el arma va donde se apunta; los hombros llegan un poco después y la cabeza, un poco antes. Al girar deprisa el tronco se retuerce
@@ -241,12 +180,12 @@ export class Rig {
       hlx = fw * 0.36; hly = sd * 0.36; glx = fw * 0.2; gly = sd * 0.2;
       const el = (x, y, rx, ry, r) => { const o = [], c = Math.cos(r), s = Math.sin(r); for (let i = 0; i < 20; i++) { const t = i / 20 * 6.28318, ex = Math.cos(t) * rx, ey = Math.sin(t) * ry; o.push([x + ex * c - ey * s, y + ex * s + ey * c]); } return o; };
       const at = (t, d) => { const r = this.legAng + angDiff(a.aim, this.legAng) * t; return el(px + (ux - px) * t, py + (uy - py) * t, 10.5 + t * 1.5 - d, 14.5 + t * 4.5 - d, r); };
-      const shape = (t0, t1, d, col, al = 1) => wg.beginFill(col, al).drawPolygon(hull(at(t0, d).concat(at(t1, d))).flat()).endFill();
-      const ves = k.vest ?? k.uni;
-      shape(0, 1, -1, shade(k.uni, 0.6)); shape(0, 1, 0.6, shade(k.uni, 0.86));      // camisa
-      shape(0, 0.1, 0, shade(k.pants, 0.55)); shape(0, 0.02, 1.2, shade(k.pants, 0.9)); // cinturón y cadera
-      shape(0.5, 1, -0.6, shade(ves, 0.55)); shape(0.56, 1, 0.8, shade(ves, 0.84));     // faldón del chaleco
-      shape(0.1, 0.95, 7.5, 0xffffff, 0.06 * q);
+      const cm = (n) => { const t = clothTex(n); return { texture: t, matrix: new PX.Matrix(t.cm, 0, 0, t.cm, ux, uy) }; }, shape = (t0, t1, d, n, f) => wg.beginTextureFill(Object.assign(cm(n), { color: grey(f) })).drawPolygon(hull(at(t0, d).concat(at(t1, d))).flat()).endFill();
+      const ves = this.vested && (k.camo || k.rigk) ? (k.camo ? k.gear : k.rigc) : 0, sh = k.camo && ves ? '#9a8a6c' : k.cloth;
+      shape(0, 1, -1, sh, 0.5); shape(0, 1, 0.6, sh, 0.8);                       // camisa
+      shape(0, 0.1, 0, k.cloth2, 0.5); shape(0, 0.02, 1.2, k.cloth2, 0.85);      // cinturón y cadera
+      if (ves) { shape(0.5, 1, -0.6, ves, 0.5); shape(0.56, 1, 0.8, ves, 0.82); } // faldón del chaleco
+      wg.beginFill(0xffffff, 0.05 * q).drawPolygon(hull(at(0.1, 7.5).concat(at(0.95, 7.5))).flat()).endFill();
     }
     const fx = this.fxG; fx.clear(); this.gun.scale.set(1, 1); this.upperTwist = 0;
     // bajo el fuego se encoge entre los hombros; tras correr, el pecho sube y baja; cojeando, el cuerpo cae hacia la pierna buena
@@ -343,7 +282,7 @@ export class Rig {
       fx.beginFill(0x7a1a14, 0.6).drawCircle(W[0], W[1], 4).endFill();
     }
     this.gun.visible = !a.mountHands && !k.civ && !k.pris; if (k.civ || k.pris) this.civil(a, act, sp, fx, (l, r) => { freeL = (ge && ge.l) || (freeL && !(act && CIVIL.test(act.type)) ? freeL : l); freeR = (ge && ge.r) || r; });
-    if (this.nv) { const A = act && act.type === 'nvg' ? act : null; if (A && this.nvA !== A) this.nvTo = A.on ?? !a.nvg; this.nvA = A; const k = A ? (this.nvTo ? 0 : 1) + (this.nvTo ? 1 : -1) * ease(clamp((A.t - 0.3) / 0.38, 0, 1)) : a.nvg ? 1 : 0; if (Math.abs(k - this.nvK) > 0.004) { this.nvK = k; drawNvg(this.nv, k); } }
+    if (this.nv) { const A = act && act.type === 'nvg' ? act : null; if (A && this.nvA !== A) this.nvTo = A.on ?? !a.nvg; this.nvA = A; const k = A ? (this.nvTo ? 0 : 1) + (this.nvTo ? 1 : -1) * ease(clamp((A.t - 0.3) / 0.38, 0, 1)) : a.nvg ? 1 : 0; if (Math.abs(k - this.nvK) > 0.004) this.nvPose(k); }
     if (a.work) { // sirviendo el mortero (o recogiéndolo): coge la granada de la caja, la presenta en la boca, la suelta y se aparta
       const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), dx = (a.work[0] - a.x) * 100 - this.upper.x, dy = (a.work[1] - a.y) * 100 - this.upper.y, M = [dx * c0 - dy * s0, dx * s0 + dy * c0], far = Math.hypot(M[0], M[1]), top = far > 46 ? [M[0] * 46 / far, M[1] * 46 / far] : M, box = a.crate ? ((dx, dy) => { const x = (dx * 100 - this.upper.x) * c0 - (dy * 100 - this.upper.y) * s0, y = (dx * 100 - this.upper.x) * s0 + (dy * 100 - this.upper.y) * c0, d = Math.hypot(x, y - 18), m = Math.min(1, 42 / (d || 1)); return [x * m, 18 + (y - 18) * m]; })(a.crate[0] - a.x, a.crate[1] - a.y) : [24, 36], A = act && act.type === 'mortar' ? act : null, t = A ? A.t : 0; sling();
       if (!A) { freeL = [top[0] * 0.86, top[1] * 0.86 - 7]; freeR = [19, 15]; headRot = 0.12; }
@@ -391,8 +330,8 @@ export class Rig {
   // caído en un asiento o arrastrado hacia fuera: sin fuerza, la cabeza vencida, los brazos colgando y la herida empapando la ropa.
   // Muerto, además, sin color; malherido, respira y se aprieta la herida
   limp(a, dt) {
-    const T = [this.torso, this.arms, this.armsL, this.head, this.legs, this.waist]; if (!a) { this.limpT = 0; for (const g of T) g.tint = 0xffffff; this.legs.visible = true; return; }
-    this.limpT = Math.min(1, (this.limpT || 0) + dt * 5); const u = this.limpT, s = a.sideS || 1, P = a.pulled || 0, D = a.gone ? 1 : 0, br = D ? 0 : Math.sin((this.brT = (this.brT || 0) + dt * 2.1)), W = WOUND[a.wound] || WOUND.thorax, g = this.fxG, k = this.k; for (const q of T) q.tint = D ? 0xb3a79f : 0xffffff; this.gun.visible = false;
+    const T = [this.torso, this.arms, this.armsL, this.head, this.legs, this.waist]; if (!a) { this.limpT = 0; for (const g of T) dye(g, 0xffffff); this.drag.clear(); this.legs.visible = true; return; }
+    this.limpT = Math.min(1, (this.limpT || 0) + dt * 5); const u = this.limpT, s = a.sideS || 1, P = a.pulled || 0, D = a.gone ? 1 : 0, br = D ? 0 : Math.sin((this.brT = (this.brT || 0) + dt * 2.1)), W = WOUND[a.wound] || WOUND.thorax, g = this.fxG, k = this.k; for (const q of T) dye(q, D ? 0xb3a79f : 0xffffff); this.gun.visible = false;
     const lean = (1 - P) * u * (D ? 1 : 0.55); this.upper.rotation += s * 0.42 * lean; this.upper.position.x += 3 * lean; this.upper.position.y += s * 5 * lean; this.upper.scale.set(1 + br * 0.012, 1 + br * 0.018);
     this.head.position.set(lerp(2, P ? 1 : D ? 11 : 7, u), s * lerp(0, P ? 5 : D ? 9 : 4, u)); this.head.rotation = s * lerp(0, D ? 1.05 : 0.5, u) + br * 0.03;
     let hr = D ? [17, 13 + s * 4] : [W[0] + 2, W[1] + 3], hl = D ? [3, -29] : [W[0] + 1, W[1] - 3]; if (D && s < 0) { hr = [3, 29]; hl = [17, -13]; } if (P) { const w = Math.sin((this.drT = (this.drT || 0) + dt * 6)) * 2; hr = lerp2(hr, [33, 9 + w], P); hl = lerp2(hl, [33, -9 + w], P); }
@@ -400,7 +339,7 @@ export class Rig {
     // sangre: en la herida, corrida por el pecho y, muerto, también en la cara
     const B = (x, y, r, al, c = 0x5a0f0b) => g.beginFill(c, al * u).drawEllipse(x, y, r, r * 0.8).endFill(); B(W[0], W[1], D ? 9 : 6.5, 0.8); B(W[0] + 3, W[1] + s * 5, D ? 7 : 4, 0.65); B(W[0] - 5, W[1] - 2, 4, 0.55); B(W[0] + 1, W[1], D ? 4.5 : 3.5, 0.9, 0x861a12); if (D) { B(this.head.position.x + 5, this.head.position.y + s * 4, 3.4, 0.75); g.beginFill(0x5a0f0b, 0.7 * u).drawRoundedRect(W[0] - 2, W[1] + (s > 0 ? 0 : -15), 3, 15, 1.5).endFill(); }
     // arrastrado, las piernas van detrás, sueltas
-    this.legs.visible = P < 0.5; if (P >= 0.5) { const c = Math.cos(this.upper.rotation), n = Math.sin(this.upper.rotation), w = this.waist, L = (p) => [p[0] * c - p[1] * n, p[0] * n + p[1] * c], sw = Math.sin((this.drT || 0) * 0.7) * 3; w.clear(); for (const e of [-1, 1]) { const h = L([-8, e * 7]), kn = L([-34, e * 10 + sw]), ft = L([-61, e * 12 - sw * 0.6 + (e > 0 ? 4 : 0)]); w.lineStyle({ width: 14, color: shade(k.pants, 0.7), cap: 'round', join: 'round' }).moveTo(...h).lineTo(...kn).lineTo(...ft).lineStyle({ width: 11.5, color: k.pants, cap: 'round', join: 'round' }).moveTo(...h).lineTo(...kn).lineTo(...ft).lineStyle(0); const b = L([-68, e * 13 - sw * 0.6 + (e > 0 ? 5 : 0)]); w.beginFill(k.boot ?? 0x3a2f22).drawCircle(ft[0], ft[1], 6).drawCircle(b[0], b[1], 5.4).endFill(); } w.tint = D ? 0xb3a79f : 0xffffff; }
+    this.legs.visible = P < 0.5; if (P >= 0.5) { const c = Math.cos(this.upper.rotation), n = Math.sin(this.upper.rotation), w = this.drag, L = (p) => [p[0] * c - p[1] * n, p[0] * n + p[1] * c], sw = Math.sin((this.drT || 0) * 0.7) * 3, K = this.skin; w.begin(); for (const e of [-1, 1]) { const E = e > 0 ? 'R' : 'L', h = L([-8, e * 7]), kn = L([-34, e * 10 + sw]), ft = L([-61, e * 12 - sw * 0.6 + (e > 0 ? 4 : 0)]); w.put(K.get('boot:' + E), ft[0], ft[1], Math.atan2(ft[1] - kn[1], ft[0] - kn[0]), 0.7, 1); w.seg(K.get('shin:' + E), kn, ft, 28); w.seg(K.get('thigh:' + E), h, kn, LEG1); } w.end(); w.tint = D ? 0xb3a79f : 0xffffff; }
   }
   // un punto del mundo en el espacio del tronco (cm)
   toLocal(a, p) { const ur = this.upper.rotation, c = Math.cos(ur), s = Math.sin(ur), z = this.root.scale.x, dx = (p[0] - a.x) / z - this.upper.x, dy = (p[1] - a.y) / z - this.upper.y; return [dx * c + dy * s, -dx * s + dy * c]; }
@@ -408,29 +347,27 @@ export class Rig {
   reach(hr, hl) { const t = this.handT, e = t * t * (3 - 2 * t); if (this.h0 && t < 1) { hr = lerp2(this.h0[0], hr, e); hl = lerp2(this.h0[1], hl, e); } this.hands = [hr, hl]; const c = Math.cos(this.twist || 0), s = -Math.sin(this.twist || 0); this.drawArms([4 * c - 18 * s, 4 * s + 18 * c], hr, 1, [4 * c + 18 * s, 4 * s - 18 * c], hl, -1); }
   // cada brazo en dos tramos: del hombro al codo y del codo a la mano. Con un lanzacohetes al hombro, el tubo descansa encima del primero del derecho
   drawArms(sR, hR, sideR, sL, hL, sideL) {
-    const k = this.k; this.arms.clear(); this.armsL.clear();
+    this.arms.begin(); this.armsL.begin();
     for (let [s, h, side, top] of [[sL, hL, sideL, this.topL], [sR, hR, sideR, this.topR]]) { const g = top ? this.arms : this.armsL, gu = top && !(this.onSh && side === sideR) ? this.arms : this.armsL;
       // codo visto desde arriba: el brazo sobrante se pliega sobre todo hacia abajo (escorzo), así que
       // en planta el codo queda cerca de la línea hombro-mano y solo asoma un poco hacia fuera
       let dx = h[0] - s[0], dy = h[1] - s[1], d = Math.max(1, Math.hypot(dx, dy)); const ux = dx / d, uy = dy / d; if (d > ARM) { const q = Math.min(SHO, d - ARM); s = [s[0] + ux * q, s[1] + uy * q]; if (d - q > ARM) h = [s[0] + ux * ARM, s[1] + uy * ARM]; d = ARM; dx = ux * d; dy = uy * d; }
       const slack = Math.sqrt(Math.max(0, 26.5 * 26.5 - (d / 2) * (d / 2))), out = Math.min(9 + 8 * (this.ov || 0), slack * (0.32 + 0.4 * (this.ov || 0))) * side;
-      const e = [s[0] + dx * 0.48 - uy * out, s[1] + dy * 0.48 + ux * out], R = { join: 'round', cap: 'round' };
-      gu.lineStyle(Object.assign({ width: 10, color: shade(k.uni, 0.8) }, R)).moveTo(s[0], s[1]).lineTo(e[0], e[1]).lineStyle(Object.assign({ width: 8.5, color: k.uni }, R)).moveTo(s[0], s[1]).lineTo(e[0], e[1]).lineStyle(0);
-      g.lineStyle({ width: 8.5, color: k.uni, join: 'round', cap: 'round' }).moveTo(e[0], e[1]).lineTo(h[0], h[1]);
-      g.lineStyle(0).beginFill(k.glove).drawCircle(h[0], h[1], 4.3).endFill();
-      g.beginFill(shade(k.uni, 1.1), 0.5).drawCircle(e[0], e[1], 3).endFill();
+      const e = [s[0] + dx * 0.48 - uy * out, s[1] + dy * 0.48 + ux * out];
+      const E = side > 0 ? 'R' : 'L', K = this.skin, r = Math.atan2(h[1] - e[1], h[0] - e[0]), l = Math.hypot(h[0] - e[0], h[1] - e[1]); gu.seg(K.get('armUp:' + E), s, e, ARM1); g.put(K.get('armLo:' + E), e[0], e[1], r, Math.max(0.3, l / ARM1)); g.put(K.get('hand:' + E), h[0], h[1], r);
     }
+    this.arms.end(); this.armsL.end();
   }
   // en el suelo (render/downed.js): cae, se queda tendido y, si se recupera, se levanta. El cuerpo no gira con la mirada: se queda como cayó y
   // solo cambia de rumbo cuando repta o cuando lo arrastran
   updateDown(a, sp) {
-    const dt = a.dt, k = this.k; if (!(this.dnT > 0)) { this.dnT = 0; this.dF = a.aim + Math.PI; this.dA = a.aim; this.dC = 0; this.dP = 0; this.dt0 = Math.random() * 20; this.dsd = Math.random() < 0.5 ? -1 : 1; if (!this.dg) { this.dg = new PX.Graphics(); this.dgun = new PX.Container(); this.dfx = new PX.Graphics(); this.root.addChild(this.dgun, this.dg, this.dfx); this.body = Object.create(Ragdoll.prototype); } this.dgun.removeChildren().forEach((q) => q.destroy({ children: true })); if (!k.civ) { const q = droppedGun(this.gunId); q.scale.set(1); this.dgun.addChild(q); } }
+    const dt = a.dt, k = this.k; if (!(this.dnT > 0)) { this.dnT = 0; this.dF = a.aim + Math.PI; this.dA = a.aim; this.dC = 0; this.dP = 0; this.dt0 = Math.random() * 20; this.dsd = Math.random() < 0.5 ? -1 : 1; if (!this.dg) { this.dg = new Parts(); this.dgun = new PX.Container(); this.dfx = new PX.Graphics(); this.root.addChild(this.dgun, this.dg, this.dfx); this.body = Object.create(Ragdoll.prototype); } this.dgun.removeChildren().forEach((q) => q.destroy({ children: true })); if (!k.civ) { const q = droppedGun(this.gunId); q.scale.set(1); this.dgun.addChild(q); } }
     let turn = 0; if (a.sit) { const d = angDiff(a.sit.look + Math.PI, this.dF); this.dF += clamp(d, -dt * 3.6, dt * 3.6); this.dA = a.sit.look; turn = Math.abs(d) > 0.25 ? 1 : 0; } this.dnT = clamp(this.dnT + (a.down ? dt / 0.55 : turn ? 0 : -dt / (a.sit ? 1.5 : 0.95)), 0, 1); const UP = a.sit ? SEAT : STAND; this.dt0 += dt; const on = this.dnT > 0, moving = sp > 0.08, drag = !!a.dragged || sp > 0.75;
     if (moving && this.dnT > 0.9) { const w = Math.atan2(a.vy, a.vx), d = angDiff(w, this.dF); this.dF += clamp(d, -dt * 1.5, dt * 1.5); if (!drag) this.dP += sp * dt * 9; } this.dC = clamp(this.dC + (moving && !drag && a.down ? dt : -dt) * 1.5, 0, 1); if (!moving && this.dC > 0 && this.dt1 > 0) { this.dt1 -= dt; this.dC = Math.min(1, this.dC + dt * 1.5); } else if (moving) this.dt1 = 1.6; // tarda un momento en darse la vuelta
     for (const q of [this.legs, this.waist, this.upper]) q.visible = !on; this.dg.visible = this.dgun.visible = this.dfx.visible = on;
-    if (!on) { this.dgun.visible = false; if (this.head.parent !== this.upper) { this.layers(false); this.head.scale.set(1); this.head.rotation = 0; } this.legAng = a.aim; this.hands = null; this.crouch = 1; return; }
+    if (!on) { this.dgun.visible = false; if (this.head.parent !== this.upper) { this.layers(false); this.head.scale.set(1); this.head.rotation = 0; } this.look9(''); this.legAng = a.aim; this.hands = null; this.crouch = 1; return; }
     const e = ease(this.dnT), cr = ease(this.dC), act = a.act && (a.act.type === 'bandage' || a.act.type === 'treat'), L = lying(this.dt0, cr, this.dP, { hurt: a.hurt, treat: act, drag, bad: a.limp ? -a.limp : 0, sd: this.dsd }), cF = Math.cos(this.dF), sF = Math.sin(this.dF), cA = Math.cos(this.dA), sA = Math.sin(this.dA);
-    this.body.fa = this.dF; this.body.P = PT.map((n) => { const p = L[n], q = UP[n], x = p[0] * cF - p[1] * sF, y = p[0] * sF + p[1] * cF, X = q[0] * cA - q[1] * sA, Y = q[0] * sA + q[1] * cA; return { x: lerp(X, x, e), y: lerp(Y, y, e), z: lerp(q[2], p[2], e), r: 0.06 }; }); const n = this.body.normal()[2]; this.body.sgn = (cr < 0.5 ? 1 : -1) * (Math.sign(n) || 1); this.body.draw(this.dg, k, this.head); this.root.setChildIndex(this.head, this.root.children.length - 1);
+    this.body.fa = this.dF; this.body.P = PT.map((n) => { const p = L[n], q = UP[n], x = p[0] * cF - p[1] * sF, y = p[0] * sF + p[1] * cF, X = q[0] * cA - q[1] * sA, Y = q[0] * sA + q[1] * cA; return { x: lerp(X, x, e), y: lerp(Y, y, e), z: lerp(q[2], p[2], e), r: 0.06 }; }); const n = this.body.normal()[2]; this.body.sgn = (cr < 0.5 ? 1 : -1) * (Math.sign(n) || 1); this.body.draw(this.dg, this); this.root.setChildIndex(this.head, this.root.children.length - 1);
     // el arma, en el suelo junto a él; al reptar, cruzada a la espalda
     const on2 = this.dOn = lerp(this.dOn || 0, a.dragged ? 1 : 0, Math.min(1, dt * 5)), gx = lerp(lerp(0.02, 0.05, cr), 0.12, on2), gy = lerp(lerp(-0.62 * this.dsd, 0, cr), 0.02, on2), gz = this.dF + lerp(lerp(0.35, 2.75, cr), 2.6, on2); // si lo arrastran, el arma va sobre él
     this.dgun.position.set((gx * cF - gy * sF) * 100 * LIE * e, (gx * sF + gy * cF) * 100 * LIE * e); this.dgun.rotation = lerp(this.dA, gz, e); this.dgun.scale.set(0.96); { const top = cr > 0.55 || on2 > 0.5, i = this.root.getChildIndex(this.dgun), j = this.root.getChildIndex(this.dg); if (top !== i > j) this.root.setChildIndex(this.dgun, j); }
@@ -442,7 +379,7 @@ export class Rig {
   // o = { ang (dirección de la bala), aim, part, E, vx, vy, crouch, world, x, y }
   die(o) {
     const live = this.dnT > 0.6 ? this.body : null; if (live) { o = Object.assign({}, o, { lying: 1, aim: this.dF }); if (this.dg) this.dg.visible = this.dgun.visible = this.dfx.visible = false; }
-    this.deadT = 0; this.rag = new Ragdoll(o); if (live) this.rag.P.forEach((p, i) => { const q = live.P[i]; p.x = p.px = q.x; p.y = p.py = q.y; p.z = p.pz = q.z; }); if (live) this.rag.sgn = live.sgn; this.ragG = new PX.Graphics(); this.root.addChild(this.ragG);
+    this.deadT = 0; this.rag = new Ragdoll(o); if (live) this.rag.P.forEach((p, i) => { const q = live.P[i]; p.x = p.px = q.x; p.y = p.py = q.y; p.z = p.pz = q.z; }); if (live) this.rag.sgn = live.sgn; this.ragG = new Parts(); this.root.addChild(this.ragG);
     this.legs.visible = false; this.upper.visible = false; this.root.scale.set(0.01);
   }
   updateDead(a) {
@@ -450,7 +387,7 @@ export class Rig {
     this.deadT += a.dt; const R = this.rag; if (!R) return;
     if (!R.asleep) {
       R.update(a.dt, (ev) => this.onRagEvent && this.onRagEvent(ev, R));
-      R.draw(this.ragG, this.k, this.head);
+      R.draw(this.ragG, this);
     }
   }
   bodyCenter() { if (!this.rag) return [this.root.x, this.root.y]; const c = this.rag.center(); return [this.root.x + c[0] * LIE, this.root.y + c[1] * LIE]; }
@@ -634,48 +571,29 @@ export class Ragdoll {
     }
   }
   // dibujo cenital en cm: piernas, tronco, brazos y cabeza ordenados por altura
-  draw(g, k, headG) {
-    const P = this.P, S = LIE * 100, q = (n) => P[IX[n]]; // mismas proporciones que de pie: hombros, casco y miembros del mismo grueso, y el largo algo recogido
+  // g: piezas (skins.js) · rig: de quién es el cuerpo
+  draw(g, rig) {
+    const P = this.P, S = LIE * 100, q = (n) => P[IX[n]], K = rig.skin, headG = rig.head; // mismas proporciones que de pie: hombros, casco y miembros del mismo grueso, y el largo algo recogido
     const n = this.normal(), up = n[2] * this.sgn / (Math.hypot(n[0], n[1], n[2]) || 1); // >0 boca arriba
-    const items = [];
-    const seg = (a, b, w, col, zAdd = 0) => items.push({ z: (q(a).z + q(b).z) / 2 + zAdd, f: () => { const A = q(a), B = q(b); g.lineStyle({ width: w * (1 + A.z * 0.06), color: col, alpha: 1, cap: 'round', join: 'round' }).moveTo(A.x * S, A.y * S).lineTo(B.x * S, B.y * S); } });
-    const pants = k.pants, pantsD = shade(k.pants, 0.82), uni = k.uni, uniD = shade(k.uni, 0.8);
-    for (const sd of ['L', 'R']) {
-      seg('hip' + sd, 'kn' + sd, 12.2, sd === 'L' ? pantsD : pants); seg('kn' + sd, 'ft' + sd, 10, sd === 'L' ? pantsD : pants);
-      items.push({ z: q('ft' + sd).z + 0.01, f: () => { const K = q('kn' + sd), F = q('ft' + sd); const a = Math.atan2(F.y - K.y, F.x - K.x), len = Math.hypot(F.x - K.x, F.y - K.y);
-        const bl = 8 + 6 * clamp(1 - len / 0.45, 0, 1); g.lineStyle(0).beginFill(k.boot).drawEllipse(F.x * S, F.y * S, 5.8, 5.5).endFill();
-        g.beginFill(k.boot).drawCircle(F.x * S + Math.cos(a) * bl * 0.4, F.y * S + Math.sin(a) * bl * 0.4, 5.2).endFill(); } });
-      seg('sh' + sd, 'el' + sd, 9.5, sd === 'L' ? uniD : uni, 0.02); seg('el' + sd, 'h' + sd, 8.5, sd === 'L' ? uniD : uni, 0.02);
-      items.push({ z: q('h' + sd).z + 0.03, f: () => { const H = q('h' + sd); g.lineStyle(0).beginFill(k.glove).drawCircle(H.x * S, H.y * S, 4.4).endFill(); } });
+    const items = [], at = (p) => [p.x * S, p.y * S];
+    const seg = (a, b, w, piece, L, f, zAdd = 0) => { const A = q(a), B = q(b); items.push({ z: (A.z + B.z) / 2 + zAdd, f: () => g.seg(K.get(piece), at(A), at(B), L, w * (1 + (A.z + B.z) * 0.03), grey(f)) }); };
+    for (const sd of ['L', 'R']) { const f = sd === 'L' ? 0.88 : 1;
+      seg('hip' + sd, 'kn' + sd, 0.9, 'thigh:' + sd, LEG1, f, 0.005); seg('kn' + sd, 'ft' + sd, 0.92, 'shin:' + sd, 28, f);
+      items.push({ z: q('ft' + sd).z + 0.01, f: () => { const A = q('kn' + sd), F = q('ft' + sd), a = Math.atan2(F.y - A.y, F.x - A.x), l = Math.hypot(F.x - A.x, F.y - A.y), e = clamp(1 - l / 0.45, 0, 1); g.put(K.get('boot:' + sd), F.x * S + Math.cos(a) * 3, F.y * S + Math.sin(a) * 3, a + (up > 0 ? (sd === 'L' ? 0.35 : -0.35) : 0), 0.58 + e * 0.34 + (up < -0.3 ? 0.2 : 0), 1); } });
+      seg('sh' + sd, 'el' + sd, 0.92, 'armUp:' + sd, ARM1, f, 0.02); seg('el' + sd, 'h' + sd, 0.95, 'armLo:' + sd, ARM1, f, 0.02);
+      items.push({ z: q('h' + sd).z + 0.03, f: () => { const E = q('el' + sd), H = q('h' + sd); g.put(K.get('hand:' + sd), H.x * S, H.y * S, Math.atan2(H.y - E.y, H.x - E.x), 0.95, 0.95); } });
     }
-    // tronco: pecho y abdomen como elipses orientadas por la columna y el eje de hombros (con escorzo real),
-    // chaleco con portacargadores si yace boca arriba, mochila o espalda si yace boca abajo
+    // tronco: el pecho si yace boca arriba, la espalda si yace boca abajo, encogido según se le vea de frente o de canto
     items.push({ z: (q('neck').z + q('pelvis').z) / 2, f: () => {
-      const a = q('shL'), b = q('shR'), ne = q('neck'), pe = q('pelvis'), hl = q('hipL'), hr = q('hipR');
-      let sx = ne.x - pe.x, sy = ne.y - pe.y; const Ls = Math.hypot(sx, sy); if (Ls < 1e-3) { sx = Math.cos(this.fa); sy = Math.sin(this.fa); } else { sx /= Ls; sy /= Ls; }
-      const sang = Math.atan2(sy, sx), Wsh = Math.hypot(b.x - a.x, b.y - a.y), Whp = Math.hypot(hr.x - hl.x, hr.y - hl.y);
-      const P2 = (t) => [(ne.x + (pe.x - ne.x) * t) * S, (ne.y + (pe.y - ne.y) * t) * S];
-      const ell = (c, rs, ru, col) => { const pts = []; for (let k = 0; k < 18; k++) { const t = (k / 18) * 6.2832, ls = Math.cos(t) * rs, lu = Math.sin(t) * ru; pts.push(c[0] + ls * sx - lu * sy, c[1] + ls * sy + lu * sx); } g.beginFill(col).drawPolygon(pts).endFill(); };
-      const rect = (c, rs, ru, col, rr = 0.25) => { const pts = []; for (let k = 0; k < 20; k++) { const t = (k / 20) * 6.2832, cs = Math.cos(t), sn = Math.sin(t); const e = 1 - rr, ls = Math.sign(cs) * Math.pow(Math.abs(cs), e) * rs, lu = Math.sign(sn) * Math.pow(Math.abs(sn), e) * ru; pts.push(c[0] + ls * sx - lu * sy, c[1] + ls * sy + lu * sx); } g.beginFill(col).drawPolygon(pts).endFill(); };
-      const C = P2(0.28), A = P2(0.72), half = Math.max(8, Wsh * S / 2 + 6), halfH = Math.max(7, Whp * S / 2 + 6);
-      g.lineStyle(0);
-      ell(P2(1.0), 10, halfH, pantsD); // caderas
-      ell(A, 15, halfH * 0.95 + 1.5, uniD); ell(C, 17, half + 1.5, uniD); ell(A, 13.5, halfH * 0.95, uni); ell(C, 15.5, half, uni);
-      const V = P2(0.45);
-      rect(V, 17.5, half * 0.82, shade(k.vest, 0.72)); rect(V, 16, half * 0.76, k.vest);
-      if (up > 0) { for (const t of [-0.55, 0, 0.55]) { const cx = V[0] - sx * 7 - sy * t * half * 0.9, cy = V[1] - sy * 7 + sx * t * half * 0.9; g.beginFill(shade(k.pouch, 0.78)).drawCircle(cx, cy, 3.8).endFill(); g.beginFill(k.pouch).drawCircle(cx - 0.6, cy - 0.6, 3).endFill(); } }
-      else if (k.pack) { rect(P2(0.42), 13, half * 0.62, shade(k.pack, 0.75)); rect(P2(0.42), 11.5, half * 0.55, k.pack); }
-      else { g.lineStyle(2, shade(k.vest, 0.6), 0.9).moveTo(V[0] + sx * 8 - sy * half * 0.4, V[1] + sy * 8 + sx * half * 0.4).lineTo(V[0] + sx * 8 + sy * half * 0.4, V[1] + sy * 8 - sx * half * 0.4).lineStyle(0); }
-      // cinturón
-      const Bt = P2(0.84); g.lineStyle(3, 0x1e1c18, 0.9).moveTo(Bt[0] - sy * halfH, Bt[1] + sx * halfH).lineTo(Bt[0] + sy * halfH, Bt[1] - sx * halfH).lineStyle(0);
+      const a = q('shL'), b = q('shR'), ne = q('neck'), pe = q('pelvis'); let sx = ne.x - pe.x, sy = ne.y - pe.y; const Ls = Math.hypot(sx, sy); if (Ls < 1e-3) { sx = Math.cos(this.fa); sy = Math.sin(this.fa); }
+      const half = Math.max(9.5, Math.hypot(b.x - a.x, b.y - a.y) * S / 2 + 6); g.put(rig.body9.get(`lie:${up > 0 ? 1 : 0}:${rig.vested}`), (ne.x + pe.x) / 2 * S, (ne.y + pe.y) / 2 * S, Math.atan2(sy, sx), Math.max(0.42, Ls * S / LONG), half / HALF);
     } });
     items.sort((p, r) => p.z - r.z);
-    g.clear(); for (const it of items) it.f(); g.lineStyle(0);
-    // cabeza: reutiliza el gráfico del casco/pañuelo. La frente va hacia donde mira el pecho: boca arriba queda del lado de los pies, boca abajo del
-    // lado contrario, y de pie o sentado hacia delante
+    g.begin(); for (const it of items) it.f(); g.end();
+    // cabeza: boca arriba, la cara, con la coronilla hacia fuera del cuerpo. Boca abajo, la de siempre, con la frente donde mira el pecho
     const H = q('head'), N = q('neck'); headG.visible = true; if (headG.parent !== g.parent) g.parent.addChild(headG);
     headG.position.set(H.x * S, H.y * S); headG.scale.set(1 + H.z * 0.05);
-    { const nl = (this.sgn || 1) / (Math.hypot(n[0], n[1], n[2]) || 1), vx = H.x - N.x, vy = H.y - N.y, vl = Math.hypot(vx, vy, H.z - N.z) || 1, fx = n[0] * nl - vx / vl * up, fy = n[1] * nl - vy / vl * up; if (Math.hypot(fx, fy) > 0.08) headG.rotation = Math.atan2(fy, fx); }
+    { const nl = (this.sgn || 1) / (Math.hypot(n[0], n[1], n[2]) || 1), vx = H.x - N.x, vy = H.y - N.y, vl = Math.hypot(vx, vy, H.z - N.z) || 1, fx = n[0] * nl - vx / vl * up, fy = n[1] * nl - vy / vl * up; const face = H.z > 0.75 ? '' : up > 0.2 ? 'face' : up < -0.2 && rig.rag ? 'nape' : ''; rig.look9(face); if (face) { if (Math.hypot(vx, vy) > 0.03) headG.rotation = Math.atan2(vy, vx); } else if (Math.hypot(fx, fy) > 0.08) headG.rotation = Math.atan2(fy, fx); }
     if (up < 0 && !this.flipped) { this.flipped = true; } headG.alpha = 1;
   }
 }
