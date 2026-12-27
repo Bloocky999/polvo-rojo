@@ -1,6 +1,7 @@
 // Reconquista: la campaña de Karzhán. 50 sectores en manos de la milicia, bases avanzadas que levantan los jugadores, material que hay que
 // ganar y transportar, y un enemigo que se va poniendo en guardia. Solo piensa en el anfitrión; a los invitados les llega view().
 // La gente, los vehículos y los objetos los ponen las piezas de siempre (Zeus, vehículos, IA): aquí se decide qué, dónde y cuándo.
+import { Staff } from './staff.js';
 import { Actor } from '../sim/actors.js';
 import { FriendlyAI } from '../sim/ai.js';
 import { buildLoadout, SQUAD_MAX } from '../sim/items.js';
@@ -86,7 +87,7 @@ export class Lib {
   }
   // el cambio: deja de ser un vecino y pasa a ser un miliciano con su misma ropa
   join(c) {
-    const g = this.g, a = c.a, id = this.secOf((g.civil.siteAt(a.x, a.y) || {}).id), x = a.x, y = a.y, dir = a.aim, seed = a.id; c.arm = 0; if (!a.alive || a.downed) return; if (c.h) c.h.dead++; g.zeus.gone(a); const ai = g.spawnHostile({ sq: 'Vecinos ' + (id || 0), x, y, dir, wpn: this.R() < 0.75 ? 'akm' : 'ak74', st: 'idle', reb: seed }); if (!ai) return; ai.a.x = ai.a.px = x; ai.a.y = ai.a.py = y; ai.sec = id; ai.post = -1; if (id && !this.mine(id)) { const M = this.men.get(id) || { L: [], n: 0 }; M.L.push(ai); M.n++; this.men.set(id, M); }
+    const g = this.g, a = c.a, id = this.secOf((g.civil.siteAt(a.x, a.y) || {}).id), x = a.x, y = a.y, dir = a.aim, seed = a.id; c.arm = 0; if (!a.alive || a.downed) return; if (c.h) c.h.dead++; g.zeus.gone(a); const ai = g.spawnHostile({ sq: 'Vecinos ' + (id || 0), x, y, dir, wpn: this.R() < 0.75 ? 'akm' : 'ak74', st: 'idle', reb: seed }); if (!ai) return; ai.a.x = ai.a.px = x; ai.a.y = ai.a.py = y; ai.sec = id; ai.pst = -1; if (id && !this.mine(id)) { const M = this.men.get(id) || { L: [], n: 0 }; M.L.push(ai); M.n++; this.men.set(id, M); }
     const h = this.humans.sort((p, q) => dist(p.x, p.y, x, y) - dist(q.x, q.y, x, y))[0]; if (h) { ai.know = { x: h.x + rnd(-3, 3), y: h.y + rnd(-3, 3), t: g.time, seen: false, conf: 0.6 }; ai.set('investigate'); }
   }
   // ---------------------------------------------------------------- arranque
@@ -122,7 +123,7 @@ export class Lib {
   // ---------------------------------------------------------------- milicia: cada trozo que se carga por primera vez trae a los suyos
   populate(k, D) {
     const g = this.g, T = this.T, P = T.posts.find((p) => p.key === k), site = T.siteOfChunk(k % T.C, (k / T.C) | 0), id = P ? P.sec : site ? site.sec : 0, L = D.spawns; D.spawns = null; if (!L.length && !P) return; if (id && this.mine(id)) return; if (P && this.s.gone.includes(P.id)) return; if (!P && !id) return;
-    const cw = this.cap.weight(id, k, P); if (!cw) return; const w = clamp((id ? this.s.str[id] ?? 1 : 1) * DIF[g.diff] * cw, 0, 1.2), ex = Math.max(DIF[g.diff] > 1 ? 0.2 : 0, id ? ((this.s.str[id] ?? 1) - 1) * 0.9 : 0), out = [], add = (ai) => { if (!ai) return; ai.sec = id; ai.post = P ? P.id : -1; out.push(ai); };
+    const cw = this.cap.weight(id, k, P); if (!cw) return; const w = clamp((id ? this.s.str[id] ?? 1 : 1) * DIF[g.diff] * cw, 0, 1.2), ex = Math.max(DIF[g.diff] > 1 ? 0.2 : 0, id ? ((this.s.str[id] ?? 1) - 1) * 0.9 : 0), out = [], add = (ai) => { if (!ai) return; ai.sec = id; ai.pst = P ? P.id : -1; out.push(ai); };
     { const C = new Map(); for (const q of L) C.set(q.sq, (C.get(q.sq) || []).concat(q)); for (const G of C.values()) giveMedic(G, 2); }
     { const st = id ? this.s.str[id] ?? 1 : 1; if (st < 0.45) { const G = [...new Set(L.map((q) => q.sq))].filter(() => this.R() > st / 0.45); for (let i = L.length - 1; i >= 0; i--) if (G.includes(L[i].sq)) L.splice(i, 1); } } // casi vacío: faltan células enteras, no solo hombres sueltos
     for (const q of L) if (q.mount !== undefined || q.role === 'leader' || q.role === 'medic' || this.R() < w) add(g.spawnHostile(q)); if (ex > 0) for (const q of L) if (q.mount === undefined && !q.route && this.R() < ex) add(g.spawnHostile(Object.assign({}, q, { x: q.x + rnd(-1.5, 1.5), y: q.y + rnd(-1.5, 1.5), role: undefined })));
@@ -130,8 +131,8 @@ export class Lib {
     if (id) { const M = this.men.get(id) || { L: [], n: 0 }; M.L.push(...out); if (!P) M.n += out.length; this.men.set(id, M); }
   }
   // blindado en su hoyo o technical dentro del reducto
-  dig(P, out, id) { const g = this.g, c = Math.cos(P.dir), s = Math.sin(P.dir), dug = P.kind === 'dugin', type = dug ? 'bmp1' : 'technical', v = g.stream.park1(type, (dug ? [[0, 0], [-0.4, 0], [-0.8, 0]] : [[7.4, 0.6], [2, 0], [4, 3]]).map(([u, w]) => [P.x + u * c - w * s, P.y + u * s + w * c]), P.dir); if (!v) return; if (dug) { v.fixed = 1; v.rest = 2; } for (const seat of dug ? [2, 1, 0] : [2]) { const ai = g.spawnHostile({ sq: (dug ? 'Blindado ' : 'Reducto ') + (P.id + 1), x: v.x, y: v.y, dir: v.h, wpn: 'akm', st: 'idle', role: seat === 2 ? 'gunner' : undefined }); if (!ai) continue; ai.sec = id; ai.post = P.id; g.vehicles.sit(v, seat, ai.a); out.push(ai); } }
-  alive(id, posts) { const M = this.men.get(id); return M ? M.L.filter((q) => q.a.alive && !q.a.gone && !q.a.downed && (posts || q.post < 0)) : []; }
+  dig(P, out, id) { const g = this.g, c = Math.cos(P.dir), s = Math.sin(P.dir), dug = P.kind === 'dugin', type = dug ? 'bmp1' : 'technical', v = g.stream.park1(type, (dug ? [[0, 0], [-0.4, 0], [-0.8, 0]] : [[7.4, 0.6], [2, 0], [4, 3]]).map(([u, w]) => [P.x + u * c - w * s, P.y + u * s + w * c]), P.dir); if (!v) return; if (dug) { v.fixed = 1; v.rest = 2; } for (const seat of dug ? [2, 1, 0] : [2]) { const ai = g.spawnHostile({ sq: (dug ? 'Blindado ' : 'Reducto ') + (P.id + 1), x: v.x, y: v.y, dir: v.h, wpn: 'akm', st: 'idle', role: seat === 2 ? 'gunner' : undefined }); if (!ai) continue; ai.sec = id; ai.pst = P.id; g.vehicles.sit(v, seat, ai.a); out.push(ai); } }
+  alive(id, posts) { const M = this.men.get(id); return M ? M.L.filter((q) => q.a.alive && !q.a.gone && !q.a.downed && (posts || q.pst < 0)) : []; }
   // trozos del sector que nadie ha pisado todavía: ahí queda gente sin contar
   unseen(S0) { let n = 0; for (const s of S0.sites) for (let y = s.c[1]; y < s.c[3]; y++) for (let x = s.c[0]; x < s.c[2]; x++) if (!this.g.stream.done.has(y * this.T.C + x)) n++; if (S0.t === 'torre' && S0.posts[0] && !this.g.stream.done.has(S0.posts[0].key)) n++; return n; }
   // ---------------------------------------------------------------- paso
@@ -146,7 +147,7 @@ export class Lib {
   zones(dt) {
     const g = this.g, H = this.humans; this.act = null; for (const S0 of this.T.secs) {
       const id = S0.id, tw = S0.t === 'torre', d = Math.min(...H.map((h) => Math.max(S0.r[0] - h.x, h.x - S0.r[2], S0.r[1] - h.y, h.y - S0.r[3], 0)), 1e9); if (d > 420) continue; if (d < 240 && !this.s.kn.includes(id)) { this.s.kn.push(id); this.push = 1; } if (this.mine(id)) continue;
-      const M = this.alive(id, true), T0 = this.alive(id, tw), inn = H.filter((h) => !h.downed && inbox(S0.r, 22, h.x, h.y)).length, fire = d < 200 && M.some((q) => ['combat', 'reposition'].includes(q.state)); if (fire) { this.call(S0); if (S0.t === 'base') this.armour(S0); } if (S0.t === 'capital') continue; const al = this.co ? this.co.at(S0.r, 22) : 0;
+      const M = this.alive(id, true), T0 = this.alive(id, tw), inn = H.filter((h) => !h.downed && inbox(S0.r, 22, h.x, h.y)).length, fire = d < 200 && M.some((q) => ['combat', 'reposition'].includes(q.state)); if (fire) { this.call(S0); if (S0.t === 'base') this.armour(S0); } if (d < 260 && M.length) (this.staff || (this.staff = new Staff(this))).defend(S0, M, S0, dt); if (S0.t === 'capital') continue; const al = this.co ? this.co.at(S0.r, 22) : 0;
       if (!inn && al < 3) { const p = this.hold.get(id); if (p) { p > dt * 2 ? this.hold.set(id, p - dt * 2) : this.hold.delete(id); } continue; }
       const rest = this.unseen(S0), n0 = tw ? Math.max(1, (this.men.get(id) || { L: [] }).L.length) : Math.max(1, (this.men.get(id) || { n: 0 }).n), few = T0.filter((q) => inbox(S0.r, 40, q.a.x, q.a.y)).length + (this.waves.some((w) => w.sec === id && !w.over && w.here) ? 9 : 0), ok = !rest && few <= Math.max(1, Math.floor(n0 * 0.14));
       if (!this.act) this.act = { id, few, rest, n0 }; let p = this.hold.get(id) || 0; p = ok ? p + dt * (1 + Math.max(0, inn - 1) * 0.25) : Math.max(0, p - dt); this.hold.set(id, p); if (this.act.id === id) this.act.p = p / 18; if (p >= 18) this.win(S0);
@@ -199,7 +200,7 @@ export class Lib {
     const g = this.g, Z = g.zeus; for (const w of this.waves.slice()) {
       if (w.over) { this.waves.splice(this.waves.indexOf(w), 1); continue; } if (w.col) { this.pool.step(w); continue; }
       if (!w.G) { if (!w.x) { const v = this.gate(w.tx, w.ty, w.r0 || 330, w.r1 || 700); if (!v) { if (g.time - w.t > 60) w.over = 1; continue; } w.x = v.x; w.y = v.y; const R = this.T.route(v.x, v.y, w.tx, w.ty, 'wheels'); w.dir = R && R.length > 1 ? Math.atan2(R[1][1] - v.y, R[1][0] - v.x) : 0; continue; } if (!g.world.loadedAt(w.x, w.y)) { if (g.time - w.t > 90) w.over = 1; continue; }
-        const G = Z.squad(w.k, w.x, w.y, w.dir); if (!G || !G.order) { if ((w.try = (w.try || 0) + 1) > 6) w.over = 1; else w.x = 0; continue; } w.G = G; w.t1 = g.time; G.order({ k: w.wp || 'sad', x: w.tx, y: w.ty }); if ((w.wp || 'sad') === 'sad') G.order({ k: 'defend', x: w.tx, y: w.ty }, true); for (const q of G.ais) { q.wave = 1; q.sec = 0; } if (w.made) w.made(w); continue; }
+        const G = Z.squad(w.k, w.x, w.y, w.dir); if (!G || !G.order) { if ((w.try = (w.try || 0) + 1) > 6) w.over = 1; else w.x = 0; continue; } w.G = G; w.t1 = g.time; G.order({ k: w.wp || 'sad', x: w.tx, y: w.ty }); w.wp || this.pool.orders(w); if ((w.wp || 'sad') === 'sad') G.order({ k: 'defend', x: w.tx, y: w.ty }, true); for (const q of G.ais) { q.wave = 1; q.sec = 0; } if (w.made) w.made(w); continue; }
       const L = w.G.up, l = w.G.lead; if (!l) { w.over = 1; if (w.dead) w.dead(w); continue; } w.x = l.a.x; w.y = l.a.y; w.here = dist(w.x, w.y, w.tx, w.ty) < 120; if (this.near(w.x, w.y) > 1100 && g.time - w.t1 > 30 && !w.keep) { this.drop(w); w.over = 1; } else if (L.length && w.here && g.time - w.t1 > 420 && !w.keep) w.over = 1;
     }
   }

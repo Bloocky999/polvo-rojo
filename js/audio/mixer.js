@@ -4,14 +4,14 @@
 //   · El limitador del navegador llegaba justo al máximo y deformaba un poco los graves (1 %). El de aquí ve venir el golpe unos milisegundos antes y baja con suavidad.
 export const MAX = 48, SAME = 4;
 export class Voices {
-  constructor(C) { this.C = C; this.L = new Set(); this.cut = 0; this.lost = 0; }
+  constructor(C) { this.C = C; this.L = new Set(); this.cut = 0; this.lost = 0; this.max = MAX; }
   get n() { return this.L.size; }
   // cuánto se oye ahora mismo una voz: las colas se van apagando; lo que se dice con palabras no
   static now(v, t) { const a = t - v.t; return v.say ? v.lvl * 3 : a <= 0 ? v.lvl : v.lvl * Math.exp(-4.5 * a / v.dur); }
   // ¿cabe otra de este nivel? Si hace falta, quita la que menos se oye
   room(lvl, id, say) {
     const t = this.C.currentTime; if (id) { let n = 0, old = null; for (const v of this.L) if (v.id === id) { n++; if (!old || v.t < old.t) old = v; } if (n >= SAME) this.drop(old, 0.09); }
-    if (this.L.size < MAX) return true; let w = null, q = 1e9; for (const v of this.L) { const k = Voices.now(v, t); if (k < q) { q = k; w = v; } } if (q >= (say ? lvl * 3 : lvl)) { this.lost++; return false; } this.drop(w, 0.03); return true;
+    if (this.L.size < this.max) return true; let w = null, q = 1e9; for (const v of this.L) { const k = Voices.now(v, t); if (k < q) { q = k; w = v; } } if (q >= (say ? lvl * 3 : lvl)) { this.lost++; return false; } this.drop(w, 0.03); return true;
   }
   add(v) { this.L.add(v); return v; }
   end(v) { this.L.delete(v); }

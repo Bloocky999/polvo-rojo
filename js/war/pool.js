@@ -70,7 +70,9 @@ export class Pool {
   car(w) { const v = w.q && this.live.get(w.q); return v && !v.dead && !v.over ? v : null; }
   // subir si hay vehículo a mano, ir, y al llegar pelear o quedarse
   orders(w) {
-    const G = w.G, v = this.car(w), l = G.lead, k = w.wp || 'sad'; if (!l) return; const ride = v && dist(v.x, v.y, l.a.x, l.a.y) < 160 && G.up.some((m) => m.a.veh !== v); if (ride) G.order({ k: 'getin', vs: [v.id], x: v.x, y: v.y }); G.order({ k, x: w.tx, y: w.ty }, !!ride); if (k === 'sad') G.order({ k: 'defend', x: w.tx, y: w.ty }, true);
+    const G = w.G, v = this.car(w), l = G.lead, k = w.wp || 'sad'; if (!l) return; const ride = v && dist(v.x, v.y, l.a.x, l.a.y) < 160 && G.up.some((m) => m.a.veh !== v); if (ride) G.order({ k: 'getin', vs: [v.id], x: v.x, y: v.y }); // a tomar un sitio se va por saltos y cada grupo por un lado; a una persona o de patrulla, como siempre
+    const take = k === 'sad' && (w.atk || w.sec || w.cap || w.pl) && dist(l.a.x, l.a.y, w.tx, w.ty) > 40, same = (o) => o !== w && !o.over && !o.back && o.G && Math.abs(o.tx - w.tx) + Math.abs(o.ty - w.ty) < 60; if (take && w.sd === undefined) { const N = this.L.waves.filter((o) => o !== w && same(o)).map((o) => o.sd); w.sd = [0, 1.45, -1.45, 2.6].find((s) => !N.includes(s)) ?? rnd(-2.6, 2.6); }
+    G.order(take ? { k: 'take', x: w.tx, y: w.ty, X: w.tx, Y: w.ty, r: 24, sd: w.sd, mates: () => this.L.waves.filter((o) => o === w || same(o)).map((o) => o.G) } : { k, x: w.tx, y: w.ty }, !!ride); if (k === 'sad') G.order({ k: 'defend', x: w.tx, y: w.ty, r: 24 }, true);
   }
   // ---------------------------------------------------------------- una columna, cada medio segundo
   step(w) {
@@ -93,7 +95,7 @@ export class Pool {
     const q = w.q && this.get(w.q); if (q && q.s !== S.id) { q.s = S.id; delete q.x; } w.src = S.id; w.tx = q && q.x !== undefined ? q.x : S.x; w.ty = q && q.y !== undefined ? q.y : S.y; w.wp = 'move'; if (w.G) { w.tries = 0; this.orders(w); } else { const n = this.trip(w, [w.x, w.y], w.pace); if (!n) this.home(w); }
   }
   // en casa: el vehículo queda aparcado y la gente vuelve a ser de allí
-  home(w) { const L = this.L, q = w.q && this.get(w.q), v = this.car(w); w.over = 1; if (w.G) { const M = L.men.get(w.src) || { L: [], n: 0 }; for (const m of w.G.up) { m.wave = 0; m.sec = w.src; m.post = -1; M.L.push(m); } L.men.set(w.src, M); w.G.order({ k: 'out', x: w.x, y: w.y }); w.G.order({ k: 'defend', x: w.x, y: w.y }, true); } else L.s.str[w.src] = clamp((L.s.str[w.src] ?? 1) + w.men * 0.012, 0, 1); if (q) { q.o = 0; if (v) { v.pilot = null; q.x = +v.x.toFixed(1); q.y = +v.y.toFixed(1); q.h = +v.h.toFixed(2); } } }
+  home(w) { const L = this.L, q = w.q && this.get(w.q), v = this.car(w); w.over = 1; if (w.G) { const M = L.men.get(w.src) || { L: [], n: 0 }; for (const m of w.G.up) { m.wave = 0; m.sec = w.src; m.pst = -1; M.L.push(m); } L.men.set(w.src, M); w.G.order({ k: 'out', x: w.x, y: w.y }); w.G.order({ k: 'defend', x: w.x, y: w.y }, true); } else L.s.str[w.src] = clamp((L.s.str[w.src] ?? 1) + w.men * 0.012, 0, 1); if (q) { q.o = 0; if (v) { v.pilot = null; q.x = +v.x.toFixed(1); q.y = +v.y.toFixed(1); q.h = +v.h.toFixed(2); } } }
   show(w) {
     const g = this.g, Z = g.zeus, G = Z.squad(w.q ? w.k : { c_tech: 'c_cell', c_truck: 'c_squad', c_bmp: 'c_aslt' }[w.k] || w.k, w.x, w.y, w.dir || 0); if (!G || !G.order) return; for (const m of G.ais.slice().reverse()) if (G.ais.length > Math.max(2, w.men)) Z.gone(m.a); w.G = G; w.t1 = g.time; for (const m of G.ais) { m.wave = 1; m.sec = 0; } const v = G.cars[0], q = w.q && this.get(w.q); if (v && q) this.own(q, v); this.orders(w); w.made?.(w);
   }

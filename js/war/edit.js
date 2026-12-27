@@ -25,7 +25,7 @@ export class WarEdit {
   bye(q, run) { const a = q.a, v = a.veh; if (!a.alive || a.gone) return; if (run && !v && !a.mount && !a.downed && !a.asleep && q.set && this.seen(a.x, a.y, 130)) { q.know = null; q.sec = 0; q.set('flee'); return; } this.g.zeus.gone(a); if (v && (v.fixed || v.type === 'technical') && !v.pool && !v.seats.some((o) => o && o.alive)) this.g.zeus.del({ k: 'v', id: v.id }); }
   out(id, r) {
     const L = this.L, M = L.men.get(id), mine = L.mine(id), A = new Set(M ? M.L : []); for (const q of this.g.hostiles) if (q.sec === id && !q.wave) A.add(q); for (const q of A) if (!r || inr(r, 3, q.a.x, q.a.y)) this.bye(q, mine);
-    if (r && M) { M.L = M.L.filter((q) => q.a.alive && !q.a.gone && q.sec === id); M.n = M.L.filter((q) => q.post < 0).length; } else L.men.delete(id); if (!r) for (const p of this.T.secs[id - 1].posts) L.posts.delete(p.id);
+    if (r && M) { M.L = M.L.filter((q) => q.a.alive && !q.a.gone && q.sec === id); M.n = M.L.filter((q) => q.pst < 0).length; } else L.men.delete(id); if (!r) for (const p of this.T.secs[id - 1].posts) L.posts.delete(p.id);
   }
   // trozos del mapa de un sector
   keys(S, r) { const C = this.T.C, K = new Set(); for (const q of S.sites) for (let y = q.c[1]; y < q.c[3]; y++) for (let x = q.c[0]; x < q.c[2]; x++) if (!r || inr(r, 1, (x + 0.5) * CH_M, (y + 0.5) * CH_M)) K.add(y * C + x); if (!r) for (const p of S.posts) K.add(p.key); return K; }
@@ -77,7 +77,7 @@ export class WarEdit {
   gar(k) { if (this.L.s.gar.includes(k)) this.ungar(k); else this.L.s.gar.push(k); }
   // ---------------------------------------------------------------- posiciones: trincheras, nidos, fosos…
   post(id, on) { const s = this.L.s, p = this.T.posts.find((q) => q.id === id); if (!p || s.gone.includes(id) === !on) return false; if (on) s.gone = s.gone.filter((k) => k !== id); else s.gone.push(id); this.repost(p); this.L.push = 1; return true; }
-  repost(p) { const L = this.L; for (const q of [...this.g.hostiles, ...this.g.stream.sleeping]) if (q.post === p.id) this.bye(q); L.posts.delete(p.id); if (!L.s.gone.includes(p.id) && !(p.sec && L.mine(p.sec))) this.fill(p.key); }
+  repost(p) { const L = this.L; for (const q of [...this.g.hostiles, ...this.g.stream.sleeping]) if (q.pst === p.id) this.bye(q); L.posts.delete(p.id); if (!L.s.gone.includes(p.id) && !(p.sec && L.mine(p.sec))) this.fill(p.key); }
   // ---------------------------------------------------------------- territorio a pincel. to: 1 nuestro, -1 de la milicia, 0 como estaba. Los sitios que toca cambian de manos
   paint(x, y, r, to) {
     const L = this.L, F = paintOf(L.s.zt).slice(), d = Math.max(r, ZC * 0.72); let n = 0; for (let j = Math.max(0, Math.floor((y - d) / ZC)); j <= Math.min(ZN - 1, Math.floor((y + d) / ZC)); j++) for (let i = Math.max(0, Math.floor((x - d) / ZC)); i <= Math.min(ZN - 1, Math.floor((x + d) / ZC)); i++) { const k = j * ZN + i; if (dist((i + 0.5) * ZC, (j + 0.5) * ZC, x, y) <= d && F[k] !== to) { F[k] = to; n++; } } if (n) { L.s.zt = packPaint(F); L.push = 1; } if (!to) return;

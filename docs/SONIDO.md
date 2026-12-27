@@ -20,7 +20,7 @@ Opciones > Sonido > Reverberación elige entre «Orgánica» y «Por salas» (la
 - **Normal:** `StereoPanner`, de un oído a otro. No distingue delante de detrás.
 - **3D:** `PannerNode` HRTF. Arriba en la pantalla es delante; abajo, detrás. Lo que suena detrás pierde hasta 8 dB de agudos y un poco de volumen, y lo de delante se aclara, porque con la HRTF genérica del navegador mucha gente confunde los dos. A menos de unos 2 m el sonido se va metiendo en el centro: los propios pasos, el arma y la radio no salen de la cabeza.
 
-Los sonidos sueltos comparten un anillo de 36 direcciones por destino (`Space.put`), así que el coste no crece con el número de voces. Los bucles llevan su sitio propio (`Spot`), que cambia de una manera a otra sin cortarse. La prueba de Ajustes está en `js/ui/earTest.js`.
+Los sonidos sueltos comparten un anillo de 24 direcciones por destino (`Space.put`), así que el coste no crece con el número de voces. Los bucles llevan su sitio propio (`Spot`), que cambia de una manera a otra sin cortarse. La prueba de Ajustes está en `js/ui/earTest.js`.
 
 ## Mezcla (`js/audio/mixer.js`)
 
@@ -61,3 +61,9 @@ Grabaciones CC0 montadas en `tools/sonidos/hacer.py`: `*_open` y `*_close` duran
 
 ## Gatillo en vacío
 `dry_<arma>` y `dry_<arma>_2` (handBank.js), de tomas de disparar sin cartucho de la Free Firearm Sound Library (CC0): AR-15 para el M4, Walther PPQ para la Glock, AK-47 para el AKM, el AK-74 y el RPK, SKS para el SVD, 1911 para la Mk 14, escopetas para la M1014 y el M203, Carl Gustav M45 y PPSh para las de cinta (más lentas cuanto más grande es el arma), Mosin para el RPG. La primera es el martillo o el cerrojo que cae; la segunda, el gatillo suelto. Las que se quedan abiertas al acabar solo hacen la segunda, y suenan al engancharse (`lock_<arma>`). Un clic por cada vez que se aprieta.
+
+## Que no se corte
+
+La mezcla va en un hilo propio del navegador. Se corta si ese hilo no llega a tiempo, así que lleva preparados 50 ms (antes 25). `AudioEngine.watch()` mira cada
+segundo si ha habido cortes (`playbackStats`): si los hay, baja las voces (48 → 38 → 28 → 22) y los primeros rebotes, y la partida siguiente empieza con 20 ms más de
+margen, hasta 100 (`uc2.snd`). Con el juego ahogado (`g.load`) también se aligera. Hay cuatro salas de reverberación a la vez (cada una cuesta cerca de un 3 % de un núcleo).

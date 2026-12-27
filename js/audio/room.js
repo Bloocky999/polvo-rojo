@@ -6,11 +6,11 @@
 //  · Golpe de presión: lo muy grave de una explosión o un calibre grande, que entra por pasillos y huecos y casi no lo paran los muros.
 import { survey, unlike, RAYS } from '../world/room.js';
 import { clamp, rnd } from '../core/util.js';
-const C0 = 343, SLOTS = 6;
+const C0 = 343, SLOTS = 4; // cada sala que suena cuesta un 3 % de un núcleo en el hilo del sonido
 // respuesta de un sitio. Sin nada de fuera: el mismo código corre aquí y, copiado como texto, en un hilo aparte
 export function irKernel(p, sr) {
   let s = p.seed | 0; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const c = 343, rt = p.rt, T = Math.min(3, Math.max(rt[0], rt[1], p.roof ? 0 : 0.3) * 1.05 + 0.08), n = (T * sr) | 0, L = new Float32Array(n), R = new Float32Array(n), out = [L, R];
+  const c = 343, rt = p.rt, T = Math.min(2.2, Math.max(rt[0], rt[1], p.roof ? 0 : 0.3) * 1.05 + 0.08), n = (T * sr) | 0, L = new Float32Array(n), R = new Float32Array(n), out = [L, R];
   // cola: rebotes cada vez más seguidos (4πc³t²/V por segundo) hasta fundirse. Los graves llegan iguales a los dos oídos
   const t0 = Math.max(0.002, 2.4 * p.V / p.Q / c), kl = 1 - Math.exp(-6.2832 * 320 / sr), km = 1 - Math.exp(-6.2832 * 2600 / sr), dl = 6.9 / rt[0], dm = 6.9 / rt[1], dh = 6.9 / rt[2]; let a0 = 0, b0 = 0, b1 = 0, el = 1, em = 1, eh = 1;
   const gl = Math.exp(-dl / sr), gm = Math.exp(-dm / sr), gh = Math.exp(-dh / sr), D0 = 12.566 * c * c * c / p.V / sr; let le = 0;
@@ -63,11 +63,11 @@ export class RoomSound {
   // lo que sale de un sonido hacia las salas. f: última pieza seca antes del reparto, ya con su nivel (g·P.g) y su filtro
   send(f, pn, nodes, x, y, o, P, g) {
     const here = this.here; if (!here || !this.cur) return; const W = this.e.g.world, wf = Math.pow(Math.min(1.2, (o.wet ?? 0.25) / 0.6), 0.6), K = (S) => (S.roof ? 0.95 : 2) * Math.min(1.25, Math.pow(0.6 / S.rc, 0.75)), lv = g * P.g; if (lv <= 0) return; const to = (s, v, n) => { const q = v / lv; if (v < 0.0012 || !s) return; const a = this.C.createGain(); a.gain.value = Math.min(40, q); n.connect(a); a.connect(s.inp); nodes.push(a); s.busy = Math.max(s.busy, this.C.currentTime + (P.delay || 0) + 1 + (s.T || 1)); };
-    if (P.d > 170) { to(this.cur, g * P.g * 0.25 * wf, f); return; }
+    if (P.d > 170 || (lv < 0.012 + 0.012 * (this.e.thin | 0) && P.d > 4)) { /* lejos o casi inaudible: no merece medir su sala */ to(this.cur, g * P.g * 0.25 * wf, f); return; }
     const src = P.d < 1.2 ? here : survey(W, x, y), same = P.d < 1.2 || (src.roof === here.roof && P.tr > 0.6 && (!src.roof || Math.abs(Math.log(src.area / here.area)) < 0.9)), n = P.g / 1.5;
     if (same) { to(this.cur, g * wf * K(here) * 1.4 * Math.pow(n, here.roof ? 0.25 : 0.6), f); }
     else { to(this.slot(src), g * wf * K(src) * 1.1 * Math.pow(P.g, 0.7) * Math.sqrt(P.tr), pn); to(this.cur, g * wf * K(here) * 0.7 * P.g, pn); }
-    if (o.loud && this.live < 12) this.early(nodes, x, y, o, P, g, src);
+    if (o.loud && this.live < [12, 6, 3, 0][this.e.thin | 0]) this.early(nodes, x, y, o, P, g, src);
   }
   // primeros rebotes de un ruido fuerte que no es propio: por cada pared, el punto que da el camino más corto fuente-pared-oído, si se ve desde aquí
   early(nodes, x, y, o, P, g, src) {

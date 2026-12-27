@@ -32,7 +32,8 @@ export class Zeus {
   room(k, n = 1) { return this.free || this.count()[k] + n <= LIMITS[k]; }
   // ---------------------------------------------------------------- gente
   ai(a) { return a && a.ai ? a.ai : null; }
-  spot(x, y) { const W = this.g.world, n = W.nearestNav(x, y, 12); return n >= 0 ? W.navXY(n) : null; }
+  // sitio que se pueda pisar y del que se pueda salir: nadie nace encerrado en un patio sin puerta
+  spot(x, y) { const W = this.g.world, n = W.nearestNav(x, y, 12); if (n < 0) return null; if (!W.tab || !W.shut(n)) return W.navXY(n); for (let r = 3; r <= 24; r += 3) for (let k = 0; k < 10; k++) { const m = W.nearestNav(x + Math.cos(k * 0.628 + r) * r, y + Math.sin(k * 0.628 + r) * r, 2); if (m >= 0 && !W.shut(m)) return W.navXY(m); } return W.navXY(n); }
   unit(k, x, y, dir = 0, G = null) {
     const g = this.g, U = UNITS[k]; if (!U || !this.room('ai')) return null; const p = this.spot(x, y); if (!p) return null; let ai;
     if (U.side === 2) { ai = g.civil.spawn(p[0], p[1], dir); if (ai) ai.a.zeus = 1; return ai; }

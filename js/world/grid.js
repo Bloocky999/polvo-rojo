@@ -292,18 +292,26 @@ export class World {
       this.cD[bl] = d; this.cF[bl] = f === 16 ? 1 : 0; }
     this._cq.length = 0;
   }
+  // zonas a las que se llega desde una, hasta max. to: se busca esa. Devuelve 1 si la encuentra, 0 si el recinto se acaba antes (está cerrado) y -1 si es grande
+  flood(c0, to, max) {
+    if (!this._fs || this._fs.length !== this.nBlk * 8) { this._fs = new Uint32Array(this.nBlk * 8); this._fn = 0; this._fq = new Int32Array(4096); } const V = this._fs, m = ++this._fn, Q = this._fq, lab = this.lab, ns = this.ns; let h = 0, e = 0; Q[e++] = c0; V[c0] = m; const put = (n) => { const c = this.blk(n) * 8 + lab[n] - 1; if (V[c] !== m) { V[c] = m; Q[e++] = c; } };
+    while (h < e) { if (h >= max || e > 4080) return -1; const c = Q[h++]; if (c === to) return 1; const l = (c & 7) + 1, x0 = this.blkX(c >> 3) * 4, y0 = this.blkY(c >> 3) * 4, i0 = this.nat(x0, y0), w = this.nat(x0 - 1, y0), d = this.nat(x0 + 4, y0), u = this.nat(x0, y0 - 1), o = this.nat(x0, y0 + 4); for (let k = 0; k < 4; k++) { const r = k * ns; if (w >= 0 && lab[i0 + r] === l && lab[w + r]) put(w + r); if (d >= 0 && lab[i0 + r + 3] === l && lab[d + r]) put(d + r); if (u >= 0 && lab[i0 + k] === l && lab[u + k]) put(u + k); if (o >= 0 && lab[i0 + 3 * ns + k] === l && lab[o + k]) put(o + k); } } return 0;
+  }
+  // ¿es un recinto del que no se puede salir andando? (menos de unos 150 m²)
+  shut(n) { if (n < 0) return true; if (!this.lab || this._cq.length || this.lab.length !== this.nav.length) this.coarse(); return this.flood(this.blk(n) * 8 + this.lab[n] - 1, -1, 150) === 0; }
   // ruta gruesa de t a s: marca un pasillo de ±2 m a su alrededor, numera sus bloques y apunta lo que falta desde cada uno.
   // false: no se puede llegar (por lo que hay cargado)
   corridor(s, t) {
     if (!this.lab || this._cq.length || this.lab.length !== this.nav.length) this.coarse();
     const ns = this.ns, lab = this.lab, F = this.cF, g = this._cg, par = this._cp, st = this._cs, cl = this._cc, hp = this._chp, hf = this._chf, stamp = this._stamp, C = (n) => this.blk(n) * 8 + lab[n] - 1, a = C(t), b = C(s), bx = this.blkX(b >> 3), by = this.blkY(b >> 3);
-    let hs = 0, ok = false;
+    // origen o destino en un recinto cerrado: se sabe enseguida, sin recorrer la ciudad entera para nada
+    if (this.flood(b, a, 150) === 0 || this.flood(a, b, 150) === 0) return false; let hs = 0, ok = false, left = this.maxExp || 1e9;
     const push = (n, f) => { let k = hs++; while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= f) break; hp[k] = hp[p]; hf[k] = hf[p]; k = p; } hp[k] = n; hf[k] = f; };
     const go = (c, m, cost) => link(c, C(m), cost), link = (c, n, cost) => { if (cl[n] === stamp) return; const ng = g[c] + cost + (this.cD[n >> 3] ? 0.4 : 0); if (st[n] === stamp && ng >= g[n]) return; st[n] = stamp; g[n] = ng; par[n] = c; const dx = Math.abs(this.blkX(n >> 3) - bx), dy = Math.abs(this.blkY(n >> 3) - by); push(n, ng + (dx + dy - 0.5858 * Math.min(dx, dy)) * 1.1); };
     g[a] = 0; st[a] = stamp; par[a] = -1; push(a, 0);
     while (hs > 0) {
       const c = hp[0], ln = hp[--hs], lf = hf[hs]; { let k = 0; for (;;) { let q = 2 * k + 1; if (q >= hs) break; if (q + 1 < hs && hf[q + 1] < hf[q]) q++; if (hf[q] >= lf) break; hp[k] = hp[q]; hf[k] = hf[q]; k = q; } hp[k] = ln; hf[k] = lf; }
-      if (cl[c] === stamp) continue; cl[c] = stamp; if (c === b) { ok = true; break; }
+      if (cl[c] === stamp) continue; cl[c] = stamp; if (c === b) { ok = true; break; } if (--left < 0) break;
       const l = (c & 7) + 1, X = this.blkX(c >> 3), Y = this.blkY(c >> 3), x0 = X * 4, y0 = Y * 4, i0 = this.nat(x0, y0);
       // bloque despejado rodeado de bloques despejados (lo normal en la calle): sin mirar casilla a casilla
       if (F[c >> 3]) { const w = this.bat(X - 1, Y), e = this.bat(X + 1, Y), n = this.bat(X, Y - 1), o = this.bat(X, Y + 1), nw = this.bat(X - 1, Y - 1), ne = this.bat(X + 1, Y - 1), sw = this.bat(X - 1, Y + 1), se = this.bat(X + 1, Y + 1);

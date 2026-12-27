@@ -2,7 +2,7 @@
 //   · Normal: de un oído a otro. Vale para altavoces y para cualquier casco, pero no distingue delante de detrás.
 //   · Auriculares, sonido 3D (HRTF): el navegador imita lo que la cabeza y las orejas le hacen al sonido según llegue. Arriba en la pantalla suena delante;
 //     abajo, detrás; y lo que vuela, por encima. Como esas orejas no son las de nadie, se ayuda al oído: detrás se apagan los agudos y delante se aclaran.
-// Los sonidos sueltos salen por la dirección más parecida de un anillo de 36, que se reparte entre todos: cuesta lo mismo suenen tres o suenen setenta.
+// Los sonidos sueltos salen por la dirección más parecida de un anillo de 24, que se reparte entre todos: cuesta lo mismo suenen tres o suenen setenta.
 // Los que duran (motores, fuego, rotor) llevan la suya y la van moviendo.
 import { clamp } from '../core/util.js';
 const S = Math.sin, C0 = Math.cos, PI = Math.PI, H = Math.hypot, MID = Math.SQRT1_2;
@@ -19,7 +19,7 @@ export class Space {
   constructor(e) { this.e = e; this.C = e.ctx; this.ring = new Map(); this.n = 0; this.warm = ear(this.C, 0, 0); /* el navegador carga las direcciones al crear la primera: que no sea a mitad de un tiroteo */ }
   get on() { return !!this.e.vol.hr; }
   // la dirección del anillo que toca, hacia un destino (efectos, ambiente…)
-  at(dest, az, el) { let M = this.ring.get(dest); if (!M) this.ring.set(dest, (M = new Map())); const e = el > 1.1 ? 2 : el > 0.4 ? 1 : 0, n = e === 2 ? 1 : e ? 12 : 36, i = ((Math.round(az / (2 * PI) * n) % n) + n) % n, k = e * 100 + i; let q = M.get(k); if (!q) { q = ear(this.C, i / n * 2 * PI, [0, 0.78, 1.4][e]); q.p.connect(dest); M.set(k, q); } return q.i; }
+  at(dest, az, el) { let M = this.ring.get(dest); if (!M) this.ring.set(dest, (M = new Map())); const e = el > 1.1 ? 2 : el > 0.4 ? 1 : 0, n = e === 2 ? 1 : e ? 8 : 24, i = ((Math.round(az / (2 * PI) * n) % n) + n) % n, k = e * 100 + i; let q = M.get(k); if (!q) { q = ear(this.C, i / n * 2 * PI, [0, 0.78, 1.4][e]); q.p.connect(dest); M.set(k, q); } return q.i; }
   // un sonido suelto. src: lo que suena, ya filtrado y sin colocar · nodes: donde apuntar lo que haya que soltar al acabar. false: que lo coloque el de siempre
   put(src, dest, P, nodes, ch = 1) {
     if (!this.on || P.dx === undefined) return false; const A = aim(P), a = S(A.k * PI / 2) * (ch > 1 ? Math.SQRT2 : 1), b = C0(A.k * PI / 2) * (ch > 1 ? 1 : MID); if (a > 0.02) { const g = this.C.createGain(); g.gain.value = a; src.connect(g); g.connect(this.at(dest, A.az, A.el)); nodes.push(g); } if (b > 0.02) { const g = this.C.createGain(); g.gain.value = b; src.connect(g); g.connect(dest); nodes.push(g); } this.n++; return true;

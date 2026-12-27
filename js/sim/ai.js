@@ -283,7 +283,9 @@ export class AI {
     const d = dist(a.x, a.y, x, y); if (d > r) return;
     // recién ensordecido por un tiro en un cuarto, los ruidos flojos no se oyen
     if (a.deaf && type !== 'shot' && type !== 'impact') { r *= 1 - 0.85 * deafNow(a, g.time); if (d > r) return; }
-    const tr = g.world.transmission(x, y, a.x, a.y).tr, eff = r * (0.22 + 0.78 * Math.sqrt(tr)), foe = isEnemy(a, src), muffled = tr < 0.5; let gap = null;
+    if (type === 'shot' && this.state === 'combat' && this.know && this.know.seen && g.time - this.know.t < 1.5) return; // ya sabe dónde está el enemigo
+    // en una ráfaga, el que dispara y el que oye no se mueven: el muro de por medio es el mismo
+    let H = this.trC; if (!H || g.time > H.t || Math.abs(H.x - x) + Math.abs(H.y - y) > 0.6 || Math.abs(H.u - a.x) + Math.abs(H.v - a.y) > 0.6) H = this.trC = { x, y, u: a.x, v: a.y, t: g.time + 0.8, tr: g.world.transmission(x, y, a.x, a.y).tr }; const tr = H.tr, eff = r * (0.22 + 0.78 * Math.sqrt(tr)), foe = isEnemy(a, src), muffled = tr < 0.5; let gap = null;
     // lo que no llega por la pared puede llegar por la puerta. Y entonces parece venir de la puerta: es ahí donde va a mirar
     if (muffled && foe && type !== 'engine' && type !== 'impact' && d < 45 && !(this.know && this.know.seen && g.time - this.know.t < 3)) { const q = leak(g.world, x, y).to(a.x, a.y); if (q && q.len < r * 0.95 && q.len < d * 4 + 6 && (q.len < d * 2 + 3 || d > eff)) gap = q; }
     if (d > eff && !gap) return; if (src && src.k9 && a.team === 1 && g.k9.decoy.heard(this, src, x, y, type)) return; // un perro del pueblo
@@ -395,7 +397,7 @@ export class AI {
     if (!a.downed && (a.health.blood < 3500 || a.health.legFactor() < 0.66 || a.health.p.thorax < 22)) { a.downed = true; a.crouch = true; if (a.mount) a.mount.dismount(); if (this.state === 'assist') this.endAssist(); this.set('wounded'); this.voiceT = 0; this.say('downed', 1); this.squad.share(this, this.know || { x: a.x, y: a.y, t: g.time }); }
     if (this.chatWith && a.act && a.act.type === 'chat' && !this.friendly) { this.chatT = (this.chatT ?? rnd(0.5, 3)) - dt; if (this.chatT <= 0) { const d = this.say('chat', 1) || 2; this.chatT = d + rnd(2.5, 7); const m = this.chatWith; if (m && m.a.alive) m.chatT = Math.max(m.chatT ?? 0, d + rnd(0.25, 0.9)); } }
     this.stateT += dt; this.voiceT -= dt; this.reactT -= dt; this.burstCD -= dt; this.blindT -= dt; a.supp = Math.max(0, a.supp - dt * (this.friendly ? 0.3 / D(g).supp : 0.11 / D(g).supp)); this.morale = Math.min(1.2, this.morale + dt * 0.008); if (this.sk) calmDown(this, dt);
-    this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = 0.12; this.perceive(0.12); if (!this.dragged) this.think(); }
+    this.thinkT -= dt; if (this.thinkT <= 0) { { const T = g.load ? 0.12 + 0.05 * g.load : 0.12; this.thinkT = T + Math.max(-0.05, this.thinkT); this.perceive(T); } if (!this.dragged) this.think(); }
     if (this.dragged || a.mort) { a.updateGun(dt); return; }
     this.act(dt); a.updateGun(dt);
   }
@@ -556,9 +558,11 @@ export class AI {
   // ------------------------------------------------ acción
   goto(x, y, maxExp = 14000) {
     if (pathBudget <= 0) { this.path = null; this.thinkT = 0.05; return false; }
-    if (this.g.terr && dist(this.a.x, this.a.y, x, y) > 75) [x, y] = this.leg(x, y); pathBudget--; const p = this.g.world.findPath(this.a.x, this.a.y, x, y, maxExp);
-    this.path = p && p.length ? p : null; this.pi = 0; this.stuckT = 0; return !!this.path;
+    if (this.g.terr && dist(this.a.x, this.a.y, x, y) > 75) [x, y] = this.leg(x, y); const N = this.noWay; if (N && this.g.time < N.t && Math.abs(N.x - x) < 1.5 && Math.abs(N.y - y) < 1.5) { this.path = null; return false; } pathBudget--; const W = this.g.world; W.maxExp = this.g.terr ? 9000 : 0; const p = W.findPath(this.a.x, this.a.y, x, y, maxExp); W.maxExp = 0;
+    this.path = p && p.length ? p : null; this.pi = 0; this.stuckT = 0; if (!p) { this.noWay = { x, y, t: this.g.time + 3 }; if (this.g.terr) this.unpen(); } return !!this.path;
   }
+  // metido en un recinto sin salida (así nació, o se le cerró el paso): cuando nadie lo ve, sale al sitio abierto más cercano
+  unpen() { const a = this.a, g = this.g, W = g.world, t = g.time; if (a._vis || a.veh || a.mount || a.busy || a.captive || a.hostage || t < (this.penT || 0)) return; this.penT = t + 4; if (!W.shut(W.nearestNav(a.x, a.y, 6)) || g.humans.some((h) => h.alive && !h.gone && dist(h.x, h.y, a.x, a.y) < 25)) return; const p = g.zeus.spot(a.x, a.y); if (p && dist(p[0], p[1], a.x, a.y) < 22) { a.x = a.px = p[0]; a.y = a.py = p[1]; this.home && dist(this.home.x, this.home.y, a.x, a.y) < 22 && !this.goMount && (this.home.x = p[0], this.home.y = p[1]); this.noWay = null; } }
   // territorio: un destino lejano se alcanza por etapas. La red de caminos da la ruta larga y la rejilla táctica solo busca
   // paso hasta el siguiente punto, a unos 50 m, que siempre está dentro de lo cargado
   leg(x, y) {

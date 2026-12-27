@@ -269,7 +269,7 @@ function trunk(x, r) { x.fillStyle = rg(x, -r * 0.3, -r * 0.3, 0, r, [[0, '#8a74
 function lampHead(x, o) { x.fillStyle = '#3a3c3e'; rr(x, 0.5, 0, 1.0, 0.08, 0.03); x.fill(); box(x, 0.94, 0, 0.55, 0.24, 0.08, '#4a4c4e', { edge: 0.03 }); x.fillStyle = 'rgba(255,240,200,0.5)'; rr(x, 0.95, 0, 0.36, 0.12, 0.04); x.fill(); x.fillStyle = '#2a2c2e'; x.beginPath(); x.arc(0, 0, 0.12, 0, 6.3); x.fill(); }
 function poleTop(x, o) { x.fillStyle = '#5a4630'; rr(x, 0, 0, 0.12, 1.8, 0.03); x.fill(); x.fillStyle = '#d8d0c0'; for (const k of [-0.75, -0.25, 0.25, 0.75]) { x.beginPath(); x.arc(0, k, 0.05, 0, 6.3); x.fill(); } trunk(x, 0.15); }
 function stall(x, o, rng) { const { w, d } = o; planksTop(x, w, d, rng, '#8a6a44', 3);
-  const goods = [['#e07a1e', '#c4561a'], ['#c0281e', '#8a1a14'], ['#6a8a2a', '#4a6a1a'], ['#d8b870', '#b89448']][o.goods % 4];
+  const goods = [['#e07a1e', '#c4561a'], ['#c0281e', '#8a1a14'], ['#6a8a2a', '#4a6a1a'], ['#d8b870', '#b89448']][(o.goods | 0) % 4];
   for (let k = 0; k < 4; k++) { const cx = -w / 2 + 0.3 + k * 0.48, cy = rng.range(-0.15, 0.15); box(x, cx, cy, 0.42, 0.34, 0.02, '#7a5a3a', { edge: 0.02 }); for (let j = 0; j < 14; j++) { x.fillStyle = rg(x, cx + rng.range(-0.15, 0.15), cy + rng.range(-0.11, 0.11), 0, 0.05, [[0, goods[0]], [1, goods[1]]]); x.beginPath(); x.arc(cx + rng.range(-0.15, 0.15), cy + rng.range(-0.11, 0.11), 0.045, 0, 6.3); x.fill(); } } }
 const AWN = [['#7d5247', '#a89d88'], ['#56665a', '#a69e8a'], ['#5a6876', '#a8a090'], ['#8a7850', '#aaa084']];
 // toldo: lona gastada por el sol, arpillera remendada, lona de plástico o chapa ondulada. Las rayas, solo de vez en cuando y muy lavadas

@@ -373,7 +373,7 @@ function togglePause(v) {
 }
 
 // ---------------------------------------------------------------- bucle
-let acc = 0, last = 0, raf = 0;
+let acc = 0, last = 0, raf = 0, loadMs = 16;
 // a quién sigue la cámara: tu operador; en red, si has caído, a un compañero en pie (unos segundos después)
 function viewActor() {
   const me = game.player.a; if (game.zeus && game.zeus.body) return me; if (!game.net || me.alive || game.time - (me.deathT ?? game.time) < 3) return me;
@@ -447,6 +447,8 @@ game.onInput = squadOrders;
 // el tiempo que pasa, en pasos de simulación. Lo que no da tiempo a simular se apunta en `lost`: el reloj que ven los demás no se retrasa con un tirón de aquí
 function advance(now) {
   const dtMs = (game.dtMs = last ? now - last : 16); last = now; const dt = Math.min(0.1, dtMs / 1000); game.lost = (game.lost || 0) + dtMs / 1000 - dt;
+  // cuánto le cuesta a este ordenador: con los fotogramas por encima de 24 o 40 ms, los personajes piensan a turnos (game.js, minds)
+  loadMs += (Math.min(120, dtMs) - loadMs) * 0.06; const Q = game.load | 0; game.load = document.hidden ? 0 : loadMs > 40 ? 2 : loadMs > 24 ? Math.max(1, Q && loadMs > 32 ? Q : 1) : Q && loadMs > 18.5 ? 1 : 0;
   if (!game.paused && !game.ended && !zeus.frozen) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) { game.lost += acc; acc = 0; } } else game.lost += dt; return dt;
 }
 // en red, con la ventana tapada o minimizada, el navegador deja de dibujar y la partida se congelaba para todos: un reloj aparte la sigue llevando

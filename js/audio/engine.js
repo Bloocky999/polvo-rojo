@@ -31,12 +31,15 @@ const REALK = { m249: [1.4, 1, 1], m240: [1.5, 1.5, 1.3], pkm: [1.45, 1.4, 1.25]
 const HAND_G = Math.pow(10, 8 / 20); // los gestos grabados vienen 8 dB por debajo para que quepa el pico (tools/sonidos/recargas.py)
 // casquillos: juego de tomas, afinación, volumen y tamaño (para los suelos que comparten todas)
 const CASE = { '556': ['556', 1, 1, 1], '9': ['9', 1, 0.8, 1], '545': ['st', 1.05, 0.9, 1.05], '39': ['st', 0.96, 0.95, 0.95], '54': ['st', 0.78, 1.1, 0.8], '51': ['762', 1, 1.1, 0.8], '50': ['50', 1, 2.3, 0.52], '108': ['st', 0.5, 2, 0.5], '12': ['12', 1, 1, 0.7], '40': ['40', 1, 1.3, 0.55], link: ['link', 1, 0.5, 1.1] };
+// El sonido se mezcla en un hilo propio del navegador. Si en una batalla ese hilo no llega a tiempo, se oye un corte: por eso lleva preparados unos milisegundos de
+// más. Se empieza con 50; si en este ordenador ha habido cortes, la partida siguiente empieza con algo más de margen (se recuerda)
+const margin = () => { try { return clamp(+localStorage.getItem('uc2.snd') || 0.05, 0.03, 0.1); } catch (e) { return 0.05; } };
 export class AudioEngine {
   constructor(game) { this.g = game; this.ready = false; this.vol = { master: 0.85, sfx: 1, amb: 0.8 }; this.active = 0; this.last = {}; this.lis = null; this.env = new Map(); this.emit = []; this.timers = { birds: 4, crick: 2, battle: 8, boom: 45, heli: 80, dog: 20 }; this.breathT = 0; this.heartT = 0; this.breathIn = true; }
   // prev: el motor de la partida anterior. Se cierra entero, con su contexto, y de él solo quedan los sonidos ya hechos
   close() { try { this.ctx && this.ctx.close(); } catch (e) { /* ya cerrado */ } this.over = true; this.ready = false; clearTimeout(this.hushT); for (const q of [this.field, this.room]) if (q && q.w) { q.w.terminate(); q.w = null; } return this.buf && this.vcache ? { buf: this.buf, voz: this.vcache } : null; }
   async init(onProgress, prev) {
-    const C = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.025 }));
+    const C = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: margin() })); this.wd = { n: 0, t: 0, bad: 0, shed: 0 };
     this.sfx = C.createGain(); this.ambBus = C.createGain(); this.ambBus.gain.value = this.vol.amb; this.sfx.gain.value = this.vol.sfx;
     const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.25;
     this.muffle = C.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.5;
@@ -221,8 +224,14 @@ export class AudioEngine {
     this.loopTo(sd, x, y);
     s.start(C.currentTime + rnd(0, 1)); this.emit.push({ key, x, y, gain, g, f, pn, sd, s, ck });
   }
+  // vigila que no haya cortes y ajusta cuánto se mezcla a la vez: menos voces y menos rebotes si el juego va ahogado o el hilo del sonido no llega
+  watch(dt) {
+    const w = this.wd; if ((w.t += dt) < 1) return; w.t = 0; const S = this.ctx.playbackStats, n = S ? S.underrunEvents || 0 : 0, d = n - w.n; w.n = n; w.age = (w.age || 0) + 1;
+    if (d > 0 && w.age > 6) { w.ok = 0; w.bad += d; w.shed = Math.min(3, w.shed + 1); if (w.bad >= 4 && !w.up) { w.up = 1; try { localStorage.setItem('uc2.snd', String(Math.min(0.1, margin() + 0.02).toFixed(3))); } catch (e) { /* sin almacenamiento */ } } } else if ((w.ok = (w.ok || 0) + 1) > 25 && w.shed) { w.ok = 0; w.shed--; }
+    this.thin = Math.max(w.shed, this.g.load | 0); this.vox.max = [48, 38, 28, 22][this.thin];
+  }
   update(dt, st) {
-    if (!this.ready) return; if (this.lis) { this.vehicle.update(dt); this.war.update(dt); const A = this.g.fly, me = this.g.player && this.g.player.a.ride; if (A && !A.scene) { if (A.H) this.air.heli(A.H, this.lis, me && me.hide); if (me && A.k === 'par') this.air.set('wind', 0.16 + 0.1 * Math.min(1, me.z / 40), 3200); } this.air.update(); } const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
+    if (!this.ready) return; this.watch(dt); if (this.lis) { this.vehicle.update(dt); this.war.update(dt); const A = this.g.fly, me = this.g.player && this.g.player.a.ride; if (A && !A.scene) { if (A.H) this.air.heli(A.H, this.lis, me && me.hide); if (me && A.k === 'par') this.air.set('wind', 0.16 + 0.1 * Math.min(1, me.z / 40), 3200); } this.air.update(); } const C = this.ctx, t = C.currentTime, L = st.listener, W = this.g.world;
     this.lis = { x: L.x, y: L.y }; this.clothes(dt); if (this.org) this.room.update(dt);
     // campo acústico (en un hilo aparte): solo si el oyente se ha movido o ha cambiado el aire a su alcance
     this._sfT = (this._sfT || 0) - dt; if (this._sfT <= 0) { const F = this.field || (this.field = new FieldRunner(W)); if (F.stale(L.x, L.y)) { F.run(L.x, L.y); this._sfT = 0.25; } }

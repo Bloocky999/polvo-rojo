@@ -191,7 +191,8 @@ export class Actor {
     if (tvx || tvy) { const W0 = this.g.world, c = this.g.terr && this.g.terr.kz ? W0.idx(this.x, this.y) : -1; if (c >= 0 && W0.gmat[c] === 16) { const k = W0.gvar[c] > 40 ? 0.58 : 0.78; tvx *= k; tvy *= k; } } // vadeando
     const ax = tvx - this.vx, ay = tvy - this.vy, al = Math.hypot(ax, ay), maxA = ((tvx || tvy) ? acc : dec) * dt;
     if (al > maxA) { this.vx += (ax / al) * maxA; this.vy += (ay / al) * maxA; } else { this.vx = tvx; this.vy = tvy; }
-    const sub = 2; for (let s = 0; s < sub; s++) { this.x += (this.vx * dt) / sub; this.y += (this.vy * dt) / sub; this.collide(); }
+    if (!this.vx && !this.vy && !this.isPlayer && this.g.stream && (this.stl = (this.stl | 0) + 1) & 7) { this.speed = 0; return; } // quieto: basta mirar de vez en cuando si algo le empuja
+    const sub = Math.max(1, Math.ceil(Math.hypot(this.vx, this.vy) * dt / 0.07)); for (let s = 0; s < sub; s++) { this.x += (this.vx * dt) / sub; this.y += (this.vy * dt) / sub; this.collide(); }
     this.speed = Math.hypot(this.x - this.px, this.y - this.py) / dt;
     const W = this.g.world; this.x = clamp(this.x, 0.4, W.wm - 0.4); this.y = clamp(this.y, 0.4, W.hm - 0.4);
     // pisadas
@@ -200,14 +201,14 @@ export class Actor {
   collide(noVeh) {
     if (!noVeh && this.g.vehicles.list.length) this.g.vehicles.blockActor(this); if (this.g.doors && this.g.doors.L.length) this.g.doors.blockActor(this);
     const W = this.g.world, r = this.r, inv = 8;
-    for (let it = 0; it < 2; it++) {
+    for (let it = 0; it < 2; it++) { let hit = false;
       const x0 = Math.floor((this.x - r) * inv), x1 = Math.floor((this.x + r) * inv), y0 = Math.floor((this.y - r) * inv), y1 = Math.floor((this.y + r) * inv);
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
         const q = W.at(cx, cy); if (q < 0 ? W.inMap(cx, cy) : W.block[q]) {} else continue; // sin cargar: no se pisa
         const bx = clamp(this.x, cx / inv, (cx + 1) / inv), by = clamp(this.y, cy / inv, (cy + 1) / inv);
         let dx = this.x - bx, dy = this.y - by, d = Math.hypot(dx, dy);
-        if (d < r) { if (d < 1e-5) { dx = this.x - (cx + 0.5) / inv; dy = this.y - (cy + 0.5) / inv; d = Math.hypot(dx, dy) || 1; } const push = r - d; this.x += (dx / d) * push; this.y += (dy / d) * push; }
-      }
+        if (d < r) { hit = true; if (d < 1e-5) { dx = this.x - (cx + 0.5) / inv; dy = this.y - (cy + 0.5) / inv; d = Math.hypot(dx, dy) || 1; } const push = r - d; this.x += (dx / d) * push; this.y += (dy / d) * push; }
+      } if (!hit) break;
     }
     // separación entre personajes
     for (const o of near(this.g, this.x, this.y, 0.5)) { if (o === this || !o.alive || o.veh || o.trans) continue; const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy); if (d < 0.5 && d > 1e-4) { const p = (0.5 - d) * 0.5; this.x += (dx / d) * p; this.y += (dy / d) * p; } }

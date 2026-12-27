@@ -63,3 +63,11 @@ tiene suelo por debajo de cero, así que una trinchera es un pasillo entre dos p
 - En Karzhán se reservan 64 huecos desde el principio: ampliar las tablas a mitad de partida costaba más de una décima.
 - Como mucho se instala un trozo por fotograma dibujado.
 - La ropa se corta en otro ejemplar del mismo hilo (`tailor.js`); mientras llega, cada uno lleva la más parecida que ya esté hecha.
+
+## Batallas grandes y mando local
+
+- **Rutas**: antes de buscar se comprueba si el origen o el destino están en un recinto cerrado (`grid.flood`, `shut`). Recorrer la ciudad entera para nada costaba 75 ms.
+  `Zeus.spot` no coloca a nadie en un sitio así, y quien se quede encerrado sale cuando nadie lo ve (`AI.unpen`).
+- **Pensar a turnos** (`game.js`, `minds`): a quien está lejos y nadie ve se le actualiza una de cada dos o tres veces. Con fotogramas de más de 24 o 40 ms (`g.load`), a todos.
+- **`js/war/staff.js`**: reparte la defensa de un sector (`Staff.defend`), los asaltos por saltos (`Take`, punto de ruta `take`) y los sitios de los vehículos armados (`gunCar`).
+- En la Reconquista el puesto fijo de cada miliciano es `ai.pst`; `ai.post` es su puesto de combate (sim/cell.js). Se llamaban igual y por eso los alertados no se movían.
