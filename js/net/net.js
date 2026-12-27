@@ -245,6 +245,8 @@ export class NetGame {
       // morteros, granadas en vuelo, minas y peticiones de fuego
       case 'mort': if (!H) g.fires.apply(m); return;
       case 'trip': if (!H) g.trips.apply(m); return;
+      case 'knock': if (!H) g.knock.apply(m.L); return;
+      case 'kreq': { const by = H && actor(m.by), M = by && typeof m.k === 'string' && g.knock.find(m.k); if (M && by.owner === from && g.knock.can(by, M)) g.knock.righted(M, by); return; }
       case 'treq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive && [m.x, m.y].every((v) => v === undefined || Number.isFinite(v))) g.trips.onReq(m, by); return; }
       case 'shell': if (!H) g.fires.fly(Object.assign({}, m.o)); return;
       case 'mine': if (!H) g.mines.apply(m.m); return;

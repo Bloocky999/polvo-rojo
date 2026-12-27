@@ -180,7 +180,7 @@ export class Renderer {
     if (W.dirty) { this.upload(this.texHgt.baseTexture, W.texHgt, W.dirty); this.upload(this.texMat.baseTexture, W.texMat, W.dirty); W.dirty = null; }
     if (!W.bakeDirty.length && this.soft && this.soft.length) for (let k = 0; k < 2 && this.soft.length; k++) this.bakeRegion(...this.soft.pop());
     if (W.bakeDirty.length) {
-      let n = 0; while (W.bakeDirty.length && n < 2) { const r = W.bakeDirty.shift(); this.bakeRegion(r[0], r[1], r[2], r[3]); n++; }
+      let n = 0; const m = this.big && W.bakeDirty.length < 24 ? 1 : 2; while (W.bakeDirty.length && n < m) { const r = W.bakeDirty.shift(); this.bakeRegion(r[0], r[1], r[2], r[3]); n++; }
     }
     const A = this.bldArr; for (let b = 1; b < W.bld.length && b < 256; b++) { const B = W.bld[b]; if (!B) continue; A[b * 4] = Math.round(clamp(B.alpha, 0, 1) * 255); A[b * 4 + 1] = B.roof; A[b * 4 + 2] = B.tint; A[b * 4 + 3] = 255; }
     this.texBld.baseTexture.update();

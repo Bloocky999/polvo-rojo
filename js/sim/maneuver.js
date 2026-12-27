@@ -43,6 +43,6 @@ export function follow(V, v, dt) {
   { const q = T.d * (v.def.L / 2 + 0.9), c = v.cos, s = v.sin; for (const o of [-0.8, 0, 0.8]) for (const a of near(V.g, v.x + c * q - s * o, v.y + s * q + c * o, 0.9)) if (a.alive && a.veh !== v && !a.trans && (a.team === v.driver.team || a.team === 2)) { C.thr = 0; C.brake = 1; if ((M.ped = (M.ped || 0) + dt) > 5) { P.man = null; P.manN = V.g.time + 6; } return true; } }
   if ((M.set = (M.set || 0) + dt) < 0.35 && Math.abs(v.vf) < 0.4) { C.thr = 0; C.brake = 0.6; return true; } // primero gira el volante
   const want = clamp(0.9 + left * 0.5, last ? 2.2 : 0.9, T.d > 0 ? 5 - 2.9 * Math.abs(C.steer) : 2.4), sp = v.vf * T.d; C.thr = sp < want ? clamp((want - sp) * 0.5, 0.2, 0.75) * T.d : 0; if (sp > want + 0.5) C.brake = 0.4;
-  M.rub = Math.max(0, (M.rub || 0) + (v.hitWall ? 0.05 : -dt * 0.25)); if (M.rub > 0.13 && (P.rubs = (P.rubs || 0) + 1) < 7) { P.man = null; P.need = 1; P.manN = V.g.time; C.thr = 0; C.brake = 1; return true; } // roza: otra marcha
+  M.rub = Math.max(0, (M.rub || 0) + (v.hitWall ? 0.05 : -dt * 0.25)); if (M.rub > 0.13 && (P.rubs = (P.rubs || 0) + 1) < 7) { P.man = null; P.need = 1; P.manN = V.g.time; C.thr = 0; C.brake = 1; return true; } if (M.rub > 0.9) { P.man = null; P.rubs = 0; P.back = 2.2; P.bT = 0; P.jams += 0.5; P.manN = V.g.time + 5; return true; } // roza: otra marcha; y si no hay manera, atrás sin más
   M.slow = Math.abs(v.vf) < 0.18 ? M.slow + dt : 0; if (M.slow > 1.8) { P.man = null; P.jams += 0.5; P.manN = V.g.time + 0.5; } return true;
 }

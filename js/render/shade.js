@@ -12,19 +12,22 @@ const HEAD = 0, NECK = 1, PEL = 2, SC = 0.84, C = Math.cos, S = Math.sin; // SC:
 const Q = Array.from({ length: 15 }, () => ({ x: 0, y: 0, z: 0 })), set = (p, x, y, z) => { p.x = x; p.y = y; p.z = z; return p; };
 // Volúmenes: V = [[bola, bola…]…], bola = [x, y, z, radio, 1 si es un disco tumbado], en metros respecto a los pies. Lo que envuelve a sus bolas es
 // una sola silueta convexa. El contorno se saca preguntando, en cada dirección, qué bola llega más lejos: sale ya ordenado y sin comparar puntos.
+// el contorno siempre es convexo: se rellena en abanico, sin pasar por el triangulador general, que con una docena de personas a la vista se nota
+{ const P = window.PIXI && window.PIXI.graphicsUtils && window.PIXI.graphicsUtils.buildPoly; if (P && !P.fan) { const was = P.triangulate; P.fan = 1; P.triangulate = (d, G) => { const p = d.points; if (!d.shape.fan || (d.holes && d.holes.length)) { was(d, G); return; } const V = G.points, I = G.indices, o = V.length / 2, n = p.length / 2; for (let i = 0; i < p.length; i++) V.push(p[i]); for (let i = 1; i + 1 < n; i++) I.push(o, o + i, o + i + 1); }; } }
+const FAN = (g, p) => { const s = new window.PIXI.Polygon(p); s.closeStroke = true; s.fan = 1; g.drawShape(s); };
 const N = 18, OU = new Float64Array(N), OV = new Float64Array(N), SU = new Float64Array(N), SV = new Float64Array(N), SH = new Float64Array(N), poly = new Array(N * 2);
 export function volShadow(g, V, sd, sun, soft = 1, col = SUN) {
   g.clear(); const m0 = Math.hypot(sd[0], sd[1]), m = Math.min(1.9, m0), ex = sd[0] / (m0 || 1), ey = sd[1] / (m0 || 1), sx = ex * m, sy = ey * m, st = Math.sqrt(1 + m * m), night = soft > 1;
   // dirección i: hasta dónde llega una bola de radio 1 (h) y en qué punto (u, v); y lo mismo para un disco, que no se estira
   for (let i = 0; i < N; i++) { const a = i / N * 6.28319, c = C(a), s = S(a), h = Math.hypot(st * c, s), u = st * st * c / h, v = s / h; OU[i] = c * ex - s * ey; OV[i] = c * ey + s * ex; SH[i] = h; SU[i] = u * ex - v * ey; SV[i] = u * ey + v * ex; }
-  if (col === SUN && V.ao) { g.beginFill(AO, V.ao.a); for (const L of V.ao.L) { for (let i = 0; i < N; i++) { let b = -1e9, X = 0, Y = 0; for (const p of L) { const d = p[0] * OU[i] + p[1] * OV[i] + p[3]; if (d > b) { b = d; X = p[0] + OU[i] * p[3]; Y = p[1] + OV[i] * p[3]; } } poly[i * 2] = X; poly[i * 2 + 1] = Y; } g.drawPolygon(poly.slice()); } g.endFill(); }
+  if (col === SUN && V.ao) { g.beginFill(AO, V.ao.a); for (const L of V.ao.L) { for (let i = 0; i < N; i++) { let b = -1e9, X = 0, Y = 0; for (const p of L) { const d = p[0] * OU[i] + p[1] * OV[i] + p[3]; if (d > b) { b = d; X = p[0] + OU[i] * p[3]; Y = p[1] + OV[i] * p[3]; } } poly[i * 2] = X; poly[i * 2 + 1] = Y; } FAN(g, poly.slice()); } g.endFill(); }
   if (sun < 0.04) return; const PW = night ? [1.5, 1.05, 0.6, 0.15, -0.3] : [1.25, 0.45, -0.2], PA = night ? [0.14, 0.34, 0.58, 0.8, 1] : [0.24, 0.6, 1], w0 = night ? 0.012 * soft : 0.004, w1 = night ? 0.0195 * soft : 0.0085;
   for (let k = 0; k < PW.length; k++) { const W = PW[k]; g.beginFill(col, PA[k] * sun);
-    for (const L of V) { for (let i = 0; i < N; i++) { let b = -1e9, X = 0, Y = 0; const ou = OU[i], ov = OV[i], h = SH[i]; for (const p of L) { const z = p[2], x = p[0] + sx * z, y = p[1] + sy * z, r = Math.max(0.005, p[3] + W * (w0 + z * w1)), f = p[4], d = x * ou + y * ov + r * (f ? 1 : h); if (d > b) { b = d; if (f) { X = x + ou * r; Y = y + ov * r; } else { X = x + SU[i] * r; Y = y + SV[i] * r; } } } poly[i * 2] = X; poly[i * 2 + 1] = Y; } g.drawPolygon(poly.slice()); }
+    for (const L of V) { for (let i = 0; i < N; i++) { let b = -1e9, X = 0, Y = 0; const ou = OU[i], ov = OV[i], h = SH[i]; for (const p of L) { const z = p[2], x = p[0] + sx * z, y = p[1] + sy * z, r = Math.max(0.005, p[3] + W * (w0 + z * w1)), f = p[4], d = x * ou + y * ov + r * (f ? 1 : h); if (d > b) { b = d; if (f) { X = x + ou * r; Y = y + ov * r; } else { X = x + SU[i] * r; Y = y + SV[i] * r; } } } poly[i * 2] = X; poly[i * 2 + 1] = Y; } FAN(g, poly.slice()); }
     g.endFill(); }
 }
 // las 15 articulaciones de alguien de pie, sentado o agachado
-function stand(R) {
+export function stand(R) {
   const U = R.upper, c = C(U.rotation), s = S(U.rotation), ux = U.x / 100, uy = U.y / 100, sit = R.seat, h = sit ? 0.56 : 1 - 0.33 * R.crouch, cl = C(R.legAng), sl = S(R.legAng), A = sit ? 0 : (R.amp || 0) / 100, dc = C(R.stepDir || 0), ds = S(R.stepDir || 0), mv = Math.min(1, A * 7);
   const L = (p, x, y, z) => set(p, ux + (x * c - y * s) / 100, uy + (x * s + y * c) / 100, z * h), F = (p, x, y, z) => set(p, x * cl - y * sl, x * sl + y * cl, z);
   L(Q[HEAD], R.head.x, R.head.y, 1.66); L(Q[NECK], 0, 0, 1.45); set(Q[PEL], ux * 0.3, uy * 0.3, sit ? 0.12 : 0.92 * h); L(Q[3], 0, -18, 1.4); L(Q[4], 0, 18, 1.4);

@@ -10,6 +10,10 @@ export const CH_M = 64, CH_C = 512, CH_N = 256, CELLS = CH_C * CH_C, NAVS = CH_N
 const F32 = ['top', 'lo', 'hi'], U8 = ['smat', 'lmat', 'flag', 'gmat', 'gvar', 'dust', 'block', 'debris'], N8 = ['walk', 'nav', 'air', 'navDoor'];
 const WIN = 768, STEP = 128; // ventana del campo acústico: 192 m (cubre 95 m a cada lado); se desplaza de 32 en 32
 
+// el plano grueso de rutas (grid.js, coarse) de un trozo suelto. Lo hace el hilo que lo genera; al instalarlo solo queda por mirar el borde
+export function label(p) {
+  const W = new World(0, 0); W.nw = W.nh = CH_N; W.nav = p.nav; W.navDoor = p.navDoor; W.allocRoute = () => {}; W.coarse(); return { lab: W.lab, cD: W.cD, cF: W.cF };
+}
 export class ChunkWorld extends World {
   constructor(size, cap = 34) {
     super(0, 0); this.wm = this.hm = size; this.gw = this.gh = size * 8; this.nw = this.nh = size * 4; this.C = size / CH_M; this.chunked = true;
@@ -18,7 +22,7 @@ export class ChunkWorld extends World {
   // más sitio: solo ocurre si los jugadores se separan más de lo previsto; copia lo que hay
   grow(cap) {
     const old = this.cap; const mk = (T, k, n) => { const a = new T(cap * n); if (old) a.set(this[k]); this[k] = a; };
-    for (const k of F32) mk(Float32Array, k, CELLS); for (const k of U8) mk(Uint8Array, k, CELLS); mk(Uint16Array, 'bid', CELLS); mk(Uint16Array, 'cprop', CELLS); for (const k of N8) mk(Uint8Array, k, NAVS);
+    for (const k of F32) mk(Float32Array, k, CELLS); for (const k of U8) mk(Uint8Array, k, CELLS); mk(Uint16Array, 'bid', CELLS); mk(Uint16Array, 'cprop', CELLS); for (const k of N8) mk(Uint8Array, k, NAVS); mk(Uint8Array, 'lab', NAVS); mk(Uint8Array, 'cD', BLKS); mk(Uint8Array, 'cF', BLKS); this._cq = this._cq || []; this.allocRoute(cap * BLKS);
     for (let s = cap - 1; s >= old; s--) this.free.push(s); this.cap = cap; this.texHgt = this.texMat = null; this.grown = (this.grown || 0) + 1;
   }
   get bytes() { let n = 0; for (const k in this) if (ArrayBuffer.isView(this[k])) n += this[k].byteLength; return n; }
@@ -39,9 +43,6 @@ export class ChunkWorld extends World {
   rect(x0, y0, x1, y1, fn) {
     const a = Math.max(0, Math.round(Math.min(x0, x1) * 8)), b = Math.min(this.gw, Math.round(Math.max(x0, x1) * 8)), c = Math.max(0, Math.round(Math.min(y0, y1) * 8)), d = Math.min(this.gh, Math.round(Math.max(y0, y1) * 8));
     for (let y = c; y < d; y++) for (let x = a; x < b;) { const e = Math.min(b, (x | 511) + 1), i0 = this.at(x, y); if (i0 >= 0) for (let i = i0; x < e; x++, i++) fn(i, x, y); else x = e; }
-  }
-  coarse() { // tras ampliar las tablas basta con rehacer lo cargado
-    if (!this._cq) this._cq = []; const all = !this.lab || this.lab.length !== this.nav.length; super.coarse(); if (all) { this._cq = [...this.slots.keys()].map((k) => { const x = (k % this.C) * CH_N, y = ((k / this.C) | 0) * CH_N; return [x, y, x + 255, y + 255]; }); super.coarse(); }
   }
   pack(x0, y0, x1, y1) { this.markDirty(x0, y0, x1, y1); } // las texturas se componen al subirlas
   markDirty(x0, y0, x1, y1) { if (this.headless) return; super.markDirty(x0, y0, x1, y1); }
@@ -64,8 +65,8 @@ export class ChunkWorld extends World {
   // ---------- cargar y descargar. p: lo que produce territory.genChunk
   install(p) {
     if (this.slots.has(p.key)) return; if (!this.free.length) this.grow(Math.ceil(this.cap * 1.4)); const s = this.free.pop(), o = s * CELLS, n = s * NAVS;
-    for (const k of F32) this[k].set(p[k], o); for (const k of U8) p[k] ? this[k].set(p[k], o) : this[k].fill(0, o, o + CELLS); for (const k of N8) this[k].set(p[k], n);
-    const map = new Uint16Array(256); for (const b of p.bld) map[b.local] = this.bldGet(b); const bid = this.bid, src = p.bid; if (src) for (let i = 0; i < CELLS; i++) bid[o + i] = map[src[i]]; else bid.fill(0, o, o + CELLS);
+    for (const k of F32) this[k].set(p[k], o); for (const k of U8) p[k] ? this[k].set(p[k], o) : this[k].fill(0, o, o + CELLS); for (const k of N8) this[k].set(p[k], n); const Z = p.lab ? p : label(p); this.lab.set(Z.lab, n); this.cD.set(Z.cD, s * BLKS); this.cF.set(Z.cF, s * BLKS);
+    const map = new Uint16Array(256); for (const b of p.bld) map[b.local] = this.bldGet(b); const bid = this.bid, src = p.bid; if (src && p.bld.length) for (let i = 0; i < CELLS; i++) bid[o + i] = map[src[i]]; else bid.fill(0, o, o + CELLS);
     if (p.cprop) this.cprop.set(p.cprop, o); else this.cprop.fill(0, o, o + CELLS);
     this.slotKey[s] = p.key; this.slots.set(p.key, { s, bld: p.bld.map((b) => b.key), refs: p.refs || [] }); this.tab[p.key] = s; this.edges(p.key);
   }
@@ -73,7 +74,7 @@ export class ChunkWorld extends World {
   // la navegación del borde depende del vecino: se rehace una casilla a cada lado
   edges(key) {
     const X = (key % this.C) * CH_N, Y = ((key / this.C) | 0) * CH_N, e = X + CH_N, d = Y + CH_N; this.erode(X - 1, Y - 1, e + 1, Y + 1); this.erode(X - 1, d - 1, e + 1, d + 1); this.erode(X - 1, Y, X + 1, d); this.erode(e - 1, Y, e + 1, d);
-    (this._cq || (this._cq = [])).push([X - 1, Y - 1, e, d]); this.airMods.push([X / 4, Y / 4, e / 4, d / 4]); this.airVersion++;
+    this._cq.push([X - 1, Y - 1, e, Y], [X - 1, d - 1, e, d], [X - 1, Y, X, d], [e - 1, Y, e, d]); this.airMods.push([X / 4, Y / 4, e / 4, d / 4]); this.airVersion++;
   }
   buildNavEdge() {} // (la hace edges)
   refAt(i) { const c = this.cprop[i]; return c ? this.slots.get(this.slotKey[(i / CELLS) | 0]).refs[c - 1] : null; }

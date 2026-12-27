@@ -47,6 +47,7 @@ import { Drag } from './drag.js';
 import { Sky } from './sky.js';
 import { Zeus } from './zeus.js';
 import { Tripods } from './tripods.js';
+import { Knock } from './knock.js';
 import { Civil } from './civil.js';
 import { War } from '../war/war.js';
 import { Front } from '../war/front.js';
@@ -95,7 +96,7 @@ export function buildWorld(g, { map, seed, env, size = 1024, gen, cap, rIn, war,
   return W;
 }
 function buildTerritory(g, size, gen, cap, rIn, kz) {
-  const T = (g.terr = kz ? new Karzhan() : new Territory(g.seed, size)),  W = (g.world = new ChunkWorld(T.size, cap)); W.headless = !g.drawn; g.D = { start: T.start, name: T.name, props: [], doors: [], spawns: [], emitters: [], marks: [], labels: T.sites.map((s) => [s.name.toUpperCase(), s.r[0], s.r[1] - 6]) };
+  const T = (g.terr = kz ? new Karzhan() : new Territory(g.seed, size)),  W = (g.world = new ChunkWorld(T.size, cap || (kz ? 64 : 34))); W.headless = !g.drawn; g.D = { start: T.start, name: T.name, props: [], doors: [], spawns: [], emitters: [], marks: [], labels: T.sites.map((s) => [s.name.toUpperCase(), s.r[0], s.r[1] - 6]) };
   g.propAt = (i) => { const r = W.refAt(i); return r ? r.id : -1; }; g.prop = (id) => g.refs.get(id) || null;
   g.doors = new Doors(g, []); W.leafBlock = (ax, ay, az, bx, by, bz) => !!g.doors.leafHit(ax, ay, az, bx, by, bz, null) || (g.vehicles.list.length > 0 && g.vehicles.blocks(ax, ay, az, bx, by, bz)); g.lights = [];
   g.stream = new Stream(g, T, W, gen || new SyncGen(T, g.diff), { rIn }); if (!g.drawn) g.stream.kept = null; g.ballistics = new Ballistics(g); g.explosives = new Explosives(g); g.index = new ActorIndex(); return W;
@@ -107,7 +108,7 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 // vets: experiencia de cada compañero por su nombre, fuera de la campaña
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
-  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g)];
+  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g)];
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -331,7 +332,7 @@ export function stepWorld(g, dt, inp) {
   for (const ai of g.ai) if (!ai.a.ride) ai.update(dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.lead.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.storm.update(dt); for (const m of g.field) m.update(dt); g.trips.update(); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.lead.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.storm.update(dt); for (const m of g.field) m.update(dt); g.trips.update(); g.knock.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);

@@ -9,6 +9,7 @@ export const CELL = 0.125, INV = 8;
 export const F_WIN = 1, F_GLASS = 2, F_DOOR = 4, F_CLOSED = 8, F_PROP = 16; // F_PROP: celda ocupada por un objeto con dibujo propio (no estructura)
 const q32 = (h) => Math.min(255, Math.max(0, Math.round(h * 32)));
 
+const RX = [-1, 0, 1, -1, 1, -1, 0, 1], RY = [-1, -1, -1, 0, 0, 1, 1, 1];
 export class World {
   constructor(wm, hm) {
     this.wm = wm; this.hm = hm; this.gw = Math.round(wm * INV); this.gh = Math.round(hm * INV);
@@ -250,7 +251,7 @@ export class World {
   erode(a, c, b, d) {
     const walk = this.walk, nav = this.nav; for (let y = c; y < d; y++) for (let x = a; x < b; x++) {
       const n = this.nat(x, y); if (n < 0) continue; let ok = walk[n];
-      if (ok) for (let k = 0; k < 8 && ok; k++) { const m = this.nat(x + [-1, 0, 1, -1, 1, -1, 0, 1][k], y + [-1, -1, -1, 0, 0, 1, 1, 1][k]); if (m < 0 || !walk[m]) ok = 0; }
+      if (ok) for (let k = 0; k < 8 && ok; k++) { const m = this.nat(x + RX[k], y + RY[k]); if (m < 0 || !walk[m]) ok = 0; }
       nav[n] = ok;
     }
   }
@@ -276,11 +277,12 @@ export class World {
     }
     return false;
   }
+  allocRoute(B) { const n = B * 8, k = n * 2; this._cg = new Float32Array(n); this._cp = new Int32Array(n); this._cs = new Uint32Array(n); this._cc = new Uint32Array(n); this._cor = new Uint32Array(B); this._num = new Uint32Array(B); this._rem = new Float32Array(B); this._chp = new Int32Array(k); this._chf = new Float32Array(k); }
   // ---- plano grueso para las rutas: bloques de 1 m, partidos en las zonas que de verdad se comunican por dentro (hasta 8
   // por bloque). Las uniones entre zonas son exactas: si por aquí no hay camino, no lo hay. Se rehace solo donde cambia
   coarse() {
     const nw = this.nw, nh = this.nh, ns = this.ns; this.cw = Math.ceil(nw / 4); this.ch = Math.ceil(nh / 4); const nav = this.nav, B = this.nBlk;
-    if (!this.lab || this.lab.length !== nav.length) { const full = !this.lab, n = B * 8, k = n * 2; this.lab = new Uint8Array(nav.length); this.cD = new Uint8Array(B); this.cF = new Uint8Array(B); if (full || !this._cq) this._cq = [[0, 0, nw, nh]]; this._cg = new Float32Array(n); this._cp = new Int32Array(n); this._cs = new Uint32Array(n); this._cc = new Uint32Array(n); this._cor = new Uint32Array(B); this._num = new Uint32Array(B); this._rem = new Float32Array(B); this._chp = new Int32Array(k); this._chf = new Float32Array(k); if (!full) this._cq = [[0, 0, nw, nh]]; }
+    if (!this.lab || this.lab.length !== nav.length) { this.lab = new Uint8Array(nav.length); this.cD = new Uint8Array(B); this.cF = new Uint8Array(B); this._cq = [[0, 0, nw, nh]]; this.allocRoute(B); }
     const lab = this.lab, q = [];
     for (const [x0, y0, x1, y1] of this._cq) for (let Y = Math.max(0, y0 >> 2); Y < Math.min(this.ch, (y1 >> 2) + 1); Y++) for (let X = Math.max(0, x0 >> 2); X < Math.min(this.cw, (x1 >> 2) + 1); X++) {
       const bl = this.bat(X, Y); if (bl < 0) continue; const o = this.nat(X * 4, Y * 4), w = Math.min(4, nw - X * 4), h = Math.min(4, nh - Y * 4); let k = 0, d = 0, f = 0;

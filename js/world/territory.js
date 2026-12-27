@@ -6,7 +6,7 @@ import { GM, SM, trackOf } from './materials.js';
 import { CAT, placeProp, removeProp } from './props.js';
 import { buildProcedural, sectorName } from './procgen.js';
 import { RNG, fbm, vnoise, clamp, hash2 } from '../core/util.js';
-import { CH_M, CH_C, CELLS } from './chunks.js';
+import { CH_M, CH_C, CELLS, label } from './chunks.js';
 import { thin, arm } from './milicia.js';
 export const G = 16; // m: malla de la red de caminos
 const T_W = 3, T_H = 2, mix = (a, b) => Math.imul(a ^ Math.imul(b + 0x9e37, 2654435761), 1597334677) >>> 0;
@@ -141,13 +141,13 @@ function wild(T, X, Y) {
   // el ruido se calcula cada 0,5 m y se reparte con un borde irregular por celda
   const N = 129, lf = new Float32Array(N * N), mf = new Float32Array(N * N), wd = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = ox + i / 2, y = oy + j / 2; lf[j * N + i] = fbm(x * 0.012, y * 0.012, 3, sd); mf[j * N + i] = fbm(x * 0.09, y * 0.09, 3, sd + 3); wd[j * N + i] = T.wadis.length ? T.wadiD(x, y) : 1e9; }
   const F = T.fields.filter((f) => cross(f.r, [ox, oy, ox + CH_M, oy + CH_M], 0.5)), near = T.sites.filter((s) => cross(s.r, [ox, oy, ox + CH_M, oy + CH_M], 30));
-  const Q = T.kz ? hills(T, ox, oy, wd, N) : null;
+  const Q = T.kz ? hills(T, ox, oy, wd, N) : null, pads = Q ? T.pads.filter((p) => padD(p, ox + CH_M / 2, oy + CH_M / 2) < CH_M * 0.71 + 6) : null; // solo las explanadas que llegan hasta aquí
   for (let cy = 0; cy < CH_C; cy++) for (let cx = 0; cx < CH_C; cx++) {
     const i = cy * CH_C + cx, x = ox + (cx + 0.5) / 8, y = oy + (cy + 0.5) / 8, k = (cy >> 2) * N + (cx >> 2), h = hash2(ox * 8 + cx, oy * 8 + cy, 7) - 0.5, a = lf[k] + h * 0.03, b = mf[k] + h * 0.16; let g = a > 0.56 ? GM.SAND : a > 0.4 ? (b > 0.62 ? GM.GRAVEL : GM.DIRT) : b > 0.6 ? GM.GRASS : GM.DIRT, v = 0, dust = a > 0.56 ? 120 + 70 * b : 25 + 95 * b;
     for (const s of near) { const d = Math.hypot(Math.max(s.r[0] - x, 0, x - s.r[2]), Math.max(s.r[1] - y, 0, y - s.r[3])); if (d < 7 + b * 22) { g = GM.DIRT; dust = 25 + 95 * b; } }
     const w = wd[k] + h * 0.7, dry = !Q; if (Q) { const sl = Q.s[k], z = clamp(Math.round(Q.z[k] * 127 + h * 2), 0, 127); if (sl + h * 0.03 > 0.105) { g = GM.SLOPE; v = z; dust = 0; } if (w < 0) { g = GM.WATER; v = clamp(Math.round(-w * 14), 0, 127); dust = 0; } else if (w < 3.4 + b * 5) { g = w < 1.4 + b * 2 ? GM.GRAVEL : a > 0.5 ? GM.GRASS : GM.DIRT; v = 0; dust = 20; } else if (w < 60 && b > 0.34 + w * 0.0052 && g !== GM.SLOPE) { g = GM.GRASS; dust = 20; } } if (dry && w < 0) { g = b > 0.58 ? GM.GRAVEL : GM.SAND; dust = 90 + 60 * b; } else if (dry && w < 1.6) { g = GM.GRAVEL; dust = 60; }
     for (const f of F) if (x > f.r[0] && x < f.r[2] && y > f.r[1] && y < f.r[3]) { const row = f.v === 1 ? x : y; g = ((row * 0.9) % 1 + 1) % 1 < (f.v === 2 ? 0.35 : 0.5) + h * 0.25 ? GM.GRASS : GM.DIRT; dust = 35; }
-    if (Q) for (const p of T.pads) { const e = padD(p, x, y); if (e < h * 0.3) { g = GM.SLAB; v = 0; dust = 30 + 70 * b; } else if (e < 2.4 + b * 2) { g = GM.GRAVEL; v = 0; dust = 60; } }
+    if (Q) for (const p of pads) { const e = padD(p, x, y); if (e < h * 0.3) { g = GM.SLAB; v = 0; dust = 30 + 70 * b; } else if (e < 2.4 + b * 2) { g = GM.GRAVEL; v = 0; dust = 60; } }
     let d = 1e9, cls = null, seg = null; for (const s of segs) { const q = segD(s, x, y) - s.hw; if (q < d - (cls === 'road' && s.cls !== 'road' ? 0.8 : 0)) { d = q; cls = s.cls; seg = s; } }
     if (cls === 'road' && T.kz) { if (d < (b - 0.5) * 1.5) { g = GM.ASPHALT; v = 0; dust = 70 + 110 * b; } else if (d < 1.3 + h * 0.8 + b) { g = GM.GRAVEL; dust = 70; } } else if (cls && d < h * 0.9 + (b - 0.5)) { g = GM.DIRT; v = trackOf(Math.atan2(seg.by - seg.ay, seg.bx - seg.ax)); dust = 20 + 40 * b; } else if (cls && d < 0.7 + b + h * 0.6) { g = GM.GRAVEL; dust = 60; }
     W.gmat[i] = g; W.gvar[i] = v; W.dust[i] = clamp(dust, 0, 255);
@@ -243,6 +243,6 @@ export function genChunk(T, key, diff = 'veterano') {
   out.doors = []; D.doors.forEach((d, k) => { const r = d.rect; if (!(r[0] < lx + CH_M && r[2] > lx && r[1] < ly + CH_M && r[3] > ly)) return; const id = base + k, h = Math.imul((T.seed + 7) ^ Math.imul(id + 1, 2654435761), 1597334677) >>> 0; out.doors.push({ id, rect: [r[0] + ox, r[1] + oy, r[2] + ox, r[3] + oy], o: d.o, w: d.w, mat: d.mat, swing: d.swing, kind: d.kind, hinge: [d.hinge[0] + ox, d.hinge[1] + oy], open: false, ang: 0, target: 0, startOpen: d.startOpen, hp: d.hp, locked: d.kind === 'door' && !d.startOpen && h % 100 < 16 }); });
   for (const k of ['lights', 'emitters', 'marks']) out[k] = D[k].filter((q) => inC(q.x, q.y)).map((q) => G1(q)); out.emplacements = []; D.emplacements.forEach((e, k) => { if (inC(e.x, e.y)) out.emplacements.push(G1(e, { id: (s ? s.id : 200 + key) * 8 + k, local: k })); });
   const SP = arm(thin(D.spawns.map((q) => Object.assign({}, q)), diff)), sid = s ? s.id : 200 + key; out.spawns = SP.filter((q) => inC(q.x, q.y)).map((q) => G1(q, { sq: (s ? s.name + ' · ' : '') + q.sq, mount: q.mount === undefined ? undefined : sid * 8 + q.mount, route: q.route ? q.route.map((p) => [p[0] + ox, p[1] + oy]) : undefined }));
-  return out;
+  return Object.assign(out, label(out));
 }
 export const transferables = (p) => { const L = []; for (const k in p) if (ArrayBuffer.isView(p[k])) L.push(p[k].buffer); return L; };

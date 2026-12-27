@@ -11,7 +11,7 @@ import { angDiff, dist, clamp, srnd as rnd, S as RG } from '../core/util.js';
 import { cover, sneak } from './drill.js';
 const GAP = { recluta: 26, veterano: 15, elite: 9 };
 const CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 }, BUSY = { wounded: 1, flee: 1, assist: 1, withdraw: 1 };
-const free = (m) => m.a.alive && !m.a.downed && !m.a.asleep && !m.a.mount && !m.a.veh && !m.a.trans && !m.a.mort && !m.brg && !BUSY[m.state] && !m.rpgShot;
+const free = (m) => m.a.alive && !m.a.downed && !m.a.asleep && !m.a.mount && !m.a.veh && !m.a.trans && !m.a.mort && !m.brg && !BUSY[m.state] && !m.rpgShot && !(m.hideT && m.g.time < m.hideT);
 const mobile = (sq) => sq.members.some((m) => m.cmd || m.sp.st === 'patrol' || m.sp.route);
 // lo último y mejor que sabe la célula del enemigo
 function contact(sq, t) { let k = null; for (const m of sq.members) { const q = m.know; if (!m.a.alive || !q || t - q.t > 40) continue; if (!k || q.t + (q.seen ? 3 : 0) > k.t + (k.seen ? 3 : 0)) k = q; } return k; }
@@ -48,7 +48,7 @@ function flankSpot(m, k, ang, r0, r1, list) {
   const W = m.g.world, a = m.a; let b = null; for (let i = 0; i < 26; i++) {
     const an = ang + rnd(-0.45, 0.45), r = rnd(r0, r1), n = W.nearestNav(k.x + Math.cos(an) * r, k.y + Math.sin(an) * r, 4); if (n < 0) continue; const [x, y] = W.navXY(n), d0 = dist(a.x, a.y, x, y); if (d0 < 6 || d0 > 75 || list.some((q) => dist(q[0], q[1], x, y) < 3)) continue;
     if (!W.losHard(x, y, 1.5, k.x, k.y, 1.3)) continue; let ex = 0; for (const f of [0.25, 0.5, 0.75]) if (W.losHard(k.x, k.y, 1.5, a.x + (x - a.x) * f, a.y + (y - a.y) * f, 1.2)) ex++;
-    const low = !W.losHard(k.x, k.y, 1.5, x, y, 0.75), s = (low ? 3 : 0) + (W.indoor(x, y) ? 1 : 0) - ex * 1.6 - d0 * 0.05; if (!b || s > b.s) b = { x, y, s, low }; } return b;
+    const low = !W.losHard(k.x, k.y, 1.5, x, y, 0.75), s = (low ? 3 : 0) + (W.indoor(x, y) ? 1 : 0) - ex * 2.4 - d0 * 0.05; if (!b || s > b.s) b = { x, y, s, low }; } return b;
 }
 const FAR = 100;
 function far(sq, al, L, k, t, o) {
@@ -63,7 +63,7 @@ function far(sq, al, L, k, t, o) {
 // un salto adelante para dos: 15–38 m más cerca, acabando donde desde allí no se les vea agachados y cruzando lo menos posible al descubierto
 function advance(sq, men, k) {
   const W = sq.g.world, P = []; let n = 0; for (const m of men.sort((p, q) => dist(q.a.x, q.a.y, k.x, k.y) - dist(p.a.x, p.a.y, k.x, k.y))) { if (n >= 2) break; const a = m.a, d0 = dist(a.x, a.y, k.x, k.y), a0 = Math.atan2(k.y - a.y, k.x - a.x); let b = null;
-    for (let i = 0; i < 24; i++) { const an = a0 + rnd(-0.95, 0.95), r = rnd(14, 38), q = W.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 4); if (q < 0) continue; const [x, y] = W.navXY(q), d1 = dist(x, y, k.x, k.y); if (d1 > d0 - 7 || P.some((p) => dist(p[0], p[1], x, y) < 3)) continue; if (W.losHard(k.x, k.y, 1.5, x, y, 0.8)) continue; let ex = 0; for (const f of [0.3, 0.6]) if (W.losHard(k.x, k.y, 1.5, a.x + (x - a.x) * f, a.y + (y - a.y) * f, 1.2)) ex++; const s = (d0 - d1) * 0.06 - ex * 0.8; if (!b || s > b.s) b = { x, y, s }; }
+    for (let i = 0; i < 24; i++) { const an = a0 + rnd(-0.95, 0.95), r = rnd(14, 38), q = W.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 4); if (q < 0) continue; const [x, y] = W.navXY(q), d1 = dist(x, y, k.x, k.y); if (d1 > d0 - 7 || P.some((p) => dist(p[0], p[1], x, y) < 3)) continue; if (W.losHard(k.x, k.y, 1.5, x, y, 0.8)) continue; let ex = 0; for (const f of [0.3, 0.6]) if (W.losHard(k.x, k.y, 1.5, a.x + (x - a.x) * f, a.y + (y - a.y) * f, 1.2)) ex++; const s = (d0 - d1) * 0.06 - ex * 1.5; if (!b || s > b.s) b = { x, y, s }; }
     if (b && m.goto(b.x, b.y, 60000)) { P.push([b.x, b.y]); m.state = 'reposition'; m.stateT = 0; m.coverLow = true; m.way = sq.g.time + 14; n++; } } if (n) { sq.supUntil = sq.g.time + 6; const l = sq.leader && sq.leader.a.alive ? sq.leader : men[0]; l.say('move', 0.8); } return n;
 }
 function flank(sq, men, base, k, t) {

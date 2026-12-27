@@ -102,3 +102,9 @@ casos. La granada de 40 mm también hiere a los de dentro, pero no destruye el v
 
 Las calles de los barrios y los caminos son de tierra apisonada (`GM.DIRT` con la variante `TRACK` + ángulo, en `materials.js`): agarran menos
 que el asfalto y más que la tierra suelta. En Karzhán solo la carretera principal conserva asfalto, viejo y comido por el polvo.
+
+## Llevarse por delante un trípode (`js/sim/knock.js`)
+Ametralladoras en trípode y morteros son cuerpos rígidos con su peso y tres apoyos. El choque se resuelve en el apoyo que toca la chapa: de lleno salen despedidos, de refilón giran. Por encima de cierta velocidad vuelcan y hay que enderezarlos (F); un vehículo de más de 6 t los deja inservibles al pasar por encima. Manda el anfitrión (`knock`, `kreq`). La IA los rodea si puede.
+
+## Salir de sitios estrechos
+Antes de arrancar, `narrow()` comprueba si la ruta pasa en los primeros 40 m por donde el vehículo no cabe. Si es así, `detour()` busca la salida buena en una rejilla de 1 m.

@@ -8,7 +8,7 @@ import { paintGun, gunTex } from './gunArt.js';
 import { hatchOpen } from '../sim/turret.js';
 import { lerp, rnd, clamp, angDiff } from '../core/util.js';
 import { GM } from '../world/materials.js';
-import { Rig, droppedGun, GUNS } from './rig.js';
+import { Rig, droppedGun, GUNS, LIE } from './rig.js';
 import { bodyShadow, volShadow, MAXB } from './shade.js';
 import { paintDoor, TPPM } from './paint.js';
 import { VehicleView, poseOf } from './vehicles.js';
@@ -19,6 +19,8 @@ import { StormFx } from './stormFx.js';
 import { boarding } from './boarding.js';
 import { backed } from '../sim/spots.js';
 import { DogView, drawItem } from './dogRig.js';
+import { fit } from './skins.js';
+import { lean, fallen } from './lean.js';
 const PX = window.PIXI;
 // manos en el volante: giran con la dirección
 const wheelHands = (v, Q) => { const s = v.def.seats[0], a = v.st * 1.6, X = s.x + 0.38; return [-1, 1].map((k) => (Q.at || ((p, q) => v.toWorld(p, q)))(X - Math.sin(a) * k * 0.05, s.y + Math.cos(a) * k * 0.17)); };
@@ -27,16 +29,16 @@ const gunLook = (a) => { const q = a.guns[a.gi]; return q.w.draw || q.id; }; // 
 
 export class ActorView {
   constructor(game, a) {
-    this.g = game; this.a = a; const R = game.renderer; this.rig = new Rig(a.kit, gunLook(a));
+    this.g = game; this.a = a; const R = game.renderer; fit(a.kit); this.rig = new Rig(a.kit, gunLook(a));
     R.lowActors.addChild(this.rig.root); this.rig.shadow.blendMode = MAXB; R.actorShadow.addChild(this.rig.shadow);
-    if (a.team) this.rig.root.alpha = 0; // los hostiles aparecen solo cuando se les ve
+    this.shN = a.id & 1; if (a.team) this.rig.root.alpha = 0; // los hostiles aparecen solo cuando se les ve
   }
   // muerte: el cuerpo cae (ragdoll), el arma sale despedida y se forma el charco
   fall() {
     const g = this.g, a = this.a, R = this.rig, F = a.fall; if (a.veh || this.fallen) return; // en un vehículo, el cuerpo se queda en su asiento hasta que lo saquen
     this.fallen = true; if (R.root.alpha > 0.5) a._seenDead = true; R.root.position.set(a.x, a.y); R.setGun(gunLook(a));
-    R.onRagEvent = (ev, rag) => {
-      const [bx, by] = R.bodyCenter();
+    R.onRagEvent = (ev, rag, X, Y) => {
+      const [bx, by] = R.bodyCenter(); if (ev === 'drop') { this.letGo && this.letGo(); return; } if (ev === 'step') { const x = a.x + X * LIE, y = a.y + Y * LIE; g.fx.dustStep(x, y, 0xc8b08a); g.fx.decal(g.fx.T.soft, x + rnd(-0.15, 0.15), y + rnd(-0.15, 0.15), rnd(0.07, 0.16), rnd(0, 6), 0x4a0c08, 0.5, 1); return; } // trastabillando, va goteando
       if (ev === 'chest') { g.audio?.foley('bodyfall', bx, by, 1); const gm = g.world.groundAt(bx, by); if (gm === GM.SAND || gm === GM.DIRT || gm === GM.RUBBLE) for (let k = 0; k < 3; k++) g.fx.dustStep(bx + rnd(-0.4, 0.4), by + rnd(-0.4, 0.4), 0xc8b08a); }
       else if (ev === 'pelvis' && rag.type === 'kneel') g.audio?.foley('bodyfall', bx, by, 0.45);
       else if (ev === 'settle' && !this._pool) { this._pool = true; g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); }
@@ -44,9 +46,11 @@ export class ActorView {
     R.die(Object.assign({ world: g.world, x: a.x, y: a.y }, F));
     if (a.unarmed) return; // el arma sale despedida de las manos
     const dg = droppedGun(gunLook(a)), ha = a.aim, fallAng = F.ang; dg.position.set(a.x + Math.cos(ha) * 0.35, a.y + Math.sin(ha) * 0.35); dg.rotation = ha + rnd(-0.6, 0.6); g.renderer.lowProps.addChild(dg);
-    const v = [Math.cos(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6), Math.sin(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)], vr = rnd(-7, 7);
+    const loose = () => { const v = [Math.cos(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6), Math.sin(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)], vr = rnd(-7, 7);
     g.fx.dyn.push({ t: 0, update(dt) { this.t += dt; const k = Math.max(0, 1 - this.t * 2.2); dg.x += v[0] * dt * k; dg.y += v[1] * dt * k; dg.rotation += vr * dt * k; return this.t > 0.6; } });
-    setTimeout(() => g.audio?.foley('weapondrop', dg.x, dg.y, 0.8), 220);
+    setTimeout(() => g.audio?.foley('weapondrop', dg.x, dg.y, 0.8), 220); };
+    // la sigue agarrando mientras le queden fuerzas; al caer, se le escapa
+    if (R.rag.brain && R.rag.brain.hold) { this.gunIn = dg; dg.zIndex = 0.5; g.renderer.lowActors.addChild(dg); this.letGo = () => { this.letGo = this.gunIn = null; if (dg.destroyed) return; dg.visible = true; dg.alpha = 1; g.renderer.lowProps.addChild(dg); loose(); }; } else loose();
     // red de seguridad: si el ragdoll no llega a reposar, el charco aparece igualmente
     setTimeout(() => { if (!this._pool) { this._pool = true; const [bx, by] = R.bodyCenter(); g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); } }, 5000);
   }
@@ -93,10 +97,11 @@ export class ActorView {
     let aid = null; { const A = a.act, T = A && (A.type === 'aid' || A.type === 'take') ? A.target : null; if (T) { const tx = T._dx ?? T.x, ty = T._dy ?? T.y, d = Math.hypot(tx - x, ty - y) || 1, p = [tx - (tx - x) / d * 0.36, ty - (ty - y) / d * 0.36]; aid = Object.assign(!A.supply && A.type === 'aid' && T.rig && T.rig.wound ? T.rig.wound(A.part || 'thorax', [x, y]) : { w: [tx, ty], q: a.aim, arm: [tx, ty], hand: p, head: [tx, ty], lie: 1 }, { p }); if (A.type === 'aid' && !A.supply) T._care = { act: { type: 'cared', part: A.part || 'thorax', med: A.med || 'bandage', t: A.t }, from: [x, y], t: this.g.time }; } }
     const care = a._care && this.g.time - a._care.t < 0.12 && a.alive ? a._care : null; if (care && this.careA && this.careA.med === care.act.med && this.careA.part === care.act.part) { this.careA.t = care.act.t; care.act = this.careA; } else this.careA = care ? care.act : null;
     this.rig.update({ aid, care, fed: a.fed || 0, left: beltLeft(gun, a.remote), slip: a.slip9 || 0, supp: a.supp, down: a.alive && a.lying && !a.sit && !a.veh && !a.trans, sit: a.alive ? a.sit : null, dragged: !!(a.ai && a.ai.dragged) || !!this.g.drag.on(a), dragAt: DP ? [DP.o._dx ?? DP.o.x, DP.o._dy ?? DP.o.y] : null, board: B.bp || null, back: this.bk || 0, limp: B.on && !B.bp ? 0 : limpOf(a), nvg: a.nvg, work: this.work, crate: a.mort && a.mort.crate, act: a.act, low: a.low && !a.ads, blind: a.blind, over: a.overK > 0 && gun.reload < 0 ? a.overK : 0, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold, mountLean: hold && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: (a.fall && a.fall.part) || (a.lastHit && a.lastHit.part) || 'thorax', spent: gun.id === 'rpg7' && !gun.chamber, stow: B.stow, look: B.look, port: B.port && a.portK > 0 && this.pivot ? { p: this.pivot, k: this.pivot[2], aim: a.aim } : null, x, y, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: BV ? BV[0] : B.on ? 0 : a.vx, vy: BV ? BV[1] : B.on ? 0 : a.vy, crouch: B.bp ? B.bp.C > 0.5 : a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, stp: a.strd && !B.on && a.speed > 0.3 ? { l: a.strd, u: clamp(a.stepD / a.strd, 0, 1), f: a.foot } : null, reload: gun.reload, fast: gun.fast, fum: gun.reload >= 0 ? gun.fum : null, wall: a.wall, tuck: a.tuck, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
+    if (this.gunIn) { const P = this.rig.rag.P, k = GUNS[gunLook(a)], h = P[8], o = Math.hypot(P[7].x - h.x, P[7].y - h.y, P[7].z - h.z) < 0.5 ? P[7] : h, e = P[6], D = this.gunIn; let t = o === h ? Math.atan2(h.y - e.y, h.x - e.x) : Math.atan2(o.y - h.y, o.x - h.x); this.gA = (this.gA ?? a.aim) + angDiff(t, this.gA ?? a.aim) * Math.min(1, dt * 7); t = this.gA; const f = ((k.len || 20) / 2 - (k.grip ? k.grip[0] : 5)) / 100; D.position.set(x + h.x * LIE + Math.cos(t) * f, y + h.y * LIE + Math.sin(t) * f); D.rotation = t; D.visible = this.rig.root.visible; D.alpha = this.rig.root.alpha; }
     const VQ = a.veh || (a.trans && a.trans.v), up = VQ && (a.veh ? a.veh.def.seats[a.seat].open || hatchOpen(a) : a.trans.z > 0.7); this.rig.root.zIndex = VQ ? (up ? (a.mount && a.mount.list ? 28 : 24) : 12) : a.alive ? 10 + (aid && a.act.type === 'aid' ? Math.max(y, a.act.target.y) + 0.3 : y) * 0.001 : 0; this.rig.root.renderable = this.rig.root.renderable && !(a.veh && a.veh.over && !(a.pull && a.pull.t > 0.36));
     const sh = this.rig.shadow; a._bc = a.alive ? null : this.rig.bodyCenter(); const tell = this.tell(a, x, y, dt), shA = Math.max(this.rig.root.visible ? this.rig.root.alpha : 0, tell); sh.visible = !a.veh && !(a.trans && a.trans.v) && shA > 0.05; sh.alpha = shA;
     // un cuerpo que ya no se mueve conserva la suya
-    if (sh.visible) { const R = this.rig, sun = 1, sd = this.g.sunShadow || [0.5, -0.2], key = R.rag && R.rag.asleep ? 'q' + Math.round(sd[0] * 20) + ',' + Math.round(sd[1] * 20) : ''; sh.position.set(x, y); if (!key || key !== this.shK) bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null, this.g.night ? 2.4 : 1); this.shK = key; }
+    if (sh.visible) { const R = this.rig, sun = 1, sd = this.g.sunShadow || [0.5, -0.2], key = R.rag && R.rag.asleep ? 'q' + Math.round(sd[0] * 20) + ',' + Math.round(sd[1] * 20) : ''; sh.position.set(x, y); if (key ? key !== this.shK : !this.shK9 || ++this.shN > (this.g.actors.length > 14 && a !== this.g.viewer ? 1 : 0)) { this.shN = 0; this.shK9 = 1; bodyShadow(sh, R, this.g.sunShadow || [0.5, -0.2], sun, a.unarmed || R.k.civ ? null : GUNS[R.gunId] || null, this.g.night ? 2.4 : 1); } this.shK = key; }
     if (this.g.renderer.lamps && (this.lampSh || this.g.night)) this.g.renderer.lamps.shade(this, x, y, a.unarmed || this.rig.k.civ || this.rig.k.pris ? null : GUNS[this.rig.gunId] || null, sh.visible);
   }
 }
@@ -123,13 +128,14 @@ export class EmplacementView {
   }
   // sombra de las patas, del arma y de la caja, según el sol
   shade(sd) {
-    const M = this.M, k = `${M.aim.toFixed(2)} ${sd[0].toFixed(2)} ${sd[1].toFixed(2)}`; if (k === this.sk) return; this.sk = k; const [L, h, r] = LEGS[M.kind] || LEGS.pkm, c = Math.cos(M.dir), s = Math.sin(M.dir), u = Math.cos(M.aim), v = Math.sin(M.aim), z = M.z, B = BELT[beltId(M)], V = [], P = (x, y, q, R) => [u * x - v * y, v * x + u * y, q, R], bx = (B.box[0] + B.box[2] / 2) / 100;
-    for (const [x, y] of L) V.push([[0, 0, Math.min(h, z - 0.1), r * 1.2], [c * x - s * y, s * x + c * y, 0.01, r]]); V.push([[0, 0, h * 0.8, 0.05], [0, 0, z, 0.05]], [P(-(BACK[M.kind] || 0.5), 0, z, 0.022), P(0.1, 0, z, 0.036)], [P(0.1, 0, z, 0.026), P(M.tip, 0, z, 0.014)], [P(bx, 0, z - 0.08, 0.05), P(bx, (B.side * B.box[1]) / 100 + B.side * 0.06, z - 0.08, 0.05)], [P(bx, (B.side * B.box[1]) / 100 + B.side * 0.05, z - 0.08, 0.06), P(bx, (B.side * (B.box[1] + B.box[3])) / 100 - B.side * 0.05, z - 0.08, 0.06)]); this.sh.clear(); volShadow(this.sh, V, sd, 1, 1);
+    const M = this.M, T9 = fallen(M), k = `${M.aim.toFixed(2)} ${M.dir.toFixed(2)} ${T9.toFixed(2)} ${sd[0].toFixed(2)} ${sd[1].toFixed(2)}`; if (k === this.sk) return; this.sk = k; const [L, h, r] = LEGS[M.kind] || LEGS.pkm, c = Math.cos(M.dir), s = Math.sin(M.dir), u = Math.cos(M.aim), v = Math.sin(M.aim), z = M.z * (1 - T9 * 0.82), B = BELT[beltId(M)], V = [], fc = Math.cos(M.fall || 0) * T9 * M.z * 0.8, fs = Math.sin(M.fall || 0) * T9 * M.z * 0.8, P = (x, y, q, R) => [u * x - v * y + fc, v * x + u * y + fs, Math.max(0.05, q), R], bx = (B.box[0] + B.box[2] / 2) / 100;
+    for (const [x, y] of L) V.push([[fc * 0.6, fs * 0.6, Math.max(0.05, Math.min(h, z - 0.1)), r * 1.2], [c * x - s * y, s * x + c * y, 0.01 + T9 * 0.2, r]]); V.push([[0, 0, h * 0.8 * (1 - T9), 0.05], [fc, fs, z, 0.05]], [P(-(BACK[M.kind] || 0.5), 0, z, 0.022), P(0.1, 0, z, 0.036)], [P(0.1, 0, z, 0.026), P(M.tip, 0, z, 0.014)], [P(bx, 0, z - 0.08, 0.05), P(bx, (B.side * B.box[1]) / 100 + B.side * 0.06, z - 0.08, 0.05)], [P(bx, (B.side * B.box[1]) / 100 + B.side * 0.05, z - 0.08, 0.06), P(bx, (B.side * (B.box[1] + B.box[3])) / 100 - B.side * 0.05, z - 0.08, 0.06)]); this.sh.clear(); volShadow(this.sh, V, sd, 1, 1);
   }
   render(dt = 0.016, sd = null) {
     if (sd) this.shade(sd); this.parts.feed(this.M.fed || 0, beltLeft(this.M.gun, this.M.user && this.M.user.remote), dt); const M = this.M, k = M.recoil, t = M.gun.reload; if (t >= 0 || this.busy) { this.parts.pose(t >= 0 ? reloadPose2(beltId(M), Math.min(1, t)) : null); this.busy = t >= 0; }
-    this.body.rotation = M.aim + (Math.random() - 0.5) * k * 0.015;
+    if (this.was) { this.body.scale.set(0.01); this.body.skew.set(0, 0); } this.body.rotation = M.aim + (Math.random() - 0.5) * k * 0.015;
     this.body.position.set(M.x - Math.cos(M.aim) * k * 0.02, M.y - Math.sin(M.aim) * k * 0.02);
+    const T = fallen(M), p = `${M.x.toFixed(3)} ${M.y.toFixed(3)} ${M.dir.toFixed(3)} ${T.toFixed(3)} ${M.ruin || 0}`; if (p !== this.pk) { this.pk = p; this.sk = ''; this.sh.position.set(M.x, M.y); lean(this.base, M.x, M.y, M.dir, T, M.fall || 0, 0.12, 0.55); this.base.tint = M.ruin ? 0x7a766c : 0xffffff; this.gfx.tint = this.base.tint; this.was = T; } if (T > 0) lean(this.body, M.x, M.y, M.aim + T * (M.spin || 0.6) * 0.55, T, M.fall || 0, M.z * 0.8, 0.22);
   }
 }
 
@@ -166,7 +172,7 @@ export class Views {
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
     game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team && a.alive) a.rig.root.alpha = 0; else if (!a.team) a.rig.root.alpha = 1; });
     this.fires = new FiresView(game); this.sky = new SkyView(game); this.heli = new HeliView(game); this.storm = new StormFx(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
-    game.events.on('flinch', (a, ang, pen) => a.rig && a.rig.hit(ang, a.aim, pen));
+    game.events.on('flinch', (a, ang, pen) => a.rig && a.rig.hit(ang, a.aim, pen, a.lastHit && a.lastHit.part));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
     game.events.on('boxChanged', (b) => { if (b && b.kind === 'pile') this.pileLook(b); });

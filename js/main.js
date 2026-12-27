@@ -248,7 +248,7 @@ async function boot(cfg) {
   const mapK = camp ? 'terr' : ['bravo', 'terr', 'karz'].includes(opts.map) ? opts.map : 'proc', kz = mapK === 'karz', terr = mapK === 'terr' || kz, seed = (camp ? cfg.seed : opts.seed) >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
   if (kz && !client) await KZ.open(); if (kzT) env = envAt((KZ.on && !client && KZ.st && KZ.st.h) || H0); const PL = terr && !kz && !client ? (camp ? lobby.held : theatre.deploy()) : null, start = kz ? (client ? cfg.start : KZ.start) : terr ? (PL ? PL.start : cfg.start) : null;
   prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : kz ? 'Trazando Karzhán' : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick();
-  game.mode = mapK === 'proc' && JOBS[opts.mode] ? opts.mode : ''; game.entry = mapK === 'proc' && opts.ent !== 'no' ? opts.ent : ''; /* 'no': sin llegada, ya en el sitio (pruebas) */ game.drawn = true; const gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null, W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
+  game.mode = mapK === 'proc' && JOBS[opts.mode] ? opts.mode : ''; game.entry = mapK === 'proc' && opts.ent !== 'no' ? opts.ent : ''; /* 'no': sin llegada, ya en el sitio (pruebas) */ game.drawn = true; const gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null, W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: kz ? 64 : 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
   prog(0.12, 'Inicializando WebGL'); await tick();
   const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env); R.prepare();
   prog(0.18, 'Pintando objetos y vehículos'); await tick();
@@ -422,7 +422,7 @@ function frame(now) {
   if (!game.running && !game.ended) return; requestAnimationFrame(frame);
   const dtMs = last ? now - last : 16; last = now; const dt = Math.min(0.1, dtMs / 1000);
   const R = game.renderer, W = game.world, pc = game.player, me = pc.a, pa = viewActor();
-  if (!game.paused && !game.ended && !zeus.frozen) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) acc = 0; }
+  game.frameN = (game.frameN || 0) + 1; if (!game.paused && !game.ended && !zeus.frozen) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) acc = 0; }
   const alpha = clamp(acc / DT, 0, 1), rt = game.paused ? 0 : dt;
   // de camino: mientras dura la escena no hace falta dibujar la partida
   if (game.apr) { const A = game.arr; if (game.apr.render(rt, inp)) { game.audio.update(rt, { listener: { x: me.x, y: me.y }, indoor: false, night: game.night, trees: [], player: { breath: 0, heart: 0 } }); R.adaptive(16); game.camCut = 1; return; } if (A.over && A.t > A.S + 4) { game.apr.destroy(); game.apr = null; } }

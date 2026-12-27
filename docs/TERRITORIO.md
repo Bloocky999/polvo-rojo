@@ -57,3 +57,9 @@ caminos. Puertas, cristales, objetos rotos, bolsas, cuerpos y calcos quedan apun
 mueven. `mapSig` no cuenta las nuevas: las campañas guardadas siguen valiendo. Los planos están en `works()` y las armas fijas en `GUNS`; `z`
 es la altura del arma sobre el parapeto. Los parapetos (`berm`) miden 1,12 m: de pie se tira por encima, agachado se está a cubierto. El juego no
 tiene suelo por debajo de cero, así que una trinchera es un pasillo entre dos parapetos.
+
+## Contra los tirones
+- El plano grueso de rutas de cada trozo (`label`, en `chunks.js`) lo calcula el hilo generador; al instalar solo se rehace el borde.
+- En Karzhán se reservan 64 huecos desde el principio: ampliar las tablas a mitad de partida costaba más de una décima.
+- Como mucho se instala un trozo por fotograma dibujado.
+- La ropa se corta en otro ejemplar del mismo hilo (`tailor.js`); mientras llega, cada uno lleva la más parecida que ya esté hecha.

@@ -31,7 +31,7 @@ export class Emplacement {
   // límites del sector, en absoluto
   clampAng(a) { const r = clamp(angDiff(a, this.dir), this.arc[0], this.arc[1]); return this.dir + r; }
   covers(x, y) { const r = angDiff(Math.atan2(y - this.y, x - this.x), this.dir); return r >= this.arc[0] - 0.05 && r <= this.arc[1] + 0.05; }
-  free() { return !this.user || !this.user.alive; }
+  free() { return !this.over && !this.k9 && (!this.user || !this.user.alive); } // volcada, o todavía rodando, no la usa nadie
   mount(actor) {
     if (!this.free() || actor.mount) return false;
     this.user = actor; actor.mount = this; actor.vx = actor.vy = 0; actor.sprint = false; actor.crouch = this.low;

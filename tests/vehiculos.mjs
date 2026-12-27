@@ -14,7 +14,7 @@ const f1 = (v) => v.toFixed(1), f2 = (v) => v.toFixed(2), kmh = (v) => (v * 3.6)
 // pista llana de un solo suelo dentro del territorio: 200 × 120 m despejados
 export function pista(suelo = GM.ASPHALT, o = {}) {
   const g = partida(Object.assign({ map: 'terr', seed: 4242, inicio: { x: 500, y: 900, dir: 0 }, rIn: 64, cap: 12 }, o)), W = g.world; g.ai.length = 0; g.hostiles.length = 0; for (const a of g.actors.slice()) if (a !== g.player.a) g.actors.splice(g.actors.indexOf(a), 1); g.squad.length = 0; for (const v of g.vehicles.list.slice()) g.vehicles.drop(v); g.stream.populate = () => {}; g.stream.update = () => {};
-  W.rect(390, 820, 620, 980, (i) => { W.top[i] = W.lo[i] = W.hi[i] = 0; W.smat[i] = 0; W.block[i] = 0; W.gmat[i] = suelo; W.cprop[i] = 0; W.flag[i] = 0; }); W.changed(390, 820, 620, 980); g.doors.list.length = 0; inmortal(g.player.a); g.player.a.x = g.player.a.px = 400; g.player.a.y = g.player.a.py = 830; return g;
+  W.rect(390, 820, 620, 980, (i) => { W.top[i] = W.lo[i] = W.hi[i] = 0; W.smat[i] = 0; W.block[i] = 0; W.gmat[i] = suelo; W.cprop[i] = 0; W.flag[i] = 0; }); W.changed(390, 820, 620, 980); g.doors.list.length = 0; for (const M of g.trips.list.slice()) g.trips.remove(M); g.fires.tubes.length = 0; inmortal(g.player.a); g.player.a.x = g.player.a.px = 400; g.player.a.y = g.player.a.py = 830; return g;
 }
 export const sube = (g, v, s = 0, a = g.player.a) => { a.zs = null; g.vehicles.sit(v, s, a); return a; };
 const mando = (g, k) => { g.inp.keys.clear(); for (const q of k) g.inp.keys.add(q); };

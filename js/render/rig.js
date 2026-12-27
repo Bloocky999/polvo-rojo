@@ -10,7 +10,9 @@ import { spring, nudge, foot, cycle, reachOf, HEFT } from './motion.js';
 import { BeltParts, FAMILY, BELT, kf, layBelt } from './reload.js';
 import { gunWork, checkPose } from './handwork.js';
 import { paintGun, PORT, LEVER } from './gunArt.js';
-import { Skin, Parts, clothTex, ARM1, LEG1, LONG, HALF } from './skins.js';
+import { Reflex } from './reflex.js';
+import { stand } from './shade.js';
+import { Skin, Parts, clothTex, news, ARM1, LEG1, LONG, HALF } from './skins.js';
 const PX = window.PIXI;
 const C = (s) => parseInt(s.slice(1), 16);
 const shade = (c, f) => { let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return (r << 16) | (g << 8) | b; };
@@ -142,7 +144,7 @@ export class Rig {
   //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), stow (recogida contra el pecho, a bordo), look (giro de la cabeza), blind (fuego a ciegas), hurt (zona herida) }
   update(a) {
     const dt = a.dt, k = this.k, G = GUNS[this.gunId], act = a.act;
-    this.root.position.set(a.x, a.y);
+    this.root.position.set(a.x, a.y); if (this.nw !== news) { this.nw = news; if (this.skin.lent || (this.skV && this.skV.lent)) { this.skin.lent = 0; if (this.skV) this.skV.lent = 0; this.dress(); this.hat(); } } // llevaba ropa prestada mientras le hacían la suya
     if (a.dead) return this.updateDead(a);
     const sp = Math.hypot(a.vx, a.vy); if (a.down || this.dnT > 0) { this.updateDown(a, sp); if (this.dnT > 0) return; }
     const heft = HEFT[this.gunId] || 22; this.ads = clamp(spring(this.S, 'ads', a.ads ? 1 : 0, heft * 0.62, 0.78, dt), -0.05, 1.08); this.sprint = clamp(spring(this.S, 'spr', a.sprint ? 1 : 0, heft * 0.5, 0.8, dt), 0, 1.06); this.crouch = clamp(spring(this.S, 'cr', a.crouch || (act && KNEEL.test(act.type)) ? 1 : 0, 13, 0.8, dt), 0, 1.08);
@@ -378,19 +380,20 @@ export class Rig {
   // un punto del mundo visto desde el cuerpo tendido (m): x hacia la cabeza, y hacia su izquierda
   fromLie(p) { if (!p) return [0, 1]; const dx = p[0] - this.root.position.x, dy = p[1] - this.root.position.y, c = Math.cos(this.dF), s = Math.sin(this.dF); return [(dx * c + dy * s) / LIE, (-dx * s + dy * c) / LIE]; }
   // el tronco gira y se vence hacia donde empuja la bala; si solo da en la placa, menos
-  hit(dir, aim = 0, pen = true) { const s = Math.sin(dir - aim); this.flinch = (Math.abs(s) < 0.15 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(s)) * (pen ? 1 : 0.55); this.fdir = dir; const v = this.flinch; if (this.S.fl) { this.S.fl[0] = v * 0.35; this.S.fl[1] += v * 9; } nudge(this.S, 'lx', Math.cos(dir) * (pen ? 130 : 70)); nudge(this.S, 'ly', Math.sin(dir) * (pen ? 130 : 70)); nudge(this.S, 'hd', v * 5); nudge(this.S, 'gr', v * 3.4); }
+  // un brazo le hace girar los hombros; una pierna, que se le doble; el vientre, que se encoja
+  hit(dir, aim = 0, pen = true, part = '') { const arm = /^arm/.test(part) ? 1.75 : 1; if (pen && /^leg|stomach/.test(part)) nudge(this.S, 'cr', part === 'stomach' ? 6 : 10); const s = Math.sin(dir - aim); this.flinch = (Math.abs(s) < 0.15 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(s)) * (pen ? 1 : 0.55) * arm; this.fdir = dir; const v = this.flinch; if (this.S.fl) { this.S.fl[0] = v * 0.35; this.S.fl[1] += v * 9; } nudge(this.S, 'lx', Math.cos(dir) * (pen ? 130 : 70)); nudge(this.S, 'ly', Math.sin(dir) * (pen ? 130 : 70)); nudge(this.S, 'hd', v * 5); nudge(this.S, 'gr', v * 3.4); }
   // ---------------------------------------------------------------- muerte: ragdoll procedural
   // o = { ang (dirección de la bala), aim, part, E, vx, vy, crouch, world, x, y }
   die(o) {
     const live = this.dnT > 0.6 ? this.body : null; if (live) { o = Object.assign({}, o, { lying: 1, aim: this.dF }); if (this.dg) this.dg.visible = this.dgun.visible = this.dfx.visible = false; }
-    this.deadT = 0; this.rag = new Ragdoll(o); if (live) this.rag.P.forEach((p, i) => { const q = live.P[i]; p.x = p.px = q.x; p.y = p.py = q.y; p.z = p.pz = q.z; }); if (live) this.rag.sgn = live.sgn; this.ragG = new Parts(); this.root.addChild(this.ragG);
+    if (!live && !o.lying && this.hands) { const z = this.root.scale.x; o = Object.assign({}, o, { pose: stand(this).map((p) => [p.x / LIE, p.y / LIE, p.z]) }); void z; } this.deadT = 0; this.rag = new Ragdoll(o); if (live) this.rag.P.forEach((p, i) => { const q = live.P[i]; p.x = p.px = q.x; p.y = p.py = q.y; p.z = p.pz = q.z; }); if (live) this.rag.sgn = live.sgn; this.ragG = new Parts(); this.root.addChild(this.ragG);
     this.legs.visible = false; this.upper.visible = false; this.root.scale.set(0.01);
   }
   updateDead(a) {
     this.waist.clear();
     this.deadT += a.dt; const R = this.rag; if (!R) return;
     if (!R.asleep) {
-      R.update(a.dt, (ev) => this.onRagEvent && this.onRagEvent(ev, R));
+      R.update(a.dt, (ev, x, y) => this.onRagEvent && this.onRagEvent(ev, R, x, y));
       R.draw(this.ragG, this);
     }
   }
@@ -423,7 +426,7 @@ export class Ragdoll {
       : { head: [0.03, 0, 1.64], neck: [0.0, 0, 1.44], pelvis: [0, 0, 0.95], shL: [0.0, 0.19, 1.42], shR: [0.0, -0.19, 1.42], elL: [0.24, 0.24, 1.22], elR: [0.16, -0.22, 1.2], hL: [0.5, 0.05, 1.32], hR: [0.27, -0.05, 1.28], hipL: [0, 0.1, 0.93], hipR: [0, -0.1, 0.93], knL: [0.04, 0.11, 0.5], knR: [0.04, -0.11, 0.5], ftL: [0.05, 0.12, 0.07], ftR: [0.0, -0.12, 0.07] };
     // espejo aleatorio de la pose: la asimetría de brazos y piernas no sesga siempre la caída hacia el mismo lado
     if (o.lying) for (const n of PT) { const [lx, ly, lz] = L[n]; L[n] = [lz - 0.75, ly, Math.max(0.1, 0.16 + lx * 0.5)]; } // ya lo han tendido en el suelo: boca arriba, solo se asienta
-    if (Math.random() < 0.5) for (const n of PT) L[n] = [L[n][0], -L[n][1], L[n][2]];
+    if (o.pose || Math.random() < 0.5) for (const n of PT) L[n] = [L[n][0], -L[n][1], L[n][2]];
     this.rest = PT.map((n) => L[n]);
     this.P = PT.map((n, i) => { const l = L[n]; const x = l[0] * cf - l[1] * sf, y = l[0] * sf + l[1] * cf; return { x, y, z: l[2], px: x, py: y, pz: l[2], r: RAD[i] }; });
     this.C = BONES.map(([a, b]) => { const A = this.P[IX[a]], B = this.P[IX[b]]; return { a: IX[a], b: IX[b], len: Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z) }; });
@@ -431,59 +434,17 @@ export class Ragdoll {
     this.M = MINS.map(([a, b, m]) => { const A = this.P[IX[a]], B = this.P[IX[b]]; return { a: IX[a], b: IX[b], min: Math.min(m, Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z) * 0.97) }; });
     this.X = MAXS.map(([a, b, m]) => { const A = this.P[IX[a]], B = this.P[IX[b]]; return { a: IX[a], b: IX[b], max: Math.max(m, Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z) * 1.03) }; });
     this.fa = f; this.fa0 = f; this.restPelvis = L.pelvis;
+    // sale de la postura exacta que tenía: con el paso que estaba dando y las manos donde las llevaba
+    if (o.pose) o.pose.forEach((q, i) => { const p = this.P[i]; p.x = p.px = q[0]; p.y = p.py = q[1]; p.z = p.pz = Math.max(p.r, q[2]); });
     // frente del pecho en reposo, para saber después si yace boca arriba o boca abajo
     const n = this.normal(); this.sgn = Math.sign(n[0] * cf + n[1] * sf) || 1;
-    // ---- tipo de muerte
-    const part = o.part || 'thorax', E = o.E || 0, r = Math.random(), d = [Math.cos(o.ang), Math.sin(o.ang)], fw = [cf, sf], side = [-sf, cf];
-    let type;
-    if (o.bleed) type = r < 0.6 ? 'kneel' : 'collapse';
-    else if (part === 'head') type = r < 0.78 ? 'collapse' : 'thrown';
-    else if (part === 'thorax' || part === 'stomach') type = E > 2400 ? (r < 0.5 ? 'thrown' : r < 0.78 ? 'stagger' : 'collapse') : (r < 0.42 ? 'stagger' : r < 0.7 ? 'kneel' : r < 0.85 ? 'thrown' : 'collapse');
-    else if (part.startsWith('arm')) type = r < 0.6 ? 'spin' : 'stagger';
-    else type = r < 0.7 ? 'kneel' : 'spin';
-    if (crouch && (type === 'stagger' || type === 'spin')) type = 'collapse';
-    if (o.lying) type = 'laid';
-    this.type = type;
     const run = [o.vx || 0, o.vy || 0], runS = Math.hypot(run[0], run[1]);
     const kick = (name, v, vz = 0) => { const p = this.P[IX[name]]; p.px -= v[0] / 120; p.py -= v[1] / 120; p.pz -= vz / 120; };
     const all = (v, k = 1) => { for (const n of PT) kick(n, [v[0] * k, v[1] * k]); };
-    const mul = (v, k) => [v[0] * k, v[1] * k], add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+    
     if (runS > 0.3) all(run, 0.85);
-    { const ja = Math.random() * 6.283, jm = 0.15 + Math.random() * 0.35; for (const n of ['head', 'neck', 'shL', 'shR']) kick(n, [Math.cos(ja) * jm, Math.sin(ja) * jm]); }
-    // músculos: s(t) por grupo (t tronco, l piernas, a brazos, p apoyo de la pelvis)
-    const lin = (t0, t1) => (t) => t < t0 ? 1 : t > t1 ? 0 : 1 - (t - t0) / (t1 - t0);
-    const zero = () => 0;
-    this.agonal = Math.random() < 0.45; this.twT = 0.6 + Math.random();
-    switch (type) {
-      case 'laid': this.agonal = false; this.mus = { t: zero, l: zero, a: zero, p: zero }; kick('hL', [Math.random() - 0.5, Math.random() - 0.5]); kick('hR', [Math.random() - 0.5, Math.random() - 0.5]); break;
-      case 'collapse': { // las piernas se doblan en el acto, el tronco cae sobre ellas
-        this.mus = { t: lin(0, 0.18), l: zero, a: zero, p: zero };
-        const ra = Math.random() * 6.283, tip = [d[0] * 0.75 + Math.cos(ra) * 0.45, d[1] * 0.75 + Math.sin(ra) * 0.45], tl = Math.hypot(tip[0], tip[1]) || 1; tip[0] /= tl; tip[1] /= tl;
-        kick('head', mul(tip, 1.9), 0.2); kick('neck', mul(tip, 1.4)); kick('shL', mul(tip, 1.15)); kick('shR', mul(tip, 1.15)); kick('hL', mul(tip, 1.4)); kick('hR', mul(tip, 1.4));
-        kick('knL', mul(fw, 1.1), -0.7); kick('knR', mul(fw, 0.8), -0.7); kick('pelvis', mul(tip, -0.35), -0.4);
-        break; }
-      case 'thrown': { // tronco rígido que bascula en la dirección del impacto
-        this.mus = { t: lin(0.2, 0.55), l: lin(0.2, 0.5), a: lin(0, 0.06), p: lin(0.05, 0.35) };
-        const k = 1.7 + Math.min(1.4, E / 2500);
-        for (const n of ['head', 'neck', 'shL', 'shR']) kick(n, mul(d, k), 0.25); kick('pelvis', mul(d, k * 0.45)); kick('hL', mul(d, k * 1.2)); kick('hR', mul(d, k * 1.2));
-        break; }
-      case 'stagger': { // da unos pasos arrastrado por el impacto y se derrumba
-        this.stag = { v: mul(d, 0.9 + Math.random() * 0.6), T: 0.35 + Math.random() * 0.4 };
-        const T = this.stag.T; this.mus = { t: lin(T, T + 0.22), l: lin(T, T + 0.12), a: lin(T * 0.5, T), p: lin(T, T + 0.1) };
-        this.release = () => { const b = Math.random() < 0.6 ? d : fw, ra = (Math.random() - 0.5) * 1.0, dir = [b[0] * Math.cos(ra) - b[1] * Math.sin(ra), b[0] * Math.sin(ra) + b[1] * Math.cos(ra)]; for (const n of ['head', 'neck', 'shL', 'shR']) kick(n, mul(dir, 1.5)); kick('knL', mul(dir, -0.3), -0.3); };
-        break; }
-      case 'spin': { // gira sobre sí mismo y cae de lado
-        this.spin = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 4);
-        this.mus = { t: lin(0.15, 0.45), l: lin(0.1, 0.35), a: lin(0, 0.1), p: lin(0.1, 0.3) };
-        const sd = Math.sign(this.spin); for (const n of ['head', 'neck', 'shL', 'shR']) kick(n, add(mul(side, sd * 0.9), mul(d, 0.5)));
-        break; }
-      case 'kneel': { // cae de rodillas con el tronco erguido y después se desploma hacia delante
-        this.mus = { t: lin(0.55, 0.8), l: zero, a: lin(0, 0.2), p: zero };
-        kick('knL', mul(fw, 0.7 + Math.random() * 0.6), -0.5); kick('knR', mul(fw, 0.7 + Math.random() * 0.6), -0.5); kick('ftL', mul(fw, -0.4)); kick('ftR', mul(fw, -0.4));
-        this.release = () => { const ra = (Math.random() - 0.5) * 1.4, dir = [Math.cos(f + ra) * 0.8 + d[0] * 0.3, Math.sin(f + ra) * 0.8 + d[1] * 0.3]; for (const n of ['head', 'neck', 'shL', 'shR']) kick(n, mul(dir, 1.7)); };
-        this.relT = 0.62;
-        break; }
-    }
+    // tendido ya, solo se asienta; si no, los reflejos (reflex.js) deciden cómo cae
+    this.mir = this.rest[3][1] > 0 ? -1 : 1; this.brain = null; if (o.lying) { this.type = 'laid'; kick('hL', [Math.random() - 0.5, Math.random() - 0.5]); kick('hR', [Math.random() - 0.5, Math.random() - 0.5]); } else { this.brain = new Reflex(this, o); this.type = this.brain.part; }
   }
   // límites de las articulaciones respecto al frente del tronco: rodillas y codos solo se doblan hacia su lado,
   // el muslo no va muy atrás, el brazo no se mete detrás de la espalda y el cuello no se dobla más de ~70°
@@ -516,44 +477,22 @@ export class Ragdoll {
     // paso fijo de 1/120 s, independiente de la tasa de fotogramas
     const h = 1 / 120; this.acc = (this.acc || 0) + Math.min(dt, 0.1); let n = 0;
     while (this.acc >= h && n < 12) { this.step(h, emit); this.t += h; this.acc -= h; n++; }
-    // sacudidas agónicas
-    if (this.agonal && this.t > this.twT && this.t < this.twT + 2.2 && Math.random() < 0.06) {
-      const n = ['hL', 'hR', 'ftL', 'ftR', 'head'][(Math.random() * 5) | 0], p = this.P[IX[n]], k = n === 'head' ? 0.012 : 0.03;
-      p.px += (Math.random() - 0.5) * k * 0.5; p.py += (Math.random() - 0.5) * k * 0.5; p.pz -= Math.random() * k * 0.3; this.still = 0;
-    }
     // reposo: deja de simular cuando no se mueve
     let mv = 0; for (const p of this.P) mv = Math.max(mv, Math.abs(p.x - p.px) + Math.abs(p.y - p.py) + Math.abs(p.z - p.pz));
-    if (this.t > 1.4 && mv < 0.0008) { if (++this.still > 30 && !(this.agonal && this.t < this.twT + 2.2)) { this.asleep = true; emit('settle'); } } else this.still = 0;
+    if (this.t > 0.8 && mv < 0.0008 && (!this.brain || this.brain.done)) { if (++this.still > 30) { this.asleep = true; emit('settle'); } } else this.still = 0; if (this.brain && this.brain.done && !this.asleep && (this.doneT = (this.doneT || 0) + dt) > 3) { this.asleep = true; emit('settle'); } // y si algo sigue temblando, se para igual
   }
   step(h, emit) {
-    const P = this.P, t = this.t, W = this.W, mus = this.mus;
-    const sT = mus.t(t), sL = mus.l(t), sA = mus.a(t), sP = mus.p(t);
-    if (this.release && !this.released && t > (this.relT ?? (this.stag ? this.stag.T : 99))) { this.released = true; this.release(); }
-    if (this.spin) { this.fa += this.spin * h; this.spin *= Math.exp(-h * 3); }
+    const P = this.P, t = this.t, W = this.W, br = this.brain; this.ev = emit;
     // integración
     for (const p of P) {
       const onG = p.z <= p.r + 0.002, fr = onG ? 0.86 : 0.998;
       const vx = (p.x - p.px) * fr, vy = (p.y - p.py) * fr, vz = (p.z - p.pz) * 0.995;
       p.px = p.x; p.py = p.y; p.pz = p.z; p.x += vx; p.y += vy; p.z += vz - 9.8 * h * h;
     }
-    // tambaleo: la pelvis es arrastrada y los pies la siguen
-    if (this.stag && t < this.stag.T) { const k = 1 - t / this.stag.T, dx = this.stag.v[0] * h * k, dy = this.stag.v[1] * h * k; for (const p of P) { if (PT[P.indexOf(p)].startsWith('ft') && ((t * 3.2) % 1 < 0.5) === (P.indexOf(p) === IX.ftL)) continue; p.x += dx; p.y += dy; p.px += dx; p.py += dy; } }
-    // músculos: llevan cada punto hacia la pose de reposo relativa a la pelvis
-    if (sT + sL + sA + sP > 0.001) {
-      const pe = P[IX.pelvis], c = Math.cos(this.fa), s = Math.sin(this.fa), rp = this.restPelvis;
-      if (sP > 0) { const dz = (rp[2] - pe.z) * sP * 0.35; pe.z += dz; pe.pz += dz * 0.85; }
-      for (let i = 0; i < P.length; i++) {
-        const g = GROUP[PT[i]], k = g === 't' ? sT : g === 'l' ? sL : g === 'a' ? sA : 0; if (k <= 0) continue;
-        const l = this.rest[i], lx = l[0] - rp[0], ly = l[1] - rp[1], lz = l[2] - rp[2];
-        const tx = pe.x + lx * c - ly * s, ty = pe.y + lx * s + ly * c, tz = pe.z + lz, p = P[i], kk = k * (g === 'l' ? 0.3 : 0.22);
-        // corrección posicional (mueve también la posición previa): sujeta sin inyectar energía
-        const ddx = (tx - p.x) * kk, ddy = (ty - p.y) * kk; p.x += ddx; p.y += ddy; p.px += ddx * 0.85; p.py += ddy * 0.85;
-        if (g !== 'l' || PT[i].startsWith('kn')) { const ddz = (tz - p.z) * kk; p.z += ddz; p.pz += ddz * 0.85; }
-      }
-    }
+    if (br) br.step(h);
     // rigidez muscular: cada articulación frena el movimiento relativo de sus dos huesos (sin tirar hacia ninguna pose).
     // Es fuerte al principio (tono residual) y se relaja en unos segundos hasta una amortiguación mínima
-    { const jd = 0.05 + 0.16 * Math.exp(-t / 1.6);
+    { const jd = br && br.mode !== 'down' ? 0.045 : 0.05 + 0.1 * Math.exp(-t / 1.6);
       for (const c of this.C) { const a = P[c.a], b = P[c.b];
         const rx = (b.x - b.px) - (a.x - a.px), ry = (b.y - b.py) - (a.y - a.py), rz = (b.z - b.pz) - (a.z - a.pz), k = jd * 0.5;
         a.px -= rx * k; a.py -= ry * k; a.pz -= rz * k; b.px += rx * k; b.py += ry * k; b.pz += rz * k; } }
@@ -565,7 +504,7 @@ export class Ragdoll {
         a.x += dx * k; a.y += dy * k; a.z += dz * k; b.x -= dx * k; b.y -= dy * k; b.z -= dz * k; }
       for (const c of this.X) { const a = P[c.a], b = P[c.b]; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-6; if (d <= c.max) continue; const k = ((d - c.max) / d) * 0.5;
         a.x += dx * k; a.y += dy * k; a.z += dz * k; b.x -= dx * k; b.y -= dy * k; b.z -= dz * k; }
-      if (it % 2 === 1) this.limits();
+      if (br) br.pin(); if (it % 2 === 1) this.limits();
       for (let i = 0; i < P.length; i++) { const p = P[i];
         if (p.z < p.r) { if (!this.events.has(i) && p.pz - p.z > 0.01) { if (i === IX.neck || i === IX.pelvis) { this.events.add(i); emit(i === IX.pelvis ? 'pelvis' : 'chest'); } else if (i === IX.head) { this.events.add(i); emit('head'); } }
           p.z = p.r; }
@@ -590,6 +529,7 @@ export class Ragdoll {
     // tronco: el pecho si yace boca arriba, la espalda si yace boca abajo, encogido según se le vea de frente o de canto
     items.push({ z: (q('neck').z + q('pelvis').z) / 2, f: () => {
       const a = q('shL'), b = q('shR'), ne = q('neck'), pe = q('pelvis'); let sx = ne.x - pe.x, sy = ne.y - pe.y; const Ls = Math.hypot(sx, sy); if (Ls < 1e-3) { sx = Math.cos(this.fa); sy = Math.sin(this.fa); }
+      const uz = (ne.z - pe.z) / (Math.hypot(ne.x - pe.x, ne.y - pe.y, ne.z - pe.z) || 1); if (uz > 0.72) { const m = (this.sgn || 1), r = Math.atan2(n[1] * m, n[0] * m); g.put(rig.body9.get('torso:' + rig.vested), (a.x + b.x) / 2 * S, (a.y + b.y) / 2 * S, r); return; }
       const half = Math.max(9.5, Math.hypot(b.x - a.x, b.y - a.y) * S / 2 + 6); g.put(rig.body9.get(`lie:${up > 0 ? 1 : 0}:${rig.vested}`), (ne.x + pe.x) / 2 * S, (ne.y + pe.y) / 2 * S, Math.atan2(sy, sx), Math.max(0.42, Ls * S / LONG), half / HALF);
     } });
     items.sort((p, r) => p.z - r.z);

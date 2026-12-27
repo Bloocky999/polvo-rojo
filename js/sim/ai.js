@@ -16,6 +16,7 @@
 // FriendlyAI (equipo Falcon) hereda la percepción y obedece las órdenes del jugador.
 import { leak, deafNow } from '../world/room.js';
 import { dustAt } from './storm.js';
+import { shock, calmDown, cower, dash, worth, hiding, shaken } from './shaken.js';
 import { tryHop, hopStep } from './hop.js';
 import { vaultStep } from './vault.js';
 import { canStand } from './actors.js';
@@ -326,12 +327,12 @@ export class AI {
     if (shooter && isEnemy(this.a, shooter) && (!this.know || !this.know.seen)) { const d = dist(this.a.x, this.a.y, shooter.x, shooter.y), e = Math.max(1.5, d * 0.18), an = rnd(0, 6.283); this.know = { x: shooter.x + Math.cos(an) * e, y: shooter.y + Math.sin(an) * e, t: this.g.time, seen: false, conf: 0.6 }; }
     if (this.state === 'assist') this.endAssist();
     if (this.state !== 'wounded' && this.state !== 'flee' && this.state !== 'withdraw') { if (this.state !== 'combat') this.enterCombat(); this.repoT = Math.min(this.repoT || 9, 0.8); }
-    this.aimErr += 0.15; if (!this.friendly && this.a.team === 1) this.g.later(rnd(0.1, 0.35), () => giveGround(this, 'hit'));
+    this.aimErr += 0.15; shock(this, res); if (!this.friendly && this.a.team === 1) this.g.later(rnd(0.1, 0.35), () => giveGround(this, 'hit'));
   }
   // granada viva cerca: buscar cobertura lejos de ella
   // sirve un mortero de la milicia mientras no tenga al enemigo encima
   tubeThink(t) {
-    const a = this.a, F = this.g.fires, M = this.tube; if (M.dead || a.downed || this.state === 'wounded' || this.state === 'flee' || this.state === 'withdraw') { if (a.mort) F.leave(a); this.tube = M.dead ? null : M; return false; } if (this.visible && this.tgt && dist(a.x, a.y, this.tgt.x, this.tgt.y) < 42) { if (a.mort) F.leave(a); this.tubeN = t + 12; return false; } if (a.mort) return true; if (t < (this.tubeN || 0) || a.busy) return false; if (a.act) a.act = null;
+    const a = this.a, F = this.g.fires, M = this.tube; if (M.dead || M.over || a.downed || this.state === 'wounded' || this.state === 'flee' || this.state === 'withdraw') { if (a.mort) F.leave(a); this.tube = M.dead || M.over ? null : M; return false; } if (this.visible && this.tgt && dist(a.x, a.y, this.tgt.x, this.tgt.y) < 42) { if (a.mort) F.leave(a); this.tubeN = t + 12; return false; } if (a.mort) return true; if (t < (this.tubeN || 0) || a.busy) return false; if (a.act) a.act = null;
     const [sx, sy] = M.seat; if (dist(a.x, a.y, sx, sy) < 1.1) { this.path = null; if (!F.take(a, M)) this.tubeN = t + 5; return true; } if (!this.path) { if (!this.goto(sx, sy)) this.tubeN = t + 6; } return true;
   }
   // ---- bajo fuego de mortero. Ha caído una cerca y vendrán más: deja lo que hace, sale corriendo de la zona y se mete bajo techo o tras
@@ -392,7 +393,7 @@ export class AI {
     if (a.health.dead) { a.die(a.lastHitFrom ? Math.atan2(a.y - a.lastHitFrom[1], a.x - a.lastHitFrom[0]) : a.aim, null); return; }
     if (!a.downed && (a.health.blood < 3500 || a.health.legFactor() < 0.66 || a.health.p.thorax < 22)) { a.downed = true; a.crouch = true; if (a.mount) a.mount.dismount(); if (this.state === 'assist') this.endAssist(); this.set('wounded'); this.voiceT = 0; this.say('downed', 1); this.squad.share(this, this.know || { x: a.x, y: a.y, t: g.time }); }
     if (this.chatWith && a.act && a.act.type === 'chat' && !this.friendly) { this.chatT = (this.chatT ?? rnd(0.5, 3)) - dt; if (this.chatT <= 0) { const d = this.say('chat', 1) || 2; this.chatT = d + rnd(2.5, 7); const m = this.chatWith; if (m && m.a.alive) m.chatT = Math.max(m.chatT ?? 0, d + rnd(0.25, 0.9)); } }
-    this.stateT += dt; this.voiceT -= dt; this.reactT -= dt; this.burstCD -= dt; this.blindT -= dt; a.supp = Math.max(0, a.supp - dt * (this.friendly ? 0.3 / D(g).supp : 0.11 / D(g).supp)); this.morale = Math.min(1.2, this.morale + dt * 0.008);
+    this.stateT += dt; this.voiceT -= dt; this.reactT -= dt; this.burstCD -= dt; this.blindT -= dt; a.supp = Math.max(0, a.supp - dt * (this.friendly ? 0.3 / D(g).supp : 0.11 / D(g).supp)); this.morale = Math.min(1.2, this.morale + dt * 0.008); if (this.sk) calmDown(this, dt);
     this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = 0.12; this.perceive(0.12); if (!this.dragged) this.think(); }
     if (this.dragged || a.mort) { a.updateGun(dt); return; }
     this.act(dt); a.updateGun(dt);
@@ -475,6 +476,7 @@ export class AI {
     const since = t - (this.visible ? t : this.lastSeen); if (this.way && (t > this.way || !this.path)) this.way = 0;
     // en un arma fija: aguanta mientras el enemigo esté en el sector; si le flanquean, la abandona
     if (a.mount) { const M = a.mount; if (!M.covers(k.x, k.y) && (dist(a.x, a.y, k.x, k.y) < 18 || since > 6) && this.repoT < 0) { M.dismount(); this.mg = false; const c = this.findCover(k, 'hold', 8); if (c) { this.goto(c.x, c.y); this.state = 'reposition'; } this.repoT = 6; } return; }
+    if (this.hideT && cower(this, k)) return;
     if (a.busy) return; if (!this.friendly && topUp(this, since)) return;
     // emboscada: nadie se mueve hasta que se abre fuego
     if (this.squad.ambush && !this.squad.engaged) return;
@@ -502,7 +504,7 @@ export class AI {
     if (RG.next() < 0.06 && this.wantGrenade(k, since)) { this.voiceT = 0; this.say('grenade_out', 1); return; }
     // suprimido tras cobertura baja: dispara a ciegas por encima o se agacha
     if (a.supp > 0.55 && this.coverLow && this.blindT <= -1 && RG.next() < 0.35) this.blindT = rnd(1.2, 2.6);
-    if (a.supp > 0.65 && !this.coverLow && !this.path && t - (this.suppMoveT || -9) > 4) { this.suppMoveT = t; const c = this.findCover(k, 'hold', 7); if (c && dist(c.x, c.y, a.x, a.y) > 1.5) { this.goto(c.x, c.y); this.state = 'reposition'; this.stateT = 0; this.say('cover', 0.4); return; } }
+    if (a.supp > 0.65 && !this.coverLow && !this.path && t - (this.suppMoveT || -9) > 4) { this.suppMoveT = t; const c = this.findCover(k, 'hold', 7); if (c && dist(c.x, c.y, a.x, a.y) > 1.5) { dash(this, c, k); this.state = 'reposition'; this.stateT = 0; this.say('cover', 0.4); return; } }
     // quien fija no se mueve mientras los suyos rodean, salvo que le estén clavando a él
     if (this.sup && this.supL && t < (this.squad.supUntil || 0) && a.supp < 0.6 && !this.path) return; if (t < (this.covT || 0) && a.supp < 0.6 && !this.path) return;
     // la ametralladora, con tiro sobre donde se ha escondido, se queda a batirlo; cambia de sitio tras unas cuantas ráfagas largas
@@ -510,17 +512,17 @@ export class AI {
     // disparar y moverse: tras unas ráfagas desde el mismo sitio, cambia de posición
     if (this.posBursts >= this.posLimit * (this.heavyW ? 2 : 1) && !this.path && this.repoT < 1.5) {
       const c = this.findCover(k, this.cRole === 'flank' ? 'flank' : 'hold', 10);
-      if (c && dist(c.x, c.y, a.x, a.y) > 2.5) { this.goto(c.x, c.y); this.state = 'reposition'; this.stateT = 0; this.say('move', 0.3); }
+      if (c && dist(c.x, c.y, a.x, a.y) > 2.5 && worth(this, c, k)) { dash(this, c, k); this.state = 'reposition'; this.stateT = 0; this.say('move', 0.3); }
       this.posBursts = 0; this.posLimit = RG.int(1, 3); this.repoT = rnd(2.5, 5);
     }
     if (this.repoT <= 0 && !this.path) {
       const mode = this.cRole === 'flank' && since > 2.5 ? 'flank' : 'hold'; const c = this.findCover(k, mode, this.cRole === 'flank' ? 16 : 12);
-      if (c) { this.goto(c.x, c.y); this.state = 'reposition'; this.stateT = 0; this.say('cover', 0.3); }
+      if (c && worth(this, c, k)) { dash(this, c, k); this.state = 'reposition'; this.stateT = 0; this.say('cover', 0.3); }
       this.repoT = rnd(3.5, 6.5) * (this.coverLow ? 1.2 : 0.8);
     }
     // contacto perdido: los de flanco buscan; el resto cubre la zona
     if (!this.visible && (this.friendly ? since : Math.min(since, t - k.t)) > 15 + rnd(0, 8)) {
-      if ((this.cRole === 'flank' || this.cRole === 'lead') && t - (this.squad.seekT ?? -99) > 20 && !this.squad.phase) { this.squad.seekT = t; const o = this.squad.members.find((m) => m !== this && m.a.alive && !m.a.downed && !m.a.mount && !m.visible && (m.state === 'combat' || m.state === 'alert') && dist(m.a.x, m.a.y, a.x, a.y) < 25); if (o) { const c = o.findCover(k, 'hold', 9, [a.x, a.y]); o.set('alert'); o.stateT = 1.1; o.alertT = 30; o.alertGoal = null; o.defend = k; if (c) o.goto(c.x, c.y); } this.set('search'); this.goto(k.x, k.y); this.say(RG.next() < 0.5 ? 'flank' : 'search', 0.4); }
+      if ((this.cRole === 'flank' || this.cRole === 'lead') && t - (this.squad.seekT ?? -99) > 20 && !this.squad.phase) { this.squad.seekT = t; const o = this.squad.members.find((m) => m !== this && m.a.alive && !m.a.downed && !m.a.mount && !m.visible && (m.state === 'combat' || m.state === 'alert') && dist(m.a.x, m.a.y, a.x, a.y) < 25); if (o) { const c = o.findCover(k, 'hold', 9, [a.x, a.y]); o.set('alert'); o.stateT = 1.1; o.alertT = 30; o.alertGoal = null; o.defend = k; if (c) o.goto(c.x, c.y); } this.set('search'); dash(this, { x: k.x, y: k.y, ex: 0 }, k); this.say(RG.next() < 0.5 ? 'flank' : 'search', 0.4); }
       else { this.set('alert'); this.alertGoal = null; this.defend = k; this.alertT = rnd(30, 50); }
     }
     if (this.cRole === 'lead' && this.voiceT <= 0 && RG.next() < 0.08) this.say(RG.next() < 0.5 ? 'command' : 'attack', 1);
@@ -602,7 +604,7 @@ export class AI {
   }
   act(dt) {
     const a = this.a, g = this.g, P = this.P, k = this.know, st = this.state; if (a.speed > 0.5 && this.sp.pl === 0) { const q = Math.atan2(a.vy, a.vx); this.mh = (this.mh ?? q) + angDiff(q, this.mh ?? q) * Math.min(1, dt * 2.5); }
-    const drag = st === 'assist' && this.assist && this.assist.phase === 'drag';
+    const hid = this.hideT ? hiding(this) : false, drag = st === 'assist' && this.assist && this.assist.phase === 'drag';
     const sp = drag ? 1.0 : st === 'reposition' && this.g.time < (this.runT || 0) ? 4.3 : st === 'reposition' || st === 'withdraw' ? 3.6 : st === 'reinforce' ? 3.0 : st === 'flee' ? 4.2 : st === 'assist' ? 3.4 : st === 'wounded' ? 0.45 : st === 'alert' && this.push ? 3 : this.lure ? 1.9 : st === 'patrol' || st === 'idle' ? (this.hurry ? (this.sp.pl ? 2.9 : 2.5) : 1.2) * (this.rankD > 5 ? 1.5 : this.rankD > 2.2 ? 1.2 : 1) : st === 'combat' ? 1.6 : 1.8;
     // disparo de RPG: quieto, cambia al lanzacohetes, apunta un momento, dispara, recarga o vuelve al fusil
     if (this.rpgShot) { this.rocketShot(dt); return; }
@@ -632,7 +634,7 @@ export class AI {
     // postura
     a.low = !!CALM[st] && !a.mount;
     a.blind = this.blindT > 0 && this.coverLow && !a.mount && st === 'combat';
-    if (a.mount) a.crouch = a.mount.low;
+    if (a.mount) a.crouch = a.mount.low; else if (hid && !this.path) a.crouch = true;
     else if (a.busy || (this.brg && this.brg.in)) a.crouch = !a.busy || a.act.type !== 'aid' || !!kneels(a.act);
     else if (st === 'combat' && !this.path && !this.friendly && a.gun.reload >= 0) a.crouch = true; // recarga agachado
     else if (st === 'combat' && !this.path) { a.crouch = this.coverLow ? !(this.burst > 0 || this.peek > 0) || a.blind || a.supp > 0.6 : a.supp > 0.5 || this.sp.crouch === 1 || this.cRole === 'dm'; }
@@ -667,7 +669,7 @@ export class AI {
   fair(T, d) { const g = this.g; if (!g.terr) return d > FAIR_MAX ? 0 : 1; if (d <= FAIR_TERR) return 1; if (d > this.reach) return 0; if (d <= sight(g, T) + 5) return 1; return g.time - (T.lastShot ?? -99) < 25 || this.squad.engaged ? 2 : 0; }
   fireLogic(dt, tx, ty, vis) {
     const a = this.a; if (a.bare9 || (a.downed && !a.seated)) return; /* tendido o sin arma no se dispara */ if (a.mount && a.mount.list && !a.mount.main.chamber && a.mount.sel === 0) a.mount.select(1); const gun = a.gun, g = this.g, mounted = !!a.mount, heavy = this.mg || mounted || this.cRole === 'base' || this.heavyW, sq = this.squad;
-    if (gun.reload >= 0 || a.busy) return;
+    if (gun.reload >= 0 || a.busy || (this.hideT && !a.blind && !mounted && hiding(this))) return; // hundido: solo saca el arma a ciegas
     if (a.wall > 0.35 && !a.mount && !a.veh && gun.mag + gun.chamber > 0) { unwall(this, dt); return; } this.wlk = 0;
     if (gun.mag === 0 && gun.chamber === 0) { if (a.startReload()) reloading(this); return; }
     const d = dist(a.x, a.y, tx, ty), since = g.time - this.lastSeen;
@@ -718,7 +720,7 @@ export class AI {
       if (area) { let n = 0; for (const m of sq.members) if (m !== this && m.a.alive && g.time - (m.supT ?? -9) < 0.5 && m.burst > 0) n++; if (n && g.time > (this.covT || 0) && RG.next() < 0.75) { this.burstCD = rnd(0.2, 0.6); return; } } // se turnan: mientras uno tira, el otro refresca
       // volver a encarar tras la pausa: la primera bala de cada ráfaga va menos fina; un objetivo nuevo, peor aún
       if (this.cRole === 'dm' && g.terr && d > 90) this.aimErr = 0.012 * D(g).aim; /* el tirador, de lejos, apunta con calma antes de cada disparo */ else this.aimErr = Math.max(this.aimErr, (T && T !== this._aimT ? 0.16 : 0.06) * D(g).aim); this._aimT = T;
-      this.burst = semi ? 1 : area ? (heavy ? (gun.w.id === 'rpk' ? RG.int(5, 10) : RG.int(8, 18)) : RG.int(2, 4)) : heavy ? RG.int(mounted ? 9 : 6, mounted ? 22 : 14) : blind ? RG.int(4, 9) : a.downed ? 1 : this.role === 'leader' ? RG.int(2, 4) : RG.int(3, 7);
+      this.burst = semi ? 1 : area ? (heavy ? (gun.w.id === 'rpk' ? RG.int(5, 10) : RG.int(8, 18)) : RG.int(2, 4)) : heavy ? RG.int(mounted ? 9 : 6, mounted ? 22 : 14) : blind ? RG.int(4, 9) : a.downed ? 1 : this.role === 'leader' ? RG.int(2, 4) : RG.int(3, 7); if (this.sk > 0.3 && !mounted) this.burst = Math.max(1, Math.round(this.burst * (1 - 0.45 * Math.min(1, shaken(this)))));
       this.peek = 0.8; this.burstCD = 0;
     }
     if (gun.cd > 0) return;
@@ -730,13 +732,13 @@ export class AI {
     // Más allá de 90 m ya no crece el ángulo: lo que manda es lo centrado que esté el tiro, que mejora ráfaga a ráfaga si el blanco no se mueve
     { const c0 = (this.cRole === 'dm' ? 0.022 : mounted ? 0.035 : 0.05) * D(g).aim, far = !g.terr || d <= 90 ? (d / 100) ** 2 * c0 : 0.81 * (this.cRole === 'dm' ? c0 * 0.55 : c0) * (90 / d) * 1.2 * zeroK(this) * (tease ? 2.2 : 1), V = this.tgt;
       const latV = V && vis ? Math.abs(-V.vx * Math.sin(tAng) + V.vy * Math.cos(tAng)) : 0; spread += far + latV * 0.008 * Math.min(1, d / 25); }
-    if (unseen) spread += 0.025;
+    if (unseen) spread += 0.025; if (this.sk && !mounted) spread += 0.03 * Math.min(1.2, shaken(this)) + (a.health.armFactor() - 1) * 0.012; // el dolor y un brazo tocado
     if (blind) spread = 0.13 + RG.next() * 0.05; if (area) { spread = Math.min(spread, (0.028 + 0.5 / Math.max(12, d)) * (g.terr && d > 85 ? 1.9 * zeroK(this) * (tease ? 1.8 : 1) : 1)); this.supT = g.time; }
     const T = this.P;
     if (a.fire(spread, vis && T ? T.aimZFrom(a) : 1.1, d, !(vis && T))) {
       if (sq.ambush && !sq.engaged) { this.voiceT = 0; this.say('ambush_go', 1); }
       this.burst--; sq.engaged = true; sq.ambush = false; if (T && T._shooters && T._shooters.has(this)) { T._shooters.set(this, g.time); g._teamShooters?.set(this, g.time); }
-      if (this.burst <= 0) { this.posBursts++; this.burstCD = ((semi ? rnd(1.3, 2.6) : area ? (heavy ? rnd(0.35, 0.9) : rnd(0.9, 1.8)) : heavy ? rnd(0.25, 0.6) : rnd(0.5, 1.3)) + a.supp * 1.0 + (a.downed ? 2.5 : 0)) * D(g).pause; }
+      if (this.burst <= 0) { this.posBursts++; this.burstCD = ((semi ? rnd(1.3, 2.6) : area ? (heavy ? rnd(0.35, 0.9) : rnd(0.9, 1.8)) : heavy ? rnd(0.25, 0.6) : rnd(0.5, 1.3)) + a.supp * 1.0 + (a.downed ? 2.5 : 0) + (this.sk ? shaken(this) * 1.1 : 0)) * D(g).pause; }
     }
   }
   // ------------------------------------------------ coberturas por línea de visión
@@ -759,7 +761,7 @@ export class AI {
       if (best && Math.max(score(true, true), score(false, false)) <= best.s) continue;
       if (W.los(tx, ty, 1.5, cx, cy, 0.75)) continue; // ni agachado queda cubierto
       const low = W.los(tx, ty, 1.5, cx, cy, 1.45); if (best && score(low, low) <= best.s) continue;
-      const sh = low && W.los(cx, cy, 1.55, tx, ty, 1.3); let s = score(low, sh); if (this.heavyW && !flee && !sh) s -= 2.2; if (!this.friendly && dO > 4) for (const f of back ? [0.2, 0.45, 0.75] : [0.35, 0.7]) if (W.los(tx, ty, 1.5, ox + (cx - ox) * f, oy + (cy - oy) * f, 1.2)) s -= 0.55; if (!best || s > best.s) best = { x: cx, y: cy, s, low };
+      const sh = low && W.los(cx, cy, 1.55, tx, ty, 1.3); let s = score(low, sh); if (this.heavyW && !flee && !sh) s -= 2.2; let ex = 0; if (!this.friendly && dO > 4) for (const f of [0.2, 0.45, 0.75]) if (W.los(tx, ty, 1.5, ox + (cx - ox) * f, oy + (cy - oy) * f, 1.2)) { s -= 1.1; ex++; } if (!best || s > best.s) best = { x: cx, y: cy, s, low, ex }; // cruzar un claro a la vista del enemigo se paga caro
     }
     if (best) this.coverLow = best.low; return best;
   }

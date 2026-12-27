@@ -38,7 +38,7 @@ export class Stream {
   prime(x, y, r = this.rIn) { for (const [k] of [...this.near([[x, y, r]], 0)].sort((a, b) => a[1] - b[1])) if (!this.W.slots.has(k)) this.install(this.gen.now(k)); }
   async primeAsync(x, y, step) { const L = [...this.near([[x, y, this.rIn]], 0)].sort((a, b) => a[1] - b[1]).filter(([k]) => !this.W.slots.has(k)); let n = 0; await Promise.all(L.map(([k]) => new Promise((ok) => this.gen.request(k, (p) => { this.install(p); step && step(++n / L.length); ok(); })))); }
   update(dt) {
-    if (this.ready.length) { this.install(this.ready.shift()); return; } // como mucho un trozo por paso
+    if (this.ready.length && (!this.g.frameN || this.fN !== this.g.frameN)) { this.fN = this.g.frameN; this.install(this.ready.shift()); return; } // como mucho un trozo por fotograma, aunque en él quepan varios pasos
     this.t -= dt; if (this.t > 0) return; this.t = 0.2; const L = this.focus(), want = this.near(L, 0), keep = this.near(L, this.rOut - this.rIn), W = this.W;
     for (const k of [...W.slots.keys()]) if (!keep.has(k)) { this.uninstall(k); break; }
     const miss = [...want].filter(([k]) => !W.slots.has(k) && !this.wait.has(k)).sort((a, b) => a[1] - b[1]);

@@ -47,8 +47,8 @@ export class Fires {
   open(x, y) { const W = this.g.world, i = W.idx(x, y); return i >= 0 && !(W.hi[i] > W.lo[i] && W.top[i] > 2); }
   add(o) { const M = new Tube(Object.assign({ id: this.nid++ }, o)); this.tubes.push(M); this.sync(); return M; }
   // ---------------------------------------------------------------- servirlo
-  nearest(a) { let b = null; for (const M of this.tubes) { if (M.dead || (M.user && M.user !== a)) continue; const d = dist(a.x, a.y, M.x, M.y); if (d < 1.5 && (!b || d < b.d)) b = { M, d }; } return b && b.M; }
-  can(a, M) { return M && !M.dead && (!M.user || !M.user.alive || M.user === a) && a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !a.carry && dist(a.x, a.y, M.x, M.y) < 2.1; }
+  nearest(a) { let b = null; for (const M of this.tubes) { if (M.dead || M.over || M.k9 || (M.user && M.user !== a)) continue; const d = dist(a.x, a.y, M.x, M.y); if (d < 1.5 && (!b || d < b.d)) b = { M, d }; } return b && b.M; }
+  can(a, M) { return M && !M.dead && !M.over && !M.k9 && (!M.user || !M.user.alive || M.user === a) && a.alive && !a.downed && !a.veh && !a.trans && !a.mount && !a.carry && dist(a.x, a.y, M.x, M.y) < 2.1; }
   take(a, M) { if (!this.can(a, M)) return false; if (!this.auth) { this.g.net.toHost({ t: 'mreq', a: 'in', id: M.id, by: a.id }); return true; } M.user = a; this.sit(a, M); this.sync(); return true; }
   sit(a, M) { a.mort = M; a.vx = a.vy = 0; a.sprint = a.ads = false; a.crouch = true; if (a.gun.reload >= 0) a.gun.reload = -1; this.g.audio?.foley('gear', a.x, a.y, 0.6); }
   leave(a) { const M = a.mort; if (!M) return; a.mort = null; M.tg = null; if (a.act && a.act.type === 'mortar') a.act = null; if (M.user === a) M.user = null; if (!this.auth) { if (a === this.g.player.a) this.g.net.toHost({ t: 'mreq', a: 'out', id: M.id, by: a.id }); return; } this.sync(); }

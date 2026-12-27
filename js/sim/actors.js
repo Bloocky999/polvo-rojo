@@ -485,7 +485,7 @@ export class Actor {
     if (this.mount) this.mount.dismount();
     const lh = this.lastHit, bleed = !lh || this.health.cause === 'hemorragia';
     // cómo cae el cuerpo (ragdoll, arma que sale despedida, charco) es cosa del dibujo: aquí solo se dice cómo ha muerto
-    this.fall = { ang: fallAng, aim: this.aim, part: lh ? lh.part : 'thorax', E: lh ? lh.E : 0, bleed, vx: this.vx, vy: this.vy, crouch: this.crouch || wasDowned };
+    this.fall = { ang: fallAng, aim: this.aim, part: lh ? lh.part : 'thorax', E: lh ? lh.E : 0, boom: lh && lh.boom ? 1 : 0, bleed: bleed && !(lh && lh.boom), vx: this.vx, vy: this.vy, crouch: this.crouch || wasDowned };
     this.vx = this.vy = 0;
     g.events.emit('fall', this);
     g.events.emit('death', this, killer, fallAng);
