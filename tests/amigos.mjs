@@ -20,7 +20,7 @@ export default async function () {
     // enlace de sala: entra directo; quien no es amigo queda a un clic de serlo
     const cod = await G(A, () => document.getElementById('mpCodeShow').textContent), C = await abre('Carla', 'C', '#sala=' + cod); R.si(await hasta(A, () => document.querySelectorAll('#mpList .mpRow:not(.empty)').length === 3, null, 120), 'el enlace de la sala mete a Carla directamente'); const am = (p, n) => hasta(p, (n) => window.__social.L.some((f) => f.n === n && f.st === 'ok'), n); R.si(await am(A, 'Carla') && await am(C, 'Ana'), 'y por compartir sala ya son amigas, sin pedirlo');
     // quitar
-    const idB = await G(B, () => window.__social.id); await G(A, (id) => window.__social.remove(id), idB); R.si(await hasta(B, () => ![...window.__social.on.keys()].includes(window.__social.L[0].id)), 'al quitar a Beto, él deja de verla conectada');
+    const idB = await G(B, () => window.__social.id); await G(A, (id) => window.__social.remove(id), idB); R.si(await hasta(B, (id) => !window.__social.on.has(id), await G(A, () => window.__social.id)), 'al quitar a Beto, él deja de verla conectada');
     R.igual([...A.errores, ...B.errores, ...C.errores].filter((e) => !/404|PeerJS/.test(e)), [], 'sin errores en ninguna');
   } finally { for (const b of brs) await b.close(); S.cerrar(); M.cerrar(); srv.cerrar(); }
   return R.fin();
