@@ -4,4 +4,6 @@ for n in ('desierto', 'bosque'):
     for s, d, q in (('_base', '', 90), ('_luces', '-luces', 82), ('_mapa', '-mapa', 88)):
         i = cv2.imread(f'{sys.argv[1]}/{n}{s}.png')
         if i is None: continue
-        i = i if not d else cv2.resize(i, (960, 540), interpolation=cv2.INTER_AREA); cv2.imwrite(O + n + d + '.webp', i, [cv2.IMWRITE_WEBP_QUALITY, q]); print(n + d, i.shape, os.path.getsize(O + n + d + '.webp') // 1024, 'kB')
+        i = i if not d else cv2.resize(i, (960, 540), interpolation=cv2.INTER_AREA)
+        if d == '-mapa': i[..., 1] = cv2.GaussianBlur(i[..., 1], (0, 0), 5 if n == 'desierto' else 9) # la cercanía, suave: así el paralaje no rompe lo fino
+        cv2.imwrite(O + n + d + '.webp', i, [cv2.IMWRITE_WEBP_QUALITY, q]); print(n + d, i.shape, os.path.getsize(O + n + d + '.webp') // 1024, 'kB')
