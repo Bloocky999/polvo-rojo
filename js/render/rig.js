@@ -389,8 +389,8 @@ export class Rig {
   // ---------------------------------------------------------------- muerte: ragdoll procedural
   // o = { ang (dirección de la bala), aim, part, E, vx, vy, crouch, world, x, y }
   die(o) {
-    const live = this.dnT > 0.6 ? this.body : null; if (live) { o = Object.assign({}, o, { lying: 1, aim: this.dF }); if (this.dg) this.dg.visible = this.dgun.visible = this.dfx.visible = false; }
-    if (!live && !o.lying && this.hands) { const z = this.root.scale.x; o = Object.assign({}, o, { pose: stand(this).map((p) => [p.x / LIE, p.y / LIE, p.z]) }); void z; } this.deadT = 0; this.rag = new Ragdoll(o); if (live) this.rag.P.forEach((p, i) => { const q = live.P[i]; p.x = p.px = q.x; p.y = p.py = q.y; p.z = p.pz = q.z; }); if (live) this.rag.sgn = live.sgn; this.ragG = new Parts(); this.root.addChild(this.ragG);
+    const live = this.dnT > 0.6 ? this.body : null; if (this.dg) this.dg.visible = this.dgun.visible = this.dfx.visible = false; this.drag.clear(); /* si muere a media caída, ese dibujo también se quita */ if (live) o = Object.assign({}, o, { lying: 1, aim: this.dF });
+    const mid = !live && this.dnT > 0.04 && this.body && this.body.P; if (mid) o = Object.assign({}, o, { aim: this.dA, pose: this.body.P.map((p) => [p.x, p.y, p.z]) }); else if (!live && !o.lying && this.hands) o = Object.assign({}, o, { pose: stand(this).map((p) => [p.x / LIE, p.y / LIE, p.z]) }); this.deadT = 0; this.rag = new Ragdoll(o); if (mid && this.rag.brain) { const b = this.rag.brain; b.stiff = 1; b.drop(0, 0, [Math.cos(this.dF), Math.sin(this.dF)], 1, 0); b.stiff = 0; for (const f of b.feet) f.on = 0; } /* ya iba al suelo: sigue cayendo desde ahí */ if (live) this.rag.P.forEach((p, i) => { const q = live.P[i]; p.x = p.px = q.x; p.y = p.py = q.y; p.z = p.pz = q.z; }); if (live) this.rag.sgn = live.sgn; this.ragG = new Parts(); this.root.addChild(this.ragG);
     this.legs.visible = false; this.upper.visible = false; this.root.scale.set(0.01);
   }
   updateDead(a) {
@@ -490,7 +490,7 @@ export class Ragdoll {
     // integración
     for (const p of P) {
       const onG = p.z <= p.r + 0.002, fr = onG ? 0.86 : 0.998;
-      const vx = (p.x - p.px) * fr, vy = (p.y - p.py) * fr, vz = (p.z - p.pz) * 0.995;
+      let vx = (p.x - p.px) * fr, vy = (p.y - p.py) * fr, vz = (p.z - p.pz) * 0.995; { const v = Math.hypot(vx, vy, vz); if (v > 0.07) { const q = 0.07 / v; vx *= q; vy *= q; vz *= q; } } // ningún punto pasa de 8 m/s: un miembro no sale disparado
       p.px = p.x; p.py = p.y; p.pz = p.z; p.x += vx; p.y += vy; p.z += vz - 9.8 * h * h;
     }
     if (br) br.step(h);
@@ -541,7 +541,7 @@ export class Ragdoll {
     g.begin(); for (const it of items) it.f(); g.end();
     // cabeza: boca arriba, la cara, con la coronilla hacia fuera del cuerpo. Boca abajo, la de siempre, con la frente donde mira el pecho
     const H = q('head'), N = q('neck'); headG.visible = true; if (headG.parent !== g.parent) g.parent.addChild(headG);
-    headG.position.set(H.x * S, H.y * S); headG.scale.set(1 + H.z * 0.05);
+    headG.position.set(H.x * S, H.y * S); headG.scale.set(1.08 + H.z * 0.05);
     { const nl = (this.sgn || 1) / (Math.hypot(n[0], n[1], n[2]) || 1), vx = H.x - N.x, vy = H.y - N.y, vl = Math.hypot(vx, vy, H.z - N.z) || 1, fx = n[0] * nl - vx / vl * up, fy = n[1] * nl - vy / vl * up; const face = H.z > 0.75 ? '' : up > 0.2 ? 'face' : up < -0.2 && rig.rag ? 'nape' : ''; rig.look9(face); if (face) { if (Math.hypot(vx, vy) > 0.03) headG.rotation = Math.atan2(vy, vx); } else if (Math.hypot(fx, fy) > 0.08) headG.rotation = Math.atan2(fy, fx); }
     if (up < 0 && !this.flipped) { this.flipped = true; } headG.alpha = 1;
   }

@@ -18,3 +18,5 @@ La sombra de un enemigo al que aún no se ve se dibuja si la punta cae en suelo 
 ## Pisadas
 
 `js/render/prints.js`. Suela o pata como relieve, iluminado con el sol del momento, sobre arena, tierra y, apenas, hierba. Se marcan algo más cuanto más pesa quien pisa. Duran unos 9 minutos (mucho menos con tormenta de arena) y se guardan 2.200. Las de un miliciano que no se ve no aparecen hasta que ese suelo queda a la vista.
+
+Sobre algo a la altura h (murete, cajón, roca) solo cae lo que sobresale: `shOn` lee la sombra del suelo desplazada `uSd × h` y descarta lo que no llegue a h, que va en el canal verde de `rtShd` de día (`TALL`). De noche ese canal es de las farolas y encima de los obstáculos no se dibuja sombra de personas.

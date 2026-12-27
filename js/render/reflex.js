@@ -9,7 +9,14 @@
 // otros: por eso no hay dos caídas iguales. Las piernas se apagan antes que los brazos, y un tiro en la cabeza lo apaga todo en el acto.
 const C = Math.cos, S = Math.sin, H = Math.hypot, R = Math.random, cl = (v, a, b) => (v < a ? a : v > b ? b : v), rr = (a, b) => a + (b - a) * R(), ez = (t) => t * t * (3 - 2 * t);
 const HEAD = 0, NECK = 1, PEL = 2, SHL = 3, SHR = 4, ELL = 5, HL = 7, HR = 8, HIL = 9, KNL = 11, KNR = 12, FL = 13;
-const W = [0.08, 0.2, 0.25, 0.05, 0.05, 0.03, 0.03, 0.015, 0.015, 0.07, 0.07, 0.05, 0.05, 0.02, 0.02], UP = [HEAD, NECK, PEL, SHL, SHR, 9, 10], TOP = [HEAD, NECK, SHL, SHR];
+const W = [0.08, 0.2, 0.25, 0.05, 0.05, 0.03, 0.03, 0.015, 0.015, 0.07, 0.07, 0.05, 0.05, 0.02, 0.02], UP = [HEAD, NECK, PEL, SHL, SHR, 9, 10], TOP = [HEAD, NECK, SHL, SHR], LIMB = [5, 6, 7, 8, 11, 12, 13, 14], ALL = Array.from({ length: 15 }, (_, i) => i);
+// Cómo queda tendido un cuerpo sin fuerza. En grados desde la línea del costado hacia fuera: [muslo, pierna, rodilla en alto] y [brazo, antebrazo, codo en alto],
+// de un lado y del otro. Cada postura vale también en espejo. up: boca arriba · dn: boca abajo · Se elige la más parecida a como venía cayendo
+const LAY = {
+  up: [[[9, 5, 0], [16, 22, 0], [34, 48, 0], [66, 96, 0]], [[34, -24, 0.12], [7, 5, 0], [58, 118, 0], [24, -38, 0.1]], [[18, 25, 0], [12, 8, 0], [112, 148, 0], [44, 58, 0]], [[14, -6, 0.42], [11, 15, 0], [78, 88, 0], [28, 18, 0]], [[5, -4, 0], [13, 9, 0], [92, 52, 0], [38, 66, 0]], [[27, 4, 0.08], [22, 34, 0], [30, 22, 0], [124, 172, 0]], [[30, -14, 0.2], [-8, -34, 0.1], [70, 112, 0], [40, 6, 0.08]]],
+  dn: [[[58, -6, 0], [6, 9, 0], [104, 164, 0], [20, 27, 0]], [[8, 12, 0], [15, 20, 0], [138, 172, 0], [98, 156, 0]], [[11, 19, 0], [25, -4, 0], [24, 14, 0], [32, 44, 0]], [[36, 2, 0], [10, 15, 0], [118, 186, 0], [64, 8, 0]], [[7, 11, 0], [44, 10, 0], [26, -40, 0], [112, 150, 0]], [[13, 6, 0], [9, 14, 0], [146, 128, 0], [34, 20, 0]]],
+};
+const RAD = Math.PI / 180;
 const ramp = (t, a, b) => (t <= a ? 1 : t >= b ? 0 : 1 - (t - a) / (b - a));
 export class Reflex {
   // B: el cuerpo · o: cómo ha muerto { ang, part, E, bleed, boom, vx, vy, crouch }
@@ -21,10 +28,10 @@ export class Reflex {
     else if (part === 'head') { if (r < 0.8) { k = { l: [0, 0.06], t: [0, 0.16], a: [0, 0.05], n: 0, life: 0 }; push *= 0.55; } else { k = { l: [0.35, 0.7], t: [0.5, 0.9], a: [0.2, 0.6], n: 0, life: 0 }; this.stiff = 1; push *= 0.9; } this.hold = 0; } // de cada cinco, uno cae tieso como una tabla
     else if (o.bleed) { k = { l: [rr(0.4, 0.9), rr(1.2, 1.9)], t: [rr(1.1, 1.6), rr(2, 2.7)], a: [1.6, 3], n: 3, life: rr(1, 3) }; push = 0.18; this.bend = 0.2; }
     else if (part === 'stomach') { k = { l: [rr(0.35, 0.9), rr(1, 1.8)], t: [rr(1, 1.6), rr(1.9, 2.6)], a: [2.4, 4], n: 4, life: rr(2.5, 5.5) }; this.bend = rr(0.35, 0.6); push *= 0.85; }
-    else if (part[0] === 'a') { k = { l: [rr(0.4, 1), rr(1, 1.9)], t: [rr(0.7, 1.3), rr(1.4, 2.2)], a: [1.6, 3.2], n: 5, life: rr(1.5, 4) }; this.wy = (R() < 0.5 ? -1 : 1) * rr(3.5, 7); }
+    else if (part[0] === 'a') { k = { l: [rr(0.4, 1), rr(1, 1.9)], t: [rr(0.7, 1.3), rr(1.4, 2.2)], a: [1.6, 3.2], n: 5, life: rr(1.5, 4) }; this.wy = (R() < 0.5 ? -1 : 1) * rr(1.6, 3.6); }
     else if (part[0] === 'l') { k = { l: [rr(0.6, 1.1), rr(1.1, 1.9)], t: [rr(0.9, 1.4), rr(1.6, 2.4)], a: [2, 3.6], n: 3, life: rr(2, 5) }; const s = part === 'legR' ? 1 : 0; this.lame = s; this.lw[s] = 0.22; push *= 0.6; }
     else if (r < 0.2) { k = { l: [0.02, 0.22], t: [0.25, 0.6], a: [0.2, 0.7], n: 1, life: rr(0, 1.5) }; } // al corazón o a la columna: se le van las piernas
-    else { const q = cl(1.15 - big * 0.45, 0.4, 1.2); k = { l: [rr(0.35, 1) * q, rr(1, 2) * q], t: [rr(0.7, 1.4) * q, rr(1.3, 2.3) * q], a: [rr(0.9, 1.8), rr(2, 3.4)], n: 2 + (R() * 5 | 0), life: rr(0.8, 4) }; this.wy = rr(-2.2, 2.2); this.bend = rr(0, 0.25); }
+    else { const q = cl(1.15 - big * 0.45, 0.4, 1.2); k = { l: [rr(0.35, 1) * q, rr(1, 2) * q], t: [rr(0.7, 1.4) * q, rr(1.3, 2.3) * q], a: [rr(0.9, 1.8), rr(2, 3.4)], n: 2 + (R() * 5 | 0), life: rr(0.8, 4) }; this.wy = rr(-1.3, 1.3); this.bend = rr(0, 0.25); }
     if (o.crouch) { k.n = Math.min(k.n, 2); k.l[0] *= 0.6; k.l[1] *= 0.7; } this.k = k; this.low = o.crouch ? 0.6 : 1;
     // qué mano va a la herida: la más cercana; las dos si es en el vientre. Hay quien no llega a llevársela
     this.hand = part === 'stomach' ? 3 : part === 'armL' ? 2 : part === 'armR' ? 1 : R() < 0.5 ? 1 : 2; if (part === 'thorax' && R() < 0.3) this.hand = 3; if (R() < 0.12) this.hand = 0; this.tR = rr(0.1, 0.35);
@@ -41,6 +48,30 @@ export class Reflex {
   block(x, y) { const w = this.B.W; if (!w) return false; const i = w.idx(this.B.ox + x, this.B.oy + y); return i >= 0 && w.block[i] && w.top[i] > 0.7; }
   // dónde tiene la herida
   wound() { const P = this.B.P, n = this.front(), m = (a, b, t, o) => [P[a].x + (P[b].x - P[a].x) * t + n[0] * o, P[a].y + (P[b].y - P[a].y) * t + n[1] * o, P[a].z + (P[b].z - P[a].z) * t + n[2] * o], p = this.part; return p === 'stomach' ? m(PEL, NECK, 0.32, 0.13) : p === 'head' ? m(NECK, HEAD, 1, 0.1) : p === 'armL' ? m(SHL, ELL, 0.7, 0) : p === 'armR' ? m(SHR, ELL + 1, 0.7, 0) : p === 'legL' ? m(HIL, KNL, 0.45, 0.05) : p === 'legR' ? m(10, KNR, 0.45, 0.05) : m(PEL, NECK, 0.74, 0.13); }
+  // ejes del tronco: hacia la cabeza, hacia el costado izquierdo y hacia delante
+  axes() { const P = this.B.P, n = P[NECK], p = P[PEL], a = P[SHL], b = P[SHR], F = this.front(); let U = [n.x - p.x, n.y - p.y, n.z - p.z], l = H(...U) || 1; U = U.map((v) => v / l); let Z = [a.x - b.x, a.y - b.y, a.z - b.z]; const d = Z[0] * U[0] + Z[1] * U[1] + Z[2] * U[2]; Z = Z.map((v, i) => v - d * U[i]); l = H(...Z) || 1; return [U, Z.map((v) => v / l), F]; }
+  // adónde irían codo y mano, o rodilla y pie, del lado s con esa postura
+  limb(A, s, q, arm, flex = 0) {
+    const P = this.B.P, [U, Z, F] = A, o = P[(arm ? SHL : HIL) + s], sg = s ? -1 : 1, l1 = arm ? 0.31 : 0.44, l2 = arm ? 0.29 : 0.44, dir = (a, up) => { const c = Math.sqrt(1 - up * up), i = -C(a * RAD) * c, j = sg * S(a * RAD) * c; return [0, 1, 2].map((k) => U[k] * i + Z[k] * j + F[k] * up); };
+    const up = cl(q[2] + flex, 0, 0.94), a = dir(q[0], up), b = dir(q[1], arm ? 0 : -up * 0.92); const x = o.x + a[0] * l1, y = o.y + a[1] * l1, z = o.z + a[2] * l1; return [x, y, z, x + b[0] * l2, y + b[1] * l2, z + b[2] * l2];
+  }
+  where(L) { return L.map((i) => [this.B.P[i].x, this.B.P[i].y]); }
+  // acción y reacción: lo que se han movido los puntos L desde o9 lo pagan los puntos T al revés, en sitio y en giro. Sin esto, el cuerpo se empujaría a sí
+  // mismo y daría vueltas en el suelo
+  react(o9, L, T) {
+    const P = this.B.P, n = T.length; let X = 0, Y = 0, M = 0, cx = 0, cy = 0, I = 0; for (const i of T) { cx += P[i].x / n; cy += P[i].y / n; } L.forEach((i, j) => { const p = P[i], a = p.x - o9[j][0], b = p.y - o9[j][1]; X += a; Y += b; M += (p.x - cx) * b - (p.y - cy) * a; }); for (const i of T) I += (P[i].x - cx) ** 2 + (P[i].y - cy) ** 2 + 0.01; const w = cl(-M / I, -0.02, 0.02); X /= -n; Y /= -n;
+    for (const i of T) { const p = P[i], a = X - (p.y - cy) * w, b = Y + (p.x - cx) * w; p.x += a; p.y += b; p.px += a * 0.9; p.py += b * 0.9; }
+  }
+  // la postura más cercana a la que lleva (con algo de azar), y con sus propios ángulos
+  choose(side) {
+    const P = this.B.P, A = this.axes(); let best = 1e9, pick = null; for (const p of LAY[side]) for (const m of [0, 1]) { const q = m ? [p[1], p[0], p[3], p[2]] : p; let c = R() * 0.5; for (let i = 0; i < 4; i++) { const arm = i > 1, s = i & 1, L = this.limb(A, s, q[i], arm), k = P[(arm ? ELL : KNL) + s], e = P[(arm ? HL : FL) + s]; c += (k.x - L[0]) ** 2 + (k.y - L[1]) ** 2 + ((e.x - L[3]) ** 2 + (e.y - L[4]) ** 2) * (arm ? 0.6 : 1); } if (c < best) { best = c; pick = q; } }
+    this.side = side; this.pose = pick.map((q) => [q[0] + rr(-6, 6), q[1] + rr(-8, 8), q[2] * rr(0.7, 1.1)]);
+  }
+  // lleva las extremidades hacia esa postura, sin fuerza: como caen por su peso. kl, ka: cuánto a las piernas y a los brazos · fl: rodillas dobladas hacia delante
+  ease9(kl, ka, fl = 0, skip = 0, bend = null) {
+    const A = this.axes(), P = this.B.P, o9 = this.where(LIMB); for (let i = 0; i < 4; i++) { const arm = i > 1, s = i & 1, k = arm ? ka : kl; if (k < 0.001 || (arm && skip & (s + 1))) continue; let q = this.pose[i]; if (bend && !arm) q = [q[0] + bend[s] * 26, q[1] - bend[s] * 34, q[2]]; const L = this.limb(A, s, q, arm, arm ? 0 : fl), m = P[(arm ? ELL : KNL) + s], e = P[(arm ? HL : FL) + s]; this.pull((arm ? ELL : KNL) + s, L[0], L[1], Math.max(m.r, L[2]), k, 0.9); if (arm || !this.feet[s].on) this.pull((arm ? HL : FL) + s, L[3], L[4], Math.max(e.r, L[5]), k * 0.9, 0.9); }
+    this.react(o9, LIMB, UP);
+  }
   front() { const n = this.B.normal(), l = (this.B.sgn || 1) / (H(...n) || 1); return [n[0] * l, n[1] * l, n[2] * l]; }
   // ---------------------------------------------------------------- un instante (1/120 s)
   step(h) {
@@ -54,7 +85,7 @@ export class Reflex {
       if (wd && this.hand & (s + 1) && !(off > 0.8 && this.hand !== 3)) { this.pull(hd, wd[0], wd[1], wd[2], 0.13 * sa); continue; }
       if (this.touch && this.touch.s === s) { this.pull(hd, this.touch.x, this.touch.y, 1.15 * (P[PEL].z / 0.95), 0.16 * sa); continue; }
       // braceo: los brazos se abren y dan vueltas, al contrario de hacia donde se va
-      const a = this.phase + s * 2.1, ox = -fy * m, oy = fx * m; this.pull(hd, sh.x + ox * (0.2 + 0.32 * off) - dir[0] * 0.26 * off + fx * (0.16 + C(a) * 0.2 * off), sh.y + oy * (0.2 + 0.32 * off) - dir[1] * 0.26 * off + fy * (0.16 + C(a) * 0.2 * off), sh.z - 0.38 + 0.42 * off + S(a) * 0.22 * off, k + 0.05 * off * sa); }
+      const a = this.phase + s * 2.1, ox = -fy * m, oy = fx * m; this.pull(hd, sh.x + ox * (0.12 + 0.22 * off) - dir[0] * 0.18 * off + fx * (0.18 + C(a) * 0.14 * off), sh.y + oy * (0.12 + 0.22 * off) - dir[1] * 0.18 * off + fy * (0.18 + C(a) * 0.14 * off), sh.z - 0.4 + 0.3 * off + S(a) * 0.16 * off, k + 0.05 * off * sa); }
   }
   // de pie: mantener el centro de masas sobre los pies, o llevar los pies debajo de él
   stand(h, sl, st, sa) {
@@ -81,26 +112,36 @@ export class Reflex {
   drop(vx, vy, dir, e, sl) {
     this.mode = 'fall'; this.fT = 0; const v = H(vx, vy); this.dir = v > 0.35 ? [vx / v, vy / v] : e > 0.05 ? dir : [C(this.B.fa + rr(-0.8, 0.8)), S(this.B.fa + rr(-0.8, 0.8))]; for (const f of this.feet) f.sw = null;
     if (v < 0.75 && !this.stiff) { this.knees = rr(0.15, 0.55); const fx = C(this.B.fa), fy = S(this.B.fa); for (const s of [0, 1]) this.kick(KNL + s, fx * rr(0.5, 1), fy * rr(0.5, 1), -0.4); } // sin apenas inercia, se le doblan las rodillas y se queda un instante de rodillas
-    this.st0 = this.str[1]; this.sl0 = sl;
+    this.st0 = this.str[1]; this.sl0 = sl; this.aimFall();
   }
+  // hacia dónde se va decide si acaba boca arriba o boca abajo; si se va de lado, se vuelve un poco hacia uno de los dos
+  aimFall() { const f = this.B.fa, D = this.dir, d = D[0] * C(f) + D[1] * S(f), dn = d > 0.25 || (d > -0.25 && R() < 0.55); this.choose(dn ? 'dn' : 'up'); this.fto = Math.atan2(D[1], D[0]) + (dn ? 0 : Math.PI); }
   // cayendo: las manos por delante, la cabeza a salvo y los pies que resbalan
   fall(h, sl, st, sa) {
     this.fT += h; const B = this.B, P = B.P, t = this.fT, ne = P[NECK], pe = P[PEL], hd = P[HEAD], v = [(ne.x - ne.px) * 120, (ne.y - ne.py) * 120], sp = H(v[0], v[1]); let D = this.dir || (this.dir = sp > 0.2 ? [v[0] / sp, v[1] / sp] : this.d); { const lx = ne.x - pe.x, ly = ne.y - pe.y, l = H(lx, ly); if (l > 0.16) D = this.dir = [lx / l, ly / l]; }
-    if (t > 0.22 || this.air) for (const f of this.feet) f.on = 0;
+    if (!this.pose) this.aimFall(); { let q = this.fto - B.fa; q = Math.atan2(S(q), C(q)); B.fa += cl(q, -h * 2.6, h * 2.6); }
+    // los pies aguantan en el sitio mientras el cuerpo vence por encima: se cae alrededor de ellos, no se encoge
+    if (this.air || t > 0.75 || pe.z < 0.3) for (const f of this.feet) f.on = 0;
     const kn = this.knees ? ramp(t, this.knees, this.knees + 0.25) : 0, tr = this.stiff ? ramp(t, 0.35, 0.8) : Math.max(kn * Math.max(st, 0.6), st * 0.5 * ramp(t, 0.05, 0.6)); const fx = C(B.fa), fy = S(B.fa), bd = this.bend * 0.8; if (tr > 0.02) this.torso(tr, kn ? fx * bd : D[0] * 0.5 * t, kn ? fy * bd : D[1] * 0.5 * t);
-    if (this.knees && kn < 1 && !this.tip9) { this.tip9 = 1; const a = Math.atan2(fy, fx) + rr(-0.9, 0.9); this.dir = R() < 0.72 ? [C(a), S(a)] : this.d; for (const i of TOP) this.kick(i, this.dir[0] * rr(0.8, 1.4), this.dir[1] * rr(0.8, 1.4)); }
+    // las piernas siguen la línea del cuerpo. Al ceder, las rodillas salen hacia delante y luego se estiran
+    { const low = cl((1.15 - ne.z) / 0.8, 0, 1), fl = this.stiff ? 0 : this.knees ? 0.8 * (kn > 0 ? Math.min(1, t * 5) : ramp(t, this.knees + 0.1, this.knees + 0.6)) : 0.35 * ramp(t, 0.1, 0.55); this.ease9(this.stiff ? 0.05 : 0.03 + 0.025 * low, 0.022 * low + (sa < 0.12 ? 0.012 : 0), fl, sa > 0.12 && !this.stiff ? 3 : 0); }
+    if (this.knees && kn < 1 && !this.tip9) { this.tip9 = 1; const a = Math.atan2(fy, fx) + rr(-0.7, 0.7); this.dir = R() < 0.7 ? [C(a), S(a)] : this.d; this.aimFall(); for (const i of TOP) this.kick(i, this.dir[0] * rr(0.8, 1.4), this.dir[1] * rr(0.8, 1.4)); }
     if (this.stiff) for (const i of [HL, HR]) this.pull(i, pe.x + (P[i].x - pe.x) * 0.9, pe.y + (P[i].y - pe.y) * 0.9, pe.z, 0.05);
     // consciente: pone las manos donde va a dar, y mete la cabeza
     if (sa > 0.12 && !this.stiff) { const c = Math.max(0.05, 1 - ne.z / 1.5), wd = this.hand && this.part !== 'thorax' ? this.wound() : null; for (const s of [0, 1]) { const sg = (s ? 1 : -1) * B.mir; if (wd && this.hand & (s + 1) && (kn > 0 || R() < 0.5)) { this.pull(HL + s, wd[0], wd[1], wd[2], 0.1 * sa); continue; } if (kn > 0.5) continue; const x = ne.x + D[0] * 0.42 - D[1] * 0.24 * sg, y = ne.y + D[1] * 0.42 + D[0] * 0.24 * sg; this.pull(HL + s, x, y, Math.max(0.05, ne.z - 0.6), (0.05 + c * 0.1) * sa); } this.pull(HEAD, hd.x - D[0] * 0.07, hd.y - D[1] * 0.07, hd.z + 0.03, 0.07 * sa); }
-    if (ne.z < 0.34 && pe.z < 0.34 && t > 0.25) { this.mode = 'down'; this.lT = 0; this.life = this.k.life; this.leg = R() < 0.5 ? 0 : 1; this.om = rr(1.4, 2.6); this.roll = (R() < 0.5 ? -1 : 1) * rr(0.3, 1); for (const f of this.feet) f.on = 0; } else if (t > 3.5) { this.mode = 'down'; this.lT = 0; this.life = 0; for (const f of this.feet) f.on = 0; }
+    if ((ne.z < 0.34 && pe.z < 0.34 && t > 0.25) || (t > 1.7 && ne.z < 0.7)) { this.mode = 'down'; this.lT = 0; this.life = this.k.life; this.settle9(); for (const f of this.feet) f.on = 0; } else if (t > 3.5) { this.mode = 'down'; this.lT = 0; this.life = 0; this.settle9(); for (const f of this.feet) f.on = 0; }
   }
-  // en el suelo: se retuerce mientras le queda algo
+  // ya en el suelo: si ha quedado del otro lado, otra postura
+  settle9() { const s = this.front()[2] > 0 ? 'up' : 'dn'; if (!this.pose || s !== this.side) this.choose(s); this.rA = rr(0.5, 1); this.leg = R() < 0.5 ? 0 : 1; this.om = rr(1.4, 2.6); this.roll = (R() < 0.5 ? -1 : 1) * rr(0.3, 1); }
+  // en el suelo: mientras le queda algo se retuerce —encoge una pierna y la estira, se aprieta la herida, la cabeza va de un lado a otro—, y al irse
+  // apagando cada miembro cae donde le toca por su peso
   lie(h) {
-    this.lT += h; const a = this.life > 0 ? ramp(this.lT, this.life * 0.35, this.life) : 0; if (a <= 0) { this.out = 1; return; } const B = this.B, P = B.P, t = this.lT, g = a * Math.min(1, t * 2), wd = this.wound(), q = S(t * this.om * 2);
-    if (this.hand) for (const s of [0, 1]) if (this.hand & (s + 1)) this.pull(HL + s, wd[0] + q * 0.03, wd[1], Math.max(0.06, wd[2] + 0.02), 0.045 * g); 
-    // recoge una pierna y la estira, luego la otra; la espalda se arquea y la cabeza va de un lado a otro
-    for (const s of [0, 1]) { const w = 0.5 + 0.5 * S(t * this.om + (s === this.leg ? 0 : 2.6)), hp = P[HIL + s], ft = P[FL + s], k = 0.03 * g * w; const lx = hp.x - ft.x, ly = hp.y - ft.y; this.pull(FL + s, ft.x + lx * 0.5, ft.y + ly * 0.5, ft.r, k); this.pull(KNL + s, P[KNL + s].x, P[KNL + s].y, 0.34 * w, k); }
-    const nx = -(P[NECK].y - P[PEL].y), ny = P[NECK].x - P[PEL].x; this.pull(HEAD, P[HEAD].x + nx * q * 0.14, P[HEAD].y + ny * q * 0.14, P[HEAD].z + 0.02, 0.03 * g); this.pull(SHL + (this.roll > 0 ? 0 : 1), P[SHL].x, P[SHL].y, 0.2 + 0.1 * q, 0.018 * g); if (this.bend > 0.2) { this.pull(NECK, P[PEL].x + (P[NECK].x - P[PEL].x) * 0.93, P[PEL].y + (P[NECK].y - P[PEL].y) * 0.93, P[NECK].z, 0.02 * g); }
+    this.lT += h; const o9 = this.where(ALL), t = this.lT, a = this.life > 0 ? ramp(t, this.life * 0.35, this.life) : 0, B = this.B, P = B.P, g = a * Math.min(1, t * 2), n = this.front()[2]; if (t < 0.5 && (n > 0 ? 'up' : 'dn') !== this.side && Math.abs(n) > 0.4) this.choose(n > 0 ? 'up' : 'dn');
+    const fall = Math.min(1, t * 4), w = [0, 1].map((s) => g * this.rA * (0.5 - 0.5 * C(t * this.om * (s === this.leg ? 1 : 0.8) + (s === this.leg ? 0 : 1.2)))); this.ease9(0.026 * fall, (0.016 + 0.014 * (1 - a)) * fall, 0, g > 0.15 ? this.hand : 0, w);
+    // el tronco se asienta plano y la cabeza se ladea
+    if (t < 1.4) for (const i of [SHL, SHR, 9, 10]) this.pull(i, P[i].x, P[i].y, P[i].r + 0.01, 0.03 * fall); const nx = -(P[NECK].y - P[PEL].y), ny = P[NECK].x - P[PEL].x, q = S(t * this.om * 2) * g; { const e = (this.roll > 0 ? 0.16 : -0.16) + q * 0.16, ux = (P[NECK].x - P[PEL].x) * 0.42, uy = (P[NECK].y - P[PEL].y) * 0.42; this.pull(HEAD, P[NECK].x + ux + nx * e, P[NECK].y + uy + ny * e, P[HEAD].r, 0.03 * fall); }
+    if (g > 0.15 && this.hand) { const wd = this.wound(); for (const s of [0, 1]) if (this.hand & (s + 1)) this.pull(HL + s, wd[0] + q * 0.03, wd[1], Math.max(0.06, wd[2] + 0.02), 0.05 * g); }
+    this.react(o9, ALL, ALL); if (a <= 0 && t > 1.1 + this.life) this.out = 1;
   }
   // un pie plantado no se mueve: es de donde tira todo lo demás
   pin() { const P = this.B.P; for (const s of [0, 1]) { const f = this.feet[s]; if (!f.on) continue; const p = P[FL + s]; p.x = p.px = f.x; p.y = p.py = f.y; p.z = p.pz = f.sw ? f.z : p.r; } }

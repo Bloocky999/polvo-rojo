@@ -3,7 +3,7 @@
 // → composición con materiales e iluminación → brillo → desenfoque → post-proceso.
 import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS } from './shaders.js';
 import { clamp, lerp, noise1 } from '../core/util.js';
-import { MAXB } from './shade.js';
+import { MAXB, land } from './shade.js';
 import { Lamps, isLamp } from './lamps.js';
 
 const PX = window.PIXI;
@@ -54,7 +54,7 @@ export class Renderer {
     this.polarMesh = quad(1024, this.polarRows, this.polarShader);
     this.compShader = PX.Shader.from(VS, cfg(COMP_FS), Object.assign({
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar, uLamp: this.rtLamp, uLampK: 0,
-      uLow: PX.Texture.EMPTY, uAct: PX.Texture.EMPTY, uShd: PX.Texture.EMPTY, uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
+      uLow: PX.Texture.EMPTY, uAct: PX.Texture.EMPTY, uShd: PX.Texture.EMPTY, uSd: [0.5, -0.2], uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
       uCam: [0, 0, 1, 1], uRes: [1, 1], uT: 0, uSun: [0, 0, 1], uSunC: [1, 1, 1], uSkyC: [0.3, 0.4, 0.6], uBnc: [0.3, 0.25, 0.2], uCloud: 0, uExpo: 1, uFogDark: 0.3, uNight: 0,
       uEye: [0, 0, 1.55, 60], uAll: 0, uDust: 0, uSt: new Float32Array(4), uStL: 0, uFar: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
     }, common));
@@ -222,7 +222,7 @@ export class Renderer {
     { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles && g.vehicles.list.length ? [...g.vehicles.blinds(), ...(eye.all ? [] : g.vehicles.bulks(eye, g.viewer || g.player.a))] : []).filter((l) => q(l) < Math.max(70, eye.r)); if (L.length > 32) L = L.sort((a, b) => Math.min(q(a), Math.hypot(a.hx - cam.x, a.hy - cam.y)) - Math.min(q(b), Math.hypot(b.hx - cam.x, b.hy - cam.y))).slice(0, 32); this.nearFog(eye, t); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; const M = lights.some((l) => l.z < 2) ? g.actors.filter((a) => !a.asleep && !a.gone && !(a.ride && a.ride.hide) && !a.veh && a.alive && !a.lying && Math.hypot(a.x - cam.x, a.y - cam.y) < 34).slice(0, 24) : []; M.forEach((a, i) => pu.uMen.set([a._dx ?? a.x, a._dy ?? a.y, 0.2, a.crouch ? 1.2 : 1.75], i * 4)); pu.uNMen = M.length; }
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
-    u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = shd; u.uLampK = this.lamps.on * 0.62 * (1 - 0.74 * ((st.nv && st.nv[0]) || 0)); /* el visor corta la luz fuerte */ u.uHigh = this.rtHigh; u.uFx = this.rtFx;
+    u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = shd; { const s = g.sunShadow || [0.5, -0.2], m = Math.hypot(s[0], s[1]) || 1, q = Math.min(1, 1.9 / m); u.uSd = [s[0] * q, s[1] * q]; land.w = g.world; } u.uLampK = this.lamps.on * 0.62 * (1 - 0.74 * ((st.nv && st.nv[0]) || 0)); /* el visor corta la luz fuerte */ u.uHigh = this.rtHigh; u.uFx = this.rtFx;
     u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; { const me = g.player && g.player.a, on = me && me.ride && g.fly && !g.fly.scene ? 1 : 0; this.farK = (this.farK || 0) + (on - (this.farK || 0)) * 0.05; if (on && !this.farOn) this.farK = 1; this.farOn = on; u.uFar = this.farK; } { const S = g.storm && g.storm.S; if (S) { const c = Math.cos(S.dir), s = Math.sin(S.dir); u.uSt = [c, s, g.storm.front() + S.x * c + S.y * s, S.k]; u.uStL = S.L; } else u.uSt = [0, 0, 0, 0]; } u.uDust = Math.max(g.dust || 0, g.fly && !g.fly.scene ? g.fly.dust * 0.42 : 0);
     R.render(this.compMesh, { renderTexture: this.rtLit, clear: false });
     // bloom

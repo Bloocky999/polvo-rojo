@@ -307,7 +307,7 @@ void roofMat(vec2 p,int type,int tint,out vec3 c,out float h,out float spec){
 export const COMP_FS = HEAD + COMMON + MATS + `
 const ivec2 D8[8]=ivec2[8](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1),ivec2(1,1),ivec2(-1,1),ivec2(1,-1),ivec2(-1,-1));
 in vec2 vUv; out vec4 O;
-uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar, uLamp; uniform float uLampK; float gLamp=0.; // gLamp: luz de farola en el punto que se está pintando
+uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar, uLamp; uniform vec2 uSd; uniform float uLampK; float gLamp=0.; // gLamp: luz de farola en el punto que se está pintando
 uniform vec4 uCam; uniform vec2 uRes;
 uniform vec3 uSun, uSunC, uSkyC, uBnc; uniform float uCloud, uExpo, uFogDark, uNight;
 uniform vec4 uEye; // x, y, z, radio de visión
@@ -404,6 +404,9 @@ vec3 shade(vec3 alb, vec3 n, vec3 P, float sunV, float skyV, float cl, float spe
 }
 // altura con las celdas mezcladas, para que la roca no salga a escalones
 float topAt(vec2 p){ vec2 q=p*8.-.5, f=fract(q); ivec2 b=ivec2(floor(q)); return mix(mix(col(b).top,col(b+ivec2(1,0)).top,f.x),mix(col(b+ivec2(0,1)).top,col(b+ivec2(1,1)).top,f.x),f.y); }
+// sombra de personajes y vehículos sobre algo que está a la altura h (un murete, un cajón, una roca). El rayo que llega ahí es el mismo que acabaría en
+// el suelo un poco más allá, a uSd × h: se mira esa sombra y se queda solo si quien la hace llega más alto que h (verde). s0: la que caería a ras de suelo
+float shOn(float h,float s0,float vis){ if(h<.12) return s0; if(uNight>.5) return s0*(1.-smoothstep(.25,.7,h)); vec4 s=texture(uShd,vUv+uSd*h/uCam.zw)*smoothstep(.2,.6,vis); float car=max(0.,s.a-max(max(s.r,s.b),s.g))*2.4; return min(1.,max(s.r*smoothstep(h-.03,h+.05,s.g*2.5),min(car,s0)*(1.-smoothstep(1.1,1.7,h)))); }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
 void main(){
   vec2 wp=uCam.xy+vUv*uCam.zw; float mpp=uCam.z/uRes.x;
@@ -481,8 +484,8 @@ void main(){
       for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01, fg=hg && kk.lo<0.05; if(!(fg || (!hg && kk.top<0.2))) continue;
         vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SG=litAt(wq,0.,fg ? Lq.ga : Lq.rb); found=true; break; } }
   }
-  { float k1=1.-smoothstep(.9,1.7,lvl); SG.x*=(1.-shS*k1)*(1.-.5*shC*k1); SG.y*=1.-.6*shC*k1; }
-  float gL0=lampAt(wp, propC ? 0. : lvl); gLamp=gL0*(1.-sh4.g*(1.-smoothstep(.9,1.7,lvl)));
+  { float hg=propC?0.:lvl, k1=1.-smoothstep(.1,.4,hg); SG.x*=(1.-shOn(hg,shS,vis))*(1.-.5*shC*k1); SG.y*=1.-.6*shC*k1; }
+  float gL0=lampAt(wp, propC ? 0. : lvl); gLamp=gL0*(1.-sh4.g*step(.5,uNight)*(1.-smoothstep(.25,.7,lvl)));
   vec3 PL=vec3(wp,zL+0.02);
   vec3 colL=shade(albL,nL,PL,SG.x,SG.y,cl,specL);
   // ---- capa baja (objetos, personajes, partículas): iluminada con la luz de esa celda
@@ -490,12 +493,12 @@ void main(){
   if(low.a>0.01){ if(propC) gLamp=max(gL0,lampAt(wp,k.top));
     // la parte del dibujo de un objeto que sobresale de sus celdas se ilumina como el objeto (no como el suelo de
     // debajo, que está a su sombra): así el borde no sale en escalera
-    vec2 SO=vec2(sunL,skyL);
+    vec2 SO=vec2(sunL,skyL); float hO=propC?k.top:0.;
     if(!propC && inside){ bool f2=false;
       for(int r=1;r<=2;r++){ if(f2) break;
         for(int q=0;q<8;q++){ ivec2 cc=c+D8[q]*r; vec4 mq=texelFetch(uMat,WR(cc),0); if(int(mq.g*255.+.5)<128) continue; Col kk=col(cc); bool hg=kk.hi>kk.lo+0.01;
-          vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); SO=litAt(wq, hg ? kk.lo : kk.top, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
-    SO.x*=1.-shS*(1.-act.a);
+          vec2 wq=(vec2(cc)+0.5)*0.125; vec4 Lq=texture(uLight,wq/(uGS*.125)); hO=hg ? kk.lo : kk.top; SO=litAt(wq, hO, hg ? Lq.ga : Lq.rb); f2=true; break; } } }
+    SO.x*=1.-shOn(hO,shS,vis)*(1.-act.a);
     vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); float wa=act.a/max(low.a,.01); vec3 nA=normalize(vec3(-aG*2.3*wa,1.)); if(wa<.5) a*=.90+.20*fbm(wp*5.,3)-.10*step(.80,vn(wp*31.));
     vec3 cs=shade(a,nA,Pp,SO.x,max(SO.y,0.12),cl,0.)+a*uSkyC*.22*wa; colL=mix(colL,cs,low.a); }
   colL*=1.-.62*aO*(1.-act.a);

@@ -29,6 +29,10 @@ Quien muere no se queda sin huesos de golpe ni reproduce una animación: durante
 - **Brazos**: a la herida, a bracear, a la pared si la tiene al lado o por delante al caer. El arma sigue en la mano hasta que se le escapa.
 - **Según dónde le den**: la cabeza lo apaga en el acto (uno de cada cinco cae rígido); el vientre lo encoge; un brazo lo hace girar; una pierna le falla a ese lado; una explosión lo lanza.
 - **En el suelo**: se retuerce cada vez con menos fuerza y se para. Quieto del todo, deja de calcularse.
+Posturas: brazos y piernas siguen siempre una postura anatómica (`LAY`, ángulos respecto al costado; vale en espejo). Al vencerse se elige la más cercana a la que lleva (`choose`) y los miembros van hacia ella como caen por su peso (`ease9`); lo que se mueven lo paga el tronco al revés (`react`), así que nadie gira solo en el suelo. Malherido, se retuerce alrededor de esa misma postura. Quien muere a media caída sigue desde donde iba. Ningún punto pasa de 8 m/s.
+
+Caras de frente: `js/render/faces.js`. Volumen suave de cabeza (`Mold.shell`) y rasgos pintados encima (`ink`, `wash`, `fill`), con proporciones por tercios. El borde del ACH va a un centímetro largo de las cejas.
+
 Es solo dibujo: cada máquina ve su propia caída y el botín está donde murió.
 
 ## Heridos (`js/sim/shaken.js`)

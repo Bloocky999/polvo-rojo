@@ -7,7 +7,7 @@
 // mayor. La composición le resta ese sol al que ya había, así que dentro de la sombra de una casa no se nota y en el borde sigue la que cae al
 // sol: las dos se funden solas, sin aparecer ni desaparecer.
 import { foot } from './motion.js';
-export const MAXB = 30, SUN = 0xff0000, AO = 0x0000ff; // MAXB: mezcla «el mayor de los dos», la registra el Renderer
+export const MAXB = 30, SUN = 0xff0000, AO = 0x0000ff, TALL = 2.5, land = { w: null }; // TALL: a qué altura equivale el verde a tope · land: el mundo que se dibuja // MAXB: mezcla «el mayor de los dos», la registra el Renderer
 const HEAD = 0, NECK = 1, PEL = 2, SC = 0.84, C = Math.cos, S = Math.sin; // SC: a qué escala se dibuja un cuerpo tendido (Rig, LIE)
 const Q = Array.from({ length: 15 }, () => ({ x: 0, y: 0, z: 0 })), set = (p, x, y, z) => { p.x = x; p.y = y; p.z = z; return p; };
 // Volúmenes: V = [[bola, bola…]…], bola = [x, y, z, radio, 1 si es un disco tumbado], en metros respecto a los pies. Lo que envuelve a sus bolas es
@@ -16,6 +16,10 @@ const Q = Array.from({ length: 15 }, () => ({ x: 0, y: 0, z: 0 })), set = (p, x,
 { const P = window.PIXI && window.PIXI.graphicsUtils && window.PIXI.graphicsUtils.buildPoly; if (P && !P.fan) { const was = P.triangulate; P.fan = 1; P.triangulate = (d, G) => { const p = d.points; if (!d.shape.fan || (d.holes && d.holes.length)) { was(d, G); return; } const V = G.points, I = G.indices, o = V.length / 2, n = p.length / 2; for (let i = 0; i < p.length; i++) V.push(p[i]); for (let i = 1; i + 1 < n; i++) I.push(o, o + i, o + i + 1); }; } }
 const FAN = (g, p) => { const s = new window.PIXI.Polygon(p); s.closeStroke = true; s.fan = 1; g.drawShape(s); };
 const N = 18, OU = new Float64Array(N), OV = new Float64Array(N), SU = new Float64Array(N), SV = new Float64Array(N), SH = new Float64Array(N), poly = new Array(N * 2);
+// De día el verde guarda hasta qué altura llega el cuerpo que hace cada punto de sombra. Con eso, encima de un murete solo cae lo que sobresale por
+// arriba (el sombreador mira la sombra desplazada lo que mide el murete y descarta lo que quede más bajo). Solo hace falta si hay algo así cerca
+function ledge(x, y, sx, sy) { const W = land.w; if (!W || !W.top) return true; const l = Math.hypot(sx, sy) * 1.85 + 0.4, d = Math.hypot(sx, sy) || 1, ux = sx / d, uy = sy / d; for (let t = -0.8; t < l; t += 0.22) for (let q = -0.5; q < 0.6; q += 0.25) { const i = W.idx(x + ux * t - uy * q, y + uy * t + ux * q); if (i >= 0 && W.top[i] > 0.18 && W.top[i] < 1.95) return true; } return false; }
+const mixp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, t < 0.5 ? a[4] : b[4]];
 export function volShadow(g, V, sd, sun, soft = 1, col = SUN) {
   g.clear(); const m0 = Math.hypot(sd[0], sd[1]), m = Math.min(1.9, m0), ex = sd[0] / (m0 || 1), ey = sd[1] / (m0 || 1), sx = ex * m, sy = ey * m, st = Math.sqrt(1 + m * m), night = soft > 1;
   // dirección i: hasta dónde llega una bola de radio 1 (h) y en qué punto (u, v); y lo mismo para un disco, que no se estira
@@ -25,6 +29,11 @@ export function volShadow(g, V, sd, sun, soft = 1, col = SUN) {
   for (let k = 0; k < PW.length; k++) { const W = PW[k]; g.beginFill(col, PA[k] * sun);
     for (const L of V) { for (let i = 0; i < N; i++) { let b = -1e9, X = 0, Y = 0; const ou = OU[i], ov = OV[i], h = SH[i]; for (const p of L) { const z = p[2], x = p[0] + sx * z, y = p[1] + sy * z, r = Math.max(0.005, p[3] + W * (w0 + z * w1)), f = p[4], d = x * ou + y * ov + r * (f ? 1 : h); if (d > b) { b = d; if (f) { X = x + ou * r; Y = y + ov * r; } else { X = x + SU[i] * r; Y = y + SV[i] * r; } } } poly[i * 2] = X; poly[i * 2 + 1] = Y; } FAN(g, poly.slice()); }
     g.endFill(); }
+  if (col !== SUN || night || !ledge(g.position.x, g.position.y, sx, sy)) return;
+  for (const L of V) { let lo = 9, hi = 0; for (const p of L) { lo = Math.min(lo, p[2]); hi = Math.max(hi, p[2]); } const n = L.length === 2 ? Math.max(1, Math.ceil((hi - lo) / 0.12)) : 1; // un miembro va por tramos: la rodilla no está a la altura de la cadera
+    for (let q = 0; q < n; q++) { const T = n > 1 ? [mixp(L[0], L[1], q / n), mixp(L[0], L[1], (q + 1) / n)] : L, z = n > 1 ? Math.max(T[0][2], T[1][2]) + Math.min(T[0][3], T[1][3]) * 0.5 : hi + 0.03;
+      for (let i = 0; i < N; i++) { let b = -1e9, X = 0, Y = 0; const ou = OU[i], ov = OV[i], h = SH[i]; for (const p of T) { const x = p[0] + sx * p[2], y = p[1] + sy * p[2], r = Math.max(0.005, p[3] + 1.4 * (w0 + p[2] * w1)), f = p[4], d = x * ou + y * ov + r * (f ? 1 : h); if (d > b) { b = d; if (f) { X = x + ou * r; Y = y + ov * r; } else { X = x + SU[i] * r; Y = y + SV[i] * r; } } } poly[i * 2] = X; poly[i * 2 + 1] = Y; }
+      g.beginFill(0x00ff00, Math.min(1, z / TALL)); FAN(g, poly.slice()); g.endFill(); } }
 }
 // las 15 articulaciones de alguien de pie, sentado o agachado
 export function stand(R) {
