@@ -17,6 +17,7 @@
 import { leak, deafNow } from '../world/room.js';
 import { dustAt } from './storm.js';
 import { shock, calmDown, cower, dash, worth, hiding, shaken } from './shaken.js';
+import { ducks, ducked } from './duck.js';
 import { tryHop, hopStep } from './hop.js';
 import { vaultStep } from './vault.js';
 import { canStand } from './actors.js';
@@ -634,13 +635,16 @@ export class AI {
     // postura
     a.low = !!CALM[st] && !a.mount;
     a.blind = this.blindT > 0 && this.coverLow && !a.mount && st === 'combat';
-    if (a.mount) a.crouch = a.mount.low; else if (hid && !this.path) a.crouch = true;
+    const dk = (st === 'combat' || st === 'alert') && !a.busy && ducks(this, k);
+    if (a.mount) a.crouch = a.mount.low; else if ((hid || dk) && !this.path) a.crouch = true;
     else if (a.busy || (this.brg && this.brg.in)) a.crouch = !a.busy || a.act.type !== 'aid' || !!kneels(a.act);
     else if (st === 'combat' && !this.path && !this.friendly && a.gun.reload >= 0) a.crouch = true; // recarga agachado
     else if (st === 'combat' && !this.path) { a.crouch = this.coverLow ? !(this.burst > 0 || this.peek > 0) || a.blind || a.supp > 0.6 : a.supp > 0.5 || this.sp.crouch === 1 || this.cRole === 'dm'; }
     else if (st === 'wounded') a.crouch = true;
     else if (st === 'alert' && !this.path) a.crouch = this.coverLow || this.squad.ambush || !!this.push;
     else if (st !== 'combat') a.crouch = !!this.sp.crouch && !this.path;
+    // tras algo bajo, cada poco asoma a mirar aunque no tenga a quién tirar: esconderse no es quedarse ahí para siempre
+    if (a.crouch && st === 'combat' && !this.path && !a.mount && !a.busy && !dk && !hid && a.gun.reload < 0 && this.dkL === 1 && a.supp < 0.6) { if ((this.dnA = (this.dnA || 0) + dt) > (this.dnM || 1.8)) { this.dnA = 0; this.dnM = rnd(1.4, 3) + a.supp * 2; this.peek = rnd(0.9, 1.7); } } else this.dnA = 0;
     this.peek -= dt;
     a.ads = (st === 'combat' || st === 'alert' || a.seated) && tgtVisible && !a.blind;
   }
@@ -669,7 +673,7 @@ export class AI {
   fair(T, d) { const g = this.g; if (!g.terr) return d > FAIR_MAX ? 0 : 1; if (d <= FAIR_TERR) return 1; if (d > this.reach) return 0; if (d <= sight(g, T) + 5) return 1; return g.time - (T.lastShot ?? -99) < 25 || this.squad.engaged ? 2 : 0; }
   fireLogic(dt, tx, ty, vis) {
     const a = this.a; if (a.bare9 || (a.downed && !a.seated)) return; /* tendido o sin arma no se dispara */ if (a.mount && a.mount.list && !a.mount.main.chamber && a.mount.sel === 0) a.mount.select(1); const gun = a.gun, g = this.g, mounted = !!a.mount, heavy = this.mg || mounted || this.cRole === 'base' || this.heavyW, sq = this.squad;
-    if (gun.reload >= 0 || a.busy || (this.hideT && !a.blind && !mounted && hiding(this))) return; // hundido: solo saca el arma a ciegas
+    if (gun.reload >= 0 || a.busy || (this.hideT && !a.blind && !mounted && hiding(this)) || (!a.blind && !mounted && ducked(this))) return; // hundido: solo saca el arma a ciegas
     if (a.wall > 0.35 && !a.mount && !a.veh && gun.mag + gun.chamber > 0) { unwall(this, dt); return; } this.wlk = 0;
     if (gun.mag === 0 && gun.chamber === 0) { if (a.startReload()) reloading(this); return; }
     const d = dist(a.x, a.y, tx, ty), since = g.time - this.lastSeen;
@@ -1176,10 +1180,10 @@ export class FriendlyAI extends AI {
     }
     // tras algo bajo: de pie lo justo para tirar y abajo entre ráfagas, al recargar o si le están clavando
     if (st === 'combat' && !this.path && this.know && !this.a.veh && this.peekable(g.time)) {
-      this.peekT = (this.peekT || 0) - dt; if (this.peekT <= 0) { this.up = !this.up; this.peekT = this.up ? rnd(2.2, 3.8) : rnd(0.4, 0.8) + a.supp * 1.1; } a.crouch = !this.up || a.gun.reload >= 0 || a.supp > 0.85; return;
+      this.peekT = (this.peekT || 0) - dt; if (this.peekT <= 0) { this.up = !this.up; this.peekT = this.up ? rnd(2.2, 3.8) : rnd(0.4, 0.8) + a.supp * 1.1; } const dk = ducks(this, this.know); a.crouch = !this.up || dk || a.gun.reload >= 0 || a.supp > 0.85; return;
     }
     if (this.cq) { a.crouch = false; if (this.cq.ln && dist(a.x, a.y, this.cq.x, this.cq.y) < 0.9) a.leanT = this.leanTo(...this.cq.ln); return; }
-    if (st === 'combat' && !this.path && !a.veh && !a.mount && (this.know || this.cor) && this.corner(g.time)) return; if (this.post && this.post.ok && this.post.low && O.type === 'follow' && st === 'follow') { a.crouch = true; return; } a.crouch = st === 'wounded' || ((st === 'combat' || st === 'hold') && !this.path) || (P.crouch && (st === 'follow' || (st === 'reposition' && sp < 3)));
+    if (st === 'combat' && !this.path && !a.veh && !a.mount && (this.know || this.cor) && this.corner(g.time)) return; if (this.post && this.post.ok && this.post.low && O.type === 'follow' && st === 'follow') { a.crouch = true; return; } a.crouch = st === 'wounded' || ((st === 'combat' || st === 'hold' || a.supp > 0.25 || (a.gun.reload >= 0 && this.know)) && !this.path) || (P.crouch && (st === 'follow' || (st === 'reposition' && sp < 3)));
   }
   // hacia qué lado del cuerpo cae esa dirección del mundo (la misma cuenta que Actor.updateLean)
   leanTo(dx, dy) { const a = this.a, s = a.leanS || (Math.abs(Math.sin(a.aim)) > 0.7 ? (Math.sin(a.aim) < 0 ? 1 : -1) : 1); return (-Math.sin(a.aim) * dx + Math.cos(a.aim) * dy) * s >= 0 ? 1 : -1; }
@@ -1187,7 +1191,7 @@ export class FriendlyAI extends AI {
   corner(t) {
     const a = this.a, W = this.g.world, k = this.visible && this.tgt ? this.tgt : this.know; let C = this.cor; if (C && (!k || dist(a.x, a.y, C.x, C.y) > 0.4 || t - C.t > 9)) C = this.cor = null;
     if (!C) { if (!k || t < (this.corN || 0)) return false; this.corN = t + 0.6; if (W.los(a.x, a.y, 1.4, k.x, k.y, 1.2)) return false; const an = Math.atan2(k.y - a.y, k.x - a.x); for (const s of [1, -1]) { const ux = -Math.sin(an) * s, uy = Math.cos(an) * s, x = a.x + ux * 0.42, y = a.y + uy * 0.42; if (W.losHard(a.x, a.y, 1.4, a.x + ux * 0.6, a.y + uy * 0.6, 1.4) && W.los(x, y, 1.4, k.x, k.y, 1.2)) { C = this.cor = { x: a.x, y: a.y, ux, uy, t, out: 1, n: t + rnd(1.6, 3) }; break; } } if (!C) return false; }
-    if (t > C.n) { C.out = !C.out; C.n = t + (C.out ? rnd(1.6, 3) : rnd(0.5, 1) + a.supp); } a.crouch = false; if (C.out && a.gun.reload < 0 && a.supp < 0.9) a.leanT = this.leanTo(C.ux, C.uy); return true;
+    if (t > C.n) { C.out = !C.out; C.n = t + (C.out ? rnd(1.6, 3) : rnd(0.5, 1) + a.supp); } a.crouch = !C.out && (a.gun.reload >= 0 || a.supp > 0.5); if (C.out && a.gun.reload < 0 && a.supp < 0.9) a.leanT = this.leanTo(C.ux, C.uy); return true;
   }
   // ¿lo que tiene delante le tapa agachado y le deja tirar de pie?
   peekable(t) { if (t - (this.pkT ?? -9) > 0.4) { this.pkT = t; const k = this.know, a = this.a, W = this.g.world; this.pk = this.covered(k) && W.los(a.x, a.y, 1.5, k.x, k.y, 1.2); } return this.pk; }

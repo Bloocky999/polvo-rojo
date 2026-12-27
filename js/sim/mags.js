@@ -5,7 +5,7 @@ import { boltKeys } from './reloadCues.js';
 export const ROUGH = ['Vacío', 'Casi vacío', 'Menos de la mitad', 'Por la mitad', 'Más de la mitad', 'Casi lleno', 'Lleno'], RFILL = [0, 0.12, 0.3, 0.5, 0.68, 0.88, 1];
 export const rough = (n, cap) => { const f = n / Math.max(1, cap); return n <= 0 ? 0 : f <= 0.2 ? 1 : f < 0.44 ? 2 : f <= 0.56 ? 3 : f < 0.8 ? 4 : f < 0.97 ? 5 : 6; };
 export const FAM = { m4: 'ar', m4gl: 'ar', mk14: 'ar', akm: 'ak', ak74: 'ak', rpk: 'ak', svd: 'ak', m249: 'belt', pkm: 'belt', m1014: 'shell', g19: 'pist' };
-export const canCheck = (gun) => !!FAM[gun.id] && !gun.w.mounted, canRush = (gun) => /^(ar|ak|pist)$/.test(FAM[gun.id] || '') && !gun.w.mounted, RUSH = 0.7;
+export const canCheck = (gun) => (!!FAM[gun.id] || gun.id === 'm203') && !gun.w.mounted, canRush = (gun) => /^(ar|ak|pist)$/.test(FAM[gun.id] || '') && !gun.w.mounted, RUSH = 0.7;
 // ---- fallos. 1: se le cae el cargador nuevo · 2: no acierta con el brocal · 3: no ha enganchado y se suelta · 4: se le escapa el cerrojo · 5: el
 // portacargadores no lo suelta. at: en qué momento de la recarga (las mismas fracciones que la animación) · d: cuánto cuesta (s)
 export const SLIP = { 1: { d: 1.3 }, 2: { d: 0.85 }, 3: { d: 1 }, 4: { d: 0.8 }, 5: { d: 0.9 } };

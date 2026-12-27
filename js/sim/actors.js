@@ -321,6 +321,8 @@ export class Actor {
     if (gun.reload >= 0 || !gun.mags.length || this.busy) return false;
     // escopeta de tubo: cartucho a cartucho hasta llenar (disparar interrumpe la carga)
     if (gun.w.tube) { if (gun.mag + gun.chamber >= gun.w.mag + 1) return false; gun.empty = gun.chamber === 0; gun.reload = 0; gun.reloadDur = gun.w.shellT * (gun.empty ? 1.6 : 1); gun._stage = 9; gun.tubeLoad = true; gun.fast = 0; gun.fum = null; gun.plan = planSlip(this); return true; }
+    // un tubo, una granada (o un cohete): con ella dentro no cabe otra. Solo se cambia si se ha elegido otra a mano en el inventario
+    if (gun.w.launcher && gun.chamber + gun.mag > 0 && !(gun.id === 'm203' && this.inv && this.inv.nextMag && this.inv.nextMag.parent && this.inv.nextMag.def.magType === gun.w.magType && this.inv.nextMag.ammo !== gun.ammo)) return false;
     if (gun.w.auto || gun.mag >= gun.w.mag) return false; // el cañón de una torre lo carga su máquina
     gun.empty = gun.chamber === 0; gun.reload = 0; gun.fast = fast && canRush(gun) ? 1 : 0; gun.fum = null; gun.reloadDur = (gun.empty ? gun.w.empty : gun.w.tac) * (gun.fast ? RUSH : 1); gun._stage = 0; gun.plan = planSlip(this); gun.seen = null; if (this.act && this.act.type === 'magchk') this.act = null; if (gun.id === 'm203' && gun.empty) this.g.fx.casing(this.x, this.y, this.aim, 'm203', null); // la vaina de 40 mm sale al abrir
     return true;
@@ -334,6 +336,7 @@ export class Actor {
   // sacar el cargador a medias, sopesarlo y volver a meterlo: se sabe más o menos por dónde va, no cuántas quedan
   checkMag() {
     const gun = this.gun; if (!canCheck(gun) || gun.reload >= 0 || gun.jam || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; const s = { m4gl: 'm4' }[gun.id] || gun.id, belt = gun.w.barrel, tube = gun.w.tube;
+    if (gun.id === 'm203') { this.act = { type: 'magchk', t: 0, dur: 1.35, soft: 1, cues: [[0.06, 'rl_m203_open', 0.9], [0.72, 'rl_m203_shut', 0.9]], mid: () => { gun.seen = { k: rough(gun.chamber + gun.mag, 1), t: this.g.time }; } }; return true; } // solo abrir el tubo, mirar y cerrarlo
     this.act = { type: 'magchk', t: 0, dur: belt ? 1.5 : tube ? 1.3 : 1.55, soft: 1, cues: belt ? [[0.12, 'cloth', 0.4], [0.35, 'gear', 0.4], [0.75, 'gear', 0.25]] : tube ? [[0.2, 'cloth', 0.35], [0.45, 'clip_on', 0.35]] : [[0.05, 'cloth', 0.35], [0.24, `rl_${s}_out`, 0.7], [0.78, `rl_${s}_in`, 0.8]], mid: () => { gun.seen = { k: rough(gun.mag, gun.w.mag), t: this.g.time }; } }; return true;
   }
   // falla algo con las manos: el resto de la recarga espera. A veces falla dos veces
@@ -368,6 +371,7 @@ export class Actor {
           const it = this.inv.bestMag(gun.w.magType, gun.prefAmmo || gun.ammo);
           if (it) { const parent = it.parent, px = it.x, py = it.y, pr = it.rot; parent.remove(it); const nm = it.count;
             if (!gun.empty && gun.mag > 0 && !gun.w.launcher) { const old = mkItem(gun.magDef || MAGITEM[gun.w.magType], { count: gun.mag, ammo: gun.ammo }); if (!parent.place(old, px, py, pr)) this.inv.add(old); }
+            if (gun.w.launcher && gun.chamber && !gun.empty) { this.inv.add(mkItem(gun.magDef || MAGITEM[gun.w.magType], { count: 1, ammo: gun.ammo })); gun.chamber = 0; } // la que había, de vuelta al chaleco
             gun.mag = nm; gun.magDef = it.def.id; if (it.ammo) gun.ammo = it.ammo; if (gun.chamber === 0 && gun.mag > 0) { gun.mag--; gun.chamber = 1; } }
           this.syncMags();
         } else {

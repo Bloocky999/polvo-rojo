@@ -79,6 +79,7 @@ export class Zeus {
   put(k, x, y, rot = 0) {
     const g = this.g; if (k.startsWith('e:')) { if (!this.room('sys')) return null; let id = EID; while (g.emp(id)) id++; const e = { id, kind: k.slice(2), x: r2(x), y: r2(y), dir: r2(rot), arc: [-1.1, 1.1] }; this.addEmp(e); this.send({ k: 'emp', e }); return { k: 'e', id }; }
     if (k === 't:mort') { if (!this.room('sys')) return null; const M = g.fires.add({ side: 0, x: r2(x), y: r2(y), aim: rot, stock: { he: 16, smk: 8, ill: 6 } }); return { k: 't', id: M.id }; }
+    if (k === 'n:trip') { const o = g.traps.across(x, y), q = o && g.traps.string(o.x, o.y, o.nx, o.ny, o.hw); return q && { k: 'n', id: q.m.id }; }
     if (k === 'n:trap') { if (!this.room('ai')) return null; const T = g.traps, p = T.spot(x, y, 0); if (!p) return null; const q = T.lay(x, y, p[0], p[1]); return q && { k: 'n', id: q.m.id }; }
     if (k === 'n:mine') { if (!this.room('sys')) return null; const m = { id: MID + this.nid++, x: r2(x), y: r2(y), st: 0, z: 1 }; g.mines.extra.push(m); g.mines.send(m); return { k: 'n', id: m.id }; }
     if (!CAT[k] || !this.room('obj')) return null; const p = { id: PID + this.nid++, type: k, x: r2(x), y: r2(y), rot: r2(rot), v: (this.nid * 37) % 997 }; this.addProp(p); this.send({ k: 'prop', p }); return { k: 'p', id: p.id };

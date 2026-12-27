@@ -45,7 +45,7 @@ Sin visor nocturno (`darkSee` y `beamOn` en `js/sim/ai.js`, prueba `noche`):
 - `sim/yield.js`, `Yields`: quién se rinde y con qué probabilidad. El prisionero es una persona nueva con la misma ropa (`cap` 3 o 4, `pr` 0 a 2). El que finge no suelta el arma.
 - `sim/storm.js`, `Storm`: una banda de polvo que cruza el mapa; `dustAt(g, x, y)` vale en cualquier sitio y lo usan la vista, la IA, el sonido y el sombreador (`uSt`). En las
   misiones sale un 16 % de las veces; en Karzhán, la primera entre los 18 y los 40 minutos y después cada 45 a 75. Zeus puede traerla o pararla.
-- `sim/traps.js`, `Traps`: bombas de carretera con cable (`m.w` en una mina) y quien las hace saltar. Solo en Karzhán y desde Zeus.
+- `sim/traps.js`, `Traps`: dos trampas de carretera. Cable trampa (`m.tw`, unas tres de cada cuatro): tenso de lado a lado, lo hace saltar quien lo empuja a pie o en coche; la carga está en la cuneta y a veces hay gente emboscada. Descubierto, se corta o se pasa por encima despacio. Bomba con cable (`m.w`): enterrada, la acciona un miliciano desde lejos. Solo en Karzhán y desde Zeus.
 - `sim/homeward.js`: los vehículos de llegada y de recogida dan la vuelta con `maneuver.js`; si no caben, retroceden 13 m y prueban otra vez, y como último recurso salen marcha atrás.
 - `sim/diary.js` y `ui/report.js`: el parte. Cada máquina apunta lo que ve; sale al acabar, en la pausa y al dejar la Reconquista.
 - Helicóptero derribado: la copiloto está en su asiento; una sola acción de 7 s (menos si ayuda el equipo) la saca.

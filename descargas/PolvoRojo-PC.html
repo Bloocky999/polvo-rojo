@@ -8296,7 +8296,10 @@ void main(void)\r
         headRot += 0.18 * (t < 0.1 ? t * 10 : t < 0.75 ? 1 : Math.max(0, 1 - (t - 0.75) * 8));
       }
       if (act && act.type === "magchk" && !(a.reload >= 0) && !a.mountHands) {
-        pose3 = checkPose(this.gunId, Math.min(1, act.t), G7);
+        if (a.gl) {
+          const t = Math.min(1, act.t), tb = [58, -5], fw = [68, -5], q = kf(t, [[0, 0], [0.12, 0], [0.26, 1], [0.68, 1], [0.82, 0]]), r = kf(t, [[0, 0], [0.12, 0.6], [0.3, 1], [0.66, 1], [1, 0]]);
+          pose3 = { mag: { on: true, x: 0, y: 0, r: 0 }, bolt: 0, tube: 11 * q, l: kf(t, [[0, [50, -4.5]], [0.12, tb], [0.26, fw], [0.68, fw], [0.82, tb], [1, [50, -4.5]]]), r: grip, rot: 0.16 * r, dx: -3 * r, dy: 0, look: r };
+        } else pose3 = checkPose(this.gunId, Math.min(1, act.t), G7);
         sup = pose3.l;
         grip = pose3.r;
         gr += pose3.rot;
@@ -21198,7 +21201,7 @@ void main(void)\r
     return n <= 0 ? 0 : f <= 0.2 ? 1 : f < 0.44 ? 2 : f <= 0.56 ? 3 : f < 0.8 ? 4 : f < 0.97 ? 5 : 6;
   };
   var FAM = { m4: "ar", m4gl: "ar", mk14: "ar", akm: "ak", ak74: "ak", rpk: "ak", svd: "ak", m249: "belt", pkm: "belt", m1014: "shell", g19: "pist" };
-  var canCheck = (gun) => !!FAM[gun.id] && !gun.w.mounted;
+  var canCheck = (gun) => (!!FAM[gun.id] || gun.id === "m203") && !gun.w.mounted;
   var canRush = (gun) => /^(ar|ak|pist)$/.test(FAM[gun.id] || "") && !gun.w.mounted;
   var RUSH = 0.7;
   var SLIP = { 1: { d: 1.3 }, 2: { d: 0.85 }, 3: { d: 1 }, 4: { d: 0.8 }, 5: { d: 0.9 } };
@@ -22472,6 +22475,7 @@ void main(void)\r
         gun.plan = planSlip(this);
         return true;
       }
+      if (gun.w.launcher && gun.chamber + gun.mag > 0 && !(gun.id === "m203" && this.inv && this.inv.nextMag && this.inv.nextMag.parent && this.inv.nextMag.def.magType === gun.w.magType && this.inv.nextMag.ammo !== gun.ammo)) return false;
       if (gun.w.auto || gun.mag >= gun.w.mag) return false;
       gun.empty = gun.chamber === 0;
       gun.reload = 0;
@@ -22507,6 +22511,12 @@ void main(void)\r
       const gun = this.gun;
       if (!canCheck(gun) || gun.reload >= 0 || gun.jam || this.busy || this.mount || this.downed || this.act && !this.act.soft) return false;
       const s = { m4gl: "m4" }[gun.id] || gun.id, belt3 = gun.w.barrel, tube2 = gun.w.tube;
+      if (gun.id === "m203") {
+        this.act = { type: "magchk", t: 0, dur: 1.35, soft: 1, cues: [[0.06, "rl_m203_open", 0.9], [0.72, "rl_m203_shut", 0.9]], mid: () => {
+          gun.seen = { k: rough(gun.chamber + gun.mag, 1), t: this.g.time };
+        } };
+        return true;
+      }
       this.act = { type: "magchk", t: 0, dur: belt3 ? 1.5 : tube2 ? 1.3 : 1.55, soft: 1, cues: belt3 ? [[0.12, "cloth", 0.4], [0.35, "gear", 0.4], [0.75, "gear", 0.25]] : tube2 ? [[0.2, "cloth", 0.35], [0.45, "clip_on", 0.35]] : [[0.05, "cloth", 0.35], [0.24, `rl_${s}_out`, 0.7], [0.78, `rl_${s}_in`, 0.8]], mid: () => {
         gun.seen = { k: rough(gun.mag, gun.w.mag), t: this.g.time };
       } };
@@ -22625,6 +22635,10 @@ void main(void)\r
               if (!gun.empty && gun.mag > 0 && !gun.w.launcher) {
                 const old = mkItem(gun.magDef || MAGITEM[gun.w.magType], { count: gun.mag, ammo: gun.ammo });
                 if (!parent.place(old, px, py, pr)) this.inv.add(old);
+              }
+              if (gun.w.launcher && gun.chamber && !gun.empty) {
+                this.inv.add(mkItem(gun.magDef || MAGITEM[gun.w.magType], { count: 1, ammo: gun.ammo }));
+                gun.chamber = 0;
               }
               gun.mag = nm2;
               gun.magDef = it.def.id;
@@ -23130,6 +23144,47 @@ void main(void)\r
     if (!mine2(ai) || !(c.ex > 0) || seen2(ai, k)) return true;
     return c.ex < 2 && ai.squad.members.some((m) => m !== ai && m.a.alive && !m.a.downed && ai.g.time - m.a.lastShot < 2);
   }
+
+  // js/sim/duck.js
+  function shelter(ai, k) {
+    const t = ai.g.time, a = ai.a;
+    if (t < (ai.dkC || 0) && Math.hypot(a.x - ai.dkX, a.y - ai.dkY) < 0.3) return ai.dkL;
+    ai.dkC = t + srnd(0.3, 0.5);
+    ai.dkX = a.x;
+    ai.dkY = a.y;
+    const W5 = ai.g.world;
+    return ai.dkL = W5.los(k.x, k.y, 1.5, a.x, a.y, 0.75) ? 0 : W5.los(k.x, k.y, 1.5, a.x, a.y, 1.45) ? 1 : 2;
+  }
+  function ducks(ai, k) {
+    const a = ai.a, t = ai.g.time, s0 = ai.dkS ?? a.supp;
+    ai.dkS = a.supp;
+    if (!k || ai.path || a.mount || a.veh || a.downed) {
+      ai.dkT = 0;
+      return false;
+    }
+    if (ai.dkT && t >= ai.dkT) {
+      ai.dkT = 0;
+      ai.peek = Math.max(ai.peek || 0, srnd(0.9, 1.8));
+    }
+    const hot = a.supp > s0 + 0.04, load = a.gun.reload >= 0;
+    if (a.crouch) shelter(ai, k);
+    if (!hot && !load && !(t < (ai.dkT || 0))) return false;
+    const c = shelter(ai, k);
+    if (!c) {
+      ai.dkT = 0;
+      return false;
+    }
+    if (hot && c === 1 && t > (ai.dkN || 0)) {
+      if (S2.next() < (ai.burst > 0 ? 0.65 : 0.88)) {
+        ai.dkT = t + srnd(0.9, 2) * (1 + a.supp * 0.7) * (1 - 0.35 * (ai.vet || 0));
+        ai.burst = 0;
+        ai.peek = 0;
+      }
+      ai.dkN = Math.max(t, ai.dkT || 0) + srnd(0.7, 1.7);
+    }
+    return load || t < (ai.dkT || 0);
+  }
+  var ducked = (ai) => ai.g.time < (ai.dkT || 0);
 
   // js/sim/vault.js
   var LOW = [0.3, 1.3];
@@ -27627,8 +27682,9 @@ void main(void)\r
       if (face !== null && !a.busy) this.aimTurn(dt, face, false);
       a.low = !!CALM2[st3] && !a.mount;
       a.blind = this.blindT > 0 && this.coverLow && !a.mount && st3 === "combat";
+      const dk = (st3 === "combat" || st3 === "alert") && !a.busy && ducks(this, k);
       if (a.mount) a.crouch = a.mount.low;
-      else if (hid && !this.path) a.crouch = true;
+      else if ((hid || dk) && !this.path) a.crouch = true;
       else if (a.busy || this.brg && this.brg.in) a.crouch = !a.busy || a.act.type !== "aid" || !!kneels(a.act);
       else if (st3 === "combat" && !this.path && !this.friendly && a.gun.reload >= 0) a.crouch = true;
       else if (st3 === "combat" && !this.path) {
@@ -27636,6 +27692,13 @@ void main(void)\r
       } else if (st3 === "wounded") a.crouch = true;
       else if (st3 === "alert" && !this.path) a.crouch = this.coverLow || this.squad.ambush || !!this.push;
       else if (st3 !== "combat") a.crouch = !!this.sp.crouch && !this.path;
+      if (a.crouch && st3 === "combat" && !this.path && !a.mount && !a.busy && !dk && !hid && a.gun.reload < 0 && this.dkL === 1 && a.supp < 0.6) {
+        if ((this.dnA = (this.dnA || 0) + dt) > (this.dnM || 1.8)) {
+          this.dnA = 0;
+          this.dnM = srnd(1.4, 3) + a.supp * 2;
+          this.peek = srnd(0.9, 1.7);
+        }
+      } else this.dnA = 0;
       this.peek -= dt;
       a.ads = (st3 === "combat" || st3 === "alert" || a.seated) && tgtVisible && !a.blind;
     }
@@ -27690,7 +27753,7 @@ void main(void)\r
       if (a.bare9 || a.downed && !a.seated) return;
       if (a.mount && a.mount.list && !a.mount.main.chamber && a.mount.sel === 0) a.mount.select(1);
       const gun = a.gun, g = this.g, mounted = !!a.mount, heavy = this.mg || mounted || this.cRole === "base" || this.heavyW, sq2 = this.squad;
-      if (gun.reload >= 0 || a.busy || this.hideT && !a.blind && !mounted && hiding(this)) return;
+      if (gun.reload >= 0 || a.busy || this.hideT && !a.blind && !mounted && hiding(this) || !a.blind && !mounted && ducked(this)) return;
       if (a.wall > 0.35 && !a.mount && !a.veh && gun.mag + gun.chamber > 0) {
         unwall(this, dt);
         return;
@@ -29435,7 +29498,8 @@ void main(void)\r
           this.up = !this.up;
           this.peekT = this.up ? srnd(2.2, 3.8) : srnd(0.4, 0.8) + a.supp * 1.1;
         }
-        a.crouch = !this.up || a.gun.reload >= 0 || a.supp > 0.85;
+        const dk = ducks(this, this.know);
+        a.crouch = !this.up || dk || a.gun.reload >= 0 || a.supp > 0.85;
         return;
       }
       if (this.cq) {
@@ -29448,7 +29512,7 @@ void main(void)\r
         a.crouch = true;
         return;
       }
-      a.crouch = st3 === "wounded" || (st3 === "combat" || st3 === "hold") && !this.path || P4.crouch && (st3 === "follow" || st3 === "reposition" && sp < 3);
+      a.crouch = st3 === "wounded" || (st3 === "combat" || st3 === "hold" || a.supp > 0.25 || a.gun.reload >= 0 && this.know) && !this.path || P4.crouch && (st3 === "follow" || st3 === "reposition" && sp < 3);
     }
     // hacia qué lado del cuerpo cae esa dirección del mundo (la misma cuenta que Actor.updateLean)
     leanTo(dx, dy) {
@@ -29478,7 +29542,7 @@ void main(void)\r
         C14.out = !C14.out;
         C14.n = t + (C14.out ? srnd(1.6, 3) : srnd(0.5, 1) + a.supp);
       }
-      a.crouch = false;
+      a.crouch = !C14.out && (a.gun.reload >= 0 || a.supp > 0.5);
       if (C14.out && a.gun.reload < 0 && a.supp < 0.9) a.leanT = this.leanTo(C14.ux, C14.uy);
       return true;
     }
@@ -29622,7 +29686,7 @@ void main(void)\r
   var SEATS = { bmp1: [0, 2, 1, 3, 7, 4, 8, 5, 9, 6, 10], technical: [0, 2, 1, 3, 4], truck: [0, 1, 5, 9, 4, 8, 3, 7, 2, 6], humvee_gun: [0, 4, 1, 3, 2], humvee_armor: [0, 4, 1, 3, 2], humvee_cargo: [0, 1, 4, 7, 3, 6, 2, 5] };
   var PROPS = [
     ["Fortificaci\xF3n", [["sandbags", "Sacos terreros"], ["hesco", "HESCO"], ["jersey", "Barrera de hormig\xF3n"], ["twall", "Muro en T"], ["berm", "Parapeto de tierra"], ["hedgehog", "Erizo checo"], ["wire", "Alambrada"], ["camo_net", "Red de camuflaje"]]],
-    ["Armas fijas", [["e:pkm", "PKM en tr\xEDpode"], ["e:dshk", "DShK 12,7"], ["e:m2t", "M2 en tr\xEDpode"], ["e:m240", "M240B en tr\xEDpode"], ["t:mort", "Mortero de 60 mm"], ["n:mine", "Mina contracarro"], ["n:trap", "Bomba con cable y emboscada"]]],
+    ["Armas fijas", [["e:pkm", "PKM en tr\xEDpode"], ["e:dshk", "DShK 12,7"], ["e:m2t", "M2 en tr\xEDpode"], ["e:m240", "M240B en tr\xEDpode"], ["t:mort", "Mortero de 60 mm"], ["n:mine", "Mina contracarro"], ["n:trip", "Cable trampa de lado a lado"], ["n:trap", "Bomba con cable y emboscada"]]],
     ["Obst\xE1culos", [["container", "Contenedor"], ["car_wreck", "Coche calcinado"], ["bus_wreck", "Autob\xFAs calcinado"], ["tires", "Neum\xE1ticos"], ["barrel", "Bid\xF3n"], ["crate", "Caja de madera"], ["pallet", "Pal\xE9"], ["rubble", "Escombros"], ["rocks", "Rocas"]]],
     ["Veh\xEDculos civiles", [["car_sedan", "Turismo"], ["car_suv", "Todoterreno"], ["car_pickup", "Camioneta"], ["car_van", "Furgoneta"]]],
     ["Instalaciones", [["ammo_dump", "Dep\xF3sito de munici\xF3n"], ["mast", "Antena de radio"], ["genset", "Grupo electr\xF3geno"], ["foco", "Foco"], ["fuel_tank", "Dep\xF3sito de combustible"], ["ammo", "Cajas de munici\xF3n"]]],
@@ -40212,7 +40276,8 @@ void main(void)\r
       const doReload = () => {
         this.rAt = g.time;
         if (a.startReload()) {
-        } else if (gun.mag < w.mag && !(a.inv ? a.inv.bestMag(w.magType) : gun.mags.length)) g.hud?.toast(w.launcher ? "Sin granadas de 40 mm" : "Sin cargadores");
+        } else if (w.launcher && gun.chamber) g.hud?.toast(w.rocket ? "Ya est\xE1 cargado" : "Ya hay una granada en el tubo");
+        else if (gun.mag < w.mag && !(a.inv ? a.inv.bestMag(w.magType) : gun.mags.length)) g.hud?.toast(w.launcher ? "Sin granadas de 40 mm" : "Sin cargadores");
       };
       if (inp2.pressed("KeyR") && !bandaging) {
         if (gun.jam) {
@@ -43576,9 +43641,97 @@ void main(void)\r
       this.L.push(T9);
       return T9;
     }
+    // de lado a lado: desde el centro, hasta dónde llega cada extremo sin chocar con nada
+    span(x, y2, nx, ny, max) {
+      const W5 = this.g.world, go = (s) => {
+        let r = 0;
+        for (let q = 0.25; q <= max; q += 0.25) {
+          const i = W5.idx(x + nx * q * s, y2 + ny * q * s);
+          if (i < 0 || W5.block[i] || W5.top[i] > 0.3) break;
+          r = q;
+        }
+        return r;
+      };
+      return [go(1), go(-1)];
+    }
+    // Zeus, o donde no hay carretera: cruza por lo más estrecho
+    across(x, y2) {
+      const R6 = this.g.terr && this.g.terr.road ? this.g.terr.road(x, y2) : null;
+      if (R6 && R6.seg && R6.d < 1.5) {
+        const s = R6.seg, dx = s.bx - s.ax, dy = s.by - s.ay, l = Math.hypot(dx, dy) || 1, u = ((x - s.ax) * dx + (y2 - s.ay) * dy) / (l * l);
+        return { x: s.ax + dx * u, y: s.ay + dy * u, nx: -dy / l, ny: dx / l, hw: s.hw + 0.7 };
+      }
+      let b = null;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 8, nx = Math.cos(a), ny = Math.sin(a), [p, q] = this.span(x, y2, nx, ny, 5);
+        if (p + q > 1.4 && (!b || p + q < b.s - 0.3)) b = { x, y: y2, nx, ny, hw: 5, s: p + q };
+      }
+      return b;
+    }
+    // men: gente escondida para rematar; puede no haber nadie
+    string(x, y2, nx, ny, hw, men2 = 0) {
+      const g = this.g, [p, q] = this.span(x, y2, nx, ny, hw);
+      if (p + q < 1.2) return null;
+      const s = S2.next() < 0.5 ? 1 : -1, a = s > 0 ? p : q, b = s > 0 ? q : p, m = { id: ID + ++this.n, x: +(x + nx * s * a).toFixed(2), y: +(y2 + ny * s * a).toFixed(2), st: 0, w: [+(x - nx * s * b).toFixed(2), +(y2 - ny * s * b).toFixed(2)], tw: 1 };
+      g.mines.extra.push(m);
+      g.mines.send(m);
+      const T9 = { m, x, y: y2, men: [], t: 0, tw: 1, at: /* @__PURE__ */ new Map() };
+      this.L.push(T9);
+      if (men2) {
+        const c = this.spot(x, y2);
+        if (c) for (let i = 0; i < men2; i++) {
+          const n = i ? g.world.nearestNav(c[0] + srnd(-6, 6), c[1] + srnd(-6, 6), 4) : -1, z = n >= 0 ? g.world.navXY(n) : c, ai = g.spawnHostile({ sq: "Emboscada " + this.n, x: z[0], y: z[1], dir: Math.atan2(y2 - c[1], x - c[0]), wpn: i === 1 ? "rpk" : "akm", st: "idle", crouch: 1, role: i ? void 0 : "leader" });
+          if (ai) {
+            ai.sec = 0;
+            ai.post = -1;
+            T9.men.push(ai);
+          }
+        }
+      }
+      return T9;
+    }
+    // ¿alguien ha tirado del cable? Se compara de qué lado estaba y de qué lado está. La milicia sabe dónde lo ha puesto, y el perro pasa por debajo
+    tug(T9, dt) {
+      const g = this.g, m = T9.m;
+      if (m.st > 1) return;
+      if (T9.fire !== void 0) {
+        if ((T9.fire -= dt) <= 0) this.blow(T9);
+        return;
+      }
+      const [bx, by] = m.w, dx = bx - m.x, dy = by - m.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, side3 = (x, y2) => (x - m.x) * uy - (y2 - m.y) * ux, along5 = (x, y2) => (x - m.x) * ux + (y2 - m.y) * uy;
+      let hit2 = null;
+      const pass = (k, x, y2, r) => {
+        const s = side3(x, y2), u = along5(x, y2), o = T9.at.get(k);
+        if (Math.abs(s) > 4) {
+          T9.at.delete(k);
+          return false;
+        }
+        T9.at.set(k, s);
+        return u > -r && u < l + r && (Math.abs(s) < r || o !== void 0 && o * s < 0);
+      };
+      for (const v of g.vehicles.list) {
+        if (v.asleep || v.away || Math.abs(v.x - T9.x) > l + 9 || Math.abs(v.y - T9.y) > l + 9) continue;
+        const D8 = v.def, d = v.driver, own = d && d.alive && d.team === 1 && !d.human;
+        for (const [i, X2, Y] of [[0, D8.L / 2, -D8.W / 2 + 0.1], [1, D8.L / 2, D8.W / 2 - 0.1], [2, -D8.L / 2, -D8.W / 2 + 0.1], [3, -D8.L / 2, D8.W / 2 - 0.1]]) {
+          const [x, y2] = v.toWorld(X2, Y);
+          if (pass("v" + v.id + i, x, y2, 0.05) && !own && v.speed > 0.2) hit2 = v.driver || true;
+        }
+      }
+      if (!hit2) for (const a of g.actors) {
+        if (!a.alive || a.downed || a.gone || a.asleep || a.veh || a.ride || a.k9 || a.team === 1 && !a.human || Math.abs(a.x - T9.x) > l + 5 || Math.abs(a.y - T9.y) > l + 5) continue;
+        if (!pass("a" + a.id, a.x, a.y, 0.12) || (a.speed || 0) < 0.15) continue;
+        const up3 = a.act && a.act.type === "vault";
+        if (up3 || m.st === 1 && ((a.speed || 0) < 1.75 || !a.human && !a.isPlayer && a.team === 0)) continue;
+        hit2 = a;
+      }
+      if (hit2) {
+        T9.fire = srnd(0.03, 0.09);
+        g.audio?.play("mine_find", T9.x, T9.y, { gain: 0.35, wet: 0.05 });
+      }
+    }
     update(dt) {
       if (!this.auth) return;
-      for (const T9 of this.L.slice()) if (T9.m) this.watch(T9, dt);
+      for (const T9 of this.L.slice()) if (T9.m) T9.tw ? this.tug(T9, dt) : this.watch(T9, dt);
       if ((this.t -= dt) > 0) return;
       this.t = 1;
       const g = this.g, L2 = g.lib;
@@ -43600,6 +43753,11 @@ void main(void)\r
         }
         if (near3 < 330 && W5.loadedAt(T9.x, T9.y) && W5.loadedAt(T9.x + 60, T9.y) && W5.loadedAt(T9.x - 60, T9.y) && W5.loadedAt(T9.x, T9.y + 60) && W5.loadedAt(T9.x, T9.y - 60)) {
           this.L.splice(this.L.indexOf(T9), 1);
+          if (T9.str) {
+            const o = T9.str, n = S2.next() < 0.5 ? g.diff === "elite" ? 3 : 2 : 0;
+            if (this.string(T9.x, T9.y, o[0], o[1], o[2], n)) this.last = L2.s.t;
+            return;
+          }
           const p = !(g.troops || []).some((q) => q.a.alive && !q.a.asleep && dist(q.a.x, q.a.y, T9.x, T9.y) < 160) && this.spot(T9.x, T9.y);
           if (p) {
             this.lay(T9.x, T9.y, p[0], p[1]);
@@ -43658,7 +43816,7 @@ void main(void)\r
         if (v.asleep || v.away) continue;
         for (const c of v.def.comps) if (c.wheel) {
           const [x, y2] = v.toWorld(c.x, c.y), d = dist(x, y2, m.x, m.y);
-          if (d < 2.3 && (!b || d < b.d)) b = { d, v, c };
+          if (d < (T9.tw ? 3.3 : 2.3) && (!b || d < b.d)) b = { d, v, c };
         }
       }
       if (b) g.mines.blow(m, b.v, b.c);
@@ -43679,7 +43837,7 @@ void main(void)\r
       for (const m of this.g.mines.list) {
         if (!m.w || m.st > 1) continue;
         const [x, y2] = onWire(m, a.x, a.y), d = dist(x, y2, a.x, a.y);
-        if (d < 1.6 && (m.st === 1 || (a.speed || 0) < 2.6)) out3.push({ id: "cable" + m.id, x, y: y2, r: 1.5, l: "Cortar el cable", d: 1.4 });
+        if (d < 1.6 && (m.st === 1 || (a.speed || 0) < 2.6)) out3.push({ id: "cable" + m.id, x, y: y2, r: 1.5, l: m.tw ? "Cortar el cable trampa" : "Cortar el cable", d: m.tw ? 2.2 : 1.4 });
       }
       return out3;
     }
@@ -43707,7 +43865,10 @@ void main(void)\r
         if (!q.seg || q.d > 45) continue;
         const s = q.seg, dx = s.bx - s.ax, dy = s.by - s.ay, l = Math.hypot(dx, dy) || 1, u = clamp(((X2 - s.ax) * dx + (Y - s.ay) * dy) / (l * l), 0.1, 0.9), o = srnd(-0.35, 0.35) * Math.max(1, s.hw), x = s.ax + dx * u - dy / l * o, y2 = s.ay + dy * u + dx / l * o;
         if (L2.owned(x, y2) || T9.siteAt(x, y2) || T9.secAt(x, y2, 60) || L2.fob(x, y2, 500) || L2.near(x, y2) < 250 || this.L.some((z) => dist(z.x, z.y, x, y2) < 400) || T9.wadiD(x, y2) < 6) continue;
-        this.L.push({ x, y: y2, m: null, men: [] });
+        {
+          const str2 = S2.next() < 0.72 ? [-dy / l, dx / l, s.hw + 0.7] : null;
+          this.L.push(str2 ? { x: s.ax + dx * u, y: s.ay + dy * u, m: null, men: [], str: str2 } : { x, y: y2, m: null, men: [] });
+        }
         return;
       }
     }
@@ -59648,6 +59809,46 @@ void main(){
       const g = this.g;
       return g.fires.flares.map((f) => [f.x + Math.sin(f.t * 1.3) * 7, f.y + Math.cos(f.t * 1.05) * 5, f.z * 0.42, g.fires.glow(f) * (g.night ? 0.48 : 0.35) * (0.9 + 0.1 * Math.sin(f.t * 23 + 2 * Math.sin(f.t * 9)))]);
     }
+    // cable trampa: tenso entre dos piquetes, a un palmo del suelo, con su sombra y algún destello al sol según por dónde se mire. Cortado, los dos cabos quedan por tierra
+    string(G7, m, a) {
+      const g = this.g, [bx, by] = m.w, D8 = Math.hypot(bx - m.x, by - m.y) || 1, ux = (bx - m.x) / D8, uy = (by - m.y) / D8, sd = g.sunShadow || [0.5, -0.2], see2 = (x, y2) => g.zeus.on ? 0.95 : m.st ? 0.9 : Math.max(0, 1 - Math.hypot(x - a.x, y2 - a.y) / 15) * 0.9, h3 = 0.22;
+      for (const [x, y2] of [[m.x, m.y], [bx, by]]) {
+        const k = Math.max(see2(x, y2), 0);
+        if (k < 0.03) continue;
+        G7.lineStyle(0.05, 1183498, k * 0.4);
+        G7.moveTo(x, y2);
+        G7.lineTo(x + sd[0] * 0.3, y2 + sd[1] * 0.3);
+        G7.lineStyle(0);
+        G7.beginFill(2825489, k).drawCircle(x, y2, 0.05).endFill();
+        G7.beginFill(9071172, k).drawCircle(x - 0.01, y2 - 0.01, 0.028).endFill();
+      }
+      if (m.off) {
+        for (const [x, y2, s] of [[m.x, m.y, 1], [bx, by, -1]]) {
+          let px = x, py = y2;
+          for (let i = 1; i <= 7; i++) {
+            const u = i / 7 * D8 * 0.42, w = Math.sin(i * 1.4 + m.id + s) * 0.16 * i / 7, X2 = x + ux * u * s - uy * w, Y = y2 + uy * u * s + ux * w;
+            G7.lineStyle(0.022, 5921362, see2(X2, Y) * 0.8);
+            G7.moveTo(px, py);
+            G7.lineTo(X2, Y);
+            px = X2;
+            py = Y;
+          }
+        }
+        return;
+      }
+      const n = Math.ceil(D8 / 0.35), P4 = (u) => [m.x + ux * D8 * u, m.y + uy * D8 * u];
+      for (let i = 0; i < n; i++) {
+        const [x0, y0] = P4(i / n), [x1, y1] = P4((i + 1) / n), k = see2((x0 + x1) / 2, (y0 + y1) / 2);
+        if (k < 0.03) continue;
+        G7.lineStyle(0.03, 1183498, k * 0.45);
+        G7.moveTo(x0 + sd[0] * h3, y0 + sd[1] * h3);
+        G7.lineTo(x1 + sd[0] * h3, y1 + sd[1] * h3);
+        const v = 0.5 + 0.5 * Math.sin(i * 0.8 + (a.x * ux + a.y * uy) * 2.3);
+        G7.lineStyle(0.02, v > 0.86 ? 15263450 : 7105378, k * (0.65 + 0.35 * v));
+        G7.moveTo(x0, y0);
+        G7.lineTo(x1, y1);
+      }
+    }
     // el cable de una bomba: un hilo fino por el suelo, que solo se distingue de cerca o cuando ya se sabe que está
     wires() {
       const g = this.g, L2 = g.mines.list, a = g.viewer || g.player.a;
@@ -59660,6 +59861,10 @@ void main(){
       G7.clear();
       for (const m of L2) {
         if (!m.w || m.st > 1 && !m.off || Math.hypot(m.x - a.x, m.y - a.y) > 160) continue;
+        if (m.tw) {
+          this.string(G7, m, a);
+          continue;
+        }
         const [tx2, ty] = m.w, D8 = Math.hypot(tx2 - m.x, ty - m.y), n = Math.ceil(D8 / 1.4), nx = -(ty - m.y) / D8, ny = (tx2 - m.x) / D8;
         let px = m.x, py = m.y;
         for (let i = 1; i <= n; i++) {
@@ -67067,10 +67272,10 @@ void main(){
       if (!g.world.loadedAt(m.x, m.y)) return;
       for (const a of [...g.humans, ...g.squad.map((q) => q.a)]) {
         if (!a.alive || a.downed || a.gone || a.k9) continue;
-        const v = a.veh, R6 = v ? 22 : MINE.see, d = dist(a.x, a.y, m.x, m.y);
+        const v = a.veh, R6 = v ? 22 : MINE.see, [X2, Y] = m.tw ? onWire(m, a.x, a.y) : [m.x, m.y], d = dist(a.x, a.y, X2, Y);
         if (d > R6) continue;
-        const sp = v ? v.speed : a.speed || 0, slow = v ? (sp < 4 ? 0.9 : sp < 8 ? 0.4 : sp < 12 ? 0.16 : 0.05) * (v.driver && !v.driver.human ? 2.6 : 1) : sp > 3 ? 0.3 : a.crouch ? 1.5 : 1, luz = !g.night ? 1 : a.nvg ? 0.7 : g.fires && g.fires.lit(m.x, m.y) > 0.3 ? 0.9 : a.flashlight || v && v.lit ? 0.5 : 0.16;
-        if (!g.world.los(a.x, a.y, a.eyeZ, m.x, m.y, 0.1)) continue;
+        const sp = v ? v.speed : a.speed || 0, slow = v ? (sp < 4 ? 0.9 : sp < 8 ? 0.4 : sp < 12 ? 0.16 : 0.05) * (v.driver && !v.driver.human ? 2.6 : 1) : sp > 3 ? 0.3 : a.crouch ? 1.5 : 1, luz = !g.night ? 1 : a.nvg ? 0.7 : g.fires && g.fires.lit(X2, Y) > 0.3 ? 0.9 : a.flashlight || v && v.lit ? 0.5 : 0.16;
+        if (!g.world.los(a.x, a.y, a.eyeZ, X2, Y, m.tw ? 0.25 : 0.1)) continue;
         m.q = (m.q || 0) + dt * 1.5 * (1 - d / R6) ** 1.3 * slow * luz;
         if (m.q >= 1) {
           this.found(m, a);
@@ -67087,8 +67292,8 @@ void main(){
       const s = g.squad.find((q) => q.a === a) || g.squad.find((q) => q.a.alive && !q.a.downed);
       if (g.time - (this.said ?? -99) > 7) {
         this.said = g.time;
-        if (s) s.callout(m.w ? "\xA1Bomba en el camino! Hay un cable: seguidlo o cortadlo." : a === s.a || !a.human ? "\xA1Mina en el camino! Cuidado con las ruedas." : "Mina localizada. Que no la pise el veh\xEDculo.", "contact");
-        if (a === g.player.a || a.veh === g.player.a.veh) g.hud?.toast(m.w ? "Bomba con cable en el camino" : "Mina en el camino");
+        if (s) s.callout(m.tw ? "\xA1Quietos! Cable trampa, de lado a lado del camino." : m.w ? "\xA1Bomba en el camino! Hay un cable: seguidlo o cortadlo." : a === s.a || !a.human ? "\xA1Mina en el camino! Cuidado con las ruedas." : "Mina localizada. Que no la pise el veh\xEDculo.", "contact");
+        if (a === g.player.a || a.veh === g.player.a.veh) g.hud?.toast(m.tw ? "Cable trampa: c\xF3rtalo o pasa por encima despacio" : m.w ? "Bomba con cable en el camino" : "Mina en el camino");
       }
     }
     blow(m, v, c) {
@@ -67174,8 +67379,10 @@ void main(){
     block(v, x, y2, h3) {
       const L2 = this.list;
       for (const m of L2) {
-        if (m.st !== 1 || Math.abs(m.x - x) > 5 || Math.abs(m.y - y2) > 5) continue;
-        const c = Math.cos(h3), s = Math.sin(h3), dx = m.x - x, dy = m.y - y2, lx = dx * c + dy * s, ly = -dx * s + dy * c;
+        if (m.st !== 1) continue;
+        const [mx, my] = m.tw ? onWire(m, x, y2) : [m.x, m.y];
+        if (Math.abs(mx - x) > 5 || Math.abs(my - y2) > 5) continue;
+        const c = Math.cos(h3), s = Math.sin(h3), dx = mx - x, dy = my - y2, lx = dx * c + dy * s, ly = -dx * s + dy * c;
         if (Math.abs(lx) < v.def.L / 2 + 0.3 && Math.abs(ly) < v.def.W / 2 + 0.3) return true;
       }
       return false;
@@ -67185,10 +67392,10 @@ void main(){
     }
     send(m) {
       const N10 = this.g.net;
-      if (N10 && N10.isHost) N10.toReady({ t: "mine", m: [m.id, m.x, m.y, m.st, m.off ? 1 : 0, m.w] });
+      if (N10 && N10.isHost) N10.toReady({ t: "mine", m: [m.id, m.x, m.y, m.st, m.off ? 1 : 0, m.w, m.tw] });
     }
     state() {
-      return this.list.map((m) => [m.id, m.x, m.y, m.st, m.off ? 1 : 0, m.w]);
+      return this.list.map((m) => [m.id, m.x, m.y, m.st, m.off ? 1 : 0, m.w, m.tw]);
     }
     apply(q) {
       this.net = this.net || [];
@@ -67196,7 +67403,7 @@ void main(){
       if (o) {
         o.st = q[3];
         o.off = q[4];
-      } else this.net.push({ id: q[0], x: q[1], y: q[2], st: q[3], off: q[4], w: q[5] || void 0 });
+      } else this.net.push({ id: q[0], x: q[1], y: q[2], st: q[3], off: q[4], w: q[5] || void 0, tw: q[6] || void 0 });
     }
   };
 
@@ -69175,6 +69382,10 @@ void main(){
         if (!this.room("sys")) return null;
         const M3 = g.fires.add({ side: 0, x: r2(x), y: r2(y2), aim: rot, stock: { he: 16, smk: 8, ill: 6 } });
         return { k: "t", id: M3.id };
+      }
+      if (k === "n:trip") {
+        const o = g.traps.across(x, y2), q = o && g.traps.string(o.x, o.y, o.nx, o.ny, o.hw);
+        return q && { k: "n", id: q.m.id };
       }
       if (k === "n:trap") {
         if (!this.room("ai")) return null;

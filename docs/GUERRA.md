@@ -74,6 +74,10 @@ Cada granada sale con los anillos de pólvora justos para llegar (de cero a seis
 - **Mandar a una unidad.** El menú de órdenes (º, o el mapa) tiene una segunda fila con las unidades propias cercanas: «Seguidnos», «Id a este punto y mantenedlo», «Asaltad este punto» y, si ya os siguen, «Volved a lo vuestro». En el mapa se elige pulsando la unidad, esté donde esté. Como mucho siguen dos a la vez. Una guarnición no se mueve, y la unidad que forma parte de la operación tampoco cambia de tarea.
 - **Cómo siguen.** A pie van detrás a unos metros. Motorizadas avanzan a saltos: con el jugador a pie esperan y le alcanzan; con el jugador en vehículo van en columna. Mientras siguen (`u.fol`) nadie más las reclama. Si se hunden, se retiran como siempre. `fol` no se guarda.
 
+## Agacharse a cubierto
+
+`js/sim/duck.js`, común a milicia, compañías y compañeros. Con algo delante que tape agachado (murete, coche…), bajan cuando pasan balas cerca y al recargar, y al rato asoman.
+
 ## Milicia
 
 `js/sim/cell.js` decide por la célula; `js/sim/ai.js` por cada hombre. `js/world/milicia.js` junta a los hombres sueltos en células de hasta cinco (todos en 36 m) y les da RPK desde tres y PKM desde cuatro.

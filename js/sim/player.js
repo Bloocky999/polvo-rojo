@@ -166,7 +166,7 @@ export class PlayerCtl {
     if (inp.mouseL && a.sprint) a.sprint = false;
     // recarga, cambio de arma, modo de fuego, linterna
     // R: desencasquillar si está encasquillada; en ametralladoras, mantener R cambia el cañón caliente; si no, recargar
-    const doReload = () => { this.rAt = g.time; if (a.startReload()) {} else if (gun.mag < w.mag && !(a.inv ? a.inv.bestMag(w.magType) : gun.mags.length)) g.hud?.toast(w.launcher ? 'Sin granadas de 40 mm' : 'Sin cargadores'); };
+    const doReload = () => { this.rAt = g.time; if (a.startReload()) {} else if (w.launcher && gun.chamber) g.hud?.toast(w.rocket ? 'Ya está cargado' : 'Ya hay una granada en el tubo'); else if (gun.mag < w.mag && !(a.inv ? a.inv.bestMag(w.magType) : gun.mags.length)) g.hud?.toast(w.launcher ? 'Sin granadas de 40 mm' : 'Sin cargadores'); };
     // Un toque recarga al soltar; dos seguidos, recarga de emergencia; manteniendo, se comprueba el cargador
     if (inp.pressed('KeyR') && !bandaging) { if (gun.jam) { if (a.startClear()) g.hud?.toast('Desencasquillando'); } else if (gun.reload >= 0) { if (g.time - (this.rAt ?? -9) < 0.5) a.rushReload(); } else if ((w.barrel && gun.heat > 0.3) || canCheck(gun)) this.rHold = 0; else doReload(); }
     if (this.rHold >= 0) { this.rHold += dt; if (!inp.held('KeyR')) { this.rHold = -1; doReload(); } else if (w.barrel && gun.heat > 0.3) { if (this.rHold > 0.45) { this.rHold = -1; if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } } else if (this.rHold > 0.28) { this.rHold = -1; a.checkMag(); } }
