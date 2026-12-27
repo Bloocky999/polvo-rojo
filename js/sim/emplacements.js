@@ -52,7 +52,7 @@ export class Emplacement {
   // tira a él. slope: la elevación sin corregir
   sight(ang, d, slope) {
     const W = this.g.world, c = Math.cos(ang), s = Math.sin(ang), top = (r) => { const i = W.idx(this.x + c * r, this.y + s * r); return i < 0 ? 99 : W.block[i] || W.top[i] > 0.3 ? W.top[i] : 0; }; let L = Math.min(d * 1.7, d + 22);
-    if (top(d) > 0.3) { L = d; while (L > 0.8 && top(L) > 0.3) L -= 0.12; } let need = slope; for (let r = 0.8; r < L; r += 0.12) { const h = top(r); if (h <= 0.3) continue; if (h > this.z - 0.06) break; need = Math.max(need, (h + 0.12 - this.z) / r); } return need;
+    if (top(d) > 0.3) { L = d; while (L > 0.8 && top(L) > 0.3) L -= 0.12; } let need = slope; for (let r = 0.8; r < L; r += 0.12) { const h = top(r); if (h <= 0.3 || (r < 4 && !this.v && h <= this.z + 0.4)) continue; /* los sacos de su puesto no cuentan: se tira entre ellos (ballistics.js) */ if (h > this.z - 0.06) break; need = Math.max(need, (h + 0.12 - this.z) / r); } return need;
   }
   // boca del cañón tal como está dibujado: de ahí salen el fogonazo y los gases
   get tip() { return TIP[this.w.id] || this.len; }

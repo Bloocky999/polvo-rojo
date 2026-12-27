@@ -6,6 +6,7 @@ import { treatPlan } from './ai.js';
 import { canStand } from './actors.js';
 import { ITEMS } from './items.js';
 import { dist } from '../core/util.js';
+import { lift, mine } from './care.js';
 const BAG = { tourniquet: 3, hemostatic: 4, bandage: 10, ifak: 6, splint: 2, painkiller: 4, plasma: 2 };
 const bag = (n = 1, B = BAG) => { const L = Object.entries(B).map(([k, q]) => ({ def: ITEMS[k], uses: Math.round(q * n) })); return { L, meds() { const m = {}; for (const it of L) if (it.uses > 0) m[it.def.med] = { n: it.uses, items: [it] }; return m; } }; };
 const KIT = { tourniquet: 1, bandage: 3 }; // lo que lleva encima cualquiera
@@ -14,8 +15,8 @@ const plan = (ai, o) => treatPlan(o.health, ai.a.inv || ai.bag, { down: o.downed
 const needs = (ai, o) => o.alive && !o.gone && !o.asleep && !o.captive && !o.veh && !o.trans && !o.pull && (o.downed || o.health.bleeds.length > 0) && (!!plan(ai, o) || (o.downed && canStand(o.health)));
 // ¿se ocupa ya otro de este herido? O le están atendiendo, o hay un médico libre cerca y todavía no lleva mucho en el suelo
 export function taken(g, o, me, lay) {
-  if (g.actors.some((q) => q !== me.a && q.alive && q.act && q.act.type === 'aid' && q.act.target === o)) return true; let doc = false;
-  for (const q of g.ai) { if (q === me || !q.a.alive || q.a.downed || q.a.team !== o.team) continue; if ((q.assist && q.assist.cas.a === o) || q.medTarget === o) return true; if (lay && q.role === 'medic' && q.a !== o && !q.a.veh && !q.assist && !q.medTarget && dist(q.a.x, q.a.y, o.x, o.y) < 35) doc = true; }
+  if (!mine(g, o, me, 1)) return true; let doc = false;
+  for (const q of g.ai) { if (q === me || !q.a.alive || q.a.downed || q.a.team !== o.team) continue; if (lay && q.role === 'medic' && q.a !== o && !q.a.veh && !q.assist && !q.medTarget && dist(q.a.x, q.a.y, o.x, o.y) < 35) doc = true; }
   return doc && g.time - (o.dnAt ?? g.time) < WAIT;
 }
 // desde cuándo está caído cada uno
@@ -35,12 +36,12 @@ export function medic(ai, t) {
   if (a.downed || a.veh || a.trans || a.mount || a.mort || a.captive || ai.state === 'wounded' || ai.state === 'flee' || ai.state === 'withdraw') return false;
   const hot = ai.visible && ai.tgt && dist(a.x, a.y, ai.tgt.x, ai.tgt.y) < 35;
   if (A && A.med) {
-    const M = A.cas.a; if (a.busy) return true; if (hot || a.supp > 0.75 || !needs(ai, M) || t > A.till) { done(ai, A); return false; }
+    const M = A.cas.a; if (a.busy) return true; if (hot || a.supp > 0.75 || !needs(ai, M) || t > A.till || !mine(ai.g, M, ai)) { done(ai, A); return false; }
     if (ai.state !== 'assist') { ai.state = 'assist'; ai.stateT = 0; }
     const d = dist(a.x, a.y, M.x, M.y); if (d > 1.25) { if (!ai.path || t > A.rt) { A.rt = t + 1.2; if (ai.goto(M.x, M.y) === false) A.till = 0; } return true; }
     ai.path = null; a.aim = Math.atan2(M.y - a.y, M.x - a.x); A.till = t + 25; const p = plan(ai, M);
     if (p) { if (!a.startTreat(M, p.item, p.part, () => up(ai, M))) A.till = 0; }
-    else a.act = { type: 'aid', t: 0, dur: 1.6, target: M, done: () => { if (M.alive && M.downed && canStand(M.health)) { if (M.remote) ai.g.net?.sendTreat(M, 'field', 'thorax', a); else { M.downed = false; M.revived = true; } up(ai, M); } } };
+    else lift(a, M, () => { if (M.alive && M.downed && canStand(M.health)) { if (M.remote) ai.g.net?.sendTreat(M, 'field', 'thorax', a); else { M.downed = false; M.revived = true; } up(ai, M); } });
     return true;
   }
   if (A || hot || a.busy || t < (ai.medN || 0)) return false; ai.medN = t + 0.8; const M = find(ai); if (!M) return false;

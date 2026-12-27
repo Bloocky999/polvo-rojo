@@ -3,6 +3,7 @@
 // otro; y, si se pide y no hay municionero, cualquier compañero al que le sobren del mismo tipo. Todo lo decide el anfitrión.
 import { canSupply, lowAmmo, supply } from './items.js';
 import { dist } from '../core/util.js';
+import { give, canToss } from './care.js';
 export const BAG = 16; // cargadores, cintas o cajas con las que sale un municionero que no es de Falcon
 const OWN = 45, NEAR = 28, ASK = 45; // m: hasta dónde va a por uno de su unidad, y a por otro · s: cuánto dura una petición
 const say = (g, n, x) => { g.audio?.radio(g.player.a.x, g.player.a.y); g.hud?.squadMsg(n, x); if (g.net && g.net.isHost) g.net.T.broadcast({ t: 'rad', n, x }); };
@@ -38,9 +39,9 @@ export function carry(ai, t) {
   const hot = (ai.visible && ai.tgt && dist(a.x, a.y, ai.tgt.x, ai.tgt.y) < 45) || a.supp > 0.7, M = ai.supT, asked = ai.supAsk > t;
   if (M) {
     if (a.busy) return true; if (!ok(M) || !canSupply(a, M) || (!asked && !lowAmmo(M, a)) || t > ai.supE) return end(ai); if (hot) { ai.path = null; return false; } if (ai.state !== 'assist') { ai.supP = ai.supP || ai.state; ai.state = 'assist'; ai.stateT = 0; ai.nook = null; }
-    const d = dist(a.x, a.y, M.x, M.y); if (d > 1.5) { if (!ai.path || t > (ai.supR || 0)) { ai.supR = t + 1.1; if (ai.goto(M.x, M.y) === false) return end(ai); } return true; }
+    const d = dist(a.x, a.y, M.x, M.y); if (d > 1.5 && !canToss(g, a, M)) { if (!ai.path || t > (ai.supR || 0)) { ai.supR = t + 1.1; if (ai.goto(M.x, M.y) === false) return end(ai); } return true; }
     ai.path = null; a.aim = Math.atan2(M.y - a.y, M.x - a.x); if (M.human && M.speed > 0.6) return true;
-    a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: M, done: () => { if (M.alive && a.alive) { const n = supply(g, a, M); if (n && M === g.player.a) { g.hud?.invChanged?.(); g.hud?.toast(`Te han pasado ${pieces(n)}`); } if (!a.ammoBag && a.team === 0) say(g, a.pn || 'Municionero', 'Era lo último que me quedaba.'); } end(ai); } }; return true;
+    give(g, a, M, () => { if (M.alive && a.alive) { const n = supply(g, a, M); if (n && M === g.player.a) { g.hud?.invChanged?.(); g.hud?.toast(`Te han pasado ${pieces(n)}`); } if (!a.ammoBag && a.team === 0) say(g, a.pn || 'Municionero', 'Era lo último que me quedaba.'); } end(ai); }); return true;
   }
   if (hot || a.busy || t < (ai.supN || 0)) return false; ai.supN = t + 1.2; const o = find(ai); if (!o) return false; ai.supT = o; ai.supP = ai.state; ai.supE = t + 40; a.act = null; ai.path = null; ai.nook = null; ai.state = 'assist'; ai.stateT = 0; ai.say('reload', 0.4); return true;
 }

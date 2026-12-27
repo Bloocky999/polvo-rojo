@@ -5,10 +5,11 @@ import { holdover } from './ranges.js';
 import { angDiff, clamp, srnd as rnd, S as RNGG } from '../core/util.js';
 import { WEAPONS, makeGun, coolGun, ammoW, CAN, GRIP, RAIL, gripK, loudOf, quiet, hotOf, canShot, irBits, CANT } from './weapons.js';
 const FIXING = /^(clear|barrel|canon|canoff)$/; // con el arma a medio montar
-import { planSlip, slipCues, canRush, canCheck, rough, RUSH, outOf, wallGap } from './mags.js';
+import { planSlip, slipCues, canRush, canCheck, rough, RUSH, outOf, wallGap, dryKey, lockKey } from './mags.js';
 import { mkItem, MAGITEM } from './items.js';
 import { makeKit } from './kit.js';
 import { gesture, drop } from './gestures.js';
+import { care, careCues, settle } from './care.js';
 import { playCues, boltKeys } from './reloadCues.js';
 import { near } from './spatial.js';
 import { kgOf } from './breeds.js';
@@ -230,7 +231,7 @@ export class Actor {
   gesture(type, o) { return gesture(this, type, o); }
   updateAct(dt) {
     if (this.act && this.act.soft) drop(this); const A = this.act; if (!A) return;
-    A.t += dt / A.dur; if (A.cycle) A.cyc = (A.cyc || 0) + dt / A.cycle;
+    const t9 = A.t; A.t += dt / A.dur; if (A.care) { careCues(this.g, this, A, t9 || -1, A.t); settle(this, dt); if (A.hook && A.t >= A.hook[0]) { const h = A.hook[1]; A.hook = null; h(); } } if (A.cycle) A.cyc = (A.cyc || 0) + dt / A.cycle;
     while (A.cues && A.cues.length && A.t >= A.cues[0][0]) { const [, k, v] = A.cues.shift(); this.g.audio?.foley(k, this.x, this.y, v); }
     if (A.mid && A.t >= 0.5) { const f = A.mid; A.mid = null; f(); }
     if (A.t >= 1) { if (A.loop) { A.t = 0; return; } this.act = null; A.done && A.done(); }
@@ -244,9 +245,7 @@ export class Actor {
     if (!this.alive || !target.alive || !target.health.bleeds.length || this.bandages <= 0 || this.busy) return false;
     const worst = target.health.bleeds.slice().sort((p, q) => q.rate - p.rate)[0], self = target === this;
     if (this.gun.reload >= 0) this.gun.reload = -1;
-    this.g.audio?.foley('bandage', this.x, this.y, self ? 1 : 0.9);
-    this.act = { type: self ? 'bandage' : 'aid', t: 0, dur: self ? 3.4 : 4.2, part: worst.part, target,
-      mid: () => this.g.audio?.foley('bandage', this.x, this.y, 0.6),
+    this.act = { type: self ? 'bandage' : 'aid', t: 0, dur: self ? 3.4 : 4.2, part: worst.part, target, ...care(this, 'bandage'),
       done: () => { if (target.alive && this.alive) { this.bandages--; target.health.bandage(); this.onBandaged && this.onBandaged(target); } } };
     return true;
   }
@@ -255,9 +254,7 @@ export class Actor {
     if (!this.alive || !target.alive || this.busy || !item || (item.uses !== undefined && item.uses <= 0)) return false;
     const chk = target.health.canTreat(item.def.med, part); if (!chk.ok) return false;
     if (this.gun.reload >= 0) this.gun.reload = -1; const self = target === this, k = this.role === 'medic' ? 0.6 : 1;
-    this.g.audio?.foley('bandage', this.x, this.y, 0.9);
-    this.act = { type: self ? 'bandage' : 'aid', t: 0, dur: item.def.time * k * (self ? 1 : 1.15), part, target, med: item.def.med,
-      mid: () => item.def.time > 3 && this.g.audio?.foley('bandage', this.x, this.y, 0.6),
+    this.act = { type: self ? 'bandage' : 'aid', t: 0, dur: item.def.time * k * (self ? 1 : 1.15), part, target, ...care(this, item.def.med),
       done: () => { if (!target.alive || !this.alive) return; const msg = applyTreat(target, item.def.med, part); this.medUsed = (this.medUsed || 0) + 1; if (this.inv) this.inv.consume(item); else if (item.uses !== undefined) item.uses--;
         // en red, quien recibe la cura está en otra máquina: se le envía (aquí se ve al momento en su espejo)
         if (target.remote) this.g.net?.sendTreat(target, item.def.med, part, this);
@@ -418,9 +415,10 @@ export class Actor {
   fire(spread, aimZ, aimDist, free = false) {
     const gun = this.gun, w = gun.w, g = this.g; if ((this.downed && !this.seated) || this.stagT > g.time) return false; if ((this.veh || this.trans) && !(this.veh && g.vehicles.canFire(this))) return false;
     if (this.wall > 0.35 && !this.mount && !this.veh) return false;
-    if (gun.jam || gun.hot) { if (gun.cd <= 0) { g.audio?.foley('dryfire', this.x, this.y, 0.7); gun.cd = 0.35; } if (!this.isPlayer) { if (gun.jam) this.startClear(); else if (w.barrel && gun.heat > 0.85) this.startBarrel(); } return false; }
+    if (gun.jam || gun.hot) { if (gun.cd <= 0) { gun.dry = 1; g.audio?.foley(dryKey(gun), this.x, this.y, 0.8); gun.cd = 0.35; } if (!this.isPlayer) { if (gun.jam) this.startClear(); else if (w.barrel && gun.heat > 0.85) this.startBarrel(); } return false; }
     if (this.act && this.act.soft) this.act = null; // disparar está por delante de cualquier gesto
-    if (gun.chamber === 0) { g.audio?.foley('dryfire', this.x, this.y, 0.8); gun.cd = 0.25; return false; }
+    if (gun.chamber === 0 && this.isPlayer && !this.trgUp && (gun.dry || lockKey(gun))) return false; // sin soltar el gatillo no hay otro chasquido
+    if (gun.chamber === 0) { this.trgUp = false; g.audio?.foley(dryKey(gun), this.x, this.y, 0.9); gun.cd = 0.25; return false; } gun.dry = 0;
     gun.chamber = 0; if (gun.mag > 0) { gun.mag--; gun.chamber = 1; }
     gun.cd = 60 / w.rpm;
     // calor del cañón: más dispersión en caliente, riesgo de encasquillamiento y, al límite, el arma deja de disparar
@@ -458,7 +456,7 @@ export class Actor {
     // un disparo bajo techo ensordece a los que están en la misma habitación (los oídos del jugador, en el motor de sonido). La milicia no lleva protección
     if ((!g.net || g.net.isHost) && g.world.roofed(this.x, this.y)) for (const o of near(g, this.x, this.y, 9)) if (o.ai && o.alive && g.world.transmission(mx, my, o.x, o.y).tr > 0.5) deafen(o, deafDose(g.world, this.x, this.y, w.snd || gun.id, sil, Math.hypot(o.x - this.x, o.y - this.y)) * (o.team === 1 ? 1.5 : 0.7), g.time);
     gun.bloom += w.bloom * gripK(gun); gun.recoil = 1; this.lastShot = g.time; this.litT = sil ? 0 : 0.15; this.shotQ = sil;
-    if (gun.chamber === 0 && gun.mag === 0) g.audio?.foley('lastround', this.x, this.y, 0.6);
+    if (gun.chamber === 0 && gun.mag === 0 && lockKey(gun)) g.audio?.foley(lockKey(gun), this.x, this.y, 0.7);
     if (burst) { g.audio?.foley('can_blow', mx, my, 2.4); g.fx.canBlow(mx, my, this.aim, this); if (this.isPlayer) { g.fx.shake(0.12); g.hud?.toast('El supresor ha reventado: ya no calla y desvía las balas. O para quitarlo'); } }
     return true;
   }

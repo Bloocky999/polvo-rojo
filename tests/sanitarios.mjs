@@ -7,7 +7,7 @@ import { Campaign, CREW_MAX } from '../js/war/campaign.js';
 import { War } from '../js/war/war.js';
 import { GROUPS, UNITS } from '../js/sim/zeusCat.js';
 import { RADIO } from '../js/war/relay.js';
-import { SQUAD_MAX } from '../js/sim/items.js';
+import { SQUAD_MAX, buildLoadout } from '../js/sim/items.js';
 import { memoryStore, Saves } from '../js/core/saves.js';
 import { inmortal } from './andar.mjs';
 export default async function () {
@@ -28,6 +28,9 @@ export default async function () {
   // sin médico: otro aliado levanta al caído
   { for (const q of g.hostiles.concat(g.troops || [])) g.zeus.gone(q.a); const G = g.zeus.squad('g_fire', P.x + 70, P.y - 40, 0); pasos(g, 20); for (const q of G.ais.slice()) if (q.role === 'medic') g.zeus.gone(q.a); const V = G.ais.find((q) => q.role !== 'leader'); tumba(V.a); let s = 0; while (s < 90 && (V.a.downed || !s) && V.a.alive) { pasos(g, 30); s += 0.5; } R.si(V.a.alive && !V.a.downed, 'sin médico, otro soldado aliado levanta al caído', `${s} s`);
     const H = g.squad.slice(), [A, B] = H.filter((m) => m.role !== 'medic'), md = H.find((m) => m.role === 'medic'); for (const [i, m] of [[0, A], [1, B]]) { m.a.x = m.a.px = P.x - 6 - i * 4; m.a.y = m.a.py = P.y; m.order = { type: 'hold', x: m.a.x, y: P.y, dir: 0 }; } if (md) { md.a.health.dead = true; md.a.die(0, null); } tumba(A.a); s = 0; while (s < 90 && (A.a.downed || !s) && A.a.alive) { pasos(g, 30); s += 0.5; } R.si(A.a.alive && !A.a.downed, 'y en Falcon, con el médico muerto, lo hace un compañero', `${s} s`); }
+  // dos médicos: con un herido va uno; con dos, uno a cada uno
+  for (const dos of [0, 1]) { const h = partida({ seed: 4242 }), Q = h.player.a; inmortal(Q); for (const x of h.hostiles) x.a.alive = false; pasos(h, 60); const M = h.squad.find((m) => m.role === 'medic'), N = h.squad.find((m) => m !== M), o = h.squad.find((m) => m !== M && m !== N).a; N.role = N.a.role = 'medic'; N.a.setInventory(buildLoadout('medic')); tumba(o); if (dos) tumba(Q); let juntos = 0, t = 0; const quien = new Set(); for (; t < 3600 && (t < 30 || o.downed || (dos && Q.downed)); t++) { pasos(h, 1); if (M.medTarget && M.medTarget === N.medTarget && M.path && N.path) juntos++; for (const m of [M, N]) if (m.a.act && m.a.act.type === 'aid') quien.add(m.name); }
+    R.si(!o.downed && juntos < 3 && quien.size === (dos ? 2 : 1), dos ? 'dos médicos y dos heridos: uno a cada uno' : 'dos médicos y un herido: solo va uno', `${(t / 60).toFixed(1)} s, ${[...quien].join(' y ')}`); }
   // Falcon en Reconquista: hasta ocho, y se guardan
   { const L = g.lib, f = L.s.fobs[0]; P.x = P.px = f.x + 1; P.y = P.py = f.y - 1; L.s.res = [900, 900, 900]; let n = 0, t = ''; for (let k = 0; k < 9; k++) { t = L.req(P, { a: 'buy', k: 'mate' }); if (/se une|listo/.test(t)) n++; } pasos(g, 60); R.si(g.squad.length === 7 && /No cabe/.test(t), 'Reconquista: Falcon crece hasta ocho', `${g.squad.length + 1}; después: ${t}`);
     const d = JSON.parse(JSON.stringify(L.pack())), g2 = partida({ map: 'karz', war: d, crew: team(d, 1) }); pasos(g2, 30); R.si(g2.squad.length === 7 && new Set(g2.squad.map((m) => m.name)).size === 7, 'y al continuar siguen todos', g2.squad.map((m) => m.name).join(', '));

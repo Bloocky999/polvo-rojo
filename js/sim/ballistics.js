@@ -12,12 +12,15 @@ const LEAN_PARTS = [[0.7, 0.24, 0.5, 0.88], [1, 0.15, 0.84, 1]];
 // quien dispara desde un vehículo no alcanza a los suyos que van en él: el arma de la torreta pasa por encima de sus cabezas
 const rideOf = (a) => (a && (a.veh || (a.trans && a.trans.v))) || null;
 const aboard = (b, a) => b.ride !== null && a !== b.owner && a.team === b.owner.team && rideOf(a) === b.ride;
+// un arma en trípode se asienta para tirar entre los sacos de su puesto o por encima de ellos: el parapeto bajo que tiene delante no le estorba.
+// A los demás, y a lo que venga de fuera, los sacos los paran igual
+const NEST = 4, LOWC = new Set([SM.SANDBAG, SM.HESCO, SM.STONE]); const nestOf = (a) => { const M = a && a.mount; return M && !M.v && M.z ? [M.x, M.y, M.z + 0.4] : null; };
 export class Ballistics {
   // vis: en un invitado las balas son solo visuales (no hieren ni rompen nada; eso lo decide el anfitrión)
   constructor(game) { this.g = game; this.list = []; this.vis = false; }
   fire(owner, w, x, y, z, ang, slope, n) {
     const c = Math.cos(ang), s = Math.sin(ang), norm = Math.hypot(1, slope);
-    this.list.push({ owner, w, x, y, z, px: x, py: y, dx: c / norm, dy: s / norm, dz: slope / norm, v: w.v0, E: w.E0, dist: 0, tracer: w.tracer ? n % w.tracer === 0 : false, cracked: new Set(), inSolid: 0, life: 0, ride: rideOf(owner) });
+    this.list.push({ owner, w, x, y, z, px: x, py: y, dx: c / norm, dy: s / norm, dz: slope / norm, v: w.v0, E: w.E0, dist: 0, tracer: w.tracer ? n % w.tracer === 0 : false, cracked: new Set(), inSolid: 0, life: 0, ride: rideOf(owner), nest: nestOf(owner) });
   }
   update(dt) {
     const L = this.list;
@@ -73,7 +76,7 @@ export class Ballistics {
         // suelo
         const zEnd = az + (bz - az) * Math.min(t1, stopT);
         if (zEnd <= 0.01 && b.dz < 0) { const tg = clamp((az - 0.01) / Math.max(1e-6, az - bz), t0, t1); this.groundHit(b, ax + (bx - ax) * tg, ay + (by - ay) * tg, ci); stopT = tg; ended = true; return true; }
-        const m = W.solidAt(ci, z);
+        let m = W.solidAt(ci, z); if (m && b.nest && b.dist < NEST && W.top[ci] <= b.nest[2] && LOWC.has(m) && Math.hypot(W.cellX(ci) / 8 - b.nest[0], W.cellY(ci) / 8 - b.nest[1]) < NEST) m = 0;
         if (m === SM.GLASS) { if (!this.vis) this.glass(ci); b.E -= 60; lastI = ci; return false; }
         if (!m) { if (b.inSolid) { b.inSolid = 0; const ex = ax + (bx - ax) * t0, ey = ay + (by - ay) * t0; g.fx.impact(ex, ey, z, SMP[b.lastMat].fx, SMP[b.lastMat].chip, b.dx, b.dy, false); g.fx.holeDecal(ex, ey, SMP[b.lastMat].fx, -b.dx, -b.dy, SMP[b.lastMat].chip); } lastI = ci; return false; }
         const P = SMP[m];

@@ -36,6 +36,7 @@ import { stunned } from './stun.js';
 import { CAN, RAIL } from './weapons.js';
 import { carry } from './resupply.js';
 import { medic, taken, fallen } from './medic.js';
+import { give, canToss, lift, mine, claim, kneels } from './care.js';
 import { gunName } from './emplacements.js';
 
 const CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
@@ -486,7 +487,7 @@ export class AI {
     // rescate: un compañero herido cerca y sin enemigo a la vista. Con el tiroteo encima primero se gana el tiroteo: solo se va a por él si
     // está donde no le ven, o si hace rato que nadie les tira, y siempre que quede quien cubra
     if (!this.visible && since > 1.5 && this.cRole !== 'base' && t > (this.covT || 0) && !(this.squad.mv && this.squad.mv.who.includes(this)) && RG.next() < 0.35) {
-      const cas = this.squad.members.find((m) => m !== this && m.a.alive && m.a.downed && !m.rescuer && dist(m.a.x, m.a.y, a.x, a.y) < 15 && (this.friendly || t - k.t > 12 || (a.supp < 0.3 && this.squad.members.filter((o) => o !== this && o !== m && o.a.alive && !o.a.downed && (o.state === 'combat' || o.state === 'reposition' || o.state === 'alert')).length > 1 && !g.world.losHard(k.x, k.y, 1.5, m.a.x, m.a.y, 0.6))));
+      const cas = this.squad.members.find((m) => m !== this && m.a.alive && m.a.downed && !m.rescuer && !claim(g, m.a, this) && dist(m.a.x, m.a.y, a.x, a.y) < 15 && (this.friendly || t - k.t > 12 || (a.supp < 0.3 && this.squad.members.filter((o) => o !== this && o !== m && o.a.alive && !o.a.downed && (o.state === 'combat' || o.state === 'reposition' || o.state === 'alert')).length > 1 && !g.world.losHard(k.x, k.y, 1.5, m.a.x, m.a.y, 0.6))));
       if (cas) { cas.rescuer = this; this.assist = { cas, phase: 'go' }; this.set('assist'); this.goto(cas.a.x, cas.a.y); this.say('rescue', 0.8); return; }
     }
     // ¿hay un arma fija libre cerca que cubra al enemigo?
@@ -632,7 +633,7 @@ export class AI {
     a.low = !!CALM[st] && !a.mount;
     a.blind = this.blindT > 0 && this.coverLow && !a.mount && st === 'combat';
     if (a.mount) a.crouch = a.mount.low;
-    else if (a.busy || (this.brg && this.brg.in)) a.crouch = true;
+    else if (a.busy || (this.brg && this.brg.in)) a.crouch = !a.busy || a.act.type !== 'aid' || !!kneels(a.act);
     else if (st === 'combat' && !this.path && !this.friendly && a.gun.reload >= 0) a.crouch = true; // recarga agachado
     else if (st === 'combat' && !this.path) { a.crouch = this.coverLow ? !(this.burst > 0 || this.peek > 0) || a.blind || a.supp > 0.6 : a.supp > 0.5 || this.sp.crouch === 1 || this.cRole === 'dm'; }
     else if (st === 'wounded') a.crouch = true;
@@ -847,7 +848,7 @@ export class FriendlyAI extends AI {
     for (const [k, o] of own.concat((g.troops || []).map((q) => q.a)).entries()) {
       if (o === a || !o.alive || o.gone || o.asleep || (k >= n && !o.downed)) continue; const H = o.health, d = dist(a.x, a.y, o.x, o.y); if (d > (k < n ? 40 : 24)) continue; if (lay && (!o.downed || d > 26 || taken(g, o, this, 1))) continue; // sin ser médico, solo a los caídos de los que no se ocupa nadie
       let sc = (o.downed ? 100 : 0) + (H.bleeds.some((b) => b.heavy) ? 80 : 0) + (H.bleeds.length ? 40 : 0) + (H.blood < 3900 ? 30 : 0) + (H.frac.size ? 15 : 0) + (['legL', 'legR', 'armL', 'armR'].some((p) => H.destroyed(p)) ? 20 : 0) + (H.p.thorax < 40 ? 25 : 0) - (k >= n ? 35 : 0);
-      if (sc <= 0 || !this.canHelp(o)) continue; sc -= d * 0.8; if (sc > bs) { bs = sc; best = o; }
+      if (sc <= 0 || !this.canHelp(o) || (!lay && !mine(g, o, this, 1))) continue; /* si ya va otro médico, este se ocupa de otro herido o sigue a lo suyo */ sc -= d * 0.8; if (sc > bs) { bs = sc; best = o; }
     }
     return best;
   }
@@ -900,15 +901,15 @@ export class FriendlyAI extends AI {
   supplyThink(t) {
     const a = this.a, g = this.g;
     const asked = this.supAsk > t; if (!this.supT || !this.supT.alive || this.supT.veh || (!asked && !lowAmmo(this.supT)) || !canSupply(a, this.supT, asked)) { this.supT = null; this.supAsk = 0; if (a.role !== 'ammo') return false;
-      if (t - (this.supScanT || -9) > 1.5) { this.supScanT = t; let best = null, bd = 30; for (const o of [...(g.humans || [g.player.a]), ...g.squad.map((m) => m.a)]) { if (!o || o === a || o.gone || !o.alive || !lowAmmo(o) || !canSupply(a, o)) continue; const d = dist(a.x, a.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
+      if (t - (this.supScanT || -9) > 1.5) { this.supScanT = t; let best = null, bd = 30; for (const o of [...(g.humans || [g.player.a]), ...g.squad.map((m) => m.a)]) { if (!o || o === a || o.gone || !o.alive || !lowAmmo(o) || !canSupply(a, o) || g.ai.some((q) => q !== this && q.supT === o && q.a.alive)) continue; const d = dist(a.x, a.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
         if (best) { this.supT = best; this.callout(best === g.player.a ? 'Voy, te llevo munición.' : `Le llevo munición a ${this.nameOf(best)}.`); } } }
     const M = this.supT; if (!M) return false;
     const d = dist(a.x, a.y, M.x, M.y);
-    if (d > 1.4) { this.state = 'reposition'; this.status = 'Munición a ' + this.nameOf(M); if (!this.path || this.repathT <= t) { this.goto(M.x, M.y); this.repathT = t + 1; } return true; }
+    if (d > 1.4 && !canToss(g, a, M)) { this.state = 'reposition'; this.status = 'Munición a ' + this.nameOf(M); if (!this.path || this.repathT <= t) { this.goto(M.x, M.y); this.repathT = t + 1; } return true; }
     if (M.human && M.speed > 0.6) { this.status = 'Quédate quieto'; this.path = null; if (t - this.lastCall > 6) { this.lastCall = t; this.callout('Quieto, que te paso munición.'); } return true; }
     if (a.busy) return true;
     this.path = null; this.status = 'Pasando munición'; a.aim = Math.atan2(M.y - a.y, M.x - a.x);
-    a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: M, done: () => { if (!M.alive || !a.alive) return; const n = supply(g, a, M); if (n) { this.callout(M === g.player.a ? 'Toma, munición.' : `${this.nameOf(M)}, munición.`); if (M === g.player.a) g.hud?.toast(`${this.name} te ha pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'}`); } this.supT = null; this.supAsk = 0; } };
+    give(g, a, M, () => { if (!M.alive || !a.alive) return; const n = supply(g, a, M); if (n) { this.callout(M === g.player.a ? 'Toma, munición.' : `${this.nameOf(M)}, munición.`); if (M === g.player.a) g.hud?.toast(`${this.name} te ha pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'}`); } this.supT = null; this.supAsk = 0; });
     return true;
   }
   pullThink(t) {
@@ -944,13 +945,13 @@ export class FriendlyAI extends AI {
   medicThink(t) {
     const a = this.a, P = this.L;
     if (!this.medTarget || !this.medTarget.alive || this.medTarget.gone || !this.canHelp(this.medTarget)) { this.medTarget = t - (this.medScanT || -9) > 1 ? (this.medScanT = t, this.findPatient()) : null; if (this.medTarget) this.callout(`Voy a por ${this.nameOf(this.medTarget)}.`, 'medic_go'); }
-    const M = this.medTarget; if (!M) return false;
+    const M = this.medTarget; if (!M) return false; if (!a.busy && !mine(this.g, M, this)) { this.medTarget = null; this.path = null; return false; } this.medLive = t;
     const d = dist(a.x, a.y, M.x, M.y);
     if (M.veh && M.downed && !M.pull) { const V = this.g.vehicles, C = V.casualty(a); if (C && C.o === M) { this.path = null; this.status = 'Sacando a ' + this.nameOf(M); V.askPull(a, C); return true; } }
     if (M.pull) { this.path = null; return true; }
     if (d > 1.25) { this.state = 'reposition'; this.status = 'Hacia ' + this.nameOf(M); if (!this.path || this.repathT <= t) { this.goto(M.x, M.y); this.repathT = t + 1; } return true; }
     if (M.human && M.speed > 0.6) { this.status = 'Quédate quieto'; this.path = null; if (t - this.lastCall > 6) { this.lastCall = t; this.callout('Quédate quieto, te curo.', 'medic_still'); } return true; }
-    const pl = this.plan(M), up = () => { if (M.revived) { M.revived = false; this.callout(`${this.nameOf(M) === 'ti' ? 'Estás' : this.nameOf(M) + ' está'} en pie.`, 'revived'); } }; if (!pl) { if (!M.downed || a.busy) { this.medTarget = null; return false; } this.path = null; this.status = 'Levantando a ' + this.nameOf(M); a.aim = Math.atan2(M.y - a.y, M.x - a.x); a.act = { type: 'aid', t: 0, dur: 1.6, target: M, done: () => { if (M.alive && M.downed && canStand(M.health)) { M.downed = false; M.revived = true; up(); } } }; return true; }
+    const pl = this.plan(M), up = () => { if (M.revived) { M.revived = false; this.callout(`${this.nameOf(M) === 'ti' ? 'Estás' : this.nameOf(M) + ' está'} en pie.`, 'revived'); } }; if (!pl) { if (!M.downed || a.busy) { this.medTarget = null; return false; } this.path = null; this.status = 'Levantando a ' + this.nameOf(M); a.aim = Math.atan2(M.y - a.y, M.x - a.x); lift(a, M, () => { if (M.alive && M.downed && canStand(M.health)) { M.downed = false; M.revived = true; up(); } }); return true; }
     this.path = null; this.status = 'Tratando a ' + this.nameOf(M);
     a.aim = Math.atan2(M.y - a.y, M.x - a.x);
     a.startTreat(M, pl.item, pl.part, (msg) => { if (msg) this.callout(`${this.nameOf(M) === "ti" ? "A ti" : this.nameOf(M)}: ${msg.charAt(0).toLowerCase() + msg.slice(1)}.`, 'treated'); up(); });
@@ -976,7 +977,7 @@ export class FriendlyAI extends AI {
     // el láser infrarrojo, cuando lo lleva encendido el jefe o en cuanto hay algo a lo que apuntar
     { const G = a.primary; if (a.nvg && G && RAIL.has(G.id)) { if (G.las === undefined) G.las = 1; a.ir = this.visible || (P.irOn & 1) || t - this.engageT < 5 ? 1 : 0; } else a.ir = 0; }
     // un herido grave del equipo pasa por delante del combate si nadie apunta al médico. También lo busca en pleno tiroteo
-    if (this.role === 'medic' && !this.medTarget && !this.visible && a.supp < 0.4 && !a.veh && t - (this.medScanT || -9) > 1) { this.medScanT = t; const o = this.findPatient(); if (o && (o.downed || o.health.bleeds.some((b) => b.heavy))) { this.medTarget = o; this.callout(`Voy a por ${this.nameOf(o)}.`, 'medic_go'); } }
+    if (this.role === 'medic' && !this.medTarget && !this.visible && a.supp < 0.4 && !a.veh && t - (this.medScanT || -9) > 1) { this.medScanT = t; const o = this.findPatient(); if (o && (o.downed || o.health.bleeds.some((b) => b.heavy))) { this.medTarget = o; this.medLive = t; this.callout(`Voy a por ${this.nameOf(o)}.`, 'medic_go'); } }
     if (!(this.role === 'medic' && this.medTarget && !this.visible && a.supp < 0.4) && this.tactics(t)) { if (this.roe === 'free' && this.know && this.lob(t)) return; if (this.roe === 'hold' && this.status === 'En contacto') this.status = 'Alto el fuego'; if (this.visible && this.voiceT <= 0 && t - this.lastCall > 8) { this.lastCall = t; this.callout(this.tgt && this.tgt.veh && this.tgt.veh.def.body.ifv ? '¡Blindado enemigo, un BMP!' : '¡Contacto!', 'contact'); } return; }
     // compañero caído dentro de un vehículo parado: lo saca quien esté más cerca, y luego el médico lo atiende
     if (!this.visible && !a.veh && t - this.engageT > 1.5 && this.order.type !== 'suppress' && this.pullThink(t)) return;
@@ -1124,10 +1125,10 @@ export class FriendlyAI extends AI {
     if (a.gun.jam && !this.jamCalled) { this.jamCalled = true; this.callout('¡Encasquillada!', 'jam'); } else if (!a.gun.jam) this.jamCalled = false;
     a.low = false; a.blind = false; a.leanT = 0;
     if (a.act && a.act.type === 'vault') { vaultStep(a, dt); a.ads = false; return; } if (this.hop && hopStep(this, dt)) return;
-    if (a.busy) { a.move(dt, 0, 0, 10, 14); a.crouch = true; a.ads = false; return; }
+    if (a.busy) { a.move(dt, 0, 0, 10, 14); a.crouch = a.act.type !== 'aid' || !!kneels(a.act); a.ads = false; return; }
     if (this.rpgShot) { this.rocketShot(dt); return; }
     // alguien le está curando: se queda quieto y agachado, vigilando su sector, hasta que termine
-    { const med = g.actors.find((o) => o.alive && o !== a && o.act && o.act.type === 'aid' && o.act.target === a); if (med) { a.move(dt, 0, 0, 10, 14); a.crouch = true; a.ads = false; if (!this.beingT) { this.beingT = 1; if (med === g.player.a) this.callout(R_CALM[(RG.next() * R_CALM.length) | 0], 'ack_hold'); } return; } this.beingT = 0; }
+    { const med = g.actors.find((o) => o.alive && o !== a && o.act && o.act.type === 'aid' && o.act.target === a); if (med && med.act.supply) { a.move(dt, 0, 0, 10, 14); a.ads = false; if (!this.visible) a.aim += clamp(angDiff(Math.atan2(med.y - a.y, med.x - a.x), a.aim), -dt * 6, dt * 6); return; } if (med) { a.move(dt, 0, 0, 10, 14); a.crouch = true; a.ads = false; if (!this.beingT) { this.beingT = 1; if (med === g.player.a) this.callout(R_CALM[(RG.next() * R_CALM.length) | 0], 'ack_hold'); } return; } this.beingT = 0; }
     // disparo de 40 mm: mano al M203, apuntar, disparar, recargar y volver al fusil
     if (!this.glShot && a.glMode && a.gun.reload < 0 && !a.busy && !a.act) { if (a.gun.mag + a.gun.chamber === 0 && a.gun.mags.length) a.startReload(); else a.toggleGL(false); }
     if (this.glShot) { const S = this.glShot; a.move(dt, 0, 0, 10, 14); a.crouch = true;

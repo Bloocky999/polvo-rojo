@@ -4,6 +4,7 @@ import { clamp, lerp, noise1, angDiff, S as rg } from '../core/util.js';
 import { GEST, endGesture, restless, actGesture } from './gestures.js';
 import { findVault, vault, vaultStep } from './vault.js';
 import { askAmmo } from './resupply.js';
+import { give, take, canToss, kneels } from './care.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
 import { AMMO, pullOf, CAN, gripK, irBits } from './weapons.js'; import { canCheck } from './mags.js';
 import { near } from './spatial.js';
@@ -98,12 +99,14 @@ export class PlayerCtl {
     const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
     const bandaging = !!a.act && (a.act.type === 'bandage' || a.act.type === 'aid'); this.bandT = bandaging ? a.act.t : -1;
     if (inp.locked || a.veh) { mx = my = 0; } const RQ = this.rummage(dt); if (RQ) { mx = RQ.mx; my = RQ.my; mag = 0.85; } if (a.act && a.act.soft && GEST[a.act.type]?.kneel) a.crouch = true;
+    // atendiendo a otro: de cara a él y sin moverse del sitio. Insistir en andar lo interrumpe
+    const CR = a.act && a.act.type === 'aid' && a.act.target && !a.veh ? a.act : null; if (CR) { this.brk = ml && !inp.locked ? (this.brk || 0) + dt : 0; if (this.brk > 0.4) { a.act = null; this.brk = 0; } else { mx = my = 0; a.sprint = false; if (kneels(CR)) a.crouch = true; } }
     // manejando una ametralladora en trípode o un mortero el cuerpo mira a la pieza: solo gira la cabeza, y hasta donde da el cuello
-    const wk = a.act && a.act.type === 'mortar' && a.act.x !== undefined ? a.act : null, face = wk ? Math.atan2(wk.y - a.y, wk.x - a.x) : RQ ? RQ.face : this.opFace; a.headTo = wk && !inp.locked ? Math.atan2(inp.wy - a.y, inp.wx - a.x) : undefined;
+    const wk = a.act && a.act.type === 'mortar' && a.act.x !== undefined ? a.act : null, face = wk ? Math.atan2(wk.y - a.y, wk.x - a.x) : CR && a.act ? Math.atan2(CR.target.y - a.y, CR.target.x - a.x) : a.act && a.act.type === 'take' && a.act.target && !inp.mouseR ? Math.atan2(a.act.target.y - a.y, a.act.target.x - a.x) : RQ ? RQ.face : this.opFace; a.headTo = wk && !inp.locked ? Math.atan2(inp.wy - a.y, inp.wx - a.x) : undefined;
     // si un compañero te está curando, te quedas quieto hasta que termine
     // (en red, el gesto de quien te cura llega con la persona a la que atiende: ver net/net.js)
     this.treated = g.actors.some((o) => o !== a && o.alive && !o.gone && o.act && o.act.type === 'aid' && o.act.target === a);
-    if (this.treated) { mx = my = 0; a.sprint = false; }
+    if (this.treated) { mx = my = 0; a.sprint = false; const G9 = g.actors.find((o) => o !== a && o.remote && o.act && o.act.supply && o.act.target === a); if (G9 && G9.act.t > (G9.act.v ? 0.42 : 0.3) && G9.act.t < 0.6 && !(a.act && !a.act.soft) && (!a.act || a.act.type !== 'take')) take(a, G9, G9.act.kd, G9.act.v); } // en red, la mano la alarga cada uno en su máquina
     if (a.act && a.act.type === 'chute') { mx = my = 0; a.sprint = false; a.crouch = true; } // de rodillas, recogiendo la campana: hasta que no acaba, no se mueve
     // Espacio: levantar el arma por encima de la cabeza y disparar a ciegas, por encima de lo que tapa. Cansa, y más con una ametralladora
     // saltar: Espacio yendo hacia algo bajo o una ventana (parado, Espacio dispara a ciegas por encima); o F si no hay nada más que hacer con F
@@ -147,7 +150,7 @@ export class PlayerCtl {
     this.spread = (a.ads ? w.ads : w.hip * (a.nvg && a.irOn & 1 ? 0.55 : 1)) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + this.turn * (a.ads ? 0.026 : 0.04) * (2 - (w.move || 1)) * (gun.id === 'g19' ? 0.45 : w.barrel ? 1.35 : 1) + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003 + (a.overK > 0.5 ? (w.barrel ? 0.075 : 0.05) * (a.crouch ? 1.15 : 1) * a.health.armFactor() : 0); // a ciegas y con los brazos estirados, la mitad se va
     // disparo
     const auto = w.modes[gun.mode] === 'AUTO';
-    if (!inp.mouseL) this.trigLatch = false;
+    if (!inp.mouseL) { this.trigLatch = false; a.trgUp = true; }
     // con la escopeta, apretar el gatillo corta la carga de cartuchos si queda alguno dentro
     if (inp.mouseL && gun.tubeLoad && gun.reload >= 0 && gun.mag + gun.chamber > 0) { gun.reload = -1; gun.tubeLoad = false; }
     if (a.veh) { const r = a.veh.def.seats[a.seat].fire; if (!r) { a.ads = false; if (inp.mouseL && !inp.locked && !a.mount && g.time - (this.cabT ?? -9) > 5) { this.cabT = g.time; g.hud?.toast('Dentro del vehículo el arma va recogida'); } } else if (a.pv && inp.mouseL && !inp.locked && (w.rocket || w.launcher) && g.time - (this.cabT ?? -9) > 5) { this.cabT = g.time; g.hud?.toast('Por la tronera solo cabe un fusil o una ametralladora'); } } if (inp.mouseL && !inp.locked && !bandaging && !this.gHold && a.canFire() && (auto || !this.trigLatch)) {
@@ -182,7 +185,7 @@ export class PlayerCtl {
     if (inp.pressed('KeyK') && (a.role !== 'ammo' || (lowAmmo(a) && !this.supplyTarget())) && g.squad.length + g.humans.length + (g.troops || []).length > 1) askAmmo(g);
     else if (inp.pressed('KeyK') && a.role === 'ammo' && !a.busy && !a.mount) { const T = this.supplyTarget();
       if (!T) g.hud?.toast('Nadie a tu lado necesita munición que lleves');
-      else { const nm = g.hud?.mateName(T.o) || 'compañero'; a.act = { type: 'aid', supply: true, t: 0, dur: 1.6, target: T.o, done: () => { if (!T.o.alive || !a.alive) return; const n = supply(g, a, T.o); g.audio?.foley('rl_draw', a.x, a.y, 0.8); g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'} a ${nm}` : `A ${nm} no le cabe nada más`); const m = !T.o.remote && g.squad.find((q) => q.a === T.o); if (n && m) g.later(0.4, () => m.a.alive && m.callout('¡Gracias, munición!')); } }; g.audio?.foley('gear', a.x, a.y, 0.6); } }
+      else { const nm = g.hud?.mateName(T.o) || 'compañero'; give(g, a, T.o, () => { if (!T.o.alive || !a.alive) return; const n = supply(g, a, T.o); g.hud?.toast(n ? `Has pasado ${n} ${n > 1 ? 'cargadores o cajas' : 'cargador o caja'} a ${nm}` : `A ${nm} no le cabe nada más`); const m = !T.o.remote && g.squad.find((q) => q.a === T.o); if (n && m) g.later(0.4, () => m.a.alive && m.callout('¡Gracias, munición!')); }); } }
     if (inp.pressed('KeyV')) { const P = a.primary;
       if (a.glMode) { if (a.toggleGL(false)) P.mode = 0; }
       else if (P && P.gl && P.mode >= P.w.modes.length - 1) a.toggleGL(true);
@@ -266,7 +269,7 @@ export class PlayerCtl {
   // línea de tiro se le dispara a la altura del pecho; si no, el tiro sale casi horizontal (a la altura del pecho de
   // quien pueda haber detrás), de modo que cualquier bala que cruce a una persona puede herirla
   // compañero a menos de 2,4 m al que se le puede pasar munición (antes el que va corto)
-  supplyTarget() { const a = this.a, g = this.g; let best = null; for (const m of g.mates || g.squad) { const o = m.a; if (!o.alive || o.gone || !canSupply(a, o)) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 2.4) continue; const sc = d - (lowAmmo(o) ? 10 : 0); if (!best || sc < best.sc) best = { o, sc, low: lowAmmo(o) }; } return best; }
+  supplyTarget() { const a = this.a, g = this.g; let best = null; for (const m of g.mates || g.squad) { const o = m.a; if (!o.alive || o.gone || !canSupply(a, o)) continue; const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 2.4 && !canToss(g, a, o)) continue; const sc = d - (lowAmmo(o) ? 10 : 0); if (!best || sc < best.sc) best = { o, sc, low: lowAmmo(o) }; } return best; }
   closeTarget() {
     const a = this.a, g = this.g; let best = null;
     for (const o of near(g, a.x, a.y, 5)) {

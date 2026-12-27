@@ -9,6 +9,7 @@ import { sight, issueOrder, gunsFor } from '../js/sim/game.js';
 import { gunName } from '../js/sim/emplacements.js';
 import { packItem, unpackItem, mkItem } from '../js/sim/items.js';
 import { makeGun } from '../js/sim/weapons.js';
+import { SM } from '../js/world/materials.js';
 const D = Math.hypot;
 const pulsa = (g, k, n) => { g.inp.keys.add(k); g.inp.press.add(k); pasos(g, 1); pasos(g, n - 1); g.inp.keys.delete(k); pasos(g, 1); };
 const pon = (P, x, y, aim) => { P.x = P.px = x; P.y = P.py = y; P.vx = P.vy = 0; if (aim !== undefined) P.aim = aim; };
@@ -52,5 +53,9 @@ export default function () {
     const v = V.list.find((q) => q.def.id === 'humvee_gun' || /m2/i.test(q.type)) || V.add({ type: 'humvee_gun', x: a.x + 12, y: a.y, h: 0 }), G = v.guns[0], w = S.find((q) => q !== m && !q.a.veh); if (w) { w.a.x = w.a.px = v.x + 9; w.a.y = w.a.py = v.y; } ord(G, [w.a.id]); R.si(w.order.type === 'gun' && S.filter((q) => q.order.type === 'gun').length === 1, 'orden: al que se elige'); R.si(hasta(() => w.a.mount === G), 'orden: sube a la ametralladora del vehículo', w.status);
     pasos(g6, 200); R.si(w.a.mount === G && S.filter((q) => q.a.veh === v).length === 1, 'orden: se queda arriba él solo', w.status); R.si(!gunsFor(g6, v.x, v.y, v, S).here.length, 'orden: con alguien arriba no se ofrece'); issueOrder(g6, 'follow', a.x, a.y, a); hasta(() => !w.a.veh && !w.a.trans, 900); R.si(!w.a.veh, 'orden: «seguidme» y baja');
     ord(M); const z = S.find((q) => q.order.type === 'gun'); pasos(g6, 5); g6.trips.remove(M); pasos(g6, 60); R.si(z.order.type === 'follow', 'orden: si el arma desaparece, vuelve'); }
+  // las balas de una ametralladora no se quedan en los sacos de su propio puesto; las de fuera, sí
+  { const g = partida({ map: 'proc', seed: 77 }), P = g.player.a; for (const h of g.hostiles) h.update = () => {}; pasos(g, 5); let n = 0, dan = 0, fuera = 0; g.events.on('impact', (x, y, m, b) => { if (m !== SM.SANDBAG) return; if (b.owner !== P) fuera++; else if (g.emplacements.some((q) => D(q.x - x, q.y - y) < 4)) dan++; });
+    for (const M of g.emplacements.filter((q) => !q.v && /pkm|dshk/.test(q.kind))) { if (M.user) M.dismount(); P.x = P.px = M.seat[0]; P.y = P.py = M.seat[1]; M.mount(P); for (let k = 0; k < 20; k++) { M.aim = P.aim = M.dir + M.arc[0] + (M.arc[1] - M.arc[0]) * k / 19; Object.assign(M.gun, { chamber: 1, mag: 50, cd: 0, heat: 0, jam: false }); P.fire(0.01, k % 2 ? 0.4 : 1.1, 10 + k, k % 3 === 0); n++; pasos(g, 2); } M.dismount(); if (M.kind === 'pkm') { const E = g.hostiles[0].a, a = M.dir; E.mount = null; g.ballistics.fire(E, M.w, M.x + Math.cos(a) * 3, M.y + Math.sin(a) * 3, 0.82, a + Math.PI, 0, 1); pasos(g, 2); } }
+    R.si(n >= 40 && !dan && fuera, 'PKM y DShK disparan por encima de los sacos de su nido, y esos sacos siguen parando lo que viene de fuera', `${n} disparos, ${dan} propias y ${fuera} de fuera`); }
   return R.fin();
 }

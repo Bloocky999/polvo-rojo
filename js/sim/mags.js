@@ -32,3 +32,13 @@ const OUTL = { g19: 0.46, m4: 0.84, m4gl: 0.84, akm: 0.88, ak74: 0.92, m1014: 0.
 export const outOf = (gun) => (OUTL[gun.id] || 0.9) + (gun.sil ? 0.15 : 0);
 // a qué distancia da el cañón con algo macizo a su altura (el cristal no cuenta: se rompe)
 export function wallGap(W, x, y, a, z, max, glass) { const c = Math.cos(a), s = Math.sin(a); for (let d = 0.18; d <= max; d += 0.055) { const i = W.idx(x + c * d, y + s * d); if (i < 0) return max + 1; const m = W.solidAt(i, z); if (m && m !== glass) return d; } return max + 1; }
+// ---------------------------------------------------------------- apretar el gatillo sin nada en la recámara. Suena según el mecanismo: en un AK cae el martillo la primera vez y después el gatillo va suelto; un
+// M4, una Glock, la Mk 14, el SVD y la M1014 se quedan abiertas al acabar y solo se oye el gatillo; en las de cinta el cerrojo corre una vez, sin cartucho, y luego nada
+const VAC = { m4: 'm4', m4gl: 'm4', g19: 'g19', mk14: 'mk14', svd: 'svd', m1014: 'm1014', akm: 'akm', ak74: 'ak74', rpk: 'rpk', m249: 'm249', pkm: 'pkm', pkm_t: 'pkm', pkt: 'pkm', m240_t: 'm240', m2: 'm2', dshk: 'dshk', m203: 'm203', rpg7: 'rpg', at4: 'at4' };
+const OPEN = new Set(['m4', 'g19', 'mk14', 'svd', 'm1014', 'at4']);
+export function dryKey(gun) { const k = VAC[gun.id] || 'm4', n = gun.dry = (gun.dry || 0) + 1; return n === 1 || OPEN.has(k) ? `dry_${k}` : `dry_${k}_2`; }
+// el último disparo deja el arma abierta: el cerrojo o la corredera se queda atrás
+export const lockKey = (gun) => ({ m4: 'lock_m4', m4gl: 'lock_m4', g19: 'lock_g19', mk14: 'lock_mk14', svd: 'lock_svd', m1014: 'lock_m1014' })[gun.id];
+// cartuchos que se ven en la cinta: los que quedan; al recargar, los de la caja vieja (ninguno, si estaba vacía) y luego los de la nueva. De quien
+// está en otra máquina solo se sabe si se ha quedado sin nada
+export const beltLeft = (gun, far) => (gun.reload > 0.42 ? 99 : gun.empty && (far || gun.reload >= 0) ? 0 : far ? 99 : gun.mag + gun.chamber);

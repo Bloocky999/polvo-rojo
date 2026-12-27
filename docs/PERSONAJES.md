@@ -15,3 +15,10 @@ Ejército de EE. UU. en Afganistán, 2010-2014: es donde encajan el M4A1 con PEQ
 
 - `makeKit('operator', semilla, rol)`: cuatro cascos (velcro, gafas, baliza o arpillera), cinco tonos de piel y equipo por rol.
 - `dress`: la milicia mezcla camisa larga y chaleco de la zona, excedentes de otros ejércitos y ropa de calle, con pechera china, portacargadores, canana o chaleco. Hay 48 aspectos. Usa un sorteo propio para no mover el de la simulación, que solo mira si lleva casco.
+
+## Curar y pasar munición
+- `sim/care.js`: qué se hace, cuánto dura, cuándo suena (grabaciones de telas, bolsas y cierres) y quién se queda con cada herido. `render/care.js`: cómo se ve.
+- Cada material tiene su película para uno mismo y para otro, y cambia según la zona: venda, torniquete, gasa hemostática, IFAK, férula, analgésicos, plasma, cirugía, estabilizar sin material y ayudar a levantarse. Las manos trabajan en el sitio real del cuerpo del otro (`Rig.wound`).
+- Al que curan se le nota: ofrece el brazo o la pierna, se encoge cuando duele y tiende la mano para levantarse.
+- Munición: en mano (cargadores, caja de cinta, cartuchos, 40 mm o cohete, según el arma de quien la recibe) o lanzada, si son cargadores, hay entre 1,7 y 5,5 m, línea libre y el otro está quieto. Quien la recibe la coge y se la guarda.
+- Un herido lo atiende uno solo: `claim`, `wins` y `mine`. Manda quien ya está curando, luego el médico y luego el que está claramente más cerca. Quien deja de ir 3,5 s, porque le disparan, lo suelta.

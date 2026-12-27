@@ -3,7 +3,7 @@ import { informe } from './comprobar.mjs';
 import { DUSK, pasos, mandos } from './headless.mjs';
 import { newGame, buildWorld, deploy } from '../js/sim/game.js';
 import { clumsy, planSlip, SLIP, outOf, rough } from '../js/sim/mags.js';
-export default function () {
+export default async function () {
   const R = informe('Manos y cañón'), g = newGame({ diff: 'veterano' }); g.mode = 'limpiar'; buildWorld(g, { map: 'proc', seed: 77, env: DUSK }); deploy(g, { roster: [{ name: 'J', role: 'rifle' }], me: 0, squadRoles: [] }); const W = g.world, pc = g.player, a = pc.a; g.inp = mandos(); g.overT = true; for (const h of g.hostiles.slice()) g.zeus.gone(h.a); a.god = 1;
   const inp = g.inp, tick = (n = 1) => pasos(g, n), seg = (t) => pasos(g, Math.round(t * 60)), G = () => a.gun, suelto = () => g.loot.list.filter((b) => b.kind === 'pile').reduce((n, b) => n + b.grid.items.filter((i) => i.def.kind === 'mag').length, 0), acaba = (m = 12) => { let t = 0; while (G().reload >= 0 && t < m) { tick(); t += 1 / 60; } return t; };
   // un sitio despejado
@@ -33,5 +33,8 @@ export default function () {
   a.health.bleeds.push({ part: 'legL', rate: 11, heavy: true, n: 1, age: 0 }); inp.wx = sx + 60; const hold = inp.held; inp.held = (k) => k === 'KeyD'; let tr = 0; for (let k = 0; k < 260; k++) { a.health.blood = 5000; tick(); } inp.held = hold; const T = g.spoor.T.get(a.id) || []; tr = T.length; const dm = Math.hypot(a.x - sx, a.y - sy); R.si(tr > dm * 0.8 && dm > 4, 'un herido grave deja gotas al andar', `${tr} en ${dm.toFixed(0)} m`); a.health.bleeds.length = 0; const n0 = T.length; inp.held = (k) => k === 'KeyD'; seg(1); inp.held = hold; R.si(T.length === n0, 'vendado, deja de gotear');
   // la milicia lo sigue: aparece junto al principio del rastro y el jugador se ha ido lejos
   const P0 = T[0]; a.x = a.px = 12; a.y = a.py = 12; a.ghost = 1; const e = g.spawnHostile({ sq: 'X', x: P0[0] - 1.5, y: P0[1], dir: 0, wpn: 'akm', st: 'idle' }); let far = 0, inv = 0; for (let k = 0; k < 60 * 25; k++) { tick(); inv = Math.max(inv, e.state === 'investigate' ? 1 : 0); far = Math.max(far, Math.hypot(e.a.x - P0[0], e.a.y - P0[1])); } R.si(e.spT && inv, 'un miliciano que pisa el rastro va a mirar', `${e.state}, hasta ${far.toFixed(1)} m de donde empezaba`); const fin = T[T.length - 1]; R.si(far > Math.hypot(fin[0] - P0[0], fin[1] - P0[1]) * 0.6, 'y lo sigue hacia donde fue');
+  // gatillo en vacío: cada arma con su sonido, grabado; un clic por apretón. Y la cinta de un arma vacía no lleva cartuchos
+  { const { dryKey, lockKey, beltLeft } = await import('../js/sim/mags.js'), { HAND } = await import('../js/audio/handBank.js'), I = ['m4', 'm4gl', 'g19', 'mk14', 'svd', 'm1014', 'akm', 'ak74', 'rpk', 'm249', 'pkm', 'pkm_t', 'm240_t', 'm2', 'dshk', 'm203', 'rpg7', 'at4']; R.si(I.every((id) => { const q = { id }; return HAND[dryKey(q)] && HAND[dryKey(q)] && (!lockKey(q) || HAND[lockKey(q)]); }) && new Set(I.map((id) => dryKey({ id }))).size === 16, 'cada arma vacía suena con su grabación', '16 distintas');
+    R.igual([beltLeft({ reload: 0.2, empty: true, mag: 0, chamber: 0 }), beltLeft({ reload: -1, empty: false, mag: 4, chamber: 1 }), beltLeft({ reload: 0.6, empty: true, mag: 0, chamber: 0 })], [0, 5, 99], 'cinta: vacía sin cartuchos, y al recargar se ve la nueva'); }
   return R.fin();
 }

@@ -155,8 +155,6 @@ function seq(sr, len, list) { const a = f32((len * sr) | 0); for (const [b, t, g
 function foley(key, sr, r) {
   const T = (d) => f32((d * sr) | 0), thud = (f, tau, g) => burst(sr, r, (0.15 * sr) | 0, 'lp', f, 0.8, 0.001, tau, g)[0];
   switch (key) {
-    case 'dryfire': return seq(sr, 0.15, [[clk(sr, r, 3000, 0.012), 0, 1]]);
-    case 'lastround': return seq(sr, 0.2, [[clk(sr, r, 2400, 0.03), 0.01, 0.8]]);
     case 'selector': return seq(sr, 0.2, [[clk(sr, r, 3200, 0.01), 0, 1], [clk(sr, r, 3400, 0.01), 0.06, 0.7]]);
     case 'switch': return seq(sr, 0.45, [[friction(sr, r, 0.25, 1500, 2600, 0.8), 0, 0.6], [clk(sr, r, 1600, 0.03), 0.28, 0.8]]);
     case 'nvg_on': case 'nvg_off': { const n = (0.5 * sr) | 0, a = T(0.5), up = key === 'nvg_on'; add(a, clk(sr, r, 1900, 0.012), 0, 0.8); add(a, clk(sr, r, 2600, 0.02), 0.05 * sr, 1); const w = sweep(n, sr, up ? 5200 : 8600, up ? 9200 : 3800, 0.22, 0.07, up ? 0.07 : 0.02); add(a, w); return fade(norm(a, 0.8), sr, 0.0005, 0.15); }
@@ -344,7 +342,7 @@ export async function buildBank(sr, onProgress) {
   J('crack', 6, (r) => crack(sr, r)); J('whiz', 4, (r) => whiz(sr, r)); J('ric', 6, (r) => ricochet(sr, r));
   for (const k of ['concrete', 'plaster', 'brick', 'asphalt', 'adobe', 'sandbag', 'metal', 'metalDoor', 'vehicle', 'fence', 'wood', 'sand', 'dirt', 'tile', 'flesh', 'plate', 'helmet', 'fabric', 'foliage', 'plastic', 'rubber', 'cardboard', 'water']) J('imp_' + k, 4, (r) => impact(k, sr, r));
   J('chute_open', 3, (r) => chuteOpen(sr, r)); J('chute_man', 3, (r) => chuteMan(sr, r)); J('chute_box', 2, (r) => chuteBox(sr, r)); J('plane', 1, (r) => planePass(sr, r)); J('squelch', 3, (r) => squelch(sr, r));
-  for (const k of ['dryfire', 'lastround', 'selector', 'switch', 'flashlight', 'nvg_on', 'nvg_off', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, 2, (r) => foley(k, sr, r));
+  for (const k of ['selector', 'switch', 'flashlight', 'nvg_on', 'nvg_off', 'bandage', 'door_open', 'door_close', 'kick', 'mdoor_open', 'mdoor_close', 'gate_open', 'gate_close', 'shutter_open', 'shutter_close', 'shutter_end', 'latch', 'crate_break', 'magdrop', 'bodyfall', 'weapondrop', 'hurt', 'heartbeat']) J(k, 2, (r) => foley(k, sr, r));
   J('breath_in', 6, (r) => foley('breath_in', sr, r)); J('breath_out', 6, (r) => foley('breath_out', sr, r));
   // (las voces se sintetizan aparte, en speech.js, al vuelo)
   J('radio', 5, (r) => radio(sr, r));

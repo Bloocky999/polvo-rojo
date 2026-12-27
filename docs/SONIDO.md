@@ -58,3 +58,6 @@ Grabaciones CC0 montadas en `tools/sonidos/hacer.py`: `*_open` y `*_close` duran
 - Casquillos: los golpes son de una vaina de 5,56 mm real. Sus tres notas (9,6, 12,8 y 14,9 kHz) se llevan a cada calibre por tamaño: 0,8 veces en 7,62×51 y 0,48 en 12,7. Las de acero lacado (5,45, 7,62×39, 7,62×54R y 12,7×108) apenas cantan. El cartucho de escopeta suena a plástico y la vaina de 40 mm a aluminio.
 - Suelo: duro, madera, grava, tierra o arena, y chapa si cae sobre un vehículo. El volumen sale de la velocidad del golpe. Cada rebote cambia de altura y de dirección (`Casings.fly`) y, al parar, la vaina repiquetea (`cas_*_f`) y a veces rueda.
 - `ring_turn`: trinquete y bisagra al girar el anillo de la M2 del Humvee.
+
+## Gatillo en vacío
+`dry_<arma>` y `dry_<arma>_2` (handBank.js), de tomas de disparar sin cartucho de la Free Firearm Sound Library (CC0): AR-15 para el M4, Walther PPQ para la Glock, AK-47 para el AKM, el AK-74 y el RPK, SKS para el SVD, 1911 para la Mk 14, escopetas para la M1014 y el M203, Carl Gustav M45 y PPSh para las de cinta (más lentas cuanto más grande es el arma), Mosin para el RPG. La primera es el martillo o el cerrojo que cae; la segunda, el gatillo suelto. Las que se quedan abiertas al acabar solo hacen la segunda, y suenan al engancharse (`lock_<arma>`). Un clic por cada vez que se aprieta.
