@@ -14,8 +14,8 @@ export const FAMILY = { m4: 'ar', m4gl: 'ar', mk14: 'ar', akm: 'ak', ak74: 'ak',
 // side: por dónde entra la cinta: −1, izquierda; 1, derecha, que es como alimenta la PKM de verdad
 export const BELT = {
   m249: { cov: [57.2, 16, 2.75], e: 3.7, box: [48.4, -8.5, 7.6, 21], y0: 9.8, at: [52.4, 9], lever: [47, 4.4, 9], p: 1.12, side: -1, hold: -12.5 }, pkm: { cov: [60.4, 26, 2.45], e: 2.4, box: [50.7, -9.6, 9.4, 19.6], y0: 8.9, at: [55.4, 8.6], lever: [48.4, 3.2, 10], p: 1.36, side: 1, hold: -10.6 },
-  pkm_t: { cov: [4.4, 26, 2.45], e: 2.4, box: [-7.2, 8.4, 13, 25], y0: 9.8, at: [-0.6, 9], lever: [-7.6, 3.2, 10], p: 1.36, side: 1 }, m240: { cov: [-2.6, 15.6, 2.75], e: 5.4, box: [-12.1, 9.4, 10.6, 27], y0: 10.8, at: [-6.8, 9], lever: [-14, 3.4, 9], p: 1.32, side: -1 },
-  m2: { cov: [13.4, 23, 4.45], e: 5.3, box: [1.4, 15, 15, 28], y0: 16.4, at: [8.6, 16], lever: [-11.6, 4.8, 13], p: 2.3, side: -1, big: 1 }, dshk: { cov: [1.7, 20, 7.1], e: 7.1, box: [-13, 14.4, 15, 26], y0: 15.8, at: [-5.5, 15], lever: [-26, 3.6, 12], p: 2.5, side: -1, big: 1 },
+  pkm_t: { cov: [4.4, 26, 2.45], e: 2.4, box: [-7.2, 5, 13, 25], y0: 6.6, at: [-0.6, 5.8], lever: [-7.6, 3.2, 10], p: 1.36, side: 1 }, m240: { cov: [-2.6, 15.6, 2.75], e: 5.4, box: [-12.1, 7.6, 10.6, 27], y0: 9.2, at: [-6.8, 7.4], lever: [-14, 3.4, 9], p: 1.32, side: -1 },
+  m2: { cov: [13.4, 23, 4.45], e: 5.3, box: [1.4, 9.6, 15, 28], y0: 11.6, at: [8.6, 10.6], lever: [-11.6, 4.8, 13], p: 2.3, side: -1, big: 1 }, dshk: { cov: [1.7, 20, 7.1], e: 7.1, box: [-13, 11.2, 15, 26], y0: 13, at: [-5.5, 12], lever: [-26, 3.6, 12], p: 2.5, side: -1, big: 1 },
 };
 const boxAt = (B) => [B.box[0] + B.box[2] / 2, B.side * (B.box[1] + B.box[3] / 2)], covY = (B) => B.e - 0.45;
 // la cinta quieta, para un arma suelta en el suelo: cartuchos en fila de la caja a la tapa, cada uno paralelo al cañón
@@ -61,7 +61,8 @@ function belt(o, t, B, S, H, pouch) {
 // piezas móviles de un arma de cinta. under: la caja, que va por debajo del arma; root: bandeja, palanca, cinta y tapa, por encima
 export class BeltParts {
   constructor(id) {
-    const B = (this.B = BELT[id]), [hx, L, w] = B.cov; this.id = id; this.root = new PX.Container(); this.under = new PX.Container(); this.tray = new PX.Graphics(); this.tape = new PX.Container(); this.box = new PX.Container(); this.lever = new PX.Graphics(); this.cov = new PX.Graphics(); this.under.addChild(this.box); this.root.addChild(this.tray, this.lever, this.tape, this.cov);
+    const B = (this.B = BELT[id]), [hx, L, w] = B.cov; this.id = id; this.root = new PX.Container(); this.under = new PX.Container(); this.tray = new PX.Graphics(); this.tape = new PX.Container(); this.box = new PX.Container(); this.lever = new PX.Graphics(); this.cov = new PX.Graphics(); { /* en un afuste, la caja va en una bandeja atornillada a la cuna: dos brazos que salen de debajo del arma, el fondo y el reborde que la sujeta */ const [x, y, w9, h9] = B.box, s = B.side, t = new PX.Graphics(), R = (a, b, c, d, col, r = 0.6) => t.beginFill(col).drawRoundedRect(a, Math.min(s * b, s * (b + d)), c, d, r).endFill(); if (/^(pkm_t|m240|m2|dshk)$/.test(id)) { for (const u of [0.18, 0.72]) { R(x + w9 * u - 0.4, 0, 2.6, y + 3, 0x121312); R(x + w9 * u, 0, 1.8, y + 3, 0x4a4d47); } R(x - 1.3, y - 0.9, w9 + 2.6, h9 + 2.3, 0x121312, 1); R(x - 0.9, y - 0.5, w9 + 1.8, h9 + 1.5, 0x4d5148, 0.8); R(x - 0.2, y + 0.2, w9 + 0.4, h9 + 0.2, 0x1d1f1c, 0.4); this.under.addChild(t); } }
+    this.under.addChild(this.box); this.root.addChild(this.tray, this.lever, this.tape, this.cov);
     this.tray.beginFill(0x0d0e0d).drawRoundedRect(hx - L, -w + 0.5, L, w * 2 - 1, 0.8).endFill().beginFill(0x4a4d49).drawRect(hx - L + 3, -0.6, L - 6, 1.2).endFill(); this.tray.visible = false;
     const b = new PX.Graphics(); paintGun(b, 'box_' + id); this.box.addChild(b); this.c = boxAt(B); paintGun(this.lever, B.big ? 'lev_big' : 'lev'); paintGun(this.cov, 'cov_' + id); this.cov.position.set(hx, 0);
     this.o = null; this.n = -1; this.ph = 0; this.left = 99; this.k = ''; this.rd = []; this.pose(null);
