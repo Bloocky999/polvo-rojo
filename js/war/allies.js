@@ -3,6 +3,7 @@
 // gente, sus vehículos y su munición. Solo decide el anfitrión; los invitados piden y él valida.
 import { FriendlyAI, Squad } from '../sim/ai.js';
 import { TroopAI } from './front.js';
+import { CO_ID } from './coal.js';
 import { buildLoadout } from '../sim/items.js';
 import { POOL } from '../sim/names.js';
 import { dist } from '../core/util.js';
@@ -34,7 +35,7 @@ export class Allies {
   busy(u) { const O = this.g.front.ops; return !!(O && O.op.main.some((o) => !o.s && o.u === u.id)); }
   // t: 'seguir', 'ir', 'asaltar', 'libre'
   order(id, t, x, y, by) {
-    const g = this.g, w = g.war, u = w && w.unit(id); if (!u || u.side || u.type === 'gar' || u.dead || !w.able(u).length) return 'Esa unidad no puede recibir órdenes'; if (this.busy(u)) return `${u.name} es parte de la operación: ya tiene su tarea`; if (u.broke) return `${u.name} se está retirando`; if (t === 'libre') { this.free(u); w.back(u); this.say(u, 'Recibido, volvemos a lo nuestro.'); return ''; }
+    const g = this.g; if (id >= CO_ID && g.lib && g.lib.co) return g.lib.co.radio(id - CO_ID, t, x, y, by); const w = g.war, u = w && w.unit(id); if (!u || u.side || u.type === 'gar' || u.dead || !w.able(u).length) return 'Esa unidad no puede recibir órdenes'; if (this.busy(u)) return `${u.name} es parte de la operación: ya tiene su tarea`; if (u.broke) return `${u.name} se está retirando`; if (t === 'libre') { this.free(u); w.back(u); this.say(u, 'Recibido, volvemos a lo nuestro.'); return ''; }
     if (t === 'seguir') { if (!u.fol && [...this.lead.keys()].length >= 2) return 'Ya os siguen dos unidades'; u.fol = 1; u.hold = undefined; this.lead.set(u.id, by); u.st = 'halt'; u.route = null; u.wait = 1e9; u.gT = -99; w.orders = w.orders.filter((o) => o.u !== u.id); const e = dist(u.x, u.y, by.x, by.y) / w.speed(u); this.say(u, e < 20 ? 'Recibido, os seguimos.' : `Vamos hacia vosotros: ${e < 90 ? 'un minuto' : Math.round(e / 60) + ' minutos'}.`); this.step(u); return ''; }
     this.free(u); const G = t === 'asaltar' ? { k: 'help', x, y, tx: x, ty: y } : { k: 'hold', x, y }; w.orders = w.orders.filter((o) => o.u !== u.id); u.sent = 1; if (!w.go(u, G)) { const r = !w.motor(u) && w.T.route(u.x, u.y, x, y); if (!r) return `${u.name} no tiene camino hasta ahí`; } u.hur = t === 'asaltar' ? 1 : 0; this.say(u, t === 'asaltar' ? 'Recibido, vamos al asalto.' : 'Recibido, en camino.'); return '';
   }

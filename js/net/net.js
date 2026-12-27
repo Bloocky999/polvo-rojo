@@ -254,7 +254,7 @@ export class NetGame {
       case 'join': if (!H) g.allies.apply([m.id, m.n, m.r, m.i, m.un]); return;
       case 'licen': if (!H) g.allies.gone(m.id); return;
       case 'lead': { const by = H && actor(m.by); if (by && by.owner === from) { const t = g.lead.req(+m.id, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
-      case 'aliado': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && (g.front || m.k !== 'u')) { const t = g.allies.onReq(m, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
+      case 'aliado': { const by = H && actor(m.by); if (by && by.owner === from && by.alive && (g.front || g.lib || m.k !== 'u')) { const t = g.allies.onReq(m, by); if (t) L.send({ t: 'optoast', x: t }); } return; }
       case 'k9': if (!H) g.k9.apply(m); return;
       case 'gota': if (!H) g.spoor.apply(m); return;
       case 'z': if (!H && g.zeus) g.zeus.apply(m); return;

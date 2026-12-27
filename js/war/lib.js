@@ -12,7 +12,7 @@ import { Relay } from './relay.js';
 import { setVet, gain, rankIx, rankOf } from '../sim/vet.js';
 import { Capitals, SIZE } from './capital.js';
 import { Pool } from './pool.js';
-import { Companies } from './coal.js';
+import { Companies, CO_ID } from './coal.js';
 import { Wits } from './wits.js';
 import { Crew } from './crew.js';
 import { Hauls } from './haul.js';
@@ -299,7 +299,7 @@ export class Lib {
     const th = new Set(s.atk.filter((a) => !a.f && a.st > 1).map((a) => a.id)), i = T.secs.map((q) => ({ id: q.id, k: KIND[q.t], n: q.n, x: q.x, y: q.y, s: this.mine(q.id) ? 0 : 1, op: this.town(q) ? Math.round(this.op(q.id) * 100) : undefined, th: th.has(q.id) ? 1 : 0, g: s.seen && s.seen[q.id] ? this.alive(q.id, true).length || undefined : undefined })); for (const f of s.fobs) i.push({ id: 1000 + f.id, k: 'fob', n: f.n, x: f.x, y: f.y, s: 0, th: s.atk.some((a) => a.f && a.st > 1 && a.id === f.id) ? 1 : 0 });
     return { lib: 1, rd: 1, o: { n: this.cap.S ? `Frente de ${this.cap.S.n}` : 'Reconquista de Karzhán', ty: 'libre', m, s: cs, a: [], e: fb ? { x: fb.x, y: fb.y, n: fb.n } : { x: near.x, y: near.y, n: '' }, en: fb ? fb.n : '', msg: s.msg.slice(-4), mn: s.mn, c: 0 }, u: this.units(), c: [], i, z: [], fr: this.cap.view(), nc, co: this.co ? this.co.view() : [], gone: s.gone, gnd: s.gnd, zt: s.zt, act: A && A.p > 0 ? [A.id, +A.p.toFixed(2)] : 0, ar: this.arrows(), fin: s.fin, res: s.res.map(Math.round), alert: Math.round(s.alert), rep: Math.round(s.rep), intel: Math.floor(s.intel), stock: s.stock, make: s.make || {}, offers: s.offers, tasks: s.tasks.map((q) => q.id), gar: s.gar, crew: this.crew.view(), tru: this.haul.view(), why: s.why, rad: this.relay.view(), nb: this.bases(), fobs: s.fobs.map((f) => ({ id: f.id, x: f.x, y: f.y, n: f.n, r: radioAt(f) })), car: this.g.vehicles.list.filter((v) => v.crates).map((v) => [v.id, v.crates]), own: Object.keys(s.own).length, kills: s.kills, cap: s.cap, t: Math.round(s.t), h: +(s.h ?? 7).toFixed(2) };
   }
-  units() { return this.co ? this.co.view().filter((c) => c.men > 0).map((c) => ({ id: 0, n: c.n, ty: c.v && c.st === 'marcha' ? 'mot' : 'inf', c: c.men, x: c.x, y: c.y, a: 0, g: { base: 'home', marcha: 'move', combate: 'fight', puesto: 'hold' }[c.st] || 'move', p: c.st === 'combate' ? c.p : 0 })) : []; }
+  units() { return this.co ? this.co.view().filter((c) => c.men > 0).map((c) => ({ id: CO_ID + c.i, co: 1, t: c.t, f: c.k === 'seg' ? 1 : 0, n: c.n, ty: c.v && c.st === 'marcha' ? 'mot' : 'inf', c: c.men, x: c.x, y: c.y, a: 0, g: { base: 'home', marcha: 'move', combate: 'fight', puesto: 'hold' }[c.st] || 'move', p: c.st === 'combate' ? c.p : 0 })) : []; }
   // hacia dónde empuja cada uno: [x, y, x, y, bando, en marcha]
   arrows() { const s = this.s, T = this.T, out = []; for (const w of this.waves) if (w.atk && w.atk.st > 1 && !w.back && !w.over) out.push([Math.round(w.x), Math.round(w.y), w.tx, w.ty, 1, 1]); void T; const F = this.cap.view(); if (F) for (const w of F.W) out.push([...w, 1, 1]); if (this.co) for (const c of this.co.view()) if (c.to && c.id && c.men > 0) out.push([c.x, c.y, c.to[0], c.to[1], 0, 1]); return out; }
   // ---------------------------------------------------------------- guardar

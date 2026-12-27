@@ -118,3 +118,6 @@ arco de color de cada pueblo en el mapa y en el aviso al entrar. Por debajo de 0
 ## Experiencia de los compañeros
 
 `js/sim/vet.js`. Una misión cumplida (sector, encargo o ataque rechazado) deja experiencia pendiente a quien estaba a menos de 900 m; se asienta al volver con vida a una base. También suman las bajas de cada uno. Rangos: nuevo, fogueado (4), curtido (10) y experto (20). Con más experiencia reaccionan antes, juntan más los tiros, les afecta menos el fuego enemigo y miran más coberturas. En la campaña va en la ficha (`xp`); en partidas sueltas, por nombre en este navegador (`vets`). De quien cae no queda nada.
+
+## Mandar a Outlaw y a Bulldog desde la rueda
+En la rueda de órdenes salen siempre, estén donde estén (van por radio): «Seguidnos», «Id ahí», «Asaltad» y «A lo vuestro» (`Companies.radio`, coal.js). Siguiendo (`k: 'seg'`), van a unos metros y toman posiciones alrededor cuando paráis; si están lejos vienen en sus vehículos, y si vais a pie y están cerca los dejan. «Id ahí» (`k: 'pt'`) es un punto cualquiera y lo aguantan hasta otra orden. «Asaltad» sobre un sitio de la milicia es la misma orden que la del mapa, así que tiene que estar en el frente; en otro punto, limpian la zona y se quedan. Su número en la rueda es `CO_ID` más su posición: el 0 significa «ninguna».
