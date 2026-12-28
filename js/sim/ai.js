@@ -391,7 +391,7 @@ export class AI {
   // ------------------------------------------------ decisión
   update(dt) {
     const a = this.a, g = this.g;
-    if (!a.alive) return; if (a.sit) a.updateSit(dt); if (a.stunT && !a.remote) { if (stunned(this, dt)) { a.health.update(dt, 1); if (a.health.dead) a.die(a.aim, null); a.updateGun(dt); return; } a.stunT = 0; }
+    if (!a.alive) return; if (a.silBy && this.g.takedown.held(this, dt)) return; if (a.sit) a.updateSit(dt); if (a.stunT && !a.remote) { if (stunned(this, dt)) { a.health.update(dt, 1); if (a.health.dead) a.die(a.aim, null); a.updateGun(dt); return; } a.stunT = 0; }
     a.health.update(dt, a.sprint && a.speed > 2 ? 1.25 : a.speed < 0.3 || a.crouch || a.downed ? 0.85 : 1);
     if (a.health.dead) { a.die(a.lastHitFrom ? Math.atan2(a.y - a.lastHitFrom[1], a.x - a.lastHitFrom[0]) : a.aim, null); return; }
     if (!a.downed && (a.health.blood < 3500 || a.health.legFactor() < 0.66 || a.health.p.thorax < 22)) { a.downed = true; a.crouch = true; if (a.mount) a.mount.dismount(); if (this.state === 'assist') this.endAssist(); this.set('wounded'); this.voiceT = 0; this.say('downed', 1); this.squad.share(this, this.know || { x: a.x, y: a.y, t: g.time }); }

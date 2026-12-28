@@ -60,7 +60,7 @@ const DT = 1 / 60, TERR_SIZE = 1024;
 // ---------------------------------------------------------------- entrada
 // mapa: una pulsación, un cambio. Con M mantenida el teclado repite la tecla, y algunos sistemas lo hacen soltándola y pulsándola
 let mHeld = false, mUp = -1e9;
-const GAME_KEYS = new Set(['KeyO', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyP', 'Digit8', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
+const GAME_KEYS = new Set(['KeyO', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyE', 'KeyF', 'KeyH', 'KeyV', 'KeyC', 'KeyM', 'KeyZ', 'KeyX', 'KeyG', 'KeyQ', 'KeyB', 'KeyT', 'KeyN', 'KeyL', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit1', 'Digit2', 'Digit3', 'KeyY', 'KeyI', 'KeyJ', 'KeyK', 'KeyU', 'KeyP', 'Digit8', 'Digit9', 'Backquote', 'IntlBackslash', 'ShiftLeft', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Space', 'Tab']);
 const inp = { keys: new Set(), press: new Set(), mouseL: false, mouseR: false, sx: innerWidth / 2, sy: innerHeight / 2, wx: 0, wy: 0, held(k) { return this.keys.has(k); }, pressed(k) { return this.press.has(k); } };
 const zeus = new ZeusUI(inp); // se engancha a la partida al empezar
 const uiOpen = () => (game.invUI && game.invUI.open) || (game.medUI && game.medUI.open) || game.wires.open;
@@ -282,7 +282,7 @@ async function boot(cfg) {
   await audioP; prog(0.95, 'Colocando fuentes de sonido'); game.audio.setVolumes(opts.vol);
   for (const e of D.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain);
   if (terr) { // lo que suena, lo que arde y los árboles entran y salen con su trozo
-    const on = (p) => { for (const e of p.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain, p.key); for (const q of p.props) if (tree(q)) game.trees.push(Object.assign({ key: p.key }, { type: q.type, x: q.x, y: q.y })); for (const q of p.props) if (q.fire) game.fx.fire(q.x, q.y, q.type === 'barrel' ? 0.45 : 1, p.key); };
+    const on = (p) => { for (const e of p.emitters) if (e.key !== 'generator' || !p.props.some((q) => q.type === 'genset' && q.broken && Math.hypot(q.x - e.x, q.y - e.y) < 1)) game.audio.addEmitter(e.key, e.x, e.y, e.gain, p.key); for (const q of p.props) if (tree(q)) game.trees.push(Object.assign({ key: p.key }, { type: q.type, x: q.x, y: q.y })); for (const q of p.props) if (q.fire) game.fx.fire(q.x, q.y, q.type === 'barrel' ? 0.45 : 1, p.key); };
     for (const p of game.stream.kept) on(p); game.stream.kept = null; game.events.on('chunk', on); game.events.on('chunkGone', (k) => { game.audio.dropEmitters(k); game.trees = game.trees.filter((t) => t.key !== k); game.fx.emitters = game.fx.emitters.filter((e) => e.key !== k); }); }
   // voces: se generan en segundo plano las frases que más se oyen (equipo por radio, órdenes, gritos de combate)
   { const L = []; for (const k of ['ready', 'ack_follow', 'ack_hold', 'ack_move', 'ack_suppress', 'ack_regroup', 'roe_free', 'roe_hold']) L.push(['varan', k, 1, true]);
@@ -320,7 +320,7 @@ function startRunning() {
 addEventListener('pagehide', () => { if (game.net && !game.ended) game.net.T.destroy(); else if (lobby.active) lobby.T?.destroy(); });
 
 // objeto roto: queda aplastado y oscuro
-game.events.on('propBroken', (p) => game.scenery?.crush(p));
+game.events.on('propBroken', (p) => { game.scenery?.crush(p); if (p && p.type === 'genset') game.audio?.hush?.('generator', p.x, p.y); }); game.events.on('power', () => game.renderer && game.renderer.rebake());
 // la interfaz de inventario se repinta si cambia (por otro jugador) lo que está mirando
 game.events.on('boxChanged', (b) => game.invUI?.boxChanged(b));
 function endGame(win, why, done) {

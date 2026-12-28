@@ -5,7 +5,7 @@ import { SM } from '../world/materials.js';
 import { RNG, clamp } from '../core/util.js';
 const PX = window.PIXI, TAU = Math.PI * 2;
 // lunas vistas desde arriba: [x0, x1, media anchura]
-const PANE = { technical: { parabrisas: [0.66, 1.0, 0.72], luneta: [-0.6, -0.48, 0.66] }, truck: { parabrisas: [2.02, 2.2, 0.97] } }, HUM = { parabrisas: [0.7, 0.84, 0.9] };
+const PANE = { technical: { parabrisas: [0.66, 1.0, 0.72], luneta: [-0.6, -0.48, 0.66] }, truck: { parabrisas: [2.02, 2.2, 0.97] }, camioneta: { parabrisas: [0.66, 1.0, 0.72], luneta: [-0.6, -0.48, 0.66] }, coche: { parabrisas: [0.56, 0.94, 0.66], luneta: [-1.12, -0.78, 0.6] } }, HUM = { parabrisas: [0.7, 0.84, 0.9] };
 const paneOf = (D, p) => (PANE[D.id] || HUM)[p.name];
 const copy = (src) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; return c; };
 // una capa con su lienzo propio. ox: a qué x del vehículo corresponde el centro

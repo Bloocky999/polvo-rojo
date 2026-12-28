@@ -38,6 +38,25 @@ const technical = {
   fuel: 70, sound: { size: 0.8, exhaust: 0.9, rattle: 0.7 }, lights: [[2.45, -0.62], [2.45, 0.62]],
 };
 
+// ================================================================ coches de los vecinos
+// La misma camioneta sin arma y con carga, y un turismo de cuatro puertas. Chapa fina: una bala de fusil los pasa de lado a lado
+const camioneta = Object.assign({}, technical, {
+  id: 'camioneta', name: 'Camioneta', civ: 1, mass: 1750, cg: [0.2, 0, 0.66], trunk: Object.assign({}, technical.trunk, { name: 'Caja de la camioneta' }), body: Object.assign({}, technical.body, { col: '#c8c2b2' }), guns: [], sound: { size: 0.72, exhaust: 0.95, rattle: 0.9 },
+  seats: technical.seats.filter((s) => s.gun === undefined).map((s, i) => Object.assign({}, s, { to: i < 2 ? [1 - i] : [5 - i] })),
+  access: [{ door: 0, out: [0.3, -1.35], via: [0.3, -0.85], seats: [0, 1] }, { door: 1, out: [0.3, 1.35], via: [0.3, 0.85], seats: [1, 0] }, { door: 2, out: [-2.95, 0], via: [-2.35, 0], seats: [2, 3] }, { climb: 1, out: [-1.5, -1.32], via: [-1.5, -0.7], seats: [2, 3] }, { climb: 1, out: [-1.5, 1.32], via: [-1.5, 0.7], seats: [3, 2] }],
+});
+const carDoors = [['delantera izquierda', 0.72, -1], ['delantera derecha', 0.72, 1], ['trasera izquierda', -0.26, -1], ['trasera derecha', -0.26, 1]].map(([n, x, s]) => ({ name: 'puerta ' + n, hinge: [x, s * 0.84], len: 0.92, dir: Math.PI, swing: -s, max: 1.15, z: 1.3 }));
+const coche = {
+  id: 'coche', name: 'Turismo', civ: 1, L: 4.36, W: 1.7, H: 1.42, mass: 1180, cg: [0.12, 0, 0.55], wb: 2.6, track: 1.44, clear: 0.24, trunk: { w: 7, h: 5, name: 'Maletero del turismo', at: [-2.16, 0], see: [-2.04, -1.3, -0.56, 0.56], lid: 1 },
+  drive: { kind: 'wheels', driven: 0.62, power: 58000, force: 5200, gears: [6.5, 12, 19, 27, 38], vmax: 38, vrev: 7, idle: 820, red: 5800, cyl: 4, brake: 1, cda: 0.72, steer: 0.6, steerRate: 1.9, flat: 0.45 },
+  body: { col: '#c9c4b4', hood: [0.95, 2.14], cab: [-1.05, 0.92], z: 0.92, roof: 1.42 }, opq: [[0.95, 2.14, -0.8, 0.8, 0.9], [-1.1, 0.95, -0.8, 0.8, 0.95], [-2.16, -1.1, -0.8, 0.8, 0.95]], doors: carDoors,
+  seats: [['Conductor', 0.1, -0.38, 'driver', [1]], ['Copiloto', 0.1, 0.38, 'codriver', [0]], ['Atrás, izquierda', -0.74, -0.38, 'passenger', [3]], ['Atrás, derecha', -0.74, 0.38, 'passenger', [2]]].map(([name, x, y, role, to]) => ({ role, name, x, y, z: 0.32, top: 1.25, dir: 0, zone: 'cab', to })),
+  access: [0, 1, 2, 3].map((i) => { const s = i % 2 ? 1 : -1, x = i < 2 ? 0.2 : -0.72; return { door: i, out: [x, s * 1.3], via: [x, s * 0.78], seats: [[0, 1], [1, 0], [2, 3], [3, 2]][i] }; }), guns: [],
+  panels: [P('paragolpes', [2.16, -0.8], [2.16, 0.8], 0.25, 0.85, PLATE, 1), P('aleta izquierda', [0.9, -0.83], [2.16, -0.83], 0.25, 0.88, PLATE, 0.7), P('aleta derecha', [0.9, 0.83], [2.16, 0.83], 0.25, 0.88, PLATE, 0.7), H('capó', 0.95, 2.16, -0.82, 0.82, 0.9, PLATE, 0.7), P('parabrisas', [0.92, -0.7], [0.92, 0.7], 0.9, 1.34, GLASS, GLASS_MM, { slope: 58 }), H('techo', -0.72, 0.6, -0.7, 0.7, 1.4, PLATE, 0.7),
+    ...carDoors.flatMap((d, i) => { const [x, y] = d.hinge; return [P(d.name, [x, y], [x - d.len, y], 0.3, 0.9, PLATE, 1.2, { door: i }), P('ventanilla ' + d.name.slice(7), [x, y], [x - d.len, y], 0.9, 1.32, GLASS, GLASS_MM, { door: i })]; }), P('luneta', [-1.1, -0.66], [-1.1, 0.66], 0.92, 1.32, GLASS, GLASS_MM, { slope: 50 }), H('maletero', -2.16, -1.12, -0.8, 0.8, 0.94, PLATE, 0.7), P('lateral trasero izquierdo', [-1.18, -0.83], [-2.16, -0.83], 0.3, 0.92, PLATE, 0.7), P('lateral trasero derecho', [-1.18, 0.83], [-2.16, 0.83], 0.3, 0.92, PLATE, 0.7), P('trasera', [-2.18, -0.8], [-2.18, 0.8], 0.3, 0.92, PLATE, 0.8)],
+  comps: [C('radiator', 1.98, 2.1, -0.36, 0.36, 0.35, 0.8, 800, 9000), C('engine', 1.1, 1.9, -0.32, 0.32, 0.32, 0.82, 7600, 26000), C('battery', 1.7, 1.95, 0.42, 0.66, 0.5, 0.78, 700, 9000), C('steering', 1.0, 1.5, -0.68, -0.38, 0.3, 0.6, 1400, 12000), C('trans', 0.0, 1.0, -0.16, 0.16, 0.2, 0.42, 4600, 24000), C('tank', -1.5, -0.95, -0.4, 0.4, 0.22, 0.42, 900, 3000), ...wheels(1.32, -1.28, 0.7, 0.31, 0.2, 900)],
+  fuel: 50, sound: { size: 0.6, exhaust: 0.75, rattle: 0.85 }, lights: [[2.14, -0.58], [2.14, 0.58]],
+};
 // ================================================================ Humvee
 const HUM = { L: 4.6, W: 2.16, H: 1.85, wb: 3.3, track: 1.82, clear: 0.4 };
 const humDrive = (o) => Object.assign({ kind: 'wheels', driven: 1, power: 84000, force: 9600, gears: [6, 12, 19.5, 31], vmax: 29, vrev: 6, idle: 650, red: 3600, cyl: 8, diesel: 1, brake: 1, cda: 1.9, steer: 0.55, steerRate: 1.25, flat: 0.82 }, o); // flat: ruedas con inserto, siguen rodando pinchadas
@@ -144,7 +163,7 @@ const bmp1 = {
   fuel: 460, sound: { size: 1.7, exhaust: 1.35, rattle: 0.35, tracks: 1 }, lights: [[2.95, -0.98], [2.95, 0.98]], exh: [0.75, 1.12], hot: [1.0, 2.2, 0.1, 0.95],
 };
 export const TURRET_X = TX;
-export const VEHICLES = { bmp1, technical, truck, humvee_cargo, humvee_gun, humvee_armor };
+export const VEHICLES = { bmp1, technical, camioneta, coche, truck, humvee_cargo, humvee_gun, humvee_armor };
 // bastidor de orugas sin carrocería: valida la dirección diferencial de la que saldrá el Bradley. No aparece en ninguna partida
 export const TRACK_RIG = { id: 'track_rig', name: 'Bastidor de orugas', test: 1, L: 6.4, W: 3.2, H: 1.2, mass: 22000, cg: [0, 0, 0.9], wb: 3.9, track: 2.6, clear: 0.45, drive: { kind: 'tracks', driven: 1, power: 370000, force: 150000, gears: [4, 8, 13, 19], vmax: 17, vrev: 5, idle: 700, red: 2600, cyl: 8, diesel: 1, brake: 1.1, cda: 4.5, yaw: 0.95, flat: 0 }, body: { col: '#7a7456' }, opq: [[-3.2, 3.2, -1.6, 1.6, 1.1]], doors: [], seats: [{ role: 'driver', name: 'Conductor', x: 1.6, y: -0.7, z: 0.5, top: 1.4, dir: 0, zone: 'hull', to: [], open: 1 }], access: [{ climb: 1, out: [1.6, -2.0], via: [1.6, -1.2], seats: [0] }], guns: [], panels: [], comps: [C('engine', 0.6, 2.4, 0, 1.0, 0.5, 1.1, 24000, 30000), C('radiator', 0.4, 0.6, 0, 1, 0.5, 1, 2000, 9000), C('battery', 0, 0.3, 0.8, 1.1, 0.5, 0.8, 900, 9000), C('steering', 2.4, 2.8, -0.4, 0.4, 0.5, 0.9, 6000, 20000), C('trans', 2.4, 3.0, -0.8, 0.8, 0.5, 1.0, 14000, 26000), C('tank', -2.6, -1.6, -0.6, 0.6, 0.5, 0.9, 1500, 3000), ...[['tL', -1], ['tR', 1]].map(([id, s]) => C(id, -3.1, 3.1, s * 1.35 - 0.25, s * 1.35 + 0.25, 0, 0.9, 16000, 30000, { wheel: 1, track: 1, x: 0, y: s * 1.35, r: 0.35, w: 0.5 }))], fuel: 300, sound: { size: 1.8, exhaust: 1.4, rattle: 0.2, tracks: 1 }, lights: [] };
 export const defOf = (id) => VEHICLES[id] || (id === 'track_rig' ? TRACK_RIG : null);

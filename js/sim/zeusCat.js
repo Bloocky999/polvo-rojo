@@ -18,9 +18,9 @@ export const GROUPS = {
   c_tech: { n: 'Technical con dotación', side: 1, v: 'technical', u: ['m_akm', 'm_akm', 'm_lead', 'm_med'] }, c_truck: { n: 'Camión con pelotón', side: 1, v: 'truck', u: ['m_akm', 'm_lead', 'm_pkm', 'm_rpg', 'm_med', 'm_akm', 'm_ak74', 'm_rpk'] }, c_bmp: { n: 'BMP-1 con escuadra', side: 1, v: 'bmp1', u: ['m_akm', 'm_akm', 'm_lead', 'm_rpk', 'm_med', 'm_rpg', 'm_akm'] },
   v_fam: { n: 'Grupo de vecinos', side: 2, u: ['civ', 'civ', 'civ'] },
 };
-export const VEHS = { humvee_cargo: 'Humvee M998 de carga', humvee_gun: 'Humvee M1025 artillado', humvee_armor: 'Humvee M1114 blindado', technical: 'Technical con ametralladora', truck: 'Camión', bmp1: 'BMP-1' };
+export const VEHS = { humvee_cargo: 'Humvee M998 de carga', humvee_gun: 'Humvee M1025 artillado', humvee_armor: 'Humvee M1114 blindado', technical: 'Technical con ametralladora', truck: 'Camión', bmp1: 'BMP-1', coche: 'Turismo de los vecinos', camioneta: 'Camioneta de los vecinos' };
 // en qué orden se llenan las plazas: conductor, arma y el resto
-export const SEATS = { bmp1: [0, 2, 1, 3, 7, 4, 8, 5, 9, 6, 10], technical: [0, 2, 1, 3, 4], truck: [0, 1, 5, 9, 4, 8, 3, 7, 2, 6], humvee_gun: [0, 4, 1, 3, 2], humvee_armor: [0, 4, 1, 3, 2], humvee_cargo: [0, 1, 4, 7, 3, 6, 2, 5] };
+export const SEATS = { bmp1: [0, 2, 1, 3, 7, 4, 8, 5, 9, 6, 10], technical: [0, 2, 1, 3, 4], truck: [0, 1, 5, 9, 4, 8, 3, 7, 2, 6], humvee_gun: [0, 4, 1, 3, 2], humvee_armor: [0, 4, 1, 3, 2], humvee_cargo: [0, 1, 4, 7, 3, 6, 2, 5], coche: [0, 1, 2, 3], camioneta: [0, 1, 2, 3] };
 export const PROPS = [
   ['Fortificación', [['sandbags', 'Sacos terreros'], ['hesco', 'HESCO'], ['jersey', 'Barrera de hormigón'], ['twall', 'Muro en T'], ['berm', 'Parapeto de tierra'], ['hedgehog', 'Erizo checo'], ['wire', 'Alambrada'], ['camo_net', 'Red de camuflaje']]],
   ['Armas fijas', [['e:pkm', 'PKM en trípode'], ['e:dshk', 'DShK 12,7'], ['e:m2t', 'M2 en trípode'], ['e:m240', 'M240B en trípode'], ['t:mort', 'Mortero de 60 mm'], ['n:mine', 'Mina contracarro'], ['n:trip', 'Cable trampa de lado a lado'], ['n:trap', 'Bomba con cable y emboscada']]],

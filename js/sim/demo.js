@@ -1,5 +1,6 @@
 // Volar instalaciones en Karzhán (polvorines, antenas, grupos electrógenos): colocar una carga con F, o un cohete, un mortero o varias granadas al lado.
 // Las operaciones y las misiones de barrio traen sus propias cargas; aquí va todo lo demás, los alijos de los encargos incluidos.
+import { PW } from './power.js';
 import { CAT } from '../world/props.js';
 import { dist, srnd as rnd } from '../core/util.js';
 const T = 14, HURT = { rpg: 900, mine: 900, mort: 500, gl: 220, frag: 130 }, NAME = { ammo_dump: 'La munición', mast: 'La antena', genset: 'El grupo electrógeno' };
@@ -30,7 +31,7 @@ export class Demo {
   }
   // revienta: y si es munición, sigue estallando un rato
   burst(p, by) {
-    const g = this.g, k = this.id(p); if (p.broken || g.brokenIds.has(k)) return; g.breakProp(k); g.net?.send({ t: 'prop', k }); g.noise(p.x, p.y, 400, 'shot', by); if (NAME[p.type] && this.on) g.hud?.toast?.(`${NAME[p.type]} ha volado`);
+    const g = this.g, k = this.id(p); if (p.broken || g.brokenIds.has(k)) return; g.breakProp(k); g.net?.send({ t: 'prop', k }); g.noise(p.x, p.y, 400, 'shot', by); if (NAME[p.type] && this.on && !(g.night && this.id(p) >= PW)) g.hud?.toast?.(`${NAME[p.type]} ha volado`);
     if (p.type === 'ammo_dump') for (let i = 0; i < 4; i++) g.later(0.25 + i * 0.45 + rnd(0, 0.3), () => g.explosives.explode(p.x + rnd(-1.5, 1.5), p.y + rnd(-1.2, 1.2), 0.5, by, i % 2 ? 'gl' : 'rpg', undefined, i % 2 ? undefined : 'cook'));
   }
 }

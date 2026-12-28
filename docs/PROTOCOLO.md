@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v15
+# Protocolo de red · uc-v16
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -228,3 +228,10 @@ si se tiene algún amigo, se ha copiado el enlace de amistad o se está en una s
 
 Al acabar, `Lobby.resume()` devuelve a todos a la misma sala con la conexión abierta; `clean()` y `toMenu()` (main.js) sueltan solo lo de esa partida
 (`js/core/arena.js`) y no recargan la página. Al empezar la siguiente, a los invitados les arranca aunque sigan mirando el resultado.
+
+## Por la espalda, Claymore, luz y tráfico (uc-v16)
+
+- `{ t: 'sil', a, o, k }`: `a` empieza a reducir a `o` de la manera `k` (`kchoke`, `kknife`, `kfloor`); con `k` vacío, se le escapa. Lo valida el anfitrión.
+- `{ t: 'clay', k }`: `put` (del invitado, para ponerla; del anfitrión, ya con número), `fire`, `del`, `by` (quién tiene el mando) y `give` (la recogida). Al entrar, `clay` en el estado completo. La explosión va en `boom` con `k: 'clay'` y el rumbo en `am`.
+- La luz de los pueblos no lleva mensaje: si el grupo electrógeno está en la lista de objetos rotos, sus farolas están apagadas.
+- Coches y controles: los coches son vehículos normales y sus ocupantes, vecinos con `sd` (la semilla de su aspecto). Los controles y quién espera van en el estado de la guerra, `ctl: { C, W, at }`.

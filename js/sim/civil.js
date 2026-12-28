@@ -124,14 +124,14 @@ export class Civil {
     const g = this.g, W = g.world, see = (x, y) => H.some((q) => dist(q.x, q.y, x, y) < 100 && W.losHard(q.x, q.y, 1.6, x, y, 1.2)), P = []; for (let k = 0; k < n; k++) { let p = null; for (let i = 0; i < 6 && !p; i++) { const c = h.cell(); if (first || !see(c[0], c[1])) p = c; } if (!p) return false; P.push(p); } h.in = 1;
     for (const [x, y] of P) { const a = this.make({ x, y, dir: rnd(-3, 3) }), c = new CivilAI(g, a, h, this.sq); h.L.push(c); g.civs.push(c); g.addActor(a); g.ai.push(c); } this.sq.members.length = 0; return true;
   }
-  make(s) { const g = this.g, a = new Actor(g, { id: s.id, team: 2, x: s.x, y: s.y, dir: s.dir, guns: ['g19'], kit: 'civil', armor: { plate: 0, helmet: 0 }, mags: 0, bandages: 0 }); a.guns[0].mag = a.guns[0].chamber = 0; a.unarmed = true; a.low = false; a.owner = 0; a.sp = { sq: 'Civiles', civ: 1 }; a.indoor = g.world.indoor(a.x, a.y); return a; }
+  make(s) { const g = this.g, a = new Actor(g, { id: s.id, team: 2, x: s.x, y: s.y, dir: s.dir, guns: ['g19'], kit: 'civil', seed: s.seed, armor: { plate: 0, helmet: 0 }, mags: 0, bandages: 0 }); a.guns[0].mag = a.guns[0].chamber = 0; a.unarmed = true; a.low = false; a.owner = 0; a.sp = { sq: 'Civiles', civ: 1, sd: s.seed }; a.indoor = g.world.indoor(a.x, a.y); return a; }
   // un vecino puesto por Zeus: vive en la casa más cercana o, si no hay ninguna a mano, ronda por donde está
   spawn(x, y, dir = 0) {
     const g = this.g, W = g.world; let h = null, d = 60; for (const q of this.houses.values()) { const e = dist(q.x, q.y, x, y); if (q.on && e < d) { d = e; h = q; } } if (!h) { const cell = () => { for (let k = 0; k < 12; k++) { const n = W.nearestNav(x + rnd(-9, 9), y + rnd(-9, 9), 4); if (n >= 0) return W.navXY(n); } return [x, y]; }; h = { x, y, bid: -1, n: 0, dead: 0, L: [], on: true, in: 1, door: null, cell, front: cell }; }
     const a = this.make({ x, y, dir }), c = new CivilAI(g, a, h, this.sq); c.zeus = 1; h.L.push(c); g.civs.push(c); g.addActor(a); g.ai.push(c); this.sq.members.length = 0; return c;
   }
   // marioneta de un invitado
-  puppet(s) { const g = this.g, a = this.make(s); a.remote = true; g.addActor(a); g.civs.push({ a, state: '', say() {} }); return null; }
+  puppet(s) { const g = this.g, a = this.make(Object.assign({}, s, { seed: s.sd })); a.remote = true; g.addActor(a); g.civs.push({ a, state: '', say() {} }); return null; }
   leave(c) { const g = this.g, a = c.a, h = c.h; for (const L of [g.civs, g.ai, h ? h.L : [], g.stream ? g.stream.sleeping : []]) { const i = L.indexOf(c); if (i >= 0) L.splice(i, 1); } const i = g.actors.indexOf(a); if (i >= 0) g.actors.splice(i, 1); if (h && !h.L.length) h.in = 0; a.alive = false; a.gone = true; g.events.emit('leave', a); if (g.net) g.net.T.broadcast({ t: 'gone', id: a.id, q: 1 }); }
   inside(R) { return this.g.civs.filter((c) => c.a.alive && R.at(c.a.x, c.a.y) >= 0).length; }
   // el equipo, al entrar en una habitación con gente: «al suelo»

@@ -1,0 +1,16 @@
+// Dejar un pueblo a oscuras (js/sim/power.js): sus farolas cuelgan de un grupo electrógeno que se puede volar; sigue así al volver, al guardar y en red.
+import { partida, pasos } from './headless.mjs';
+import { informe } from './comprobar.mjs';
+import { feeds } from '../js/world/territory.js';
+const D = Math.hypot;
+export default async function () {
+  const R = informe('A oscuras'), g = partida({ map: 'karz' }), T = g.terr, no = [], nl = [];
+  for (const S of T.secs) { if (S.t !== 'pueblo') continue; let gs = 0, n = 0, f = 0; for (const s of S.sites) for (let y = s.c[1]; y < s.c[3]; y++) for (let x = s.c[0]; x < s.c[2]; x++) { const C = g.stream.gen.now(y * T.C + x); gs += C.props.filter((p) => p.type === 'genset' && p.id === 700000000 + S.id).length; for (const l of C.lights) if (l.night) { n++; if (l.pw !== 700000000 + S.id) f++; } } if (gs !== 1) no.push(S.n + ' ' + gs); if (f || !n) nl.push(S.n); }
+  R.si(!no.length, 'cada pueblo tiene su grupo electrógeno, y solo uno', no.join(', ')); R.si(!nl.length, 'y todas sus farolas cuelgan de él', nl.join(', '));
+  { const S = T.secs.find((q) => q.t === 'capital'); let ok = 0, tot = 0, col = 0, nF = 0; for (const s of S.sites) { const F = feeds(T, s); nF += F.length; for (let y = s.c[1]; y < s.c[3]; y++) for (let x = s.c[0]; x < s.c[2]; x++) { const C = g.stream.gen.now(y * T.C + x); ok += C.props.filter((p) => p.type === 'genset' && F.some((q) => q[0] === p.id)).length; for (const l of C.lights) if (l.night) { tot++; if (l.pw) col++; } } } R.si(ok === nF && nF >= 3 && col === tot, 'una capital tiene varios, uno por zona', `${ok} de ${nF}, ${tot} farolas`); }
+  const S = T.secs.filter((q) => q.t === 'pueblo')[1], id = 700000000 + S.id, a = g.player.a; let G = null; for (const s of S.sites) for (let y = s.c[1]; y < s.c[3] && !G; y++) for (let x = s.c[0]; x < s.c[2]; x++) { const p = g.stream.gen.now(y * T.C + x).props.find((q) => q.id === id); if (p) { G = p; break; } }
+  g.clock.set(1); a.god = 1; a.x = a.px = G.x - 3; a.y = a.py = G.y; g.stream.prime(a.x, a.y); pasos(g, 30); const mine = () => g.lights.filter((l) => l.pw === id), n0 = mine().length, L = mine()[0]; R.si(n0 > 5, 'de noche hay farolas encendidas', n0); const V = g.hostiles.find((h) => h.a.alive) || g.spawnHostile({ sq: 'T', x: L.x + 3, y: L.y, dir: 0, wpn: 'akm', st: 'idle' }); void V;
+  const op0 = g.lib ? g.lib.op(S.id) : 0, A = g.demo.acts(a).find((q) => q.id === 'demo' + id); R.si(!!A, 'al lado se puede colocar la carga', A && A.l); g.demo.nt = 0; const m = g.demo.act('demo' + id, a); void m; a.x = a.px = G.x - 40; pasos(g, 60 * 15); R.si(g.brokenIds.has(id) && !mine().length, 'al volar, el pueblo se queda a oscuras', `${n0} → ${mine().length}`); if (g.lib) R.si(g.lib.op(S.id) < op0, 'y a los vecinos no les gusta', `${op0.toFixed(2)} → ${g.lib.op(S.id).toFixed(2)}`);
+  const far = [G.x + 1500, G.y]; a.x = a.px = far[0]; a.y = a.py = far[1]; g.stream.prime(...far); pasos(g, 60 * 3); a.x = a.px = G.x - 20; a.y = a.py = G.y; g.stream.prime(a.x, a.y); pasos(g, 60); R.si([...g.stream.data.values()].some((q) => q.lights.some((l) => l.pw === id)) && !mine().length && g.brokenIds.has(id), 'al irse y volver, sigue a oscuras'); void D;
+  return R.fin();
+}

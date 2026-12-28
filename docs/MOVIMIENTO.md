@@ -33,3 +33,15 @@ La mano izquierda trabaja siempre por la izquierda y por debajo del arma (`armsL
 ## Rastro de sangre (`js/sim/spoor.js`)
 
 Quien sangra gotea: cada medio metro con una hemorragia grave, cada dos y pico con una leve. Las gotas sirven de rastro dos minutos y medio y la milicia sigue las de menos de cien segundos, hacia las más nuevas, con un tope de tramos. Vendarse lo corta. El perro las huele. Las huellas de quien pisa un charco duran el doble de pasos.
+
+## Por la espalda
+
+`js/sim/takedown.js`; los gestos, en `js/render/gestures.js` (`kchoke`, `kknife`, `kfloor` y los tres de quien lo sufre). A menos de 1,45 m, por detrás y solo a quien está tranquilo, con F. Mataleón (3,4 s, casi mudo), cuchillo (1,8 s, si hay otro a menos de
+11 m) y derribo (2,9 s, el único posible con el cuchillo si está agachado o sentado). El cuerpo cae sin grito y solo da la alarma quien lo esté mirando. Si te sueltas o te dan antes de acabar, se te echa encima.
+
+## Claymore
+
+`js/sim/claymore.js`. Se elige con J mientras se mantiene G y se clava mirando a donde se apunta: con mando (9, hasta 30 m) o con cable trampa. 420 bolas en 60 grados; de frente mata a 12 m y hiere a más de 20, y por detrás es peligrosa a menos de 3 m. La llevan el
+fusilero y el municionero, y hay en Humvees, camiones y arsenal. Con el cable no distingue: también lo hacen saltar un vecino o tú si corres.
+
+Pruebas: `node tests/run.mjs sigilo claymore`

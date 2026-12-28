@@ -1,5 +1,6 @@
 // Dibujo de lo que lleva sim/fires.js y sim/mines.js: los morteros con su caja, las granadas en el aire, el humo que tapa, las bengalas,
 // las minas del camino y los restos del dron. Solo lee la simulación.
+import { WIRE } from '../sim/claymore.js';
 import { clamp, rnd } from '../core/util.js';
 import { drawShell } from './rig.js';
 import { paintGun } from './gunArt.js';
@@ -55,7 +56,7 @@ export class FiresView {
       hole: tex((x) => { const gr = x.createRadialGradient(40, 40, 6, 40, 40, 36); gr.addColorStop(0, 'rgba(30,22,14,.75)'); gr.addColorStop(0.6, 'rgba(60,46,30,.45)'); gr.addColorStop(1, 'rgba(120,98,66,0)'); x.fillStyle = gr; x.fillRect(0, 0, 80, 80); }, 80, 80),
     };
   }
-  render(dt) { this.doTubes(); this.doShells(); this.doClouds(dt); this.doFlares(); this.doMines(); this.wires(); this.doWreck(); }
+  render(dt) { this.doTubes(); this.doShells(); this.doClouds(dt); this.doFlares(); this.doMines(); this.doClays(); this.doGates(dt); this.wires(); this.doWreck(); }
   doTubes() { const F = this.g.fires; if (!F) return; for (const [M, v] of this.tubes) if (!F.tubes.includes(M)) { v.destroy(); this.tubes.delete(M); } for (const M of F.tubes) { let v = this.tubes.get(M); if (!v) this.tubes.set(M, (v = new TubeView(this.g, M))); v.render(); } }
   // en el aire solo se la ve al salir y al caer: arriba no es más que un punto
   doShells() {
@@ -87,6 +88,24 @@ export class FiresView {
   doMines() {
     const g = this.g, R = g.renderer, L = g.mines.list, V = R.view0; if (!L.length || !V) return; for (const m of L) { if (m.x < V.x0 - 3 || m.y < V.y0 - 3 || m.x > V.x0 + V.vw + 3 || m.y > V.y0 + V.vh + 3) continue; let v = this.mines.get(m.id); if (v && v.st === m.st) continue; if (!v) { v = { s: new PX.Container() }; R.lowProps.addChild(v.s); this.mines.set(m.id, v); } v.st = m.st; v.s.removeChildren(); v.s.position.set(m.x, m.y); v.s.rotation = (m.id * 1.7) % 6.28;
       const put = (t, w, a) => { const q = new PX.Sprite(t); q.anchor.set(0.5); q.scale.set(w / t.width); q.alpha = a; v.s.addChild(q); return q; }; if (m.st < 2) put(this.T.dug, m.w ? 1.25 : 0.95, m.st ? 1 : 0.75); if (m.st === 1) put(this.T.mine, 0.42, 1); if (m.st === 2 && m.off) put(this.T.hole, 0.7, 0.8); }
+  }
+  // la barrera de cada control: un palo a rayas con su contrapeso, que se levanta cuando pasa un coche
+  doGates(dt) {
+    const g = this.g, L = g.traffic.C, M = this.gates || (this.gates = new Map()), R = g.renderer, V = R.view0, see = new Set(L.map((C) => C.id)); for (const [id, q] of M) if (!see.has(id)) { q.c.destroy({ children: true }); M.delete(id); } if (!V) return;
+    for (const C of L) {
+      const m = C.hw + 4; if (C.x < V.x0 - m || C.y < V.y0 - m || C.x > V.x0 + V.vw + m || C.y > V.y0 + V.vh + m) continue; let q = M.get(C.id); if (!q) { const c = new PX.Container(), s = new PX.Graphics(), p = new PX.Graphics(), b = new PX.Graphics(); c.position.set(C.x, C.y); c.rotation = C.a; c.addChild(s, p, b); p.position.set(0, -C.hw - 0.55); s.position.copyFrom(p.position); b.beginFill(0x1a1a17).drawRoundedRect(-0.2, -C.hw - 0.78, 0.4, 0.46, 0.05).endFill().beginFill(0x5a5c50).drawRoundedRect(-0.15, -C.hw - 0.73, 0.3, 0.36, 0.04).endFill(); R.lowTop.addChild(c); q = { c, s, p, k: 0, d: -1 }; M.set(C.id, q); }
+      const pass = g.vehicles.list.some((v) => !v.asleep && v.speed > 0.4 && Math.abs(v.x - C.x) < 13 && Math.abs(v.y - C.y) < 13 && Math.hypot(v.x - C.x, v.y - C.y) < v.def.L / 2 + 8.5); q.k += ((pass ? 1 : 0) - q.k) * Math.min(1, dt * 3.2); if (Math.abs(q.k - q.d) < 0.004) continue; q.d = q.k; const D = C.hw * 2 + 1.3, l = D * (1 - 0.86 * q.k), n = 9, e = q.k * 0.5, sd = g.sunShadow || [0.5, -0.2], ca = Math.cos(-C.a), sa = Math.sin(-C.a), hz = 0.9 + 2.6 * q.k, ox = (sd[0] * ca - sd[1] * sa) * hz * 0.5, oy = (sd[0] * sa + sd[1] * ca) * hz * 0.5; q.p.clear(); q.s.clear().lineStyle(0.1, 0x000000, 0.28).moveTo(0, 0).lineTo(ox + e, l + oy).lineStyle(0);
+      for (let i = 0; i < n; i++) q.p.lineStyle(0.11 + 0.03 * q.k, i % 2 ? 0xe8e4d8 : 0xb03a2a).moveTo(e * i / n, l * i / n).lineTo(e * (i + 1) / n, l * (i + 1) / n); q.p.lineStyle(0).beginFill(0x33342e).drawRoundedRect(-0.13, -0.62, 0.26, 0.42, 0.04).endFill();
+    }
+  }
+  // Claymore puestas: la placa curva vista desde arriba, sus patas, el cable hasta el mando y, si es de las de cable, el hilo cruzado
+  doClays() {
+    const g = this.g, L = g.clays.L, M = this.clays || (this.clays = new Map()), R = g.renderer; if (!L.length && !M.size) return; if (!this.cw) { this.cw = new PX.Graphics(); R.lowProps.addChild(this.cw); } const G = this.cw, sd = g.sunShadow || [0.5, -0.2]; G.clear(); const see = new Set(L); for (const [m, s] of M) if (!see.has(m)) { s.destroy({ children: true }); M.delete(m); }
+    for (const m of L) {
+      if (!M.has(m)) { const c = new PX.Container(), q = new PX.Graphics(); c.position.set(m.x, m.y); c.rotation = m.a; c.scale.set(0.0145); const arc = (r0, r1, o) => { const P = []; for (let i = 0; i <= 8; i++) { const t = -0.62 + 1.24 * i / 8; P.push(Math.cos(t) * r1 - o, Math.sin(t) * r1); } for (let i = 8; i >= 0; i--) { const t = -0.62 + 1.24 * i / 8; P.push(Math.cos(t) * r0 - o, Math.sin(t) * r0); } return P; }; q.beginFill(0x000000, 0.35).drawPolygon(arc(14.5, 19.5, 15).map((v, i) => v + (i % 2 ? sd[1] : sd[0]) * 9)).endFill(); for (const s of [-1, 1]) q.lineStyle(1.1, 0x9a9f9f).moveTo(-1, s * 7.6).lineTo(5.5, s * 9.6).moveTo(-1, s * 7.6).lineTo(-6, s * 9.2).lineStyle(0); q.beginFill(0x2b301d).drawPolygon(arc(14.2, 19.2, 15)).endFill().beginFill(0x646b44).drawPolygon(arc(14.9, 18.4, 15)).endFill().beginFill(0x868d62).drawPolygon(arc(17.3, 18.3, 15)).endFill(); q.beginFill(0x3a3f28).drawRect(0.6, -1.7, 3, 3.4).endFill().beginFill(0x15171a).drawCircle(-0.4, -7, 1.3).drawCircle(-0.4, 7, 1.3).endFill(); c.addChild(q); R.lowProps.addChild(c); M.set(m, c); }
+      if (m.w && m.s) { const [ax, ay, bx, by] = m.s; G.lineStyle(0.03, 0x120f0a, 0.45).moveTo(ax + sd[0] * 0.2, ay + sd[1] * 0.2).lineTo(bx + sd[0] * 0.2, by + sd[1] * 0.2); G.lineStyle(0.02, 0xc9c6b6, 0.85).moveTo(ax, ay).lineTo(bx, by).moveTo(m.x, m.y).lineTo((ax + bx) / 2, (ay + by) / 2).lineStyle(0); for (const [x, y] of [[ax, ay], [bx, by]]) G.beginFill(0x2b1d11).drawCircle(x, y, 0.045).endFill().beginFill(0x8a6a44).drawCircle(x - 0.01, y - 0.01, 0.026).endFill(); }
+      else if (!m.w) { const a = m.by && g.actors.find((q) => q.id === m.by), x1 = a ? a._dx ?? a.x : m.x - Math.cos(m.a) * 0.7, y1 = a ? a._dy ?? a.y : m.y - Math.sin(m.a) * 0.7, D = Math.hypot(x1 - m.x, y1 - m.y), n = Math.max(3, Math.ceil(D / 0.7)), nx = -(y1 - m.y) / (D || 1), ny = (x1 - m.x) / (D || 1); let px = m.x - Math.cos(m.a) * 0.03, py = m.y - Math.sin(m.a) * 0.03; for (let i = 1; i <= n; i++) { const u = i / n, w = (Math.sin(u * D * 0.7 + m.id * 2) * 0.16 + Math.sin(u * D * 1.9) * 0.05) * Math.sin(u * Math.PI) * Math.min(1, (WIRE - D) / 14 + 0.15), x = m.x + (x1 - m.x) * u + nx * w, y = m.y + (y1 - m.y) * u + ny * w; G.lineStyle(0.028, 0x17190f, 0.8).moveTo(px, py).lineTo(x, y); px = x; py = y; } G.lineStyle(0); if (!a) G.beginFill(0x2b301d).drawRoundedRect(x1 - 0.06, y1 - 0.04, 0.12, 0.08, 0.02).endFill().beginFill(0x737a50).drawRoundedRect(x1 - 0.045, y1 - 0.028, 0.09, 0.05, 0.015).endFill(); }
+    }
   }
   // dron caído: ala partida, fuselaje y la zanja que abrió al caer
   doWreck() {

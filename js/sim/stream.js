@@ -4,6 +4,7 @@
 //  · los personajes duermen: conservan todo su estado, y los que iban de camino siguen avanzando por la red de caminos;
 //  · lo que se ha cambiado (puertas, cristales, objetos rotos, botín) queda apuntado y se repone al volver.
 // El anfitrión carga la zona de todos y es quien crea a la milicia; un invitado carga solo la suya, con la misma semilla.
+import { dark } from './power.js';
 import { Actor } from './actors.js';
 import { AI, Squad, alone } from './ai.js';
 import { Emplacement } from './emplacements.js';
@@ -63,7 +64,7 @@ export class Stream {
     for (const id of D.doors) g.doors.detach(id); for (const id of D.refs) { const r = g.refs.get(id); if (r && --r.n === 0) { if (r.hp0 !== undefined) g.propHp.set(id, r.hp); g.refs.delete(id); } }
     W.uninstall(k); this.lights(); for (const a of g.actors.slice()) if (a.ai && !a.human && !W.loadedAt(a.x, a.y)) this.sleep(a.ai); for (const M of g.emplacements) M.off = !W.loadedAt(M.x, M.y); this.n.out++; this.n.msOut.push(performance.now() - t0);
   }
-  lights() { const L = []; for (const D of this.data.values()) for (const l of D.lights) if (l.fire || (l.night && this.g.night)) L.push(l); if (this.g.night && this.g.zeus) for (const p of this.g.zeus.props.values()) if (p.type === 'foco' && !p.broken && this.W.loadedAt(p.x, p.y)) L.push({ x: p.x + Math.cos(p.rot) * 0.4, y: p.y + Math.sin(p.rot) * 0.4, z: 4.2, r: 25, color: [0.86, 0.93, 1], int: 1.75, night: 1, kind: 'foco' }); this.g.lights = L; for (const M of this.g.emplacements) M.off = !this.W.loadedAt(M.x, M.y); }
+  lights() { const L = []; for (const D of this.data.values()) for (const l of D.lights) if (l.fire || (l.night && this.g.night && !dark(this.g, l))) L.push(l); if (this.g.night && this.g.zeus) for (const p of this.g.zeus.props.values()) if (p.type === 'foco' && !p.broken && this.W.loadedAt(p.x, p.y)) L.push({ x: p.x + Math.cos(p.rot) * 0.4, y: p.y + Math.sin(p.rot) * 0.4, z: 4.2, r: 25, color: [0.86, 0.93, 1], int: 1.75, night: 1, kind: 'foco' }); this.g.lights = L; for (const M of this.g.emplacements) M.off = !this.W.loadedAt(M.x, M.y); }
   // ---------- milicia
   // a partir de aquí cada trozo nuevo trae a los suyos (la primera vez que se carga)
   begin() { this.open = true; this.W.coarse(); // el plano grueso de rutas, durante la carga y no en la primera búsqueda

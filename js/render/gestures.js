@@ -9,6 +9,24 @@ const hold = (t, a = 0.18, b = 0.82) => ease(Math.min(t / a, (1 - t) / (1 - b)))
 const box = (g, x, y, w, h, c, r = 1) => g.beginFill(c).drawRoundedRect(x, y, w, h, r).endFill();
 const L0 = [20, -13], R0 = [20, 13];
 export const DRAW = {
+  // ---- por la espalda (sim/takedown.js). La víctima está medio metro delante, de espaldas, así que su cuello queda en x ≈ 47
+  // mataleón: el brazo derecho le rodea el cuello hasta el hombro contrario, el izquierdo pasa por detrás de la nuca y cierra. Aprieta a tirones, y al final lo acompaña al suelo
+  kchoke({ t, s, fx, k }) {
+    const on = ease(t / 0.13), sq = t > 0.16 && t < 0.84 ? 1 : 0, p = sq * (0.6 + 0.4 * S(s * 7)), low = ease((t - 0.84) / 0.12), r = mix(mix([30, 24], [51 - p * 2, -9], on), [58, 10], low), l = mix(mix([28, -22], [36 + p, 3], ease((t - 0.07) / 0.14)), [56, -12], low);
+    void fx; void k; return { g: 'hang', l, r, h: [6 - 2 * p, -7 * on * (1 - low), -0.32 * on * (1 - low)], f: 8 * on - 5 * sq * (1 - low) + 9 * low, w: (-0.2 + 0.05 * S(s * 5)) * on * (1 - low) };
+  },
+  // cuchillo: la izquierda le tapa la boca y le echa la cabeza atrás; la derecha entra por el lado del cuello y tira
+  kknife({ t, s, fx, k }) {
+    const on = ease(t / 0.12), l = mix([26, -20], [56, -2], on), pre = [30, 34], r = way(t, [[0, [22, 20]], [0.2, pre], [0.32, [50, 10]], [0.46, [49, 9]], [0.58, [40, 20]], [0.78, [38, 24]], [1, R0]]), a = t < 0.32 ? -0.9 : t < 0.5 ? -1.9 : -1.2, c = C(a), n = S(a), j = t > 0.3 && t < 0.5 ? S(s * 40) * 0.8 : 0;
+    fx.beginFill(0x23241f).drawPolygon([r[0] - c * 5 - n * 1.6, r[1] - n * 5 + c * 1.6, r[0] + c * 5 - n * 1.6, r[1] + n * 5 + c * 1.6, r[0] + c * 5 + n * 1.6, r[1] + n * 5 - c * 1.6, r[0] - c * 5 + n * 1.6, r[1] - n * 5 - c * 1.6]).endFill().beginFill(t > 0.34 ? 0x9a5a52 : 0xb9bec2).drawPolygon([r[0] + c * 5 - n * 1.5, r[1] + n * 5 + c * 1.5, r[0] + c * 19, r[1] + n * 19, r[0] + c * 5 + n * 1.5, r[1] + n * 5 - c * 1.5]).endFill(); void k;
+    return { g: 'hang', l: [l[0] + j, l[1]], r, h: [5, -3 * on, -0.12 * on], f: 7 * on, w: t < 0.32 ? 0.3 * ease(t / 0.2) : 0.3 - 0.5 * ease((t - 0.32) / 0.12) + 0.2 * ease((t - 0.6) / 0.3) };
+  },
+  // derribo: lo agarra de los hombros, tira hacia atrás mientras le hunde la corva, y ya en el suelo le cruza el antebrazo en la garganta
+  kfloor({ t, s }) { const on = ease(t / 0.1), dn = ease((t - 0.24) / 0.12), p = t > 0.42 && t < 0.9 ? 0.5 + 0.5 * S(s * 8) : 0, l = mix(mix(L0, [44, -15], on), [49, 9 - p], dn), r = mix(mix(R0, [44, 15], on), [50 - p * 2, -8], dn); return { g: 'hang', l, r, h: [4 + 5 * dn, 0, 0.12 * S(s * 3) * dn], f: 6 * on + 7 * dn - (t > 0.1 && t < 0.3 ? 9 * S((t - 0.1) / 0.2 * Math.PI) : 0), w: 0.16 * dn + 0.03 * S(s * 8) }; },
+  // quien lo sufre: tira del brazo que le ahoga, patea y se retuerce; a la mitad se le van las fuerzas
+  kheld({ t, s }) { const f = 1 - ease((t - 0.42) / 0.34), j = S(s * 17) * 2.2 * f, l = mix([-2, -23], [14 + j, -6 + S(s * 11) * 2 * f], ease(t / 0.08) * (0.12 + 0.88 * f)), r = mix([-4, 24], [15 - j, 7 + C(s * 13) * 2 * f], ease(t / 0.08) * (0.12 + 0.88 * f)); return { g: 'hang', l, r, h: [-5 - 3 * (1 - f), S(s * 9) * 2 * f, S(s * 8) * 0.3 * f + 0.25 * (1 - f)], f: -4 + S(s * 12) * 1.6 * f, w: S(s * 6.5) * 0.2 * f }; },
+  kstab({ t, s }) { const f = 1 - ease((t - 0.45) / 0.3), j = S(s * 21) * 2 * f; return { g: 'hang', l: mix([-2, -22], [15 + j, -4], ease(t / 0.12) * f), r: mix([-3, 23], t < 0.34 ? [17 - j, 4] : [9 + j, 9], ease(t / 0.16) * f), h: [-6 + 4 * (1 - f), 2, 0.35 * f], f: -5 + 13 * (1 - f), w: S(s * 9) * 0.12 * f }; },
+  kdrop({ t, s }) { const fl = 1 - ease((t - 0.26) / 0.12), f = 1 - ease((t - 0.55) / 0.3), j = S(s * 15) * 2.5 * f, on = ease(t / 0.1); return { g: 'hang', l: mix([-3, -23], fl > 0.1 ? [6 + j, -40] : [15 + j, -6], on * f), r: mix([-3, 23], fl > 0.1 ? [3 - j, 41] : [16 - j, 6], on * f), h: [-7 * f, 0, S(s * 10) * 0.25 * f], f: -9 * on * f, w: S(s * 7) * 0.22 * f }; },
   // el perro le tiene el antebrazo derecho: tira de él hacia atrás, lo empuja con la otra mano y no consigue soltarse
   bitten({ s }) { const j = S(s * 13) * 2.4 + S(s * 5.3) * 2.6, p = Math.max(0, S(s * 3.1)); return { g: 'hang', l: [27 + p * 7, 8 + p * 9], r: [22 + j, 31 - j * 0.6], h: [2, 5, 0.62 + S(s * 4) * 0.1], f: 4 + j * 0.8, w: 0.3 + j * 0.03 }; },
   // registrar: palpa los bolsillos, abre una tapa, saca algo, lo mira y lo aparta; cada vuelta empieza por otro sitio

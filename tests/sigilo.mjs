@@ -1,0 +1,23 @@
+// Eliminar por la espalda (js/sim/takedown.js): solo a quien no sabe que estás ahí y desde detrás; tres maneras; sin ruido; en red.
+import { partida, pasos, NIGHT } from './headless.mjs';
+import { red } from './enlace.mjs';
+import { informe } from './comprobar.mjs';
+const D = Math.hypot;
+export default async function () {
+  const R = informe('Por la espalda');
+  const monta = (o = {}) => { const g = partida({ map: 'proc', seed: 77, env: o.env }), a = g.player.a, W = g.world; g.overT = true; for (const m of g.squad) { m.roe = 'hold'; m.a.ghost = 1; } let c = null; for (let y = 20; y < W.hm - 20 && !c; y++) for (let x = 20; x < W.wm - 40; x++) { let ok = 1; for (let d = -4; d < 24 && ok; d += 0.5) for (const q of [-4, -2, 0, 2, 4]) if (W.block[W.idx(x + d, y + q)]) ok = 0; if (ok) { c = [x, y]; break; } }
+    const H = g.hostiles.filter((h) => !h.a.mount && !h.a.veh), v = H[o.k || 0], w = H[(o.k || 0) + 1]; for (const h of g.hostiles.slice()) if (h !== v && h !== w) g.zeus.gone(h.a); const at = (q, x, y, dir) => { q.x = q.px = x; q.y = q.py = y; q.aim = dir; q.vx = q.vy = 0; }; for (const h of [v, w]) { h.set('idle'); h.path = null; h.a.sit = null; h.a.crouch = false; h.post = -1; } at(v.a, c[0], c[1], 0); at(w.a, c[0] + (o.lejos ?? 60), c[1] + 1, o.mira ?? 0); if (o.lejos === undefined) g.zeus.gone(w.a); at(a, c[0] - 1, c[1] + 0.1, 0); v.update0 = v.update; g.inp.wx = c[0] + 5; g.inp.wy = c[1]; return { g, a, v, w, o: v.a, at, c }; };
+  const f = (g) => { g.inp.keys.add('KeyF'); g.inp.press.add('KeyF'); };
+  const seen = new Set();
+  for (let k = 0; k < 7; k++) {
+    const { g, a, v, o } = monta({ k, env: NIGHT }); pasos(g, 1); const A = g.takedown.acts(a); if (!A.length) { R.si(false, 'por detrás de un centinela se ofrece', v.state); continue; } f(g); pasos(g, 1); g.inp.keys.delete('KeyF'); const t = a.act && a.act.type; seen.add(t); let mv = 0, x0 = o.x; for (let q = 0; q < 60 * 4 && o.alive; q++) { pasos(g, 1); mv = Math.max(mv, D(o.x - x0)); }
+    if (k < 3) R.si(!o.alive && a.alive && !v.g.hostiles.some((h) => h.state === 'combat'), 'el centinela cae sin que nadie pelee', `${t}, lo arrastra ${mv.toFixed(2)} m, ${o.health.cause}`); pasos(g, 60); if (k === 0) R.si(!a.act && [...g.loot.boxes.values()].some((b) => D(b.x - o.x, b.y - o.y) < 1.5), 'el cuerpo queda ahí, con lo suyo, y tú libre');
+  }
+  R.si(seen.has('kchoke') && seen.has('kfloor'), 'no siempre es la misma', [...seen].join(', '));
+  { const { g, a, o, at, c } = monta(); at(a, c[0] + 1, c[1], Math.PI); R.si(!g.takedown.ok(a, o), 'de frente, no'); at(a, c[0], c[1] + 1, 0); R.si(!g.takedown.ok(a, o), 'de lado, tampoco'); at(a, c[0] - 1, c[1], 0); g.hostiles[0].set('combat'); R.si(!g.takedown.ok(a, o), 'si ya está peleando, tampoco'); }
+  { const { g, a, o } = monta({ lejos: 6, mira: 0 }); f(g); pasos(g, 1); R.si(a.act && a.act.type === 'kknife', 'con otro cerca, el cuchillo', a.act && a.act.type); g.inp.keys.clear(); for (let q = 0; q < 200 && o.alive; q++) pasos(g, 1); const w = g.hostiles.find((h) => h.a.alive); R.si(!o.alive && w.state !== 'combat', 'y el otro, de espaldas, no se entera', w.state); }
+  { const { g, o, w } = monta({ lejos: 6, mira: Math.PI, env: NIGHT }); f(g); pasos(g, 1); g.inp.keys.clear(); for (let q = 0; q < 200 && o.alive; q++) { w.a.aim = Math.PI; pasos(g, 1); } pasos(g, 30); R.si(w.state !== 'idle' && w.state !== 'patrol', 'si lo está mirando, da la alarma', w.state); }
+  { const { g, a, v, o } = monta(); f(g); pasos(g, 40); g.inp.keys.clear(); a.act = null; pasos(g, 30); R.si(o.alive && v.state === 'combat' && !o.silBy, 'si lo sueltas a medias, sabe quién eres', v.state); }
+  { const C = red(2, { map: 'proc', mode: 'limpiar', seed: 77, roster: [{ name: 'A', role: 'rifle' }, { name: 'B', role: 'rifle' }] }), [H, B] = C.G; try { C.pasos(60); H.overT = true; const v = H.hostiles.find((h) => !h.a.mount && !h.a.veh); for (const h of H.hostiles.slice()) if (h !== v) H.zeus.gone(h.a); for (const m of H.squad) { m.roe = 'hold'; m.a.ghost = 1; } H.player.a.ghost = 1; v.set('idle'); v.a.sit = null; v.a.crouch = false; const b = B.player.a; b.x = b.px = v.a.x - Math.cos(v.a.aim) * 0.9; b.y = b.py = v.a.y - Math.sin(v.a.aim) * 0.9; C.pasos(12); const o = B.net.byId.get(v.a.id), A = B.takedown.acts(b); if (A.length) B.net.toHost({ t: 'opact', id: A[0].id, by: b.id }); C.pasos(14); const t = b.act && b.act.type, vt = o.act && o.act.type; C.pasos(60 * 4); R.si(A.length && t && vt && !v.a.alive && !o.alive && !b.act, 'en red: el invitado lo coge por detrás y en todas partes cae', `${t} / ${vt}`); } finally { C.fin?.(); C.cerrar?.(); } }
+  return R.fin();
+}

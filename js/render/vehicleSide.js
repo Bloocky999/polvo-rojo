@@ -12,7 +12,7 @@ export function wheelSide(r, mil) { // rueda de perfil: taqueado, flanco, llanta
   x.fillStyle = '#2d2b23'; x.beginPath(); x.arc(0, 0, r * 0.12, 0, TAU); x.fill(); return c;
 }
 export function sideTex(D, col) {
-  const H = D.H, L = D.L, B = D.body, tr = D.id === 'truck', tc = D.id === 'technical', { c, x } = mk(L, H + 0.5, 0.1), Z = (z) => -H / 2 - 0.1 + z, rng = new RNG(D.mass + col.charCodeAt(2)), dk = tone(col, 0.7), lt = tone(col, 1.16);
+  const H = D.H, L = D.L, B = D.body, tr = D.id === 'truck', tc = D.id === 'technical' || D.id === 'camioneta', { c, x } = mk(L, H + 0.5, 0.1), Z = (z) => -H / 2 - 0.1 + z, rng = new RNG(D.mass + col.charCodeAt(2)), dk = tone(col, 0.7), lt = tone(col, 1.16);
   const P = (pts) => { x.beginPath(); pts.forEach(([a, z], i) => (i ? x.lineTo(a, Z(z)) : x.moveTo(a, Z(z)))); x.closePath(); }, fill = (pts, f) => { P(pts); x.fillStyle = f; x.fill(); }, ln = (pts, w, f) => { x.strokeStyle = f; x.lineWidth = w; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); pts.forEach(([a, z], i) => (i ? x.lineTo(a, Z(z)) : x.moveTo(a, Z(z)))); x.stroke(); }, box = (a, b, z0, z1, f, r = 0.03) => { x.fillStyle = f; rr(x, (a + b) / 2, Z((z0 + z1) / 2), b - a, z1 - z0, r); x.fill(); };
   const W = D.comps.filter((q) => q.wheel && q.y > 0), ax = tr ? [...W.map((q) => q.x), -0.75] : W.map((q) => q.x), R = W[0].r;
   // ---- bajos: ruedas del otro lado, bastidor, ejes con sus diferenciales, árbol, depósito y escape

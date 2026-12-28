@@ -24,7 +24,8 @@ export class Reflex {
     this.B = B; this.t = 0; this.mode = 'up'; this.steps = 0; this.wy = 0; this.phase = R() * 6; this.d = [C(o.ang), S(o.ang)]; this.part = o.part || 'thorax'; this.feet = [0, 1].map((i) => { const p = B.P[FL + i]; return { x: p.x, y: p.y, z: p.r, sw: null, on: 1 }; }); this.lw = [1, 1]; this.bend = 0; this.hold = 1; this.life = 0; this.wallT = 0;
     const E = o.E || 0, part = this.part, r = R(), run = H(o.vx || 0, o.vy || 0), big = cl(E / 3000, 0, 1.4); let push = 0.45 + big * 0.95 + R() * 0.35, k;
     // hasta cuándo aguantan, en segundos: [empiezan a fallar, ya no pueden] las piernas, el tronco y los brazos; pasos que da como mucho; y lo que tarda en apagarse en el suelo
-    if (o.boom || run > 4.2) { k = { l: [0, 0.05], t: [0.05, 0.5], a: [0.5, 1.4], n: 0, life: rr(0, 1.4) }; push = o.boom ? 1.6 + big * 2 : 0.4; this.toss(o.boom ? 1.2 + big * 2.2 : 0.8 + run * 0.18); }
+    if (o.soft) { k = { l: [0, 0.3], t: [0.2, 0.75], a: [0, 0.35], n: 0, life: 0 }; push = 0.1; this.hold = 0; }
+    else if (o.boom || run > 4.2) { k = { l: [0, 0.05], t: [0.05, 0.5], a: [0.5, 1.4], n: 0, life: rr(0, 1.4) }; push = o.boom ? 1.6 + big * 2 : 0.4; this.toss(o.boom ? 1.2 + big * 2.2 : 0.8 + run * 0.18); }
     else if (part === 'head') { if (r < 0.8) { k = { l: [0, 0.06], t: [0, 0.16], a: [0, 0.05], n: 0, life: 0 }; push *= 0.55; } else { k = { l: [0.35, 0.7], t: [0.5, 0.9], a: [0.2, 0.6], n: 0, life: 0 }; this.stiff = 1; push *= 0.9; } this.hold = 0; } // de cada cinco, uno cae tieso como una tabla
     else if (o.bleed) { k = { l: [rr(0.4, 0.9), rr(1.2, 1.9)], t: [rr(1.1, 1.6), rr(2, 2.7)], a: [1.6, 3], n: 3, life: rr(1, 3) }; push = 0.18; this.bend = 0.2; }
     else if (part === 'stomach') { k = { l: [rr(0.35, 0.9), rr(1, 1.8)], t: [rr(1, 1.6), rr(1.9, 2.6)], a: [2.4, 4], n: 4, life: rr(2.5, 5.5) }; this.bend = rr(0.35, 0.6); push *= 0.85; }

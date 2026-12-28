@@ -222,6 +222,8 @@ const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('gu
   }
   // ------------------------------------------------ emisores en bucle y ambiente
   dropEmitters(k) { for (const e of this.emit) if (e.ck === k) { try { e.s.stop(); } catch (x) {} for (const n of [e.s, e.g, e.f, e.pn, e.sd]) n.disconnect(); } this.emit = this.emit.filter((e) => e.ck !== k); }
+  // una máquina que se para: el tono se viene abajo y calla
+  hush(key, x, y) { const t = this.ctx.currentTime; for (const e of this.emit.slice()) { if (e.key !== key || Math.hypot(e.x - x, e.y - y) > 2.5) continue; try { e.s.playbackRate.setTargetAtTime(0.25, t, 0.5); e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t + 0.3, 0.45); e.s.stop(t + 3); } catch (q) {} this.emit.splice(this.emit.indexOf(e), 1); } }
   addEmitter(key, x, y, gain, ck) {
     const C = this.ctx, b = this.buf.get('loop_' + key); if (!b) return;
     const s = C.createBufferSource(); s.buffer = b[0]; s.loop = true; s.playbackRate.value = rnd(0.96, 1.04);

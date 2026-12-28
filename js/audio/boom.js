@@ -11,7 +11,7 @@ import { GM } from '../world/materials.js';
 const KIND = {
   gl: { near: 'ex_gl', far: 'exf_s', k: 12, b: 1.6, deb: 0.45, fr: 5 }, frag: { near: 'ex_frag', far: 'exf_s', k: 10, b: 2, deb: 0.6, fr: 6 }, heat: { near: 'ex_heat', far: 'exf_m', k: 15, b: 3.6, deb: 0.8, fr: 4 },
   he: { near: 'ex_mort', far: 'exf_m', k: 17, b: 4.4, deb: 1, fr: 8, rate: 0.9 }, mort: { near: 'ex_mort', far: 'exf_m', k: 15, b: 3.8, deb: 1, fr: 8 }, big: { near: 'ex_big', far: 'exf_b', k: 15, b: 5.6, deb: 1.3, fr: 3 },
-  fuel: { near: 'ex_fuel', far: 'exf_m', k: 5, b: 2.6, deb: 0.3, fr: 0 }, cook: { near: 'ex_big', far: 'exf_b', k: 14, b: 5, deb: 1, fr: 5, plus: 'ex_fuel', metal: 1 }, stun: { near: 'ex_stun', far: null, k: 12, b: 0.8, deb: 0, fr: 0 }, bolt: { near: 'thunder', far: null, k: 8, b: 4, deb: 0, fr: 0 },
+  clay: { near: 'ex_frag', far: 'exf_m', k: 14, b: 3.2, deb: 0.8, fr: 5, rate: 0.88 }, fuel: { near: 'ex_fuel', far: 'exf_m', k: 5, b: 2.6, deb: 0.3, fr: 0 }, cook: { near: 'ex_big', far: 'exf_b', k: 14, b: 5, deb: 1, fr: 5, plus: 'ex_fuel', metal: 1 }, stun: { near: 'ex_stun', far: null, k: 12, b: 0.8, deb: 0, fr: 0 }, bolt: { near: 'thunder', far: null, k: 8, b: 4, deb: 0, fr: 0 },
 };
 const AM = { at4hedp: 'he', og15v: 'he', at4cs: 'mort', c4: 'big', cook: 'cook', fuel: 'fuel' };
 const kindOf = (kind, am) => KIND[AM[am]] || (kind === 'rpg' ? KIND.heat : kind === 'mine' ? KIND.big : KIND[kind]) || KIND.frag;

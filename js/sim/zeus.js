@@ -69,11 +69,11 @@ export class Zeus {
     for (const q of ais) if (q.civ) { q.set('life'); q.todo = null; q.goto(w.x, w.y); } return out;
   }
   // ---------------------------------------------------------------- vehículos
-  vehicle(k, x, y, h = 0, crew) {
-    const g = this.g, V = g.vehicles; if (!VEHS[k] || !this.room('veh')) return null; let v = V.add({ type: k, x, y, h, color: this.nid++ % 3 }), ok = false; for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2.5, 2.5], [-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5]]) { if (this.fits(v, x + dx, y + dy, h)) { v.x = v.px = x + dx; v.y = v.py = y + dy; ok = true; break; } }
+  vehicle(k, x, y, h = 0, crew, col) {
+    const g = this.g, V = g.vehicles; if (!VEHS[k] || !this.room('veh')) return null; let v = V.add({ type: k, x, y, h, color: col ?? this.nid++ % 3 }), ok = false; for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2.5, 2.5], [-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5]]) { if (this.fits(v, x + dx, y + dy, h)) { v.x = v.px = x + dx; v.y = v.py = y + dy; ok = true; break; } }
     if (!ok) { V.drop(v); return null; } v.zeus = 1; v.fuel = v.def.fuel; v.dirty = true; if (crew !== undefined && crew !== null) this.crew(v, crew); return v;
   }
-  fits(v, x, y, h) { const V = this.g.vehicles, W = this.g.world; if (!W.loadedAt(x, y)) return false; if (v.stamp) V.unstamp(v); return !V.probe(v, x, y, h).n && !V.list.some((o) => o !== v && !o.away && dist(o.x, o.y, x, y) < Math.max(o.def.W, v.def.W) + 1.2); }
+  fits(v, x, y, h) { const V = this.g.vehicles, W = this.g.world; if (!W.loadedAt(x, y)) return false; if (v.stamp) V.unstamp(v); { const c = Math.cos(h), s = Math.sin(h), D = v.def; /* un poste que quede debajo no toca el contorno, pero lo deja clavado */ for (let l = -D.L / 2 + 0.1; l < D.L / 2; l += 0.18) for (let w = -D.W / 2 + 0.1; w < D.W / 2; w += 0.18) { const i = W.idx(x + c * l - s * w, y + s * l + c * w); if (i < 0 || V.solid(W, i, D)) return false; } } return !V.probe(v, x, y, h).n && !V.list.some((o) => o !== v && !o.away && dist(o.x, o.y, x, y) < Math.max(o.def.W, v.def.W) + 1.2); }
   seatsOf(v) { return SEATS[v.type] || v.def.seats.map((q, i) => i); }
   // dotación mínima: conductor, y artillero si lleva arma
   crew(v, side) { const G = this.group(side), L = this.seatsOf(v).filter((s) => !(v.seats[s] && v.seats[s].alive)), n = v.def.guns.length ? (v.def.body.ifv ? 3 : 2) : 1; for (const s of L.slice(0, n)) { const ai = this.unit(side ? 'm_akm' : 's_rifle', v.x, v.y, v.h, G); if (!ai) break; this.g.vehicles.sit(v, s, ai.a); ai.seat = [v, s]; } this.tidy(); v.dirty = true; return G; }

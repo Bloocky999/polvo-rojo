@@ -9,6 +9,10 @@ import { Evac } from './evac.js';
 import { Traps } from './traps.js';
 import { Yields, captiveLook } from './yield.js';
 import { mateDown } from './drill.js';
+import { Traffic } from './traffic.js';
+import { Power } from './power.js';
+import { Claymore } from './claymore.js';
+import { Takedown } from './takedown.js';
 import { sight } from './ranges.js';
 import { POOL } from './names.js';
 import { World, F_GLASS, F_WIN, F_PROP } from '../world/grid.js';
@@ -21,7 +25,7 @@ import { thin, arm } from '../world/milicia.js';
 import { Stream, SyncGen } from './stream.js';
 import { removeProp, CAT } from '../world/props.js';
 import { SMP } from '../world/materials.js';
-import { Emitter, clamp, dist, fbm, seedSim, srnd, S } from '../core/util.js';
+import { angDiff, Emitter, clamp, dist, fbm, seedSim, srnd, S } from '../core/util.js';
 import { NullFX, NullAudio } from './ports.js';
 import { Actor } from './actors.js';
 import { Ballistics } from './ballistics.js';
@@ -110,7 +114,7 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 // vets: experiencia de cada compañero por su nombre, fuera de la campaña
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
-  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g)];
+  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g), new Takedown(g), new Claymore(g), new Power(g), new Traffic(g)];
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -234,6 +238,8 @@ function stay(g, a) {
   const N = L.filter((m) => !m.a.veh), cx = N.reduce((s, m) => s + m.a.x, 0) / (N.length || 1), cy = N.reduce((s, m) => s + m.a.y, 0) / (N.length || 1); L.forEach((m, k) => { const far = !N.length || m.a.veh || dist(m.a.x, m.a.y, cx, cy) > 45; m.leaderA = a; if (m.canine || m.freed || far) m.order = { type: 'hold', far: 1, x: m.a.x, y: m.a.y, dir: m.a.aim }; else m.command('defend', cx, cy, null, { k, n: N.length }); m.path = null; m.waitFor = a.id; });
   const s = L.find((m) => !m.canine && !m.pris && g.squad.includes(m)); if (s) g.later(2.6, () => s.a.alive && !s.a.downed && s.callout('Nos quedamos aquí. Avisa cuando quieras que vayamos.', 'wait_here'));
 }
+// ha caído sin un ruido (takedown.js): solo se entera quien lo esté mirando
+function hushed(g, a) { for (const h of g.hostiles) { const o = h.a; if (!o.alive || o === a || o.downed || o.asleep || dist(o.x, o.y, a.x, a.y) > (g.night ? 9 : 32) || Math.abs(angDiff(Math.atan2(a.y - o.y, a.x - o.x), o.aim)) > 1.1 || !g.world.los(o.x, o.y, 1.5, a.x, a.y, 0.9)) continue; if (h.state === 'idle' || h.state === 'patrol' || h.state === 'suspicious') { h.set('alert'); h.alertGoal = { x: a.x, y: a.y }; h.voiceT = 0; h.say('man_down', 1); } } }
 function onDeath(g, a, killer) {
   if (a.team === 2) { g.civil.onDeath(a, killer); return; }
   const Z = g.zeus, me = Z && Z.body ? Z.body.a : g.player.a; // con Zeus dentro de otro soldado, el operador sigue siendo el de siempre
@@ -244,6 +250,7 @@ function onDeath(g, a, killer) {
   if (a.team === 0) { const m = g.squad.find((q) => q.a === a); if (m && alive.length) alive[0].callout(`¡${m.name} ha caído!`, 'man_down'); if (killer && killer.team === 1) { const k = g.hostiles.find((h) => h.a === killer); if (k) g.later(srnd(0.6, 1.4), () => k.say('taunt', 0.7)); } else if (m) g.hud?.toast(`${m.name} ha caído`); return; }
   if (killer === g.player.a) g.player.kills++; if (killer && killer.team === 0 && !(a.ai && a.ai.man)) killer.kc = (killer.kc || 0) + 1; // las de la guerra las cuenta war/front.js
   // grito de muerte (no en impactos a la cabeza), compañero caído y confirmación de baja del equipo
+  if (a.hush) { hushed(g, a); return; }
   if (!(a.lastHit && a.lastHit.part === 'head') && S.next() < 0.75) g.audio?.speak('qaliri', 'death', a.x, a.y, a.id % 8);
   mateDown(g, a); { const by = g.hostiles.filter((h) => h.a.alive && h.a !== a && !h.a.downed && dist(h.a.x, h.a.y, a.x, a.y) < 18 && g.world.los(h.a.x, h.a.y, 1.5, a.x, a.y, 0.6)); const w = by[(S.next() * by.length) | 0]; if (w) g.later(srnd(0.4, 1.2), () => { if (w.a.alive) { w.voiceT = 0; w.say('man_down', 0.75); } }); }
   { const sm = g.squad.find((q) => q.a === killer); if (sm && S.next() < 0.55) { const txt = ['¡Abatido!', 'Uno menos.', 'Lo tengo.'][(S.next() * 3) | 0]; g.later(srnd(0.5, 1.2), () => sm.a.alive && sm.callout(txt, 'target_down')); } }

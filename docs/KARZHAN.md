@@ -121,3 +121,19 @@ arco de color de cada pueblo en el mapa y en el aviso al entrar. Por debajo de 0
 
 ## Mandar a Outlaw y a Bulldog desde la rueda
 En la rueda de órdenes salen siempre, estén donde estén (van por radio): «Seguidnos», «Id ahí», «Asaltad» y «A lo vuestro» (`Companies.radio`, coal.js). Siguiendo (`k: 'seg'`), van a unos metros y toman posiciones alrededor cuando paráis; si están lejos vienen en sus vehículos, y si vais a pie y están cerca los dejan. «Id ahí» (`k: 'pt'`) es un punto cualquiera y lo aguantan hasta otra orden. «Asaltad» sobre un sitio de la milicia es la misma orden que la del mapa, así que tiene que estar en el frente; en otro punto, limpian la zona y se quedan. Su número en la rueda es `CO_ID` más su posición: el 0 significa «ninguna».
+
+## Dejar un pueblo a oscuras
+
+`js/sim/power.js`; quién cuelga de qué, en `feeds` y `wire` (`js/world/territory.js`). Cada pueblo tiene un grupo electrógeno en la calle y todas sus farolas cuelgan de él; una capital tiene cuatro, uno por zona. Se vuela con una
+carga (F), un cohete, un mortero o varias granadas. Sin luz, la milicia ve a diez metros en vez de a cincuenta, la mitad de los guardias enciende la linterna y la opinión del pueblo baja. No se repara. No se guarda aparte: basta con que el objeto esté roto.
+
+## Tráfico de vecinos y controles
+
+`js/sim/traffic.js`. Hay 91 coches con dueño fijo: dos por pueblo, ocho por capital y uno por fábrica. Salen de donde están aparcados, van por carretera y vuelven; lejos se calcula, y con terreno cargado son coches de verdad que entran por el borde.
+Con jugadores delante, el dueño sale de una casa andando. Un coche destruido no se repone. De noche casi no circulan. Los modelos son `coche` y `camioneta` (`vehicleDefs.js`).
+
+Un control se monta desde el mapa (M), de pie en una carretera y con un vehículo nuestro a menos de 45 m; cuesta 15 de suministros y puede haber ocho. Los coches paran antes de la barrera: F por detrás registra, F en la ventanilla deja pasar. Con soldados y sin
+jugadores al lado, registran ellos; sin nadie, pasan a los siete segundos. También paran si se les encañona en cualquier sitio. Alrededor de uno de cada diez lleva armas, cohetes o dinero a la milicia (más si en su pueblo nos odian), y de esos algunos dan la
+vuelta o se saltan el control. Lo incautado va a nuestras reservas, resta fuerza al sitio adonde iba y da inteligencia, y al conductor se le puede detener. Tener a la gente parada más de 75 s baja la opinión de su pueblo.
+
+Pruebas: `node tests/run.mjs apagon trafico`

@@ -26,7 +26,7 @@ export const COLLARS = [['Rojo', 0xb3261e], ['Naranja', 0xd9761a], ['Arena', 0xb
 const NAMES = ['Rex', 'Kira', 'Thor', 'Nala', 'Zeus', 'Luna', 'Max', 'Duna'];
 // aspecto que llega de fuera (menú, red): solo vale lo conocido
 export function dogLook(q, k = 0) { q = q || {}; return { b: Number.isInteger(q.b) && BREEDS[q.b] ? q.b : k % BREEDS.length, c: Number.isInteger(q.c) && COLLARS[q.c] ? q.c : k % COLLARS.length, n: String(q.n || '').replace(/[<>&"]/g, '').trim().slice(0, 12) || NAMES[k % NAMES.length] }; }
-export const HOLD = 4.2, BACK = 90, FALLS = 3; // s que sujeta a alguien · s que aguanta malherido si nadie lo atiende · a la tercera caída, muere
+export const HOLD = 6, BACK = 90, FALLS = 3; // s que sujeta a alguien · s que aguanta malherido si nadie lo atiende · a la tercera caída, muere
 const PET = 2.6, EAR = { step: 1, voice: 1, door: 1, glass: 1, engine: 1 };
 
 export class Dog extends Actor {

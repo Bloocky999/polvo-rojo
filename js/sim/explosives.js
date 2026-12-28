@@ -6,6 +6,7 @@ import { clamp, srnd as rnd, dist } from '../core/util.js';
 import { F_WIN, F_GLASS } from '../world/grid.js';
 import { stunBlast, FUSE } from './stun.js';
 import { exposed } from './turret.js';
+import { FAN, CLAY_W } from './claymore.js';
 const G = 9.81;
 
 // fragmento de metralla: muy rápido y con mucho arrastre (pierde ~55 % de velocidad en 15 m)
@@ -28,12 +29,12 @@ export const ROCK = {
 // HEDP 502 no hay cifra pública: se le suponen unos 700 g, y además cuerpo de acero que da metralla
 const FRAG84 = Object.assign({}, FRAG_W, { E0: 620, dmg: 58, k: 0.043 });
 export const rock = (am) => ROCK[am] || ROCK.pg7v;
-const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : kind === 'mort' ? 1.65 : kind === 'mine' ? 2.6 : 1);
+const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : kind === 'mort' ? 1.65 : kind === 'mine' ? 2.6 : kind === 'clay' ? 1.3 : 1);
 // granada de mortero de 60 mm (M720): cuerpo de acero que se parte en trozos grandes; mina TM-62M: siete kilos y medio de trotilo y casi nada de metralla
 export const FRAG60 = Object.assign({}, FRAG_W, { E0: 540, dmg: 54, k: 0.044 });
 // hasta dónde revienta cristales la onda, en metros. Van mucho más lejos que las heridas
-const PANE = { frag: 7, gl: 8.5, mort: 13, mine: 15 };
-const REACH = { gl: 5.8, mort: 7, mine: 7.6 }, NFRAG = { gl: 240, mort: 320, mine: 70 };
+const PANE = { frag: 7, gl: 8.5, mort: 13, mine: 15, clay: 9 };
+const REACH = { gl: 5.8, mort: 7, mine: 7.6, clay: 3.4 }, NFRAG = { gl: 240, mort: 320, mine: 70 };
 
 // 40 mm: fragmentos prefabricados, más y con más pegada que los de una carga hueca
 export const FRAG40 = Object.assign({}, FRAG_W, { E0: 420, dmg: 46, k: 0.047 });
@@ -172,7 +173,7 @@ export class Explosives {
       if (k > 0) a.blast(a.veh && a.veh.def.body.ifv && !exposed(a) ? k * 0.05 : k, x, y, owner); // tras la coraza cerrada llega el ruido, no la onda
       if (a.isPlayer) { g.fx.shake(0.4 * (1 - d / far)); g.flashT = Math.max(g.flashT || 0, 0.5 * (1 - d / far)); }
     }
-    g.demo?.blast(x, y, kind, owner); this.g.vehicles.blast(x, y, z, big, owner); g.mines?.near(x, y, kind === 'mine' ? 2.6 : 0.5 + big * 0.7); if (kind !== 'mort') g.fires?.hitTubes(x, y, 0.9 + big * 0.6);
+    g.demo?.blast(x, y, kind, owner); this.g.vehicles.blast(x, y, z, big, owner); g.mines?.near(x, y, kind === 'mine' ? 2.6 : 0.5 + big * 0.7); g.clays?.near(x, y, 0.4 + big * 0.55); if (kind !== 'mort') g.fires?.hitTubes(x, y, 0.9 + big * 0.6);
     // cristales y puertas
     this.panes(x, y, z, kind === 'rpg' ? RR + 6 : PANE[kind] || 7);
     for (const d of g.doors.list) if (!d.open && d.kind === 'door' && dist(d.cx, d.cy, x, y) < (kind === 'rpg' ? RR * 0.6 : 3)) g.doors.toggle(d, null, true);
@@ -186,7 +187,9 @@ export class Explosives {
   blastFx(x, y, z, owner, kind, vis, am) {
     const g = this.g, W = g.world, big = power(kind, am);
     g.audio?.explosion(x, y, z, big, kind, am);
-    const n = kind === 'rpg' ? rock(am).n : NFRAG[kind] || 160;
+    // Claymore: las bolas salen todas hacia delante, y hacia atrás unos trozos de plástico
+    if (kind === 'clay') { for (let k = 0; k < 420; k++) g.ballistics.fire(owner, CLAY_W, x, y, 0.22, am + rnd(-FAN, FAN), rnd(-0.004, 0.036), k); for (let k = 0; k < 14; k++) g.ballistics.fire(owner, FRAG_W, x, y, 0.2, am + Math.PI + rnd(-1.4, 1.4), rnd(0, 0.7), k); }
+    const n = kind === 'clay' ? 0 : kind === 'rpg' ? rock(am).n : NFRAG[kind] || 160;
     for (let k = 0; k < n; k++) { const ang = rnd(0, Math.PI * 2), slope = rnd(-0.18, 0.5) + (z > 0.6 ? rnd(-0.4, 0) : 0); g.ballistics.fire(owner, kind === 'gl' ? FRAG40 : kind === 'mort' ? FRAG60 : kind === 'rpg' && rock(am).steel ? FRAG84 : FRAG_W, x, y, Math.max(0.15, z), ang, slope, k); }
     const P = g.player?.a;
     if (P) { const dp = dist(P.x, P.y, x, y); g.fx.shake(clamp(0.5 - dp / (60 * big), 0, 0.5) * Math.min(1.6, big));

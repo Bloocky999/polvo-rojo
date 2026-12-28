@@ -1,6 +1,7 @@
 // Farolas. Su luz no se mueve, así que se calcula una sola vez con el terreno (bakeRegion la hornea junto a la de la luna): cada punto mira cada
 // farola que tiene cerca por encima de muros, coches y tejados, y lo que la tapa hace sombra, más borrosa cuanto más lejos. En cada fotograma
 // solo queda leerla. Aquí van también el brillo de la lámpara y la sombra que hacen las personas bajo ella.
+import { dark } from '../sim/power.js';
 import { bodyShadow, MAXB } from './shade.js';
 import { LAMP_FS, BAKE_VS } from './shaders.js';
 const PX = window.PIXI, H = Math.hypot; export const REACH = 19, LAMP = 0x00ff00;
@@ -13,7 +14,7 @@ export class Lamps {
     this.glow = new PX.Container(); this.glow.visible = false; R.fx.addChildAt(this.glow, 0); this.spr = new Map();
   }
   // todas las del mapa (en el territorio, las de los trozos cargados), sea de noche o no
-  all() { const g = this.g; if (g.stream) { const L = []; for (const D of g.stream.data.values()) for (const l of D.lights) if (isLamp(l)) L.push(l); return L; } return ((g.D && g.D.lights) || []).filter(isLamp); }
+  all() { const g = this.g; if (g.stream) { const L = []; for (const D of g.stream.data.values()) for (const l of D.lights) if (isLamp(l) && !dark(g, l)) L.push(l); return L; } return ((g.D && g.D.lights) || []).filter(isLamp); }
   // las que alcanzan esta zona, en metros
   feed(x0, y0, x1, y1) { const u = this.sh.uniforms, L = this.all().filter((l) => l.x > x0 - REACH && l.x < x1 + REACH && l.y > y0 - REACH && l.y < y1 + REACH).slice(0, 24); L.forEach((l, i) => u.uLm.set([l.x, l.y, l.z, l.int], i * 4)); u.uNLm = L.length; u.uQ = this.R.q.bake; return L.length; }
   update(view, night) {

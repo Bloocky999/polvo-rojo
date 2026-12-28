@@ -112,7 +112,7 @@ let TOWN = null, W64 = null; // la última población generada (de ella salen va
 const wipe = (W) => { for (const k in W) if (ArrayBuffer.isView(W[k])) W[k].fill(0); W.bld = [null]; W.airMods.length = 0; W.bakeDirty.length = 0; W.dirty = null; };
 function town(T, s) {
   if (TOWN && TOWN.s === s && TOWN.seed === T.seed) return TOWN; const w = s.r[2] - s.r[0], h = s.r[3] - s.r[1]; let W = TOWN && TOWN.W.wm === w && TOWN.W.hm === h ? TOWN.W : null; if (W) wipe(W); else W = new World(w, h);
-  const D = buildProcedural(W, s.seed, { town: true, ay: s.ay, budget: s.budget, themes: s.themes, plaza: s.plaza }); W.computeBlock(); lane(W, D, s.ay); if (s.inst) target(W, D, s); rim(T, s, W); W.computeDust(fbm); rim(T, s, W, true); W.buildNav(); return (TOWN = { s, seed: T.seed, W, D });
+  const D = buildProcedural(W, s.seed, { town: true, ay: s.ay, budget: s.budget, themes: s.themes, plaza: s.plaza }); W.computeBlock(); lane(W, D, s.ay); if (s.inst) target(W, D, s); wire(T, W, D, s); rim(T, s, W); W.computeDust(fbm); rim(T, s, W, true); W.buildNav(); return (TOWN = { s, seed: T.seed, W, D });
 }
 // la población entera en un World de una pieza, sin compartir con la caché (para comparar en las pruebas)
 export function siteWorld(T, s) { TOWN = null; const r = town(T, s); TOWN = null; return r; }
@@ -128,6 +128,18 @@ function target(W, D, s) {
   const type = TARGET[s.inst], c = CAT[type], w = c.w / 2 + 1, h = c.d / 2 + 1, n = s.inst === 'depot' ? 2 : 1, got = []; let best = [];
   for (let y = 5; y < W.hm - 5; y += 0.5) for (let x = 5; x < W.wm - 5; x += 0.5) { if (Math.abs(y - s.ay) < 9) continue; let ok = true, road = 0; for (let v = -h; ok && v <= h; v += 0.25) for (let u = -w; u <= w; u += 0.25) { const i = W.idx(x + u, y + v), m = i >= 0 ? W.gmat[i] : 0; if (m === GM.ASPHALT || m === GM.CURB || m === GM.PAVER) road = 1; if (i < 0 || W.block[i] || W.bid[i] || W.top[i] > 0.05) { ok = false; break; } } if (ok) best.push([Math.hypot(x - W.wm / 2, y - W.hm / 2) + road * 500, x, y]); } // nunca en mitad de la calle si hay un patio o un descampado
   best.sort((a, b) => a[0] - b[0]); for (const [, x, y] of best) { if (got.length >= n) break; if (got.some((q) => Math.hypot(q.x - x, q.y - y) < 7)) continue; const p = placeProp(W, { type, x, y, rot: 0, v: got.length }); D.props.push(p); got.push(p); W.computeBlock(x - 4, y - 4, x + 4, y + 4); if (type === 'genset') D.emitters.push({ key: 'generator', x, y, gain: 1.3 }); }
+}
+// de qué grupo electrógeno cuelga cada farola (sim/power.js). Un pueblo entero, de uno; una capital, de varios, cada uno con su parte; lo demás, uno por sitio.
+// Devuelve [número, zona, si el grupo está en este sitio]
+export function feeds(T, s) {
+  const w = s.r[2] - s.r[0], h = s.r[3] - s.r[1], S = s.sec && T.secs ? T.secs[s.sec - 1] : null; if (S && S.t === 'pueblo' && s.kind !== 'town') return [[700000000 + S.id, [0, 0, w, h], S.sites[0] === s]];
+  const nx = s.kind === 'town' ? Math.max(1, Math.round(w / 190)) : 1, ny = s.kind === 'town' ? Math.max(1, Math.round(h / 190)) : 1, L = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) L.push([700100000 + s.id * 16 + j * nx + i, [w * i / nx, h * j / ny, w * (i + 1) / nx, h * (j + 1) / ny], true]); return L;
+}
+function wire(T, W, D, s) {
+  if (!T.secs) return; const c = CAT.genset, w = c.w / 2 + 0.7, h = c.d / 2 + 0.7; for (const [id, B, own] of feeds(T, s)) {
+    if (own) { let p = D.props.find((q) => q.type === 'genset' && !q.gid && q.x >= B[0] && q.x < B[2] && q.y >= B[1] && q.y < B[3]); if (!p) { const mx = (B[0] + B[2]) / 2, my = (B[1] + B[3]) / 2; let b = null; for (let y = B[1] + 5; y < B[3] - 5; y += 0.5) for (let x = B[0] + 5; x < B[2] - 5; x += 0.5) { if (Math.abs(y - s.ay) < 7.5) continue; const d = Math.hypot(x - mx, y - my); if (b && d >= b.d) continue; let ok = true; for (let v = -h; ok && v <= h; v += 0.25) for (let u = -w; u <= w; u += 0.25) { const i = W.idx(x + u, y + v), m = i >= 0 ? W.gmat[i] : 0; if (i < 0 || W.block[i] || W.bid[i] || W.top[i] > 0.05 || m === GM.ASPHALT || m === GM.CURB) { ok = false; break; } } if (ok) b = { d, x, y }; } if (b) { p = placeProp(W, { type: 'genset', x: b.x, y: b.y, rot: 0, v: s.id % 7 }); D.props.push(p); W.computeBlock(b.x - 4, b.y - 4, b.x + 4, b.y + 4); D.emitters.push({ key: 'generator', x: b.x, y: b.y, gain: 1.3 }); } } if (p) p.gid = id; }
+    for (const l of D.lights) if (l.night && l.x >= B[0] && l.x < B[2] + 1 && l.y >= B[1] && l.y < B[3] + 1) l.pw = id;
+  }
 }
 // el borde de una población se deshace en tierra con el mismo ruido que usa el campo, para que no se vea la línea
 function rim(T, s, W, dust) {

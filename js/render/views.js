@@ -46,14 +46,14 @@ export class ActorView {
     R.die(Object.assign({ world: g.world, x: a.x, y: a.y }, F));
     if (a.unarmed) return; // el arma sale despedida de las manos
     const dg = droppedGun(gunLook(a)), ha = a.aim, fallAng = F.ang; dg.position.set(a.x + Math.cos(ha) * 0.35, a.y + Math.sin(ha) * 0.35); dg.rotation = ha + rnd(-0.6, 0.6); g.renderer.lowProps.addChild(dg);
-    const loose = () => { const v = [Math.cos(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6), Math.sin(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)], vr = rnd(-7, 7);
+    const sf = F.soft ? 0.16 : 1, loose = () => { const v = [(Math.cos(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)) * sf, (Math.sin(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)) * sf], vr = rnd(-7, 7) * sf;
     g.fx.dyn.push({ t: 0, update(dt) { this.t += dt; const k = Math.max(0, 1 - this.t * 2.2); dg.x += v[0] * dt * k; dg.y += v[1] * dt * k; dg.rotation += vr * dt * k; return this.t > 0.6; } });
-    setTimeout(() => g.audio?.foley('weapondrop', dg.x, dg.y, 0.8), 220); };
+    setTimeout(() => g.audio?.foley('weapondrop', dg.x, dg.y, F.soft ? 0.18 : 0.8), 220); };
     // la sigue agarrando mientras le queden fuerzas; al caer, se le escapa
     if (R.rag.brain && R.rag.brain.hold) { this.gunIn = dg; dg.zIndex = 0.5; g.renderer.lowActors.addChild(dg); this.letGo = () => { this.letGo = this.gunIn = null; if (dg.destroyed) return; dg.visible = true; dg.alpha = 1; g.renderer.lowProps.addChild(dg); loose(); }; } else loose();
   }
   // el charco sale de debajo de la herida, cuando ya está en el suelo
-  pool() { if (this._pool) return; this._pool = true; const R = this.rig, w = R.rag.brain ? R.rag.brain.wound() : null, [bx, by] = w ? [R.root.x + w[0] * LIE, R.root.y + w[1] * LIE] : R.bodyCenter(); this.g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); }
+  pool() { if (this._pool || (this.a.hush && this.a.fall && this.a.fall.part === 'thorax')) return; this._pool = true; const R = this.rig, w = R.rag.brain ? R.rag.brain.wound() : null, [bx, by] = w ? [R.root.x + w[0] * LIE, R.root.y + w[1] * LIE] : R.bodyCenter(); this.g.fx.bloodPool(bx, by, rnd(0.9, 1.5)); }
   // a bordo: hacia dónde mira el cuerpo y si lleva el arma recogida. En su asiento el tronco sigue al vehículo y solo gira la
   // cabeza; en la caja, al aire libre, se vuelve y encara el arma mientras apunta o dispara
   aboard(dt, Q) {

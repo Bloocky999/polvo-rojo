@@ -18,7 +18,7 @@ export const MMC = 140, MMG = 252; const VMAG = new Set(['mag_stanag', 'mag_m14'
 // cuatro tonos planos de un color, para teñir puntas y vainas como el resto de los dibujos
 const tones = (h) => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255]; return [0.4, 0.74, 0.98, 1.24].map((k, i) => '#' + c.map((v) => Math.min(255, Math.round(v * k + i * 5)).toString(16).padStart(2, '0')).join('')); };
 // objetos con dibujo propio (itemArt.js, modelados con sus medidas): granadas, medicinas, casco, chaleco y mochilas
-const OWN = new Set(['frag', 'stun', 'bandage', 'tourniquet', 'hemostatic', 'splint', 'painkiller', 'ifak', 'surgical', 'plasma', 'helmet', 'armor', 'pack_assault', 'pack_med', 'pack_mg', 'pack_ammo', 'pack_at']), SMALL = 108;
+const OWN = new Set(['frag', 'stun', 'claymore', 'bandage', 'tourniquet', 'hemostatic', 'splint', 'painkiller', 'ifak', 'surgical', 'plasma', 'helmet', 'armor', 'pack_assault', 'pack_med', 'pack_mg', 'pack_ammo', 'pack_at']), SMALL = 108;
 // dibuja el icono de un objeto en W×H (rotado si va girado en la rejilla)
 export function drawItem(x, it, W, H, px) {
   const d = it.def; x.clearRect(0, 0, W, H); x.save();

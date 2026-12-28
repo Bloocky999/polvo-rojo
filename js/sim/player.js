@@ -1,5 +1,6 @@
 // Control del operador: movimiento con inercia por postura, resistencia, balanceo del arma,
 // retroceso, apuntado con mira, linterna, vendajes, puertas (abrir/patear) y arma secundaria.
+import { taking } from './takedown.js';
 import { clamp, lerp, noise1, angDiff, S as rg } from '../core/util.js';
 import { GEST, endGesture, restless, actGesture } from './gestures.js';
 import { findVault, vault, vaultStep } from './vault.js';
@@ -44,7 +45,7 @@ export class PlayerCtl {
     // F a medias: mantenida es la acción; si se suelta enseguida, vale como un toque para la puerta o el arma que haya al lado
     if (this.recF) { if (!inp.held('KeyF')) { if (this.recT < 0.25) inp.press.add('KeyF'); this.recF = ''; } else if (!b || b.id !== this.recF) this.recF = ''; else this.recT += dt; } const go = !!this.recF && this.recT > 0.15;
     { const k = b && go && !a.busy && !a.veh && !this.actCD && a.speed < 0.7 ? actGesture(b) : ''; if (this.opG && this.opG !== k) { endGesture(a, this.opG); this.opG = ''; } this.opFace = undefined; if (k) { this.opG = k; if (Math.hypot(b.x - a.x, b.y - a.y) > 0.25) this.opFace = Math.atan2(b.y - a.y, b.x - a.x); if (!a.act || a.act.soft && a.act.type !== k) { a.act = null; a.gesture(k, { dur: b.d }); } } }
-    this.actN = b; this.actCD = Math.max(0, (this.actCD || 0) - dt); if (b && go && !a.busy && (a.veh || a.speed < 0.7) && !this.actCD) { this.actT = (this.actT || 0) + dt; if (this.actT >= b.d) { this.actT = 0; this.actCD = 1; if (b.ui && g.puzzle) g.puzzle(b); else if (b.id.startsWith('boca')) { const t = g.mouth.take(a, +b.id.slice(4)); if (t) g.hud?.toast(t); } else if (b.id === 'bolsa') { const t = g.saddle.take(a); if (t) g.hud?.toast(t); } else if (b.id.startsWith('rec')) ask(g, { k: 'rec', id: +b.id.slice(3) }); else if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: b.id, by: a.id }); else if (b.id.startsWith('mina')) g.mines.disarm(b.id, a); else if (b.id.startsWith('civ')) { const t = g.civil.act(+b.id.slice(3), a); if (t) g.hud?.toast(t); } else if (g.field && g.field.some((q) => b.id.startsWith(q.pre))) { const t = g.field.find((q) => b.id.startsWith(q.pre)).act(b.id, a); if (t) g.hud?.toast(t); } else if (g.mission) { const t = g.mission.act(b.id, a); if (t) g.hud?.toast(t); } else if (g.front && g.front.ops) g.front.ops.act(b.id, a); } } else this.actT = 0; if (b && b.id.startsWith('mina') && this.actT > 0) a.crouch = true;
+    this.actN = b; this.actCD = Math.max(0, (this.actCD || 0) - dt); if (b && b.now && this.recF === b.id && !a.busy && !this.actCD) { this.recF = ''; this.actCD = 0.5; if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: b.id, by: a.id }); else { const m = g.field.find((q) => b.id.startsWith(q.pre)), t = m && m.act(b.id, a); if (t) g.hud?.toast(t); } return; } if (b && go && !a.busy && (a.veh || a.speed < 0.7) && !this.actCD) { this.actT = (this.actT || 0) + dt; if (this.actT >= b.d) { this.actT = 0; this.actCD = 1; if (b.ui && g.puzzle) g.puzzle(b); else if (b.id.startsWith('boca')) { const t = g.mouth.take(a, +b.id.slice(4)); if (t) g.hud?.toast(t); } else if (b.id === 'bolsa') { const t = g.saddle.take(a); if (t) g.hud?.toast(t); } else if (b.id.startsWith('rec')) ask(g, { k: 'rec', id: +b.id.slice(3) }); else if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: b.id, by: a.id }); else if (b.id.startsWith('mina')) g.mines.disarm(b.id, a); else if (b.id.startsWith('civ')) { const t = g.civil.act(+b.id.slice(3), a); if (t) g.hud?.toast(t); } else if (g.field && g.field.some((q) => b.id.startsWith(q.pre))) { const t = g.field.find((q) => b.id.startsWith(q.pre)).act(b.id, a); if (t) g.hud?.toast(t); } else if (g.mission) { const t = g.mission.act(b.id, a); if (t) g.hud?.toast(t); } else if (g.front && g.front.ops) g.front.ops.act(b.id, a); } } else this.actT = 0; if (b && b.id.startsWith('mina') && this.actT > 0) a.crouch = true;
     if (inp.pressed('KeyP') && g.warView && g.warView.o && !g.warView.lib) { if (g.warView.city) g.hud?.toast('Aquí no hay apoyo: solo el Humvee cuando lleguéis a la avenida'); else if (g.front && g.front.ops) g.hud?.toast(g.front.ops.support(a)); else g.net?.toHost({ t: 'opsup', by: a.id }); }
   }
   // ¿hay algo más a mano que también se use con F? Una puerta cerrada, un arma fija o un mortero más cerca, o lo que se lleva en brazos. Una puerta
@@ -62,6 +63,7 @@ export class PlayerCtl {
     if (a.ride) { this.door = this.emp = this.car = this.cas = this.vlt = null; this.actN = null; a.ads = a.sprint = false; if (inp.pressed('KeyN') && !inp.locked && a.goggles && a.toggleNvg()) this.nvK = 1; if (a.ride.ev) g.evac.keys(a, inp); if (!inp.locked && g.fly) { const v = g.fly.look; a.aim = v !== undefined ? v : Math.atan2(inp.wy - a.y, inp.wx - a.x); } a.updateGun(dt); this.quiet(dt); return; }
     // ---- en un vehículo: conducir, disparar el arma montada o, de pasajero, asomar el fusil
     this.operate(dt, inp);
+    if (taking(a)) { this.door = this.emp = this.car = this.cas = this.vlt = null; this.actN = null; g.takedown.step(a, dt); a.updateGun(dt); this.quiet(dt); return; }
     if (a.act && a.act.type === 'extract') { this.door = this.emp = this.car = this.cas = null; if (inp.pressed(VKEYS.subir) && a.act.t < 0.6) a.act = null; a.updateGun(dt); this.quiet(dt); return; } // sacando a un caído: E lo deja
     if (a.act && a.act.type === 'vault') { this.door = this.emp = this.car = this.cas = this.vlt = null; vaultStep(a, dt); a.aim = a.aim + clamp(angDiff(Math.atan2(a.act.y - a.act.y0, a.act.x - a.act.x0), a.aim), -dt * 9, dt * 9); a.updateGun(dt); const s = this.stamina; this.quiet(dt); this.stamina = s; return; }
     if (inp.pressed('KeyN') && !inp.locked) { if (!a.goggles) g.hud?.toast('No llevas visor nocturno'); else if (a.toggleNvg()) this.nvK = 1; }
@@ -195,11 +197,12 @@ export class PlayerCtl {
     // atajos rápidos 4-7
     for (let k = 0; k < 4; k++) if (inp.pressed('Digit' + (4 + k)) && !inp.locked && !a.veh) this.useQuick(k, inp);
     // granada de mano: mantener G muestra la trayectoria, soltar la lanza
-    if (inp.pressed('KeyG') && !inp.locked) { if (a.grenadeCount > 0) { this.gHold = true; if (!this.nades().includes(this.nade)) this.nade = this.nades()[0]; } else g.hud?.toast('Sin granadas'); }
+    if (inp.pressed('KeyG') && !inp.locked) { const N = this.nades(); if (N.length) { this.gHold = true; if (!N.includes(this.nade)) this.nade = N[0]; } else g.hud?.toast('Sin granadas ni minas'); }
+    if (inp.pressed('Digit9') && !inp.locked && !g.clays.fire(a, inp.wx, inp.wy)) g.hud?.toast('No llevas el mando de ninguna Claymore');
     if (this.gHold && inp.pressed('KeyJ')) { const L = this.nades(); this.nade = L[(L.indexOf(this.nade) + 1) % L.length]; }
     if (this.gHold) { const d = Math.min(32, Math.hypot(inp.wx - a.x, inp.wy - a.y)), ang = Math.atan2(inp.wy - a.y, inp.wx - a.x); this.gAim = { x: a.x + Math.cos(ang) * d, y: a.y + Math.sin(ang) * d };
       if (inp.mouseR && inp.mouseL) { this.gHold = false; this.gAim = null; }
-      else if (!inp.held('KeyG')) { this.gHold = false; if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
+      else if (!inp.held('KeyG')) { this.gHold = false; if (this.nade.startsWith('clay')) g.clays.place(a, ang, this.nade === 'claywire'); else if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
     // puertas: pulsar = abrir/cerrar, mantener = patada
     if (a.veh) { this.door = this.emp = this.car = null; a.updateGun(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); return; }
     // vehículo al lado: E sube por ese acceso (Mayús+E: a la plaza del arma si la hay); F abre o cierra esa puerta
@@ -226,7 +229,7 @@ export class PlayerCtl {
     this.decayThreats(dt);
   }
   // tipos de granada de mano que lleva
-  nades() { const a = this.a; return a.inv ? ['frag', 'stun'].filter((k) => a.inv.find((i) => i.def.id === k)) : a.grenades > 0 ? ['frag'] : []; }
+  nades() { const a = this.a; if (!a.inv) return a.grenades > 0 ? ['frag'] : []; const L = ['frag', 'stun'].filter((k) => a.inv.find((i) => i.def.id === k)); if (!a.veh && a.inv.find((i) => i.def.id === 'claymore')) L.push('claymore', 'claywire'); return L; }
   jump(ang) {
     const g = this.g, a = this.a, V = findVault(g, a, ang); if (!V) return false; if (V.no) { g.hud?.toast(V.no); return false; } if (a.health.legFactor() < 0.6) { g.hud?.toast('Con la pierna así no puedes saltar'); return false; } if (this.stamina < 0.1) { g.hud?.toast('Estás sin aliento'); return false; }
     if (!vault(g, a, V, 2 - this.weightFactor())) return false; this.stamina = Math.max(0, this.stamina - (V.win ? 0.1 : 0.07)); this.vlt = null; this.crouchT = false; return true;
@@ -254,6 +257,7 @@ export class PlayerCtl {
     const a = this.a, g = this.g, inv = a.inv, id = inv && inv.quick[k]; if (!id) { g.hud?.toast(`Atajo ${k + 4} sin asignar (en el inventario)`); return; }
     const it = inv.find((i) => i.def.id === id); if (!it) { g.hud?.toast(`No te quedan: ${ITEMS[id].name}`); return; }
     if (it.def.kind === 'grenade') { if (a.throwGrenade(inp.wx, inp.wy, id)) a.aim = Math.atan2(inp.wy - a.y, inp.wx - a.x); return; }
+    if (it.def.kind === 'mine') { g.clays.place(a, Math.atan2(inp.wy - a.y, inp.wx - a.x), this.nade === 'claywire'); return; }
     if (it.def.kind !== 'med') return;
     if (a.busy) { g.hud?.toast('Ya estás con otra cosa'); return; }
     const H = a.health, med = it.def.med, PARTS = ['head', 'thorax', 'stomach', 'armL', 'armR', 'legL', 'legR'];
