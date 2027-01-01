@@ -52,7 +52,7 @@ export class Mesa {
   get on() { return !this.el.hidden; }
   show(id = this.open9) {
     if (this.carga) return; id = CASES[id] ? id : store.get('opUlt', '') || Object.keys(CASES)[0]; if (!CASES[id]) id = Object.keys(CASES)[0]; const nuevo = !this.on || this.open9 !== id; this.el.hidden = false; document.body.classList.add('mesaOn'); this.open9 = id; store.set('opUlt', id);
-    const o = this.opts; if (!this.guest && o.mode !== 'op_' + id) { o.map = 'proc'; o.mode = 'op_' + id; store.set('mode', o.mode); this.change(); } if (nuevo) this.pinta(); this.crew();
+    const o = this.opts; if (!this.guest && (o.mode !== 'op_' + id || o.map !== 'proc')) { o.map = 'proc'; o.mode = 'op_' + id; store.set('mode', o.mode); this.change(); } if (nuevo) this.pinta(); this.crew();
   }
   close() { this.el.hidden = true; this.carga = null; this.abre(''); document.body.classList.remove('mesaOn'); this.onClose && this.onClose(); }
   // lo que manda el anfitrión: la operación, la dificultad o lo dibujado
@@ -109,7 +109,9 @@ export class Mesa {
     AI.forEach((r, i) => { const [cv, gn] = gun(r), libre = !Q && H.length + i < 4; R.push(h('div.cr.ia', retrato(c.unit, r, 40 + i * 7), h('span.q', h('b', U.team[i]), h('small', `${POSTS[POST_OF[r] || 'rifle'].n}, compañero de IA`)), h('span.g', cv, h('small', gn)), libre ? h('button.inv', { type: 'button', 'data-tip': 'Invitar a alguien a este puesto', 'aria-label': 'Invitar', onclick: () => this.abre('net', 1) }, '<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>') : null)); });
     this.eq.replaceChildren(...R); const b = this.goB, n = on ? H.filter((p) => p.idx && !p.rdy).length : 0; if (!Q) { b.hidden = false; this.tira.hidden = false; this.barB.hidden = true; if (this.guest) { b.textContent = L.rdy ? 'Esperando al anfitrión' : 'Estoy listo'; b.classList.toggle('pri', !L.rdy); } else { b.classList.add('pri'); b.innerHTML = `Entrar${on && H.length > 1 ? `<small>${n ? `${n === 1 ? 'Falta uno' : 'Faltan ' + n} por estar listo${n > 1 ? 's' : ''}` : 'Todos listos'}</small>` : ''}`; } } for (const q of this.tira.children) q.disabled = this.guest; this.dfE && this.dif();
   }
-  entra() { if (this.carga) return; if (this.guest) { const L = this.lobby(); L.ready(!L.rdy); return; } this.abre(''); this.go(); }
+  entra() { if (this.carga) return; if (this.guest) { const L = this.lobby(); L.ready(!L.rdy); return; } this.abre(''); this.load(0, 'Abriendo'); Promise.resolve().then(() => this.go()).then((ok) => { if (ok === false) this.suelta(); }, (e) => this.falla(e.message || e)); }
+  // no se ha llegado a empezar: se vuelve a la mesa, y se dice por qué si se sabe
+  suelta() { if (!this.carga) return; this.carga = null; this.el.classList.remove('carga'); this.barB.classList.remove('mal'); this.crew(); const t = document.getElementById('mpMsg')?.textContent || 'No se ha podido empezar. Prueba otra vez.'; this.pie?.replaceChildren(h('b', 'No habéis entrado'), h('span', t)); }
   // cajones: la sala y los amigos, o el puesto y el arma
   abre(k, force) { const C = this.caj; if (!C) return; if (this.pop === k && !force) k = ''; if (this.pop === 'net' && k !== 'net') { this.pop = ''; this.net(null); } this.pop = k; C.hidden = !k; C.replaceChildren(); C.className = 'cajon'; if (k === 'net') { C.append(h('div.cjT', h('h4', 'Sala y amigos'), h('button.x', { type: 'button', 'aria-label': 'Cerrar', onclick: () => this.abre('') }, '<svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'))); this.net(C); } else if (k === 'pu') this.puestos(C); if (this.on && this.eqT) this.crew(); }
   puestos(C) {

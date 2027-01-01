@@ -21,7 +21,7 @@ import { Theatre } from './ui/theatre.js';
 import { Ops } from './war/ops.js';
 import { CampaignUI } from './ui/campaign.js';
 import { bringBack } from './war/return.js';
-import { Renderer } from './render/renderer.js';
+import { Renderer, preheat } from './render/renderer.js';
 import { Scenery } from './render/scenery.js';
 import { WorkerGen } from './worker/gen.js';
 import { FX } from './render/fx.js';
@@ -151,7 +151,8 @@ $('pzRep').onclick = () => openReport(game);
 $('quit').onclick = async () => { const N = game.net; if (game.lib && !N) { if (await modal('Dejarlo por hoy', 'La Reconquista queda guardada. Antes de volver al menú verás el parte de la jornada.', [[1, 'Ver el parte y salir'], [0, 'Seguir jugando']])) { game.lib.save?.(); togglePause(false); endGame(true, 'jornada'); } return; } if (await modal('Abandonar la operación', N ? (N.isHost ? 'Eres el anfitrión: la partida termina para todos y volvéis juntos a la sala.' : 'Sales de la partida y de la sala; los demás siguen.') : menu.camp ? 'La campaña quedará como estaba justo después de salir: la operación no cuenta como hecha.' : 'Se pierde lo que llevas de partida.', [[1, 'Abandonar', 'bad'], [0, 'Seguir jugando']])) {
   if (N && N.isHost) { const why = 'El anfitrión ha terminado la partida.'; game.lib?.save?.(); N.send({ t: 'end', win: false, why }); togglePause(false); endGame(false, why); return; } if (N) lobby.leave(); toMenu(); } };
 const prog = (p, t) => { $('mProgBox').hidden = false; $('prog').style.width = Math.round(p * 100) + '%'; $('loadTxt').textContent = t; const m = window.__mesa; if (m && m.on) { m.load(p, t); game.net?.carga?.(p); } };
-const tick = () => new Promise((r) => setTimeout(r, 0));
+// deja que se pinte lo que se acaba de escribir antes de seguir con lo pesado (con la ventana tapada no se pinta nada: no se espera)
+const tick = (n = 1) => new Promise((ok) => { let d = 0; const f = () => { if (!d) { d = 1; ok(); } }, q = (k) => requestAnimationFrame(() => (k > 1 ? q(k - 1) : setTimeout(f, 0))); q(n); setTimeout(f, document.hidden ? 0 : 150 * n); });
 
 const game = newGame({ showFps: opts.fps });
 { const H0 = {}; for (const k in game.events.h) H0[k] = game.events.h[k].length; game.h0 = H0; } window.__game = game; game.wires = new Wires(game);
@@ -206,7 +207,7 @@ requestAnimationFrame(() => { const again = store.get('again', null), back = sto
 const lobby = new Lobby(opts, (cfg, T) => startNet(cfg, T), updateGo); lobby.myKit = () => { const c = equip.char(opts.role); return c ? { char: c, gun: equip.own().slots.primary.def.gun } : null; }; lobby.plan = () => (menu.camp || opts.map === 'terr' ? theatre.war && theatre.share() : null); lobby.mapAt = () => (menu.camp ? 'terr' : opts.map); lobby.startAt = () => (menu.camp || opts.map === 'terr' ? theatre.start : opts.map === 'karz' ? KZ.start : null);
 const friends = (menu.friends = new Friends({ lobby, menu, game, what: () => (menu.camp ? 'Campaña' : opts.map === 'karz' ? 'Karzhán' : menu.plan() || 'Partida suelta') }));
 lobby.mates = (n) => (opts.map === 'karz' && !menu.camp ? kzTeam(KZ.war, n) : undefined);
-lobby.equip = async (roster) => { if (!menu.camp) return null; const no = campUI.can(); if (no) throw new Error(no.toLowerCase()); const P = theatre.deploy(), d = await campUI.depart(P, roster); lobby.held = P; return { roster: d.roster, seed: campUI.c.seed, time: d.night ? 'night' : 'dusk', camp: { n: d.n, crew: d.crew, clock: d.clock, name: campUI.c.name } }; };
+lobby.equip = async (roster) => { if (!menu.camp || caseOf(opts.mode)) return null; const no = campUI.can(); if (no) throw new Error(no.toLowerCase()); const P = theatre.deploy(), d = await campUI.depart(P, roster); lobby.held = P; return { roster: d.roster, seed: campUI.c.seed, time: d.night ? 'night' : 'dusk', camp: { n: d.n, crew: d.crew, clock: d.clock, name: campUI.c.name } }; };
 menu.campText = () => (campUI.c ? (campUI.can() || (() => { const { L, rest } = campUI.crew([{ name: '', role: 'rifle' }]), o = theatre.pl.op; return `${o ? o.name + '. ' : ''}Sales con ${rest.map((m) => m.name).join(', ').replace(/, ([^,]*)$/, ' y $1') || 'nadie más'}${L[0] && !L[0].me ? `, llevando a ${L[0].name}` : ''}, ${campUI.c.night ? 'de noche' : 'de día'}.`; })()) : 'Elige una de las guerras guardadas.');
 menu.onCamp = (v) => { if (v) { $('planSec').hidden = !campUI.c; $('cityInfo').hidden = true; if (!campUI.c) $('opList').innerHTML = $('plan').innerHTML = $('depL').innerHTML = ''; campUI.open().then(() => { if (menu.camp && campUI.c && !theatre.isCamp) campUI.use(true); updateGo(lobby); }); } else { if (theatre.isCamp) theatre.off(); mapPreview(); } updateGo(lobby); };
 menu.onRole = () => lobby.roleChanged();
@@ -222,18 +223,21 @@ function updateGo(L) {
 menu.onMode = () => updateGo(lobby);
 // operaciones de unidad: su mesa. Al cerrarla sin haber entrado se vuelve a la misión suelta de antes
 let loose9 = caseOf(opts.mode) ? 'rescate' : opts.mode;
-const mesa = (window.__mesa = new Mesa({ opts, lobby: () => lobby, go: () => $('go').click(), role: (k) => menu.setRole(k), change: () => { menu.summary(); lobby?.roleChanged(); }, net: (C) => menu.placeNet(C), volver: () => leave(), close: () => { if (lobby.state !== 'client' && caseOf(opts.mode)) { opts.mode = loose9; store.set('mode', loose9); mapPreview(); lobby?.roleChanged(); } } }));
+const mesa = (window.__mesa = new Mesa({ opts, lobby: () => lobby, go: () => despliega(), role: (k) => menu.setRole(k), change: () => { menu.summary(); lobby?.roleChanged(); }, net: (C) => menu.placeNet(C), volver: () => leave(), close: () => { if (lobby.state !== 'client' && caseOf(opts.mode)) { opts.mode = loose9; store.set('mode', loose9); mapPreview(); lobby?.roleChanged(); } } }));
 menu.mesa = () => { if (menu.camp) menu.setCamp(false); if (!caseOf(opts.mode)) loose9 = opts.mode; if (lobby.state === 'client' && !caseOf(opts.mode)) return; mesa.show(caseOf(opts.mode)?.id); };
 lobby.draw = () => (caseOf(opts.mode) ? mesa.dr : undefined); lobby.opGun = () => (caseOf(opts.mode) ? opts.opGun || undefined : undefined); if (caseOf(opts.mode)) { opts.mode = loose9; }
 // mientras carga, la hoja de preparación se queda abierta
 function lockMenu() { $('netBtn').disabled = true; menu.soc = false; $('invites').innerHTML = ''; if (['home', 'set', 'log', 'ars'].includes(menu.cur)) menu.view('dep'); menu.locked = true; document.body.classList.add('booting'); document.querySelectorAll('#mNav button, .logo').forEach((b) => (b.disabled = true)); }
-$('go').onclick = async () => {
-  if (lobby.state === 'host') { lobby.start(); return; }
-  if (lobby.state === 'client') return;
+// devuelve false si no se ha podido ni empezar: quien lo pida (la mesa de operaciones) lo dice, en vez de quedarse sin hacer nada
+async function despliega() {
+  if (game.booting || game.running) return false;
+  if (lobby.state === 'host') return lobby.start();
+  if (lobby.state === 'client') return false;
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
   $('go').disabled = true; $('go').textContent = 'Preparando…'; game.booting = true; lockMenu();
-  try { let cfg = null; if (menu.camp) { const P = theatre.deploy(), d = await campUI.depart(P, [{ name: 'Tú', role: opts.role }]); lobby.held = P; cfg = { roster: d.roster, me: 0, time: d.night ? 'night' : 'dusk', map: 'terr', seed: campUI.c.seed, solo: 1, camp: { n: d.n, crew: d.crew, clock: d.clock, name: campUI.c.name } }; opts.time0 = opts.time; } await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); $('go').disabled = false; $('go').textContent = 'Reintentar'; game.booting = false; }
-};
+  try { let cfg = null; if (menu.camp && !caseOf(opts.mode)) { const P = theatre.deploy(), d = await campUI.depart(P, [{ name: 'Tú', role: opts.role }]); lobby.held = P; cfg = { roster: d.roster, me: 0, time: d.night ? 'night' : 'dusk', map: 'terr', seed: campUI.c.seed, solo: 1, camp: { n: d.n, crew: d.crew, clock: d.clock, name: campUI.c.name } }; opts.time0 = opts.time; } await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); $('go').disabled = false; $('go').textContent = 'Reintentar'; game.booting = false; }
+}
+$('go').onclick = () => despliega();
 async function startNet(cfg, T) {
   // una partida en red se arranca una sola vez (un segundo arranque dejaría la conexión en manos de una capa de red sin personajes)
   if (game.ended) toMenu({ same: 1 }); // el anfitrión empieza otra mientras aquí aún se miraba el resultado de la anterior
@@ -257,24 +261,25 @@ const NET_HOOKS = {
   end: (win, why, done) => endGame(win, why, done),
 };
 
-setTimeout(() => { warm(wardrobe()); prepare(); }, 1200); // la ropa de todos se va dibujando mientras se está en el menú
+setTimeout(() => { warm(wardrobe()); prepare(); }, 1200); setTimeout(() => preheat(() => !game.booting && !game.running), 2500); // la ropa de todos se va dibujando mientras se está en el menú
 let SND = null, own = null; // sonidos ya hechos de la partida anterior, y lo que había en la página antes de empezar esta
 async function boot(cfg) {
   arena.live = true; own = new Set(document.body.children); if (!SND) store.set('again', null);
   const N = game.net, client = !!N && !N.isHost;
   // dificultad: en red manda la del anfitrión, que es quien simula la milicia
   const camp = cfg && cfg.camp, kzT = !camp && opts.map === 'karz'; let env = Object.assign({}, ENV[cfg ? cfg.time : opts.time]); if (camp && camp.clock) { const [hh, mm] = String(camp.clock).split(':').map(Number); if (Number.isFinite(hh)) env = Object.assign(envAt(hh + (mm || 0) / 60), { label: camp.clock }); } // en campaña, la luz de la hora a la que se sale game.diff = camp && !client ? campUI.c.w.diff : opts.diff;
-  game.audio = new AudioEngine(game); const audioP = game.audio.init((p) => prog(0.45 + p * 0.45, 'Preparando el sonido'), SND);
+  game.audio = new AudioEngine(game); let oye = 0; const audioP = game.audio.init((p) => oye && prog(0.45 + p * 0.45, 'Preparando el sonido'), SND); // se cuenta solo cuando ya es lo único que falta: así la barra no va y viene
   // mapa: el sector Bravo o uno generado con la semilla (en red, la del anfitrión: el mismo plano en todas las máquinas)
   const mapK = camp ? 'terr' : ['bravo', 'terr', 'karz'].includes(opts.map) ? opts.map : 'proc', kz = mapK === 'karz', terr = mapK === 'terr' || kz, seed = (camp ? cfg.seed : opts.seed) >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
   if (kz && !client) await KZ.open(); if (kzT) env = envAt((KZ.on && !client && KZ.st && KZ.st.h) || H0); const PL = terr && !kz && !client ? (camp ? lobby.held : theatre.deploy()) : null, start = kz ? (client ? cfg.start : KZ.start) : terr ? (PL ? PL.start : cfg.start) : null;
-  prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : kz ? 'Trazando Karzhán' : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick();
+  prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : kz ? 'Trazando Karzhán' : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick(3);
   game.mode = mapK === 'proc' && missionOf(opts.mode) ? opts.mode : ''; if (caseOf(game.mode)) { const c = caseOf(game.mode); env = Object.assign(envAt(c.h), { label: c.clock }); } game.entry = mapK === 'proc' && opts.ent !== 'no' ? opts.ent : ''; /* 'no': sin llegada, ya en el sitio (pruebas) */ game.drawn = true; const gen = (game.gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null), W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: kz ? 64 : 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
   prog(0.12, 'Inicializando WebGL'); await tick();
   const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env); R.prepare();
   prog(0.18, 'Pintando objetos y vehículos'); await tick();
   game.fx = new FX(game); game.gunFx = new GunFx(game); game.views = new Views(game); game.scenery = new Scenery(game); if (!terr) { game.scenery.all(D.props); game.views.addDoors(game.doors.list); } await tick();
   if (!terr) game.scenery.marks(D.marks);
+  await R.compiled((ms) => new Promise((r) => setTimeout(r, ms)), (a, n) => prog(0.2 + 0.1 * a / n, `Preparando los efectos de la gráfica, ${a} de ${n}`));
   prog(0.32, 'Horneando luz solar y sombras'); await tick();
   if (game.case) { R.cam.x = D.start.x; R.cam.y = D.start.y; }
   if (terr) { // la zona de salida, entera, antes de empezar
@@ -299,7 +304,7 @@ async function boot(cfg) {
   game.events.on('env', (E) => { game.renderer.setEnvironment(E); game.renderer.rebake(); const s = E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; $('objK').textContent = `${D.name}, ${E.label}`; });
   if (touchCapable() && !game.touch) { { const antes = new Set(document.body.children); game.touch = new TouchControls(game, inp); for (const e of document.body.children) if (!antes.has(e)) own.add(e); } game.zoomT = Math.min(game.zoomT || 1, game.case ? 1.2 : 0.8); }
   const tree = (p) => p.type === 'palm' || p.type === 'olive' || p.type === 'shrub'; game.trees = D.props.filter(tree);
-  await audioP; prog(0.95, 'Colocando fuentes de sonido'); game.audio.setVolumes(opts.vol);
+  oye = 1; await audioP; prog(0.95, 'Colocando fuentes de sonido'); game.audio.setVolumes(opts.vol);
   for (const e of D.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain);
   if (terr) { // lo que suena, lo que arde y los árboles entran y salen con su trozo
     const on = (p) => { for (const e of p.emitters) if (e.key !== 'generator' || !p.props.some((q) => q.type === 'genset' && q.broken && Math.hypot(q.x - e.x, q.y - e.y) < 1)) game.audio.addEmitter(e.key, e.x, e.y, e.gain, p.key); for (const q of p.props) if (tree(q)) game.trees.push(Object.assign({ key: p.key }, { type: q.type, x: q.x, y: q.y })); for (const q of p.props) if (q.fire) game.fx.fire(q.x, q.y, q.type === 'barrel' ? 0.45 : 1, p.key); };

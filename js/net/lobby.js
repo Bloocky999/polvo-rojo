@@ -105,10 +105,14 @@ export class Lobby {
   // ---------------------------------------------------------------- arranque (anfitrión)
   // equip(roster): en campaña, las fichas de cada jugador y de los compañeros, que se guardan antes de salir
   async start() {
-    if (this.state !== 'host' || this.going) return false; this.going = true; const ps = this.players.slice().sort((a, b) => a.idx - b.idx);
+    if (this.state !== 'host' || this.going) return false; this.going = true;
+    try { return await this.start9(); } catch (e) { console.error(e); this.msg('No se puede salir: ' + (e.message || e), true); return false; } finally { this.going = false; }
+  }
+  async start9() {
+    const ps = this.players.slice().sort((a, b) => a.idx - b.idx);
     ps.forEach((p, k) => { p.idx = k; if (p.L) p.L.idx = k; });
     let roster = ps.map((p) => ({ name: p.name, role: p.role, ammo: p.ammo || 'mix', char: p.L ? p.char : this.myKit?.()?.char, gun: p.L ? p.og : this.opGun ? this.opGun() : undefined, dog: p.role === 'k9' ? (p.L ? p.dog : this.opts.dog) : undefined })), camp = null, time = this.opts.time, map = this.opts.map, seed = this.opts.seed; const squad = this.opts.squad;
-    if (this.equip) { try { const e = await this.equip(roster); if (e) { roster = e.roster; camp = e.camp; time = e.time; map = 'terr'; seed = e.seed; } } catch (e) { this.going = false; this.msg('No se puede salir: ' + (e.message || e), true); return false; } } this.going = false;
+    if (this.equip) { try { const e = await this.equip(roster); if (e) { roster = e.roster; camp = e.camp; time = e.time; map = 'terr'; seed = e.seed; } } catch (e) { this.msg('No se puede salir: ' + (e.message || e), true); return false; } }
     const mates = this.mates ? this.mates(roster.length) : undefined; this.friends?.group(ps.map((p) => p.fid)); this.state = 'started'; this.T.started = true; this.T.peer?.disconnect(); // la sala ya no admite a nadie más
     for (const p of ps) if (p.L) sendBig(p.L, { t: 'start', roster, you: p.idx, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, ent: this.opts.ent, seed, start: this.startAt && this.startAt(), camp, mates });
     this.onStart({ roster, me: 0, time, squad, diff: this.opts.diff, map, mode: this.opts.mode, ent: this.opts.ent, seed, camp, mates }, this.T); return true;

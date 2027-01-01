@@ -2,13 +2,15 @@
 // capas de sprites (baja / alta / emisiva) → mapas de sombra polares (ojos + luces)
 // → composición con materiales e iluminación → brillo → desenfoque → post-proceso.
 import { arena } from '../core/arena.js';
-import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS } from './shaders.js';
+import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS, LAMP_FS } from './shaders.js';
 import { clamp, lerp, noise1 } from '../core/util.js';
 import { MAXB, land } from './shade.js';
 import { Lamps, isLamp } from './lamps.js';
 
 // el lienzo y su contexto son siempre los mismos: así los efectos ya compilados y los dibujos ya subidos valen para la partida siguiente
-let APP = null; const MADE = new Set();
+let APP = null; const MADE = new Set(), PEND = []; // efectos encargados, y los que aún se están compilando
+const app = () => APP || (APP = new PX.Application({ width: innerWidth, height: innerHeight, antialias: false, autoDensity: true, resolution: 1, backgroundColor: 0x000000, powerPreference: 'high-performance', autoStart: false, hello: false }));
+const CH = (s) => s.replace('#version 300 es', '#version 300 es\n#define CHUNKED');
 const PX = window.PIXI;
 export const QUALITY = {
   baja: { rs: 0.7, max: 1366, bake: 0, bloom: 0.25, bs: 1 },
@@ -25,11 +27,21 @@ const dataTex = (arr, w, h, linear = false) => PX.Texture.fromBuffer(arr, w, h, 
 const rt = (w, h, linear = true) => PX.RenderTexture.create({ width: Math.max(1, w | 0), height: Math.max(1, h | 0), resolution: 1, scaleMode: linear ? PX.SCALE_MODES.LINEAR : PX.SCALE_MODES.NEAREST });
 
 // metros de terreno que caben a lo ancho con el zoom normal
+// encarga un efecto a la gráfica sin esperarlo; lo ya encargado no se repite
+function order(gl, g) { if (MADE.has(g.fragmentSrc)) return null; const mk = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); return q; }, p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, g.vertexSrc)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, g.fragmentSrc)); gl.linkProgram(p); MADE.add(g.fragmentSrc); PEND.push(p); return p; }
+const pending = (gl, x) => { for (let i = PEND.length; i--;) if (gl.getProgramParameter(PEND[i], x.COMPLETION_STATUS_KHR)) PEND.splice(i, 1); return PEND.length; };
+// en el menú, con calma y de uno en uno: así al entrar en partida ya están. go(): si se puede seguir (al empezar a cargar se deja, y lo que falte lo encarga prepare)
+export async function preheat(go) {
+  try {
+    const gl = app().renderer.gl, x = gl.getExtension('KHR_parallel_shader_compile'); if (!x) return; const L = [[BAKE_VS, BAKE_FS], [BAKE_VS, LAMP_FS], [VS, COMP_FS], [VS, POLAR_FS]];
+    for (const [v, f] of [...L, [VS, POST_FS], [VS, BRIGHT_FS], ...L.map(([v, f]) => [v, CH(f)])]) { if (!go()) return; order(gl, PX.Program.from(v, f)); gl.flush(); while (pending(gl, x) && go()) await new Promise((r) => setTimeout(r, 80)); await new Promise((r) => setTimeout(r, 120)); }
+  } catch (e) { console.warn('efectos en el menú:', e.message); }
+}
 export const SPAN = 23.5;
 export class Renderer {
   constructor(game, quality = 'alta') {
-    this.g = game; const W = game.world, big = (this.big = !!W.chunked), gw = big ? 2048 : W.gw, gh = big ? 2048 : W.gh, wm = gw / 8, hm = gh / 8, cfg = (s) => (big ? s.replace('#version 300 es', '#version 300 es\n#define CHUNKED') : s); this.tw = gw; this.th = gh;
-    this.app = APP || (APP = new PX.Application({ width: innerWidth, height: innerHeight, antialias: false, autoDensity: true, resolution: 1, backgroundColor: 0x000000, powerPreference: 'high-performance', autoStart: false, hello: false }));
+    this.g = game; const W = game.world, big = (this.big = !!W.chunked), gw = big ? 2048 : W.gw, gh = big ? 2048 : W.gh, wm = gw / 8, hm = gh / 8, cfg = (s) => (big ? CH(s) : s); this.tw = gw; this.th = gh;
+    this.app = app();
     this.app.ticker.stop();
     this.R = this.app.renderer; this.view = this.app.view;
     document.getElementById('stage').appendChild(this.view);
@@ -85,14 +97,14 @@ export class Renderer {
   // Los efectos los compila la gráfica, y en algunos ordenadores tarda muchos segundos. Se le encargan todos a la vez nada más empezar a cargar, sin
   // esperar (KHR_parallel_shader_compile); al final de la carga se comprueba que ha terminado y se pinta un fotograma, para que el primero de la
   // partida no pare el juego (ni la conexión)
-  prepare() {
-    const gl = this.R.gl, x = gl.getExtension('KHR_parallel_shader_compile'), mk = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); return q; }; this.jobs = x ? [this.compShader, this.polarShader, this.postShader, this.brightShader, this.bakeShader].filter((s) => s && s.program && !MADE.has(s.program.fragmentSrc)).map((s) => { const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, s.program.vertexSrc)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, s.program.fragmentSrc)); gl.linkProgram(p); MADE.add(s.program.fragmentSrc); return p; }) : []; this.par = x; gl.flush();
-  }
+  prepare() { const gl = this.R.gl; this.par = gl.getExtension('KHR_parallel_shader_compile'); if (this.par) for (const s of [this.bakeShader, this.lamps.sh, this.compShader, this.polarShader, this.postShader, this.brightShader]) order(gl, s.program); gl.flush(); }
+  // se espera a que estén compilados antes de usar ninguno: usarlo a medias para el juego entero, pantalla incluida, hasta que acaba. on(hechos, total)
+  async compiled(tick, on) { const gl = this.R.gl, t0 = performance.now(), n = PEND.length; if (this.par) for (let k; (k = pending(gl, this.par)) && performance.now() - t0 < 120000;) { on && on(n - k, n); await tick(60); } }
   async warm(st, tick) {
-    const gl = this.R.gl, t0 = performance.now(); while (this.jobs && this.jobs.length && performance.now() - t0 < 120000) { this.jobs = this.jobs.filter((p) => !gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR)); if (this.jobs.length) await tick(60); }
+    await this.compiled(tick); const gl = this.R.gl, t0 = performance.now();
     // y lo que quede en cola (hornear las sombras del terreno es mucho): se espera sin parar el juego
     const idle = async () => { if (!gl.fenceSync) return; const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); while (performance.now() - t0 < 150000 && gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED) await tick(60); gl.deleteSync(s); };
-    await idle(); this.jobs = null; try { this.frame(st); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } catch (e) { console.warn('primer fotograma', e); }
+    await idle(); try { this.frame(st); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } catch (e) { console.warn('primer fotograma', e); }
   }
   // ------------------------------------------------ iluminación del escenario
   setEnvironment(env) {

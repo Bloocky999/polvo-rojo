@@ -13062,10 +13062,10 @@ void main(void)\r
       }
       const rest = rooms.map((rm, i) => i).filter((i) => i !== ent && i !== hall).sort((a, b) => area2(rooms[b]) - area2(rooms[a]));
       if (rooms[ent] && !rooms[ent].type) rooms[ent].type = kind === "shop" ? "shop" : kind === "garage" ? "garage" : kind === "barracks" ? "bunk" : kind === "farm" ? "stable" : kind === "office" || kind === "guard" ? "office" : "living";
-      const order = { house: ["kitchen", "bedroom", "bedroom", "storage", "bedroom"], court: ["living", "kitchen", "bedroom", "bedroom", "storage", "bedroom", "storage"], apt: ["living", "kitchen", "bedroom", "bedroom", "storage", "living", "bedroom", "kitchen"], shop: ["storage", "office", "bedroom"], villa: ["command", "bedroom", "kitchen", "militia", "bedroom", "storage"], barracks: ["command", "storage", "bunk"], farm: ["living", "bedroom", "storage"], office: ["storage", "office"], garage: ["office", "storage"], guard: ["office"] }[kind] || ["storage"];
+      const order2 = { house: ["kitchen", "bedroom", "bedroom", "storage", "bedroom"], court: ["living", "kitchen", "bedroom", "bedroom", "storage", "bedroom", "storage"], apt: ["living", "kitchen", "bedroom", "bedroom", "storage", "living", "bedroom", "kitchen"], shop: ["storage", "office", "bedroom"], villa: ["command", "bedroom", "kitchen", "militia", "bedroom", "storage"], barracks: ["command", "storage", "bunk"], farm: ["living", "bedroom", "storage"], office: ["storage", "office"], garage: ["office", "storage"], guard: ["office"] }[kind] || ["storage"];
       rest.forEach((i, k) => {
         const a = area2(rooms[i]);
-        let t = order[k % order.length];
+        let t = order2[k % order2.length];
         if (a < 7.5 && t !== "kitchen") t = "storage";
         if (t === "kitchen" && a < 6) t = "storage";
         rooms[i].type = t;
@@ -27972,26 +27972,26 @@ void main(void)\r
   var FIELD = { def: { med: "field", time: 9 } };
   function treatPlan(H15, inv, o = {}) {
     const meds = inv ? inv.meds() : {}, has = (m) => meds[m] && meds[m].n > 0, item2 = (m) => meds[m].items[0];
-    const order = [];
+    const order2 = [];
     for (const b of H15.bleeds.slice().sort((p, q) => q.rate - p.rate)) {
       const limb = /arm|leg/.test(b.part);
       if (b.heavy) {
-        if (limb && has("tourniquet")) order.push(["tourniquet", b.part]);
-        else if (has("hemostatic")) order.push(["hemostatic", b.part]);
-        else if (has("bandage")) order.push(["bandage", b.part]);
+        if (limb && has("tourniquet")) order2.push(["tourniquet", b.part]);
+        else if (has("hemostatic")) order2.push(["hemostatic", b.part]);
+        else if (has("bandage")) order2.push(["bandage", b.part]);
       } else {
-        if (has("bandage")) order.push(["bandage", b.part]);
-        else if (has("ifak")) order.push(["ifak", b.part]);
-        else if (has("hemostatic")) order.push(["hemostatic", b.part]);
+        if (has("bandage")) order2.push(["bandage", b.part]);
+        else if (has("ifak")) order2.push(["ifak", b.part]);
+        else if (has("hemostatic")) order2.push(["hemostatic", b.part]);
       }
     }
-    if (H15.p.thorax < (o.down ? 34 : 40) && has("ifak")) order.push(["ifak", "thorax"]);
-    if (H15.blood < 3900 && has("plasma")) order.push(["plasma", "thorax"]);
-    for (const p of ["legL", "legR", "armL", "armR"]) if (H15.destroyed(p) && has("surgical")) order.push(["surgical", p]);
-    for (const p of H15.frac) if (has("splint")) order.push(["splint", p]);
-    if (o.down && H15.legFactor() <= 0.68 && has("ifak")) for (const p of ["legL", "legR"].sort((a, b) => H15.p[a] / H15.max[a] - H15.p[b] / H15.max[b])) order.push(["ifak", p]);
-    if (H15.pain > 0.5 && H15.painkT <= 0 && has("painkiller")) order.push(["painkiller", "head"]);
-    for (const [m, part2] of order) if (H15.canTreat(m, part2).ok) return { med: m, part: part2, item: item2(m) };
+    if (H15.p.thorax < (o.down ? 34 : 40) && has("ifak")) order2.push(["ifak", "thorax"]);
+    if (H15.blood < 3900 && has("plasma")) order2.push(["plasma", "thorax"]);
+    for (const p of ["legL", "legR", "armL", "armR"]) if (H15.destroyed(p) && has("surgical")) order2.push(["surgical", p]);
+    for (const p of H15.frac) if (has("splint")) order2.push(["splint", p]);
+    if (o.down && H15.legFactor() <= 0.68 && has("ifak")) for (const p of ["legL", "legR"].sort((a, b) => H15.p[a] / H15.max[a] - H15.p[b] / H15.max[b])) order2.push(["ifak", p]);
+    if (H15.pain > 0.5 && H15.painkT <= 0 && has("painkiller")) order2.push(["painkiller", "head"]);
+    for (const [m, part2] of order2) if (H15.canTreat(m, part2).ok) return { med: m, part: part2, item: item2(m) };
     if (o.down && o.field && !canStand(H15)) return { med: "field", part: H15.p.thorax <= 26 ? "thorax" : H15.legFactor() <= 0.68 ? H15.p.legL / H15.max.legL < H15.p.legR / H15.max.legR ? "legL" : "legR" : "thorax", item: FIELD };
     return null;
   }
@@ -50485,8 +50485,8 @@ void main(void)\r
         return L4.length && u && escort(w, R10.pick(L4), u);
       }
     };
-    const order = Object.keys(make2).map((k) => [R10.next(), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
-    for (const k of order) {
+    const order2 = Object.keys(make2).map((k) => [R10.next(), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+    for (const k of order2) {
       if (out3.length >= n) break;
       const o = make2[k]();
       if (!o || used.has(o.main[0].inst + k)) continue;
@@ -53350,6 +53350,9 @@ void main(){
   // js/render/renderer.js
   var APP = null;
   var MADE = /* @__PURE__ */ new Set();
+  var PEND = [];
+  var app = () => APP || (APP = new PX7.Application({ width: innerWidth, height: innerHeight, antialias: false, autoDensity: true, resolution: 1, backgroundColor: 0, powerPreference: "high-performance", autoStart: false, hello: false }));
+  var CH = (s) => s.replace("#version 300 es", "#version 300 es\n#define CHUNKED");
   var PX7 = window.PIXI;
   var QUALITY = {
     baja: { rs: 0.7, max: 1366, bake: 0, bloom: 0.25, bs: 1 },
@@ -53365,14 +53368,49 @@ void main(){
   }
   var dataTex = (arr, w, h3, linear = false) => PX7.Texture.fromBuffer(arr, w, h3, { format: PX7.FORMATS.RGBA, type: PX7.TYPES.UNSIGNED_BYTE, scaleMode: linear ? PX7.SCALE_MODES.LINEAR : PX7.SCALE_MODES.NEAREST, mipmap: PX7.MIPMAP_MODES.OFF, alphaMode: PX7.ALPHA_MODES.NPM });
   var rt = (w, h3, linear = true) => PX7.RenderTexture.create({ width: Math.max(1, w | 0), height: Math.max(1, h3 | 0), resolution: 1, scaleMode: linear ? PX7.SCALE_MODES.LINEAR : PX7.SCALE_MODES.NEAREST });
+  function order(gl, g) {
+    if (MADE.has(g.fragmentSrc)) return null;
+    const mk2 = (t, s) => {
+      const q = gl.createShader(t);
+      gl.shaderSource(q, s);
+      gl.compileShader(q);
+      return q;
+    }, p = gl.createProgram();
+    gl.attachShader(p, mk2(gl.VERTEX_SHADER, g.vertexSrc));
+    gl.attachShader(p, mk2(gl.FRAGMENT_SHADER, g.fragmentSrc));
+    gl.linkProgram(p);
+    MADE.add(g.fragmentSrc);
+    PEND.push(p);
+    return p;
+  }
+  var pending = (gl, x) => {
+    for (let i = PEND.length; i--; ) if (gl.getProgramParameter(PEND[i], x.COMPLETION_STATUS_KHR)) PEND.splice(i, 1);
+    return PEND.length;
+  };
+  async function preheat(go) {
+    try {
+      const gl = app().renderer.gl, x = gl.getExtension("KHR_parallel_shader_compile");
+      if (!x) return;
+      const L4 = [[BAKE_VS, BAKE_FS], [BAKE_VS, LAMP_FS], [VS, COMP_FS], [VS, POLAR_FS]];
+      for (const [v, f] of [...L4, [VS, POST_FS], [VS, BRIGHT_FS], ...L4.map(([v2, f2]) => [v2, CH(f2)])]) {
+        if (!go()) return;
+        order(gl, PX7.Program.from(v, f));
+        gl.flush();
+        while (pending(gl, x) && go()) await new Promise((r) => setTimeout(r, 80));
+        await new Promise((r) => setTimeout(r, 120));
+      }
+    } catch (e) {
+      console.warn("efectos en el men\xFA:", e.message);
+    }
+  }
   var SPAN = 23.5;
   var Renderer = class {
     constructor(game2, quality = "alta") {
       this.g = game2;
-      const W5 = game2.world, big = this.big = !!W5.chunked, gw = big ? 2048 : W5.gw, gh = big ? 2048 : W5.gh, wm = gw / 8, hm = gh / 8, cfg = (s) => big ? s.replace("#version 300 es", "#version 300 es\n#define CHUNKED") : s;
+      const W5 = game2.world, big = this.big = !!W5.chunked, gw = big ? 2048 : W5.gw, gh = big ? 2048 : W5.gh, wm = gw / 8, hm = gh / 8, cfg = (s) => big ? CH(s) : s;
       this.tw = gw;
       this.th = gh;
-      this.app = APP || (APP = new PX7.Application({ width: innerWidth, height: innerHeight, antialias: false, autoDensity: true, resolution: 1, backgroundColor: 0, powerPreference: "high-performance", autoStart: false, hello: false }));
+      this.app = app();
       this.app.ticker.stop();
       this.R = this.app.renderer;
       this.view = this.app.view;
@@ -53524,29 +53562,22 @@ void main(){
     // esperar (KHR_parallel_shader_compile); al final de la carga se comprueba que ha terminado y se pinta un fotograma, para que el primero de la
     // partida no pare el juego (ni la conexión)
     prepare() {
-      const gl = this.R.gl, x = gl.getExtension("KHR_parallel_shader_compile"), mk2 = (t, s) => {
-        const q = gl.createShader(t);
-        gl.shaderSource(q, s);
-        gl.compileShader(q);
-        return q;
-      };
-      this.jobs = x ? [this.compShader, this.polarShader, this.postShader, this.brightShader, this.bakeShader].filter((s) => s && s.program && !MADE.has(s.program.fragmentSrc)).map((s) => {
-        const p = gl.createProgram();
-        gl.attachShader(p, mk2(gl.VERTEX_SHADER, s.program.vertexSrc));
-        gl.attachShader(p, mk2(gl.FRAGMENT_SHADER, s.program.fragmentSrc));
-        gl.linkProgram(p);
-        MADE.add(s.program.fragmentSrc);
-        return p;
-      }) : [];
-      this.par = x;
+      const gl = this.R.gl;
+      this.par = gl.getExtension("KHR_parallel_shader_compile");
+      if (this.par) for (const s of [this.bakeShader, this.lamps.sh, this.compShader, this.polarShader, this.postShader, this.brightShader]) order(gl, s.program);
       gl.flush();
     }
-    async warm(st3, tick3) {
-      const gl = this.R.gl, t0 = performance.now();
-      while (this.jobs && this.jobs.length && performance.now() - t0 < 12e4) {
-        this.jobs = this.jobs.filter((p) => !gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR));
-        if (this.jobs.length) await tick3(60);
+    // se espera a que estén compilados antes de usar ninguno: usarlo a medias para el juego entero, pantalla incluida, hasta que acaba. on(hechos, total)
+    async compiled(tick3, on2) {
+      const gl = this.R.gl, t0 = performance.now(), n = PEND.length;
+      if (this.par) for (let k; (k = pending(gl, this.par)) && performance.now() - t0 < 12e4; ) {
+        on2 && on2(n - k, n);
+        await tick3(60);
       }
+    }
+    async warm(st3, tick3) {
+      await this.compiled(tick3);
+      const gl = this.R.gl, t0 = performance.now();
       const idle2 = async () => {
         if (!gl.fenceSync) return;
         const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -53555,7 +53586,6 @@ void main(){
         gl.deleteSync(s);
       };
       await idle2();
-      this.jobs = null;
       try {
         this.frame(st3);
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
@@ -76461,18 +76491,18 @@ void main(){
 
   // js/sim/fires.js
   var G6 = 9.81;
-  var CH = [32, 42, 55, 71, 92, 119, 155];
+  var CH2 = [32, 42, 55, 71, 92, 119, 155];
   var SMAX = 0.92;
   var TAU14 = Math.PI * 2;
   var RMIN = 70;
   var RMAX = 2200;
   var SHELL = { he: { n: "Explosiva", v: "explosivas", k: 4, gap: 1.9 }, smk: { n: "Humo", v: "de humo", k: 3, gap: 2.2 }, ill: { n: "Iluminaci\xF3n", v: "de iluminaci\xF3n", k: 1, gap: 3 } };
   var KINDS3 = ["he", "smk", "ill"];
-  var RINGS = CH.map((v) => Math.min(RMAX, SMAX * v * v / G6));
+  var RINGS = CH2.map((v) => Math.min(RMAX, SMAX * v * v / G6));
   function solve(d, sh) {
     if (!(d >= RMIN && d <= RMAX)) return null;
-    for (let c = sh === "ill" ? 3 : 0; c < CH.length; c++) {
-      const v = CH[c], s = G6 * d / (v * v);
+    for (let c = sh === "ill" ? 3 : 0; c < CH2.length; c++) {
+      const v = CH2[c], s = G6 * d / (v * v);
       if (s > SMAX) continue;
       const th = (Math.PI - Math.asin(s)) / 2;
       return { c, v, th, T: 2 * v * Math.sin(th) / G6 };
@@ -96700,7 +96730,7 @@ void main(){
       this.open9 = id;
       store.set("opUlt", id);
       const o = this.opts;
-      if (!this.guest && o.mode !== "op_" + id) {
+      if (!this.guest && (o.mode !== "op_" + id || o.map !== "proc")) {
         o.map = "proc";
         o.mode = "op_" + id;
         store.set("mode", o.mode);
@@ -96997,7 +97027,20 @@ void main(){
         return;
       }
       this.abre("");
-      this.go();
+      this.load(0, "Abriendo");
+      Promise.resolve().then(() => this.go()).then((ok2) => {
+        if (ok2 === false) this.suelta();
+      }, (e) => this.falla(e.message || e));
+    }
+    // no se ha llegado a empezar: se vuelve a la mesa, y se dice por qué si se sabe
+    suelta() {
+      if (!this.carga) return;
+      this.carga = null;
+      this.el.classList.remove("carga");
+      this.barB.classList.remove("mal");
+      this.crew();
+      const t = document.getElementById("mpMsg")?.textContent || "No se ha podido empezar. Prueba otra vez.";
+      this.pie?.replaceChildren(h("b", "No hab\xE9is entrado"), h("span", t));
     }
     // cajones: la sala y los amigos, o el puesto y el arma
     abre(k, force) {
@@ -98991,6 +99034,17 @@ void main(){
     async start() {
       if (this.state !== "host" || this.going) return false;
       this.going = true;
+      try {
+        return await this.start9();
+      } catch (e) {
+        console.error(e);
+        this.msg("No se puede salir: " + (e.message || e), true);
+        return false;
+      } finally {
+        this.going = false;
+      }
+    }
+    async start9() {
       const ps = this.players.slice().sort((a, b) => a.idx - b.idx);
       ps.forEach((p, k) => {
         p.idx = k;
@@ -99009,12 +99063,10 @@ void main(){
             seed = e.seed;
           }
         } catch (e) {
-          this.going = false;
           this.msg("No se puede salir: " + (e.message || e), true);
           return false;
         }
       }
-      this.going = false;
       const mates = this.mates ? this.mates(roster.length) : void 0;
       this.friends?.group(ps.map((p) => p.fid));
       this.state = "started";
@@ -101340,7 +101392,17 @@ void main(){
       game.net?.carga?.(p);
     }
   };
-  var tick2 = () => new Promise((r) => setTimeout(r, 0));
+  var tick2 = (n = 1) => new Promise((ok2) => {
+    let d = 0;
+    const f = () => {
+      if (!d) {
+        d = 1;
+        ok2();
+      }
+    }, q = (k) => requestAnimationFrame(() => k > 1 ? q(k - 1) : setTimeout(f, 0));
+    q(n);
+    setTimeout(f, document.hidden ? 0 : 150 * n);
+  });
   var game = newGame({ showFps: opts.fps });
   {
     const H03 = {};
@@ -101609,7 +101671,7 @@ void main(){
   var friends = menu.friends = new Friends({ lobby, menu, game, what: () => menu.camp ? "Campa\xF1a" : opts.map === "karz" ? "Karzh\xE1n" : menu.plan() || "Partida suelta" });
   lobby.mates = (n) => opts.map === "karz" && !menu.camp ? team(KZ.war, n) : void 0;
   lobby.equip = async (roster) => {
-    if (!menu.camp) return null;
+    if (!menu.camp || caseOf2(opts.mode)) return null;
     const no = campUI.can();
     if (no) throw new Error(no.toLowerCase());
     const P5 = theatre.deploy(), d = await campUI.depart(P5, roster);
@@ -101694,7 +101756,7 @@ void main(){
   }
   menu.onMode = () => updateGo(lobby);
   var loose9 = caseOf2(opts.mode) ? "rescate" : opts.mode;
-  var mesa = window.__mesa = new Mesa({ opts, lobby: () => lobby, go: () => $6("go").click(), role: (k) => menu.setRole(k), change: () => {
+  var mesa = window.__mesa = new Mesa({ opts, lobby: () => lobby, go: () => despliega(), role: (k) => menu.setRole(k), change: () => {
     menu.summary();
     lobby?.roleChanged();
   }, net: (C14) => menu.placeNet(C14), volver: () => leave(), close: () => {
@@ -101725,12 +101787,10 @@ void main(){
     document.body.classList.add("booting");
     document.querySelectorAll("#mNav button, .logo").forEach((b) => b.disabled = true);
   }
-  $6("go").onclick = async () => {
-    if (lobby.state === "host") {
-      lobby.start();
-      return;
-    }
-    if (lobby.state === "client") return;
+  async function despliega() {
+    if (game.booting || game.running) return false;
+    if (lobby.state === "host") return lobby.start();
+    if (lobby.state === "client") return false;
     if ($6("optFs")?.checked !== false) {
       game.fsWanted = true;
       enterLock();
@@ -101741,7 +101801,7 @@ void main(){
     lockMenu();
     try {
       let cfg = null;
-      if (menu.camp) {
+      if (menu.camp && !caseOf2(opts.mode)) {
         const P5 = theatre.deploy(), d = await campUI.depart(P5, [{ name: "T\xFA", role: opts.role }]);
         lobby.held = P5;
         cfg = { roster: d.roster, me: 0, time: d.night ? "night" : "dusk", map: "terr", seed: campUI.c.seed, solo: 1, camp: { n: d.n, crew: d.crew, clock: d.clock, name: campUI.c.name } };
@@ -101755,7 +101815,8 @@ void main(){
       $6("go").textContent = "Reintentar";
       game.booting = false;
     }
-  };
+  }
+  $6("go").onclick = () => despliega();
   async function startNet(cfg, T12) {
     if (game.ended) toMenu({ same: 1 });
     if (game.net) {
@@ -101828,6 +101889,7 @@ void main(){
     warm(wardrobe());
     prepare();
   }, 1200);
+  setTimeout(() => preheat(() => !game.booting && !game.running), 2500);
   var SND = null;
   var own = null;
   async function boot3(cfg) {
@@ -101842,14 +101904,15 @@ void main(){
       if (Number.isFinite(hh)) env2 = Object.assign(envAt(hh + (mm || 0) / 60), { label: camp.clock });
     }
     game.audio = new AudioEngine(game);
-    const audioP = game.audio.init((p) => prog(0.45 + p * 0.45, "Preparando el sonido"), SND);
+    let oye = 0;
+    const audioP = game.audio.init((p) => oye && prog(0.45 + p * 0.45, "Preparando el sonido"), SND);
     const mapK = camp ? "terr" : ["bravo", "terr", "karz"].includes(opts.map) ? opts.map : "proc", kz = mapK === "karz", terr = mapK === "terr" || kz, seed = (camp ? cfg.seed : opts.seed) >>> 0;
     if (mapK === "proc" && !opts.seedLock) store.set("seedUsed", seed);
     if (kz && !client) await KZ.open();
     if (kzT) env2 = envAt(KZ.on && !client && KZ.st && KZ.st.h || H02);
     const PL3 = terr && !kz && !client ? camp ? lobby.held : theatre.deploy() : null, start = kz ? client ? cfg.start : KZ.start : terr ? PL3 ? PL3.start : cfg.start : null;
     prog(0.02, mapK === "proc" ? "Generando " + sectorName(seed).toLowerCase() : kz ? "Trazando Karzh\xE1n" : terr ? "Trazando el territorio" : "Construyendo el distrito");
-    await tick2();
+    await tick2(3);
     game.mode = mapK === "proc" && missionOf(opts.mode) ? opts.mode : "";
     if (caseOf2(game.mode)) {
       const c = caseOf2(game.mode);
@@ -101876,6 +101939,7 @@ void main(){
     }
     await tick2();
     if (!terr) game.scenery.marks(D8.marks);
+    await R10.compiled((ms) => new Promise((r) => setTimeout(r, ms)), (a, n) => prog(0.2 + 0.1 * a / n, `Preparando los efectos de la gr\xE1fica, ${a} de ${n}`));
     prog(0.32, "Horneando luz solar y sombras");
     await tick2();
     if (game.case) {
@@ -102020,6 +102084,7 @@ void main(){
     }
     const tree = (p) => p.type === "palm" || p.type === "olive" || p.type === "shrub";
     game.trees = D8.props.filter(tree);
+    oye = 1;
     await audioP;
     prog(0.95, "Colocando fuentes de sonido");
     game.audio.setVolumes(opts.vol);
