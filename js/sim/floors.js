@@ -48,17 +48,21 @@ export class Floors {
   // (x, y): desde dónde se mira; o: el otro. Devuelve lo que hay que correr al otro para ponerlo donde se le ve, o 0
   gap(x, y, o) {
     for (const s of this.S) { const r = s.r; if (x < r[0] - MOUTH || x > r[2] + MOUTH || y < r[1] - MOUTH || y > r[3] + MOUTH) continue; const [u, v] = wellUV(s, x, y); if (u < -MOUTH || u > s.U || Math.abs(v) > 1.55) continue;
-      for (const k of [1, -1]) { const q = this.by.get(s.i + ':' + (s.lv + k)); if (!q) continue; const d = s.dx - q.dx, [u2, v2] = wellUV(q, o.x, o.y); if (u2 < -MOUTH || u2 > s.U || Math.abs(v2) > 1.55 || Math.max(u, u2) < LAND) continue;
+      for (const k of [1, -1]) { const q = this.by.get(s.i + ':' + (s.lv + k)); if (!q) continue; const d = s.dx - q.dx, [u2, v2] = wellUV(q, o.x, o.y); if (u2 < -MOUTH || u2 > s.U || Math.abs(v2) > 1.55 || (Math.min(u, u2) < LAND && Math.max(u, u2) < s.U - LAND - 0.3)) continue; // desde el rellano de la planta solo se ve, del otro tramo, el descansillo
         // el de arriba, en el tramo que baja hacia el otro; el de abajo, en el que sube (o ya en el rellano de su planta)
         const top = k > 0 ? [u2, v2] : [u, v], low = k > 0 ? [u, v] : [u2, v2]; if ((top[1] <= 0.1 || top[0] < LAND) && (low[1] >= -0.1 || low[0] < LAND)) return d; } }
     return 0;
   }
+  // altura de alguien respecto a la planta de su copia, en plantas: de -0,5 (descansillo de abajo) a 0,5 (el de arriba)
+  high(a) { const s = this.near(a.x, a.y); if (!s) return 0; const [u, v] = wellUV(s, a.x, a.y), p = Math.min(1, Math.max(0, (u - LAND) / (s.U - LAND * 2))); return Math.abs(v) > 1.6 ? 0 : (v >= 0 ? 0.5 : -0.5) * p; }
+  // cuánto más arriba o más abajo que quien mira está alguien a quien ve por la escalera (ya puesto en su copia con lift)
+  rel(a, V) { if (a === V || (!this.near(a.x, a.y) && !this.near(V.x, V.y)) || this.at(a.x, 0) !== this.at(V.x, 0)) return 0; return (a._fl || 0) + this.high(a) - this.high(V); }
   // pone a los demás donde los ve (x, y) y, con drop(), los deja otra vez en su sitio. Se pueden anidar. Devuelve si hay que soltar
   lift(me) {
-    if (!me || !this.near(me.x, me.y)) return false; const M = this.moved, n = M.length; for (const o of this.g.actors) { if (o === me || o.gone || !this.near(o.x, o.y)) continue; const d = this.gap(me.x, me.y, o); if (d) { o.x += d; o.px += d; M.push(o, d); } } this.mark.push(n); return true;
+    if (!me || !this.near(me.x, me.y)) return false; const M = this.moved, n = M.length; for (const o of this.g.actors) { if (o === me || o.gone || !this.near(o.x, o.y)) continue; const d = this.gap(me.x, me.y, o); if (d) { o._fl = this.at(o.x, 0).lv - this.at(me.x, 0).lv; o.x += d; o.px += d; M.push(o, d); } } this.mark.push(n); return true;
   }
   near(x, y) { for (const s of this.S) { const r = s.r; if (x > r[0] - MOUTH && x < r[2] + MOUTH && y > r[1] - MOUTH && y < r[3] + MOUTH) return s; } return null; }
-  drop() { const M = this.moved, n = this.mark.pop() ?? 0; while (M.length > n) { const d = M.pop(), o = M.pop(); o.x -= d; o.px -= d; } }
+  drop() { const M = this.moved, n = this.mark.pop() ?? 0; while (M.length > n) { const d = M.pop(), o = M.pop(); o.x -= d; o.px -= d; o._fl = 0; } }
   // hace algo contando a la gente de la escalera donde se la ve desde (x, y)
   with(p, f) { const k = this.lift(p); try { return f(); } finally { if (k) this.drop(); } }
   // a quién puede dar una bala además de a los de su copia: a todo el que veía por la escalera quien la disparó. Map de persona a lo que hay que correrla

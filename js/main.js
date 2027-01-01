@@ -55,6 +55,7 @@ import { Mesa, raidReport } from './ui/mesa.js';
 import { DoorWheel } from './ui/doorwheel.js';
 import { CmdMenu } from './ui/ronmenu.js';
 import { DoorFx } from './render/doorFx.js';
+import { StairsView } from './render/stairsView.js';
 import { Lobby } from './net/lobby.js';
 import { Friends } from './ui/friends.js';
 import { NetGame } from './net/net.js';
@@ -285,7 +286,7 @@ async function boot(cfg) {
   if (kz && !client) game.lib.slow(0); if (!terr) for (const M of game.emplacements) game.views.addEmplacement(M);
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   { const S = theatre.pl.sel; game.tac = { mk: JSON.parse(JSON.stringify(S.mk || [])), rt: JSON.parse(JSON.stringify(S.rt || [])) }; } // ruta y marcadores del plan
-  game.dwheel?.destroy(); game.dwheel = null; if (game.dkit) { game.dwheel = new DoorWheel(game, inp); game.doorFx = new DoorFx(game); }
+  game.dwheel?.destroy(); game.dwheel = null; if (game.dkit) { game.dwheel = new DoorWheel(game, inp); game.doorFx = new DoorFx(game); } game.stairs = game.floors ? new StairsView(game) : null;
   game.hud = new HUD(game); game.orderMenu?.destroy(); game.orderMenu = game.case ? new CmdMenu(game) : new OrderMenu(game); ayuda(game.case);
   game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game); if (kz) { game.libUI = new LibUI(game); game.events.on('radio', () => game.openRadio()); if (game.lib) { game.lib.save = () => KZ.save(game.lib.pack()); arena.every(() => { if (game.running && !game.ended && !game.paused) game.lib.save(); }, 60000); arena.on(window, 'pagehide', () => { if (game.running && !game.ended) game.lib.save(); }); } } zeus.attach(game, { close: closeUI, map: openMap, pause: togglePause });
   game.events.on('bolt', (x, y) => { const R = Math.random, zig = (x0, y0, x1, y1, n, s) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = i && i < n ? s : 0; return [x0 + (x1 - x0) * t + (R() - 0.5) * e, y0 + (y1 - y0) * t + (R() - 0.5) * e * 0.5]; }), M = zig(x + (R() - 0.5) * 8, y - 17, x, y, 11, 2.2); (game.bolts || (game.bolts = [])).push({ x, y, t: 0, L: [{ w: 1, p: M }, ...[3, 5, 8].map((i) => ({ w: 0.5, p: zig(...M[i], M[i][0] + (R() - 0.5) * 9, M[i][1] + 3 + R() * 3, 5, 1.4) }))] }); });
@@ -525,7 +526,7 @@ function frame(now) {
   if (pa.team === 1 || game._foeV) { game._foeV = pa.team === 1; for (const a of game.actors) if (a.team === 0 && a.rig) { if (!game._foeV && a.rig.root.alpha < 0.995) game._foeV = true; const t = Z || pa.team !== 1 || a._visM || !a.alive ? 1 : 0; a.rig.root.alpha += (t - a.rig.root.alpha) * Math.min(1, rt * 9); } }
   // efectos y personajes
   game.fx.update(rt, game.time);
-  game.dwheel?.update(rt); if (game.dkit) game.doorFx.render(); FL && FL.lift(pa); game.views.render(rt, alpha); FL && FL.drop();
+  game.dwheel?.update(rt); if (game.dkit) game.doorFx.render(); if (FL) { game.stairs.render(pa); FL.eyeA = pa; } const up9 = FL && FL.lift(pa); game.views.render(rt, alpha); if (up9) FL.drop();
   // trazadoras
   const tr = R.tracers; tr.clear();
   for (const b of game.ballistics.list) { if (game.fx.covered(b.x, b.y, b.z) > 0) continue; const L = b.tracer ? 3.2 : 1.1, X = FL && b.well ? FL.eye(b.x, b.y, pa) : b.x; tr.lineStyle(b.tracer ? 0.05 : 0.018, b.tracer ? 0xff7a3a : 0xffe2b0, b.tracer ? 0.95 : 0.35); tr.moveTo(X - b.dx * L, b.y - b.dy * L); tr.lineTo(X, b.y); if (b.tracer) game.fx.light(X, b.y, 1.2, 3, [1, 0.45, 0.2], 1.2, 0.02, 1); }
