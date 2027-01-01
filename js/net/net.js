@@ -26,7 +26,7 @@ import { packInv } from '../sim/items.js';
 import { digest, sameDigest, fullState, applyState, sendBig, joinPart } from './state.js';
 
 export const ACTS = ['', 'bandage', 'aid', 'door', 'glswap', 'switch', 'smoke', 'chat', 'radio', 'throw', 'drag', 'kick', 'clear', 'barrel', 'treat', 'extract', 'mortar', 'nvg', 'hands', 'cower', 'sit', 'sweep', 'carry',
-  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea', 'lace', 'watch', 'roll', 'dust', 'salute', 'fist', 'chute', 'wave', 'shoo', 'armup', 'vault', 'daze', 'flung', 'canon', 'canoff', 'bitten', 'bite', 'bitehold', 'bark', 'sniff', 'scratch', 'dogshake', 'magchk', 'take', 'kchoke', 'kknife', 'kfloor', 'kheld', 'kstab', 'kdrop'];
+  'search', 'trunk', 'pouch', 'disarm', 'plant', 'grab', 'untie', 'cuff', 'mend', 'trylock', 'check', 'throwlow', 'talk', 'shake', 'stap', 'sfollow', 'shold', 'smove', 'srally', 'sdown', 'drink', 'binos', 'map', 'stretch', 'wipe', 'runcover', 'point', 'mourn', 'phone', 'tea', 'lace', 'watch', 'roll', 'dust', 'salute', 'fist', 'chute', 'wave', 'shoo', 'armup', 'vault', 'daze', 'flung', 'canon', 'canoff', 'bitten', 'bite', 'bitehold', 'bark', 'sniff', 'scratch', 'dogshake', 'magchk', 'take', 'kchoke', 'kknife', 'kfloor', 'kheld', 'kstab', 'kdrop', 'duda', 'rinde', 'rindef', 'suelta', 'presa', 'preso'];
 export const PARTS = ['thorax', 'head', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 const WKEYS = Object.keys(WEAPONS).sort();
 const now = () => performance.now() / 1000;

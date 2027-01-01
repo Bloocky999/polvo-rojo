@@ -2,10 +2,12 @@
 // a.stunT: hasta cuándo dura · a.stunK: cuánto le ha dado (0 a 1)
 import { clamp, srnd as rnd, dist, angDiff } from '../core/util.js';
 export const FUSE = 1.7, OPEN = 9, ROOM = 11; // s de espoleta y m de alcance, al aire libre y bajo techo
+// los del equipo saben cuándo va a estallar la suya: miran a otro lado y abren la boca (a.brace9: hasta cuándo)
+export const brace = (L, t) => { for (const a of L) if (a.alive) a.brace9 = t; };
 // cuánto le afecta a uno, de 0 a 1
 export function stunOn(g, a, x, y, z) {
   if (!a.alive || a.god || a.ghost || (a.veh && a.veh.def.body.ifv)) return 0; const W = g.world, R = W.indoor(x, y) ? ROOM : OPEN, d = dist(a.x, a.y, x, y); if (d > R || !W.losHard(x, y, Math.max(0.35, z + 0.25), a.x, a.y, a.torsoZ)) return 0;
-  const see = Math.abs(angDiff(Math.atan2(y - a.y, x - a.x), a.aim)) < 1.25 || d < 1.6 ? 1 : 0.5; return clamp((1.25 - d / R) * see * (a.nvg ? 1.25 : 1), 0, 1);
+  const see = Math.abs(angDiff(Math.atan2(y - a.y, x - a.x), a.aim)) < 1.25 || d < 1.6 ? 1 : 0.5; return clamp((1.25 - d / R) * see * (a.nvg ? 1.25 : 1) * (a.brace9 > g.time ? 0.09 : 1), 0, 1);
 }
 export function stunBlast(g, x, y, z, owner, vis) {
   g.audio?.explosion(x, y, z, 0.62, 'stun'); g.fx.flashbang?.(x, y, z);

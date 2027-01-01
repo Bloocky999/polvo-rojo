@@ -10,10 +10,12 @@ import { dist, srnd as rnd } from '../core/util.js';
 import { near } from './spatial.js';
 const FAR = 15, CALM = { idle: 1, patrol: 1, suspicious: 1, investigate: 1 };
 export function setBare(a, v) { a.bare9 = v ? 1 : 0; a.unarmed = !!v; a.slip9 = 0; if (a.kit) a.kit.pris = v ? 1 : 0; }
-// suelta lo que tiene en las manos hacia el lado del perro, hasta donde no haya un muro
-export function wrest(g, o, dog) {
-  const q = o.guns[o.gi], id = 'w_' + q.id, an = Math.atan2(dog.y - o.y, dog.x - o.x) + rnd(-0.8, 0.8), W = g.world; let it; try { it = mkItem(id, { gun: q }); } catch (e) { return null; } if (!it.def) return null; let r = rnd(1.5, 2.6), x = o.x, y = o.y; for (; r > 0.3; r -= 0.2) { x = o.x + Math.cos(an) * r; y = o.y + Math.sin(an) * r; const i = W.idx(x, y); if (i >= 0 && !W.block[i] && W.los(o.x, o.y, 1, x, y, 0.3)) break; }
-  if (q.reload >= 0) q.reload = -1; const mags = q.mags; q.mags = []; const e = makeGun(q.id, 1); e.mag = e.chamber = 0; e.mags = []; e.void = 1; o.guns[o.gi] = e; const b = g.loot.drop(x, y, it); o.out9 = { b, it, gi: o.gi, gun: q, mags }; setBare(o, 1); g.audio?.foley('weapondrop', x, y, 1.2); g.fx.dustStep?.(x, y, 0xc8b08a); return b;
+// tendido, qué brazo le queda libre (1 izquierdo, -1 derecho): el que no aprieta la herida. Junto a esa mano está el arma
+export const freeSide = (a) => { const p = (a.lastHit && a.lastHit.part) || ''; return /L$/.test(p) ? 1 : /R$/.test(p) ? -1 : a.id & 1 ? 1 : -1; };
+// suelta lo que tiene en las manos hacia el lado del perro, hasta donde no haya un muro. soft: la deja él, a esa distancia y sin tirón
+export function wrest(g, o, dog, soft = 0) {
+  const q = o.guns[o.gi], id = 'w_' + q.id, an = Math.atan2(dog.y - o.y, dog.x - o.x) + (soft ? 0 : rnd(-0.8, 0.8)), W = g.world; let it; try { it = mkItem(id, { gun: q }); } catch (e) { return null; } if (!it.def) return null; let r = soft || rnd(1.5, 2.6), x = o.x, y = o.y; for (; r > 0.3; r -= 0.2) { x = o.x + Math.cos(an) * r; y = o.y + Math.sin(an) * r; const i = W.idx(x, y); if (i >= 0 && !W.block[i] && W.los(o.x, o.y, 1, x, y, 0.3)) break; }
+  if (q.reload >= 0) q.reload = -1; const mags = q.mags; q.mags = []; const e = makeGun(q.id, 1); e.mag = e.chamber = 0; e.mags = []; e.void = 1; o.guns[o.gi] = e; const b = g.loot.drop(x, y, it); o.out9 = { b, it, gi: o.gi, gun: q, mags }; setBare(o, 1); g.audio?.foley('weapondrop', x, y, soft ? 0.7 : 1.2); if (!soft) g.fx.dustStep?.(x, y, 0xc8b08a); return b;
 }
 const lies = (g, O) => (O && g.loot.boxes.get(O.b.id) === O.b && O.b.grid.items.includes(O.it) ? O.b : null);
 function rearm(ai) {

@@ -5,7 +5,7 @@ const T = (d, o = {}) => Object.assign({ d }, o);
 export const GEST = {
   // manos en algo
   search: T(9, { kneel: 1, loop: 1 }), trunk: T(9, { loop: 1 }), pouch: T(9, { loop: 1 }), disarm: T(4, { kneel: 1 }), plant: T(3.5, { kneel: 1 }), grab: T(2), take: T(1.5), untie: T(3, { kneel: 1 }), cuff: T(3, { kneel: 1 }), ram: T(1), taser: T(0.5), mend: T(2.6, { kneel: 1 }),
-  trylock: T(0.7), check: T(2.2), throwlow: T(0.85),
+  duda: T(3, { loop: 1 }), trylock: T(0.7), check: T(2.2), throwlow: T(0.85),
   // con otros
   talk: T(3), shake: T(1.4), stap: T(0.55),
   // señas de mando
@@ -29,4 +29,4 @@ const hash = (i, k) => { const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.54
 // un rato tranquilo: qué hace. at: cuándo toca el siguiente (lo guarda quien llama)
 export function restless(o, a, t, L, every = 14) { if (o.gsT === undefined) { o.gsT = t + 4 + hash(a.id, 1) * every; o.gsN = 0; } if (t < o.gsT) return false; const n = ++o.gsN; o.gsT = t + every * (0.7 + hash(a.id, n) * 1.1); return gesture(a, L[Math.floor(hash(a.id, n + 0.5) * L.length)]); }
 // el gesto que corresponde a cada acción de la tecla F
-export function actGesture(q) { const l = q.l; if (q.now) return ''; if (/^Registrar el coche/.test(l)) return 'trunk'; if (l === 'Que pase') return 'point'; if (q.id.startsWith('mina')) return 'disarm'; if (q.id.startsWith('rec')) return 'shake'; if (q.id === 'salir' || /^(Llevárselo|Que espere)/.test(l)) return ''; if (/^(Acariciar|Curar) a /.test(l)) return 'mend'; if (/^Hablar/.test(l)) return 'talk'; if (/^Vendar/.test(l)) return 'mend'; if (/^Soltar/.test(l)) return 'untie'; if (/^(Detener|Reducir)/.test(l)) return 'cuff'; if (/^(Recoger|Sacar)/.test(l)) return 'grab'; return 'plant'; }
+export function actGesture(q) { const l = q.l; if (q.now) return ''; if (/^Registrar el coche/.test(l)) return 'trunk'; if (l === 'Que pase') return 'point'; if (q.id.startsWith('mina')) return 'disarm'; if (q.id.startsWith('rec')) return 'shake'; if (q.id === 'salir' || /^(Llevárselo|Que espere)/.test(l)) return ''; if (/^(Acariciar|Curar) a /.test(l)) return 'mend'; if (/^Hablar/.test(l)) return 'talk'; if (/^Vendar/.test(l)) return 'mend'; if (/^Soltar/.test(l)) return 'untie'; if (/^(Detener|Reducir|Esposar|Asegurar)/.test(l)) return 'cuff'; if (/^(Recoger|Sacar)/.test(l)) return 'grab'; return 'plant'; }

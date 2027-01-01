@@ -44,10 +44,22 @@ export class Explosives {
   }
   // ------------------------------------------------ lanzamientos
   throwGrenade(owner, tx, ty, kind = 'frag') {
-    const a = owner, d = clamp(dist(a.x, a.y, tx, ty), 2, 32), ang = Math.atan2(ty - a.y, tx - a.x);
-    const z0 = a.crouch ? 1.15 : 1.65, T = 0.42 + d / 17, vh = d / T, vz = (0.5 * G * T * T - z0) / T;
-    this.add({ kind, x: a.x + Math.cos(ang) * 0.35, y: a.y + Math.sin(ang) * 0.35, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz, fuse: kind === 'stun' ? Math.max(FUSE, T + 0.35) : 3.9 + rnd(0, 0.5), owner });
+    const a = owner, o = this.arc(a.x, a.y, a.crouch ? 1.15 : 1.65, tx, ty);
+    this.add({ kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: kind === 'stun' ? Math.max(FUSE, o.T + 0.35) : 3.9 + rnd(0, 0.5), owner });
     this.g.noise(a.x, a.y, 10, 'step', a);
+  }
+  // cómo sale de la mano: fuerza y ángulo para que caiga en (tx, ty)
+  arc(x, y, z0, tx, ty) { const d = clamp(dist(x, y, tx, ty), 2, 32), ang = Math.atan2(ty - y, tx - x), T = 0.42 + d / 17, vh = d / T; return { x: x + Math.cos(ang) * 0.35, y: y + Math.sin(ang) * 0.35, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz: (0.5 * G * T * T - z0) / T, T }; }
+  // la misma trayectoria, antes de tirarla: dónde queda y dónde pega contra la primera pared (hit). Con esto la IA no tira contra un marco
+  preview(x, y, z0, tx, ty, kind = 'stun') { const o = this.arc(x, y, z0, tx, ty), h = 1 / 90, n = (kind === 'stun' ? Math.max(FUSE, o.T + 0.35) : 3) / h; let hit = null; for (let i = 0; i < n; i++) { const q = this.hop(o, h); if (q === 1 && !hit) hit = [o.x, o.y]; if (o.vz === 0 && Math.abs(o.vx) + Math.abs(o.vy) < 0.05) break; } return { x: o.x, y: o.y, hit }; }
+  // ¿cae cerca de donde se quiere, tirada desde donde está?
+  lands(a, tx, ty, kind, r = 1.5) { const p = this.preview(a.x, a.y, a.crouch ? 1.15 : 1.65, tx, ty, kind); return dist(p.x, p.y, tx, ty) < r; }
+  // un paso de una granada de mano. 1: ha pegado en algo; 2: ha botado en el suelo
+  hop(o, h) {
+    const W = this.g.world, solid = (x, y, z) => { const i = W.idx(x, y); return i < 0 || !!W.solidAt(i, Math.max(0.05, z)); }; o.vz -= G * h; const nx = o.x + o.vx * h, ny = o.y + o.vy * h, nz = o.z + o.vz * h; let hit = 0;
+    if (solid(nx, o.y, nz)) { o.vx = -o.vx * 0.35; o.vy *= 0.7; hit = 1; } else o.x = nx;
+    if (solid(o.x, ny, nz)) { o.vy = -o.vy * 0.35; o.vx *= 0.7; hit = 1; } else o.y = ny;
+    const gz = 0.04; if (nz <= gz) { if (o.vz < -1.2 && !hit) hit = 2; o.z = gz; o.vz = Math.abs(o.vz) > 1.2 ? -o.vz * 0.28 : 0; const f = Math.exp(-h * (o.vz === 0 ? 4.5 : 18)); o.vx *= f; o.vy *= f; } else o.z = nz; return hit;
   }
   launch(owner, ang, distT, z0) {
     // 40 mm: 76 m/s; elevación justa para caer a la distancia apuntada (tiro tenso, rama baja)
@@ -110,12 +122,7 @@ export class Explosives {
       // granada de mano: subpasos con rebote contra lo que haya a su altura
       const sub = 3, h = dt / sub;
       for (let s = 0; s < sub; s++) {
-        o.vz -= G * h; const nx = o.x + o.vx * h, ny = o.y + o.vy * h, nz = o.z + o.vz * h;
-        const solid = (x, y, z) => { const i = W.idx(x, y); return i < 0 || !!W.solidAt(i, Math.max(0.05, z)); };
-        let hit = false;
-        if (solid(nx, o.y, nz)) { o.vx = -o.vx * 0.35; o.vy *= 0.7; hit = true; } else o.x = nx;
-        if (solid(o.x, ny, nz)) { o.vy = -o.vy * 0.35; o.vx *= 0.7; hit = true; } else o.y = ny;
-        const gz = 0.04; if (nz <= gz) { if (o.vz < -1.2) { hit = true; } o.z = gz; o.vz = Math.abs(o.vz) > 1.2 ? -o.vz * 0.28 : 0; const f = Math.exp(-h * (o.vz === 0 ? 4.5 : 18)); o.vx *= f; o.vy *= f; } else o.z = nz;
+        const hit = this.hop(o, h);
         if (hit && Math.hypot(o.vx, o.vy, o.vz) > 1.4 && o.t - (o.lastB || 0) > 0.08) { o.lastB = o.t; this.g.audio?.play('gren_bounce', o.x, o.y, { gain: 0.7, wet: 0.3, z: o.z }); this.g.noise(o.x, o.y, 9, 'impact', null); }
       }
       o.fuse -= dt; if (o.fuse <= 0) { if (o.vis) { if (o.fuse < -3) this.remove(o); continue; } this.remove(o); this.explode(o.x, o.y, Math.max(0.1, o.z), o.owner, o.kind, o.nid); }

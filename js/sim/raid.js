@@ -11,7 +11,7 @@ import { lookType } from './kit.js';
 import { UNITS } from './units.js';
 import { near } from './spatial.js';
 import { OneOp } from './cmd.js';
-import { wrest } from './bare.js';
+import { freeSide, wrest } from './bare.js';
 const h9 = (s) => { s.h.reactT = Math.max(s.h.reactT || 0, 1); s.h.visible = false; };
 const s9 = (q) => !!q.out;
 const LV = { recluta: 0, veterano: 1, elite: 2 }, MONO = { cut: 'chandal', cloth: '#46505a', cloth2: '#46505a', head: 'beanie', hat: 'balaclava' };
@@ -75,7 +75,8 @@ export class Raid {
   room(x, y) { return this.g.D.op.rooms.find((q) => x > q.r[0] && x < q.r[2] && y > q.r[1] && y < q.r[3]) || null; }
   sees(o, x, y, r, z = 0.7) { return dist(o.x, o.y, x, y) < r && this.g.world.los(o.x, o.y, 1.5, x, y, z); }
   // ---------------------------------------------------------------- «¡Policía!»
-  shout(by) {
+  shout(by) { const F = this.g.floors; return F && by ? F.with(by, () => this.shout1(by)) : this.shout1(by); }
+  shout1(by) {
     const g = this.g, t = g.time; if (!by || !by.alive || by.downed || t - (by.shoutT ?? -9) < 1.1) return ''; by.shoutT = t; g.audio?.speak?.('varan', 'police', by.x, by.y, by.id % 4, { loud: 1 }); g.net?.isHost && g.net.T.broadcast({ t: 'raid', k: 'shout', id: by.id }); let n = 0; const W = g.world;
     for (const o of near(g, by.x, by.y, SHOUT)) { if (!o.alive || o.downed || o === by) continue; const d = dist(o.x, o.y, by.x, by.y), los = W.los(by.x, by.y, 1.5, o.x, o.y, 1.1); if (o.ai && o.ai.op && o.ai.told) { if (los || d < 5) n += o.ai.told(by); continue; } if (o.team !== 1 || !o.sp || !o.sp.crim) continue; if (!los) { if (d < 9) g.noise(by.x, by.y, 9, 'voice', by); continue; } this.press(o, by, d); n++; }
     g.noise(by.x, by.y, 11, 'voice', by); return n ? '' : '';
@@ -83,15 +84,18 @@ export class Raid {
   // ¿se entrega? Cuenta lo que aguanta él, si lo han pillado por sorpresa, si lo apuntan, cuántos sois, si está herido o aturdido y si le quedan los suyos al lado
   press(o, by, d) {
     const g = this.g, h = o.ai, t = g.time, q = this.sus.find((z) => z.a === o), K = this.told.get(o.id) || { n: 0, t: -9 }; if (!q || t - K.t < 0.8) return; K.t = t; K.n++; this.told.set(o.id, K); const T = this.team.filter((z) => !z.downed && dist(z.x, z.y, o.x, o.y) < 14 && g.world.los(z.x, z.y, 1.5, o.x, o.y, 1.1)), aim = T.filter((z) => Math.abs(angDiff(z.aim, Math.atan2(o.y - z.y, o.x - z.x))) < 0.2).length, mates = g.hostiles.filter((z) => z.a !== o && z.a.alive && !z.a.downed && dist(z.a.x, z.a.y, o.x, o.y) < 7).length, calm = h.state === 'idle' || h.state === 'patrol', stun = o.stunT > t, hurt = clamp((4700 - o.health.blood) / 1100, 0, 1);
-    let p = 0.92 - q.will + (calm && K.n === 1 ? 0.22 : 0) + Math.min(0.3, aim * 0.13) + (T.length > 2 ? 0.1 : 0) + (stun ? 0.55 : 0) + hurt * 0.35 + (o.tasT > t - 9 ? 0.7 : 0) + (o.gun.empty ? 0.25 : 0) - mates * 0.07 - (h.state === 'combat' && !stun ? 0.24 : 0) - (K.n > 2 ? 0.1 : 0) - (this.lvl - 1) * 0.06; if (d > 9) p -= 0.1;
-    if (RG.next() < p) { const fake = !stun && RG.next() < 0.05 + q.will * 0.16 + (this.lvl - 1) * 0.04; h.hold9 = t + 1.2; g.later(rnd(0.2, 0.75), () => { if (o.alive && !o.downed && g.hostiles.includes(h)) this.yieldUp(h, fake); }); } else if (calm) { h.hear?.(by.x, by.y, 60, 'shot', by); o.vip = 0; }
+    let p = 0.92 - q.will + (calm && K.n === 1 ? 0.1 : 0) - (K.n === 1 && !stun ? 0.1 : 0) + Math.min(0.3, aim * 0.13) + (T.length > 2 ? 0.1 : 0) + (stun ? 0.55 : 0) + hurt * 0.35 + (o.tasT > t - 9 ? 0.7 : 0) + (o.gun.empty ? 0.25 : 0) - mates * 0.07 - (h.state === 'combat' && !stun ? 0.24 : 0) - (K.n > 2 ? 0.1 : 0) - (this.lvl - 1) * 0.06; if (d > 9) p -= 0.1;
+    if (h.rind) return; const z9 = RG.next(); if (z9 < p) { const fake = !stun && RG.next() < 0.05 + q.will * 0.16 + (this.lvl - 1) * 0.04; this.yieldUp(h, fake, (stun ? 0.3 : 0.6) + RG.next() * (0.7 + q.will)); }
+    // se queda en el sitio sin saber qué hacer: con otro grito, o si se le apunta, puede que ceda
+    else if (z9 < p + 0.28 && !stun && h.state !== 'flee') { const w = 1.1 + RG.next() * 1.3; h.hold9 = t + w; h.path = null; if (!o.act && o.gun.reload < 0) o.startAct('duda', w); } else if (calm) { h.hear?.(by.x, by.y, 60, 'shot', by); o.vip = 0; }
   }
-  yieldUp(h, fake) { const o = h.a, s = o.sp, q = this.sus.find((z) => z.a === o); this.giving = q; this.g.yields.give(h, fake); this.giving = null; void s; }
+  // empieza a rendirse: duda un momento, deja el arma en el suelo y levanta las manos (sim/yield.js)
+  yieldUp(h, fake, wait = 0.5 + RG.next() * 1.1) { this.g.yields.soon(h, fake, wait, (k, f) => { this.giving = this.sus.find((z) => z.a === k.a); this.g.yields.give(k, f, 0.56); this.giving = null; }); }
   // ya es un detenido (otra persona para el motor): la ficha sigue siendo la misma
   gave(a) { const q = this.giving; if (!q) return; q.a = a; q.s = 1; q.fake = this.g.yields.L.find((p) => p.a === a)?.fake; a.sp.crim = 1; a.sp.rid = q.id; }
   fell(a, k) {
     const mine = k && k.team === 0 && !k.captive, q = this.sus.find((z) => z.a === a || (a.sp && a.sp.rid === z.id)); if (this.done) return;
-    if (q && q.s < 2) { const gave = q.s === 1 || (a.sp && a.sp.cap >= 3); q.s = 3; if (s9(q) && mine) { this.S.bad++; this.S.kill++; this.say('Han rematado a un hombre desarmado en el suelo.', 'mal'); } else if (gave && mine) { this.S.bad++; this.say('Han disparado a un hombre que se había entregado.', 'mal'); } else { this.S.kill++; if (mine && !q.threat && a.sp && !a.sp.cap) { this.S.bad++; q.un = 1; } } if (q.hvt && !gave) this.say(`${q.name || 'El cabecilla'} ha muerto.`, this.C.kind === 'objetivo' ? 'mal' : 'info'); return; }
+    if (q && q.s < 2) { const gave = q.s === 1 || (q.h && q.h.rind && q.h.rind.ph) || (a.sp && a.sp.cap >= 3); q.s = 3; if (s9(q) && mine) { this.S.bad++; this.S.kill++; this.say('Han rematado a un hombre desarmado en el suelo.', 'mal'); } else if (gave && mine) { this.S.bad++; this.say('Han disparado a un hombre que se había entregado.', 'mal'); } else { this.S.kill++; if (mine && !q.threat && a.sp && !a.sp.cap) { this.S.bad++; q.un = 1; } } if (q.hvt && !gave) this.say(`${q.name || 'El cabecilla'} ha muerto.`, this.C.kind === 'objetivo' ? 'mal' : 'info'); return; }
     if (a.sp && a.sp.op && a.sp.civ) { this.S.civ++; a.sp.cs = 'dead'; this.say(`${a.sp.named ? a.sp.who : 'Un civil'} ha muerto${mine ? ' por nuestro fuego' : ''}.`, 'mal'); if (mine) this.S.civUs = 1; return; } if (a.team === 0 && !a.captive) { this.S.lost = (this.S.lost || 0) + 1; this.say('Oficial caído.', 'mal'); }
   }
   // disolventes: un tiro o una explosión donde se cocina puede prenderlo todo
@@ -100,7 +104,7 @@ export class Raid {
   update(dt) {
     if (this.done) return; this.t += dt; if (this.clk > 0 && (this.loud || this.C.kind !== 'bomba' || this.t > 20)) this.clk -= dt; if (this.exT > 0) this.exT -= dt; this.cuffing(dt); if ((this.tk += dt) < 0.5) return; const q = this.tk; this.tk = 0; if (!this.on) { this.on = 1; this.begin(); } this.think(q); if (!this.done) this.sync();
   }
-  begin() { const C = this.C; this.say(`${this.U.call}: ${C.kind === 'bomba' ? 'hay explosivos a bordo y el tiempo corre.' : C.kind === 'rehenes' ? 'hay rehenes dentro. Si os oyen llegar, los matarán.' : C.kind === 'objetivo' ? 'lo queremos vivo. Tiene por dónde escapar.' : 'entrad cuando queráis.'}`); this.g.later(7, () => !this.done && this.say('Identificaos antes de disparar: P grita «¡Policía!». Solo es legítimo tirar contra quien os amenaza.')); }
+  begin() { const C = this.C; this.say(`${this.U.call}: ${C.kind === 'bomba' ? 'hay explosivos a bordo y el tiempo corre.' : C.kind === 'rehenes' ? 'hay rehenes dentro. Si os oyen llegar, los matarán.' : C.kind === 'objetivo' ? 'lo queremos vivo. Tiene por dónde escapar.' : 'entrad cuando queráis.'}`); this.g.later(7, () => !this.done && this.say('Identificaos antes de disparar: F grita «¡Policía!». Solo es legítimo tirar contra quien os amenaza.')); }
   think(q) {
     const g = this.g, H = this.H, T = this.team; if (!H.length) { this.end('caidos'); return; }
     for (const s of this.sus) { if (s.s >= 2) continue; const a = s.a; if (s.s === 1) { const p = g.yields.L.find((z) => z.a === a); if (p && p.st >= 1) { s.s = 2; this.S.arrest++; if (s.hvt) this.say(`${s.name || 'Cabecilla'} detenido.`, 'bien'); continue; } if (!p && !a.gone && a.alive) continue; if (!p) { const h = g.hostiles.find((z) => z.a.sp && z.a.sp.rid === s.id && z.a.alive); if (h) { s.h = h; s.a = h.a; s.s = 0; s.threat = 1; s.will = 1; h.a.vip = 0; } } continue; }
@@ -142,7 +146,7 @@ export class Raid {
   }
   pick(e) { e.s = 1; if (e.id) this.g.zeus.del({ k: 'p', id: e.id }); this.sync(); return e.what; }
   // malherido en el suelo: se le corta la hemorragia y se le esposa donde está
-  cuffDown(s, by) { const g = this.g, a = s.a; a.health.bleeds.length = 0; a.health.blood = Math.max(a.health.blood, 3700); this.S.arrest++; this.giving = s; s.s = 1; g.yields.give(s.h, false); this.giving = null; const p = g.yields.L.find((z) => z.a === s.a); if (p) { p.a.downed = false; g.yields.act('pres' + p.a.id, by); } s.s = 2; if (s.hvt) this.say(`${s.name || 'Cabecilla'} detenido.`, 'bien'); }
+  cuffDown(s, by) { const g = this.g, a = s.a; a.health.bleeds.length = 0; a.health.blood = Math.max(a.health.blood, 3700); this.S.arrest++; this.giving = s; s.s = 1; const sit = a.sit; g.yields.give(s.h, false); this.giving = null; const p = g.yields.L.find((z) => z.a === s.a); if (p) { p.a.downed = false; p.a.lastHit = a.lastHit; p.a.aim = a.aim; if (!sit) { p.a.fallT = 1e9; } /* se queda tendido, como estaba */ g.yields.act('pres' + p.a.id, by); } s.s = 2; if (s.hvt) this.say(`${s.name || 'Cabecilla'} detenido.`, 'bien'); }
   // los compañeros gritan, esposan y aseguran a quien tengan al lado, sin que haya que pedírselo. Con «Alto» no hacen nada de eso
   mates(q) {
     const g = this.g, t = g.time, hot = g.hostiles.filter((h) => h.a.alive && !h.a.downed && h.state === 'combat' && !(h.hold9 > t)); let T = null; for (const m of g.squad) { const a = m.a; if (!a.alive || a.downed || a.stunT > t || m.order.halt) continue; const L = near(g, a.x, a.y, 11);
@@ -150,7 +154,7 @@ export class Raid {
       if (m.visible || !['follow', 'hold'].includes(m.order.type) || a.act && !a.act.soft || hot.some((h) => dist(h.a.x, h.a.y, a.x, a.y) < 14 && g.world.los(a.x, a.y, 1.5, h.a.x, h.a.y, 1.2))) continue; T = T || this.tasks().filter((z) => z.k !== 'ev'); const mine = m.order.type === 'follow' ? 6.5 : 9, used = (o) => g.squad.some((z) => z.order && z.order.op && z.order.op.q && z.order.op.q.o === o) || this.H.some((h) => dist(h.x, h.y, o.x, o.y) < 2 && h.act && /cuff|untie|mend/.test(h.act.type));
       const c = T.filter((z) => (z.k !== 'civ' || t - (this.seenT(z.o)) > 1.5) && dist(z.o.x, z.o.y, a.x, a.y) < mine && g.world.los(a.x, a.y, 1.5, z.o.x, z.o.y, 0.6) && !used(z.o) && (!g.cmd || g.cmd.same(m, z.o))).sort((p, r) => dist(p.o.x, p.o.y, a.x, a.y) - dist(r.o.x, r.o.y, a.x, a.y))[0]; if (!c) continue;
       // lo hace el que está más cerca; los demás lo cubren
-      if (g.squad.some((z) => z !== m && z.a.alive && !z.a.downed && ['follow', 'hold'].includes(z.order.type) && !z.order.halt && !z.visible && dist(z.a.x, z.a.y, c.o.x, c.o.y) < dist(a.x, a.y, c.o.x, c.o.y) - 0.3 && g.world.los(z.a.x, z.a.y, 1.5, c.o.x, c.o.y, 0.6))) continue; new OneOp(g, m, { o: c.o, r: 1.5, d: c.d, g: c.g, st: c.st, ok: c.ok, go: c.go, max: 14 }); m.callout(c.k === 'pris' ? 'Lo esposo.' : c.k === 'caido' ? 'Este está en el suelo. Lo esposo.' : 'Aseguro a este.', 'ack_move'); }
+      if (g.squad.some((z) => z !== m && z.a.alive && !z.a.downed && ['follow', 'hold'].includes(z.order.type) && !z.order.halt && !z.visible && dist(z.a.x, z.a.y, c.o.x, c.o.y) < dist(a.x, a.y, c.o.x, c.o.y) - 0.3 && g.world.los(z.a.x, z.a.y, 1.5, c.o.x, c.o.y, 0.6))) continue; new OneOp(g, m, { o: c.o, r: c.g === 'cuff' ? 1.15 : 1.5, d: c.d, g: c.g, st: c.st, ok: c.ok, go: c.go, max: 14 }); m.callout(c.k === 'pris' ? 'Lo esposo.' : c.k === 'caido' ? 'Este está en el suelo. Lo esposo.' : 'Aseguro a este.', 'ack_move'); }
     void q;
   }
   seenT(o) { const M = this.seenM || (this.seenM = new Map()); if (!M.has(o)) M.set(o, this.g.time); return M.get(o); }
@@ -159,7 +163,7 @@ export class Raid {
   // cuántos sois, si lo apuntan, si está solo y cómo está de herido
   nerve(dt) {
     const g = this.g, t = g.time, W = g.world; for (const s of this.sus) { const a = s.a, h = s.h; if (s.s || !a.alive || !g.hostiles.includes(h)) continue;
-      if (a.downed) { if (!s.out && t > (s.outN || 0)) { s.outN = t + 3; if (a.bare9 || a.stunT > t || RG.next() < 1.05 - s.will * 0.45 - (s.outK || 0) * -0.25) this.drop(s); else s.outK = (s.outK || 0) + 1; } continue; } if (s.out) { s.out = 0; h.hold9 = 0; if (!a.bare9) a.vip = 0; }
+      if (a.downed) { if (!s.dn9) { s.dn9 = t; s.outN = t + 1 + RG.next() * 2.2; } if (!s.out && !s.let && t > (s.outN || 0)) { s.outN = t + 3; if (a.bare9 || a.stunT > t || RG.next() < 1.05 - s.will * 0.45 - (s.outK || 0) * -0.25) this.letGo(s); else s.outK = (s.outK || 0) + 1; } continue; } s.dn9 = 0; if (s.out) { s.out = 0; h.hold9 = 0; if (!a.bare9) a.vip = 0; }
       if (h.hold9 > t || a.stunT > t) continue; const N = this.team.filter((o) => !o.downed && !o.k9 && dist(o.x, o.y, a.x, a.y) < 15 && W.los(o.x, o.y, 1.5, a.x, a.y, 1.1)); const k = this.cool(s, N, t);
       if (h.state === 'combat' && N.length && !s.met) { s.met = t; // el primer segundo
         const r = RG.next(); if (r < 0.56 - s.will * 0.5 + k * 0.5) { s.dude = t + 0.35 + RG.next() * 0.9; h.hold9 = s.dude + 0.1; continue; } if (r < 0.95 - s.will * 0.6) { this.bolt(s, N[0]); continue; } }
@@ -172,22 +176,30 @@ export class Raid {
   cool(s, N, t) { const g = this.g, a = s.a, aim = N.filter((z) => Math.abs(angDiff(z.aim, Math.atan2(a.y - z.y, a.x - z.x))) < 0.16).length, mates = g.hostiles.filter((z) => z.a !== a && z.a.alive && !z.a.downed && dist(z.a.x, z.a.y, a.x, a.y) < 8).length, hurt = clamp((4800 - a.health.blood) / 900, 0, 1); return clamp(Math.min(0.3, aim * 0.12) + (N.length > 2 ? 0.1 : 0) + hurt * 0.5 + (a.gun.empty ? 0.3 : 0) + (a.health.armFactor() < 0.7 ? 0.25 : 0) + (a.tasT > t - 9 ? 0.5 : 0) + (mates ? -0.08 * mates : 0.08) - this.lvl * 0.05, -0.2, 1.1); }
   // echa a correr hacia otra habitación y se esconde
   bolt(s, o) { const g = this.g, a = s.a, h = s.h, O = g.D.op, lv = g.floors.lv(a), C = O.rooms.filter((q) => q.fl === lv && q.free.length).map((q) => { const c = q.free[RG.int(0, q.free.length - 1)], d = dist(c[0], c[1], a.x, a.y), e = o ? dist(c[0], c[1], o.x, o.y) : 9; return { c, v: Math.abs(d - 9) - e * 0.9 }; }).sort((p, q) => p.v - q.v)[0]; if (!C || !h.goto(C.c[0], C.c[1])) return false; h.state = 'flee'; h.stateT = 0; h.fled = true; s.hid = g.time; s.hidR = 0; a.vip = 1; h.voiceT = 0; h.say && h.say('flee', 1); return true; }
-  // no puede más: suelta el arma y se queda en el suelo
-  drop(s) { const g = this.g, a = s.a, h = s.h; if (!a.bare9 && a.guns[a.gi] && !a.guns[a.gi].void) { if (a.gun.reload >= 0) a.gun.reload = -1; wrest(g, a, { x: a.x + Math.cos(a.aim), y: a.y + Math.sin(a.aim) }); g.k9 && g.k9.bare && g.k9.bare(a); } for (const q of a.guns) { q.mag = q.chamber = 0; q.mags = []; } s.out = 1; s.threat = 0; h.hold9 = 1e9; h.visible = false; h.tgt = null; a.vip = 1; a.lastShot = -99; g.audio?.speak('qaliri', 'rend', a.x, a.y, a.id % 8, { woman: a.kit.lady ? 1 : 0 }); }
+  // no puede más: aparta el arma con la mano que le queda libre y se queda en el suelo, con la palma abierta
+  letGo(s) {
+    const g = this.g, a = s.a; if (a.bare9 || !a.guns[a.gi] || a.guns[a.gi].void) { this.drop(s); return; } s.let = 1; s.h.hold9 = g.time + 3; if (a.gun.reload >= 0) a.gun.reload = -1; a.act = null; a.startAct('suelta', 1.5, { two: 1 }); g.audio?.foley?.('gear', a.x, a.y, 0.6);
+    g.later(0.85, () => { s.let = 0; if (a.alive && a.downed && !s.out && !s.s && g.hostiles.includes(s.h)) this.drop(s); });
+  }
+  drop(s) { const g = this.g, a = s.a, h = s.h; if (!a.bare9 && a.guns[a.gi] && !a.guns[a.gi].void) { if (a.gun.reload >= 0) a.gun.reload = -1; const f = freeSide(a), F = a.sit ? a.sit.look + Math.PI / 2 : a.aim + Math.PI + 1.52 * f; wrest(g, a, { x: a.x + Math.cos(F), y: a.y + Math.sin(F) }, 0.82); g.k9 && g.k9.bare && g.k9.bare(a); } for (const q of a.guns) { q.mag = q.chamber = 0; q.mags = []; } s.out = 1; for (const b of a.health.bleeds) b.rate *= 0.45; /* se aprieta la herida */ s.threat = 0; h.hold9 = 1e9; h.visible = false; h.tgt = null; a.vip = 1; a.lastShot = -99; g.audio?.speak('qaliri', 'rend', a.x, a.y, a.id % 8, { woman: a.kit.lady ? 1 : 0 }); }
   // órdenes de viva voz a un civil o a un detenido: ven, ahí, quieto, media vuelta, a la salida
   tell1(c, o, by) {
     const g = this.g, b = this.civs().find((q) => q.a === o), p = g.yields.L.find((q) => q.a === o), E = this.ends; g.audio?.speak?.('varan', c.k === 'stay' ? 'order_hold' : c.k === 'me' ? 'order_follow' : 'order_move', by.x, by.y, by.id % 4, { headset: false }); if (p) { if (c.k === 'turn') { if (p.st) return 'Ya está esposado'; p.back = Math.atan2(o.y - by.y, o.x - by.x); return ''; } return 'Primero hay que esposarlo'; }
     if (!b) return ''; if (b.state === 'tied') return 'Está atado: hay que soltarlo'; if (b.state === 'run' || b.state === 'calm') { b.told(by); return ''; } if (c.k === 'turn') { b.look = Math.atan2(o.y - by.y, o.x - by.x); return ''; } if (c.k === 'stay') { b.fol = null; if (b.state === 'go') b.set(b.end9 || 'comply'); return ''; } b.end9 = b.state === 'safe' || b.end9 === 'safe' ? 'safe' : 'comply'; b.fol = c.k === 'me' ? by : null; const d = c.k === 'exit' ? [E.x, E.y] : c.k === 'me' ? [by.x, by.y] : [c.x, c.y]; if (c.k === 'exit') b.end9 = 'safe'; b.to = d; b.exit = c.k === 'exit'; b.set('go'); return '';
   }
-  cuffing() {}
+  // al malherido que están esposando se le llevan las manos atrás donde está tendido
+  cuffing() { for (const s of this.sus) { const a = s.a; if (s.s || !a.alive || !a.downed) continue; const c = this.team.find((o) => o.act && o.act.type === 'cuff' && dist(o.x, o.y, a.x, a.y) < 2 && Math.abs(angDiff(o.aim, Math.atan2(a.y - o.y, a.x - o.x))) < 0.6), A = a.act; if (c) { if (!A || A.type !== 'presa') { a.act = null; a.startAct('presa', 99, { two: 1 }); } a.act.t = Math.min(0.99, c.act.t); } else if (A && A.type === 'presa') a.act = null; } }
   secure(b) { b.set('safe'); if (b.sp.key) this.say(`${b.sp.who} está a salvo.`, 'bien'); else if (b.sp.named) this.say(`${b.sp.who}, asegurado.`, 'bien'); }
   // ---------------------------------------------------------------- acciones (mantener F)
   acts() {
-    if (this.done) return []; const L = [], T = this.H; for (const e of this.ev) if (!e.s && T.some((o) => dist(o.x, o.y, e.x, e.y) < 3)) L.push({ id: 'prueba' + e.i, x: e.x, y: e.y, r: 1.5, l: 'Recoger prueba', d: 0.9 }); for (const b of this.civs()) { const a = b.a; if (!a.alive || b.state === 'safe' && !a.downed) continue; if (!T.some((o) => dist(o.x, o.y, a.x, a.y) < 3)) continue; if (a.downed) L.push({ id: 'civsan' + a.id, x: a.x, y: a.y, r: 1.7, l: 'Cortar la hemorragia', d: 3.4 }); else if (/tied|comply|hide/.test(b.state)) L.push({ id: 'asegura' + a.id, x: a.x, y: a.y, r: 1.7, l: b.state === 'tied' ? 'Soltar y asegurar' : 'Asegurar', d: 1.8 }); }
-    for (const s of this.sus) if (s.s === 0 && s.a.alive && s.a.downed && T.some((o) => dist(o.x, o.y, s.a.x, s.a.y) < 3)) L.push({ id: 'esposa' + s.id, x: s.a.x, y: s.a.y, r: 1.8, l: 'Esposar y cortar la hemorragia', d: 3 }); for (const b of this.b) if (!b.s && b.seen) L.push({ id: 'bomba' + b.i, x: b.x, y: b.y, r: 1.8, l: 'Desactivar', d: 0.5, ui: 'cables', sd: this.g.seed % 9973 + b.i * 31 + (b.bad || 0) * 7 });
+    if (this.done) return []; const L = [], T = this.H; for (const e of this.ev) if (!e.s && this.by3(T, e)) L.push({ id: 'prueba' + e.i, x: e.x, y: e.y, r: 1.5, l: 'Recoger prueba', d: 0.9 }); for (const b of this.civs()) { const a = b.a; if (!a.alive || b.state === 'safe' && !a.downed) continue; if (!this.by3(T, a)) continue; if (a.downed) L.push({ id: 'civsan' + a.id, x: a.x, y: a.y, r: 1.7, l: 'Cortar la hemorragia', d: 3.4 }); else if (/tied|comply|hide/.test(b.state)) L.push({ id: 'asegura' + a.id, x: a.x, y: a.y, r: 1.7, l: b.state === 'tied' ? 'Soltar y asegurar' : 'Asegurar', d: 1.8 }); }
+    for (const s of this.sus) if (s.s === 0 && s.a.alive && s.a.downed && this.by3(T, s.a)) L.push({ id: 'esposa' + s.id, x: s.a.x, y: s.a.y, r: 1.8, l: 'Esposar y cortar la hemorragia', d: 3 }); for (const b of this.b) if (!b.s && b.seen) L.push({ id: 'bomba' + b.i, x: b.x, y: b.y, r: 1.8, l: 'Desactivar', d: 0.5, ui: 'cables', sd: this.g.seed % 9973 + b.i * 31 + (b.bad || 0) * 7 });
     const c = this.g.D.op.cuadro; if (c && !this.dark && T.some((o) => dist(o.x, o.y, c.x, c.y) < 3)) L.push({ id: 'cuadro', x: c.x, y: c.y, r: 1.6, l: 'Cortar la luz', d: 1.4 }); if (this.clear || this.fail || this.t > 8) { const e = this.ends; L.push({ id: 'salir', x: e.x, y: e.y, r: 2.2, l: this.clear ? 'Entregar el edificio' : 'Abandonar la operación', d: this.clear ? 1.2 : 3.5 }); } return L;
   }
-  can(id, by) { if (this.done || !by.alive || by.downed) return null; const q = this.acts().find((k) => k.id === id); return !q || dist(by.x, by.y, q.x, q.y) > q.r + 1.2 ? null : q; }
+  // alguien del equipo a menos de tres metros, contando a quien está al otro lado del descansillo
+  by3(T, q) { return T.some((o) => this.away(o, q) < 3); }
+  away(o, q) { const F = this.g.floors; return dist(o.x, o.y, q.x + (F ? F.gap(o.x, o.y, q) : 0), q.y); }
+  can(id, by) { if (this.done || !by.alive || by.downed) return null; const q = this.acts().find((k) => k.id === id); return !q || this.away(by, q) > q.r + 1.2 ? null : q; }
   act(id, by) {
     const bad = id.endsWith('!'); if (bad) id = id.slice(0, -1); if (!this.can(id, by)) return ''; const g = this.g, Z = g.zeus; let out = '';
     if (id.startsWith('prueba')) out = this.pick(this.ev[+id.slice(6)]); else if (id.startsWith('asegura')) { const b = this.civs().find((q) => q.a.id === +id.slice(7)); if (b) this.secure(b); } else if (id.startsWith('civsan')) { const b = this.civs().find((q) => q.a.id === +id.slice(6)); if (b) { g.civil.heal(b, by); b.a.downed = false; b.set('safe'); } }

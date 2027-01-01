@@ -3,16 +3,19 @@
 //   · rutas: un camino de una planta a otra es un tramo hasta el descansillo, el cruce y otro tramo desde ahí (W.findPath)
 //   · ruido: los pasos y los tiros de arriba se oyen abajo, apagados y en su sitio, porque las plantas se corresponden metro a metro
 //   · balas: un disparo que cruza el descansillo sigue en la otra copia
+//   · ver y que te vean: quien va por la escalera medio piso por encima o por debajo está a la vez en las dos copias. Lo que se ve es a lo que se
+//     puede dar, gritar o aturdir, y al revés: gap() es la única regla y vale en los dos sentidos
 //   · dibujo: a quien va por la escalera, medio piso por encima o por debajo, se le ve donde está de verdad y no desaparece al cruzar
 import { wellUV, wellXY } from '../world/interior.js';
 import { dist } from '../core/util.js';
-const LAND = 1.5, HY = 0.06;
+const LAND = 1.5, HY = 0.06, MOUTH = 1.2; // MOUTH: lo que se cuenta de la planta delante de la escalera
 export class Floors {
   constructor(g) {
-    this.g = g; g.floors = this; this.pre = 'piso'; const O = g.D.op, W = g.world; this.F = O.floors; this.S = O.stairs; this.moved = []; this.E = O.escalas || []; this.Q = []; // Q: compañeros que esperan turno al pie de una escala
+    this.g = g; g.floors = this; this.pre = 'piso'; const O = g.D.op, W = g.world; this.F = O.floors; this.S = O.stairs; this.moved = []; this.mark = []; this.E = O.escalas || []; this.Q = []; // Q: compañeros que esperan turno al pie de una escala
     this.by = new Map(); for (const s of this.S) this.by.set(s.i + ':' + s.lv, s); const base = W.findPath.bind(W); W.findPath = (sx, sy, tx, ty) => this.route(base, sx, sy, tx, ty);
     const noise = g.noise; g.noise = (x, y, r, type, src, b) => { noise(x, y, r, type, src, b); const f = this.at(x, y); if (!f || r < 7) return; for (const q of this.F) { const n = Math.abs(q.lv - f.lv); if (!n) continue; const k = r * (n === 1 ? 0.34 : 0.14); if (k > 2.5) noise(x - f.dx + q.dx, y, k, type, src, b); } };
-    const fire = g.ballistics.fire.bind(g.ballistics); g.ballistics.fire = (o, w, x, y, z, ang, sl, n) => { const d = this.through(x, y, ang); return fire(o, w, x + d, y, z, ang, sl, n); };
+    const boom = g.explosives.explode.bind(g.explosives); g.explosives.explode = (x, y, ...r) => this.with({ x, y }, () => boom(x, y, ...r));
+    const fire = g.ballistics.fire.bind(g.ballistics); g.ballistics.fire = (o, w, x, y, z, ang, sl, n) => { const d = this.through(x, y, ang), L = g.ballistics.list, k = L.length; fire(o, w, x + d, y, z, ang, sl, n); const q = o && !w.frag ? o : { x, y }, f = this.near(q.x, q.y); if (f) for (let i = k; i < L.length; i++) L[i].well = { x: q.x, y: q.y, d, f: this.at(q.x, 0) }; };
   }
   at(x, y) { for (const f of this.F) if (x >= f.r[0] - 1 && x < f.r[2] + 1) return f; void y; return this.F.find((f) => f.g0); }
   lv(a) { return this.at(a.x, a.y).lv; }
@@ -41,11 +44,29 @@ export class Floors {
     const s = this.well(x, y); if (!s) return 0; const [u, v] = wellUV(s, x, y), [u1, v1] = wellUV(s, x + Math.cos(ang), y + Math.sin(ang)), dv = v1 - v, side = v >= 0 ? 1 : -1; if (dv * side >= -1e-3) return 0; const t = -v / dv, uc = u + (u1 - u) * t; if (uc < s.U - LAND || uc > s.U) return 0; const to = this.by.get(s.i + ':' + (s.lv + side)); if (!to) return 0;
     for (const o of this.g.actors) { if (!o.alive || Math.abs(o.x - x) > 6 || Math.abs(o.y - y) > 6) continue; const dx = o.x - x, dy = o.y - y, al = dx * Math.cos(ang) + dy * Math.sin(ang); if (al > 0.3 && al < t && Math.abs(dy * Math.cos(ang) - dx * Math.sin(ang)) < 0.35) return 0; } return to.dx - s.dx;
   }
-  // para dibujar y para ver: quien va por la misma escalera medio piso más arriba o más abajo se pone donde se le ve. lift() lo mueve y drop() lo deja
-  lift(me) {
-    const s = me && this.well(me.x, me.y); if (!s) return; for (const o of this.g.actors) { if (o === me) continue; const q = this.well(o.x, o.y); if (!q || q.i !== s.i || Math.abs(q.lv - s.lv) !== 1) continue; const [u, v] = wellUV(q, o.x, o.y); if (u < LAND || (q.lv > s.lv ? v > 0.1 : v < -0.1)) continue; const d = s.dx - q.dx; o.x += d; o.px += d; this.moved.push(o, d); }
+  // ¿se ven por el hueco dos que van por la misma escalera en plantas contiguas? Vale igual en los dos sentidos: si lo ves, te ve y se os puede dar.
+  // (x, y): desde dónde se mira; o: el otro. Devuelve lo que hay que correr al otro para ponerlo donde se le ve, o 0
+  gap(x, y, o) {
+    for (const s of this.S) { const r = s.r; if (x < r[0] - MOUTH || x > r[2] + MOUTH || y < r[1] - MOUTH || y > r[3] + MOUTH) continue; const [u, v] = wellUV(s, x, y); if (u < -MOUTH || u > s.U || Math.abs(v) > 1.55) continue;
+      for (const k of [1, -1]) { const q = this.by.get(s.i + ':' + (s.lv + k)); if (!q) continue; const d = s.dx - q.dx, [u2, v2] = wellUV(q, o.x, o.y); if (u2 < -MOUTH || u2 > s.U || Math.abs(v2) > 1.55 || Math.max(u, u2) < LAND) continue;
+        // el de arriba, en el tramo que baja hacia el otro; el de abajo, en el que sube (o ya en el rellano de su planta)
+        const top = k > 0 ? [u2, v2] : [u, v], low = k > 0 ? [u, v] : [u2, v2]; if ((top[1] <= 0.1 || top[0] < LAND) && (low[1] >= -0.1 || low[0] < LAND)) return d; } }
+    return 0;
   }
-  drop() { const M = this.moved; for (let i = 0; i < M.length; i += 2) { M[i].x -= M[i + 1]; M[i].px -= M[i + 1]; } M.length = 0; }
+  // pone a los demás donde los ve (x, y) y, con drop(), los deja otra vez en su sitio. Se pueden anidar. Devuelve si hay que soltar
+  lift(me) {
+    if (!me || !this.near(me.x, me.y)) return false; const M = this.moved, n = M.length; for (const o of this.g.actors) { if (o === me || o.gone || !this.near(o.x, o.y)) continue; const d = this.gap(me.x, me.y, o); if (d) { o.x += d; o.px += d; M.push(o, d); } } this.mark.push(n); return true;
+  }
+  near(x, y) { for (const s of this.S) { const r = s.r; if (x > r[0] - MOUTH && x < r[2] + MOUTH && y > r[1] - MOUTH && y < r[3] + MOUTH) return s; } return null; }
+  drop() { const M = this.moved, n = this.mark.pop() ?? 0; while (M.length > n) { const d = M.pop(), o = M.pop(); o.x -= d; o.px -= d; } }
+  // hace algo contando a la gente de la escalera donde se la ve desde (x, y)
+  with(p, f) { const k = this.lift(p); try { return f(); } finally { if (k) this.drop(); } }
+  // a quién puede dar una bala además de a los de su copia: a todo el que veía por la escalera quien la disparó. Map de persona a lo que hay que correrla
+  also(b) {
+    const W = b.well; let M = null; for (const o of this.g.actors) { if (!o.alive || o === b.owner || !this.near(o.x, o.y)) continue; let d = this.gap(W.x, W.y, o); if (!d && !W.d) continue; if (!d && this.at(o.x, 0) !== W.f) continue; d += W.d; if (!d) continue; (M || (M = new Map())).set(o, d); } return M;
+  }
+  // un punto de la otra copia, donde lo ve la cámara: lo usan la sangre y los fogonazos
+  eye(x, y, V) { if (!V || !this.near(x, y)) return x; let vx = V.x; const M = this.moved; for (let i = 0; i < M.length; i += 2) if (M[i] === V) vx -= M[i + 1]; return x + this.gap(vx, V.y, { x, y }); }
   // dónde se oye algo de otra planta: [x, y, cuánto llega, agudos]. null si es la misma
   ear(x, y, lx, ly) { const A = this.at(x, y), B = this.at(lx, ly); if (A === B) return null; const n = Math.abs(A.lv - B.lv), s = this.well(x, y), t = this.well(lx, ly), same = s && t && s.i === t.i && n === 1; return [x - A.dx + B.dx, y, same ? 0.75 : n === 1 ? 0.3 : 0.1, same ? 9000 : n === 1 ? 520 : 260]; }
   // ---------------------------------------------------------------- escalas de fuera: del suelo a un balcón o al tejado, y al revés

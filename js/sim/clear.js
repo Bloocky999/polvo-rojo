@@ -2,6 +2,7 @@
 // equipo (Elem) trabaja una puerta: se pegan a la pared, uno abre, se asoman al ángulo, entran por parejas a las esquinas de los lados
 // (nunca se quedan en la puerta), cada uno cubre su sector, revisan los ángulos muertos y, solo entonces, cantan «despejado» y siguen.
 // Dos equipos nunca van a la misma habitación. El que se queda sin puertas cubre a los demás hasta que se abre otra.
+import { brace } from './stun.js';
 import { roomsOf, bestCell, bidAt } from './rooms.js';
 import { angDiff, dist, clamp } from '../core/util.js';
 const HOLD = 0.6, lerp = (a, b, t) => a + (b - a) * t;
@@ -78,6 +79,13 @@ export class Elem {
   hot(R, t) { return this.op.L.some((m) => m.know && t - m.know.t < 14 && this.R.at(m.know.x, m.know.y) === R.id); }
   sly(t) { return this.op.L.every((m) => m.L.primary && m.L.primary.sil && t - (m.engageT ?? -99) > 30); }
   // ---------------------------------------------------------------- paso: una vez cada décima
+  // ---- granada por el hueco de la puerta
+  // ¿entra? Tirada desde (x, y) y desde un palmo a cada lado, no toca nada hasta estar dentro y se queda lejos de la puerta. Devuelve dónde queda
+  clean(x, y, tx, ty) { const P = this.P, X = this.g.explosives, l = Math.hypot(tx - x, ty - y) || 1, px = -(ty - y) / l, py = (tx - x) / l, deep = (q) => (q[0] - P.D.x) * P.n[0] + (q[1] - P.D.y) * P.n[1], min = Math.min(1.5, Math.max(0.9, P.dep * 0.55)); let f = null; for (const e of [0, 0.1, -0.1]) { const r = X.preview(x + px * e, y + py * e, 1.65, tx, ty); if ((r.hit && deep(r.hit) < Math.min(1.1, min)) || deep([r.x, r.y]) < min) return null; f = f || [r.x, r.y]; } return f; }
+  // a qué punto de la habitación tirar desde (x, y): al fondo del rincón que no se ve, sin pasarse
+  target(x, y) { const P = this.P, D = P.D; let b = null; for (const u of [clamp(P.dep * 0.5, 1.2, 3.2), 2.4, 1.8, 1.3, 3.2]) for (const w of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) { const tx = D.x + P.n[0] * u + P.t[0] * w, ty = D.y + P.n[1] * u + P.t[1] * w; if (!this.g.world.los(D.x + P.n[0] * 0.5, D.y + P.n[1] * 0.5, 0.9, tx, ty, 0.4) ) continue; const f = this.clean(x, y, tx, ty); if (!f) continue; const in9 = (q) => P.R.id === undefined || q === P.R.id || q < 0, v = Math.abs(u - Math.min(2.5, P.dep * 0.6)) + Math.abs(w) * 0.2 + (in9(this.op.R.at(f[0], f[1])) ? 0 : 3); if (!b || v < b.v) b = { v, tx, ty }; } return b; }
+  // desde dónde: lo más pegado que se pueda al marco, para no ponerse delante del hueco
+  spot(a) { const P = this.P, D = P.D, W = this.g.world; let b = null; for (const r of [0.6, 0.85, 1.15, 1.5]) for (const w of [0.75, 0.5, 0.28, 0]) for (const e of w ? [P.sd || 1, -(P.sd || 1)] : [1]) { const n = W.nearestNav(D.x - P.n[0] * r + P.t[0] * w * e, D.y - P.n[1] * r + P.t[1] * w * e, 0.3); if (n < 0) continue; const [x, y] = W.navXY(n), v = dist(x, y, a.x, a.y) * 0.5 + (0.75 - w) + Math.abs(r - 0.85) * 0.4; if ((b && v >= b.v) || !W.los(a.x, a.y, 1, x, y, 1)) continue; const q = this.target(x, y); if (q) b = { v, x, y, tx: q.tx, ty: q.ty }; } return b; }
   tick(t) {
     if (t - this.tk < 0.1) return; this.tk = t; const g = this.g, L = this.L, W = g.world; if (!L.length) { this.idle = true; return; } const dt = t - this.pt, P = this.P;
     if (P && this.ph !== 'pick' && P.who.some((m) => !L.includes(m))) { if (this.ph === 'enter' || this.ph === 'dom') { P.who = P.who.filter((m) => L.includes(m)); P.ent = Math.min(P.ent, P.who.length); if (!P.who.length) this.set('pick'); } else this.set('pick'); }
@@ -91,7 +99,11 @@ export class Elem {
       case 'open': { const d = P.D.d !== null && g.doors.get(P.D.d); if (d && !d.open) { if (dt > 0.2 && !d.busy && t > (P.kt || 0)) { const m = P.who[0]; if (dist(m.a.x, m.a.y, d.cx, d.cy) < 1.9) { if (!P.sb) { P.sb = 1; if (d.locked) this.say(m, '¡Cerrada! La echo abajo.', 'locked'); else if (P.from < 0) this.say(m, '¡Abro!', 'breach'); } g.doors.toggle(d, m.a, d.locked); P.kt = t + 0.85; } if (dt > 9) { this.fail.set(P.D.id + ':' + P.from, 9); this.set('pick'); } } break; }
         // con la puerta abierta, una aturdidora si alguien lleva: en la primera, en las grandes y donde se sospecha que hay alguien. Nadie se asoma hasta que estalla
         if (P.stn === undefined) { P.stn = 0; const sus = P.re || this.hot(P.R, t), m = (P.from < 0 || sus || P.R.area > 20) && P.R.area > 4 && !this.sly(t) && !this.friends(P.R) ? P.who.slice().reverse().filter((q) => q.a.inv && q.a.inv.find((i) => i.def.id === 'stun') && !q.a.busy && !q.visible).find((q) => dist(q.a.x, q.a.y, P.D.x, P.D.y) < 3.2) : null;
-          if (m) { const u = clamp(P.dep * 0.45, 1.4, 3.2), x = P.D.x + P.n[0] * u, y = P.D.y + P.n[1] * u; if (m.a.throwGrenade(x, y, 'stun')) { m.a.aim = Math.atan2(y - m.a.y, x - m.a.x); P.stn = t + 0.43 + 1.75; this.say(m, '¡Aturdidora dentro!', 'flash_out', 0); } } }
+          const S = m && this.spot(m.a); if (S) { P.tw = Object.assign(S, { m, t }); P.stn = t + 5; } }
+        // quien la tira se pone antes donde entra limpia por el hueco; los demás no se mueven de la pared
+        if (P.tw) { const S = P.tw, m = S.m, a = m.a, j = this.jobs.get(m); if (!a.alive || a.downed || !j || m.visible || t - S.t > 4) { P.tw = null; P.stn = 0; } else { j.x = S.x; j.y = S.y; j.sp = 2.6; j.face = Math.atan2(S.ty - S.y, S.tx - S.x); if ((dist(a.x, a.y, S.x, S.y) > 0.25 || a.speed > 0.35) && t - S.t < 2.6) break; const q = this.clean(a.x, a.y, S.tx, S.ty) ? S : this.target(a.x, a.y); P.tw = null; P.stn = 0;
+          if (q && a.throwGrenade(q.tx, q.ty, 'stun')) { a.aim = Math.atan2(q.ty - a.y, q.tx - a.x); P.stn = t + 0.43 + 1.8; P.bk = { m, x: P.pos[P.who.indexOf(m)] }; brace(g.squad.map((z) => z.a), t + 2.7); this.say(m, '¡Aturdidora dentro!', 'flash_out', 0); } else if (j && P.pos[P.who.indexOf(m)]) { [j.x, j.y] = P.pos[P.who.indexOf(m)]; } } }
+        if (P.bk && P.stn - t < 1.35) { const j = this.jobs.get(P.bk.m), q = P.bk.x; P.bk = null; if (j && q) { j.x = q[0]; j.y = q[1]; } }
         if (P.stn > t) { for (const m of P.who) if (!m.a.busy) { const j = this.jobs.get(m); if (j) j.face = P.face + Math.PI; } break; }
         // el ángulo: antes de cruzar, el primero se inclina por el marco y mira la parte de la habitación que queda enfrente; el segundo hace lo mismo por el otro lado
         if (!P.pie) { P.pie = t; P.who.slice(0, P.two ? 2 : 1).forEach((m, i) => { const S = P.pos[i], lat = Math.sign((S[0] - P.D.x) * P.t[0] + (S[1] - P.D.y) * P.t[1]) || 1, w = P.D.w * 0.5 + 0.12, x = P.D.x - P.n[0] * 0.95 + P.t[0] * lat * w, y = P.D.y - P.n[1] * 0.95 + P.t[1] * lat * w, k = W.nearestNav(x, y, 2); if (k < 0) return; const [px, py] = W.navXY(k); this.jobs.set(m, { x: px, y: py, sp: 2.4, face: Math.atan2(P.D.y + P.n[1] * 1.6 - P.t[1] * lat * 1.1 - py, P.D.x + P.n[0] * 1.6 - P.t[0] * lat * 1.1 - px), k: i, pie: 1, ln: [-P.t[0] * lat, -P.t[1] * lat] }); }); break; }

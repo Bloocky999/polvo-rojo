@@ -232,7 +232,7 @@ export class Actor {
   gesture(type, o) { return gesture(this, type, o); }
   updateAct(dt) {
     if (this.act && this.act.soft) drop(this); const A = this.act; if (!A) return;
-    const t9 = A.t; A.t += dt / A.dur; if (A.care) { careCues(this.g, this, A, t9 || -1, A.t); settle(this, dt); if (A.hook && A.t >= A.hook[0]) { const h = A.hook[1]; A.hook = null; h(); } } if (A.cycle) A.cyc = (A.cyc || 0) + dt / A.cycle;
+    const t9 = A.t; A.t += dt / A.dur; if (A.care) { careCues(this.g, this, A, t9 || -1, A.t); settle(this, dt); if (A.hook && A.t >= A.hook[0]) { const h = A.hook[1]; A.hook = null; h(); } } else if (A.type === 'cuff' && A.target) settle(this, dt); if (A.cycle) A.cyc = (A.cyc || 0) + dt / A.cycle;
     while (A.cues && A.cues.length && A.t >= A.cues[0][0]) { const [, k, v] = A.cues.shift(); this.g.audio?.foley(k, this.x, this.y, v); }
     if (A.mid && A.t >= 0.5) { const f = A.mid; A.mid = null; f(); }
     if (A.t >= 1) { if (A.loop) { A.t = 0; return; } this.act = null; A.done && A.done(); }
@@ -243,6 +243,7 @@ export class Actor {
   toggleNvg(on = !this.nvg) { if (!this.goggles || !this.alive || this.downed || on === !!this.nvg || (this.act && !this.act.soft) || this.gun.reload >= 0) return false; this.g.audio?.foley('selector', this.x, this.y, 0.5); this.act = { type: 'nvg', t: 0, dur: 0.75, on, mid: () => { this.nvg = on; this.g.audio?.foley(on ? 'nvg_on' : 'nvg_off', this.x, this.y, 0.9); } }; return true; }
   // vendaje propio o de un compañero tendido; tapona la hemorragia más grave
   startBandage(target = this) {
+    if (this.g.case && this.sp && this.sp.crim) return false; // un sospechoso herido no se venda
     if (!this.alive || !target.alive || !target.health.bleeds.length || this.bandages <= 0 || this.busy) return false;
     const worst = target.health.bleeds.slice().sort((p, q) => q.rate - p.rate)[0], self = target === this;
     if (this.gun.reload >= 0) this.gun.reload = -1;

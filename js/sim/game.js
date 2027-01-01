@@ -338,8 +338,8 @@ function light(g, a, z) {
 function perceive(g, dt) {
   // hostiles a la vista desde los ojos de quien mira (tu operador, o el compañero al que observas si has caído)
   const V = g.viewer && !g.viewer.gone ? g.viewer : g.player.a, W = g.world; g.visT = (g.visT || 0) - dt;
-  if (g.visT <= 0 && g.floors) g.floors.lift(V); if (g.visT <= 0) { g.visT = 0.05; g.visN = (g.visN | 0) + 1; for (const h of g.civs && g.civs.length ? g.hostiles.concat(g.civs) : g.hostiles) { const a = h.a; if (a.asleep || (!a._vis && (a.id + g.visN) & 1 && Math.abs(a.x - V.x) + Math.abs(a.y - V.y) > 24)) continue; a._vis = V.alive && V.team === 1 ? a.team === 1 || g.seeAll : V.alive && dist(a.x, a.y, V.x, V.y) < sight(g, V) && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
-  if (g.floors) g.floors.drop(); if (g.vehicles.list.length && g.visT === 0.05) for (const v of g.vehicles.list) { if (v.asleep) { v._vis = false; continue; } const d = dist(v.x, v.y, V.x, V.y); v._vis = d < Math.max(90, sight(g, V) + 14) && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => { const [x, y] = v.toWorld(a, b); return W.los(V.lx, V.ly, V.eyeZ, x, y, v.def.H + 0.05); })); }
+  const up9 = g.visT <= 0 && g.floors && g.floors.lift(V); if (g.visT <= 0) { g.visT = 0.05; g.visN = (g.visN | 0) + 1; for (const h of g.civs && g.civs.length ? g.hostiles.concat(g.civs) : g.hostiles) { const a = h.a; if (a.asleep || (!a._vis && (a.id + g.visN) & 1 && Math.abs(a.x - V.x) + Math.abs(a.y - V.y) > 24)) continue; a._vis = V.alive && V.team === 1 ? a.team === 1 || g.seeAll : V.alive && dist(a.x, a.y, V.x, V.y) < sight(g, V) && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
+  if (up9) g.floors.drop(); if (g.vehicles.list.length && g.visT === 0.05) for (const v of g.vehicles.list) { if (v.asleep) { v._vis = false; continue; } const d = dist(v.x, v.y, V.x, V.y); v._vis = d < Math.max(90, sight(g, V) + 14) && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => { const [x, y] = v.toWorld(a, b); return W.los(V.lx, V.ly, V.eyeZ, x, y, v.def.H + 0.05); })); }
   if (V.team === 1 && g.visT === 0.05) for (const a of g.actors) if (a.team === 0) a._visM = dist(a.x, a.y, V.x, V.y) < sight(g, V) && W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.height - 0.15));
   g.lightT = (g.lightT || 0) - dt; if (g.lightT <= 0) { g.lightT = 0.22; const me = g.player.a; light(g, me, 1.2); for (const a of g.actors) if (a !== me && S.next() < 0.3) light(g, a, 1.0); for (const a of g.actors) if (a.team === 0) a.beamL = g.night && a.alive ? beamOn(g, a) : 0; }
   const client = g.net && !g.net.isHost; if (!client) for (const h of g.hostiles) h.a._torchOn = h.a.alive && h.a.torch && (h.a.watch ? g.night : h.state !== 'idle' && h.state !== 'patrol'); else for (const h of g.hostiles) if (!h.a.alive) h.a._torchOn = false;
@@ -349,12 +349,14 @@ function perceive(g, dt) {
 // inp: mandos del operador, ya en coordenadas del mundo (wx, wy). g.onInput(): órdenes de la interfaz, tras mover al jugador
 // a quien nadie ve y está lejos de todos los jugadores se le hace pensar y moverse la mitad o un tercio de las veces, con pasos más largos. Si el ordenador va
 // ahogado (g.load, lo pone main.js), también a los demás, a turnos: en un fotograma caben entonces dos o tres pasos y no se nota
+// por una escalera de operación, cada uno piensa viendo a los de medio piso más arriba o más abajo donde están (sim/floors.js)
+const mind = (g, ai, dt) => { const F = g.floors; if (F && F.lift(ai.a)) { ai.update(dt); F.drop(); } else ai.update(dt); };
 function minds(g, dt) {
-  if (!g.stream && !g.load) { for (const ai of g.ai) if (!ai.a.ride) ai.update(dt); return; }
+  if (!g.stream && !g.load) { for (const ai of g.ai) if (!ai.a.ride) mind(g, ai, dt); return; }
   const H = g.humans.filter((h) => h.alive && !h.gone), L = g.load | 0, eye = g.zeus && g.zeus.eye; for (const ai of g.ai) {
     const a = ai.a; if (a.ride) continue; if ((ai.lkT = (ai.lkT ?? (a.id % 16) / 32) - dt) <= 0) { ai.lkT = 0.5; let d = 1e9; for (const h of H) d = Math.min(d, Math.abs(h.x - a.x) + Math.abs(h.y - a.y) - (h.remote ? 25 : 0)); if (eye) d = Math.min(d, Math.abs(eye.x - a.x) + Math.abs(eye.y - a.y)); ai.lk = !g.stream || a.human || (a.veh && a.seat === 0) || a.act || d < 70 || a._vis ? 1 : d < 130 ? 2 : 3; }
-    const k = a.veh && a.seat === 0 ? 1 : Math.max(ai.lk || 1, 1 + L); if (k === 1) { ai.update(ai.ldt ? dt + ai.ldt : dt); ai.ldt = 0; continue; }
-    ai.ldt = (ai.ldt || 0) + dt; ai.ln = ((ai.ln ?? a.id) + 1) % k; if (ai.ln) { a.px = a.x; a.py = a.y; continue; } const t = Math.min(0.06, ai.ldt); ai.ldt = 0; ai.update(t);
+    const k = a.veh && a.seat === 0 ? 1 : Math.max(ai.lk || 1, 1 + L); if (k === 1) { mind(g, ai, ai.ldt ? dt + ai.ldt : dt); ai.ldt = 0; continue; }
+    ai.ldt = (ai.ldt || 0) + dt; ai.ln = ((ai.ln ?? a.id) + 1) % k; if (ai.ln) { a.px = a.x; a.py = a.y; continue; } const t = Math.min(0.06, ai.ldt); ai.ldt = 0; mind(g, ai, t);
   }
 }
 export function stepWorld(g, dt, inp) {

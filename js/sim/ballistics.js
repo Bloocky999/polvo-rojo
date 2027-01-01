@@ -33,9 +33,10 @@ export class Ballistics {
       const ax = b.x, ay = b.y, az = b.z, len = rem;
       const bx = ax + b.dx * len, by = ay + b.dy * len, bz = az + b.dz * len;
       // 1) personajes: impacto más cercano a lo largo del tramo
-      let hitA = null, hitT = 2, hitZ = 0; const around = this.vis ? [] : nearSeg(g, ax, ay, bx, by, b.lag ? 4.5 : 1.1); // solo quien esté junto al tramo
+      const ex9 = b.well && b.dist < 14 ? g.floors.also(b) : null, off = (a) => (ex9 && ex9.get(a)) || 0; // quien va por la escalera en la otra copia
+      let hitA = null, hitT = 2, hitZ = 0, around = this.vis ? [] : nearSeg(g, ax, ay, bx, by, b.lag ? 4.5 : 1.1); if (ex9 && !this.vis) around = around.concat([...ex9.keys()].filter((a) => !around.includes(a))); // solo quien esté junto al tramo
       if (!this.vis) for (const a of around) {
-        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue; const at = b.lag ? g.net.past(a, b.lag) : a; // bala de un invitado: el otro está donde él lo veía al disparar
+        if (!a.alive || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue; let at = b.lag ? g.net.past(a, b.lag) : a; if (off(a)) at = { x: at.x + off(a), y: at.y }; // bala de un invitado: el otro está donde él lo veía al disparar
         // un herido tumbado ocupa casi lo que mide una persona, no solo el ancho del tronco
         // inclinado, aquí solo quedan piernas y caderas: el tronco y la cabeza se comprueban aparte, donde están de verdad
         const rr = a.lying ? 0.55 : a.r, top = Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) > 0.1 ? a.height * 0.55 : a.height;
@@ -52,7 +53,7 @@ export class Ballistics {
       }
       // inclinado: tronco (a medio camino) y cabeza (en el extremo), fuera de la vertical de los pies
       if (!this.vis) for (const a of around) {
-        if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue; const at = b.lag ? g.net.past(a, b.lag) : a;
+        if (!a.alive || Math.abs(a.leanX || 0) + Math.abs(a.leanY || 0) <= 0.1 || (a === b.owner && b.dist < 2 && !b.w.frag) || (b.hitIds && b.hitIds.has(a.id)) || aboard(b, a)) continue; let at = b.lag ? g.net.past(a, b.lag) : a; if (off(a)) at = { x: at.x + off(a), y: at.y };
         for (const [k, rr, z0, z1] of LEAN_PARTS) { const cx = at.x + a.leanX * k, cy = at.y + a.leanY * k;
           const ex = bx - ax, ey = by - ay, fx = ax - cx, fy = ay - cy, A = ex * ex + ey * ey, B = 2 * (fx * ex + fy * ey), Cc = fx * fx + fy * fy - rr * rr;
           const disc = B * B - 4 * A * Cc; if (disc < 0 || A < 1e-9) continue;
@@ -96,13 +97,13 @@ export class Ballistics {
       });
       const tEnd = Math.min(stopT, 1);
       const nx = ax + (bx - ax) * tEnd, ny = ay + (by - ay) * tEnd, nz = az + (bz - az) * tEnd;
-      if (!b.w.frag) this.crack(b, ax, ay, az, nx, ny, nz);
+      if (!b.w.frag) this.crack(b, ax, ay, az, nx, ny, nz, ex9);
       b.dist += len * tEnd; b.x = nx; b.y = ny; b.z = nz; rem -= len * tEnd;
       if (rico) { this.ricochet(b, rico); continue; }
       if (dHit && !ended && tEnd >= dHit.t - 1e-6) { (b.doorIds || (b.doorIds = new Set())).add(dHit.id); this.hitSurface(b, dHit.x, dHit.y, dHit.z, dHit.m, dHit.nx, dHit.ny);
         b.E -= SMP[dHit.m].res * 0.12 * (b.w.pen || 1); if (b.E <= 0) return false; continue; }
       if (vHit && !ended && tEnd >= vHit.t - 1e-6) { if (!VH.bullet(b, vHit)) return false; b.x += b.dx * 0.002; b.y += b.dy * 0.002; b.z += b.dz * 0.002; continue; }
-      if (hitA && !ended && tEnd >= hitT - 1e-6) { if (!this.hitActor(b, hitA, hitZ)) return false; continue; }
+      if (hitA && !ended && tEnd >= hitT - 1e-6) { const d = off(hitA); b.x -= d; const go = this.hitActor(b, hitA, hitZ); b.x += d; if (!go) return false; continue; }
       if (ended) return false;
     }
     // caída, y deriva por el viento: poca cosa de cerca, medio metro largo a 250 m
@@ -165,11 +166,11 @@ export class Ballistics {
     return b.E > 60;
   }
   // chasquido supersónico / zumbido y supresión para quien está cerca de la trayectoria
-  crack(b, ax, ay, az, bx, by, bz) {
+  crack(b, ax, ay, az, bx, by, bz, ex9) {
     const g = this.g, ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-6) return;
-    for (const a of nearSeg(g, ax, ay, bx, by, 7)) {
+    const N = nearSeg(g, ax, ay, bx, by, 7); for (const a of ex9 ? N.concat([...ex9.keys()].filter((q) => !N.includes(q))) : N) { const X = a.x + ((ex9 && ex9.get(a)) || 0);
       if (!a.alive || a === b.owner || b.cracked.has(a.id) || aboard(b, a)) continue;
-      const t = clamp(((a.x - ax) * ex + (a.y - ay) * ey) / L2, 0, 1), cx = ax + ex * t, cy = ay + ey * t, d = Math.hypot(a.x - cx, a.y - cy);
+      const t = clamp(((X - ax) * ex + (a.y - ay) * ey) / L2, 0, 1), cx = ax + ex * t, cy = ay + ey * t, d = Math.hypot(X - cx, a.y - cy);
       if (t <= 0 || t >= 1) continue;
       if (d < 7) {
         b.cracked.add(a.id); a.supp = Math.min(1, a.supp + (d < 1.2 ? 0.6 : d < 3 ? 0.4 : d < 5 ? 0.2 : 0.08) * (b.owner && b.owner.team === a.team ? 0.25 : 1));

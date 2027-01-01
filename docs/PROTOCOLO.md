@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v20
+# Protocolo de red · uc-v21
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -257,7 +257,7 @@ Al acabar, `Lobby.resume()` devuelve a todos a la misma sala con la conexión ab
 - `{ t: 'carga' }`: el invitado dice cuánto lleva (`p`, 0 a 1) y el anfitrión reparte lo de todos (`L`: [[puesto, p]]).
 - En la sala, cada jugador lleva `og` (el arma elegida para la operación).
 
-## Órdenes de operación (uc-v20)
+## Órdenes de operación (uc-v21)
 
 - Las órdenes dentro de un edificio van por `opact` con `id: 'cmd:' + JSON`: `{ k, tm, q, x, y, o, m, g, id }` (sim/cmd.js). El anfitrión comprueba que quien la pide lleva el mando.
 - `{ t: 'dk', i, n: 1 }`: el equipo ya ha probado esa puerta y se sabe si tiene llave.

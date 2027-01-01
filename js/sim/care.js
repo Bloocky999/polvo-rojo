@@ -46,7 +46,7 @@ export function give(g, a, M, done) {
 }
 export function take(o, from, kd, v) { if (o.act && o.act.soft && o.act.type !== 'take') o.act = null; if (!gesture(o, 'take', { kd, v })) return false; o.act.target = from; return true; }
 // quien cura a alguien se le acerca hasta tenerlo a mano; al que está tendido, más
-export function settle(a, dt) { const A = a.act, o = A.target; if (!o || A.supply || a.remote || a.mount || a.veh || o.veh) return; const d = dist(a.x, a.y, o.x, o.y), w = o.downed ? 0.68 : 0.74; if (d <= w || d > 2) return; const s = Math.min(1.3 * dt, d - w) / d; a.x += (o.x - a.x) * s; a.y += (o.y - a.y) * s; a.collide(); }
+export function settle(a, dt) { const A = a.act, o = A.target; if (!o || A.supply || a.remote || a.mount || a.veh || o.veh) return; const d = dist(a.x, a.y, o.x, o.y), w = A.type === 'cuff' ? 0.6 : o.downed ? 0.68 : 0.74; if (d <= w || d > 2) return; const s = Math.min(1.3 * dt, d - w) / d; a.x += (o.x - a.x) * s; a.y += (o.y - a.y) * s; a.collide(); }
 // ¿se arrodilla para hacerlo?
 export const kneels = (A) => !A.target || (A.supply ? A.target.crouch || A.target.mount : A.target.downed || A.target.crouch || /leg/.test(A.part || ''));
 // ---------------------------------------------------------------- de quién se ocupa cada uno

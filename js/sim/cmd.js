@@ -3,6 +3,7 @@
 // Todo lo decide el anfitrión; un invitado lo pide por 'opact' ('cmd:' y la orden). La entrada en la habitación es la de clear.js.
 //   orden: { k: qué, tm: equipo, q: 1 en espera, d: puerta, x, y: dónde, o: variante, m: método, g: granada, id: persona }
 // También lleva el paso de quien sigue al jefe: por donde él ha pasado, detrás y sin tapar puertas.
+import { brace } from './stun.js';
 import { ClearOp, Elem } from './clear.js';
 import { roomsOf, bestCell, bidAt } from './rooms.js';
 import { toolOf } from './doorkit.js';
@@ -39,8 +40,8 @@ class PostOp extends Job {
 export class OneOp extends Job {
   constructor(g, m, q) { const prev = m.order && m.order.op ? { type: 'hold', x: m.a.x, y: m.a.y, dir: m.a.aim } : m.order; super(g, [m]); this.m = m; this.q = q; this.prev = prev; this.w = 0; this.lt = g.time; }
   tick(t) {
-    const g = this.g, m = this.m, a = m.a, q = this.q, dt = t - this.lt; this.lt = t; if (this.end || m.order.op !== this) return; if (!q.ok() || t - this.t0 > (q.max || 16) || a.stunT > t) { this.back(); return; } const o = q.o, d = dist(a.x, a.y, o.x, o.y), see = g.world.los(a.x, a.y, 1.4, o.x, o.y, 0.9), at = d < q.r && see;
-    if (at) { if (!this.in) { this.in = 1; q.start && q.start(a); } this.jobs.set(m, { x: a.x, y: a.y, sp: 0, face: Math.atan2(o.y - a.y, o.x - a.x), st: q.st }); if (q.g && !a.act) a.gesture(q.g, { dur: q.d }); this.w += dt; if (this.w >= q.d) { if (a.act && a.act.soft) a.act = null; q.go(a); this.back(); } return; }
+    const g = this.g, m = this.m, a = m.a, q = this.q, dt = t - this.lt; this.lt = t; if (this.end || m.order.op !== this) return; if (!q.ok() || t - this.t0 > (q.max || 16) || a.stunT > t) { this.back(); return; } const o = q.o, d = dist(a.x, a.y, o.x, o.y), see = g.world.los(a.x, a.y, 1.4, o.x, o.y, 0.9), at = d < q.r && see && (!q.can || q.can(a));
+    if (at) { if (!this.in) { this.in = 1; q.start && q.start(a); } this.jobs.set(m, { x: a.x, y: a.y, sp: 0, face: Math.atan2(o.y - a.y, o.x - a.x), st: q.st }); if (q.g && !a.act) a.gesture(q.g, { dur: q.d, target: o }); this.w += dt; if (this.w >= q.d) { if (a.act && a.act.soft) a.act = null; q.go(a); this.back(); } return; }
     if (this.nt > t) return; this.nt = t + 0.5; const u = Math.min(q.r * 0.7, 1), an = Math.atan2(a.y - o.y, a.x - o.x); let p = null; for (const e of [0, 0.7, -0.7, 1.5, -1.5, 2.4, -2.4, 3.1]) { const n = g.world.nearestNav(o.x + Math.cos(an + e) * u, o.y + Math.sin(an + e) * u, 0.45); if (n < 0) continue; const c = g.world.navXY(n); if (g.world.los(c[0], c[1], 1.4, o.x, o.y, 0.9)) { p = c; break; } } p = p || [o.x, o.y]; this.jobs.set(m, { x: p[0], y: p[1], sp: 3, face: Math.atan2(o.y - a.y, o.x - a.x), st: q.st });
   }
   back() { const m = this.m; this.end = true; m.job9 = null; if (m.a.act && m.a.act.soft && !['hands', 'cower'].includes(m.a.act.type)) m.a.act = null; m.order = this.prev && !this.prev.op ? this.prev : { type: 'hold', x: m.a.x, y: m.a.y, dir: m.a.aim }; if (m.order.type === 'hold') { m.order.x = m.a.x; m.order.y = m.a.y; } m.cq = null; m.path = null; m.repathT = 0; }
@@ -56,8 +57,8 @@ class SearchOp extends Job {
       if (!c || c.p) { const used = new Set([...this.cl.values()].filter((q) => q.q).map((q) => q.q.o)), q = T.filter((z) => !used.has(z.o)).sort((p, r) => dist(p.o.x, p.o.y, a.x, a.y) - dist(r.o.x, r.o.y, a.x, a.y))[0]; if (q) this.cl.set(m, (c = { q, t, w: 0 })); }
       if (!c) { const used = new Set([...this.cl.values()].map((q) => q.p)), p = this.pts.filter((z) => !z.s && !used.has(z)).sort((p, r) => dist(p.x, p.y, a.x, a.y) - dist(r.x, r.y, a.x, a.y))[0]; if (p) this.cl.set(m, (c = { p, t })); }
       if (!c) { this.jobs.set(m, { x: a.x, y: a.y, sp: 0, face: (this.jobs.get(m) || { face: a.aim }).face, st: 'Cubriendo' }); continue; } busy++;
-      const o = c.q ? c.q.o : c.p, d = dist(a.x, a.y, o.x, o.y), face = Math.atan2(o.y - a.y, o.x - a.x); if (c.q && d < 1.5) { this.jobs.set(m, { x: a.x, y: a.y, sp: 0, face, st: c.q.st }); if (!a.act) a.gesture(c.q.g, { dur: c.q.d }); c.w += dt; if (c.w > c.q.d) { if (a.act && a.act.soft) a.act = null; c.q.go(a); if (c.q.k === 'ev') this.n.e++; else this.n.p++; this.cl.delete(m); } continue; }
-      let x = o.x, y = o.y; if (c.q) { const n = W.nearestNav(o.x - Math.cos(face) * 0.9, o.y - Math.sin(face) * 0.9, 0.8); if (n >= 0) [x, y] = W.navXY(n); } this.jobs.set(m, { x, y, sp: 2.5, face, st: 'Registrando' }); }
+      const o = c.q ? c.q.o : c.p, d = dist(a.x, a.y, o.x, o.y), face = Math.atan2(o.y - a.y, o.x - a.x); if (c.q && d < (c.q.g === 'cuff' ? 1.15 : 1.5)) { this.jobs.set(m, { x: a.x, y: a.y, sp: 0, face, st: c.q.st }); if (!a.act) a.gesture(c.q.g, { dur: c.q.d, target: o }); c.w += dt; if (c.w > c.q.d) { if (a.act && a.act.soft) a.act = null; c.q.go(a); if (c.q.k === 'ev') this.n.e++; else this.n.p++; this.cl.delete(m); } continue; }
+      let x = o.x, y = o.y; if (c.q) { const n = W.nearestNav(o.x - Math.cos(face) * 0.75, o.y - Math.sin(face) * 0.75, 0.6); if (n >= 0) [x, y] = W.navXY(n); } this.jobs.set(m, { x, y, sp: 2.5, face, st: 'Registrando' }); }
     if (!busy) { const m = L[0], n = this.n; this.end = true; for (const q of L) this.free(q); m.callout(`Registrado${n.p || n.e ? ': ' + [n.p ? `${n.p} ${n.p === 1 ? 'asegurado' : 'asegurados'}` : '', n.e ? `${n.e} ${n.e === 1 ? 'prueba' : 'pruebas'}` : ''].filter(Boolean).join(' y ') : ', nada más'}.`, 'room_clear'); }
   }
 }
@@ -93,15 +94,18 @@ class DoorElem extends Elem {
       case 'blow': { // con la carga puesta, todos se apartan de la hoja
         const far = L.every((m) => dist(m.a.x, m.a.y, P.D.x, P.D.y) > 2); if (!far && dt < 3.2) break; this.say(P.who[0], '¡Carga!', 'breach', 0); K.blow(this.cm.a); this.home(); this.boom(t, 0.35); break; }
       case 'gren': { const A = this.A; if (A.g === 'lider') { const inn = g.humans.some((h) => h.alive && op.R.at(h.x, h.y) === op.to), q = g.explosives.list.some((o) => o.kind === 'stun' && o.owner && o.owner.human && dist(o.x, o.y, P.D.x, P.D.y) < 9); if (q) this.nk = 1; if (inn || (this.nk && !q)) this.go(); break; }
-        if (!this.thr) { if (this.friends(P.R)) { this.say(P.who[0], 'Hay gente nuestra dentro, sin aturdidora.', 'ready', 0); this.go(); break; } const m = L.filter((q) => carrier([q], 'stun') && !q.a.busy).sort((p, q) => dist(p.a.x, p.a.y, P.D.x, P.D.y) - dist(q.a.x, q.a.y, P.D.x, P.D.y))[0]; if (!m) { this.go(); break; } const x = P.D.x - P.n[0] * 0.95 + P.t[0] * P.sd * 0.1, y = P.D.y - P.n[1] * 0.95 + P.t[1] * P.sd * 0.1; if (dist(m.a.x, m.a.y, P.D.x, P.D.y) > 1.5 && dt < 1.6) { const j = this.jobs.get(m); j.x = x; j.y = y; break; }
-          const u = clamp(P.dep * 0.45, 1.4, 3.4), tx = P.D.x + P.n[0] * u, ty = P.D.y + P.n[1] * u; if (m.a.throwGrenade(tx, ty, 'stun')) { m.a.aim = Math.atan2(ty - m.a.y, tx - m.a.x); this.thr = t + 2.25; this.say(m, '¡Aturdidora dentro!', 'flash_out', 0); } else if (dt > 3) this.go(); break; }
+        if (!this.thr) { if (this.friends(P.R)) { this.say(P.who[0], 'Hay gente nuestra dentro, sin aturdidora.', 'ready', 0); this.go(); break; } const m = L.filter((q) => carrier([q], 'stun') && !q.a.busy).sort((p, q) => dist(p.a.x, p.a.y, P.D.x, P.D.y) - dist(q.a.x, q.a.y, P.D.x, P.D.y))[0]; if (!m) { this.go(); break; } const a = m.a, j = this.jobs.get(m);
+          // primero se coloca donde la granada entra limpia por el hueco; si desde ninguna parte entra, no la tira
+          if (!this.sp9) { this.sp9 = this.spot(a) || { no: 1 }; this.sp9.t = t; } const S = this.sp9; if (S.no) { this.say(m, 'Desde aquí rebota. Sin aturdidora.', 'ready', 0); this.go(); break; } j.x = S.x; j.y = S.y; j.sp = 2.6; j.face = Math.atan2(S.ty - S.y, S.tx - S.x);
+          if ((dist(a.x, a.y, S.x, S.y) > 0.25 || a.speed > 0.35) && t - S.t < 2.6) break; const q = this.clean(a.x, a.y, S.tx, S.ty) ? S : this.target(a.x, a.y); if (!q) { S.n = (S.n || 0) + 1; if (S.n > 3) { this.go(); break; } this.sp9 = null; break; }
+          if (a.throwGrenade(q.tx, q.ty, 'stun')) { a.aim = Math.atan2(q.ty - a.y, q.tx - a.x); S.x = j.x = a.x; S.y = j.y = a.y; this.thr = t + 2.25; brace(g.squad.map((z) => z.a), t + 2.7); this.say(m, '¡Aturdidora dentro!', 'flash_out', 0); } else if (dt > 6) this.go(); break; }
         if (t < this.thr - 1.5) break; this.home(); for (const m of P.who) { const j = this.jobs.get(m); if (j) j.face = P.face + Math.PI; } if (t >= this.thr) this.go(); break; }
     }
   }
   // cada uno a su sitio de la pared
   home() { const P = this.P; P.who.forEach((m, k) => { const j = this.jobs.get(m), s = P.pos[k]; if (j && s) { j.x = s[0]; j.y = s[1]; j.face = P.face; } }); }
-  go() { const P = this.P; this.thr = 0; this.nk = 0; this.home(); P.stn = 0; P.re = 1; P.pie = 0; this.set('open'); }
-  boom(t, w) { this.hT = 0; this.nk = 0; this.thr = 0; if (this.A.g) this.set('gren'); else { this.set('gren'); this.A = Object.assign({}, this.A, { g: '' }); this.go(); } void t; void w; }
+  go() { const P = this.P; this.thr = 0; this.sp9 = null; this.nk = 0; this.home(); P.stn = 0; P.re = 1; P.pie = 0; this.set('open'); }
+  boom(t, w) { this.hT = 0; this.nk = 0; this.thr = 0; this.sp9 = null; if (this.A.g) this.set('gren'); else { this.set('gren'); this.A = Object.assign({}, this.A, { g: '' }); this.go(); } void t; void w; }
   // al llegar: el primero prueba el picaporte y busca cables
   test(t) {
     const op = this.op, d = op.leaf, m = this.P.who[0], K = this.g.dkit; if (this.told) return; this.told = 1; if (!op.shut) { this.say(m, 'En posición.', 'stack', 0); return; } this.hT = t + 0.75; m.a.gesture('trylock', { dur: 0.7 });
@@ -169,7 +173,7 @@ export class Cmd {
       case 'move': { const S = this.spots(c.x, c.y, L.length, by); if (!S.length) return 'Ahí no se puede llegar'; new PostOp(g, this.sort(L, S), S, 'Moviéndose'); say('Vamos.', 'ack_move'); return ''; }
       case 'cover': { const S = [], J = []; for (const m of L) { let p = [m.a.x, m.a.y]; if (!W.los(p[0], p[1], 1.5, c.x, c.y, 1) || this.gate(...p)) { let b = null; for (let i = 0; i < 40; i++) { const an = i * 2.4, r = 0.7 + i * 0.13, n = W.nearestNav(m.a.x + Math.cos(an) * r, m.a.y + Math.sin(an) * r, 0.4); if (n < 0) continue; const q = W.navXY(n); if (!W.los(q[0], q[1], 1.5, c.x, c.y, 1) || !W.los(m.a.x, m.a.y, 1, q[0], q[1], 1) || this.gate(...q) || S.some((z) => dist(z[0], z[1], q[0], q[1]) < 0.9)) continue; const w = dist(q[0], q[1], m.a.x, m.a.y); if (!b || w < b.w) b = { w, q }; } if (b) p = b.q; } S.push([p[0], p[1], Math.atan2(c.y - p[1], c.x - p[0])]); J.push(m); } new PostOp(g, J, S, 'Cubriendo', 1); say('Cubierto.', 'ack_hold'); return ''; }
       case 'search': { const Q = this.area(c.x, c.y, c.o === 'sala'); if (!Q) return 'Señala una habitación'; new SearchOp(g, L, Q.R, Q.set); say('Registramos.', 'ack_move'); return ''; }
-      case 'deploy': { const m = L.filter((q) => carrier([q], 'stun')).sort((p, q) => dist(p.a.x, p.a.y, c.x, c.y) - dist(q.a.x, q.a.y, c.x, c.y))[0]; if (!m) return 'No les quedan aturdidoras'; const o = { x: c.x, y: c.y }; new OneOp(g, m, { o, r: 11, d: 0.9, st: 'Aturdidora', ok: () => true, start: (a) => { a.throwGrenade(o.x, o.y, 'stun'); m.callout('¡Aturdidora!', 'flash_out'); }, go: () => {} }); return ''; }
+      case 'deploy': { const m = L.filter((q) => carrier([q], 'stun')).sort((p, q) => dist(p.a.x, p.a.y, c.x, c.y) - dist(q.a.x, q.a.y, c.x, c.y))[0]; if (!m) return 'No les quedan aturdidoras'; const o = { x: c.x, y: c.y }; new OneOp(g, m, { o, r: 11, d: 0.9, st: 'Aturdidora', ok: () => true, can: (a) => !!a.act || g.explosives.lands(a, o.x, o.y, 'stun', 1.2), start: (a) => { brace(g.squad.map((z) => z.a), g.time + 2.8); a.throwGrenade(o.x, o.y, 'stun'); m.callout('¡Aturdidora!', 'flash_out'); }, go: () => {} }); return ''; }
       case 'sala': return this.sala(c, by);
     }
     const o = g.actors.find((q) => q.id === c.id); if (!o || !o.alive) return ''; const by1 = (f) => L.filter((m) => !f || carrier([m], f)).sort((p, q) => dist(p.a.x, p.a.y, o.x, o.y) - dist(q.a.x, q.a.y, o.x, o.y))[0];

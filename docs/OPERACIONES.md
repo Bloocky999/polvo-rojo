@@ -47,7 +47,7 @@ de una copia a otra sin que se note (`sim/floors.js`): la cámara salta lo mismo
 
 ## Sospechosos y reglas
 
-- P grita «¡Policía!» (también los compañeros). Que obedezcan depende de lo que aguante cada uno, la sorpresa, cuántos le apuntan, si está herido o aturdido y si tiene
+- F grita «¡Policía!» cuando no hay nada que tocar o cuando se apunta a alguien sin asegurar, como en Ready or Not (también los compañeros). Que obedezcan depende de lo que aguante cada uno, la sorpresa, cuántos le apuntan, si está herido o aturdido y si tiene
   a los suyos al lado. Algunos fingen.
 - Solo es legítimo disparar a quien amenaza. Disparar a otro, o a quien se ha rendido, baja la nota.
 - Los compañeros no disparan a quien no es una amenaza, y esposan y aseguran a quien tengan cerca.
@@ -89,3 +89,11 @@ o está en el suelo (`Raid.mates`), salvo con «Alto». Nadie entra ni sale por 
 ## De un piso a otro
 
 Cámara, puntero y vista pasan a la otra copia a la vez, y lo último que se vio se deshace sobre lo nuevo (`xfade`, main.js).
+
+## Rendirse, caer y esposar
+
+- Rendirse lleva unos tres o cuatro segundos: duda con el arma ya baja, se agacha a dejarla en el suelo y se levanta con las manos en alto (`sim/yield.js`, `soon` y `ripen`). Hasta que la suelta sigue siendo un enemigo, y si deja de ver al equipo se lo piensa mejor. Quien finge no deja nada en el suelo: se la echa a la espalda.
+- El sospechoso malherido se queda donde cae, aparta el arma con la mano libre al cabo de uno a tres segundos y no se venda ni atiende a los suyos.
+- Esposar son dos animaciones a la vez: quien esposa (`cuff`) y el detenido (`presa`), que avanza con el mismo reloj. Después queda `preso`, con los grilletes a la vista; al malherido se le da la vuelta y se le esposa tendido.
+- Escaleras: `floors.gap()` decide a quién se ve medio piso más arriba o más abajo, y vale igual para dibujar, disparar, gritar, aturdir y para lo que ve la IA.
+- Granadas de los compañeros: antes de tirar se simula la trayectoria (`explosives.preview`), se busca desde dónde entra limpia por el hueco y, si no entra, no se tira. El equipo aparta la vista de las suyas (`brace9`).
