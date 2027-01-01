@@ -31,6 +31,7 @@ planos y líneas de despiece. Se han quitado correas y fondos, se han plegado lo
 | HK416 | HK416N.png (cañón acortado) | Dybdal | CC BY-SA 2.0 |
 | G36C y su cargador | H&K G36C standard issue.jpg | vlastiti rad | CC BY-SA 3.0 |
 | MP5A3 y su cargador | HK MP5 noBG.png | Dybdal, Mattes | CC BY-SA 3.0 |
+| FN 303 | FN303.tif | Kevin Swenson, Joint Non-Lethal Weapons Directorate | Dominio público (obra del Gobierno de EE. UU.) |
 | MP7A1 | HK MP7 Bundeswehr noBG.png | KrisfromGermany | CC BY-SA 4.0 |
 | Remington 870 MCS | MCS 870 Modular Combat Shotgun (7414624938).jpg | US Air Force | Dominio público |
 | Uzi | Uzi-nobg.png | John Torch II | CC0 |

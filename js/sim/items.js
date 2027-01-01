@@ -65,7 +65,7 @@ export const ITEMS = {
   w_g36c: { name: 'HK G36C', short: 'G36C', w: 3, h: 2, kind: 'weapon', gun: 'g36c', slot: 'primary', kg: 2.9 },
   w_mp5: { name: 'HK MP5A3', short: 'MP5', w: 3, h: 2, kind: 'weapon', gun: 'mp5', slot: 'primary', kg: 2.9 },
   w_mp7: { name: 'HK MP7A1', short: 'MP7', w: 3, h: 2, kind: 'weapon', gun: 'mp7', slot: 'primary', kg: 1.9 },
-  w_fn303: { name: 'FN 303', short: 'FN 303', w: 4, h: 2, kind: 'weapon', gun: 'fn303', slot: 'primary', kg: 2.3, desc: 'Rifle de aire comprimido que tira bolas de goma: 15 seguidas, casi sin ruido y hasta 40 m. Hacen falta dos o tres para doblar a alguien.' },
+  w_fn303: { name: 'FN 303', short: 'FN 303', w: 4, h: 2, kind: 'weapon', gun: 'fn303', slot: 'primary', kg: 2.3, desc: 'Lanzador de aire comprimido de FN Herstal, el que usa la policía: 15 bolas de goma del .68 seguidas, casi sin ruido y hasta 50 m. Hacen falta dos o tres para doblar a alguien.' },
   w_bean: { name: 'Remington 870 de goma', short: 'R870 GOMA', w: 4, h: 1, kind: 'weapon', gun: 'm870', am: 'bean', slot: 'primary', kg: 3.4, desc: 'La culata naranja avisa de que solo lleva cartuchos de goma: tumba sin matar. No abre cerraduras.' },
   w_m870: { name: 'Remington 870 MCS', short: 'R870', w: 4, h: 1, kind: 'weapon', gun: 'm870', slot: 'primary', kg: 3.4 },
   w_uzi: { name: 'Uzi', short: 'Uzi', w: 2, h: 2, kind: 'weapon', gun: 'uzi', slot: 'primary', kg: 3.5 },
