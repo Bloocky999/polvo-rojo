@@ -5,6 +5,8 @@ import { arena } from '../core/arena.js';
 import { rough, ROUGH, RFILL, SLIPS, canCheck } from '../sim/mags.js';
 import { DOG, pawPips } from './dogBody.js';
 import { drawSigns } from './dogSign.js';
+import { teamOf, TEAMS } from '../sim/cmd.js';
+import { TCOL } from './ronmenu.js';
 import { EMPK } from '../sim/emplacements.js';
 import { clamp, TAU, store } from '../core/util.js';
 import { ammoIn, HEAVY73, hotOf } from '../sim/weapons.js';
@@ -146,7 +148,8 @@ export class HUD {
           const col = !b.alive ? '#3a2220' : b.downed || heavy ? C('no') : hh.bleeds.length ? C('wa') : C('ok'), need = b.alive && (b.downed || hh.bleeds.length), talk = this.fresh('m' + m.name, m.status, 4);
           const med = !b.alive ? '' : b.downed ? `<span class="med">Caído, ${dm} m</span>` : heavy ? `<span class="med">Sangra, ${dm} m</span>` : hh.bleeds.length ? `<span class="med lb">Herido</span>` : '';
           const am = !b.alive || b.k9 ? '' : m.human ? (b.netAm || '') : m.am ?? b.gun.mag + b.gun.chamber + '/' + b.gun.mags.length;
-          return `<div class="row${b.alive ? '' : ' dead'}${need || talk ? ' need' : ''}"><span class="bar3" style="background:${col}"></span><span><span class="nm">${m.name}<small>${ROLES[b.role]?.tag || ''}${rankIx(m.xp) ? `, ${rankOf(m.xp)}` : ''}</small></span><span class="st">${b.alive ? (b.downed || hh.bleeds.length ? '' : m.status) : 'Baja'}</span>${med}</span><span class="am">${am}</span></div>`; }).join('') + ((g.warView && g.warView.u) || []).filter((u) => u.f).map((u) => `<div class="row"><span class="bar3" style="background:${C('own')}"></span><span><span class="nm">${esc(u.n)}</span><span class="st">${u.g === 'fight' ? 'En combate' : `Os sigue, a ${Math.round(Math.hypot(u.x - a.x, u.y - a.y))} m`}</span></span><span class="am">${u.c}</span></div>`).join('');
+          const tq = g.case && !m.human ? teamOf(g, m) : '', sel = tq && g.orderMenu && g.orderMenu.tm !== 'oro' && g.orderMenu.tm !== tq;
+          return `<div class="row${b.alive ? '' : ' dead'}${need || talk ? ' need' : ''}${sel ? ' otro' : ''}"><span class="bar3" style="background:${col}"></span><span><span class="nm"${tq ? ` style="color:${TCOL[tq]}"` : ''}>${m.name}<small>${ROLES[b.role]?.tag || ''}${rankIx(m.xp) ? `, ${rankOf(m.xp)}` : ''}</small></span><span class="st">${b.alive ? (b.downed || hh.bleeds.length ? '' : m.status) : 'Baja'}</span>${med}</span><span class="am">${am}</span></div>`; }).join('') + (g.case && g.warView && g.warView.o && g.warView.o.cm ? ['oro', 'rojo', 'azul'].filter((k) => g.warView.o.cm[k] && g.warView.o.cm[k].q).map((k) => `<div class="esp" style="--c:${TCOL[k]}"><b>${TEAMS[k]}, a tu señal</b><span>${esc(g.warView.o.cm[k].q)}</span></div>`).join('') : '') + ((g.warView && g.warView.u) || []).filter((u) => u.f).map((u) => `<div class="row"><span class="bar3" style="background:${C('own')}"></span><span><span class="nm">${esc(u.n)}</span><span class="st">${u.g === 'fight' ? 'En combate' : `Os sigue, a ${Math.round(Math.hypot(u.x - a.x, u.y - a.y))} m`}</span></span><span class="am">${u.c}</span></div>`).join('');
         if (this.geo) { this.geo = 0; $('squad').style.top = this.opZ ? Math.round($('obj').getBoundingClientRect().bottom + 8) + 'px' : ''; const sb = $('squad').getBoundingClientRect(); if (sb.height) $('radio').style.top = Math.round(sb.bottom + 12) + 'px'; } // medir obliga a recolocar la página: solo si algo ha cambiado de tamaño
         const roe = g.squad.find((m) => m.a.alive); if (roe) { $('roe').textContent = roe.roe === 'free' ? 'Fuego libre' : 'Alto el fuego'; $('roe').className = 'roe' + (roe.roe === 'free' ? '' : ' hold'); $('squad').classList.toggle('mini', !(this.ordT > 0 || this.fresh('roe', roe.roe, 5))); } $('squad').hidden = !ui.squad && !MT.some((m) => m.a.alive && (m.a.downed || m.a.health.bleeds.length)); $('compass').hidden = !ui.comp;
       }
@@ -211,7 +214,7 @@ export class HUD {
   }
   drawOverlay(inp) {
     const x = this.ox, g = this.g, pc = g.player, a = pc.a, R = g.renderer; x.clearRect(0, 0, innerWidth, innerHeight);
-    if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1; if (pc.dog) { const t = performance.now() / 1000, dt = Math.min(0.1, t - (this.scT || t)); this.scT = t; this.scent.update(dt, a); this.scent.draw(x, R, a, pc.sniff); this.scent.ears(x, R, a, pc.ear); this.scent.duel(x, R, a, dt); } drawSigns(x, R, g, a);
+    if (!a.alive || g.paused || g.mapOpen) return; x.globalAlpha = 1; if (pc.dog) { const t = performance.now() / 1000, dt = Math.min(0.1, t - (this.scT || t)); this.scT = t; this.scent.update(dt, a); this.scent.draw(x, R, a, pc.sniff); this.scent.ears(x, R, a, pc.ear); this.scent.duel(x, R, a, dt); } drawSigns(x, R, g, a); if (g.case && g.orderMenu.paint) { x.save(); g.orderMenu.paint(x, R); x.restore(); }
     const [px, py] = R.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp.sx, my = inp.sy, d = Math.hypot(inp.wx - a.x, inp.wy - a.y);
     this.pin(R, inp);
     const M9 = a.mount, over = M9 && M9.over && M9.o.ring ? M9.over(Math.atan2(inp.wy - M9.y, inp.wx - M9.x)) : 0; this.ovK = clamp((this.ovK || 0) + (Math.abs(over) > 0.03 ? 0.12 : -0.12), 0, 1); if (over) this.ovS = Math.sign(over); // el arma no llega: hay que girar el anillo
@@ -262,7 +265,7 @@ export class HUD {
           x.font = '600 13px "Saira Condensed", sans-serif'; x.textAlign = 'center'; x.fillStyle = C('t1'); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.fillText(`${m.name}, ${b.downed ? 'caído' : 'sangra'}, ${Math.round(Math.hypot(b.x - a.x, b.y - a.y))} m`, ex - Math.cos(an) * 22, ey - Math.sin(an) * 22 + 4); x.shadowBlur = 0; }
         continue;
       }
-      x.strokeStyle = need ? `rgba(220,90,64,${0.7 + 0.3 * pulse})` : C('own'); x.lineWidth = 1.8; x.beginPath(); x.moveTo(sx - 5, sy - 24); x.lineTo(sx, sy - 19); x.lineTo(sx + 5, sy - 24); x.stroke();
+      x.strokeStyle = need ? `rgba(220,90,64,${0.7 + 0.3 * pulse})` : g.case && !m.human ? TCOL[teamOf(g, m)] : C('own'); x.lineWidth = 1.8; x.beginPath(); x.moveTo(sx - 5, sy - 24); x.lineTo(sx, sy - 19); x.lineTo(sx + 5, sy - 24); x.stroke();
       x.font = '600 12px "Saira Condensed", sans-serif'; x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 3; x.fillStyle = 'rgba(233,231,221,0.9)'; if (ui.names || need || g.lead.a === b) x.fillText(m.name, sx, sy - 28); if (g.lead.a === b) { const w = x.measureText(m.name).width / 2 + 9; x.strokeStyle = C('ac'); x.lineWidth = 2; for (const e of [0, 4]) { x.beginPath(); x.moveTo(sx - w - 4, sy - 34 + e); x.lineTo(sx - w, sy - 37 + e); x.lineTo(sx - w + 4, sy - 34 + e); x.stroke(); } } x.shadowBlur = 0;
       // herido: cruz (caído o hemorragia grave) o gota (hemorragia leve) sobre el nombre; de cerca, la tecla
       if (need || bleed) { const iy = sy - 46;
@@ -284,7 +287,7 @@ export class HUD {
       x.strokeStyle = `rgba(230,80,60,${0.95 * al})`; x.fillStyle = `rgba(230,80,60,${0.35 * al})`; x.lineWidth = 2; x.beginPath(); x.moveTo(cx, cy - 8); x.lineTo(cx + 7, cy); x.lineTo(cx, cy + 8); x.lineTo(cx - 7, cy); x.closePath(); if (live) x.fill(); x.stroke();
       if (!M.actor) { x.beginPath(); x.arc(mx2, my2, 10 + 3 * Math.sin(g.time * 4), 0, TAU); x.stroke(); }
       x.font = '500 10px "Saira Semi Condensed", sans-serif'; x.textAlign = 'center'; x.fillStyle = `rgba(240,200,190,${al})`; x.fillText(`${dm} m`, cx, cy - 12); x.textAlign = 'left'; }
-    if (this.mark && this.mark.t > 0) { this.mark.t -= 1 / 60; const [ox, oy] = R.toScreen(this.mark.x, this.mark.y), k = 1 - this.mark.t / 1.6; x.strokeStyle = `rgba(201,178,123,${0.9 * (1 - k)})`; x.lineWidth = 2; x.beginPath(); x.arc(ox, oy, 8 + k * 26, 0, TAU); x.stroke(); }
+    if (this.mark && this.mark.t > 0) { this.mark.t -= 1 / 60; const [ox, oy] = R.toScreen(this.mark.x, this.mark.y), k = 1 - this.mark.t / 1.6; x.strokeStyle = this.mark.col || `rgba(201,178,123,${0.9 * (1 - k)})`; if (this.mark.col) x.globalAlpha = 1 - k; x.lineWidth = 2; x.beginPath(); x.arc(ox, oy, 8 + k * 26, 0, TAU); x.stroke(); x.globalAlpha = 1; }
     x.textAlign = 'left';
     // tiradores que te disparan: fogonazo y anillo donde están (aunque sea dentro de un edificio) o flecha en el borde
     for (const T of pc.threats || []) {

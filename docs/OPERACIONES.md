@@ -66,3 +66,26 @@ ha visto con la cámara. Las blindadas solo ceden con C2.
 - GEO: SIG P320 ([Ministerio del Interior](https://www.interior.gob.es)), G36 ([Defensa.com](https://www.defensa.com)).
 
 Las personas, los sitios concretos y los casos son inventados.
+
+## Mandar al equipo
+
+Las órdenes son las de Ready or Not. El árbol (qué hay en cada número) se ha sacado de las teclas que pulsa Tacspeak, un programa de órdenes por voz para ese juego
+(github.com/jwebmeister/tacspeak, grammar/_readyornot.py), y de la guía de Steam sobre la IA. Aquí solo sale lo que el equipo lleva de verdad: no hay gas, granadas de bolas,
+bastones de luz ni armas de pimienta, así que esas órdenes no existen.
+
+- `ui/ronmenu.js`: la lista. Cambia con lo que se señala (puerta cerrada, abierta o con trampa, vano, persona, suelo). Rueda: todos, rojo o azul. Mayús: en espera. T: a la señal.
+- `sim/cmd.js`: lo que hace cada orden. `DoorOp` usa la entrada de `clear.js` con su propia preparación (lado, prueba del picaporte, método, aturdidora); `SearchOp` registra; `OneOp`
+  es una cosa que hace uno y vuelve a lo suyo.
+- Seguir al jefe (`Cmd.follow`): en fila por donde él ha pasado. Al parar, cada uno se queda detrás y a un lado, solo en habitaciones donde él ya ha estado, nunca en una puerta, y
+  se aparta si va hacia él.
+- U limpia la habitación señalada y el equipo vuelve solo.
+
+## Sospechosos
+
+Cada uno tiene su aguante (`will`). Al ver a la policía: se rinde, duda un momento, corre a otra habitación o pelea (`Raid.nerve`). Con el equipo encima, herido, solo o sin munición,
+aguanta menos. Malherido, lo normal es que suelte el arma y se quede en el suelo (`Raid.drop`): rematarlo cuenta como disparo no autorizado. El equipo esposa por su cuenta a quien se rinde
+o está en el suelo (`Raid.mates`), salvo con «Alto». Nadie entra ni sale por ventanas en este modo.
+
+## De un piso a otro
+
+Cámara, puntero y vista pasan a la otra copia a la vez, y lo último que se vio se deshace sobre lo nuevo (`xfade`, main.js).

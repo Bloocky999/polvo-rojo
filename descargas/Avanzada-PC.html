@@ -471,8 +471,17 @@ body.mesaOn #scrStart{visibility:hidden}body.mesaOn #scrStart #netBox{visibility
 .parte{display:grid;grid-template-columns:auto 1fr;gap:var(--s4) var(--s5);text-align:left}.nota{display:grid;place-items:center;align-content:center;width:9rem;height:9rem;border:.35rem solid currentColor;border-radius:50%;transform:rotate(-8deg)}.nota b{font:700 5rem/.9 var(--hd)}.nota small{font-size:var(--f0)}.nota.nS,.nota.nA{color:#8fc083}.nota.nB,.nota.nC{color:#e0b04a}.nota.nD,.nota.nF{color:#e0604a}.pq p{display:flex;justify-content:space-between;gap:var(--s4);border-bottom:1px solid var(--ln);padding:.15rem 0}.pq p.no{color:var(--no)}
 .gente{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(5.2rem,1fr));gap:.6rem}.gente figure{margin:0}.gente canvas{display:block;width:100%;height:auto;border-bottom:.25rem solid #8fc083}.gente .k2 canvas{filter:grayscale(1) brightness(.6);border-color:#e0604a}.gente .k3 canvas{filter:brightness(.75);border-color:#838a7f}.gente figcaption{display:grid;font-size:.68rem;line-height:1.2}.gente b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gente small{color:var(--t2)}
 .evs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.35rem}.evs span{padding:.15rem .6rem;border:1px solid var(--ln2);color:var(--t3);text-decoration:line-through;font-size:var(--f0)}.evs .si{color:var(--t1);text-decoration:none;background:var(--c3)}
-
-#fundido{position:fixed;inset:0;z-index:5;background:#050605;opacity:0;pointer-events:none}#fundido.on{animation:fundido .75s ease-out}@keyframes fundido{0%,35%{opacity:1}100%{opacity:0}}
+/* un piso se deshace en el otro */
+.xfade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform-origin:50% 50%}
+/* órdenes dentro de un edificio: lista numerada junto a lo que se señala */
+#ron{position:fixed;inset:0;z-index:9;pointer-events:none;--tc:#e3b95c}
+.rB{position:absolute;pointer-events:auto;cursor:pointer;color:var(--t1);background:rgba(13,14,14,.86);border-left:3px solid var(--tc);padding:.4rem 0 .45rem;text-shadow:none;filter:drop-shadow(0 8px 22px rgba(0,0,0,.5))}
+.rT{display:flex;align-items:center;gap:.15rem;padding:0 .8rem .35rem .55rem}.rT button{padding:.15rem .5rem;border:0;background:none;color:var(--c);opacity:.5;font:600 var(--f1)/1.2 var(--hd);cursor:pointer}.rT button.on{opacity:1;background:var(--c);color:#14150f}.rT button:disabled{opacity:.18}.rT span{margin-left:auto;padding-left:1.4rem;color:var(--t2);font:500 var(--f0)/1.2 var(--bd);white-space:nowrap}
+.rQ{margin:0;padding:.1rem .8rem .35rem;color:var(--tc);font:500 var(--f0)/1.3 var(--bd)}
+.rC{display:flex;align-items:flex-start}.rC ol{list-style:none;margin:0;padding:0;min-width:13.5rem}.rC ol+ol{border-left:1px solid var(--ln2)}.rC ol.old{opacity:.62}
+.rC li{display:flex;align-items:center;gap:.6rem;min-height:1.95rem;padding:.16rem .8rem;font:600 1.06rem/1.15 var(--hd);white-space:nowrap}.rC li b{min-width:.8rem;color:var(--tc);font-weight:600}.rC li span{flex:1}.rC li small{display:block;color:var(--t2);font:500 var(--f0)/1.1 var(--bd)}.rC li i{width:0;height:0;border:.3rem solid transparent;border-left-color:currentColor;border-right:0;opacity:.65}
+.rC li.in{background:rgba(255,255,255,.1)}.rC li.hv:not(.no){background:var(--tc);color:#14150f}.rC li.hv:not(.no) b{color:#14150f}.rC li.no{color:var(--t3);cursor:default}.rC li.no b{color:var(--t3)}
+#squad .row.otro{opacity:.42}#squad .esp{margin-top:.3rem;padding-left:.6rem;border-left:2px solid var(--c);font:600 .95rem/1.15 var(--hd);color:var(--t1)}#squad .esp b{display:block;color:var(--c);font:500 var(--f0)/1.2 var(--bd)}
 </style>
 </head>
 <body>
@@ -4838,15 +4847,15 @@ void main(void)\r
       this.lever = new PX2.Graphics();
       this.cov = new PX2.Graphics();
       {
-        const [x, y2, w9, h9] = B.box, s = B.side, t = new PX2.Graphics(), R9 = (a, b2, c, d, col2, r = 0.6) => t.beginFill(col2).drawRoundedRect(a, Math.min(s * b2, s * (b2 + d)), c, d, r).endFill();
+        const [x, y2, w9, h92] = B.box, s = B.side, t = new PX2.Graphics(), R9 = (a, b2, c, d, col2, r = 0.6) => t.beginFill(col2).drawRoundedRect(a, Math.min(s * b2, s * (b2 + d)), c, d, r).endFill();
         if (/^(pkm_t|m240|m2|dshk)$/.test(id)) {
           for (const u of [0.18, 0.72]) {
             R9(x + w9 * u - 0.4, 0, 2.6, y2 + 3, 1184530);
             R9(x + w9 * u, 0, 1.8, y2 + 3, 4869447);
           }
-          R9(x - 1.3, y2 - 0.9, w9 + 2.6, h9 + 2.3, 1184530, 1);
-          R9(x - 0.9, y2 - 0.5, w9 + 1.8, h9 + 1.5, 5067080, 0.8);
-          R9(x - 0.2, y2 + 0.2, w9 + 0.4, h9 + 0.2, 1908508, 0.4);
+          R9(x - 1.3, y2 - 0.9, w9 + 2.6, h92 + 2.3, 1184530, 1);
+          R9(x - 0.9, y2 - 0.5, w9 + 1.8, h92 + 1.5, 5067080, 0.8);
+          R9(x - 0.2, y2 + 0.2, w9 + 0.4, h92 + 0.2, 1908508, 0.4);
           this.under.addChild(t);
         }
       }
@@ -23288,7 +23297,9 @@ void main(void)\r
         if (o === this || !o.alive || o.veh || o.trans) continue;
         const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy);
         if (d < 0.5 && d > 1e-4) {
-          const p = (0.5 - d) * 0.5;
+          const ours = this.g.case && o.team === 0 && this.team === 0 && !o.captive, R04 = ours && (this.human || o.human) ? 0.3 : 0.5;
+          if (d > R04) continue;
+          const p = (R04 - d) * 0.5;
           this.x += dx / d * p;
           this.y += dy / d * p;
         }
@@ -24324,7 +24335,7 @@ void main(void)\r
     const f = W5.flag[i];
     if (f & F_DOOR) return -1;
     if (f & F_WIN) {
-      if (W5.lo[i] > SILL || W5.hi[i] - W5.lo[i] < GAP2) return -1;
+      if (r.nw || W5.lo[i] > SILL || W5.hi[i] - W5.lo[i] < GAP2) return -1;
       r.win = i;
       if (f & F_GLASS) r.glass = i;
       return Math.max(0.3, W5.lo[i]);
@@ -24339,7 +24350,7 @@ void main(void)\r
     return false;
   };
   function findVault(g, a, ang, reach4 = REACH3, deep = DEEP) {
-    const W5 = g.world, c = Math.cos(ang), s = Math.sin(ang), R9 = { h: 0 };
+    const W5 = g.world, c = Math.cos(ang), s = Math.sin(ang), R9 = { h: 0, nw: !!g.case };
     let s0 = -1, s1 = -1;
     for (let d = 0.1; d < reach4 + deep + 0.3; d += 0.06) {
       const h3 = what(W5, a.x + c * d, a.y + s * d, R9);
@@ -24477,7 +24488,7 @@ void main(void)\r
     ai.hopT = t + 2.2;
     g.hopG = t + 0.12;
     const S18 = [], x0 = Math.min(a.x, tx2) - 5, x1 = Math.max(a.x, tx2) + 5, y0 = Math.min(a.y, ty) - 5, y1 = Math.max(a.y, ty) + 5;
-    for (let X2 = Math.floor(x0 / TILE2); X2 <= x1 / TILE2; X2++) for (let Y = Math.floor(y0 / TILE2); Y <= y1 / TILE2; Y++) if (X2 >= 0 && Y >= 0) for (const w of tile(g, X2, Y)) S18.push(w);
+    for (let X2 = Math.floor(x0 / TILE2); X2 <= x1 / TILE2; X2++) for (let Y = Math.floor(y0 / TILE2); Y <= y1 / TILE2; Y++) if (!g.case && X2 >= 0 && Y >= 0) for (const w of tile(g, X2, Y)) S18.push(w);
     const l = low(g, a.x, a.y, tx2, ty);
     if (l) S18.push(l);
     const C14 = S18.map((w) => ({ w, s: dist(a.x, a.y, w.x, w.y) + dist(w.x, w.y, tx2, ty) })).filter((q) => {
@@ -26010,9 +26021,10 @@ void main(void)\r
     plan(q) {
       const g = this.g, W5 = g.world, D8 = q.D, e = q.to === D8.b ? 1 : -1, n = [D8.n[0] * e, D8.n[1] * e], t = [-n[1], n[0]], L4 = this.L, R9 = this.room(q.to);
       const P5 = this.P = { D: D8, n, t, from: q.from, to: q.to, R: R9, who: [], pos: [], ent: 0, hot: false, sd: 1 };
+      const front2 = g.case ? W5.nearestNav(D8.x - n[0] * 0.75, D8.y - n[1] * 0.75, 0.6) : -1;
       const out3 = (x, y2) => {
         const k = W5.nearestNav(x, y2, 2);
-        if (k < 0) return null;
+        if (k < 0 || front2 >= 0 && !W5.navLine(front2, k)) return null;
         const p = W5.navXY(k);
         if (dist(p[0], p[1], x, y2) > 0.45) return null;
         const r = this.R.at(p[0], p[1]);
@@ -26035,8 +26047,11 @@ void main(void)\r
       };
       const A3 = line5(1), B = line5(-1);
       let S18;
-      const need = Math.min(4, L4.length);
-      if (A3.length && B.length && need >= 3 && D8.w < 2.2) S18 = [A3[0], B[0], A3[1] || B[1], B[1] || A3[1]];
+      const need = Math.min(4, L4.length), sd = this.op.side;
+      if (sd === "der" && A3.length) S18 = A3;
+      else if (sd === "izq" && B.length) S18 = B;
+      else if (sd === "div" && A3.length && B.length) S18 = [A3[0], B[0], A3[1] || B[1], B[1] || A3[1]];
+      else if (A3.length && B.length && need >= 3 && D8.w < 2.2) S18 = [A3[0], B[0], A3[1] || B[1], B[1] || A3[1]];
       else S18 = A3.length >= B.length ? A3 : B;
       if (S18 === B) P5.sd = -1;
       P5.two = S18 !== A3 && S18 !== B;
@@ -26050,7 +26065,7 @@ void main(void)\r
       }
       if (!S18.length) return false;
       P5.pos = S18;
-      const free3 = L4.slice(), cost = (m) => dist(m.a.x, m.a.y, S18[0][0], S18[0][1]) + ({ mg: 6, gunner: 6, medic: 5, dmr: 4, dm: 4, ammo: 3 }[m.role] || 0) + (m === this.lead ? 2 : 0) + (m.a.supp > 0.4 ? 3 : 0);
+      const free3 = L4.slice(), cost = (m) => dist(m.a.x, m.a.y, S18[0][0], S18[0][1]) + ((g.case ? { mg: -6, at: 2, medic: 6 } : { mg: 6, gunner: 6, medic: 5, dmr: 4, dm: 4, ammo: 3 })[m.role] || 0) + (m === this.lead ? 2 : 0) + (m.a.supp > 0.4 ? 3 : 0);
       free3.sort((p, r) => cost(p) - cost(r));
       P5.who.push(free3.shift());
       this.lead = P5.who[0];
@@ -26075,8 +26090,8 @@ void main(void)\r
       P5.fc = [cor(lo + 0.3), cor(hi - 0.3)];
       P5.dr = R9.doors.filter((q2) => q2 !== D8 && !(this.known(q2.a) && this.known(q2.b) && (q2.a < 0 || q2.b < 0 ? 0 : 1)));
       const pt = (s, d) => bestCell(W5, R9, (x, y2) => {
-        const [u, v] = proj(x, y2), lat = s > 0 ? v / (hi || 1) : v / (lo || -1);
-        return lat * 3 - Math.abs(u - d) * 1.1 - (Math.abs(v) < D8.w / 2 + 0.25 ? 3 : 0);
+        const [u, v] = proj(x, y2), far2 = g.case ? 6 : 1e9, lat = s > 0 ? v / (Math.min(hi, far2) || 1) : v / (Math.max(lo, -far2) || -1);
+        return (lat > 1 ? 2 - lat : lat) * 3 - Math.abs(u - d) * 1.1 - (Math.abs(v) < D8.w / 2 + 0.25 ? 3 : 0);
       });
       const near3 = Math.min(1.1, dep * 0.4), deep = clamp(dep * 0.55, 1.6, 5);
       const f = P5.two ? 1 : P5.sd;
@@ -28228,7 +28243,8 @@ void main(void)\r
         a.die(a.lastHitFrom ? Math.atan2(a.y - a.lastHitFrom[1], a.x - a.lastHitFrom[0]) : a.aim, null);
         return;
       }
-      if (!a.downed && (a.health.blood < 3500 || a.health.legFactor() < 0.66 || a.health.p.thorax < 22)) {
+      const cr = this.g.case && a.sp && a.sp.crim;
+      if (!a.downed && (a.health.blood < (cr ? 3900 : 3500) || a.health.legFactor() < (cr ? 0.72 : 0.66) || a.health.p.thorax < (cr ? 34 : 22))) {
         a.downed = true;
         a.crouch = true;
         if (a.mount) a.mount.dismount();
@@ -29664,7 +29680,7 @@ void main(void)\r
         this.peekT = 0;
         return false;
       }
-      const go = O3.type === "move" && dist(a.x, a.y, O3.x, O3.y) > 1.5, [cx, cy, R9] = O3.type === "follow" ? [P5.x, P5.y, a0(g.world, P5) ? 9 : 16] : go || O3.type === "route" || O3.type === "mount" || O3.x === void 0 ? [a.x, a.y, 7] : [O3.x, O3.y, O3.def ? 4.5 : 7];
+      const go = O3.type === "move" && dist(a.x, a.y, O3.x, O3.y) > 1.5, [cx, cy, R9] = O3.type === "follow" ? [P5.x, P5.y, g.cmd ? 4.5 : a0(g.world, P5) ? 9 : 16] : go || O3.type === "route" || O3.type === "mount" || O3.x === void 0 ? [a.x, a.y, 7] : [O3.x, O3.y, O3.def ? 4.5 : 7];
       if (O3.type === "follow" && (O3.fast || dist(a.x, a.y, P5.x, P5.y) > LEASH || dist(a.x, a.y, P5.x, P5.y) > (this.freed ? 6 : P5.speed > 2 ? 11 : 17) && !hot)) {
         this.cov = null;
         return false;
@@ -29694,7 +29710,7 @@ void main(void)\r
         if (t - (this.covT ?? -9) > (hurt ? 1 : 2.5) * (1 - 0.5 * (this.vet || 0))) {
           this.covT = t;
           const nr = Math.min(R9, 5), near3 = dist(a.x, a.y, cx, cy) < R9 ? this.findCover(k, "hold", nr, [a.x, a.y]) : null, c = near3 && dist(near3.x, near3.y, cx, cy) < R9 + 1 ? near3 : this.findCover(k, "hold", R9, [cx, cy]);
-          if (c && dist(c.x, c.y, a.x, a.y) > 0.8 && this.goto(c.x, c.y)) {
+          if (c && dist(c.x, c.y, a.x, a.y) > 0.8 && !(g.cmd && !g.cmd.ok(c.x, c.y, this)) && this.goto(c.x, c.y)) {
             this.cov = { x: c.x, y: c.y, low: c.low, t };
             this.peekT = 0;
             this.state = "reposition";
@@ -29706,7 +29722,7 @@ void main(void)\r
             const an = Math.atan2(a.y - k.y, a.x - k.x), s = S2.next() < 0.5 ? 1 : -1, n = g.world.nearestNav(a.x + Math.cos(an + s * 1.35) * 4.5, a.y + Math.sin(an + s * 1.35) * 4.5, 2);
             if (n >= 0) {
               const [x, y2] = g.world.navXY(n);
-              if (dist(x, y2, cx, cy) < R9 + 3 && this.goto(x, y2)) {
+              if (dist(x, y2, cx, cy) < R9 + 3 && !(g.cmd && !g.cmd.ok(x, y2, this)) && this.goto(x, y2)) {
                 this.cov = { x, y: y2, open: 1, t };
                 this.state = "reposition";
                 this.status = "Buscando cobertura";
@@ -29723,7 +29739,7 @@ void main(void)\r
       if (safe && !sees2 && a.supp < 0.45 && gun.reload < 0 && t - Math.max(this.lastSeen ?? -9, this.postT ?? -9) > 1.6 && !g.world.los(a.x, a.y, 1.5, k.x, k.y, 1.2)) {
         this.postT = t;
         const c = this.firePost(k, Math.min(R9, 6), a.x, a.y);
-        if (c && dist(c.x, c.y, cx, cy) < R9 + 3 && this.goto(c.x, c.y)) {
+        if (c && dist(c.x, c.y, cx, cy) < R9 + 3 && !(g.cmd && !g.cmd.ok(c.x, c.y, this)) && this.goto(c.x, c.y)) {
           this.cov = { x: c.x, y: c.y, low: c.low, open: !c.low, t };
           this.state = "reposition";
           this.status = "Tomando posici\xF3n";
@@ -30181,7 +30197,8 @@ void main(void)\r
       if (contact2) this.engageT = t;
       const engaged = t - this.engageT < 2.5 && this.know;
       const O3 = this.order;
-      if (O3.type === "follow") {
+      if (O3.type === "follow" && g.cmd && !a.veh) g.cmd.follow(this, t, engaged);
+      else if (O3.type === "follow") {
         let [sx, sy] = this.slot(), inLine = false;
         const dP = dist(a.x, a.y, P5.x, P5.y);
         {
@@ -30831,7 +30848,7 @@ void main(void)\r
       let sp;
       if (O3.type === "follow" && !O3.fast && (st3 === "follow" || st3 === "reposition")) {
         const dS = this.slotD ?? 0, lead = this.lsp > 0.35 ? clamp(this.lsp, 1.1, 5.1) : P5.crouch ? 1.3 : 1.7;
-        sp = this.post ? 2.4 : lead * (1 + clamp((dS - 1.5) / 3.5, 0, 1.1));
+        sp = this.post ? this.g.cmd ? clamp(1.4 + dS * 0.9, 2.2, 4.8) : 2.4 : lead * (1 + clamp((dS - 1.5) / 3.5, 0, 1.1));
         if (P5.crouch && dS < 9) sp = Math.min(sp, 2.7);
         if (dS > 9) sp = Math.max(sp, 4.4);
         sp = Math.min(sp, 5.1);
@@ -49447,7 +49464,7 @@ void main(void)\r
   }
 
   // js/ui/settings.js
-  var KEYS2 = [["Moverse", [["W A S D", "Mover"], ["May\xFAs", "Correr"], ["Alt", "Caminar despacio y en silencio"], ["Ctrl", "Agacharse (tambi\xE9n C)"], ["Q E", "Inclinarse de costado, manteniendo"], ["F", "Abrir o cerrar; mantener, patada (en las operaciones, la rueda de la puerta). Ante un muro bajo o una ventana sin reja, saltar"], ["Espacio al andar", "Saltar lo que tienes delante"]]], ["Combatir", [["Clic izq.", "Disparar"], ["Clic der.", "Apuntar: con visor, se ve m\xE1s lejos"], ["R", "Recargar o desencasquillar"], ["R R", "Recarga de emergencia: m\xE1s r\xE1pida, pero el cargador puesto se va al suelo con lo que le quede. Se puede recoger"], ["R", "Mantener: comprobar cu\xE1nto queda. En una ametralladora con el ca\xF1\xF3n caliente, cambiarlo"], ["V", "Modo de tiro, y el M203 si lo llevas"], ["J", "Tipo de munici\xF3n de la pr\xF3xima recarga; con el AT4, cambiar de tubo"], ["1 2 3", "Arma principal, pistola, M203 o AT4"], ["G", "Granada: mantener para apuntar, soltar para lanzar. Con G pulsada, J cambia entre fragmentaci\xF3n, aturdidora y Claymore; la mina se clava mirando a donde apuntas"], ["9", "Hacer saltar la Claymore que has puesto con mando, hasta 30 m"], ["O", "Poner o quitar el supresor (M4, Mk 14 y Glock). El equipo hace lo mismo que t\xFA"], ["Espacio", "Mantener: levantar el arma sobre la cabeza y disparar a ciegas por encima de lo que te tapa. Cansa"], ["Apoyo", "Quieto ante un alf\xE9izar, sacos o un muro bajo, el arma se apoya sola"]]], ["Equipo", [["Z X Y", "Seguir, mantener la posici\xF3n, ir al cursor"], ["8 B U", "Suprimir, reagrupar, limpiar"], ["T", "Fuego libre o alto el fuego"], ["\xBA en un aliado", "Mandar a su unidad: que os siga, que vaya a un punto o que asalte"], ["\xBA", "Rueda de \xF3rdenes sobre lo que apuntas (tecla encima de Tab). Toca y pulsa, o mant\xE9n, mueve el rat\xF3n y suelta. Abajo, \xABM\xE1s\xBB"], ["Mapa", "Clic en un sitio o un veh\xEDculo: \xF3rdenes para ese punto"], ["Clic central", "Marcar enemigo o posici\xF3n"], ["K", "Pedir munici\xF3n; si eres el municionero, pasarla al de al lado"]]], ["Objetos y salud", [["Tab", "Inventario; registra cuerpos, suelo y maleteros (tambi\xE9n I)"], ["Q E", "Con el inventario abierto: cuerpo anterior o siguiente"], ["F", "Con el inventario abierto: coger munici\xF3n para tus armas"], ["H", "Atenci\xF3n m\xE9dica, propia o de un compa\xF1ero al lado"], ["E", "Arrastrar a un compa\xF1ero ca\xEDdo; otra vez, soltarlo"], ["4 5 6 7", "Atajos, se asignan en el inventario"], ["L", "Linterna. Con el visor bajado, l\xE1ser y linterna infrarrojos si el arma los lleva"], ["N", "Bajar o subir el visor nocturno"], ["F", "Mantener: hablar con un civil o vendarlo, y desactivar minas"], ["F", "Mantener junto a un soldado aliado: reclutarlo. Tambi\xE9n desde el men\xFA \xBA, a unos pasos"]]], ["Ametralladoras en tr\xEDpode", [["F", "Usarla; mantener, recogerla (M2 y M240B) y volver a montarla, en el suelo o sobre algo bajo. Detr\xE1s de un veh\xEDculo, la guarda en la caja si cabe; se saca desde ah\xED con Tab"], ["Botones", "Clic dispara, R cambia la cinta y moverse la deja"], ["P", "En Karzh\xE1n, abre el mando: base, sectores, pueblos y encargos. En las operaciones, gritar \xAB\xA1Polic\xEDa!\xBB"], ["F", "En Karzh\xE1n, ante la mesa de radio de una base: pedir gente, veh\xEDculos y cajas, en paraca\xEDdas o por carretera"], ["Mirar lejos", "Apuntando, lleva el cursor hacia el borde: la vista avanza hasta donde alcanza el arma y se queda ah\xED. Vuelve al centro para apuntar fino"]]], ["Mortero", [["F", "Usarlo; mantener, recogerlo y volver a montarlo"], ["1 2 3", "Explosiva, humo, iluminaci\xF3n"], ["Clic", "Disparar al punto se\xF1alado, tambi\xE9n en el mapa"], ["Mapa", "Clic en un sitio y \xABMortero\xBB: pedir fuego a la base o al compa\xF1ero que lo sirva"]]], ["Veh\xEDculos", [["E", "Subir por esa puerta; dentro, bajar; si hay un ca\xEDdo dentro, sacarlo"], ["May\xFAs E", "Subir a la ametralladora"], ["W S A D", "Acelerar, marcha atr\xE1s y direcci\xF3n"], ["Espacio", "Freno"], ["R", "Arrancar o parar el motor"], ["L", "Luces"], ["1 a 9", "Cambiar de plaza"], ["A D", "Artillero del Humvee: girar el anillo"], ["F", "Puerta"], ["V", "Blindado: del ca\xF1\xF3n a la coaxial"], ["J", "Blindado: tipo de proyectil"], ["C", "Blindado: abrir o cerrar tu escotilla"], ["G", "Blindado, al volante: cortina de humo"]]], ["Dirigir la partida", [["0", "Mantener: abrir o cerrar Zeus, si eres el anfitri\xF3n o juegas solo"], ["0", "Si eres invitado: avisar a quien dirige, donde apuntas"]]], ["Operaci\xF3n", [["M", "Mapa t\xE1ctico: rutas, marcadores y mediciones"], ["F", "Mantener: cargas, documentos, rehenes, detener y extraer"], ["P", "Pedir apoyo a una unidad propia"], ["Rueda", "Acercar o alejar la vista"], ["Esc", "Pausa"]]], ["En el m\xF3vil", [["Izquierda", "Mueve; al fondo corre, con poco recorrido camina despacio"], ["Derecha", "Apunta, y dispara al llegar al borde"], ["Tocar", "Apunta a ese punto; dos veces, marca"], ["Botones", "Recarga, agacharse, granada y arma; arriba, \xF3rdenes, mapa, inventario y m\xE9dico"]]], ["Perro", [["Clic", "Morder y sujetar; otra vez, soltar"], ["Clic der.", "Oler, manteniendo"], ["Espacio", "Ladrar"], ["C", "Sentarse"], ["E", "Subir o bajar de un veh\xEDculo"], ["F", "Rascar una puerta cerrada, o sacudirse"]]]];
+  var KEYS2 = [["Moverse", [["W A S D", "Mover"], ["May\xFAs", "Correr"], ["Alt", "Caminar despacio y en silencio"], ["Ctrl", "Agacharse (tambi\xE9n C)"], ["Q E", "Inclinarse de costado, manteniendo"], ["F", "Abrir o cerrar; mantener, patada (en las operaciones, la rueda de la puerta). Ante un muro bajo o una ventana sin reja, saltar (en las operaciones no se entra por ventanas)"], ["Espacio al andar", "Saltar lo que tienes delante"]]], ["Combatir", [["Clic izq.", "Disparar"], ["Clic der.", "Apuntar: con visor, se ve m\xE1s lejos"], ["R", "Recargar o desencasquillar"], ["R R", "Recarga de emergencia: m\xE1s r\xE1pida, pero el cargador puesto se va al suelo con lo que le quede. Se puede recoger"], ["R", "Mantener: comprobar cu\xE1nto queda. En una ametralladora con el ca\xF1\xF3n caliente, cambiarlo"], ["V", "Modo de tiro, y el M203 si lo llevas"], ["J", "Tipo de munici\xF3n de la pr\xF3xima recarga; con el AT4, cambiar de tubo"], ["1 2 3", "Arma principal, pistola, M203 o AT4"], ["G", "Granada: mantener para apuntar, soltar para lanzar. Con G pulsada, J cambia entre fragmentaci\xF3n, aturdidora y Claymore; la mina se clava mirando a donde apuntas"], ["9", "Hacer saltar la Claymore que has puesto con mando, hasta 30 m"], ["O", "Poner o quitar el supresor (M4, Mk 14 y Glock). El equipo hace lo mismo que t\xFA"], ["Espacio", "Mantener: levantar el arma sobre la cabeza y disparar a ciegas por encima de lo que te tapa. Cansa"], ["Apoyo", "Quieto ante un alf\xE9izar, sacos o un muro bajo, el arma se apoya sola"]]], ["Equipo", [["Z X Y", "Seguir, mantener la posici\xF3n, ir al cursor"], ["8 B U", "Suprimir, reagrupar, limpiar"], ["T", "Fuego libre o alto el fuego"], ["\xBA en un aliado", "Mandar a su unidad: que os siga, que vaya a un punto o que asalte"], ["\xBA", "Rueda de \xF3rdenes sobre lo que apuntas (tecla encima de Tab). Toca y pulsa, o mant\xE9n, mueve el rat\xF3n y suelta. Abajo, \xABM\xE1s\xBB"], ["Mapa", "Clic en un sitio o un veh\xEDculo: \xF3rdenes para ese punto"], ["Clic central", "Marcar enemigo o posici\xF3n"], ["K", "Pedir munici\xF3n; si eres el municionero, pasarla al de al lado"]]], ["\xD3rdenes dentro de un edificio", [["\xBA o clic central", "Lista de \xF3rdenes para lo que se\xF1alas: una puerta, una persona o el suelo. N\xFAmeros o clic para elegir, Tab para volver"], ["Rueda, con la lista abierta", "Mandar a todos, al equipo rojo o al azul"], ["May\xFAs al elegir", "Dejar la orden en espera: no se hace hasta tu se\xF1al"], ["T", "La se\xF1al: se hace todo lo que est\xE9 en espera, a la vez"], ["Z", "La orden que toca: apilarse en una puerta cerrada y, otra vez, abrir y despejar; esposar; o conmigo"], ["U", "Limpiar la habitaci\xF3n que se\xF1alas y volver contigo"], ["B X Y", "Conmigo, alto o seguid, cambiar de equipo"], ["P", "Gritar \xAB\xA1Polic\xEDa!\xBB"]]], ["Objetos y salud", [["Tab", "Inventario; registra cuerpos, suelo y maleteros (tambi\xE9n I)"], ["Q E", "Con el inventario abierto: cuerpo anterior o siguiente"], ["F", "Con el inventario abierto: coger munici\xF3n para tus armas"], ["H", "Atenci\xF3n m\xE9dica, propia o de un compa\xF1ero al lado"], ["E", "Arrastrar a un compa\xF1ero ca\xEDdo; otra vez, soltarlo"], ["4 5 6 7", "Atajos, se asignan en el inventario"], ["L", "Linterna. Con el visor bajado, l\xE1ser y linterna infrarrojos si el arma los lleva"], ["N", "Bajar o subir el visor nocturno"], ["F", "Mantener: hablar con un civil o vendarlo, y desactivar minas"], ["F", "Mantener junto a un soldado aliado: reclutarlo. Tambi\xE9n desde el men\xFA \xBA, a unos pasos"]]], ["Ametralladoras en tr\xEDpode", [["F", "Usarla; mantener, recogerla (M2 y M240B) y volver a montarla, en el suelo o sobre algo bajo. Detr\xE1s de un veh\xEDculo, la guarda en la caja si cabe; se saca desde ah\xED con Tab"], ["Botones", "Clic dispara, R cambia la cinta y moverse la deja"], ["P", "En Karzh\xE1n, abre el mando: base, sectores, pueblos y encargos. En las operaciones, gritar \xAB\xA1Polic\xEDa!\xBB"], ["F", "En Karzh\xE1n, ante la mesa de radio de una base: pedir gente, veh\xEDculos y cajas, en paraca\xEDdas o por carretera"], ["Mirar lejos", "Apuntando, lleva el cursor hacia el borde: la vista avanza hasta donde alcanza el arma y se queda ah\xED. Vuelve al centro para apuntar fino"]]], ["Mortero", [["F", "Usarlo; mantener, recogerlo y volver a montarlo"], ["1 2 3", "Explosiva, humo, iluminaci\xF3n"], ["Clic", "Disparar al punto se\xF1alado, tambi\xE9n en el mapa"], ["Mapa", "Clic en un sitio y \xABMortero\xBB: pedir fuego a la base o al compa\xF1ero que lo sirva"]]], ["Veh\xEDculos", [["E", "Subir por esa puerta; dentro, bajar; si hay un ca\xEDdo dentro, sacarlo"], ["May\xFAs E", "Subir a la ametralladora"], ["W S A D", "Acelerar, marcha atr\xE1s y direcci\xF3n"], ["Espacio", "Freno"], ["R", "Arrancar o parar el motor"], ["L", "Luces"], ["1 a 9", "Cambiar de plaza"], ["A D", "Artillero del Humvee: girar el anillo"], ["F", "Puerta"], ["V", "Blindado: del ca\xF1\xF3n a la coaxial"], ["J", "Blindado: tipo de proyectil"], ["C", "Blindado: abrir o cerrar tu escotilla"], ["G", "Blindado, al volante: cortina de humo"]]], ["Dirigir la partida", [["0", "Mantener: abrir o cerrar Zeus, si eres el anfitri\xF3n o juegas solo"], ["0", "Si eres invitado: avisar a quien dirige, donde apuntas"]]], ["Operaci\xF3n", [["M", "Mapa t\xE1ctico: rutas, marcadores y mediciones"], ["F", "Mantener: cargas, documentos, rehenes, detener y extraer"], ["P", "Pedir apoyo a una unidad propia"], ["Rueda", "Acercar o alejar la vista"], ["Esc", "Pausa"]]], ["En el m\xF3vil", [["Izquierda", "Mueve; al fondo corre, con poco recorrido camina despacio"], ["Derecha", "Apunta, y dispara al llegar al borde"], ["Tocar", "Apunta a ese punto; dos veces, marca"], ["Botones", "Recarga, agacharse, granada y arma; arriba, \xF3rdenes, mapa, inventario y m\xE9dico"]]], ["Perro", [["Clic", "Morder y sujetar; otra vez, soltar"], ["Clic der.", "Oler, manteniendo"], ["Espacio", "Ladrar"], ["C", "Sentarse"], ["E", "Subir o bajar de un veh\xEDculo"], ["F", "Rascar una puerta cerrada, o sacudirse"]]]];
   var vis = /* @__PURE__ */ new Set();
   var Settings = class {
     // o: { opts, volumes(), quality(), fps(), voice(lang, el), main: es la del menú (lleva la casilla de pantalla completa) }
@@ -66798,7 +66815,1676 @@ void main(){
   var caseOf2 = (m) => typeof m === "string" && m.startsWith("op_") && Object.hasOwn(CASES, m.slice(3)) ? CASES[m.slice(3)] : null;
   for (const k in CASES) CASES[k].id = k;
 
+  // js/sim/doorkit.js
+  var R6 = 1.75;
+  var side3 = (d, a) => d.o === "h" ? a.y < d.cy ? 1 : -1 : a.x < d.cx ? 1 : -1;
+  var beyond2 = (d, a, k) => {
+    const s = side3(d, a);
+    return d.o === "h" ? [d.cx, d.cy + s * k] : [d.cx + s * k, d.cy];
+  };
+  var toolOf = (a, t) => a.inv && a.inv.find((i) => i.def.tool === t);
+  var DoorKit = class {
+    constructor(g) {
+      this.g = g;
+      g.dkit = this;
+      this.pre = "puerta";
+      this.fx = [];
+      const D8 = g.doors, kit2 = this;
+      for (const q of g.D.armed || []) {
+        const d = D8.byId.get(q.id) || D8.list.find((z) => z.id === q.id);
+        if (d) d.trap = { k: q.k, known: 0, off: 0 };
+      }
+      const tog = D8.toggle.bind(D8);
+      D8.toggle = (d, by, kick) => {
+        if (d.busy || d.charge && by && by.team === 1) return;
+        if (!d.open && d.wedge) {
+          if (by && by.team) {
+            if (g.time - (d.wT ?? -9) > 2.2) {
+              d.wT = g.time;
+              d.wedge += 0.25;
+              g.audio?.foley("kick", d.cx, d.cy, 0.7);
+              g.noise(d.cx, d.cy, 14, "door", by);
+              if (d.wedge > 2.2) kit2.set(d, { w: 0 });
+            }
+            return;
+          }
+          if (by && by.isPlayer) g.hud?.toast("Est\xE1 atrancada con una cu\xF1a");
+          return;
+        }
+        if (!d.open && d.strong && d.locked && kick && !(by && by.team)) {
+          if (by && by.startAct && !by.busy) by.startAct("kick", 0.5);
+          g.audio?.foley("mkick", d.cx, d.cy, 1);
+          g.noise(d.cx, d.cy, 28, "door", by);
+          if (by && by.isPlayer) g.hud?.toast("Blindada: ni a patadas ni con ariete. Hace falta una carga");
+          return;
+        }
+        tog(d, by, kick);
+      };
+      const set3 = D8.setState.bind(D8);
+      D8.setState = (d, open, sw, kick, by, quiet3) => {
+        const was = d.open;
+        if (kit2.soft === d) {
+          const n = g.noise;
+          g.noise = () => {
+          };
+          try {
+            set3(d, open, sw, kick, by, quiet3);
+          } finally {
+            g.noise = n;
+          }
+        } else set3(d, open, sw, kick, by, quiet3);
+        if (open && !was && !quiet3 && kit2.auth) kit2.sprung(d, by);
+      };
+    }
+    get auth() {
+      return !this.g.net || this.g.net.isHost;
+    }
+    acts() {
+      return [];
+    }
+    update() {
+      if (this.fx.length) this.fx = this.fx.filter((f) => f.t > this.g.time);
+    }
+    // ---------------------------------------------------------------- qué se le puede hacer a esta puerta
+    options(a, d) {
+      const L4 = [], has = (t) => !!toolOf(a, t), T12 = d.trap && d.trap.known && !d.trap.off;
+      if (d.open) return L4;
+      if (d.charge) return [{ k: "quitac2", l: "Retirar la carga", d: 2, i: "cruz" }];
+      L4.push({ k: "cam", l: "Mirar por debajo", d: 0.5, i: "ojo" });
+      if (T12) L4.push({ k: "trampa", l: d.trap.k === "bomba" ? "Desactivar la trampa" : "Cortar la alarma", d: 3.4, i: "cables" });
+      if (d.wedge) L4.push({ k: "quita", l: "Quitar la cu\xF1a", d: 0.9, i: "cuna" });
+      else {
+        if (!d.locked) L4.push({ k: "suave", l: "Abrir despacio", d: 0.9, i: "mano" });
+        else if (!d.strong) L4.push({ k: "ganzua", l: "Forzar con ganz\xFAa", d: d.mat && this.metal(d) ? 7 : 5, i: "llave" });
+        if (!d.strong || !d.locked) L4.push({ k: "patada", l: "Patada", d: 0.05, i: "patada" });
+        if (has("ram")) L4.push({ k: "ariete", l: "Ariete", d: 0.95, i: "ariete", no: d.strong && d.locked });
+        if (has("wedge") && !d.locked) L4.push({ k: "cuna", l: "Atrancar con cu\xF1a", d: 1.1, i: "cuna" });
+      }
+      if (has("c2")) L4.push({ k: "c2", l: "Poner carga C2", d: 2.6, i: "c2" });
+      return L4;
+    }
+    metal(d) {
+      return this.g.doors.lockLeft({ mat: d.mat }) > 2;
+    }
+    // lo pide un jugador de esta máquina, ya con el gesto hecho
+    ask(k, d, a) {
+      const id = `puerta:${k}:${d.idx}`;
+      if (this.auth) {
+        const t = this.act(id, a);
+        if (t) this.g.hud?.toast(t);
+      } else this.g.net.toHost({ t: "opact", id, by: a.id });
+    }
+    act(id, by) {
+      const g = this.g, [, k, i, x] = id.split(":");
+      if (!by || !by.alive || by.downed) return "";
+      if (k === "grito") return g.raid ? g.raid.shout(by) : "";
+      if (k === "taser") return this.taser(by, +i);
+      if (k === "boom") return this.blow(by);
+      const d = g.doors.get(+i);
+      if (!d || dist(by.x, by.y, d.cx, d.cy) > R6 + 1.1) return "";
+      const take2 = (t) => {
+        const it = toolOf(by, t);
+        if (!it) return by.remote;
+        it.parent.remove(it);
+        return true;
+      };
+      if (k === "visto") {
+        if (d.trap && !d.trap.known) this.set(d, { k: 1 });
+        return "";
+      }
+      if (d.open) return "";
+      switch (k) {
+        case "suave": {
+          if (d.locked || d.wedge) return "No cede";
+          this.soft = d;
+          g.doors.toggle(d, by, false);
+          this.soft = null;
+          g.noise(d.cx, d.cy, 2.5, "door", by);
+          return "";
+        }
+        case "patada":
+          if (d.locked) g.doors.toggle(d, by, true);
+          else if (!d.wedge) g.doors.toggle(d, by, true);
+          return "";
+        case "ganzua":
+          if (d.strong) return "";
+          d.locked = false;
+          delete d.lockHP;
+          g.doors.touch(d);
+          g.audio?.foley("latch", d.cx, d.cy, 0.5);
+          g.noise(d.cx, d.cy, 3, "door", by);
+          this.tell(d, { lk: 0 });
+          return "Cerradura abierta";
+        case "ariete": {
+          if (d.strong && d.locked) return "Blindada: el ariete rebota";
+          d.wedge = 0;
+          d.locked = false;
+          const [x2, y2] = beyond2(d, by, 1);
+          this.crash(d, by);
+          this.jolt(x2, y2, 2, 1.1, by);
+          g.noise(d.cx, d.cy, 42, "door", by);
+          return "";
+        }
+        case "cuna":
+          if (d.wedge || !take2("wedge")) return "";
+          this.set(d, { w: 1 });
+          g.audio?.foley("cloth", d.cx, d.cy, 0.5);
+          return "Atrancada";
+        case "quita": {
+          this.set(d, { w: 0 });
+          if (by.inv && !by.remote) {
+            const it = g.mkItem && g.mkItem("cuna");
+            it && by.inv.add(it);
+          }
+          return "";
+        }
+        case "c2":
+          if (d.charge || !take2("c2")) return "";
+          this.set(d, { c: by.id });
+          g.audio?.foley("cloth", d.cx, d.cy, 0.7);
+          return "Carga puesta: al\xE9jate y pulsa 9";
+        case "quitac2":
+          this.set(d, { c: 0 });
+          return "";
+        case "trampa":
+          if (d.trap) {
+            this.set(d, { o: 1 });
+            g.raid && g.raid.S.traps++;
+          }
+          return "Trampa desactivada";
+      }
+      return "";
+    }
+    // abre de golpe y se lleva la puerta por delante
+    crash(d, by) {
+      const g = this.g, D8 = g.doors, sw = d.o === "h" ? by && by.y > d.cy ? -1 : 1 : by && by.x > d.cx ? 1 : -1;
+      D8.setState(d, true, sw, true, by);
+      if (g.net && g.net.isHost) g.net.send({ t: "door", i: d.idx, open: true, sw: d.swing, kick: true, by: by ? by.id : 0 });
+    }
+    // a quien está justo detrás lo deja sin reaccionar un momento
+    jolt(x, y2, r, s, by) {
+      const g = this.g;
+      for (const o of near(g, x, y2, r)) if (o !== by && o.alive && o.team && dist(o.x, o.y, x, y2) < r) {
+        o.supp = 1;
+        if (o.ai) o.ai.reactT = Math.max(o.ai.reactT || 0, s);
+        if (r > 1.5 && S2.next() < 0.5) o.stunT = Math.max(o.stunT || 0, g.time + s);
+      }
+    }
+    mine(a) {
+      return this.g.doors.list.filter((d) => d.charge && d.charge.by === a.id);
+    }
+    blow(by) {
+      const g = this.g, L4 = this.mine(by);
+      for (const d of L4) {
+        const s = by.x === void 0 ? 1 : side3(d, by), v = d.o === "h" ? [0, s] : [s, 0];
+        this.set(d, { c: 0, w: 0, b: 1 });
+        d.strong = false;
+        d.locked = false;
+        const x = d.cx + v[0] * 1.3, y2 = d.cy + v[1] * 1.3;
+        this.crash(d, by);
+        g.explosives.explode(d.cx + v[0] * 0.35, d.cy + v[1] * 0.35, 1, by, "c2");
+        stunBlast(g, x, y2, 1, by);
+        g.noise(d.cx, d.cy, 260, "shot", by);
+      }
+      return L4.length ? "" : "No hay ninguna carga puesta";
+    }
+    // ---------------------------------------------------------------- trampas
+    sprung(d, by) {
+      const t = d.trap, g = this.g;
+      if (!t || t.off || by && by.team === 1 && !by.captive) return;
+      this.set(d, { o: 1 });
+      if (t.k === "bomba") {
+        const s = by ? side3(d, by) : 1;
+        g.explosives.explode(d.cx + (d.o === "h" ? 0.3 : s * 0.5), d.cy + (d.o === "h" ? s * 0.5 : 0.3), 0.5, null, "trampa");
+        g.raid?.say("\xA1La puerta ten\xEDa una trampa!", "mal");
+      } else {
+        this.ring(d);
+        if (g.net && g.net.isHost) g.net.T.broadcast({ t: "dk", i: d.idx, r: 1 });
+        g.noise(d.cx, d.cy, 60, "shot", by);
+        g.raid?.alarm("La puerta ten\xEDa una alarma.");
+      }
+    }
+    ring(d) {
+      this.g.audio?.buzzer?.(d.cx, d.cy);
+    }
+    // ---------------------------------------------------------------- táser: un disparo por cartucho
+    taser(by, ang) {
+      const g = this.g, it = by.inv && by.inv.find((i) => i.def.id === "taser");
+      if (!it && !by.remote) return "No te quedan cartuchos";
+      if (it) it.parent.remove(it);
+      let b = null, bd = TASER;
+      for (const o of near(g, by.x, by.y, TASER)) {
+        if (o === by || !o.alive || o.team === 0 && !o.captive) continue;
+        const d = dist(o.x, o.y, by.x, by.y), e = Math.abs(angDiff(Math.atan2(o.y - by.y, o.x - by.x), ang));
+        if (d < bd && e < 0.1 + 0.28 / Math.max(0.6, d) && g.world.los(by.x, by.y, 1.4, o.x, o.y, 1.1)) {
+          b = o;
+          bd = d;
+        }
+      }
+      const ok2 = b && !(b.health.plateClass && S2.next() < 0.5), x = b ? b.x : by.x + Math.cos(ang) * 6, y2 = b ? b.y : by.y + Math.sin(ang) * 6;
+      this.zap(by.id, x, y2, b ? b.id : 0);
+      if (g.net && g.net.isHost) g.net.T.broadcast({ t: "dk", z: 1, a: by.id, x: +x.toFixed(2), y: +y2.toFixed(2), b: b ? b.id : 0 });
+      g.noise(by.x, by.y, 16, "door", by);
+      if (!b) return "Has fallado";
+      if (!ok2) {
+        b.ai && b.ai.hear?.(by.x, by.y, 60, "shot", by);
+        return "El chaleco ha parado los dardos";
+      }
+      b.stunT = Math.max(b.stunT || 0, g.time + 5);
+      b.tasT = g.time;
+      b.supp = 1;
+      g.audio?.speak("qaliri", "pain", b.x, b.y, b.id % 8, { woman: b.kit.lady ? 1 : 0 });
+      if (b.ai) {
+        b.ai.reactT = 2;
+        if (b.team === 1 && g.raid) g.later(srnd(0.9, 1.6), () => b.alive && g.hostiles.includes(b.ai) && g.raid.press(b, by, 2));
+        else if (b.ai.op) g.later(5, () => b.alive && b.ai.set && b.ai.state !== "safe" && b.ai.set("comply"));
+      }
+      return "";
+    }
+    zap(id, x, y2, b) {
+      this.fx.push({ id, x, y: y2, b, t: this.g.time + 5 });
+      const a = this.g.actors.find((o) => o.id === id);
+      this.g.audio?.zap?.(x, y2);
+      if (a) this.g.fx.light?.(a.x, a.y, 1.2, 3, [0.6, 0.8, 1], 1.4, 0.05, 1);
+    }
+    // ---------------------------------------------------------------- estado, aquí y en las demás máquinas
+    set(d, q) {
+      this.apply(d, q);
+      this.tell(d, q);
+    }
+    tell(d, q) {
+      const N9 = this.g.net;
+      if (N9 && N9.isHost) N9.T.broadcast(Object.assign({ t: "dk", i: d.idx }, q));
+    }
+    apply(d, q) {
+      if (q.w !== void 0) d.wedge = q.w;
+      if (q.c !== void 0) d.charge = q.c ? { by: q.c } : null;
+      if (q.k && d.trap) d.trap.known = 1;
+      if (q.o && d.trap) {
+        d.trap.off = 1;
+        d.trap.known = 1;
+      }
+      if (q.b) d.strong = false;
+      if (q.n) d.kn = 1;
+      if (q.lk === 0) {
+        d.locked = false;
+        delete d.lockHP;
+      }
+      this.g.events.emit("doorkit", d, q);
+    }
+    onNet(m) {
+      if (m.z) {
+        this.zap(m.a, m.x, m.y, m.b);
+        return;
+      }
+      const d = this.g.doors.get(m.i);
+      if (!d) return;
+      if (m.r) {
+        this.ring(d);
+        return;
+      }
+      this.apply(d, m);
+    }
+  };
+
+  // js/sim/cmd.js
+  var TEAMS = { oro: "Todos", rojo: "Rojo", azul: "Azul" };
+  var teamOf = (g, m) => g.squad.indexOf(m) < Math.ceil(g.squad.length / 2) ? "rojo" : "azul";
+  var membersOf = (g, tm) => g.squad.filter((m) => m.a.alive && !m.a.downed && (tm === "oro" || teamOf(g, m) === tm));
+  var NAME = { stack: "A la puerta", clear: "Abrir y despejar", open: "Abrir", close: "Cerrar", mirror: "Mirar por debajo", scan: "Asomarse", trap: "Desactivar la trampa", wedge: "Cu\xF1a", pick: "Forzar la cerradura", cover: "Cubrir", move: "Ir ah\xED", fall: "Seguirte", halt: "Alto", search: "Registrar", deploy: "Aturdidora", cuff: "Esposar", taser: "T\xE1ser", hit: "Reducir" };
+  var HOW2 = { patada: "Patada", escopeta: "Escopeta", c2: "C2", ariete: "Ariete", lider: "T\xFA abres" };
+  var orderName = (c) => c.k === "clear" ? (HOW2[c.m] || (c.open ? "Entrar" : "Abrir")) + (c.g === "stun" ? ", aturdidora y despejar" : c.g === "lider" ? ", tu granada y despejar" : " y despejar") : NAME[c.k] || "";
+  var carrier2 = (L4, what2) => L4.find((m) => what2 === "escopeta" ? m.a.guns && m.a.guns.some((q) => q.w.pellets) : what2 === "stun" || what2 === "taser" ? m.a.inv && m.a.inv.find((i) => i.def.id === what2) : m.a.inv && toolOf(m.a, what2));
+  function passAt(g, x, y2, r = 0.95) {
+    const W5 = g.world, d = g.doors.nearest(x, y2, r), leaf = d && d.kind === "door" ? d : null;
+    let b = null;
+    for (let k = 1; k < W5.bld.length; k++) {
+      const B = W5.bld[k];
+      if (!B || !B.rects.some((q) => x > q[0] - 2 && x < q[2] + 2 && y2 > q[1] - 2 && y2 < q[3] + 2)) continue;
+      const R9 = roomsOf(g, k);
+      if (!R9) continue;
+      for (const D8 of R9.doors) {
+        if (leaf ? D8.d !== leaf.idx : D8.d !== null) continue;
+        const e = dist(D8.x, D8.y, x, y2);
+        if (e < (leaf ? 3 : D8.w / 2 + 0.45) && (!b || e < b.e)) b = { e, D: D8, R: R9, bid: k, leaf };
+      }
+    }
+    return b;
+  }
+  function manAt(g, x, y2) {
+    let b = null;
+    for (const o of near(g, x, y2, 1.2)) {
+      const crim = o.sp && o.sp.crim, civ = o.sp && o.sp.civ;
+      if (!o.alive || o.gone || o.human || !(crim || civ || o.sp && o.sp.cap >= 3)) continue;
+      if (o.team === 1 && !o._vis && !o.downed) continue;
+      const d = dist(o.x, o.y, x, y2);
+      if (d < 0.8 && (!b || d < b.d)) b = { o, d };
+    }
+    return b && b.o;
+  }
+  var Job2 = class {
+    constructor(g, L4) {
+      this.g = g;
+      this.team = L4.slice();
+      this.end = false;
+      this.t0 = g.time;
+      this.jobs = /* @__PURE__ */ new Map();
+      for (const m of L4) this.take(m);
+    }
+    take(m) {
+      m.order = { type: "clear", op: this, t0: this.g.time };
+      m.cq = null;
+      m.path = null;
+      m.repathT = 0;
+      m.post = null;
+      m.hop = null;
+      if (m.a.act && m.a.act.soft) m.a.act = null;
+    }
+    own() {
+      return false;
+    }
+    get L() {
+      return this.team.filter((m) => m.a.alive && !m.a.downed && m.order && m.order.op === this);
+    }
+    think(m, t) {
+      this.tick && this.tick(t);
+      return this.end || !m.order || m.order.op !== this ? null : this.jobs.get(m) || { x: m.a.x, y: m.a.y, sp: 0, face: m.a.aim, st: "Cubriendo" };
+    }
+    free(m, dir = m.a.aim) {
+      m.order = { type: "hold", x: m.a.x, y: m.a.y, dir };
+      m.cq = null;
+      m.path = null;
+      m.repathT = 0;
+    }
+    stop() {
+      if (this.end) return;
+      for (const m of this.L) this.free(m, (this.jobs.get(m) || {}).face);
+      this.end = true;
+    }
+  };
+  var PostOp = class extends Job2 {
+    constructor(g, L4, S18, st3, keep2) {
+      super(g, L4);
+      this.keep = keep2;
+      L4.forEach((m, i) => {
+        const s = S18[i] || S18[S18.length - 1] || [m.a.x, m.a.y, m.a.aim];
+        this.jobs.set(m, { x: s[0], y: s[1], sp: 3, face: s[2], st: st3 });
+      });
+    }
+    tick() {
+      if (this.keep) return;
+      for (const m of this.L) {
+        const j = this.jobs.get(m);
+        if (dist(m.a.x, m.a.y, j.x, j.y) < 0.5 || this.g.time - this.t0 > 40) this.free(m, j.face);
+      }
+    }
+  };
+  var OneOp = class extends Job2 {
+    constructor(g, m, q) {
+      const prev = m.order && m.order.op ? { type: "hold", x: m.a.x, y: m.a.y, dir: m.a.aim } : m.order;
+      super(g, [m]);
+      this.m = m;
+      this.q = q;
+      this.prev = prev;
+      this.w = 0;
+      this.lt = g.time;
+    }
+    tick(t) {
+      const g = this.g, m = this.m, a = m.a, q = this.q, dt = t - this.lt;
+      this.lt = t;
+      if (this.end || m.order.op !== this) return;
+      if (!q.ok() || t - this.t0 > (q.max || 16) || a.stunT > t) {
+        this.back();
+        return;
+      }
+      const o = q.o, d = dist(a.x, a.y, o.x, o.y), see2 = g.world.los(a.x, a.y, 1.4, o.x, o.y, 0.9), at4 = d < q.r && see2;
+      if (at4) {
+        if (!this.in) {
+          this.in = 1;
+          q.start && q.start(a);
+        }
+        this.jobs.set(m, { x: a.x, y: a.y, sp: 0, face: Math.atan2(o.y - a.y, o.x - a.x), st: q.st });
+        if (q.g && !a.act) a.gesture(q.g, { dur: q.d });
+        this.w += dt;
+        if (this.w >= q.d) {
+          if (a.act && a.act.soft) a.act = null;
+          q.go(a);
+          this.back();
+        }
+        return;
+      }
+      if (this.nt > t) return;
+      this.nt = t + 0.5;
+      const u = Math.min(q.r * 0.7, 1), an = Math.atan2(a.y - o.y, a.x - o.x);
+      let p = null;
+      for (const e of [0, 0.7, -0.7, 1.5, -1.5, 2.4, -2.4, 3.1]) {
+        const n = g.world.nearestNav(o.x + Math.cos(an + e) * u, o.y + Math.sin(an + e) * u, 0.45);
+        if (n < 0) continue;
+        const c = g.world.navXY(n);
+        if (g.world.los(c[0], c[1], 1.4, o.x, o.y, 0.9)) {
+          p = c;
+          break;
+        }
+      }
+      p = p || [o.x, o.y];
+      this.jobs.set(m, { x: p[0], y: p[1], sp: 3, face: Math.atan2(o.y - a.y, o.x - a.x), st: q.st });
+    }
+    back() {
+      const m = this.m;
+      this.end = true;
+      m.job9 = null;
+      if (m.a.act && m.a.act.soft && !["hands", "cower"].includes(m.a.act.type)) m.a.act = null;
+      m.order = this.prev && !this.prev.op ? this.prev : { type: "hold", x: m.a.x, y: m.a.y, dir: m.a.aim };
+      if (m.order.type === "hold") {
+        m.order.x = m.a.x;
+        m.order.y = m.a.y;
+      }
+      m.cq = null;
+      m.path = null;
+      m.repathT = 0;
+    }
+  };
+  var SearchOp = class extends Job2 {
+    constructor(g, L4, R9, set3) {
+      super(g, L4);
+      this.R = R9;
+      this.set = set3;
+      this.pts = [];
+      this.n = { p: 0, e: 0 };
+      this.cl = /* @__PURE__ */ new Map();
+      for (const i of set3) {
+        const q = R9.rooms[i], got = [];
+        for (const [x, y2] of q.c) {
+          if (!g.world.nav[g.world.navCell(x, y2)] || got.some((p2) => dist(p2.x, p2.y, x, y2) < 1.7)) continue;
+          const p = { x, y: y2, s: 0 };
+          got.push(p);
+          this.pts.push(p);
+        }
+      }
+    }
+    in(x, y2) {
+      return this.set.has(this.R.at(x, y2));
+    }
+    tick(t) {
+      if (t - (this.tk || 0) < 0.12) return;
+      const dt = t - (this.tk || t);
+      this.tk = t;
+      const g = this.g, W5 = g.world, L4 = this.L;
+      if (!L4.length) {
+        this.end = true;
+        return;
+      }
+      for (const p of this.pts) if (!p.s && L4.some((m) => dist(m.a.x, m.a.y, p.x, p.y) < 4 && W5.los(m.a.x, m.a.y, 1.5, p.x, p.y, 0.4))) p.s = 1;
+      const T12 = g.raid ? g.raid.tasks().filter((q) => this.in(q.o.x, q.o.y) && L4.some((m) => dist(m.a.x, m.a.y, q.o.x, q.o.y) < 9 && W5.los(m.a.x, m.a.y, 1.5, q.o.x, q.o.y, 0.5))) : [];
+      let busy2 = 0;
+      for (const m of L4) {
+        const a = m.a;
+        let c = this.cl.get(m);
+        if (c && (c.q ? !c.q.ok() || t - c.t > 15 : c.p.s || t - c.t > 9)) {
+          if (c.p) c.p.s = 1;
+          c = null;
+          this.cl.delete(m);
+        }
+        if (!c || c.p) {
+          const used = new Set([...this.cl.values()].filter((q2) => q2.q).map((q2) => q2.q.o)), q = T12.filter((z) => !used.has(z.o)).sort((p, r) => dist(p.o.x, p.o.y, a.x, a.y) - dist(r.o.x, r.o.y, a.x, a.y))[0];
+          if (q) this.cl.set(m, c = { q, t, w: 0 });
+        }
+        if (!c) {
+          const used = new Set([...this.cl.values()].map((q) => q.p)), p = this.pts.filter((z) => !z.s && !used.has(z)).sort((p2, r) => dist(p2.x, p2.y, a.x, a.y) - dist(r.x, r.y, a.x, a.y))[0];
+          if (p) this.cl.set(m, c = { p, t });
+        }
+        if (!c) {
+          this.jobs.set(m, { x: a.x, y: a.y, sp: 0, face: (this.jobs.get(m) || { face: a.aim }).face, st: "Cubriendo" });
+          continue;
+        }
+        busy2++;
+        const o = c.q ? c.q.o : c.p, d = dist(a.x, a.y, o.x, o.y), face2 = Math.atan2(o.y - a.y, o.x - a.x);
+        if (c.q && d < 1.5) {
+          this.jobs.set(m, { x: a.x, y: a.y, sp: 0, face: face2, st: c.q.st });
+          if (!a.act) a.gesture(c.q.g, { dur: c.q.d });
+          c.w += dt;
+          if (c.w > c.q.d) {
+            if (a.act && a.act.soft) a.act = null;
+            c.q.go(a);
+            if (c.q.k === "ev") this.n.e++;
+            else this.n.p++;
+            this.cl.delete(m);
+          }
+          continue;
+        }
+        let x = o.x, y2 = o.y;
+        if (c.q) {
+          const n = W5.nearestNav(o.x - Math.cos(face2) * 0.9, o.y - Math.sin(face2) * 0.9, 0.8);
+          if (n >= 0) [x, y2] = W5.navXY(n);
+        }
+        this.jobs.set(m, { x, y: y2, sp: 2.5, face: face2, st: "Registrando" });
+      }
+      if (!busy2) {
+        const m = L4[0], n = this.n;
+        this.end = true;
+        for (const q of L4) this.free(q);
+        m.callout(`Registrado${n.p || n.e ? ": " + [n.p ? `${n.p} ${n.p === 1 ? "asegurado" : "asegurados"}` : "", n.e ? `${n.e} ${n.e === 1 ? "prueba" : "pruebas"}` : ""].filter(Boolean).join(" y ") : ", nada m\xE1s"}.`, "room_clear");
+      }
+    }
+  };
+  var DoorOp = class extends ClearOp {
+    constructor(g, P5, L4, from3, to, by, side4) {
+      super(g, P5.bid, by);
+      this.P0 = P5;
+      this.D = P5.D;
+      this.from = from3;
+      this.to = to;
+      this.side = side4;
+      this.team = L4.slice();
+      this.held = /* @__PURE__ */ new Set([-1, from3]);
+      this.Q = [];
+      this.door = true;
+      if (to < 0) this.yard = this.outside();
+      this.E = [new DoorElem(this, this.team, 0)];
+      for (const m of L4) Job2.prototype.take.call(this, m);
+    }
+    outside() {
+      const g = this.g, W5 = g.world, D8 = this.D, e = D8.a < 0 ? -1 : 1, n = [D8.n[0] * e, D8.n[1] * e], c = [];
+      for (let u = 0.6; u < 4; u += 0.4) for (let v = -2.4; v <= 2.4; v += 0.4) {
+        const x = D8.x + n[0] * u - n[1] * v, y2 = D8.y + n[1] * u + n[0] * v;
+        if (W5.nav[W5.navCell(x, y2)] && W5.los(D8.x + n[0] * 0.5, D8.y + n[1] * 0.5, 0.7, x, y2, 0.7)) c.push([x, y2]);
+      }
+      if (!c.length) c.push([D8.x + n[0], D8.y + n[1]]);
+      return { id: -1, c, area: 14, cx: c[0][0], cy: c[0][1], doors: [D8] };
+    }
+    room(i) {
+      return i < 0 ? this.yard : this.R.rooms[i];
+    }
+    known(i) {
+      return i === this.to ? !!this.in : i < 0 || i === this.from || this.st.get(i) !== void 0;
+    }
+    taken() {
+      return false;
+    }
+    own(d) {
+      return !this.end && d.idx === this.D.d && !this.E.some((e) => e.ph === "enter" || e.ph === "dom" || e.ph === "deep");
+    }
+    tick(t) {
+      if (this.end) return;
+      if (!this.L.length) {
+        this.end = true;
+        return;
+      }
+      this.E[0].tick(t);
+    }
+    get leaf() {
+      return this.D.d === null ? null : this.g.doors.get(this.D.d);
+    }
+    get shut() {
+      const d = this.leaf;
+      return !!d && !d.open;
+    }
+    // ya dentro: cada uno se queda con su sector; los que faltaban entran
+    finish() {
+      this.end = true;
+      const W5 = this.g.world, E = this.E[0], R9 = this.room(this.to), P5 = E.P || this.lastP, took = [];
+      for (const m of this.L) {
+        let x = m.a.x, y2 = m.a.y, f = m.a.aim;
+        if (this.in && this.R.at(x, y2) !== this.to && R9.area / 2.4 > took.length + 1) {
+          const c = bestCell(W5, R9, (u, v) => -Math.abs(dist(u, v, this.D.x, this.D.y) - 1.9) - took.reduce((s, q) => s + Math.max(0, 1.1 - dist(u, v, q[0], q[1])) * 4, 0) - (W5.losHard(u, v, 1.4, this.D.x, this.D.y, 1.4) ? 0 : 3) - (this.g.cmd.gate(u, v) ? 5 : 0));
+          if (c) {
+            [x, y2] = c;
+            f = Math.atan2(this.D.y - y2, this.D.x - x);
+          }
+        }
+        took.push([x, y2]);
+        m.order = { type: "hold", x, y: y2, dir: E.watch([x, y2], f, this.D) };
+        m.cq = null;
+        m.path = null;
+        m.repathT = 0;
+        if (this.ret) {
+          const o = m.order, back2 = (n) => this.g.later(1.8, () => {
+            if (m.a.alive && m.order.op && n < 8) back2(n + 1);
+            else if (m.a.alive && (m.order === o || m.order.prev9 === o)) {
+              m.command("follow", 0, 0, m.leaderA);
+              m.fw = null;
+            }
+          });
+          back2(0);
+        }
+      }
+    }
+    quit(t, s) {
+      const m = this.L[0];
+      this.Q.length = 0;
+      if (m && t) m.callout(t, s);
+    }
+  };
+  var GOOD = { mirror: 2.6, trap: 3.4, wedge: 1.1, pick: 5, open: 0.9, close: 0.5 };
+  var GES = { mirror: "search", trap: "disarm", wedge: "plant", pick: "disarm", open: "", close: "" };
+  var DoorElem = class extends Elem {
+    pick() {
+      const o = this.op;
+      return o.in || o.dead ? null : { s: 0, D: o.D, from: o.from, to: o.to };
+    }
+    wait() {
+      this.op.finish();
+    }
+    done1(P5) {
+      this.op.in = 1;
+      this.op.lastP = P5;
+      super.done1(P5);
+    }
+    set(ph) {
+      super.set(ph);
+      if (ph === "pick") this.gone = 0;
+    }
+    // los que están en su sitio junto a la puerta
+    there() {
+      return this.P.who.filter((m) => this.at(m, 0.7));
+    }
+    tick(t) {
+      if (!["stack", "wait", "do", "blow", "gren"].includes(this.ph)) {
+        super.tick(t);
+        return;
+      }
+      if (t - this.tk < 0.1) return;
+      this.tk = t;
+      const op = this.op, g = this.g, L4 = this.L, P5 = this.P, K6 = g.dkit, d = op.leaf, dt = t - this.pt;
+      if (!L4.length) return;
+      if (P5.who.some((m) => !L4.includes(m))) {
+        this.run = null;
+        this.set("pick");
+        return;
+      }
+      switch (this.ph) {
+        case "stack": {
+          const Y = this.there(), all = Y.length === P5.who.length;
+          if (all || Y.length >= Math.min(2, P5.who.length) && dt > 4 || Y.length && dt > 9) {
+            if (!all) P5.who = Y.concat(P5.who.filter((m) => !Y.includes(m)));
+            P5.ent = Math.min(P5.ent, L4.length);
+            this.set("wait");
+            this.test(t);
+          } else if (dt > 26) {
+            op.quit("No llegamos a esa puerta.");
+            op.dead = 1;
+            this.set("pick");
+          }
+          break;
+        }
+        case "wait": {
+          if (t < (this.hT || 0)) break;
+          if (!this.there().length) {
+            this.set("stack");
+            break;
+          }
+          const A3 = op.Q[0];
+          if (!A3) break;
+          op.Q.shift();
+          this.start(A3, t);
+          break;
+        }
+        case "do": {
+          const R9 = this.run;
+          if (!R9) {
+            this.set("wait");
+            break;
+          }
+          const a = R9.m.a;
+          if (R9.x !== void 0 && dist(a.x, a.y, R9.x, R9.y) > 0.5 && t - R9.t0 < 4) {
+            R9.t1 = t;
+            break;
+          }
+          if (R9.g && !a.act) a.gesture(R9.g, { dur: R9.d });
+          if (t - (R9.t1 || R9.t0) < R9.d) break;
+          if (a.act && a.act.soft) a.act = null;
+          this.run = null;
+          this.set("wait");
+          R9.done(a);
+          break;
+        }
+        case "blow": {
+          const far2 = L4.every((m) => dist(m.a.x, m.a.y, P5.D.x, P5.D.y) > 2);
+          if (!far2 && dt < 3.2) break;
+          this.say(P5.who[0], "\xA1Carga!", "breach", 0);
+          K6.blow(this.cm.a);
+          this.home();
+          this.boom(t, 0.35);
+          break;
+        }
+        case "gren": {
+          const A3 = this.A;
+          if (A3.g === "lider") {
+            const inn = g.humans.some((h3) => h3.alive && op.R.at(h3.x, h3.y) === op.to), q = g.explosives.list.some((o) => o.kind === "stun" && o.owner && o.owner.human && dist(o.x, o.y, P5.D.x, P5.D.y) < 9);
+            if (q) this.nk = 1;
+            if (inn || this.nk && !q) this.go();
+            break;
+          }
+          if (!this.thr) {
+            if (this.friends(P5.R)) {
+              this.say(P5.who[0], "Hay gente nuestra dentro, sin aturdidora.", "ready", 0);
+              this.go();
+              break;
+            }
+            const m = L4.filter((q) => carrier2([q], "stun") && !q.a.busy).sort((p, q) => dist(p.a.x, p.a.y, P5.D.x, P5.D.y) - dist(q.a.x, q.a.y, P5.D.x, P5.D.y))[0];
+            if (!m) {
+              this.go();
+              break;
+            }
+            const x = P5.D.x - P5.n[0] * 0.95 + P5.t[0] * P5.sd * 0.1, y2 = P5.D.y - P5.n[1] * 0.95 + P5.t[1] * P5.sd * 0.1;
+            if (dist(m.a.x, m.a.y, P5.D.x, P5.D.y) > 1.5 && dt < 1.6) {
+              const j = this.jobs.get(m);
+              j.x = x;
+              j.y = y2;
+              break;
+            }
+            const u = clamp(P5.dep * 0.45, 1.4, 3.4), tx2 = P5.D.x + P5.n[0] * u, ty = P5.D.y + P5.n[1] * u;
+            if (m.a.throwGrenade(tx2, ty, "stun")) {
+              m.a.aim = Math.atan2(ty - m.a.y, tx2 - m.a.x);
+              this.thr = t + 2.25;
+              this.say(m, "\xA1Aturdidora dentro!", "flash_out", 0);
+            } else if (dt > 3) this.go();
+            break;
+          }
+          if (t < this.thr - 1.5) break;
+          this.home();
+          for (const m of P5.who) {
+            const j = this.jobs.get(m);
+            if (j) j.face = P5.face + Math.PI;
+          }
+          if (t >= this.thr) this.go();
+          break;
+        }
+      }
+    }
+    // cada uno a su sitio de la pared
+    home() {
+      const P5 = this.P;
+      P5.who.forEach((m, k) => {
+        const j = this.jobs.get(m), s = P5.pos[k];
+        if (j && s) {
+          j.x = s[0];
+          j.y = s[1];
+          j.face = P5.face;
+        }
+      });
+    }
+    go() {
+      const P5 = this.P;
+      this.thr = 0;
+      this.nk = 0;
+      this.home();
+      P5.stn = 0;
+      P5.re = 1;
+      P5.pie = 0;
+      this.set("open");
+    }
+    boom(t, w) {
+      this.hT = 0;
+      this.nk = 0;
+      this.thr = 0;
+      if (this.A.g) this.set("gren");
+      else {
+        this.set("gren");
+        this.A = Object.assign({}, this.A, { g: "" });
+        this.go();
+      }
+    }
+    // al llegar: el primero prueba el picaporte y busca cables
+    test(t) {
+      const op = this.op, d = op.leaf, m = this.P.who[0], K6 = this.g.dkit;
+      if (this.told) return;
+      this.told = 1;
+      if (!op.shut) {
+        this.say(m, "En posici\xF3n.", "stack", 0);
+        return;
+      }
+      this.hT = t + 0.75;
+      m.a.gesture("trylock", { dur: 0.7 });
+      if (d.trap && !d.trap.known && !d.trap.off) {
+        K6.set(d, { k: 1, n: 1 });
+        this.say(m, "\xA1Cuidado, la puerta tiene una trampa!", "locked", 0);
+      } else {
+        K6.set(d, { n: 1 });
+        this.say(m, d.locked ? "Cerrada con llave." : "En posici\xF3n. Est\xE1 abierta.", d.locked ? "locked" : "stack", 0);
+      }
+    }
+    work(m, k, done2, at4) {
+      const P5 = this.P;
+      this.run = { m, g: GES[k] ?? k, d: GOOD[k] ?? 1, t0: this.g.time, done: done2 };
+      if (at4) {
+        this.run.x = P5.D.x - P5.n[0] * at4;
+        this.run.y = P5.D.y - P5.n[1] * at4;
+        const j = this.jobs.get(m);
+        j.x = this.run.x;
+        j.y = this.run.y;
+        j.face = P5.face;
+      }
+      this.set("do");
+    }
+    start(A3, t) {
+      const op = this.op, g = this.g, K6 = g.dkit, d = op.leaf, P5 = this.P, lead = P5.who[0], id = d && d.idx, trap = op.shut && d.trap && d.trap.known && !d.trap.off;
+      this.A = A3;
+      switch (A3.k) {
+        case "mirror":
+          if (!op.shut) return;
+          this.work(lead, "mirror", () => {
+            if (d.trap && !d.trap.known && !d.trap.off) K6.set(d, { k: 1 });
+            g.cmd.report(this, lead, 0.35);
+            this.home();
+          }, 0.75);
+          return;
+        case "trap":
+          if (trap) this.work(lead, "trap", (a) => {
+            K6.act(`puerta:trampa:${id}`, a);
+            this.say(lead, "Trampa desactivada.", "ready", 0);
+            this.home();
+          }, 0.8);
+          return;
+        case "wedge":
+          if (!op.shut) return;
+          if (d.wedge) this.work(lead, "wedge", () => {
+            K6.set(d, { w: 0 });
+            this.say(lead, "Cu\xF1a fuera.", "ready", 0);
+            this.home();
+          }, 0.8);
+          else {
+            const m = carrier2(this.L, "wedge");
+            if (m && !d.locked) this.work(m, "wedge", (a) => {
+              K6.act(`puerta:cuna:${id}`, a);
+              this.say(m, "Atrancada.", "ready", 0);
+              this.home();
+            }, 0.8);
+            else this.say(lead, d.locked ? "Ya est\xE1 cerrada con llave." : "No nos quedan cu\xF1as.", "ready", 0);
+          }
+          return;
+        case "pick":
+          if (op.shut && d.locked) {
+            if (d.strong) {
+              this.say(lead, "Blindada: la ganz\xFAa no entra.", "locked", 0);
+              return;
+            }
+            this.work(lead, "pick", (a) => {
+              K6.act(`puerta:ganzua:${id}`, a);
+              this.say(lead, "Cerradura abierta.", "ready", 0);
+              this.home();
+            }, 0.75);
+          }
+          return;
+        case "open":
+          if (!op.shut) return;
+          if (trap) {
+            this.say(lead, "Tiene una trampa. Primero hay que quitarla.", "locked", 0);
+            return;
+          }
+          if (d.locked) {
+            this.say(lead, "Cerrada con llave.", "locked", 0);
+            return;
+          }
+          this.work(lead, "open", (a) => {
+            if (d.wedge) K6.set(d, { w: 0 });
+            K6.act(`puerta:suave:${id}`, a);
+            this.home();
+          }, 0.8);
+          return;
+        case "close":
+          if (d && d.open) this.work(lead, "close", (a) => {
+            if (d.open) g.doors.toggle(d, a, false);
+            this.home();
+          }, 0.9);
+          return;
+        case "scan":
+          this.scan(A3.o, t);
+          return;
+        case "clear":
+          break;
+        default:
+          return;
+      }
+      if (!op.shut) {
+        this.boom(t, 0);
+        return;
+      }
+      if (trap && A3.ret) {
+        this.work(lead, "trap", (a) => {
+          K6.act(`puerta:trampa:${id}`, a);
+          this.home();
+          op.Q.unshift(A3);
+        }, 0.8);
+        return;
+      }
+      if (trap && A3.m !== "lider") {
+        this.say(lead, "Tiene una trampa. Primero hay que quitarla.", "locked", 0);
+        return;
+      }
+      const L4 = this.L, no = (s) => this.say(lead, s, "locked", 0), W1 = (m, ges, dur, done2, at4) => {
+        this.work(m, ges, done2, at4);
+        this.run.g = ges;
+        this.run.d = dur;
+      };
+      switch (A3.m) {
+        case "patada":
+          if (d.strong && d.locked) return no("Blindada: a patadas no cae.");
+          {
+            const hit3 = (n) => W1(lead, "", n ? 0.75 : 0.3, (a) => {
+              if (!op.shut) {
+                this.boom(this.g.time, 0);
+                return;
+              }
+              if (d.wedge) K6.set(d, { w: 0 });
+              if (n === 0) this.say(lead, "\xA1A por ella!", "breach", 0);
+              g.doors.toggle(d, a, true);
+              if (d.open) this.boom(this.g.time, 0);
+              else if (n < 5) hit3(n + 1);
+            }, 0.75);
+            hit3(0);
+          }
+          return;
+        case "escopeta": {
+          const m = carrier2(L4, "escopeta");
+          if (!m) return no("Nadie lleva escopeta.");
+          if (d.strong) return no("Blindada: los cartuchos no le hacen nada.");
+          const gi = m.a.guns.findIndex((q) => q.w.pellets);
+          if (m.a.gi !== gi) m.a.switchGun(gi);
+          const shot2 = (n) => W1(m, "", 0.7, (a) => {
+            a.aim = Math.atan2(P5.D.y - a.y, P5.D.x - a.x);
+            const G7 = a.gun, w = a.wall;
+            a.wall = 0;
+            G7.cd = 0;
+            const ok2 = G7.reload < 0 && a.fire(0.01, 0.75, 1);
+            a.wall = w;
+            if (!ok2) {
+              if (G7.mag + G7.chamber === 0) a.startReload();
+              if (n < 8) {
+                shot2(n + 1);
+                return;
+              }
+            }
+            if (d.wedge) K6.set(d, { w: 0 });
+            d.locked = false;
+            delete d.lockHP;
+            g.doors.touch(d);
+            K6.tell(d, { lk: 0 });
+            K6.crash(d, a);
+            this.say(m, "\xA1Abierta!", "breach", 0);
+            this.boom(this.g.time, 0);
+          }, 0.95);
+          shot2(0);
+          return;
+        }
+        case "ariete": {
+          const m = carrier2(L4, "ram");
+          if (!m) return no("Nadie lleva el ariete.");
+          if (d.strong && d.locked) return no("Blindada: el ariete rebota.");
+          W1(m, "ram", 0.95, (a) => {
+            this.say(m, "\xA1Ariete!", "breach", 0);
+            K6.act(`puerta:ariete:${id}`, a);
+            this.boom(this.g.time, 0);
+          }, 0.85);
+          return;
+        }
+        case "c2": {
+          const m = carrier2(L4, "c2");
+          if (!m) return no("Nadie lleva C2.");
+          W1(m, "plant", 2.6, (a) => {
+            K6.act(`puerta:c2:${id}`, a);
+            if (!d.charge) {
+              no("No hay manera de ponerla.");
+              return;
+            }
+            this.cm = m;
+            this.say(m, "Carga puesta. Apartaos.", "ready", 0);
+            this.apart();
+            this.set("blow");
+          }, 0.75);
+          return;
+        }
+        case "lider":
+          this.say(lead, "Cuando abras, entramos.", "ready", 0);
+          this.run = { m: lead, g: "", d: 1e9, t0: this.g.time, done() {
+          } };
+          this.set("lider");
+          return;
+        default:
+          if (d.locked) {
+            if (A3.ret && !d.strong) {
+              this.start(Object.assign({}, A3, { m: "patada" }), t);
+              return;
+            }
+            return no("Cerrada con llave. Hay que forzarla.");
+          }
+          W1(lead, "", 0.25, (a) => {
+            if (d.wedge) K6.set(d, { w: 0 });
+            this.say(lead, "\xA1Abro!", "breach", 0);
+            g.doors.toggle(d, a, false);
+            this.boom(this.g.time, 0);
+          }, 0.85);
+      }
+    }
+    apart() {
+      const P5 = this.P, W5 = this.g.world;
+      P5.who.concat(P5.rest || []).forEach((m, k) => {
+        const j = this.jobs.get(m), s = P5.pos[k] || P5.pos[P5.pos.length - 1];
+        if (!j) return;
+        const lat = Math.sign((s[0] - P5.D.x) * P5.t[0] + (s[1] - P5.D.y) * P5.t[1]) || 1;
+        let b = null;
+        for (const u of [3.2, 2.7, 2.3]) for (const v of [0.7, 1.4, 2.2]) for (const e of [lat, -lat]) {
+          const n = W5.nearestNav(P5.D.x - P5.n[0] * v + P5.t[0] * u * e, P5.D.y - P5.n[1] * v + P5.t[1] * u * e, 0.5);
+          if (n < 0) continue;
+          const c = W5.navXY(n);
+          if (!W5.los(m.a.x, m.a.y, 1, c[0], c[1], 1) || [...this.jobs.values()].some((q) => q !== j && dist(q.x, q.y, c[0], c[1]) < 0.7)) continue;
+          const w = dist(c[0], c[1], m.a.x, m.a.y) - u;
+          if (!b || w < b.w) b = { w, c };
+        }
+        if (b) {
+          j.x = b.c[0];
+          j.y = b.c[1];
+        } else {
+          j.x = P5.D.x - P5.n[0] * 3;
+          j.y = P5.D.y - P5.n[1] * 3;
+        }
+        j.face = P5.face + Math.PI;
+        j.sp = 3.4;
+      });
+    }
+    // asomarse por una puerta abierta: cruzando rápido, abriendo el ángulo despacio o con un vistazo desde el marco
+    scan(o, t) {
+      const P5 = this.P, op = this.op;
+      if (op.shut) {
+        this.say(P5.who[0], "Est\xE1 cerrada.", "ready", 0);
+        return;
+      }
+      const m = P5.who[0], S18 = o === "rapido" ? [[-1, 1], [1, 1]] : o === "vistazo" ? [[P5.sd * 0.55, 0.8]] : [[-1, 1.25], [-0.6, 1.5], [0, 1.6], [0.6, 1.5], [1, 1.25]], W5 = this.g.world;
+      if (P5.sd > 0 && o !== "vistazo") S18.reverse();
+      if (P5.sd < 0 && o !== "vistazo") ;
+      const pts = S18.map(([u, r]) => {
+        const n = W5.nearestNav(P5.D.x - P5.n[0] * r + P5.t[0] * u * 1.05, P5.D.y - P5.n[1] * r + P5.t[1] * u * 1.05, 0.6);
+        return n >= 0 ? W5.navXY(n) : null;
+      }).filter(Boolean);
+      let i = 0;
+      const seen3 = /* @__PURE__ */ new Set();
+      const step2 = () => {
+        const p = pts[i++];
+        if (!p) {
+          this.g.cmd.report(this, m, 1.5, seen3);
+          this.home();
+          return;
+        }
+        const j = this.jobs.get(m);
+        j.x = p[0];
+        j.y = p[1];
+        j.sp = o === "rapido" ? 3.6 : 1.9;
+        j.face = Math.atan2(P5.D.y + P5.n[1] * 1.2 - p[1], P5.D.x + P5.n[0] * 1.2 - p[0]);
+        this.run = { m, g: "", d: o === "rapido" ? 0.05 : o === "vistazo" ? 0.7 : 0.45, t0: this.g.time, x: p[0], y: p[1], done: (a) => {
+          for (const q of this.g.cmd.seen(this, a.x, a.y, 1.5)) seen3.add(q);
+          step2();
+        } };
+        this.set("do");
+      };
+      step2();
+    }
+    think(m, t) {
+      if (this.ph === "lider") {
+        if (!this.op.shut) {
+          this.run = null;
+          this.boom(t, 0);
+        } else if (this.op.Q.length) {
+          this.run = null;
+          this.set("wait");
+        }
+      }
+      const q = super.think(m, t);
+      if (["stack", "wait", "do", "blow", "gren", "lider"].includes(this.ph)) {
+        q.st = { stack: "A la puerta", wait: "En la puerta", do: this.run && this.run.m === m ? { mirror: "Mirando por debajo", trap: "Quitando la trampa", pick: "Forzando la cerradura", wedge: "Con la cu\xF1a", scan: "Asom\xE1ndose" }[this.A && this.A.k] || "Abriendo" : "En la puerta", blow: "Apart\xE1ndose", gren: "En la puerta", lider: "Espera a que abras" }[this.ph];
+        const j = this.jobs.get(m);
+        if (j && this.run && this.run.m === m) q.face = j.face;
+      }
+      return q;
+    }
+  };
+  var Cmd2 = class {
+    constructor(g) {
+      this.g = g;
+      g.cmd = this;
+      this.pre = "cmd";
+      this.Q = {};
+      this.T = /* @__PURE__ */ new Map();
+      this.tk = 0;
+      this.says = 0;
+      g.events.on("floor", (a, d, lv2, dy) => {
+        const q = this.T.get(a);
+        if (q && dy !== void 0) q.L.length = 0;
+      });
+    }
+    get auth() {
+      return !this.g.net || this.g.net.isHost;
+    }
+    acts() {
+      return [];
+    }
+    // desde cualquier máquina
+    ask(c, by) {
+      const g = this.g;
+      if (this.auth) return this.act("cmd:" + JSON.stringify(c), by);
+      g.net.toHost({ t: "opact", id: "cmd:" + JSON.stringify(c), by: by.id });
+      return "";
+    }
+    act(id, by) {
+      const g = this.g;
+      let c;
+      try {
+        c = JSON.parse(id.slice(4));
+      } catch (e) {
+        return "";
+      }
+      if (!c || typeof c.k !== "string" || !by.alive || by.downed || by.k9 || !g.lead.can(by)) return "";
+      if (!TEAMS[c.tm]) c.tm = "oro";
+      for (const k of ["x", "y"]) if (c[k] !== void 0 && !Number.isFinite(c[k])) return "";
+      if (c.k === "go" || c.k === "drop") {
+        const K6 = c.tm === "oro" ? ["oro", "rojo", "azul"] : [c.tm];
+        let n = 0;
+        for (const k of K6) {
+          const q = this.Q[k];
+          if (!q) continue;
+          delete this.Q[k];
+          n++;
+          if (c.k === "go") this.run(q, by);
+        }
+        return n ? "" : "No hay ninguna orden esperando";
+      }
+      const L4 = membersOf(g, c.tm);
+      if (!L4.length) return "No queda nadie en pie en ese equipo";
+      for (const m of L4) m.leaderA = by;
+      if (c.q) {
+        const k = Object.assign({}, c);
+        delete k.q;
+        if (c.tm === "oro") this.Q = { oro: k };
+        else {
+          delete this.Q.oro;
+          this.Q[c.tm] = k;
+        }
+        if (c.k === "clear" || c.k === "open") {
+          const J = this.onDoor(L4, c);
+          if (!J) this.run({ k: "stack", tm: c.tm, x: c.x, y: c.y }, by, 1);
+        }
+        this.back(L4, "A tu se\xF1al.", "ready");
+        return "";
+      }
+      if (c.tm === "oro") this.Q = {};
+      else delete this.Q[c.tm];
+      return this.run(c, by) || "";
+    }
+    back(L4, t, s, w = 0.45) {
+      const m = L4[0];
+      this.g.later(w, () => m.a.alive && m.callout(t, s));
+    }
+    // ¿están ya esos pegados a esa puerta?
+    onDoor(L4, c) {
+      const P5 = passAt(this.g, c.x, c.y), J = L4[0].order && L4[0].order.op;
+      return P5 && J && J.door && !J.end && J.D.x === P5.D.x && J.D.y === P5.D.y && !J.in && L4.every((m) => m.order.op === J) && J.L.length === L4.length ? J : null;
+    }
+    run(c, by, quiet3) {
+      const g = this.g, L4 = membersOf(g, c.tm), W5 = g.world;
+      if (!L4.length) return "";
+      const say2 = (t, s) => {
+        if (!quiet3) this.back(L4, t, s);
+      };
+      if (["stack", "clear", "open", "close", "mirror", "scan", "trap", "wedge", "pick"].includes(c.k)) {
+        const P5 = passAt(g, c.x, c.y);
+        if (!P5) return "Se\xF1ala una puerta";
+        let J = this.onDoor(L4, c);
+        if (J && c.k === "stack" && (!c.o || c.o === "auto" || J.side === c.o)) return "";
+        if (J && c.k === "stack") J = null;
+        if (!J) {
+          const D8 = P5.D, ref = by && dist(by.x, by.y, D8.x, D8.y) < 9 && g.floors.at(by.x, by.y) === g.floors.at(D8.x, D8.y) ? by : L4[0].a;
+          let e = (ref.x - D8.x) * D8.n[0] + (ref.y - D8.y) * D8.n[1] >= 0 ? 1 : -1;
+          const r = P5.R.at(ref.x, ref.y);
+          if (r === D8.a && D8.a >= 0) e = -1;
+          else if (r === D8.b && D8.b >= 0) e = 1;
+          const from3 = e > 0 ? D8.b : D8.a, to = e > 0 ? D8.a : D8.b;
+          J = new DoorOp(g, P5, L4, from3, to, by, c.o && c.k === "stack" ? { izq: "izq", der: "der", div: "div" }[c.o] : void 0);
+        }
+        J.ret = !!c.ret;
+        if (c.k !== "stack") J.Q.push(c);
+        say2(c.k === "stack" ? "A la puerta." : "Recibido.", "ack_move");
+        return "";
+      }
+      switch (c.k) {
+        case "fall":
+          for (const m of L4) {
+            m.form = c.o;
+            m.command("follow", by.x, by.y, by);
+            m.fw = null;
+          }
+          say2("Contigo.", "ack_follow");
+          return "";
+        case "halt":
+          for (const m of L4) {
+            m.was = m.order && !m.order.op ? m.order : null;
+            m.order = { type: "hold", x: m.a.x, y: m.a.y, dir: m.a.aim, halt: 1 };
+            m.cq = null;
+            m.path = null;
+            m.post = null;
+          }
+          say2("Alto.", "ack_hold");
+          return "";
+        case "resume":
+          for (const m of L4) {
+            m.order = m.was && m.was.type === "hold" ? Object.assign({}, m.was, { halt: 0 }) : { type: "follow" };
+            m.was = null;
+            m.path = null;
+          }
+          say2("Seguimos.", "ack_move");
+          return "";
+        case "move": {
+          const S18 = this.spots(c.x, c.y, L4.length, by);
+          if (!S18.length) return "Ah\xED no se puede llegar";
+          new PostOp(g, this.sort(L4, S18), S18, "Movi\xE9ndose");
+          say2("Vamos.", "ack_move");
+          return "";
+        }
+        case "cover": {
+          const S18 = [], J = [];
+          for (const m of L4) {
+            let p = [m.a.x, m.a.y];
+            if (!W5.los(p[0], p[1], 1.5, c.x, c.y, 1) || this.gate(...p)) {
+              let b = null;
+              for (let i = 0; i < 40; i++) {
+                const an = i * 2.4, r = 0.7 + i * 0.13, n = W5.nearestNav(m.a.x + Math.cos(an) * r, m.a.y + Math.sin(an) * r, 0.4);
+                if (n < 0) continue;
+                const q = W5.navXY(n);
+                if (!W5.los(q[0], q[1], 1.5, c.x, c.y, 1) || !W5.los(m.a.x, m.a.y, 1, q[0], q[1], 1) || this.gate(...q) || S18.some((z) => dist(z[0], z[1], q[0], q[1]) < 0.9)) continue;
+                const w = dist(q[0], q[1], m.a.x, m.a.y);
+                if (!b || w < b.w) b = { w, q };
+              }
+              if (b) p = b.q;
+            }
+            S18.push([p[0], p[1], Math.atan2(c.y - p[1], c.x - p[0])]);
+            J.push(m);
+          }
+          new PostOp(g, J, S18, "Cubriendo", 1);
+          say2("Cubierto.", "ack_hold");
+          return "";
+        }
+        case "search": {
+          const Q4 = this.area(c.x, c.y, c.o === "sala");
+          if (!Q4) return "Se\xF1ala una habitaci\xF3n";
+          new SearchOp(g, L4, Q4.R, Q4.set);
+          say2("Registramos.", "ack_move");
+          return "";
+        }
+        case "deploy": {
+          const m = L4.filter((q) => carrier2([q], "stun")).sort((p, q) => dist(p.a.x, p.a.y, c.x, c.y) - dist(q.a.x, q.a.y, c.x, c.y))[0];
+          if (!m) return "No les quedan aturdidoras";
+          const o2 = { x: c.x, y: c.y };
+          new OneOp(g, m, { o: o2, r: 11, d: 0.9, st: "Aturdidora", ok: () => true, start: (a) => {
+            a.throwGrenade(o2.x, o2.y, "stun");
+            m.callout("\xA1Aturdidora!", "flash_out");
+          }, go: () => {
+          } });
+          return "";
+        }
+        case "sala":
+          return this.sala(c, by);
+      }
+      const o = g.actors.find((q) => q.id === c.id);
+      if (!o || !o.alive) return "";
+      const by1 = (f) => L4.filter((m) => !f || carrier2([m], f)).sort((p, q) => dist(p.a.x, p.a.y, o.x, o.y) - dist(q.a.x, q.a.y, o.x, o.y))[0];
+      switch (c.k) {
+        case "cuff": {
+          const q = g.raid && g.raid.tasks().find((z) => z.o === o);
+          if (!q) return "Todav\xEDa no se ha entregado";
+          new OneOp(g, by1(), { o, r: 1.5, d: q.d, g: q.g, st: q.st, ok: q.ok, go: q.go });
+          say2("Voy a por \xE9l.", "ack_move");
+          return "";
+        }
+        case "taser": {
+          const m = by1("taser");
+          if (!m) return "Nadie lleva t\xE1ser";
+          if (o.team !== 1) return "Ya no opone resistencia";
+          new OneOp(g, m, { o, r: 4.8, d: 0.35, st: "T\xE1ser", max: 12, ok: () => o.alive && o.team === 1 && !o.downed, go: (a) => {
+            a.aim = Math.atan2(o.y - a.y, o.x - a.x);
+            m.callout("\xA1T\xE1ser!", "breach");
+            g.dkit.taser(a, a.aim);
+          } });
+          return "";
+        }
+        case "hit": {
+          const m = by1();
+          if (o.team !== 1) return "Ya no opone resistencia";
+          new OneOp(g, m, { o, r: 1.15, d: 0.3, st: "Reduciendo", max: 10, ok: () => o.alive && o.team === 1 && !o.downed, start: (a) => a.startAct("kick", 0.5), go: (a) => {
+            o.stunT = Math.max(o.stunT || 0, g.time + 2.6);
+            o.stunK = 0.6;
+            o.supp = 1;
+            g.audio?.foley?.("kick", o.x, o.y, 0.6);
+            g.raid && g.later(0.7, () => o.alive && o.ai && g.hostiles.includes(o.ai) && g.raid.press(o, a, 1));
+          } });
+          return "";
+        }
+        case "turn":
+        case "here":
+        case "me":
+        case "stay":
+        case "exit":
+          return g.raid ? g.raid.tell1(c, o, by) : "";
+      }
+      return "";
+    }
+    // U: la habitación que se señala. Si es otra, por su puerta; si es donde ya estáis, se registra
+    sala(c, by) {
+      const g = this.g, L4 = membersOf(g, c.tm), P5 = passAt(g, c.x, c.y, 0.9);
+      if (P5) return this.run({ k: "clear", tm: c.tm, x: P5.D.x, y: P5.D.y, m: P5.leaf && !P5.leaf.open && P5.leaf.locked && P5.leaf.kn ? "patada" : "abrir", ret: 1 }, by);
+      const b = bidAt(g.world, c.x, c.y), R9 = b && roomsOf(g, b), to = R9 ? R9.at(c.x, c.y) : -1;
+      if (to < 0) return "Se\xF1ala una habitaci\xF3n o su puerta";
+      const here = R9.at(by.x, by.y);
+      if (here === to) return this.run({ k: "search", tm: c.tm, x: c.x, y: c.y, o: "sala" }, by);
+      const D8 = R9.rooms[to].doors.map((D9) => ({ D: D9, w: dist(D9.x, D9.y, by.x, by.y) + (D9.a === here || D9.b === here ? 0 : 8) })).sort((p, q) => p.w - q.w)[0];
+      if (!D8) return "No veo por d\xF3nde entrar";
+      const d = D8.D.d === null ? null : g.doors.get(D8.D.d);
+      return this.run({ k: "clear", tm: c.tm, x: D8.D.x, y: D8.D.y, m: d && !d.open && d.locked && d.kn ? "patada" : "abrir", ret: 1 }, by);
+    }
+    // habitaciones que se registran: la señalada y las que dan a ella sin una puerta cerrada en medio
+    area(x, y2, one2) {
+      const g = this.g, b = bidAt(g.world, x, y2), R9 = b && roomsOf(g, b), r = R9 ? R9.at(x, y2) : -1;
+      if (r < 0) return null;
+      const set3 = /* @__PURE__ */ new Set([r]), Q4 = one2 ? [] : [r];
+      while (Q4.length && set3.size < 9) {
+        const q = R9.rooms[Q4.shift()];
+        for (const D8 of q.doors) {
+          const o = D8.a === q.id ? D8.b : D8.a, d = D8.d === null ? null : g.doors.get(D8.d);
+          if (o < 0 || set3.has(o) || d && !d.open || dist(D8.x, D8.y, x, y2) > 16) continue;
+          set3.add(o);
+          Q4.push(o);
+        }
+      }
+      return { R: R9, set: set3 };
+    }
+    sort(L4, S18) {
+      const F3 = L4.slice(), out3 = [];
+      for (const s of S18) {
+        if (!F3.length) break;
+        let i = 0;
+        F3.forEach((m, k) => {
+          if (dist(m.a.x, m.a.y, s[0], s[1]) < dist(F3[i].a.x, F3[i].a.y, s[0], s[1])) i = k;
+        });
+        out3.push(F3.splice(i, 1)[0]);
+      }
+      return out3.concat(F3);
+    }
+    // sitios alrededor de un punto, a la vista de él, sin tapar puertas y cada uno mirando a una
+    spots(x, y2, n, by) {
+      const g = this.g, W5 = g.world, c = W5.nearestNav(x, y2, 1.5);
+      if (c < 0) return [];
+      const [cx, cy] = W5.navXY(c), C14 = [];
+      for (let i = 0; i < 60 && C14.length < n; i++) {
+        const an = i * 2.4, r = i ? 0.5 + i * 0.075 : 0, k = W5.nearestNav(cx + Math.cos(an) * r, cy + Math.sin(an) * r, 0.35);
+        if (k < 0 || i < 45 && !W5.navLine(c, k)) continue;
+        const p = W5.navXY(k);
+        if (!W5.los(cx, cy, 0.7, p[0], p[1], 0.7) || C14.some((q2) => dist(q2[0], q2[1], p[0], p[1]) < 0.95) || i < 45 && this.gate(...p)) continue;
+        C14.push(p);
+      }
+      if (!C14.length) C14.push([cx, cy]);
+      const b = bidAt(W5, cx, cy), R9 = b && roomsOf(g, b), q = R9 && R9.rooms[R9.at(cx, cy)], out3 = by ? Math.atan2(cy - by.y, cx - by.x) : 0;
+      const Ds = q ? q.doors.filter((D8) => W5.losHard(cx, cy, 1.4, D8.x, D8.y, 1.4) || D8.d !== null) : [];
+      return C14.map((p, i) => {
+        const D8 = Ds.length ? Ds[i % Ds.length] : null;
+        return [p[0], p[1], D8 ? Math.atan2(D8.y - p[1], D8.x - p[0]) : out3 + [0, 0.8, -0.8, Math.PI][i % 4]];
+      });
+    }
+    // ¿ese sitio tapa una puerta o un vano?
+    gate(x, y2, k = 0) {
+      const g = this.g, W5 = g.world, b = bidAt(W5, x, y2);
+      let L4 = [];
+      if (b) {
+        const R9 = roomsOf(g, b);
+        if (R9) L4 = R9.doors;
+      } else for (let i = 1; i < W5.bld.length; i++) {
+        const B = W5.bld[i];
+        if (B && B.rects.some((q) => x > q[0] - 2 && x < q[2] + 2 && y2 > q[1] - 2 && y2 < q[3] + 2)) {
+          const R9 = roomsOf(g, i);
+          if (R9) L4 = L4.concat(R9.doors);
+        }
+      }
+      for (const D8 of L4) {
+        const u = Math.abs((x - D8.x) * D8.n[0] + (y2 - D8.y) * D8.n[1]), v = Math.abs((x - D8.x) * D8.n[1] + (y2 - D8.y) * D8.n[0]);
+        if (u < 1.15 + k && v < D8.w / 2 + 0.35) return D8;
+      }
+      return null;
+    }
+    // ---------------------------------------------------------------- lo que se ve al otro lado
+    seen(e, x, y2, z) {
+      const g = this.g, W5 = g.world, out3 = [];
+      for (const o of near(g, x, y2, 12)) {
+        if (!o.alive || o.team === 0 && !o.captive && !(o.sp && o.sp.civ) || o.human || e.op.R.at(o.x, o.y) !== e.op.to) continue;
+        if (W5.los(x, y2, z, o.x, o.y, 0.5)) out3.push(o);
+      }
+      return out3;
+    }
+    report(e, m, z, got) {
+      const g = this.g, P5 = e.P, L4 = got ? [...got] : this.seen(e, P5.D.x + P5.n[0] * 0.45, P5.D.y + P5.n[1] * 0.45, z), arm2 = L4.filter((o) => o.team === 1 && !o.downed && !o.bare9).length, n = L4.length, N9 = (k) => ["nadie", "uno", "dos", "tres", "cuatro", "cinco"][k] || k, d = e.op.leaf, trap = d && !d.open && d.trap && d.trap.known && !d.trap.off;
+      e.say(m, `${n ? `Veo a ${N9(n)}${arm2 ? arm2 === n ? n === 1 ? ", armado" : ", armados" : `, ${N9(arm2)} con arma` : ", sin armas"}.` : "No se ve a nadie."}${trap ? " La puerta tiene una trampa." : ""}`, n ? "contact" : "ready", 0);
+      const S18 = L4.map((o) => [+o.x.toFixed(1), +o.y.toFixed(1), o.team === 1 && !o.downed && !o.bare9 ? 1 : 0]);
+      this.spot(S18);
+      if (g.net && g.net.isHost && S18.length) g.net.T.broadcast({ t: "raid", k: "ojo", L: S18 });
+    }
+    spot(S18) {
+      const t = this.g.time;
+      this.eyes = (this.eyes || []).filter((q) => q.t > t).concat(S18.map(([x, y2, a]) => ({ x, y: y2, a, t: t + 7 })));
+    }
+    // ---------------------------------------------------------------- seguir al jefe
+    update(dt) {
+      if (!this.auth || (this.tk -= dt) > 0) return;
+      this.tk = 0.1;
+      const g = this.g, S18 = new Set(g.squad.filter((m) => m.a.alive && m.order && m.order.type === "follow").map((m) => m.L));
+      for (const P5 of S18) {
+        let q = this.T.get(P5);
+        if (!q) this.T.set(P5, q = { L: [], still: 0, vx: 0, vy: 0 });
+        const e = q.L[q.L.length - 1];
+        if (!e || dist(e.x, e.y, P5.x, P5.y) > 0.35) {
+          q.L.push({ x: P5.x, y: P5.y });
+          if (q.L.length > 90) q.L.shift();
+        }
+        q.still = P5.speed < 0.45 ? q.still + 0.1 : 0;
+      }
+      for (const P5 of this.T.keys()) if (!S18.has(P5)) this.T.delete(P5);
+    }
+    // el punto del rastro que queda a s metros del jefe andando
+    behind(P5, s) {
+      const q = this.T.get(P5);
+      let x = P5.x, y2 = P5.y;
+      if (!q) return [x, y2, 0];
+      for (let i = q.L.length - 1; i >= 0; i--) {
+        const p = q.L[i], d = dist(x, y2, p.x, p.y);
+        if (d > 5) {
+          x = p.x;
+          y2 = p.y;
+          continue;
+        }
+        if (d >= s) {
+          const k = s / (d || 1);
+          return [x + (p.x - x) * k, y2 + (p.y - y2) * k, 0];
+        }
+        s -= d;
+        x = p.x;
+        y2 = p.y;
+      }
+      return [x, y2, s];
+    }
+    // quién va delante de quién: por lo que le falta a cada uno para llegar al jefe
+    line(P5) {
+      const t = this.g.time, q = this.T.get(P5);
+      if (!q) return [];
+      if (q.lt > t - 0.8 && q.O && q.O.every((m) => m.a.alive && !m.a.downed && m.order.type === "follow")) return q.O;
+      q.lt = t;
+      const pos = (m) => {
+        let b = 0, bd = 1e9;
+        q.L.forEach((p, i) => {
+          const d = dist(p.x, p.y, m.a.x, m.a.y);
+          if (d < bd - 0.05) {
+            bd = d;
+            b = i;
+          }
+        });
+        return -b + bd * 2;
+      };
+      const L4 = this.g.squad.filter((m) => m.a.alive && !m.a.downed && m.order && m.order.type === "follow" && m.L === P5), old = q.O || [];
+      return q.O = L4.map((m) => ({ m, v: pos(m) + (old.indexOf(m) + 1 || 5) * 0.8 + (m.role === "medic" ? 1 : 0) })).sort((p, r) => p.v - r.v).map((z) => z.m);
+    }
+    room(x, y2) {
+      const b = bidAt(this.g.world, x, y2), R9 = b && roomsOf(this.g, b);
+      return R9 ? [b, R9.at(x, y2)] : [0, -1];
+    }
+    follow(m, t, eng) {
+      const g = this.g, W5 = g.world, a = m.a, P5 = m.L, q = this.T.get(P5), O3 = this.line(P5), k = O3.includes(m) ? O3.indexOf(m) : O3.length, v = P5.speed || 0, d = dist(a.x, a.y, P5.x, P5.y), F3 = m.fw || (m.fw = {});
+      m.coverOK = false;
+      if (m.order.fast && d < 3) m.order = { type: "follow" };
+      const go = (x, y2, st3, tol = 0.35) => {
+        const e = dist(a.x, a.y, x, y2);
+        m.slotD = e;
+        if (e <= tol) {
+          m.path = null;
+          m.state = eng ? "combat" : "follow";
+          m.status = st3;
+          return true;
+        }
+        m.state = d > 7 ? "reposition" : "follow";
+        m.status = d > 7 ? "Alcanz\xE1ndote" : st3;
+        const p = m.path && m.path[m.path.length - 1];
+        if (!p || dist(p[0], p[1], x, y2) > 0.45 || (m.repathT || 0) <= t) {
+          m.goto(x, y2);
+          m.repathT = t + (d > 7 ? 1 : 0.55);
+        }
+        return false;
+      };
+      if (d < 3.1 && g.floors.at(a.x, a.y) === g.floors.at(P5.x, P5.y)) {
+        const mv = v > 0.5, ux = mv ? P5.vx / v : Math.cos(P5.aim), uy = mv ? P5.vy / v : Math.sin(P5.aim), rx = a.x - P5.x, ry = a.y - P5.y, al2 = rx * ux + ry * uy, pe = -rx * uy + ry * ux;
+        if (al2 > 0.05 && Math.abs(pe) < 0.72 && al2 < (mv ? 2.8 : 1.5) && (!F3.y || t > F3.y.t)) {
+          let b = null;
+          for (let i = 0; i < 26; i++) {
+            const an = i * 2.4, r = 0.6 + i * 0.1, n = W5.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 0.3);
+            if (n < 0) continue;
+            const [x, y2] = W5.navXY(n), X2 = x - P5.x, Y = y2 - P5.y, A3 = X2 * ux + Y * uy, E = Math.abs(-X2 * uy + Y * ux);
+            if (A3 > -0.3 && E < 0.78 || !W5.los(a.x, a.y, 0.7, x, y2, 0.7)) continue;
+            const w = dist(x, y2, a.x, a.y) + (A3 > 0 ? 0.5 : 0) + (this.gate(x, y2) ? 1.5 : 0) + (near(g, x, y2, 0.6).some((o) => o !== a && o.alive && dist(o.x, o.y, x, y2) < 0.55) ? 2 : 0);
+            if (!b || w < b.w) b = { w, x, y: y2 };
+          }
+          if (!b && mv) {
+            const n = W5.nearestNav(a.x + ux * 1.6, a.y + uy * 1.6, 0.8);
+            if (n >= 0) {
+              const [x, y2] = W5.navXY(n);
+              b = { x, y: y2 };
+            }
+          }
+          F3.y = b ? { x: b.x, y: b.y, t: t + 1.1 } : { no: 1, t: t + 0.4 };
+          F3.s = null;
+        }
+      }
+      if (F3.y && !F3.y.no && t < F3.y.t) {
+        m.post = null;
+        m.slotD = 3;
+        go(F3.y.x, F3.y.y, "Te deja paso", 0.2);
+        m.slotD = 3;
+        return;
+      }
+      const still2 = q && q.still > 0.7, [hb] = this.room(P5.x, P5.y);
+      if (F3.s && (dist(P5.x, P5.y, F3.s.px, F3.s.py) > 1.7 || t - F3.s.t > 25)) F3.s = null;
+      if (!still2 && !F3.s) {
+        m.post = null;
+        const s = 1.2 + k * 0.9 - Math.min(0.5, v * 0.16);
+        let [x, y2] = this.behind(P5, s);
+        const f = m.form, w = [[0, 0.6], [0, -0.6], [0.95, 0.6], [0.95, -0.6]][k % 4];
+        if (f && f !== "fila") {
+          const mv = v > 0.5 ? Math.atan2(P5.vy, P5.vx) : P5.aim, o = f === "doble" ? [-1.15 - w[0], w[1]] : f === "rombo" ? [[1.4, 0], [0, 1.3], [0, -1.3], [-1.5, 0]][k % 4] : [[-0.9, 0.95], [-0.9, -0.95], [-1.8, 1.9], [-1.8, -1.9]][k % 4], c = Math.cos(mv), z = Math.sin(mv), X2 = P5.x + o[0] * c - o[1] * z, Y = P5.y + o[0] * z + o[1] * c, n2 = W5.navCell(X2, Y);
+          if (W5.nav[n2] && W5.los(P5.x, P5.y, 0.7, X2, Y, 0.7) && !this.gate(X2, Y) && !this.gate(P5.x, P5.y)) {
+            x = X2;
+            y2 = Y;
+          }
+        }
+        if (d < s * 0.8 && d > 0.9 && v < 0.5) {
+          m.path = null;
+          m.state = "follow";
+          m.status = "Siguiendo";
+          m.slotD = 0;
+          return;
+        }
+        const n = W5.nearestNav(x, y2, 0.8);
+        if (n >= 0) [x, y2] = W5.navXY(n);
+        go(x, y2, "Siguiendo", v > 0.5 ? 0.3 : 0.6);
+        return;
+      }
+      if (!F3.s) F3.s = this.settle(m, P5, k, O3, hb, t);
+      const S18 = F3.s;
+      m.post = { x: S18.x, y: S18.y, dir: S18.dir, ok: 0, low: false, px: P5.x, py: P5.y, bid: hb };
+      if (go(S18.x, S18.y, "Cubriendo", 0.3)) m.post.ok = 1;
+    }
+    // el jefe se ha parado: a un lado, detrás de él, donde él ya ha estado, sin taparle la vista ni ninguna puerta
+    settle(m, P5, k, O3, hb, t) {
+      const g = this.g, W5 = g.world, a = m.a, [bx, by] = this.behind(P5, 1.2 + k * 0.8), R9 = hb && roomsOf(g, hb), pr = R9 ? R9.at(P5.x, P5.y) : -1, others = O3.filter((o) => o !== m).map((o) => o.fw && o.fw.s ? [o.fw.s.x, o.fw.s.y] : [o.a.x, o.a.y]), been = /* @__PURE__ */ new Set(), pc = W5.nearestNav(P5.x, P5.y, 1), bc = W5.nearestNav(bx, by, 1);
+      if (R9) {
+        been.add(pr);
+        for (const q of (this.T.get(P5) || { L: [] }).L) been.add(R9.at(q.x, q.y));
+      }
+      let b = null;
+      for (let i = 0; i < 90; i++) {
+        const an = i * 2.4, r = i * 0.048, c = i % 2 ? [P5.x, P5.y] : [bx, by], n = W5.nearestNav(c[0] + Math.cos(an) * r, c[1] + Math.sin(an) * r, 0.3);
+        if (n < 0) continue;
+        const [x, y2] = W5.navXY(n), d = dist(x, y2, P5.x, P5.y), f = Math.abs(angDiff(Math.atan2(y2 - P5.y, x - P5.x), P5.aim));
+        if (R9) {
+          const z = R9.at(x, y2);
+          if (!been.has(z)) continue;
+        } else if (bidAt(W5, x, y2)) continue;
+        if (!W5.los(P5.x, P5.y, 1, x, y2, 1) && !W5.los(bx, by, 1, x, y2, 1)) continue;
+        let q = (W5.navLine(pc, n) || W5.navLine(bc, n) ? 0 : -3) - Math.abs(d - (1.3 + k * 0.45)) * 0.9 - dist(x, y2, a.x, a.y) * 0.22;
+        if (d < 0.85) q -= 5;
+        if (f < 1.1) q -= 5 - f * 2;
+        else if (f < 1.6) q -= 0.8;
+        if (this.gate(x, y2)) q -= 8;
+        for (const [u, w] of others) {
+          const e = dist(x, y2, u, w);
+          if (e < 0.95) q -= (0.95 - e) * 9;
+        }
+        if (!W5.los(x, y2, 1.2, x + 0.6, y2, 1.2) || !W5.los(x, y2, 1.2, x - 0.6, y2, 1.2) || !W5.los(x, y2, 1.2, x, y2 + 0.6, 1.2) || !W5.los(x, y2, 1.2, x, y2 - 0.6, 1.2)) q += 0.7;
+        if (!b || q > b.q) b = { q, x, y: y2 };
+      }
+      if (!b) b = { x: a.x, y: a.y };
+      let dir = Math.atan2(b.y - P5.y, b.x - P5.x);
+      if (R9 && pr >= 0) {
+        const rr4 = R9.at(b.x, b.y), Ds = ((R9.rooms[rr4] || {}).doors || []).filter((D8) => W5.losHard(b.x, b.y, 1.4, D8.x, D8.y, 1.4)).sort((p, q) => Math.abs(angDiff(Math.atan2(q.y - b.y, q.x - b.x), P5.aim)) - Math.abs(angDiff(Math.atan2(p.y - b.y, p.x - b.x), P5.aim)));
+        if (Ds.length) {
+          const D8 = Ds[k % Ds.length];
+          dir = Math.atan2(D8.y - b.y, D8.x - b.x);
+        }
+      }
+      return { x: b.x, y: b.y, dir, px: P5.x, py: P5.y, t };
+    }
+    // ¿está en su misma habitación, o en la del jefe?
+    same(m, o) {
+      const r = this.room(o.x, o.y), e = (p) => {
+        const q = this.room(p.x, p.y);
+        return q[0] === r[0] && q[1] === r[1];
+      };
+      return e(m.a) || r[1] >= 0 && e(m.L);
+    }
+    // ¿vale ese sitio para ponerse a cubierto siguiendo al jefe? Donde alguien del equipo ya ha estado
+    ok(x, y2, m) {
+      const r = this.room(x, y2), P5 = m.L;
+      return [[P5.x, P5.y], [m.a.x, m.a.y]].some((p) => {
+        const q = this.room(...p);
+        return q[0] === r[0] && q[1] === r[1];
+      }) && !this.gate(x, y2);
+    }
+    // lo que enseña el menú: qué hace cada equipo y qué tiene en espera
+    view() {
+      const g = this.g, o = {};
+      for (const k of ["oro", "rojo", "azul"]) {
+        const L4 = membersOf(g, k), q = this.Q[k], J = L4[0] && L4[0].order && L4[0].order.op;
+        o[k] = { n: L4.length, q: q ? orderName(q) : void 0, at: k !== "oro" && J && J.door && !J.in ? [+J.D.x.toFixed(1), +J.D.y.toFixed(1)] : void 0, h: L4.length && L4.every((m) => m.order && m.order.halt) ? 1 : void 0 };
+      }
+      return o;
+    }
+  };
+
   // js/sim/raid.js
+  var h9 = (s) => {
+    s.h.reactT = Math.max(s.h.reactT || 0, 1);
+    s.h.visible = false;
+  };
+  var s9 = (q) => !!q.out;
   var LV3 = { recluta: 0, veterano: 1, elite: 2 };
   var MONO = { cut: "chandal", cloth: "#46505a", cloth2: "#46505a", head: "beanie", hat: "balaclava" };
   var SHOUT = 13;
@@ -66974,6 +68660,34 @@ void main(){
       a.supp = 0;
       a.updateAct(dt);
       const st3 = this.state;
+      if (st3 === "go") {
+        const F3 = this.fol, T12 = F3 ? [F3.x, F3.y] : this.to, d = T12 ? dist(a.x, a.y, T12[0], T12[1]) : 0;
+        a.crouch = false;
+        if (a.act && a.act.loop) a.act = null;
+        if (!T12 || !F3 && d < (this.exit ? 2.4 : 0.8) || F3 && !F3.alive) {
+          const e = this.end9 || "comply";
+          this.fol = null;
+          if (this.exit && g.raid) g.raid.secure(this);
+          else this.set(e);
+          return;
+        }
+        if (F3 && d < 1.8) {
+          this.path = null;
+          a.move(dt, 0, 0, 10, 16);
+          return;
+        }
+        if ((!this.path || this.stateT > (this.goT || 0)) && !(this.goT > this.stateT)) {
+          this.goT = this.stateT + 1;
+          if (!this.goto(T12[0], T12[1]) && !F3 && (this.goN = (this.goN || 0) + 1) > 4) {
+            this.goN = 0;
+            this.set(this.end9 || "comply");
+            return;
+          }
+        }
+        const f = this.followPath(dt, d > 5 ? 3 : 2.1);
+        if (f !== null && f !== void 0) this.aimTurn(dt, f, true);
+        return;
+      }
       if (st3 === "run") {
         if (!this.path && this.stateT < 1.2) {
           const O3 = g.D.op, L4 = O3.rooms.filter((q2) => q2.fl === g.floors.lv(a) && q2.free.length), q = L4[S2.int(0, L4.length - 1)], c = q && q.free[S2.int(0, q.free.length - 1)];
@@ -67131,7 +68845,7 @@ void main(){
       K6.n++;
       this.told.set(o.id, K6);
       const T12 = this.team.filter((z) => !z.downed && dist(z.x, z.y, o.x, o.y) < 14 && g.world.los(z.x, z.y, 1.5, o.x, o.y, 1.1)), aim2 = T12.filter((z) => Math.abs(angDiff(z.aim, Math.atan2(o.y - z.y, o.x - z.x))) < 0.2).length, mates = g.hostiles.filter((z) => z.a !== o && z.a.alive && !z.a.downed && dist(z.a.x, z.a.y, o.x, o.y) < 7).length, calm2 = h3.state === "idle" || h3.state === "patrol", stun = o.stunT > t, hurt = clamp((4700 - o.health.blood) / 1100, 0, 1);
-      let p = 1.02 - q.will + (calm2 && K6.n === 1 ? 0.22 : 0) + Math.min(0.3, aim2 * 0.13) + (T12.length > 2 ? 0.1 : 0) + (stun ? 0.55 : 0) + hurt * 0.35 + (o.tasT > t - 9 ? 0.7 : 0) + (o.gun.empty ? 0.25 : 0) - mates * 0.07 - (h3.state === "combat" && !stun ? 0.24 : 0) - (K6.n > 2 ? 0.1 : 0) - (this.lvl - 1) * 0.06;
+      let p = 0.92 - q.will + (calm2 && K6.n === 1 ? 0.22 : 0) + Math.min(0.3, aim2 * 0.13) + (T12.length > 2 ? 0.1 : 0) + (stun ? 0.55 : 0) + hurt * 0.35 + (o.tasT > t - 9 ? 0.7 : 0) + (o.gun.empty ? 0.25 : 0) - mates * 0.07 - (h3.state === "combat" && !stun ? 0.24 : 0) - (K6.n > 2 ? 0.1 : 0) - (this.lvl - 1) * 0.06;
       if (d > 9) p -= 0.1;
       if (S2.next() < p) {
         const fake = !stun && S2.next() < 0.05 + q.will * 0.16 + (this.lvl - 1) * 0.04;
@@ -67166,7 +68880,11 @@ void main(){
       if (q && q.s < 2) {
         const gave = q.s === 1 || a.sp && a.sp.cap >= 3;
         q.s = 3;
-        if (gave && mine3) {
+        if (s9(q) && mine3) {
+          this.S.bad++;
+          this.S.kill++;
+          this.say("Han rematado a un hombre desarmado en el suelo.", "mal");
+        } else if (gave && mine3) {
           this.S.bad++;
           this.say("Han disparado a un hombre que se hab\xEDa entregado.", "mal");
         } else {
@@ -67260,14 +68978,16 @@ void main(){
           continue;
         }
         if (!a.alive) continue;
-        if (a.downed && !s.dn) {
-          s.dn = 1;
+        if (s.out) {
+          h9(s, g);
+          continue;
         }
         const h3 = s.h, hot = h3.state === "combat";
         if (hot && !(h3.hold9 > g.time)) {
           s.threat = 1;
           a.vip = 0;
         } else if (!hot && g.time - (a.lastShot ?? -9) > 6) a.vip = 1;
+        if (s.hid && h3.state === "combat") h3.state = "alert";
         if (h3.hold9 > g.time) {
           h3.reactT = Math.max(h3.reactT || 0, 0.5);
           a.stunG = 0;
@@ -67280,6 +69000,7 @@ void main(){
       this.flee(q);
       this.hostages(q);
       this.bombs(q);
+      this.nerve(q);
       this.mates(q);
       const left = this.open();
       if (!left.main && !this.clear) {
@@ -67389,48 +69110,223 @@ void main(){
         this.say("Ha estallado.", "mal");
       }
     }
-    // los compañeros gritan, esposan y aseguran a quien tengan al lado, sin que haya que pedírselo
+    // a quién hay que esposar, asegurar o qué hay que recoger: lo mismo para el equipo que para quien lo manda
+    tasks() {
+      const g = this.g, L4 = [];
+      for (const p of g.yields.L) if (p.st === 0 && p.a.alive) L4.push({ k: "pris", o: p.a, d: 2.3, g: "cuff", st: "Esposando", ok: () => p.st === 0 && p.a.alive && g.yields.L.includes(p), go: (by) => g.yields.act("pres" + p.a.id, by) });
+      for (const b of this.civs()) {
+        const a = b.a;
+        if (!a.alive || b.state === "safe" && !a.downed || b.state === "go") continue;
+        if (a.downed) L4.push({ k: "civ", o: a, d: 3.4, g: "mend", st: "Curando a un civil", ok: () => a.alive && a.downed, go: (by) => {
+          g.civil.heal(b, by);
+          a.downed = false;
+          b.set("safe");
+        } });
+        else if (/tied|comply|hide/.test(b.state)) L4.push({ k: "civ", o: a, d: b.state === "tied" ? 2.2 : 1.6, g: b.state === "tied" ? "untie" : "cuff", st: "Asegurando", ok: () => a.alive && /tied|comply|hide/.test(b.state), go: () => this.secure(b) });
+      }
+      for (const s of this.sus) if (s.s === 0 && s.a.alive && s.a.downed && (s.out || g.time - (s.a.lastShot ?? -9) > 4)) L4.push({ k: "caido", o: s.a, d: 3, g: "cuff", st: "Esposando", ok: () => s.s === 0 && s.a.alive && s.a.downed, go: (by) => this.cuffDown(s, by) });
+      for (const e of this.ev) if (!e.s) L4.push({ k: "ev", o: e, d: 1, g: "grab", st: "Recogiendo una prueba", ok: () => !e.s, go: () => this.pick(e) });
+      return L4;
+    }
+    pick(e) {
+      e.s = 1;
+      if (e.id) this.g.zeus.del({ k: "p", id: e.id });
+      this.sync();
+      return e.what;
+    }
+    // malherido en el suelo: se le corta la hemorragia y se le esposa donde está
+    cuffDown(s, by) {
+      const g = this.g, a = s.a;
+      a.health.bleeds.length = 0;
+      a.health.blood = Math.max(a.health.blood, 3700);
+      this.S.arrest++;
+      this.giving = s;
+      s.s = 1;
+      g.yields.give(s.h, false);
+      this.giving = null;
+      const p = g.yields.L.find((z) => z.a === s.a);
+      if (p) {
+        p.a.downed = false;
+        g.yields.act("pres" + p.a.id, by);
+      }
+      s.s = 2;
+      if (s.hvt) this.say(`${s.name || "Cabecilla"} detenido.`, "bien");
+    }
+    // los compañeros gritan, esposan y aseguran a quien tengan al lado, sin que haya que pedírselo. Con «Alto» no hacen nada de eso
     mates(q) {
-      const g = this.g, t = g.time;
+      const g = this.g, t = g.time, hot = g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && h3.state === "combat" && !(h3.hold9 > t));
+      let T12 = null;
       for (const m of g.squad) {
         const a = m.a;
-        if (!a.alive || a.downed || a.stunT > t) continue;
-        const L4 = near(g, a.x, a.y, 10);
-        if (t - (m.shT ?? -9) > 2.6 && !m.busy9) {
-          for (const o2 of L4) if (o2.team === 1 && o2.alive && !o2.downed && o2.sp && o2.sp.crim && g.world.los(a.x, a.y, 1.5, o2.x, o2.y, 1.1) && (o2.ai && (o2.ai.state !== "combat" || o2.stunT > t))) {
+        if (!a.alive || a.downed || a.stunT > t || m.order.halt) continue;
+        const L4 = near(g, a.x, a.y, 11);
+        if (t - (m.shT ?? -9) > 2.2) {
+          for (const o of L4) if (o.alive && o.ai && o.ai.op && /calm|run/.test(o.ai.state) && dist(o.x, o.y, a.x, a.y) < 9 && g.world.los(a.x, a.y, 1.5, o.x, o.y, 1)) {
+            m.shT = t;
+            this.shout(a);
+            break;
+          } else if (o.team === 1 && o.alive && !o.downed && o.sp && o.sp.crim && dist(o.x, o.y, a.x, a.y) < 11 && g.world.los(a.x, a.y, 1.5, o.x, o.y, 1.1)) {
             m.shT = t;
             this.shout(a);
             break;
           }
         }
-        if (m.busy9) {
-          const b = m.busy9;
-          b.t -= q;
-          const o2 = b.o;
-          if (!b.ok() || b.t < -14) {
-            m.busy9 = null;
-            m.command("follow");
-            continue;
-          }
-          if (dist(a.x, a.y, o2.x, o2.y) < 1.7) {
-            a.act || a.gesture?.("cuff", { dur: 2.2 });
-            b.w = (b.w || 0) + q;
-            if (b.w > 2.2) {
-              b.go(a);
-              m.busy9 = null;
-              m.command("follow");
-            }
+        if (m.visible || !["follow", "hold"].includes(m.order.type) || a.act && !a.act.soft || hot.some((h3) => dist(h3.a.x, h3.a.y, a.x, a.y) < 14 && g.world.los(a.x, a.y, 1.5, h3.a.x, h3.a.y, 1.2))) continue;
+        T12 = T12 || this.tasks().filter((z) => z.k !== "ev");
+        const mine3 = m.order.type === "follow" ? 6.5 : 9, used = (o) => g.squad.some((z) => z.order && z.order.op && z.order.op.q && z.order.op.q.o === o) || this.H.some((h3) => dist(h3.x, h3.y, o.x, o.y) < 2 && h3.act && /cuff|untie|mend/.test(h3.act.type));
+        const c = T12.filter((z) => (z.k !== "civ" || t - this.seenT(z.o) > 1.5) && dist(z.o.x, z.o.y, a.x, a.y) < mine3 && g.world.los(a.x, a.y, 1.5, z.o.x, z.o.y, 0.6) && !used(z.o) && (!g.cmd || g.cmd.same(m, z.o))).sort((p, r) => dist(p.o.x, p.o.y, a.x, a.y) - dist(r.o.x, r.o.y, a.x, a.y))[0];
+        if (!c) continue;
+        if (g.squad.some((z) => z !== m && z.a.alive && !z.a.downed && ["follow", "hold"].includes(z.order.type) && !z.order.halt && !z.visible && dist(z.a.x, z.a.y, c.o.x, c.o.y) < dist(a.x, a.y, c.o.x, c.o.y) - 0.3 && g.world.los(z.a.x, z.a.y, 1.5, c.o.x, c.o.y, 0.6))) continue;
+        new OneOp(g, m, { o: c.o, r: 1.5, d: c.d, g: c.g, st: c.st, ok: c.ok, go: c.go, max: 14 });
+        m.callout(c.k === "pris" ? "Lo esposo." : c.k === "caido" ? "Este est\xE1 en el suelo. Lo esposo." : "Aseguro a este.", "ack_move");
+      }
+    }
+    seenT(o) {
+      const M3 = this.seenM || (this.seenM = /* @__PURE__ */ new Map());
+      if (!M3.has(o)) M3.set(o, this.g.time);
+      return M3.get(o);
+    }
+    // ---------------------------------------------------------------- cómo se lo toman
+    // ver a la policía encima no es lo mismo para todos: unos tiran el arma, otros dudan, otros corren a esconderse y otros pelean. Lo decide su aguante,
+    // cuántos sois, si lo apuntan, si está solo y cómo está de herido
+    nerve(dt) {
+      const g = this.g, t = g.time, W5 = g.world;
+      for (const s of this.sus) {
+        const a = s.a, h3 = s.h;
+        if (s.s || !a.alive || !g.hostiles.includes(h3)) continue;
+        if (a.downed) {
+          if (!s.out && t > (s.outN || 0)) {
+            s.outN = t + 3;
+            if (a.bare9 || a.stunT > t || S2.next() < 1.05 - s.will * 0.45 - (s.outK || 0) * -0.25) this.drop(s);
+            else s.outK = (s.outK || 0) + 1;
           }
           continue;
         }
-        if (m.order.type !== "follow" || g.hostiles.some((h3) => h3.a.alive && !h3.a.downed && h3.state === "combat" && dist(h3.a.x, h3.a.y, a.x, a.y) < 16)) continue;
-        const taken2 = (o2) => g.squad.some((z) => z.busy9 && z.busy9.o === o2) || this.H.some((h3) => dist(h3.x, h3.y, o2.x, o2.y) < 1.6), can2 = (o2) => dist(o2.x, o2.y, a.x, a.y) < 10 && g.world.los(a.x, a.y, 1.5, o2.x, o2.y, 1) && !taken2(o2);
-        const p = g.yields.L.find((z) => z.st === 0 && t - z.t > 2.5 && can2(z.a)), c = !p && this.civs().find((b) => b.a.alive && !b.a.downed && /tied|comply/.test(b.state) && b.stateT > 2 && can2(b.a));
-        const o = p ? p.a : c && c.a;
-        if (!o) continue;
-        m.busy9 = { o, t: 0, ok: () => o.alive && !o.gone && (p ? p.st === 0 && g.yields.L.includes(p) : /tied|comply/.test(c.state)), go: (by) => p ? g.yields.act("pres" + o.id, by) : this.secure(c) };
-        m.command("move", o.x, o.y);
+        if (s.out) {
+          s.out = 0;
+          h3.hold9 = 0;
+          if (!a.bare9) a.vip = 0;
+        }
+        if (h3.hold9 > t || a.stunT > t) continue;
+        const N9 = this.team.filter((o) => !o.downed && !o.k9 && dist(o.x, o.y, a.x, a.y) < 15 && W5.los(o.x, o.y, 1.5, a.x, a.y, 1.1));
+        const k = this.cool(s, N9, t);
+        if (h3.state === "combat" && N9.length && !s.met) {
+          s.met = t;
+          const r = S2.next();
+          if (r < 0.56 - s.will * 0.5 + k * 0.5) {
+            s.dude = t + 0.35 + S2.next() * 0.9;
+            h3.hold9 = s.dude + 0.1;
+            continue;
+          }
+          if (r < 0.95 - s.will * 0.6) {
+            this.bolt(s, N9[0]);
+            continue;
+          }
+        }
+        if (s.dude && t > s.dude) {
+          s.dude = 0;
+          if (S2.next() < 0.78 - s.will * 0.55 + k) {
+            this.yieldUp(h3, S2.next() < s.will * 0.14);
+            continue;
+          }
+          if (S2.next() < 0.5) {
+            this.bolt(s, N9[0]);
+            continue;
+          }
+        }
+        if (h3.state === "combat" && N9.length && S2.next() < dt * Math.max(0, (1 - s.will) * 0.1 + k * 0.45 - 0.04)) {
+          if (S2.next() < 0.75) this.yieldUp(h3, S2.next() < s.will * 0.12);
+          else this.bolt(s, N9[0]);
+          continue;
+        }
+        if (s.hid && N9.length && N9.some((o) => dist(o.x, o.y, a.x, a.y) < 7) && !s.hidR) {
+          s.hidR = 1;
+          if (S2.next() < 0.9 - s.will * 0.7 + k * 0.4) this.yieldUp(h3, S2.next() < s.will * 0.18);
+          else {
+            s.hid = 0;
+            h3.set("combat");
+          }
+        }
       }
+    }
+    // lo que pesa en contra de seguir peleando, de 0 a algo más de 1
+    cool(s, N9, t) {
+      const g = this.g, a = s.a, aim2 = N9.filter((z) => Math.abs(angDiff(z.aim, Math.atan2(a.y - z.y, a.x - z.x))) < 0.16).length, mates = g.hostiles.filter((z) => z.a !== a && z.a.alive && !z.a.downed && dist(z.a.x, z.a.y, a.x, a.y) < 8).length, hurt = clamp((4800 - a.health.blood) / 900, 0, 1);
+      return clamp(Math.min(0.3, aim2 * 0.12) + (N9.length > 2 ? 0.1 : 0) + hurt * 0.5 + (a.gun.empty ? 0.3 : 0) + (a.health.armFactor() < 0.7 ? 0.25 : 0) + (a.tasT > t - 9 ? 0.5 : 0) + (mates ? -0.08 * mates : 0.08) - this.lvl * 0.05, -0.2, 1.1);
+    }
+    // echa a correr hacia otra habitación y se esconde
+    bolt(s, o) {
+      const g = this.g, a = s.a, h3 = s.h, O3 = g.D.op, lv2 = g.floors.lv(a), C14 = O3.rooms.filter((q) => q.fl === lv2 && q.free.length).map((q) => {
+        const c = q.free[S2.int(0, q.free.length - 1)], d = dist(c[0], c[1], a.x, a.y), e = o ? dist(c[0], c[1], o.x, o.y) : 9;
+        return { c, v: Math.abs(d - 9) - e * 0.9 };
+      }).sort((p, q) => p.v - q.v)[0];
+      if (!C14 || !h3.goto(C14.c[0], C14.c[1])) return false;
+      h3.state = "flee";
+      h3.stateT = 0;
+      h3.fled = true;
+      s.hid = g.time;
+      s.hidR = 0;
+      a.vip = 1;
+      h3.voiceT = 0;
+      h3.say && h3.say("flee", 1);
+      return true;
+    }
+    // no puede más: suelta el arma y se queda en el suelo
+    drop(s) {
+      const g = this.g, a = s.a, h3 = s.h;
+      if (!a.bare9 && a.guns[a.gi] && !a.guns[a.gi].void) {
+        if (a.gun.reload >= 0) a.gun.reload = -1;
+        wrest(g, a, { x: a.x + Math.cos(a.aim), y: a.y + Math.sin(a.aim) });
+        g.k9 && g.k9.bare && g.k9.bare(a);
+      }
+      for (const q of a.guns) {
+        q.mag = q.chamber = 0;
+        q.mags = [];
+      }
+      s.out = 1;
+      s.threat = 0;
+      h3.hold9 = 1e9;
+      h3.visible = false;
+      h3.tgt = null;
+      a.vip = 1;
+      a.lastShot = -99;
+      g.audio?.speak("qaliri", "rend", a.x, a.y, a.id % 8, { woman: a.kit.lady ? 1 : 0 });
+    }
+    // órdenes de viva voz a un civil o a un detenido: ven, ahí, quieto, media vuelta, a la salida
+    tell1(c, o, by) {
+      const g = this.g, b = this.civs().find((q) => q.a === o), p = g.yields.L.find((q) => q.a === o), E = this.ends;
+      g.audio?.speak?.("varan", c.k === "stay" ? "order_hold" : c.k === "me" ? "order_follow" : "order_move", by.x, by.y, by.id % 4, { headset: false });
+      if (p) {
+        if (c.k === "turn") {
+          if (p.st) return "Ya est\xE1 esposado";
+          p.back = Math.atan2(o.y - by.y, o.x - by.x);
+          return "";
+        }
+        return "Primero hay que esposarlo";
+      }
+      if (!b) return "";
+      if (b.state === "tied") return "Est\xE1 atado: hay que soltarlo";
+      if (b.state === "run" || b.state === "calm") {
+        b.told(by);
+        return "";
+      }
+      if (c.k === "turn") {
+        b.look = Math.atan2(o.y - by.y, o.x - by.x);
+        return "";
+      }
+      if (c.k === "stay") {
+        b.fol = null;
+        if (b.state === "go") b.set(b.end9 || "comply");
+        return "";
+      }
+      b.end9 = b.state === "safe" || b.end9 === "safe" ? "safe" : "comply";
+      b.fol = c.k === "me" ? by : null;
+      const d = c.k === "exit" ? [E.x, E.y] : c.k === "me" ? [by.x, by.y] : [c.x, c.y];
+      if (c.k === "exit") b.end9 = "safe";
+      b.to = d;
+      b.exit = c.k === "exit";
+      b.set("go");
+      return "";
     }
     cuffing() {
     }
@@ -67472,12 +69368,8 @@ void main(){
       if (!this.can(id, by)) return "";
       const g = this.g, Z3 = g.zeus;
       let out3 = "";
-      if (id.startsWith("prueba")) {
-        const e = this.ev[+id.slice(6)];
-        e.s = 1;
-        if (e.id) Z3.del({ k: "p", id: e.id });
-        out3 = e.what;
-      } else if (id.startsWith("asegura")) {
+      if (id.startsWith("prueba")) out3 = this.pick(this.ev[+id.slice(6)]);
+      else if (id.startsWith("asegura")) {
         const b = this.civs().find((q) => q.a.id === +id.slice(7));
         if (b) this.secure(b);
       } else if (id.startsWith("civsan")) {
@@ -67488,22 +69380,8 @@ void main(){
           b.set("safe");
         }
       } else if (id.startsWith("esposa")) {
-        const s = this.sus.find((q) => q.id === +id.slice(6)), a = s && s.a;
-        if (a) {
-          a.health.bleeds.length = 0;
-          a.health.blood = Math.max(a.health.blood, 3700);
-          s.s = 2;
-          this.S.arrest++;
-          this.giving = s;
-          s.s = 1;
-          g.yields.give(s.h, false);
-          this.giving = null;
-          const p = g.yields.L.find((z) => z.a === s.a);
-          if (p) {
-            p.a.downed = false;
-            g.yields.act("pres" + p.a.id, by);
-          }
-        }
+        const s = this.sus.find((q) => q.id === +id.slice(6));
+        if (s && s.a) this.cuffDown(s, by);
       } else if (id.startsWith("bomba")) {
         const b = this.b[+id.slice(5)];
         if (bad) {
@@ -67556,7 +69434,7 @@ void main(){
     }
     view() {
       const r = (v) => v === void 0 || v === null ? void 0 : Math.round(v * 10) / 10, f = (o) => ({ id: o.id, k: o.k, t: o.t, s: o.s, x: r(o.x), y: r(o.y), cd: o.cd, p: 0, at: 0, n: o.n }), e = this.ends;
-      return { city: 1, raid: 1, u: [], i: [], c: [], z: [], o: { n: this.title, ty: this.type, m: this.goals().map(f), s: this.extra().map(f), e: { n: "salida", x: r(e.x), y: r(e.y) }, a: this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, rv: null, msg: this.msgs.slice(-4), mn: this.n } };
+      return { city: 1, raid: 1, u: [], i: [], c: [], z: [], o: { n: this.title, ty: this.type, m: this.goals().map(f), s: this.extra().map(f), e: { n: "salida", x: r(e.x), y: r(e.y) }, a: this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, cm: this.g.cmd && this.g.cmd.view(), rv: null, msg: this.msgs.slice(-4), mn: this.n } };
     }
     sync() {
       const g = this.g, v = this.view(), k = JSON.stringify(v);
@@ -69271,7 +71149,7 @@ void main(){
   // js/sim/demo.js
   var T9 = 14;
   var HURT = { rpg: 900, mine: 900, mort: 500, gl: 220, frag: 130 };
-  var NAME = { ammo_dump: "La munici\xF3n", mast: "La antena", genset: "El grupo electr\xF3geno" };
+  var NAME2 = { ammo_dump: "La munici\xF3n", mast: "La antena", genset: "El grupo electr\xF3geno" };
   var Demo = class {
     constructor(g) {
       this.g = g;
@@ -69363,7 +71241,7 @@ void main(){
       g.breakProp(k);
       g.net?.send({ t: "prop", k });
       g.noise(p.x, p.y, 400, "shot", by);
-      if (NAME[p.type] && this.on && !(g.night && this.id(p) >= PW)) g.hud?.toast?.(`${NAME[p.type]} ha volado`);
+      if (NAME2[p.type] && this.on && !(g.night && this.id(p) >= PW)) g.hud?.toast?.(`${NAME2[p.type]} ha volado`);
       if (p.type === "ammo_dump") for (let i = 0; i < 4; i++) g.later(0.25 + i * 0.45 + srnd(0, 0.3), () => g.explosives.explode(p.x + srnd(-1.5, 1.5), p.y + srnd(-1.2, 1.2), 0.5, by, i % 2 ? "gl" : "rpg", void 0, i % 2 ? void 0 : "cook"));
     }
   };
@@ -70098,10 +71976,11 @@ void main(){
       a.crouch = p.st === 1 || p.low;
       if (!a.act) a.startAct(p.st ? "cower" : "hands", 99, { loop: true });
       const U = this.ours().filter((o) => dist(o.x, o.y, a.x, a.y) < 16), n = U.sort((q, r) => dist(q.x, q.y, a.x, a.y) - dist(r.x, r.y, a.x, a.y))[0];
-      if (n && !p.st) a.aim += clamp(angDiff(Math.atan2(n.y - a.y, n.x - a.x), a.aim), -dt * 3, dt * 3);
+      if (p.back !== void 0 && !p.st) a.aim += clamp(angDiff(p.back, a.aim), -dt * 4, dt * 4);
+      else if (n && !p.st) a.aim += clamp(angDiff(Math.atan2(n.y - a.y, n.x - a.x), a.aim), -dt * 3, dt * 3);
       if (p.st) return;
       if (!p.low && n && dist(n.x, n.y, a.x, a.y) < 5 && g.time - p.t > 2.5 && !p.fake) p.low = 1;
-      if (p.fake && g.time - p.t > 2.4) {
+      if (p.fake && p.back === void 0 && g.time - p.t > 2.4) {
         const cov = U.some((o) => (o.k9 ? dist(o.x, o.y, a.x, a.y) < 4.5 : on(o, a, 0.34)) && g.world.los(o.x, o.y, 1.4, a.x, a.y, 1));
         p.free = cov || !n || dist(n.x, n.y, a.x, a.y) > 13 ? 0 : (p.free || 0) + dt;
         if (p.free > 0.8) {
@@ -79994,9 +81873,9 @@ void main(){
         D8.fl = f.lv;
         O3.doors.push(D8);
         if ((ext || /^esc/.test(b)) && op.id !== "villa") {
-          const A3 = rect2(a), h9 = q.o === "h", n = h9 ? (A3[1] + A3[3]) / 2 > q.y ? 1 : -1 : (A3[0] + A3[2]) / 2 > q.x ? 1 : -1, x = h9 ? q.x + q.w / 2 + 0.36 : q.x + n * 0.17, y2 = h9 ? q.y + n * 0.17 : q.y + q.w / 2 + 0.36;
-          P5("salida", x, y2, h9 ? n > 0 ? 0 : Math.PI : n > 0 ? -Math.PI / 2 : Math.PI / 2);
-          L4(h9 ? q.x : q.x + n * 0.4, h9 ? q.y + n * 0.4 : q.y, 2.2, 4, [0.16, 1, 0.48], 0.085, { kind: "mueble", far: 3.2, fl: f.lv });
+          const A3 = rect2(a), h92 = q.o === "h", n = h92 ? (A3[1] + A3[3]) / 2 > q.y ? 1 : -1 : (A3[0] + A3[2]) / 2 > q.x ? 1 : -1, x = h92 ? q.x + q.w / 2 + 0.36 : q.x + n * 0.17, y2 = h92 ? q.y + n * 0.17 : q.y + q.w / 2 + 0.36;
+          P5("salida", x, y2, h92 ? n > 0 ? 0 : Math.PI : n > 0 ? -Math.PI / 2 : Math.PI / 2);
+          L4(h92 ? q.x : q.x + n * 0.4, h92 ? q.y + n * 0.4 : q.y, 2.2, 4, [0.16, 1, 0.48], 0.085, { kind: "mueble", far: 3.2, fl: f.lv });
         }
       }
       for (const [a, s, t = 0.5, w = 1.2, sill = 1] of src.wins || []) {
@@ -80357,317 +82236,6 @@ void main(){
     }
   };
 
-  // js/sim/doorkit.js
-  var R6 = 1.75;
-  var side3 = (d, a) => d.o === "h" ? a.y < d.cy ? 1 : -1 : a.x < d.cx ? 1 : -1;
-  var beyond2 = (d, a, k) => {
-    const s = side3(d, a);
-    return d.o === "h" ? [d.cx, d.cy + s * k] : [d.cx + s * k, d.cy];
-  };
-  var toolOf = (a, t) => a.inv && a.inv.find((i) => i.def.tool === t);
-  var DoorKit = class {
-    constructor(g) {
-      this.g = g;
-      g.dkit = this;
-      this.pre = "puerta";
-      this.fx = [];
-      const D8 = g.doors, kit2 = this;
-      for (const q of g.D.armed || []) {
-        const d = D8.byId.get(q.id) || D8.list.find((z) => z.id === q.id);
-        if (d) d.trap = { k: q.k, known: 0, off: 0 };
-      }
-      const tog = D8.toggle.bind(D8);
-      D8.toggle = (d, by, kick) => {
-        if (d.busy || d.charge && by && by.team === 1) return;
-        if (!d.open && d.wedge) {
-          if (by && by.team) {
-            if (g.time - (d.wT ?? -9) > 2.2) {
-              d.wT = g.time;
-              d.wedge += 0.25;
-              g.audio?.foley("kick", d.cx, d.cy, 0.7);
-              g.noise(d.cx, d.cy, 14, "door", by);
-              if (d.wedge > 2.2) kit2.set(d, { w: 0 });
-            }
-            return;
-          }
-          if (by && by.isPlayer) g.hud?.toast("Est\xE1 atrancada con una cu\xF1a");
-          return;
-        }
-        if (!d.open && d.strong && d.locked && kick && !(by && by.team)) {
-          if (by && by.startAct && !by.busy) by.startAct("kick", 0.5);
-          g.audio?.foley("mkick", d.cx, d.cy, 1);
-          g.noise(d.cx, d.cy, 28, "door", by);
-          if (by && by.isPlayer) g.hud?.toast("Blindada: ni a patadas ni con ariete. Hace falta una carga");
-          return;
-        }
-        tog(d, by, kick);
-      };
-      const set3 = D8.setState.bind(D8);
-      D8.setState = (d, open, sw, kick, by, quiet3) => {
-        const was = d.open;
-        if (kit2.soft === d) {
-          const n = g.noise;
-          g.noise = () => {
-          };
-          try {
-            set3(d, open, sw, kick, by, quiet3);
-          } finally {
-            g.noise = n;
-          }
-        } else set3(d, open, sw, kick, by, quiet3);
-        if (open && !was && !quiet3 && kit2.auth) kit2.sprung(d, by);
-      };
-    }
-    get auth() {
-      return !this.g.net || this.g.net.isHost;
-    }
-    acts() {
-      return [];
-    }
-    update() {
-      if (this.fx.length) this.fx = this.fx.filter((f) => f.t > this.g.time);
-    }
-    // ---------------------------------------------------------------- qué se le puede hacer a esta puerta
-    options(a, d) {
-      const L4 = [], has = (t) => !!toolOf(a, t), T12 = d.trap && d.trap.known && !d.trap.off;
-      if (d.open) return L4;
-      if (d.charge) return [{ k: "quitac2", l: "Retirar la carga", d: 2, i: "cruz" }];
-      L4.push({ k: "cam", l: "Mirar por debajo", d: 0.5, i: "ojo" });
-      if (T12) L4.push({ k: "trampa", l: d.trap.k === "bomba" ? "Desactivar la trampa" : "Cortar la alarma", d: 3.4, i: "cables" });
-      if (d.wedge) L4.push({ k: "quita", l: "Quitar la cu\xF1a", d: 0.9, i: "cuna" });
-      else {
-        if (!d.locked) L4.push({ k: "suave", l: "Abrir despacio", d: 0.9, i: "mano" });
-        else if (!d.strong) L4.push({ k: "ganzua", l: "Forzar con ganz\xFAa", d: d.mat && this.metal(d) ? 7 : 5, i: "llave" });
-        if (!d.strong || !d.locked) L4.push({ k: "patada", l: "Patada", d: 0.05, i: "patada" });
-        if (has("ram")) L4.push({ k: "ariete", l: "Ariete", d: 0.95, i: "ariete", no: d.strong && d.locked });
-        if (has("wedge") && !d.locked) L4.push({ k: "cuna", l: "Atrancar con cu\xF1a", d: 1.1, i: "cuna" });
-      }
-      if (has("c2")) L4.push({ k: "c2", l: "Poner carga C2", d: 2.6, i: "c2" });
-      return L4;
-    }
-    metal(d) {
-      return this.g.doors.lockLeft({ mat: d.mat }) > 2;
-    }
-    // lo pide un jugador de esta máquina, ya con el gesto hecho
-    ask(k, d, a) {
-      const id = `puerta:${k}:${d.idx}`;
-      if (this.auth) {
-        const t = this.act(id, a);
-        if (t) this.g.hud?.toast(t);
-      } else this.g.net.toHost({ t: "opact", id, by: a.id });
-    }
-    act(id, by) {
-      const g = this.g, [, k, i, x] = id.split(":");
-      if (!by || !by.alive || by.downed) return "";
-      if (k === "grito") return g.raid ? g.raid.shout(by) : "";
-      if (k === "taser") return this.taser(by, +i);
-      if (k === "boom") return this.blow(by);
-      const d = g.doors.get(+i);
-      if (!d || dist(by.x, by.y, d.cx, d.cy) > R6 + 1.1) return "";
-      const take2 = (t) => {
-        const it = toolOf(by, t);
-        if (!it) return by.remote;
-        it.parent.remove(it);
-        return true;
-      };
-      if (k === "visto") {
-        if (d.trap && !d.trap.known) this.set(d, { k: 1 });
-        return "";
-      }
-      if (d.open) return "";
-      switch (k) {
-        case "suave": {
-          if (d.locked || d.wedge) return "No cede";
-          this.soft = d;
-          g.doors.toggle(d, by, false);
-          this.soft = null;
-          g.noise(d.cx, d.cy, 2.5, "door", by);
-          return "";
-        }
-        case "patada":
-          if (d.locked) g.doors.toggle(d, by, true);
-          else if (!d.wedge) g.doors.toggle(d, by, true);
-          return "";
-        case "ganzua":
-          if (d.strong) return "";
-          d.locked = false;
-          delete d.lockHP;
-          g.doors.touch(d);
-          g.audio?.foley("latch", d.cx, d.cy, 0.5);
-          g.noise(d.cx, d.cy, 3, "door", by);
-          this.tell(d, { lk: 0 });
-          return "Cerradura abierta";
-        case "ariete": {
-          if (d.strong && d.locked) return "Blindada: el ariete rebota";
-          d.wedge = 0;
-          d.locked = false;
-          const [x2, y2] = beyond2(d, by, 1);
-          this.crash(d, by);
-          this.jolt(x2, y2, 2, 1.1, by);
-          g.noise(d.cx, d.cy, 42, "door", by);
-          return "";
-        }
-        case "cuna":
-          if (d.wedge || !take2("wedge")) return "";
-          this.set(d, { w: 1 });
-          g.audio?.foley("cloth", d.cx, d.cy, 0.5);
-          return "Atrancada";
-        case "quita": {
-          this.set(d, { w: 0 });
-          if (by.inv && !by.remote) {
-            const it = g.mkItem && g.mkItem("cuna");
-            it && by.inv.add(it);
-          }
-          return "";
-        }
-        case "c2":
-          if (d.charge || !take2("c2")) return "";
-          this.set(d, { c: by.id });
-          g.audio?.foley("cloth", d.cx, d.cy, 0.7);
-          return "Carga puesta: al\xE9jate y pulsa 9";
-        case "quitac2":
-          this.set(d, { c: 0 });
-          return "";
-        case "trampa":
-          if (d.trap) {
-            this.set(d, { o: 1 });
-            g.raid && g.raid.S.traps++;
-          }
-          return "Trampa desactivada";
-      }
-      return "";
-    }
-    // abre de golpe y se lleva la puerta por delante
-    crash(d, by) {
-      const g = this.g, D8 = g.doors, sw = d.o === "h" ? by && by.y > d.cy ? -1 : 1 : by && by.x > d.cx ? 1 : -1;
-      D8.setState(d, true, sw, true, by);
-      if (g.net && g.net.isHost) g.net.send({ t: "door", i: d.idx, open: true, sw: d.swing, kick: true, by: by ? by.id : 0 });
-    }
-    // a quien está justo detrás lo deja sin reaccionar un momento
-    jolt(x, y2, r, s, by) {
-      const g = this.g;
-      for (const o of near(g, x, y2, r)) if (o !== by && o.alive && o.team && dist(o.x, o.y, x, y2) < r) {
-        o.supp = 1;
-        if (o.ai) o.ai.reactT = Math.max(o.ai.reactT || 0, s);
-        if (r > 1.5 && S2.next() < 0.5) o.stunT = Math.max(o.stunT || 0, g.time + s);
-      }
-    }
-    mine(a) {
-      return this.g.doors.list.filter((d) => d.charge && d.charge.by === a.id);
-    }
-    blow(by) {
-      const g = this.g, L4 = this.mine(by);
-      for (const d of L4) {
-        const s = by.x === void 0 ? 1 : side3(d, by), v = d.o === "h" ? [0, s] : [s, 0];
-        this.set(d, { c: 0, w: 0, b: 1 });
-        d.strong = false;
-        d.locked = false;
-        const x = d.cx + v[0] * 1.3, y2 = d.cy + v[1] * 1.3;
-        this.crash(d, by);
-        g.explosives.explode(d.cx + v[0] * 0.35, d.cy + v[1] * 0.35, 1, by, "c2");
-        stunBlast(g, x, y2, 1, by);
-        g.noise(d.cx, d.cy, 260, "shot", by);
-      }
-      return L4.length ? "" : "No hay ninguna carga puesta";
-    }
-    // ---------------------------------------------------------------- trampas
-    sprung(d, by) {
-      const t = d.trap, g = this.g;
-      if (!t || t.off || by && by.team === 1 && !by.captive) return;
-      this.set(d, { o: 1 });
-      if (t.k === "bomba") {
-        const s = by ? side3(d, by) : 1;
-        g.explosives.explode(d.cx + (d.o === "h" ? 0.3 : s * 0.5), d.cy + (d.o === "h" ? s * 0.5 : 0.3), 0.5, null, "trampa");
-        g.raid?.say("\xA1La puerta ten\xEDa una trampa!", "mal");
-      } else {
-        this.ring(d);
-        if (g.net && g.net.isHost) g.net.T.broadcast({ t: "dk", i: d.idx, r: 1 });
-        g.noise(d.cx, d.cy, 60, "shot", by);
-        g.raid?.alarm("La puerta ten\xEDa una alarma.");
-      }
-    }
-    ring(d) {
-      this.g.audio?.buzzer?.(d.cx, d.cy);
-    }
-    // ---------------------------------------------------------------- táser: un disparo por cartucho
-    taser(by, ang) {
-      const g = this.g, it = by.inv && by.inv.find((i) => i.def.id === "taser");
-      if (!it && !by.remote) return "No te quedan cartuchos";
-      if (it) it.parent.remove(it);
-      let b = null, bd = TASER;
-      for (const o of near(g, by.x, by.y, TASER)) {
-        if (o === by || !o.alive || o.team === 0 && !o.captive) continue;
-        const d = dist(o.x, o.y, by.x, by.y), e = Math.abs(angDiff(Math.atan2(o.y - by.y, o.x - by.x), ang));
-        if (d < bd && e < 0.1 + 0.28 / Math.max(0.6, d) && g.world.los(by.x, by.y, 1.4, o.x, o.y, 1.1)) {
-          b = o;
-          bd = d;
-        }
-      }
-      const ok2 = b && !(b.health.plateClass && S2.next() < 0.5), x = b ? b.x : by.x + Math.cos(ang) * 6, y2 = b ? b.y : by.y + Math.sin(ang) * 6;
-      this.zap(by.id, x, y2, b ? b.id : 0);
-      if (g.net && g.net.isHost) g.net.T.broadcast({ t: "dk", z: 1, a: by.id, x: +x.toFixed(2), y: +y2.toFixed(2), b: b ? b.id : 0 });
-      g.noise(by.x, by.y, 16, "door", by);
-      if (!b) return "Has fallado";
-      if (!ok2) {
-        b.ai && b.ai.hear?.(by.x, by.y, 60, "shot", by);
-        return "El chaleco ha parado los dardos";
-      }
-      b.stunT = Math.max(b.stunT || 0, g.time + 5);
-      b.tasT = g.time;
-      b.supp = 1;
-      g.audio?.speak("qaliri", "pain", b.x, b.y, b.id % 8, { woman: b.kit.lady ? 1 : 0 });
-      if (b.ai) {
-        b.ai.reactT = 2;
-        if (b.team === 1 && g.raid) g.later(srnd(0.9, 1.6), () => b.alive && g.hostiles.includes(b.ai) && g.raid.press(b, by, 2));
-        else if (b.ai.op) g.later(5, () => b.alive && b.ai.set && b.ai.state !== "safe" && b.ai.set("comply"));
-      }
-      return "";
-    }
-    zap(id, x, y2, b) {
-      this.fx.push({ id, x, y: y2, b, t: this.g.time + 5 });
-      const a = this.g.actors.find((o) => o.id === id);
-      this.g.audio?.zap?.(x, y2);
-      if (a) this.g.fx.light?.(a.x, a.y, 1.2, 3, [0.6, 0.8, 1], 1.4, 0.05, 1);
-    }
-    // ---------------------------------------------------------------- estado, aquí y en las demás máquinas
-    set(d, q) {
-      this.apply(d, q);
-      this.tell(d, q);
-    }
-    tell(d, q) {
-      const N9 = this.g.net;
-      if (N9 && N9.isHost) N9.T.broadcast(Object.assign({ t: "dk", i: d.idx }, q));
-    }
-    apply(d, q) {
-      if (q.w !== void 0) d.wedge = q.w;
-      if (q.c !== void 0) d.charge = q.c ? { by: q.c } : null;
-      if (q.k && d.trap) d.trap.known = 1;
-      if (q.o && d.trap) {
-        d.trap.off = 1;
-        d.trap.known = 1;
-      }
-      if (q.b) d.strong = false;
-      if (q.lk === 0) {
-        d.locked = false;
-        delete d.lockHP;
-      }
-      this.g.events.emit("doorkit", d, q);
-    }
-    onNet(m) {
-      if (m.z) {
-        this.zap(m.a, m.x, m.y, m.b);
-        return;
-      }
-      const d = this.g.doors.get(m.i);
-      if (!d) return;
-      if (m.r) {
-        this.ring(d);
-        return;
-      }
-      this.apply(d, m);
-    }
-  };
-
   // js/sim/game.js
   var opPlan = (mode) => {
     const c = caseOf2(mode);
@@ -80809,7 +82377,7 @@ void main(){
     g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g), new Takedown(g), new Claymore(g), new Power(g), new Traffic(g)];
     if (g.D.op) {
       g.floorsM = new Floors(g);
-      g.field.push(g.floorsM, new DoorKit(g));
+      g.field.push(g.floorsM, new DoorKit(g), new Cmd2(g));
       cast2(g, g.case, g.D, roster.length);
       squadRoles2 = ["at", "mg", "medic", "assault", "rifle"].filter((r) => !roster.some((p) => p.role === r)).slice(0, squadRoles2.length ? Math.max(0, 5 - roster.length) : 0);
     }
@@ -88068,6 +89636,379 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     x.restore();
   }
 
+  // js/ui/ronmenu.js
+  var TCOL = { oro: "#e3b95c", rojo: "#e8695a", azul: "#6fb0ea" };
+  var TK = ["oro", "rojo", "azul"];
+  var VOZ = { fall: "order_follow", halt: "order_hold", cover: "order_hold" };
+  var CmdMenu = class {
+    constructor(g) {
+      this.g = g;
+      this.tm = "oro";
+      this.open = false;
+      this.path = [];
+      this.at = null;
+      this.el = h("div#ron", { hidden: true, role: "menu", "aria-label": "\xD3rdenes al equipo" });
+      document.body.append(this.el);
+      const on2 = (t, f) => {
+        addEventListener(t, f, { capture: true, passive: false });
+        (this.offs = this.offs || []).push(() => removeEventListener(t, f, true));
+      };
+      on2("pointerdown", (e) => {
+        if (this.arm && !this.open && e.button === 0) {
+          this.eat(e);
+          const [x, y2] = g.renderer.toWorld(e.clientX, e.clientY), c = this.arm;
+          this.arm = null;
+          this.send(Object.assign({}, c, { x, y: y2 }));
+          return;
+        }
+        if (!this.open) return;
+        this.eat(e);
+        if (e.button === 2) {
+          this.back();
+          return;
+        }
+        if (e.button === 1) {
+          this.hide();
+          return;
+        }
+        const b = e.target.closest?.("#ron [data-i]");
+        if (b) this.pick(+b.dataset.l, +b.dataset.i, e.shiftKey);
+        else if (e.target.closest?.("#ron [data-t]")) this.team(e.target.closest("[data-t]").dataset.t);
+        else this.hide();
+      });
+      on2("mousedown", (e) => {
+        if (this.open || performance.now() - (this.ate || -1e4) < 350) this.eat(e, 1);
+      });
+      on2("contextmenu", (e) => {
+        if (this.open) this.eat(e, 1);
+      });
+      on2("wheel", (e) => {
+        if (!this.open) return;
+        e.preventDefault?.();
+        e.stopImmediatePropagation();
+        const t = performance.now();
+        if (t - (this.wt || 0) < 90) return;
+        this.wt = t;
+        this.cycle((e.deltaY || e.deltaX) > 0 ? 1 : -1);
+      });
+      on2("pointermove", (e) => {
+        if (!this.open) return;
+        const b = e.target.closest?.("#ron [data-i]");
+        if (b) this.hover(+b.dataset.l, +b.dataset.i);
+      });
+      on2("keydown", (e) => {
+        if (!this.open) return;
+        const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+        if (d) {
+          this.eat(e, 1);
+          if (!e.repeat) this.pick(this.cols.length - 1, +d[1] - 1, e.shiftKey);
+        } else if (["Tab", "Escape", "Backspace"].includes(e.code)) {
+          this.eat(e, 1);
+          this.back();
+        }
+      });
+    }
+    eat(e, soft2) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (!soft2) this.ate = performance.now();
+    }
+    destroy() {
+      for (const f of this.offs) f();
+      this.el.remove();
+    }
+    get V() {
+      const v = this.g.warView;
+      return v && v.o && v.o.cm || {};
+    }
+    team(t) {
+      this.tm = t;
+      this.g.audio?.uiTick?.();
+      if (this.open) this.build();
+      this.g.hud.showOrders();
+    }
+    cycle(s) {
+      this.team(TK[(TK.indexOf(this.tm) + s + 3) % 3]);
+    }
+    // ---------------------------------------------------------------- qué hay en ese punto
+    aim(x, y2) {
+      const g = this.g, o = manAt(g, x, y2);
+      if (o) return { k: "persona", o, x: o.x, y: o.y };
+      const P5 = passAt(g, x, y2);
+      if (P5) return { k: "puerta", P: P5, d: P5.leaf, x: P5.D.x, y: P5.D.y };
+      return { k: "suelo", x, y: y2 };
+    }
+    tree(T12) {
+      const g = this.g, L4 = membersOf(g, this.tm), V4 = this.V, me = g.player.a, at4 = { x: +T12.x.toFixed(2), y: +T12.y.toFixed(2) }, c = (k, o) => Object.assign({ k }, at4, o), it = (n, cmd, no) => ({ n, c: cmd, no }), sub = (n, L5, no) => ({ n, L: L5, no }), has = (w) => !!carrier2(L4, w);
+      if (!g.lead.can(me)) return [{ n: "Tomar el mando", lead: me.id, no: g.lead.npc ? "" : `Manda ${g.lead.name()}` }];
+      const q = V4[this.tm] && V4[this.tm].q ? this.tm : this.tm === "oro" ? TK.find((k) => V4[k] && V4[k].q) : V4.oro && V4.oro.q ? "oro" : null;
+      if (q && !this.other) return [it("Ejecutar", { k: "go" }), it("Cancelar", { k: "drop" }), { n: "Otra orden", more: 1 }];
+      const gren2 = (b) => [it("Despejar", c("clear", b)), it("Aturdidora y despejar", c("clear", Object.assign({ g: "stun" }, b)), has("stun") ? "" : "no les quedan"), it("Despejar tras tu granada", c("clear", Object.assign({ g: "lider" }, b)))];
+      if (T12.k === "puerta") {
+        const d = T12.d, shut = d && !d.open, lock = shut && d.locked && (d.kn || Math.hypot(me.x - d.cx, me.y - d.cy) < 2), trap = shut && d.trap && d.trap.known && !d.trap.off, pila = sub("Pegaos a la puerta", [it("A los dos lados", c("stack", { o: "div" })), it("A la izquierda", c("stack", { o: "izq" })), it("A la derecha", c("stack", { o: "der" })), it("Como mejor os venga", c("stack", { o: "auto" }))]), ojo = sub("Asomaos", [it("Cruzando r\xE1pido", c("scan", { o: "rapido" })), it("Abriendo el \xE1ngulo", c("scan", { o: "angulo" })), it("Un vistazo", c("scan", { o: "vistazo" }))]);
+        if (!shut) return [pila, sub("Entrad y despejad", gren2({ m: "abrir", open: 1 })), ojo, it("Cubrid la entrada", c("cover")), ...d ? [it("Cerrad la puerta", c("close"))] : []];
+        return [pila, lock ? it("Forzad la cerradura", c("pick"), d.strong ? "blindada" : "") : sub("Abrid y despejad", gren2({ m: "abrir" })), sub("Reventad y despejad", [sub("Patada", gren2({ m: "patada" }), d.strong ? "blindada" : ""), sub("Escopeta", gren2({ m: "escopeta" }), d.strong ? "blindada" : has("escopeta") ? "" : "nadie la lleva"), sub("Carga C2", gren2({ m: "c2" }), has("c2") ? "" : "nadie lleva"), sub("Ariete", gren2({ m: "ariete" }), d.strong ? "blindada" : has("ram") ? "" : "nadie lo lleva"), sub("Abro yo", gren2({ m: "lider" }))]), it("Mirad por debajo", c("mirror")), ...trap ? [it("Desactivad la trampa", c("trap"))] : [], it(d.wedge ? "Quitad la cu\xF1a" : "Atrancadla con una cu\xF1a", c("wedge"), d.wedge ? "" : lock ? "ya est\xE1 cerrada" : has("wedge") ? "" : "no les quedan"), it("Cubrid la puerta", c("cover")), it("Abrid sin entrar", c("open"), lock ? "cerrada con llave" : "")];
+      }
+      if (T12.k === "persona") {
+        const o = T12.o, i = { id: o.id }, civ = !!(o.sp && o.sp.civ), cap5 = !!(o.sp && o.sp.cap >= 3), free3 = o.team === 1 && !o.downed, held2 = cap5 && o.pr > 0, no = civ ? "" : "solo con civiles";
+        return [it(civ ? "Aseguradlo" : "Esposadlo", c("cuff", i), free3 ? "no se ha entregado" : held2 ? "ya est\xE1 esposado" : ""), sub("Que se mueva", [it("Ah\xED", { arm: c("here", i) }), it("Conmigo", c("me", i)), it("Quieto", c("stay", i))], no), sub("Reducidlo", [it("T\xE1ser", c("taser", i), has("taser") ? "" : "nadie lo lleva"), it("A golpes", c("hit", i))], free3 ? "" : "ya no se resiste"), it("Que se d\xE9 la vuelta", c("turn", i), free3 || held2 ? "no hace caso" : ""), it("Que salga del edificio", c("exit", i), no)];
+      }
+      const halt = V4[this.tm] && V4[this.tm].h, out3 = [it("Id ah\xED", c("move")), sub("Conmigo", [it("En fila", c("fall", { o: "fila" })), it("En dos filas", c("fall", { o: "doble" })), it("En rombo", c("fall", { o: "rombo" })), it("En cu\xF1a", c("fall", { o: "cuna" }))]), it("Cubrid esto", c("cover")), halt ? it("Seguid", c("resume")) : it("Alto", c("halt")), sub("Lanzad", [it("Aturdidora", c("deploy"), has("stun") ? "" : "no les quedan")]), it("Registrad y asegurad", c("search"))];
+      const H15 = g.lead.options(me).filter((z) => z.h);
+      if (H15.length) out3.push(sub("Ceder el mando", H15.map((z) => ({ n: z.n, lead: z.id }))));
+      return out3;
+    }
+    // ---------------------------------------------------------------- abrir, elegir, cerrar
+    show(sx, sy, x, y2, car3, map) {
+      const g = this.g;
+      if (!g.player.a.alive || g.player.a.downed) return;
+      if (!g.squad.some((m) => m.a.alive) && !g.lead.options(g.player.a).length) {
+        g.hud.toast("No queda nadie a quien mandar");
+        return;
+      }
+      this.map = map;
+      this.pos = [sx, sy];
+      this.other = 0;
+      this.T = this.aim(x, y2);
+      this.open = true;
+      this.path = [];
+      document.body.classList.add("ordering");
+      this.el.hidden = false;
+      this.build();
+    }
+    hide() {
+      if (!this.open) return;
+      this.open = false;
+      this.el.hidden = true;
+      document.body.classList.remove("ordering");
+      this.map && this.map.paint && this.map.paint();
+    }
+    back() {
+      if (this.path.length) {
+        this.path.pop();
+        this.draw();
+      } else if (this.other) {
+        this.other = 0;
+        this.build();
+      } else this.hide();
+    }
+    build() {
+      this.root = this.tree(this.T);
+      this.draw();
+    }
+    draw() {
+      const T12 = this.T, V4 = this.V;
+      let L4 = this.root;
+      this.cols = [L4];
+      for (let i = 0; i < this.path.length; i++) {
+        const o = L4[this.path[i]];
+        if (!o || !o.L || o.no) {
+          this.path.length = i;
+          break;
+        }
+        L4 = o.L;
+        this.cols.push(L4);
+      }
+      const d = T12.d, name = T12.k === "persona" ? T12.o.sp && T12.o.sp.civ ? "Civil" : T12.o.sp && T12.o.sp.cap >= 3 ? "Detenido" : "Sospechoso" : T12.k === "puerta" ? !d ? "Vano" : d.open ? "Puerta abierta" : d.wedge ? "Puerta atrancada" : d.trap && d.trap.known && !d.trap.off ? "Puerta con trampa" : d.locked && d.kn ? "Puerta con llave" : "Puerta" : "";
+      this.el.style.setProperty("--tc", TCOL[this.tm]);
+      this.el.innerHTML = "";
+      const last3 = this.cols.length - 1, q = V4[this.tm] && V4[this.tm].q;
+      const box7 = h("div.rB", h("div.rT", TK.map((t) => h("button" + (t === this.tm ? ".on" : ""), { type: "button", tabIndex: -1, data: { t }, style: `--c:${TCOL[t]}`, disabled: t !== "oro" && !membersOf(this.g, t).length }, TEAMS[t])), h("span", name)), q ? h("p.rQ", `A tu se\xF1al: ${q.toLowerCase()}`) : null, h("div.rC", this.cols.map((C14, l) => h("ol" + (l < last3 ? ".old" : ""), C14.map((o, i) => h("li" + (o.no ? ".no" : "") + (this.path[l] === i ? ".in" : ""), { role: "menuitem", data: { l, i } }, h("b", String(i + 1)), h("span", o.n, o.no ? h("small", o.no) : null), o.L ? h("i") : null))))));
+      this.el.append(box7);
+      const w = box7.offsetWidth, H15 = box7.offsetHeight, m = 12;
+      let [x, y2] = this.pos;
+      x += 26;
+      y2 -= 34;
+      if (x + w > innerWidth - m) x = Math.max(m, this.pos[0] - 26 - w);
+      y2 = Math.max(m, Math.min(innerHeight - H15 - m, y2));
+      box7.style.left = x + "px";
+      box7.style.top = y2 + "px";
+      this.hot = null;
+    }
+    hover(l, i) {
+      if (this.hot && this.hot[0] === l && this.hot[1] === i) return;
+      this.hot = [l, i];
+      this.el.querySelectorAll("li.hv").forEach((b) => b.classList.remove("hv"));
+      this.el.querySelector(`li[data-l="${l}"][data-i="${i}"]`)?.classList.add("hv");
+      const o = this.cols[l][i];
+      if (o && o.L && !o.no && this.path[l] !== i) {
+        this.path.length = l;
+        this.path.push(i);
+        this.draw();
+        this.hot = [l, i];
+      } else if (o && !o.L && this.path.length > l) {
+        this.path.length = l;
+        this.draw();
+        this.hot = [l, i];
+        this.el.querySelector(`li[data-l="${l}"][data-i="${i}"]`)?.classList.add("hv");
+      }
+    }
+    pick(l, i, shift) {
+      const o = this.cols[l] && this.cols[l][i];
+      if (!o || o.no) return;
+      if (o.more) {
+        this.other = 1;
+        this.path = [];
+        this.build();
+        return;
+      }
+      if (o.L) {
+        this.path.length = l;
+        this.path.push(i);
+        this.draw();
+        return;
+      }
+      this.hide();
+      if (o.lead !== void 0) {
+        this.g.askLead(o.lead);
+        return;
+      }
+      if (o.c.arm) {
+        this.arm = Object.assign({ tm: this.tm }, o.c.arm);
+        this.g.hud.toast("Pulsa a d\xF3nde tiene que ir");
+        return;
+      }
+      this.send(Object.assign({ tm: this.tm }, o.c, shift && !["go", "drop"].includes(o.c.k) ? { q: 1 } : {}));
+    }
+    // pedirla: el gesto, la voz y el sitio marcado salen ya aquí
+    send(c) {
+      const g = this.g, P5 = g.player.a;
+      if (!P5.alive) return;
+      if (!g.lead.can(P5)) {
+        g.hud.toast(`Manda ${g.lead.name()}`);
+        return;
+      }
+      if (g.time < (this.cd || 0)) return;
+      this.cd = g.time + 0.35;
+      if (!c.tm) c.tm = this.tm;
+      P5.gesture?.({ fall: "sfollow", halt: "shold", cover: "shold" }[c.k] || "smove");
+      g.audio?.speak("varan", VOZ[c.k] || "order_move", P5.x, P5.y, 0, { headset: true, gain: 0.8 });
+      if (c.x !== void 0 && !["fall", "halt", "resume", "go", "drop"].includes(c.k)) {
+        g.hud.orderMark(c.x, c.y, "move");
+        g.hud.mark.col = TCOL[c.tm];
+      }
+      g.hud.showOrders();
+      const t = g.cmd.ask(c, P5);
+      if (t) g.hud.toast(t);
+      return t;
+    }
+    // teclas sueltas: la orden por defecto (Z), limpiar la habitación (U), conmigo (B), alto (X), a la señal (T) y cambiar de equipo (Y)
+    keys(inp2) {
+      const g = this.g, x = inp2.wx, y2 = inp2.wy, V4 = this.V[this.tm] || {};
+      if (inp2.pressed("Backquote") || inp2.pressed("IntlBackslash") || inp2.pressed("Mark")) {
+        if (this.open) this.hide();
+        else if (!g.mapOpen) this.show(inp2.sx, inp2.sy, x, y2);
+        return;
+      }
+      if (inp2.pressed("KeyY")) {
+        this.cycle(1);
+        g.hud.toast(this.tm === "oro" ? "Mandas a todos" : `Mandas al equipo ${TEAMS[this.tm].toLowerCase()}`);
+        return;
+      }
+      if (inp2.pressed("KeyB")) {
+        this.send({ k: "fall", o: this.form || "fila" });
+        return;
+      }
+      if (inp2.pressed("KeyX")) {
+        this.send({ k: V4.h ? "resume" : "halt" });
+        return;
+      }
+      if (inp2.pressed("KeyT")) {
+        this.send({ k: "go", tm: "oro" });
+        return;
+      }
+      if (inp2.pressed("KeyU")) {
+        this.send({ k: "sala", x, y: y2 });
+        return;
+      }
+      if (inp2.pressed("KeyZ")) {
+        const T12 = this.aim(x, y2), c = { x: T12.x, y: T12.y };
+        if (T12.k === "persona") c.k = T12.o.team === 1 && !T12.o.downed ? "cover" : "cuff", c.id = T12.o.id;
+        else if (T12.k === "puerta") {
+          const at4 = V4.at || (this.tm === "oro" && this.V.rojo && this.V.azul && this.V.rojo.at && this.V.azul.at && String(this.V.rojo.at) === String(this.V.azul.at) ? this.V.rojo.at : null), on2 = at4 && Math.hypot(at4[0] - T12.x, at4[1] - T12.y) < 0.3;
+          if (!T12.d || T12.d.open || on2) Object.assign(c, { k: "clear", m: T12.d && !T12.d.open && T12.d.locked && T12.d.kn ? "patada" : "abrir", open: !T12.d || T12.d.open ? 1 : void 0 });
+          else c.k = "stack";
+        } else {
+          c.k = "fall";
+          c.o = "fila";
+        }
+        this.send(c);
+      }
+    }
+    // lo que se pinta sobre el suelo: la puerta o el sitio señalado, y dónde se pondría el equipo con la orden que se está mirando
+    paint(x, R9) {
+      const g = this.g, ppm = R9.view0 ? R9.view0.ppm : 30;
+      if (g.cmd && g.cmd.eyes) {
+        const t = g.time;
+        for (const e of g.cmd.eyes) {
+          if (e.t < t) continue;
+          const [u, v] = R9.toScreen(e.x, e.y);
+          x.globalAlpha = Math.min(1, (e.t - t) / 1.5);
+          x.lineWidth = 2;
+          x.strokeStyle = e.a ? TCOL.rojo : "#e9e7dd";
+          x.beginPath();
+          x.arc(u, v, 0.32 * ppm, 0, 6.3);
+          x.stroke();
+          x.globalAlpha = 1;
+        }
+      }
+      if (!this.open) {
+        if (this.arm) {
+          const [u, v] = R9.toScreen(g.inp ? g.inp.wx : 0, g.inp ? g.inp.wy : 0);
+          x.strokeStyle = TCOL[this.tm];
+          x.lineWidth = 2;
+          x.beginPath();
+          x.arc(u, v, 14, 0, 6.3);
+          x.stroke();
+        }
+        return;
+      }
+      const T12 = this.T, col2 = TCOL[this.tm];
+      x.strokeStyle = col2;
+      x.fillStyle = col2;
+      x.lineWidth = 2.5;
+      const o = this.hot && this.cols[this.hot[0]] && this.cols[this.hot[0]][this.hot[1]], c = o && o.c;
+      if (T12.k === "puerta") {
+        const D8 = T12.P.D, t = [-D8.n[1], D8.n[0]], w = D8.w / 2, A3 = R9.toScreen(D8.x - t[0] * w, D8.y - t[1] * w), B = R9.toScreen(D8.x + t[0] * w, D8.y + t[1] * w);
+        x.lineWidth = 5;
+        x.globalAlpha = 0.85;
+        x.beginPath();
+        x.moveTo(...A3);
+        x.lineTo(...B);
+        x.stroke();
+        x.globalAlpha = 1;
+        if (c && c.k === "stack" || o && o.L && /^(Pegaos|Abrid|Revent|Entrad)/.test(o.n)) {
+          const me = g.player.a, e = (me.x - D8.x) * D8.n[0] + (me.y - D8.y) * D8.n[1] >= 0 ? 1 : -1, n = [D8.n[0] * -e, D8.n[1] * -e], r = [-n[1], n[0]], k = c ? c.o : "div", N9 = Math.max(1, membersOf(g, this.tm).length), S18 = [];
+          for (let i = 0; i < N9; i++) {
+            const s = k === "izq" ? -1 : k === "der" ? 1 : i % 2 ? -1 : 1, j = k === "izq" || k === "der" ? i : i >> 1, u = w + 0.42 + j * 0.82;
+            S18.push([D8.x - n[0] * 0.7 + r[0] * u * s, D8.y - n[1] * 0.7 + r[1] * u * s]);
+          }
+          for (const p of S18) {
+            const [u, v] = R9.toScreen(...p);
+            x.globalAlpha = 0.3;
+            x.beginPath();
+            x.arc(u, v, 0.27 * ppm, 0, 6.3);
+            x.fill();
+            x.globalAlpha = 1;
+            x.lineWidth = 1.5;
+            x.stroke();
+          }
+        }
+      } else {
+        const [u, v] = R9.toScreen(T12.x, T12.y), r = T12.k === "persona" ? 0.5 * ppm : 9;
+        x.beginPath();
+        x.arc(u, v, r, 0, 6.3);
+        x.stroke();
+        if (T12.k === "suelo") {
+          x.beginPath();
+          x.arc(u, v, 2, 0, 6.3);
+          x.fill();
+        }
+      }
+    }
+  };
+
   // js/ui/delivery.js
   var D6 = Math.hypot;
   var TAU20 = Math.PI * 2;
@@ -90261,12 +92202,12 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       };
       x.save();
       x.lineCap = "round";
-      const h9 = B && B.hit ? cl6(1 - (t - B.hit.t) / 0.3, 0, 1) : 0;
+      const h92 = B && B.hit ? cl6(1 - (t - B.hit.t) / 0.3, 0, 1) : 0;
       arc(r, 2.4 + bad * Math.abs(Math.sin(t * 9)), s, win2 ? "150,214,140" : `244,${Math.round(247 - 150 * bad)},${Math.round(240 - 170 * bad)}`, k * 0.9);
-      if (this.dA > 0.02) arc(r - 6.5, 2, this.dG, h9 && B.hit.q ? "255,244,214" : "214,178,110", k * this.dA * 0.95);
-      const f = B && B.cT ? (t - B.c0) / B.cT : 9, op = f < 1 && B.c0 !== B.cU ? Math.min(1, f * 9) * (1 - 0.65 * f) : 0, al2 = Math.max(op, h9), bz = h9 && !B.hit.q;
+      if (this.dA > 0.02) arc(r - 6.5, 2, this.dG, h92 && B.hit.q ? "255,244,214" : "214,178,110", k * this.dA * 0.95);
+      const f = B && B.cT ? (t - B.c0) / B.cT : 9, op = f < 1 && B.c0 !== B.cU ? Math.min(1, f * 9) * (1 - 0.65 * f) : 0, al2 = Math.max(op, h92), bz = h92 && !B.hit.q;
       if (al2 > 0.02) {
-        const [qx, qy] = R9.toScreen(dx, dy), D8 = (0.72 + (h9 && !bz ? (1 - h9) * 0.5 : 0.1 * op)) * ppm, w = (0.2 + 0.12 * (op || h9)) * ppm, jt = bz ? Math.sin(t * 60) * 2.5 : 0;
+        const [qx, qy] = R9.toScreen(dx, dy), D8 = (0.72 + (h92 && !bz ? (1 - h92) * 0.5 : 0.1 * op)) * ppm, w = (0.2 + 0.12 * (op || h92)) * ppm, jt = bz ? Math.sin(t * 60) * 2.5 : 0;
         x.translate(qx, qy);
         x.rotate(u);
         x.translate(D8, jt);
@@ -91696,8 +93637,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
             const col2 = !b.alive ? "#3a2220" : b.downed || heavy ? col("no") : hh.bleeds.length ? col("wa") : col("ok"), need = b.alive && (b.downed || hh.bleeds.length), talk = this.fresh("m" + m.name, m.status, 4);
             const med = !b.alive ? "" : b.downed ? `<span class="med">Ca\xEDdo, ${dm} m</span>` : heavy ? `<span class="med">Sangra, ${dm} m</span>` : hh.bleeds.length ? `<span class="med lb">Herido</span>` : "";
             const am2 = !b.alive || b.k9 ? "" : m.human ? b.netAm || "" : m.am ?? b.gun.mag + b.gun.chamber + "/" + b.gun.mags.length;
-            return `<div class="row${b.alive ? "" : " dead"}${need || talk ? " need" : ""}"><span class="bar3" style="background:${col2}"></span><span><span class="nm">${m.name}<small>${ROLES[b.role]?.tag || ""}${rankIx(m.xp) ? `, ${rankOf(m.xp)}` : ""}</small></span><span class="st">${b.alive ? b.downed || hh.bleeds.length ? "" : m.status : "Baja"}</span>${med}</span><span class="am">${am2}</span></div>`;
-          }).join("") + (g.warView && g.warView.u || []).filter((u) => u.f).map((u) => `<div class="row"><span class="bar3" style="background:${col("own")}"></span><span><span class="nm">${esc(u.n)}</span><span class="st">${u.g === "fight" ? "En combate" : `Os sigue, a ${Math.round(Math.hypot(u.x - a.x, u.y - a.y))} m`}</span></span><span class="am">${u.c}</span></div>`).join("");
+            const tq = g.case && !m.human ? teamOf(g, m) : "", sel = tq && g.orderMenu && g.orderMenu.tm !== "oro" && g.orderMenu.tm !== tq;
+            return `<div class="row${b.alive ? "" : " dead"}${need || talk ? " need" : ""}${sel ? " otro" : ""}"><span class="bar3" style="background:${col2}"></span><span><span class="nm"${tq ? ` style="color:${TCOL[tq]}"` : ""}>${m.name}<small>${ROLES[b.role]?.tag || ""}${rankIx(m.xp) ? `, ${rankOf(m.xp)}` : ""}</small></span><span class="st">${b.alive ? b.downed || hh.bleeds.length ? "" : m.status : "Baja"}</span>${med}</span><span class="am">${am2}</span></div>`;
+          }).join("") + (g.case && g.warView && g.warView.o && g.warView.o.cm ? ["oro", "rojo", "azul"].filter((k) => g.warView.o.cm[k] && g.warView.o.cm[k].q).map((k) => `<div class="esp" style="--c:${TCOL[k]}"><b>${TEAMS[k]}, a tu se\xF1al</b><span>${esc(g.warView.o.cm[k].q)}</span></div>`).join("") : "") + (g.warView && g.warView.u || []).filter((u) => u.f).map((u) => `<div class="row"><span class="bar3" style="background:${col("own")}"></span><span><span class="nm">${esc(u.n)}</span><span class="st">${u.g === "fight" ? "En combate" : `Os sigue, a ${Math.round(Math.hypot(u.x - a.x, u.y - a.y))} m`}</span></span><span class="am">${u.c}</span></div>`).join("");
           if (this.geo) {
             this.geo = 0;
             $4("squad").style.top = this.opZ ? Math.round($4("obj").getBoundingClientRect().bottom + 8) + "px" : "";
@@ -91981,6 +93923,11 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         this.scent.duel(x, R9, a, dt);
       }
       drawSigns(x, R9, g, a);
+      if (g.case && g.orderMenu.paint) {
+        x.save();
+        g.orderMenu.paint(x, R9);
+        x.restore();
+      }
       const [px, py] = R9.toScreen(Math.abs((a._dx ?? 1e9) - a.x) < 3 ? a._dx : a.x, Math.abs((a._dy ?? 1e9) - a.y) < 3 ? a._dy : a.y), mx = inp2.sx, my = inp2.sy, d = Math.hypot(inp2.wx - a.x, inp2.wy - a.y);
       this.pin(R9, inp2);
       const M92 = a.mount, over2 = M92 && M92.over && M92.o.ring ? M92.over(Math.atan2(inp2.wy - M92.y, inp2.wx - M92.x)) : 0;
@@ -92255,7 +94202,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           }
           continue;
         }
-        x.strokeStyle = need ? `rgba(220,90,64,${0.7 + 0.3 * pulse})` : col("own");
+        x.strokeStyle = need ? `rgba(220,90,64,${0.7 + 0.3 * pulse})` : g.case && !m.human ? TCOL[teamOf(g, m)] : col("own");
         x.lineWidth = 1.8;
         x.beginPath();
         x.moveTo(sx - 5, sy - 24);
@@ -92388,11 +94335,13 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       if (this.mark && this.mark.t > 0) {
         this.mark.t -= 1 / 60;
         const [ox, oy] = R9.toScreen(this.mark.x, this.mark.y), k = 1 - this.mark.t / 1.6;
-        x.strokeStyle = `rgba(201,178,123,${0.9 * (1 - k)})`;
+        x.strokeStyle = this.mark.col || `rgba(201,178,123,${0.9 * (1 - k)})`;
+        if (this.mark.col) x.globalAlpha = 1 - k;
         x.lineWidth = 2;
         x.beginPath();
         x.arc(ox, oy, 8 + k * 26, 0, TAU);
         x.stroke();
+        x.globalAlpha = 1;
       }
       x.textAlign = "left";
       for (const T12 of pc.threats || []) {
@@ -93531,8 +95480,8 @@ void main(){
         <button class="tb tt" data-key="Escape">\u275A\u275A</button>
       </div>
       <div class="tord" id="tOrd" hidden>
-        <button class="tb" data-key="KeyZ">Seguidme</button><button class="tb" data-key="KeyX">Mantened</button><button class="tb" data-key="KeyY">Id a la mira</button>
-        <button class="tb" data-key="Digit8">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-act="more">M\xE1s \xF3rdenes</button><button class="tb" data-key="KeyP">Pedir apoyo</button>
+        ${this.g.case ? '<button class="tb" data-key="KeyB">Conmigo</button><button class="tb" data-key="KeyU">Limpiar habitaci\xF3n</button><button class="tb" data-key="KeyZ">La que toca</button><button class="tb" data-key="KeyX">Alto</button><button class="tb" data-key="KeyY">Equipo</button><button class="tb" data-key="KeyT">A la se\xF1al</button><button class="tb" data-act="more">\xD3rdenes</button><button class="tb" data-key="KeyP">\xA1Polic\xEDa!</button>' : `<button class="tb" data-key="KeyZ">Seguidme</button><button class="tb" data-key="KeyX">Mantened</button><button class="tb" data-key="KeyY">Id a la mira</button>
+        <button class="tb" data-key="Digit8">Suprimid</button><button class="tb" data-key="KeyB">Reagrupad</button><button class="tb" data-key="KeyT">Fuego libre/alto</button><button class="tb" data-act="mark">Marcar mira</button><button class="tb" data-act="more">M\xE1s \xF3rdenes</button><button class="tb" data-key="KeyP">Pedir apoyo</button>`}
       </div>
       <div id="rotMsg"><b>Gira el m\xF3vil</b><span>Se juega en horizontal</span></div>`;
       document.body.appendChild(root);
@@ -94923,7 +96872,7 @@ void main(){
   }
 
   // js/net/transport.js
-  var PROTO = "uc-v19";
+  var PROTO = "uc-v20";
   var ID_PREFIX = "urbancombat-uc-v1-";
   var ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   var newCode = () => Array.from({ length: 5 }, () => ALPHA[Math.random() * ALPHA.length | 0]).join("");
@@ -97703,6 +99652,7 @@ void main(){
               const a = g.player.a, s = g.floors && g.floors.E[m.i];
               if (m.id === a.id && s) g.floors.climb(a, s, m.up);
             } else if (m.k === "dark") g.events.emit("dark", 1);
+            else if (m.k === "ojo") g.cmd?.spot((m.L || []).slice(0, 12).filter((q) => Array.isArray(q) && q.every(Number.isFinite)));
             else if (m.k === "shout") {
               const a = actor(m.id);
               if (a) g.audio?.speak?.("varan", "police", a.x, a.y, a.id % 4, { loud: 1 });
@@ -99097,7 +101047,8 @@ void main(){
     }
     game.hud = new HUD(game);
     game.orderMenu?.destroy();
-    game.orderMenu = new OrderMenu(game);
+    game.orderMenu = game.case ? new CmdMenu(game) : new OrderMenu(game);
+    ayuda(game.case);
     game.invUI = new InventoryUI(game);
     game.medUI = new MedicalUI(game);
     if (kz) {
@@ -99139,13 +101090,15 @@ void main(){
       if (a !== viewActor() && a !== game.player.a) return;
       R9.cam.x += d;
       game.far = null;
-      if (dy === void 0) return;
-      R9.cam.y += dy;
-      game.camCut = 1;
-      const f = document.getElementById("fundido") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "fundido" }));
-      f.classList.remove("on");
-      void f.offsetWidth;
-      f.classList.add("on");
+      game.flo9 = 1;
+      inp.wx += d;
+      inp.wy += dy || 0;
+      if (R9.view0) {
+        R9.view0.x0 += d;
+        R9.view0.y0 += dy || 0;
+      }
+      xfade.go(d, dy || 0, dy === void 0 ? 0.45 : 0.6);
+      if (dy !== void 0) R9.cam.y += dy;
     });
     game.events.on("dark", () => {
       R9.lamps.cut = 1;
@@ -99558,8 +101511,18 @@ void main(){
     if (L4) game.later(0.7, () => L4.a.alive && L4.callout(best ? "Visto, lo tenemos." : "Recibido, posici\xF3n marcada.", "ack_mark"));
     game.hud.toast(best ? "Hostil marcado" : "Posici\xF3n marcada");
   }
+  var HINT = "";
+  function ayuda(op) {
+    const e = $6("orders");
+    if (!HINT) HINT = e.innerHTML;
+    e.innerHTML = op ? [["\xBA", "\xD3rdenes"], ["Z", "La que toca"], ["U", "Limpiar habitaci\xF3n"], ["B", "Conmigo"], ["X", "Alto"], ["Y", "Equipo"], ["T", "A la se\xF1al"], ["P", "\xA1Polic\xEDa!"]].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join("") + '<span class="sep"></span>' + [["Tab", "Inventario"], ["H", "M\xE9dico"], ["G", "Granada"], ["M", "Mapa"]].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join("") : HINT;
+  }
   function squadOrders() {
     if (zeus.on || game.zeus.body) return;
+    if (game.case) {
+      if (game.player.a.alive && !game.player.a.k9 && !inp.locked) game.orderMenu.keys(inp);
+      return;
+    }
     if (inp.pressed("Mark")) placeMark();
     const sq2 = game.squad.filter((m) => m.a.alive);
     if (!sq2.length && !(game.net && game.lead.options(game.player.a).length) || !game.player.a.alive) return;
@@ -99753,6 +101716,54 @@ void main(){
       arena.every(f, 33);
     }
   }
+  var xfade = {
+    A: null,
+    B: null,
+    t: 0,
+    d: 1,
+    s: null,
+    w: null,
+    mk() {
+      const c = document.createElement("canvas");
+      c.className = "xfade";
+      return c;
+    },
+    go(dx, dy, d) {
+      if (!this.s || !this.B || performance.now() - this.s.at > 250) return;
+      [this.A, this.B] = [this.B, this.A || this.mk()];
+      this.w = { x: this.s.x + dx, y: this.s.y + dy, ppm: this.s.ppm };
+      this.s = null;
+      this.t = this.d = d;
+      this.B.remove();
+      game.renderer.view.after(this.A);
+      this.A.style.opacity = 1;
+    },
+    frame(R9, pa, FL4, dt) {
+      if (this.t > 0 && this.w) {
+        this.t -= dt;
+        const k = clamp(this.t / this.d, 0, 1), v = R9.view0, [sx, sy] = R9.toScreen(this.w.x, this.w.y);
+        this.A.style.opacity = (k * k * (3 - 2 * k)).toFixed(3);
+        this.A.style.transform = `translate(${(sx - innerWidth / 2).toFixed(1)}px,${(sy - innerHeight / 2).toFixed(1)}px) scale(${(v.ppm / this.w.ppm).toFixed(4)})`;
+        if (this.t <= 0) {
+          this.A.remove();
+          this.w = null;
+        }
+      }
+      const by = (p) => Math.hypot(p[0] - pa.x, p[1] - pa.y) < 2.6;
+      if (!FL4.well(pa.x, pa.y, 0.4) && !FL4.E.some((s) => by(s.a) || by(s.b))) {
+        this.s = null;
+        return;
+      }
+      const c = this.B || (this.B = this.mk()), V4 = R9.view;
+      if (c.width !== V4.width || c.height !== V4.height) {
+        c.width = V4.width;
+        c.height = V4.height;
+      }
+      c.getContext("2d").drawImage(V4, 0, 0);
+      const [x, y2] = R9.toWorld(innerWidth / 2, innerHeight / 2);
+      this.s = { x, y: y2, ppm: R9.view0.ppm, at: performance.now() };
+    }
+  };
   function frame(now2) {
     if (!game.running && !game.ended) return;
     raf = requestAnimationFrame(frame);
@@ -99845,16 +101856,16 @@ void main(){
       const B = W5.bld[b];
       if (!B) continue;
       const inside4 = FL4 && B.fl !== void 0 ? FI && B.fl === FV.lv || Z3 && zeus.inner : Z3 ? zeus.inner : !(pa.ride && pa.ride.z > 3) && B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05);
-      B.alpha += ((inside4 ? 0 : 1) - B.alpha) * Math.min(1, rt2 * 7);
+      B.alpha += ((inside4 ? 0 : 1) - B.alpha) * (game.flo9 ? 1 : Math.min(1, rt2 * 7));
       const c = game.roofProps[b];
       if (c && !c.destroyed) c.alpha = B.alpha;
     }
-    game.scenery.veil(Z3 ? null : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.eyeZ : 0.5, r: game.eyeR || 66 }, rt2);
+    game.scenery.veil(Z3 ? null : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.eyeZ : 0.5, r: game.eyeR || 66 }, game.flo9 ? 1 : rt2);
     for (const ai of game.hostiles.concat(game.civs || [])) {
       const a = ai.a;
       if (!a.rig || a.asleep) continue;
       const tgt = Z3 || a._vis || !a.alive && a._seenDead ? 1 : 0;
-      a.rig.root.alpha += (tgt - a.rig.root.alpha) * Math.min(1, rt2 * 9);
+      a.rig.root.alpha += (tgt - a.rig.root.alpha) * (game.flo9 ? 1 : Math.min(1, rt2 * 9));
       a.rig.root.visible = a.rig.root.alpha > 0.02;
     }
     if (pa.team === 1 || game._foeV) {
@@ -99934,6 +101945,8 @@ void main(){
       R9.compShader.uniforms.uExpo = game.env.expo * game.adX * (Z3 ? dk > 0.5 ? 1.7 : 0.82 : pa.alive ? k2 : lerp(1, 0.8, dk));
     }
     R9.frame({ haze: game.gunFx.haze, time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z3 || pa.ride && pa.ride.z > 3 ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.mount ? pa.mount.z + 0.35 : pa.eyeZ : 0.5, r: game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt2 * 3)) }, post: post2 });
+    game.flo9 = 0;
+    if (FL4) xfade.frame(R9, pa, FL4, dt);
     R9.adaptive(game.dtMs);
     game.audio.update(rt2, { listener: Z3 ? { x: cam.x, y: cam.y } : { x: pa.x, y: pa.y }, indoor: !Z3 && W5.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H15.blood) / 1500, 0, 1) + (H15.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
     if (!game.paused) {

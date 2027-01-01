@@ -211,7 +211,7 @@ export class Actor {
       } if (!hit) break;
     }
     // separación entre personajes
-    for (const o of near(this.g, this.x, this.y, 0.5)) { if (o === this || !o.alive || o.veh || o.trans) continue; const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy); if (d < 0.5 && d > 1e-4) { const p = (0.5 - d) * 0.5; this.x += (dx / d) * p; this.y += (dy / d) * p; } }
+    for (const o of near(this.g, this.x, this.y, 0.5)) { if (o === this || !o.alive || o.veh || o.trans) continue; const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy); if (d < 0.5 && d > 1e-4) { const ours = this.g.case && o.team === 0 && this.team === 0 && !o.captive, R0 = ours && (this.human || o.human) ? 0.3 : 0.5; if (d > R0) continue; const p = (R0 - d) * 0.5; this.x += (dx / d) * p; this.y += (dy / d) * p; } }
   }
   onStep() {
     const g = this.g, W = g.world, i = W.idx(this.x, this.y); if (i < 0) return;

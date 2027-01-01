@@ -53,6 +53,7 @@ import { wardrobe } from './sim/kit.js';
 import { arena } from './core/arena.js';
 import { Mesa, raidReport } from './ui/mesa.js';
 import { DoorWheel } from './ui/doorwheel.js';
+import { CmdMenu } from './ui/ronmenu.js';
 import { DoorFx } from './render/doorFx.js';
 import { Lobby } from './net/lobby.js';
 import { Friends } from './ui/friends.js';
@@ -285,12 +286,12 @@ async function boot(cfg) {
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
   { const S = theatre.pl.sel; game.tac = { mk: JSON.parse(JSON.stringify(S.mk || [])), rt: JSON.parse(JSON.stringify(S.rt || [])) }; } // ruta y marcadores del plan
   game.dwheel?.destroy(); game.dwheel = null; if (game.dkit) { game.dwheel = new DoorWheel(game, inp); game.doorFx = new DoorFx(game); }
-  game.hud = new HUD(game); game.orderMenu?.destroy(); game.orderMenu = new OrderMenu(game);
+  game.hud = new HUD(game); game.orderMenu?.destroy(); game.orderMenu = game.case ? new CmdMenu(game) : new OrderMenu(game); ayuda(game.case);
   game.invUI = new InventoryUI(game); game.medUI = new MedicalUI(game); if (kz) { game.libUI = new LibUI(game); game.events.on('radio', () => game.openRadio()); if (game.lib) { game.lib.save = () => KZ.save(game.lib.pack()); arena.every(() => { if (game.running && !game.ended && !game.paused) game.lib.save(); }, 60000); arena.on(window, 'pagehide', () => { if (game.running && !game.ended) game.lib.save(); }); } } zeus.attach(game, { close: closeUI, map: openMap, pause: togglePause });
   game.events.on('bolt', (x, y) => { const R = Math.random, zig = (x0, y0, x1, y1, n, s) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = i && i < n ? s : 0; return [x0 + (x1 - x0) * t + (R() - 0.5) * e, y0 + (y1 - y0) * t + (R() - 0.5) * e * 0.5]; }), M = zig(x + (R() - 0.5) * 8, y - 17, x, y, 11, 2.2); (game.bolts || (game.bolts = [])).push({ x, y, t: 0, L: [{ w: 1, p: M }, ...[3, 5, 8].map((i) => ({ w: 0.5, p: zig(...M[i], M[i][0] + (R() - 0.5) * 9, M[i][1] + 3 + R() * 3, 5, 1.4) }))] }); });
   // el reloj de Karzhán: la luz cambia sola; las sombras del suelo y las de la gente siguen al sol
   if (game.clock) { let lab = ''; const sky = (E, move, jump) => { R.sky(E, move, jump); const s = E.real || E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; if (E.label !== lab) { lab = E.label; $('objK').textContent = `${D.name}, ${lab}`; } }; game.events.on('sky', sky); sky(game.env, true); }
-  game.events.on('floor', (a, d, lv, dy) => { if (a !== viewActor() && a !== game.player.a) return; R.cam.x += d; game.far = null; if (dy === undefined) return; R.cam.y += dy; game.camCut = 1; const f = document.getElementById('fundido') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fundido' })); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); });
+  game.events.on('floor', (a, d, lv, dy) => { if (a !== viewActor() && a !== game.player.a) return; R.cam.x += d; game.far = null; game.flo9 = 1; inp.wx += d; inp.wy += dy || 0; if (R.view0) { R.view0.x0 += d; R.view0.y0 += dy || 0; } /* el puntero también cambia de piso: si no, la cámara da un tirón */ xfade.go(d, dy || 0, dy === undefined ? 0.45 : 0.6); if (dy !== undefined) R.cam.y += dy; });
   game.events.on('dark', () => { R.lamps.cut = 1; game.lights = game.lights.filter((l) => !l.on || l.kind === 'lamp' && l.out); game.night = true; R.rebake(); });
   game.events.on('env', (E) => { game.renderer.setEnvironment(E); game.renderer.rebake(); const s = E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; $('objK').textContent = `${D.name}, ${E.label}`; });
   if (touchCapable() && !game.touch) { { const antes = new Set(document.body.children); game.touch = new TouchControls(game, inp); for (const e of document.body.children) if (!antes.has(e)) own.add(e); } game.zoomT = Math.min(game.zoomT || 1, game.case ? 1.2 : 0.8); }
@@ -409,8 +410,11 @@ function placeMark() {
   if (L) game.later(0.7, () => L.a.alive && L.callout(best ? 'Visto, lo tenemos.' : 'Recibido, posición marcada.', 'ack_mark'));
   game.hud.toast(best ? 'Hostil marcado' : 'Posición marcada');
 }
+// la tira de teclas de abajo: en un edificio, las órdenes son otras
+let HINT = ''; function ayuda(op) { const e = $('orders'); if (!HINT) HINT = e.innerHTML; e.innerHTML = op ? [['º', 'Órdenes'], ['Z', 'La que toca'], ['U', 'Limpiar habitación'], ['B', 'Conmigo'], ['X', 'Alto'], ['Y', 'Equipo'], ['T', 'A la señal'], ['P', '¡Policía!']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('') + '<span class="sep"></span>' + [['Tab', 'Inventario'], ['H', 'Médico'], ['G', 'Granada'], ['M', 'Mapa']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('') : HINT; }
 function squadOrders() {
   if (zeus.on || game.zeus.body) return; // ni desde Zeus ni desde el cuerpo de otro se manda al equipo
+  if (game.case) { if (game.player.a.alive && !game.player.a.k9 && !inp.locked) game.orderMenu.keys(inp); return; }
   if (inp.pressed('Mark')) placeMark();
   const sq = game.squad.filter((m) => m.a.alive); if ((!sq.length && !(game.net && game.lead.options(game.player.a).length)) || !game.player.a.alive) return;
   const P = game.player.a, H = game.hud;
@@ -471,6 +475,16 @@ function advance(now) {
 function keepAlive() {
   const f = () => { if (document.hidden && game.running && !game.ended && game.net) advance(performance.now()); }; try { const u = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'])), w = new Worker(u); w.onmessage = f; w.onerror = () => arena.every(f, 33); arena.add(() => { w.terminate(); URL.revokeObjectURL(u); }); } catch (e) { arena.every(f, 33); }
 }
+// de un piso a otro la cámara no salta, pero lo que rodea a la escalera es otro sitio: lo último que se vio se queda encima, pegado al suelo, y se deshace
+const xfade = {
+  A: null, B: null, t: 0, d: 1, s: null, w: null,
+  mk() { const c = document.createElement('canvas'); c.className = 'xfade'; return c; },
+  go(dx, dy, d) { if (!this.s || !this.B || performance.now() - this.s.at > 250) return; [this.A, this.B] = [this.B, this.A || this.mk()]; this.w = { x: this.s.x + dx, y: this.s.y + dy, ppm: this.s.ppm }; this.s = null; this.t = this.d = d; this.B.remove(); game.renderer.view.after(this.A); this.A.style.opacity = 1; },
+  frame(R, pa, FL, dt) {
+    if (this.t > 0 && this.w) { this.t -= dt; const k = clamp(this.t / this.d, 0, 1), v = R.view0, [sx, sy] = R.toScreen(this.w.x, this.w.y); this.A.style.opacity = (k * k * (3 - 2 * k)).toFixed(3); this.A.style.transform = `translate(${(sx - innerWidth / 2).toFixed(1)}px,${(sy - innerHeight / 2).toFixed(1)}px) scale(${(v.ppm / this.w.ppm).toFixed(4)})`; if (this.t <= 0) { this.A.remove(); this.w = null; } }
+    const by = (p) => Math.hypot(p[0] - pa.x, p[1] - pa.y) < 2.6; if (!FL.well(pa.x, pa.y, 0.4) && !FL.E.some((s) => by(s.a) || by(s.b))) { this.s = null; return; } const c = this.B || (this.B = this.mk()), V = R.view; if (c.width !== V.width || c.height !== V.height) { c.width = V.width; c.height = V.height; } c.getContext('2d').drawImage(V, 0, 0); const [x, y] = R.toWorld(innerWidth / 2, innerHeight / 2); this.s = { x, y, ppm: R.view0.ppm, at: performance.now() };
+  },
+};
 function frame(now) {
   if (!game.running && !game.ended) return; raf = requestAnimationFrame(frame);
   game.frameN = (game.frameN || 0) + 1; const dt = advance(now);
@@ -502,10 +516,10 @@ function frame(now) {
   if (cam.shake > ui.shake * 1.2) cam.shake = ui.shake * 1.2; cam.shake *= Math.exp(-rt * 9); const kick = cam.kick || 0, kk = kick * ui.shake; cam.kx = -Math.cos(pa.aim) * kk; cam.ky = -Math.sin(pa.aim) * kk; cam.kick = kick * Math.exp(-rt * 15);
   // techos: se ocultan en el edificio donde está el operador
   if (game.stream) game.scenery.update();
-  const FL = game.floors, FV = FL && FL.at(pa.x, pa.y), FI = FL && (W.bid[W.idx(pa.x, pa.y)] > 0); if (FL) R.flo = FV.r; for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = FL && B.fl !== undefined ? FI && B.fl === FV.lv || (Z && zeus.inner) : Z ? zeus.inner : !(pa.ride && pa.ride.z > 3) && B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * Math.min(1, rt * 7); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
-  game.scenery.veil(Z ? null : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.eyeZ : 0.5, r: game.eyeR || 66 }, rt);
+  const FL = game.floors, FV = FL && FL.at(pa.x, pa.y), FI = FL && (W.bid[W.idx(pa.x, pa.y)] > 0); if (FL) R.flo = FV.r; for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = FL && B.fl !== undefined ? FI && B.fl === FV.lv || (Z && zeus.inner) : Z ? zeus.inner : !(pa.ride && pa.ride.z > 3) && B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * (game.flo9 ? 1 : Math.min(1, rt * 7)); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
+  game.scenery.veil(Z ? null : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.eyeZ : 0.5, r: game.eyeR || 66 }, game.flo9 ? 1 : rt);
   // los hostiles aparecen y desaparecen poco a poco según se les vea (a._vis lo calcula la simulación)
-  for (const ai of game.hostiles.concat(game.civs || [])) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = Z || a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * Math.min(1, rt * 9); a.rig.root.visible = a.rig.root.alpha > 0.02; }
+  for (const ai of game.hostiles.concat(game.civs || [])) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = Z || a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * (game.flo9 ? 1 : Math.min(1, rt * 9)); a.rig.root.visible = a.rig.root.alpha > 0.02; }
   // con el control de un miliciano, a quien hay que descubrir es a los nuestros
   if (pa.team === 1 || game._foeV) { game._foeV = pa.team === 1; for (const a of game.actors) if (a.team === 0 && a.rig) { if (!game._foeV && a.rig.root.alpha < 0.995) game._foeV = true; const t = Z || pa.team !== 1 || a._visM || !a.alive ? 1 : 0; a.rig.root.alpha += (t - a.rig.root.alpha) * Math.min(1, rt * 9); } }
   // efectos y personajes
@@ -535,6 +549,7 @@ function frame(now) {
   // el ojo: adaptación a la oscuridad y al deslumbramiento
   { const dk = game.env.dark ?? (game.night ? 1 : 0), eye = game.eyeA || (game.eyeA = new Eye()), k = eye.update(rt, { dark: dk, nv: game.nvK, nvK: { amber: 0.55, white: 0.38 }[opts.nvg] || 0.3, indoor: W.indoor(pa.x, pa.y), own: pa.flashlight, x: pa.lx, y: pa.ly, lights, los: (x, y) => W.los(pa.lx, pa.ly, 1.5, x, y, 1.4) }); R.compShader.uniforms.uExpo = game.env.expo * game.adX * (Z ? (dk > 0.5 ? 1.7 : 0.82) : pa.alive ? k : lerp(1, 0.8, dk)); }
   R.frame({ haze: game.gunFx.haze, time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z || (pa.ride && pa.ride.z > 3) ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
+  game.flo9 = 0; if (FL) xfade.frame(R, pa, FL, dt);
   R.adaptive(game.dtMs);
   game.audio.update(rt, { listener: Z ? { x: cam.x, y: cam.y } : { x: pa.x, y: pa.y }, indoor: !Z && W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
   if (!game.paused) { game.hud.update(rt, inp); game.medUI.update(); game.invUI.update(); game.libUI?.update(); }

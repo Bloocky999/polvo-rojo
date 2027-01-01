@@ -65,6 +65,6 @@ export class DoorKit {
   zap(id, x, y, b) { this.fx.push({ id, x, y, b, t: this.g.time + 5 }); const a = this.g.actors.find((o) => o.id === id); this.g.audio?.zap?.(x, y); if (a) this.g.fx.light?.(a.x, a.y, 1.2, 3, [0.6, 0.8, 1], 1.4, 0.05, 1); }
   // ---------------------------------------------------------------- estado, aquí y en las demás máquinas
   set(d, q) { this.apply(d, q); this.tell(d, q); } tell(d, q) { const N = this.g.net; if (N && N.isHost) N.T.broadcast(Object.assign({ t: 'dk', i: d.idx }, q)); }
-  apply(d, q) { if (q.w !== undefined) d.wedge = q.w; if (q.c !== undefined) d.charge = q.c ? { by: q.c } : null; if (q.k && d.trap) d.trap.known = 1; if (q.o && d.trap) { d.trap.off = 1; d.trap.known = 1; } if (q.b) d.strong = false; if (q.lk === 0) { d.locked = false; delete d.lockHP; } this.g.events.emit('doorkit', d, q); }
+  apply(d, q) { if (q.w !== undefined) d.wedge = q.w; if (q.c !== undefined) d.charge = q.c ? { by: q.c } : null; if (q.k && d.trap) d.trap.known = 1; if (q.o && d.trap) { d.trap.off = 1; d.trap.known = 1; } if (q.b) d.strong = false; if (q.n) d.kn = 1; if (q.lk === 0) { d.locked = false; delete d.lockHP; } this.g.events.emit('doorkit', d, q); }
   onNet(m) { if (m.z) { this.zap(m.a, m.x, m.y, m.b); return; } const d = this.g.doors.get(m.i); if (!d) return; if (m.r) { this.ring(d); return; } this.apply(d, m); }
 }

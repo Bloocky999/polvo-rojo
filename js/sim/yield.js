@@ -35,9 +35,9 @@ export class Yields {
   tick(p, dt) {
     const g = this.g, a = p.a; if (a.gone || !a.alive) { this.L.splice(this.L.indexOf(p), 1); return; } if (p.st === 2) { this.lead(p, dt); return; }
     a.health.update(dt, 1); if (a.health.dead) { a.die(a.lastHitFrom ? Math.atan2(a.y - a.lastHitFrom[1], a.x - a.lastHitFrom[0]) : a.aim, a.lastBy || null); return; } a.updateAct(dt); a.move(dt, 0, 0, 10, 16); a.crouch = p.st === 1 || p.low; if (!a.act) a.startAct(p.st ? 'cower' : 'hands', 99, { loop: true });
-    const U = this.ours().filter((o) => dist(o.x, o.y, a.x, a.y) < 16), n = U.sort((q, r) => dist(q.x, q.y, a.x, a.y) - dist(r.x, r.y, a.x, a.y))[0]; if (n && !p.st) a.aim += clamp(angDiff(Math.atan2(n.y - a.y, n.x - a.x), a.aim), -dt * 3, dt * 3); if (p.st) return; if (!p.low && n && dist(n.x, n.y, a.x, a.y) < 5 && g.time - p.t > 2.5 && !p.fake) p.low = 1; // de cerca, se pone de rodillas; el que finge, no
+    const U = this.ours().filter((o) => dist(o.x, o.y, a.x, a.y) < 16), n = U.sort((q, r) => dist(q.x, q.y, a.x, a.y) - dist(r.x, r.y, a.x, a.y))[0]; if (p.back !== undefined && !p.st) a.aim += clamp(angDiff(p.back, a.aim), -dt * 4, dt * 4); else if (n && !p.st) a.aim += clamp(angDiff(Math.atan2(n.y - a.y, n.x - a.x), a.aim), -dt * 3, dt * 3); if (p.st) return; if (!p.low && n && dist(n.x, n.y, a.x, a.y) < 5 && g.time - p.t > 2.5 && !p.fake) p.low = 1; // de cerca, se pone de rodillas; el que finge, no
     // el que finge espera a que nadie lo apunte
-    if (p.fake && g.time - p.t > 2.4) { const cov = U.some((o) => (o.k9 ? dist(o.x, o.y, a.x, a.y) < 4.5 : on(o, a, 0.34)) && g.world.los(o.x, o.y, 1.4, a.x, a.y, 1)); p.free = cov || !n || dist(n.x, n.y, a.x, a.y) > 13 ? 0 : (p.free || 0) + dt; if (p.free > 0.8) { this.turn(p, n); return; } }
+    if (p.fake && p.back === undefined && g.time - p.t > 2.4) { const cov = U.some((o) => (o.k9 ? dist(o.x, o.y, a.x, a.y) < 4.5 : on(o, a, 0.34)) && g.world.los(o.x, o.y, 1.4, a.x, a.y, 1)); p.free = cov || !n || dist(n.x, n.y, a.x, a.y) > 13 ? 0 : (p.free || 0) + dt; if (p.free > 0.8) { this.turn(p, n); return; } }
     if (!n && g.time - p.t > 70 && !U.length) { const near1 = this.ours().some((o) => dist(o.x, o.y, a.x, a.y) < 60); if (!near1) this.slip(p); } // si os olvidáis de él, se marcha
   }
   slip(p) { this.L.splice(this.L.indexOf(p), 1); this.g.zeus.gone(p.a); }
