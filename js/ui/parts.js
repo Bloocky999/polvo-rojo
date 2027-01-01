@@ -3,7 +3,7 @@
 import { ART, PAL } from './gunArt.js';
 import { ITEM_ART } from './itemArt.js';
 import { drawGunVector } from './guns.js';
-import { CAN, GRIP, RAIL } from '../sim/weapons.js';
+import { CAN, GRIP, RAIL, isPistol } from '../sim/weapons.js';
 // en medios milímetros, sobre el dibujo de cada arma: boca del cañón, raíl de debajo, de arriba (las) y del costado (ilu), y hueco del cargador
 export const SOCK = {
   m4: { muz: [1681, 211], rail: [1075, 282], las: [1098, 152], ilu: [1086, 214], mag: [[655, 388], [806, 360], [838, 360], [890, 640], [660, 640]] }, m4gl: { muz: [1681, 191], las: [1152, 154], ilu: [1108, 196], mag: [[742, 366], [884, 338], [934, 590], [742, 590]], gl: [[868, 262], [1500, 262], [1500, 252], [1660, 252], [1660, 352], [1385, 380], [1030, 384], [1000, 420], [870, 420]] },
@@ -11,7 +11,7 @@ export const SOCK = {
 };
 // supresor de cada arma. back: cuánto se mete hacia atrás (tapa el apagallamas) · len, r: largo y radio · o: dónde está su origen en el dibujo
 const C556 = { k: 'sup556', back: 92, len: 330, r: 40, o: [8, 48] }, C762 = { k: 'sup762', back: 104, len: 400, r: 42, o: [8, 50] }, C9 = { k: 'sup9', back: 6, len: 260, r: 34, o: [8, 42] };
-export const canOf = (id) => (id === 'g19' ? C9 : id === 'mk14' ? C762 : C556);
+export const canOf = (id) => (isPistol(id) ? C9 : id === 'mk14' ? C762 : C556);
 // lo que alarga el arma
 export const canExt = (id) => { const c = canOf(id); return c.len - c.back + 10; };
 const P2 = new Map(), of = (key, A) => { let L = P2.get(key); if (!L) P2.set(key, (L = A.L.map(([c, d]) => [typeof c === 'number' ? PAL[c] : c, new Path2D(d)]))); return L; };

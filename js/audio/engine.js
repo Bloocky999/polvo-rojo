@@ -4,7 +4,7 @@
 // - Retardo por la velocidad del sonido (343 m/s): el chasquido llega antes que el disparo
 // - Reverberación orgánica con las paredes de cada sitio (room.js) o, si se elige en Opciones, por salas fijas (habitación, nave, callejón...)
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
-import { fill } from '../sim/weapons.js';
+import { fill, isPistol } from '../sim/weapons.js';
 import { cut, fall, mix, power } from './far.js';
 import { Space } from './space.js';
 import { Voices, output } from './mixer.js';
@@ -138,7 +138,7 @@ export class AudioEngine {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
     if (d < 30 && this.buf.has('mech_' + w)) this.play('mech_' + w, x, y, { pr: P, gain: (isPlayer ? 0.34 : 0.6) * clamp(1.2 - d / 25, 0, 1), wet: 0.15 }); // cerrojo y eslabones de la cinta
     if (sil) { // con supresor (realBank.js: tomas de verdad): falta el estampido, pero no el chasquido de la bala, que es fuerte y se oye lejos. Cerca se oye además el arma
-const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : w === 'pkm' || w === 'svd' || w === 'm240' ? 'mk14' : 'm4', Z = this.loudAt(P, 5, 3.6), k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), a = 'guns_' + s, b = 'gunsf_' + s, n = 1 / (1 + (d / 110) ** 2);
+const R = isPistol(w) ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : isPistol(w) ? 'g19' : w === 'pkm' || w === 'svd' || w === 'm240' ? 'mk14' : 'm4', Z = this.loudAt(P, 5, 3.6), k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), a = 'guns_' + s, b = 'gunsf_' + s, n = 1 / (1 + (d / 110) ** 2);
       this.play(a, x, y, { pr: Z, gain: (isPlayer ? 0.78 : 1.35) * Math.sqrt(n) * k, wet: isPlayer ? 0.6 : 0.5, rate: (w === 'm249' ? 0.88 : 1) * rnd(0.975, 1.025) }); if (n < 0.97) this.play(b, x, y, { pr: Z, gain: 1.35 * Math.sqrt(1 - n) * k * this.even(b, a), wet: 0.4, rate: rnd(0.96, 1.03) }); this.deafBy(w, x, y, 1, d); return;
     }
     // el mismo tiro, cada vez más lejos: la toma de cerca pasa por el filtro del aire y, muy poco a poco, entran las de media y larga distancia, igualadas de volumen

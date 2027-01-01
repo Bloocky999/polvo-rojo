@@ -42912,7 +42912,7 @@ void main(void)\r
       this.warnGun(gun, inp2);
       if (inp2.pressed("Digit1") && !a.veh) a.switchGun(0);
       if (inp2.pressed("Digit2") && !a.veh) {
-        const k = a.guns.findIndex((q) => q.id === "g19");
+        const k = a.guns.indexOf(a.inv?.slots.sidearm?.gun);
         if (k >= 0) a.switchGun(k);
       }
       if (inp2.pressed("Digit3") && !a.veh && a.tube >= 0) {
@@ -43532,7 +43532,7 @@ void main(void)\r
   var C556 = { k: "sup556", back: 92, len: 330, r: 40, o: [8, 48] };
   var C762 = { k: "sup762", back: 104, len: 400, r: 42, o: [8, 50] };
   var C9 = { k: "sup9", back: 6, len: 260, r: 34, o: [8, 42] };
-  var canOf = (id) => id === "g19" ? C9 : id === "mk14" ? C762 : C556;
+  var canOf = (id) => isPistol(id) ? C9 : id === "mk14" ? C762 : C556;
   var canExt = (id) => {
     const c = canOf(id);
     return c.len - c.back + 10;
@@ -86891,9 +86891,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       const P5 = this.prop(x, y2, z), d = P5.d;
       if (d < 30 && this.buf.has("mech_" + w)) this.play("mech_" + w, x, y2, { pr: P5, gain: (isPlayer ? 0.34 : 0.6) * clamp(1.2 - d / 25, 0, 1), wet: 0.15 });
       if (sil) {
-        const R10 = w === "g19" ? 110 : 300;
+        const R10 = isPistol(w) ? 110 : 300;
         if (d > R10) return;
-        const s = this.buf.has("guns_" + w) ? w : w === "pkm" || w === "svd" || w === "m240" ? "mk14" : "m4", Z4 = this.loudAt(P5, 5, 3.6), k = Math.pow(clamp(1 - d / R10, 0, 1), 0.7), a2 = "guns_" + s, b2 = "gunsf_" + s, n2 = 1 / (1 + (d / 110) ** 2);
+        const s = this.buf.has("guns_" + w) ? w : isPistol(w) ? "g19" : w === "pkm" || w === "svd" || w === "m240" ? "mk14" : "m4", Z4 = this.loudAt(P5, 5, 3.6), k = Math.pow(clamp(1 - d / R10, 0, 1), 0.7), a2 = "guns_" + s, b2 = "gunsf_" + s, n2 = 1 / (1 + (d / 110) ** 2);
         this.play(a2, x, y2, { pr: Z4, gain: (isPlayer ? 0.78 : 1.35) * Math.sqrt(n2) * k, wet: isPlayer ? 0.6 : 0.5, rate: (w === "m249" ? 0.88 : 1) * rnd(0.975, 1.025) });
         if (n2 < 0.97) this.play(b2, x, y2, { pr: Z4, gain: 1.35 * Math.sqrt(1 - n2) * k * this.even(b2, a2), wet: 0.4, rate: rnd(0.96, 1.03) });
         this.deafBy(w, x, y2, 1, d);

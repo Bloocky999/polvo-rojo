@@ -178,7 +178,7 @@ export class PlayerCtl {
     if (inp.pressed('KeyR') && !bandaging) { if (gun.jam) { if (a.startClear()) g.hud?.toast('Desencasquillando'); } else if (gun.reload >= 0) { if (g.time - (this.rAt ?? -9) < 0.5) a.rushReload(); } else if ((w.barrel && gun.heat > 0.3) || canCheck(gun)) this.rHold = 0; else doReload(); }
     if (this.rHold >= 0) { this.rHold += dt; if (!inp.held('KeyR')) { this.rHold = -1; doReload(); } else if (w.barrel && gun.heat > 0.3) { if (this.rHold > 0.45) { this.rHold = -1; if (a.startBarrel()) g.hud?.toast('Cambiando el cañón'); } } else if (this.rHold > 0.28) { this.rHold = -1; a.checkMag(); } }
     this.warnGun(gun, inp);
-    if (inp.pressed('Digit1') && !a.veh) a.switchGun(0); if (inp.pressed('Digit2') && !a.veh) { const k = a.guns.findIndex((q) => q.id === 'g19'); if (k >= 0) a.switchGun(k); }
+    if (inp.pressed('Digit1') && !a.veh) a.switchGun(0); if (inp.pressed('Digit2') && !a.veh) { const k = a.guns.indexOf(a.inv?.slots.sidearm?.gun); if (k >= 0) a.switchGun(k); }
     // lanzagranadas bajo el cañón: 3 lo alterna; V recorre los modos del fusil y después el M203
     if (inp.pressed('Digit3') && !a.veh && a.tube >= 0) { const i = a.tube; if (a.gi === i) a.switchGun(0); else { a.switchGun(i); const G = a.guns[i]; g.hud?.toast(`${AMMO[G.ammo].name}. J cambia de tubo${G.ammo === 'at4cs' ? '' : '; deja 4 m libres detrás'}`); } }
     else if (inp.pressed('Digit3') && !a.veh) { if (a.primary && a.primary.gl) a.toggleGL(); else g.hud?.toast('Tu arma no lleva lanzagranadas'); }
