@@ -35,7 +35,7 @@ import { track, lost, reloading, topUp, giveGround } from './drill.js';
 import { followPost, LEASH } from './post.js';
 import { bare } from './bare.js';
 import { stunned } from './stun.js';
-import { CAN, RAIL, isPistol } from './weapons.js';
+import { CAN, RAIL, isPistol, goma } from './weapons.js';
 import { carry } from './resupply.js';
 import { medic, taken, fallen } from './medic.js';
 import { give, canToss, lift, mine, claim, kneels } from './care.js';
@@ -1224,6 +1224,7 @@ export class FriendlyAI extends AI {
     // el equipo dispara con precisión de profesional: sin el error de distancia de la milicia
     const gunAim = a.gun.w;
     if (gun.cd > 0 || this.reactT > 0) return;
+    if (goma(gun) && this.P && this.P.stunT > this.g.time + 0.5) return; // ya está doblado: se le deja rendirse
     const tAng = Math.atan2(ty - a.ly, tx - a.lx); if (Math.abs(angDiff(tAng, a.aim)) > 0.1 || this.allyInLine(tx, ty)) return;
     if (gun.w.launcher) return;
     if (this.burst <= 0) { if (this.burstCD > 0) return; this.burst = this.role === 'mg' ? RG.int(6, 14) : gun.w.modes.length === 1 && gun.w.modes[0] === 'SEMI' ? 1 : dist(a.x, a.y, tx, ty) > 45 ? RG.int(1, 2) : RG.int(2, 4); }

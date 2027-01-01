@@ -71,8 +71,9 @@ export class ActorView {
   // (el sombreador la recorta a lo que el operador tiene a la vista). De 0 a 1
   tell(a, x, y, dt) {
     const g = this.g, V = g.viewer && !g.viewer.gone ? g.viewer : g.player && g.player.a; if (!a.team || !a.alive || a._vis || !V || !V.alive || V.team === a.team || a.veh || a.ride) { this.tk = Math.max(0, (this.tk || 0) - dt * 4); return a._vis ? 0 : this.tk; }
-    if ((this.tkT = (this.tkT || 0) - dt) <= 0) { this.tkT = 0.1; const W = g.world, L = [], h = a.crouch ? 1.15 : 1.75, sd = g.sunShadow || [0.5, -0.2]; if ((g.env ? g.env.dark ?? (g.night ? 1 : 0) : 0) < 0.9) L.push(sd); const R = g.renderer.lamps; if (R && R.on) for (const l of R.list) { const d = Math.hypot(l.x - x, l.y - y); if (d < 15 && d > 0.2) L.push([(x - l.x) / (l.z - 1), (y - l.y) / (l.z - 1)]); }
-      this.tw = Math.hypot(x - V.x, y - V.y) < 45 && L.some((s) => { const m = Math.hypot(s[0], s[1]), q = m > 1.9 ? 1.9 / m : 1; return [0.55, 0.8, 1].some((k) => W.losHard(V.lx, V.ly, V.eyeZ, x + s[0] * q * h * k, y + s[1] * q * h * k, 0.05)); }) ? 1 : 0; }
+    if ((this.tkT = (this.tkT || 0) - dt) <= 0) { this.tkT = 0.1; const W = g.world, L = [], h = a.crouch ? 1.15 : 1.75, sd = g.sunShadow || [0.5, -0.2], cerca = Math.hypot(x - V.x, y - V.y) < 45; this.tl = new Set(); // solo la luz que le da de verdad, y solo el trozo de sombra que no queda detrás de una pared
+      if (cerca) { if ((g.env ? g.env.dark ?? (g.night ? 1 : 0) : 0) < 0.9 && !W.roofed(x, y)) L.push([...sd, null]); const R = g.renderer.lamps; if (R && R.on) for (const l of R.list) { const d = Math.hypot(l.x - x, l.y - y); if (d < 15 && d > 0.2 && W.losHard(x, y, 1.5, l.x, l.y, 1.9)) L.push([(x - l.x) / (l.z - 1), (y - l.y) / (l.z - 1), l]); } }
+      this.tw = 0; for (const s of L) { const m = Math.hypot(s[0], s[1]), q = m > 1.9 ? 1.9 / m : 1; if ([0.55, 0.8, 1].some((k) => { const u = x + s[0] * q * h * k, v = y + s[1] * q * h * k; return W.losHard(x, y, 0.6, u, v, 0.1) && W.losHard(V.lx, V.ly, V.eyeZ, u, v, 0.05); })) { this.tw = 1; this.tl.add(s[2]); } } }
     this.tk = (this.tk || 0) + ((this.tw || 0) - (this.tk || 0)) * Math.min(1, dt * 10); return this.tk;
   }
   // fuera de la pantalla (con 4 m de margen) no se dibuja ni se anima; un cuerpo cayendo sí se sigue calculando

@@ -33,7 +33,7 @@ import { caseOf } from './sim/cases.js';
 import { entries, pickEntry } from './world/entries.js';
 import { Approach } from './render/approach.js';
 import { Wires } from './ui/wires.js';
-import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H, sight } from './sim/game.js';
+import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H, sight, hidden } from './sim/game.js';
 import { prepare } from './audio/ahead.js';
 import { AudioEngine } from './audio/engine.js';
 import { ENV } from './world/env.js';
@@ -227,7 +227,7 @@ menu.onMode = () => updateGo(lobby);
 let loose9 = caseOf(opts.mode) ? 'rescate' : opts.mode;
 const mesa = (window.__mesa = new Mesa({ opts, lobby: () => lobby, go: () => despliega(), role: (k) => menu.setRole(k), change: () => { menu.summary(); lobby?.roleChanged(); }, net: (C) => menu.placeNet(C), volver: () => leave(), close: () => { if (lobby.state !== 'client' && caseOf(opts.mode)) { opts.mode = loose9; store.set('mode', loose9); mapPreview(); lobby?.roleChanged(); } } }));
 menu.mesa = () => { if (menu.camp) menu.setCamp(false); if (!caseOf(opts.mode)) loose9 = opts.mode; if (lobby.state === 'client' && !caseOf(opts.mode)) return; mesa.show(caseOf(opts.mode)?.id); };
-lobby.draw = () => (caseOf(opts.mode) ? mesa.dr : undefined); lobby.opGun = () => (caseOf(opts.mode) ? opts.opGun || undefined : undefined); if (caseOf(opts.mode)) { opts.mode = loose9; }
+lobby.draw = () => (caseOf(opts.mode) ? mesa.dr : undefined); lobby.opGun = () => (caseOf(opts.mode) ? opts.opGun || undefined : undefined); { const q = store.get('opEquipo', []); opts.opTeam = Array.isArray(q) ? q.slice(0, 4) : []; } lobby.opTeam = () => (caseOf(opts.mode) && opts.opTeam.some(Boolean) ? opts.opTeam : undefined); if (caseOf(opts.mode)) { opts.mode = loose9; }
 // mientras carga, la hoja de preparación se queda abierta
 function lockMenu() { $('netBtn').disabled = true; menu.soc = false; $('invites').innerHTML = ''; if (['home', 'set', 'log', 'ars'].includes(menu.cur)) menu.view('dep'); menu.locked = true; document.body.classList.add('booting'); document.querySelectorAll('#mNav button, .logo').forEach((b) => (b.disabled = true)); }
 // devuelve false si no se ha podido ni empezar: quien lo pida (la mesa de operaciones) lo dice, en vez de quedarse sin hacer nada
@@ -289,7 +289,7 @@ async function boot(cfg) {
   } else { R.bakeAll(); W.bakeDirty.length = 0; } W.dirty = null; while (W.bakeDirty.length) { const r = W.bakeDirty.shift(); R.bakeRegion(r[0], r[1], r[2], r[3]); }
   for (const p of D.props) if (p.fire) game.fx.fire(p.x, p.y, p.type === 'barrel' ? 0.45 : 1);
   game.sunShadow = (() => { const s = env.sun, h = Math.hypot(s[0], s[1]); return [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; })();
-  const roster = cfg ? cfg.roster : [{ name: 'Tú', gun: game.case ? opts.opGun : undefined, role: opts.role, ammo: opts.ammo[opts.role], char: equip.char(opts.role), dog: opts.role === 'k9' ? opts.dog : undefined }], me = cfg ? cfg.me : 0;
+  const roster = cfg ? cfg.roster : [{ name: 'Tú', gun: game.case ? opts.opGun : undefined, team: game.case ? opts.opTeam : undefined, role: opts.role, ammo: opts.ammo[opts.role], char: equip.char(opts.role), dog: opts.role === 'k9' ? opts.dog : undefined }], me = cfg ? cfg.me : 0;
   deploy(game, { roster, me, client, squadRoles: opts.squad, crew: camp ? camp.crew : kz ? (cfg && cfg.mates !== undefined ? cfg.mates : kzTeam(KZ.war, roster.length)) : null, vets: camp || kz ? null : store.get('vets', {}) }); const pa = game.player.a; if (PL) { const O = new Ops(game, PL.op, PL.sel); if (camp && !client) O.relief = (a) => { const b = game.war.insts.find((i) => i.kind === 'fob'); return b && a.cid ? campUI.c.relieve(a.cid, a.kc, a.role, b) : null; }; }
   if (kz && !client) game.lib.slow(0); if (!terr) for (const M of game.emplacements) game.views.addEmplacement(M);
   if (game.startCheck.length) console.warn('Despliegue comprometido:', JSON.stringify(game.startCheck));
@@ -421,7 +421,7 @@ function placeMark() {
   game.hud.toast(best ? 'Hostil marcado' : 'Posición marcada');
 }
 // la tira de teclas de abajo: en un edificio, las órdenes son otras
-let HINT = ''; function ayuda(op) { const e = $('orders'); if (!HINT) HINT = e.innerHTML; e.innerHTML = op ? [['º', 'Órdenes'], ['Z', 'La que toca'], ['U', 'Limpiar habitación'], ['B', 'Conmigo'], ['X', 'Alto'], ['Y', 'Equipo'], ['T', 'A la señal'], ['F', '¡Policía!']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('') + '<span class="sep"></span>' + [['Tab', 'Inventario'], ['H', 'Médico'], ['G', 'Granada'], ['M', 'Mapa']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('') : HINT; }
+let HINT = ''; function ayuda(op) { const e = $('orders'); if (!HINT) HINT = e.innerHTML; e.innerHTML = op ? [...(game.squad.length ? [['º', 'Órdenes'], ['Z', 'La que toca'], ['U', 'Limpiar habitación'], ['B', 'Conmigo'], ['X', 'Alto'], ['Y', 'Equipo'], ['T', 'A la señal']] : []), ['F', '¡Policía!']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('') + '<span class="sep"></span>' + [['Tab', 'Inventario'], ['H', 'Médico'], ['G', 'Granada'], ['M', 'Mapa']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('') : HINT; }
 function squadOrders() {
   if (zeus.on || game.zeus.body) return; // ni desde Zeus ni desde el cuerpo de otro se manda al equipo
   if (game.case) { if (game.player.a.alive && !game.player.a.k9 && !inp.locked) game.orderMenu.keys(inp); return; }
@@ -530,7 +530,7 @@ function frame(now) {
   const FL = game.floors, FV = FL && FL.at(pa.x, pa.y), FI = FL && (W.bid[W.idx(pa.x, pa.y)] > 0); if (FL) R.flo = FV.r; for (let b = 1; b < W.bld.length; b++) { const B = W.bld[b]; if (!B) continue; const inside = FL && B.fl !== undefined ? FI && B.fl === FV.lv || (Z && zeus.inner) : Z ? zeus.inner : !(pa.ride && pa.ride.z > 3) && B.rects.some((r) => pa.x > r[0] + 0.05 && pa.x < r[2] - 0.05 && pa.y > r[1] + 0.05 && pa.y < r[3] - 0.05); B.alpha += ((inside ? 0 : 1) - B.alpha) * (game.flo9 ? 1 : Math.min(1, rt * 7)); const c = game.roofProps[b]; if (c && !c.destroyed) c.alpha = B.alpha; }
   game.scenery.veil(Z ? null : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.eyeZ : 0.5, r: game.eyeR || 66 }, game.flo9 ? 1 : rt);
   // los hostiles aparecen y desaparecen poco a poco según se les vea (a._vis lo calcula la simulación)
-  for (const ai of game.hostiles.concat(game.civs || [])) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = Z || a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * (game.flo9 ? 1 : Math.min(1, rt * 9)); a.rig.root.visible = a.rig.root.alpha > 0.02; }
+  for (const ai of hidden(game)) { const a = ai.a; if (!a.rig || a.asleep) continue; const tgt = Z || a._vis || (!a.alive && a._seenDead) ? 1 : 0; a.rig.root.alpha += (tgt - a.rig.root.alpha) * (game.flo9 ? 1 : Math.min(1, rt * 9)); a.rig.root.visible = a.rig.root.alpha > 0.02; }
   // con el control de un miliciano, a quien hay que descubrir es a los nuestros
   if (pa.team === 1 || game._foeV) { game._foeV = pa.team === 1; for (const a of game.actors) if (a.team === 0 && a.rig) { if (!game._foeV && a.rig.root.alpha < 0.995) game._foeV = true; const t = Z || pa.team !== 1 || a._visM || !a.alive ? 1 : 0; a.rig.root.alpha += (t - a.rig.root.alpha) * Math.min(1, rt * 9); } }
   // efectos y personajes

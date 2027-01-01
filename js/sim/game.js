@@ -67,7 +67,7 @@ import { Floors } from './floors.js';
 import { DoorKit } from './doorkit.js';
 import { Gas } from './gas.js';
 import { cast, seatCivs } from './raid.js';
-import { unitGear, UNITS } from './units.js';
+import { unitGear, UNITS, teamOf } from './units.js';
 // las operaciones de interior: su plano, con las medidas del mapa
 export const opPlan = (mode) => { const c = caseOf(mode); return c ? PLANOS[c.id] : null; };
 import { Arrival } from './arrive.js';
@@ -126,7 +126,8 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 // vets: experiencia de cada compañero por su nombre, fuera de la campaña
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
-  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g), new Takedown(g), new Claymore(g), new Power(g), new Traffic(g)]; if (g.D.op) { g.floorsM = new Floors(g); g.field.push(g.floorsM, new DoorKit(g), new Gas(g), new Cmd(g)); cast(g, g.case, g.D, roster.length); squadRoles = ['at', 'mg', 'medic', 'assault', 'rifle'].filter((r) => !roster.some((p) => p.role === r)).slice(0, squadRoles.length ? Math.max(0, 5 - roster.length) : 0); }
+  let T9 = null; // en una operación, el equipo de IA con su arma
+  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g), new Takedown(g), new Claymore(g), new Power(g), new Traffic(g)]; if (g.D.op) { g.floorsM = new Floors(g); g.field.push(g.floorsM, new DoorKit(g), new Gas(g), new Cmd(g)); cast(g, g.case, g.D, roster.length); T9 = squadRoles.length ? teamOf(g.case.unit, roster.map((p) => p.role), roster[0].team) : []; squadRoles = T9.map((m) => m.role); }
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = g.case ? [-1.3 * Math.ceil(k / 2), k % 2 ? 0.65 : -0.65] : SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -142,7 +143,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
   // los jugadores ocupan los primeros puestos del equipo: con uno solo salen todos los compañeros; con más, los que falten hasta el total
   (crew ? crew.map((m) => m.name) : squadRoles.slice(0, Math.max(0, g.case ? squadRoles.length : Math.min(SQUAD_MAX, squadRoles.length + 1) - roster.length)).map((_, k) => (g.case ? UNITS[g.case.unit].team[k] : POOL[k]))).forEach((nm, k) => {
     const [x, y] = spot(roster.length + k), role = crew ? crew[k].role : squadRoles[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ['m4'], kit: kit0, role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });
-    a.setInventory(buildLoadout(role, null, gear0(role))); if (crew) wear(a, crew[k]); a.owner = 0; a.remote = client; g.addActor(a);
+    a.setInventory(buildLoadout(role, null, gear0(role, T9 && T9[k].gun))); if (crew) wear(a, crew[k]); a.owner = 0; a.remote = client; g.addActor(a);
     if (client) g.squad.push({ a, name: nm, idx: k, status: '', roe: 'free', order: { type: 'follow' }, visible: false, tgt: null, callout() {}, command() {} });
     else { const ai = new FriendlyAI(g, a, { dir: st.dir, role }, fsq, k, nm); setVet(ai, crew ? crew[k].xp : vets ? vets[nm] : 0); g.ai.push(ai); g.squad.push(ai); }
   });
@@ -159,7 +160,10 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
 }
 
 // el arma larga que ha elegido, con sus cargadores en lugar de los del puesto
-function withGun(G, id) { const t = { w_hk416: 'mag_stanag', w_m4: 'mag_stanag', w_g36c: 'mag_g36', w_mp5: 'mag_mp5', w_mp7: 'mag_mp7', w_m1014: 'ammo_buck', w_m870: 'ammo_buck', w_bean: 'ammo_bean' }[id]; if (!t || id === G.primary) return G; const old = { w_hk416: 'mag_stanag', w_m4: 'mag_stanag', w_g36c: 'mag_g36', w_mp5: 'mag_mp5', w_mp7: 'mag_mp7', w_m1014: 'ammo_buck', w_bean: 'ammo_bean' }[G.primary], f = (L) => L.filter((q) => !(t !== 'ammo_buck' && (q[0] === 'ammo_slug'))).map((q) => (q[0] === old ? [t, t.startsWith('ammo') ? Math.min(3, q[1]) : old.startsWith('ammo') ? q[1] + 1 : q[1]] : q)); return Object.assign({}, G, { primary: id, rig: f(G.rig), packItems: f(G.packItems) }); }
+// a quién hay que ver para que se dibuje: los hostiles, los vecinos y los civiles de una operación
+export const hidden = (g) => g.hostiles.concat(g.civs || [], g.bys || []);
+const FEED = { w_hk416: 'mag_stanag', w_m4: 'mag_stanag', w_g36c: 'mag_g36', w_mp5: 'mag_mp5', w_mp7: 'mag_mp7', w_m1014: 'ammo_buck', w_m870: 'ammo_buck', w_bean: 'ammo_bean', w_fn303: 'mag_303' };
+function withGun(G, id) { const t = FEED[id], old = FEED[G.primary]; if (!t || id === G.primary) return G; const box = t.startsWith('ammo'), f = (L) => L.filter((q) => t === 'ammo_buck' || q[0] !== 'ammo_slug').map((q) => (q[0] === old ? [t, box ? Math.min(3, q[1]) : old.startsWith('ammo') ? q[1] + 1 : q[1]] : q)); return Object.assign({}, G, { primary: id, rig: f(G.rig), packItems: f(G.packItems) }); }
 const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W.navXY(n) : [x, y]; };
 // un miliciano a partir de su puesto. asleep: nace fuera de la zona de detalle (territorio)
 function spawnHostile(g, s, asleep) {
@@ -339,7 +343,7 @@ function light(g, a, z) {
 function perceive(g, dt) {
   // hostiles a la vista desde los ojos de quien mira (tu operador, o el compañero al que observas si has caído)
   const V = g.viewer && !g.viewer.gone ? g.viewer : g.player.a, W = g.world; g.visT = (g.visT || 0) - dt;
-  const up9 = g.visT <= 0 && g.floors && g.floors.lift(V); if (g.visT <= 0) { g.visT = 0.05; g.visN = (g.visN | 0) + 1; for (const h of g.civs && g.civs.length ? g.hostiles.concat(g.civs) : g.hostiles) { const a = h.a; if (a.asleep || (!a._vis && (a.id + g.visN) & 1 && Math.abs(a.x - V.x) + Math.abs(a.y - V.y) > 24)) continue; a._vis = g.floors && V.alive && !g.floors.sees(V, a) ? false : V.alive && V.team === 1 ? a.team === 1 || g.seeAll : V.alive && dist(a.x, a.y, V.x, V.y) < sight(g, V) && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
+  const up9 = g.visT <= 0 && g.floors && g.floors.lift(V); if (g.visT <= 0) { g.visT = 0.05; g.visN = (g.visN | 0) + 1; for (const h of hidden(g)) { const a = h.a; if (a.asleep || (!a._vis && (a.id + g.visN) & 1 && Math.abs(a.x - V.x) + Math.abs(a.y - V.y) > 24)) continue; a._vis = g.floors && V.alive && !g.floors.sees(V, a) ? false : V.alive && V.team === 1 ? a.team === 1 || g.seeAll : V.alive && dist(a.x, a.y, V.x, V.y) < sight(g, V) && (W.los(V.lx, V.ly, V.eyeZ, a.lx, a.ly, a.height - 0.15) || W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ))); if (a._vis && !a.alive) a._seenDead = true; } }
   if (up9) g.floors.drop(); if (g.vehicles.list.length && g.visT === 0.05) for (const v of g.vehicles.list) { if (v.asleep) { v._vis = false; continue; } const d = dist(v.x, v.y, V.x, V.y); v._vis = d < Math.max(90, sight(g, V) + 14) && (d < 5 || [[0, 0], [v.def.L * 0.42, 0], [-v.def.L * 0.42, 0]].some(([a, b]) => { const [x, y] = v.toWorld(a, b); return W.los(V.lx, V.ly, V.eyeZ, x, y, v.def.H + 0.05); })); }
   if (V.team === 1 && g.visT === 0.05) for (const a of g.actors) if (a.team === 0) a._visM = dist(a.x, a.y, V.x, V.y) < sight(g, V) && W.los(V.lx, V.ly, V.eyeZ, a.x, a.y, Math.max(0.3, a.height - 0.15));
   g.lightT = (g.lightT || 0) - dt; if (g.lightT <= 0) { g.lightT = 0.22; const me = g.player.a; light(g, me, 1.2); for (const a of g.actors) if (a !== me && S.next() < 0.3) light(g, a, 1.0); for (const a of g.actors) if (a.team === 0) a.beamL = g.night && a.alive ? beamOn(g, a) : 0; }

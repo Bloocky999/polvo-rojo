@@ -29,7 +29,7 @@ import { deafDose } from '../world/room.js';
 
 // las grabaciones de los pasos (realBank.js) llegan todas con la misma energía: aquí, lo que suena cada suelo respecto a los demás, en dB
 const STEP_DB = -15.5, STEP_GAIN = Object.fromEntries(Object.entries({ sand: -5.5, dirt: -4.5, gravel: -1, asphalt: 0, concrete: 0.5, tile: 1, wood: 1, glass: 2, water: 1 }).map(([k, v]) => [k, Math.pow(10, (-18 - STEP_DB + v) / 20)]));
-const LOUD = fill({ g19: 0.5, m4: 0.9, m249: 1.1, ak74: 0.95, akm: 1.1, pkm: 1.3, m240: 1.3, mk14: 1.25, svd: 1.25, m1014: 1.15, dshk: 1.9, m2: 1.9 }); // cuánto se oye de lejos cada calibre
+const LOUD = fill({ fn303: 0.12, g19: 0.5, m4: 0.9, m249: 1.1, ak74: 0.95, akm: 1.1, pkm: 1.3, m240: 1.3, mk14: 1.25, svd: 1.25, m1014: 1.15, dshk: 1.9, m2: 1.9 }); // cuánto se oye de lejos cada calibre
 const SAME = { mk14: 'm240', svd: 'pkm' }; // mismo cartucho, mismo estampido; sin la maquinaria de una ametralladora
 const REALK = { m249: [1.4, 1, 1], m240: [1.5, 1.5, 1.3], pkm: [1.45, 1.4, 1.25], m2: [1.5, 1.5, 1.35], dshk: [1.45, 1.5, 1.4] }; // las grabadas tienen más pico y menos cuerpo que las sintetizadas: cerca, a media distancia y lejos
 const HAND_G = Math.pow(10, 8 / 20); // los gestos grabados vienen 8 dB por debajo para que quepa el pico (tools/sonidos/recargas.py)
@@ -137,6 +137,7 @@ export class AudioEngine {
   // ------------------------------------------------ eventos del juego
   gunshot(w, x, y, z, isPlayer, sil) {
     if (!this.ready) return; const P = this.prop(x, y, z), d = P.d;
+    if (this.buf.has('aire_' + w)) { if (d < 60) this.play('aire_' + w, x, y, { pr: P, gain: (isPlayer ? 0.62 : 0.8) * clamp(1.15 - d / 60, 0, 1), wet: 0.35, rate: rnd(0.97, 1.03) }); return; } // de aire comprimido: ni estampido ni chasquido
     if (d < 30 && this.buf.has('mech_' + w)) this.play('mech_' + w, x, y, { pr: P, gain: (isPlayer ? 0.34 : 0.6) * clamp(1.2 - d / 25, 0, 1), wet: 0.15 }); // cerrojo y eslabones de la cinta
     if (sil) { // con supresor (realBank.js: tomas de verdad): falta el estampido, pero no el chasquido de la bala, que es fuerte y se oye lejos. Cerca se oye además el arma
 const R = isPistol(w) ? 110 : 300; if (d > R) return; const s = this.buf.has('guns_' + w) ? w : isPistol(w) ? 'g19' : w === 'pkm' || w === 'svd' || w === 'm240' ? 'mk14' : 'm4', Z = this.loudAt(P, 5, 3.6), k = Math.pow(clamp(1 - d / R, 0, 1), 0.7), a = 'guns_' + s, b = 'gunsf_' + s, n = 1 / (1 + (d / 110) ** 2);

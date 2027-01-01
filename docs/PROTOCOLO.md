@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v24
+# Protocolo de red · uc-v25
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -263,3 +263,8 @@ Al acabar, `Lobby.resume()` devuelve a todos a la misma sala con la conexión ab
 - `{ t: 'dk', i, n: 1 }`: el equipo ya ha probado esa puerta y se sabe si tiene llave.
 - `{ t: 'raid', k: 'ojo', L: [[x, y, armado]] }`: a quién se ha visto por debajo de la puerta o al asomarse.
 - En la vista de la operación, `cm`: por equipo (oro, rojo, azul), cuántos quedan (`n`), la orden en espera (`q`), la puerta en la que están (`at`) y si tienen el alto (`h`).
+
+## Equipo de IA a elección (uc-v25)
+
+Con más de un jugador no hay compañeros de IA (`teamOf`, units.js). `roster[0].team`: lo que ha elegido para cada uno quien juega solo, por hueco: `[puesto, arma]` o `null` (lo
+normal). Arma nueva: `fn303`. `o.pv` en el estado de la operación: índices de las pruebas que faltan (el sitio de cada una ya lo sabe cada máquina, D.evid).

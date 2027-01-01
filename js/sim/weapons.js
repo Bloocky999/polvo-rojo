@@ -29,6 +29,8 @@ export const WEAPONS = {
   stac: { like: 'g19', name: 'Staccato P', cal: '9×19 mm', rpm: 540, modes: ['SEMI'], mag: 17, mags: 3, v0: 382, E0: 525, k: 0.0022, dmg: 30, hip: 0.029, ads: 0.0084, kick: 0.021, bloom: 0.0074, tac: 1.7, empty: 2.1, loud: 130, sup: false, steel: false, adsT: 0.14, move: 1.05, snd: 'g19' },
   p320: { like: 'g19', name: 'SIG P320', cal: '9×19 mm', rpm: 500, modes: ['SEMI'], mag: 17, mags: 3, v0: 380, E0: 520, k: 0.0022, dmg: 30, hip: 0.031, ads: 0.0095, kick: 0.027, bloom: 0.0085, tac: 1.65, empty: 2.05, loud: 130, sup: false, steel: false, adsT: 0.14, move: 1.06, snd: 'g19' },
   rev: { like: 'g19', name: 'Ruger GP100', cal: '.357 Magnum', rpm: 130, modes: ['SEMI'], mag: 6, mags: 2, v0: 440, E0: 780, k: 0.0021, dmg: 46, hip: 0.04, ads: 0.012, kick: 0.052, bloom: 0.014, tac: 3.2, empty: 3.2, loud: 165, sup: true, steel: false, adsT: 0.18, move: 1.04, snd: 'g19' },
+  // lanzador de aire comprimido: bolas de goma de 8,5 g a 91 m/s, sin vaina ni fogonazo. Cada golpe duele menos que el de la escopeta, pero tira seguido y a más distancia
+  fn303: { like: 'mp5', name: 'FN 303', cal: '.68 de goma', rpm: 280, modes: ['SEMI'], mag: 15, mags: 5, v0: 91, E0: 35, k: 0.0065, dmg: 1, hip: 0.026, ads: 0.0058, kick: 0.006, bloom: 0.0035, tac: 2.7, empty: 3, loud: 34, sup: false, steel: false, adsT: 0.19, move: 1.03, snd: 'fn303', soft: 1, pen: 0.01, plate: 0.01, blow: 0.72, air: 1 },
   // armas montadas en emplazamiento (trípode): sin balanceo del tirador, retroceso absorbido por el montaje
   pkm_t: { name: 'PKM · trípode', cal: '7.62×54R', rpm: 680, modes: ['AUTO'], mag: 200, mags: 3, v0: 825, E0: 3500, k: 0.0010, dmg: 58, hip: 0.0075, ads: 0.0045, kick: 0.006, bloom: 0.0018, tac: 7.5, empty: 8.0, loud: 230, sup: true, steel: true, adsT: 0.3, move: 0, tracer: 4, snd: 'pkm', mounted: 1, traverse: 2.6 },
   m240_t: { name: 'M240B', cal: '7,62×51 mm', rpm: 650, modes: ['AUTO'], mag: 200, mags: 5, v0: 850, E0: 3350, k: 0.0010, dmg: 57, hip: 0.0065, ads: 0.0036, kick: 0.005, bloom: 0.0016, tac: 7.0, empty: 7.6, loud: 230, sup: true, steel: false, adsT: 0.3, move: 0, tracer: 4, snd: 'm240', mounted: 1, traverse: 2.6 },
@@ -54,13 +56,14 @@ export const quiet = (gun) => (gun.sil && !(gun.cw >= 1) ? 1 : 0), hotOf = (gun)
 // mueve. in: cuánto falta para que llegue al cañón · off: cuánto queda por enroscar · turn: giro
 export const CANT = { arm: 0.13, bag: 0.17, at: 0.31, s0: 0.36, s1: 0.86, end: 0.93 };
 export const canStep = (u) => { const k = Math.max(0, Math.min(1, (u - CANT.s0) / (CANT.s1 - CANT.s0))), n = Math.min(2, Math.floor(k * 3)), q = k * 3 - n, e = q * q * (3 - 2 * q); return { in: Math.max(0, Math.min(1, 1 - (u - CANT.bag) / (CANT.at - CANT.bag))), off: 1 - (n + e) / 3, turn: (n + e) * 4.2, tw: k > 0 && k < 1 ? Math.sin(q * Math.PI) : 0 }; };
-const MT = fill({ hk416: 'stanag30', g36c: 'g36_30', mp5: 'mp5_30', mp7: 'mp7_40', uzi: 'uzi_32', g17: 'g17_17', stac: 'stac_17', p320: 'p320_17', rev: 'rev_6', m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' });
+const MT = fill({ fn303: 'goma15', hk416: 'stanag30', g36c: 'g36_30', mp5: 'mp5_30', mp7: 'mp7_40', uzi: 'uzi_32', g17: 'g17_17', stac: 'stac_17', p320: 'p320_17', rev: 'rev_6', m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm' });
 for (const k in WEAPONS) { WEAPONS[k].id = k; WEAPONS[k].magType = MT[k] || null; WEAPONS[k].heat = HEAT[k] ?? 1 / 150; WEAPONS[k].barrel = k === 'm249' || k === 'pkm' || k === 'pkm_t' || k === 'm240_t'; } export const HEAVY73 = { pg15v: { name: 'PG-15V', full: 'PG-15V de carga hueca', short: 'HEAT' }, og15v: { name: 'OG-15V', full: 'OG-15V de fragmentación', short: 'HE' } };
 
 // cómo se nota cada arma en las manos. cam: cuánto empuja la vista hacia atrás cada disparo (m) · pull: hacia dónde se va el cañón en una ráfaga
 // (positivo, a la derecha; hay que corregirlo con el ratón) · wob: cuánto cabecea de lado a lado · fl: fogonazo [largo en m, ancho, probabilidad
 // de verse de día, chorros laterales del freno de boca]
 const FEEL = {
+  fn303: [0.016, 0.06, 0, null],
   mp5: [0.02, 0.09, 0.04, [0.34, 0.55, 0.5, 0]], mp7: [0.019, 0.12, 0, [0.42, 0.5, 0.5, 0]], uzi: [0.03, 0.2, 0.16, [0.4, 0.6, 0.75, 0]], rev: [0.1, 0.1, 0, [0.7, 0.8, 1, 0.5]], m870: [0.19, 0.3, 0, [1.0, 0.85, 1, 0]],
   m4: [0.034, 0.14, 0, [0.5, 0.62, 0.65, 0]], m249: [0.04, 0.24, 0.12, [0.62, 0.7, 0.8, 0]], g19: [0.05, 0.12, 0, [0.4, 0.6, 0.8, 0]], akm: [0.062, 0.44, 0, [0.85, 0.62, 1, 0]], ak74: [0.034, 0.2, 0, [0.5, 0.6, 0.85, 0.45]], rpk: [0.052, 0.34, 0.1, [0.85, 0.6, 1, 0]],
   pkm: [0.066, 0.22, 0.3, [1.05, 0.6, 1, 0]], mk14: [0.105, 0.22, 0, [0.8, 0.55, 1, 0.4]], svd: [0.135, 0.28, 0, [0.85, 0.5, 1, 0]], m1014: [0.175, 0.34, 0, [1.0, 0.85, 1, 0]], pkm_t: [0.03, 0.05, 0.2, [1.05, 0.6, 1, 0]], m240_t: [0.03, 0.05, 0.2, [1.0, 0.6, 1, 0]], pkt: [0.012, 0, 0.1, [1.0, 0.6, 1, 0]],
@@ -90,7 +93,7 @@ export const ammoIn = (gun) => gun.mag + gun.chamber;
 // calibre de cada tipo de cargador y variantes de cartucho. Modificadores sobre el arma:
 // E energía, dmg daño en carne, pen desgaste al atravesar material (menos = penetra más), plate energía
 // efectiva contra placas y cascos, tracer todas trazadoras, pellets/E/dmg para escopeta (bala única)
-export const CAL = { stanag30: '556', m249_200: '556', m14_20: '762n', akm30: '762s', ak74_30: '545', pkm100: '762r', svd10: '762r', glock15: '9', g36_30: '556', mp5_30: '9', mp7_40: '46', uzi_32: '9', g17_17: '9', stac_17: '9', p320_17: '9', rev_6: '357', '12g': '12g', '40mm': '40', pg7: 'pg7', at4: '84' };
+export const CAL = { goma15: '68', stanag30: '556', m249_200: '556', m14_20: '762n', akm30: '762s', ak74_30: '545', pkm100: '762r', svd10: '762r', glock15: '9', g36_30: '556', mp5_30: '9', mp7_40: '46', uzi_32: '9', g17_17: '9', stac_17: '9', p320_17: '9', rev_6: '357', '12g': '12g', '40mm': '40', pg7: 'pg7', at4: '84' };
 export const AMMO = {
   m855: { cal: '556', name: 'M855 FMJ', short: 'FMJ', d: 'Bala estándar con núcleo de acero parcial.' },
   m995: { cal: '556', name: 'M995 AP', short: 'AP', pen: 0.5, plate: 2.3, dmg: 0.9, d: 'Perforante de wolframio: atraviesa muros finos, chapa y placas de nivel III.' },
@@ -113,6 +116,7 @@ export const AMMO = {
   buck: { cal: '12g', name: '12/70 00 Buck', short: 'BUCK', d: 'Nueve perdigones de 8,4 mm. Devastador de cerca, se dispersa con la distancia.' },
   slug: { cal: '12g', name: '12/70 Slug', short: 'SLUG', pellets: 1, E: 7.2, dmg: 4.8, k: 0.55, pen: 0.8, plate: 0.8, d: 'Bala única de 28 g: alcance y penetración en puertas y chapa.' },
   bean: { cal: '12g', name: '12/70 de goma', short: 'GOMA', pellets: 1, E: 0.42, dmg: 0.1, k: 3.2, pen: 0, plate: 0, v: 0.24, soft: 1, d: 'Saquito de goma de 40 g: dobla a quien lo recibe y no atraviesa nada. De cerca y a la cabeza puede matar. No abre cerraduras.' },
+  goma68: { cal: '68', name: 'Bola de goma .68', short: 'GOMA', soft: 1, d: 'Bola de goma de 8,5 g impulsada por aire. Dobla a la segunda o la tercera y no atraviesa nada.' },
   he40: { cal: '40', name: 'M433 HEDP', short: 'HEDP', d: 'Doble propósito: fragmentación y carga hueca ligera.' },
   pg7v: { cal: 'pg7', name: 'PG-7V', short: 'PG-7V', d: 'Cohete de carga hueca.' },
   at4heat: { cal: '84', name: 'AT4 HEAT', short: 'HEAT', d: 'Carga hueca: perfora 420 mm de blindaje. Contra vehículos y blindados; contra gente, poca metralla. Necesita espacio libre detrás.' },
@@ -120,7 +124,7 @@ export const AMMO = {
   at4cs: { cal: '84', name: 'AT4 CS AST', short: 'CS AST', d: 'Antiestructura: abre en el muro un hueco por el que se pasa. Sin rebufo, así que se puede disparar desde dentro de una casa. Casi nada contra blindaje.' },
 };
 for (const k in AMMO) AMMO[k].id = k;
-export const AMMO_DEF = { '556': 'm855', '762n': 'm80', '762s': 'ps', '545': 'n7n6', '762r': 'lps', '9': 'fmj9', '46': 'ss46', '357': 'jhp357', '12g': 'buck', '40': 'he40', pg7: 'pg7v', '84': 'at4heat' };
+export const AMMO_DEF = { '556': 'm855', '762n': 'm80', '762s': 'ps', '545': 'n7n6', '762r': 'lps', '9': 'fmj9', '46': 'ss46', '357': 'jhp357', '12g': 'buck', '68': 'goma68', '40': 'he40', pg7: 'pg7v', '84': 'at4heat' };
 export const ammoOf = (w) => AMMO_DEF[CAL[w.magType]] || null;
 // arma con los modificadores de un tipo de munición (se cachea)
 const AW = new Map();
@@ -129,4 +133,5 @@ export function ammoW(w, ammo) {
   r = Object.assign(Object.create(w), { ammo, E0: w.E0 * (A.E || 1), dmg: w.dmg * (A.dmg || 1), pen: A.pen || 1, plate: A.plate || 1, k: w.k * (A.k || 1) });
   if (A.tracer) r.tracer = 1; if (A.pellets) r.pellets = A.pellets; if (A.v) r.v0 = w.v0 * A.v; if (A.soft) { r.soft = 1; r.pen = r.plate = 0.01; } AW.set(key, r); return r;
 }
+export const goma = (gun) => !!(gun && ((AMMO[gun.ammo] || {}).soft || gun.w.soft)); // ¿tira bolas de goma?
 export const reserve = (gun) => gun.mags.reduce((s, v) => s + v, 0);

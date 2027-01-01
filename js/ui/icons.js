@@ -13,7 +13,7 @@ const caseOf = (a) => CASE[a] || BRASS, tipOf = (a) => TIP[a] || COPPER;
 const TUBEBAND = { at4heat: ['#d9a93a', 'HEAT'], at4hedp: ['#c4502e', 'HEDP'], at4cs: ['#6fa3c8', 'CS AST'] }; let TUBE = 'at4heat';
 export function drawGunIcon(x, id, W, H, pad = 0.03, px) { drawGunVector(x, id, W, H, pad, { px, band: id === 'at4' && TUBEBAND[TUBE][0] }); }
 // milímetros por casilla. El equipo puesto y los cargadores comparten escala; las armas largas guardadas en una rejilla, la suya
-export const MMC = 140, MMG = 252; const VMAG = new Set(['mag_stanag', 'mag_m14', 'mag_glock', 'mag_akm', 'mag_ak74', 'mag_rpk45', 'mag_svd', 'box_m249', 'box_pkm', 'gl40', 'pg7v', 'mag_g36', 'mag_mp5', 'mag_mp7', 'mag_uzi', 'mag_g17', 'mag_stac', 'mag_p320', 'mag_rev']);
+export const MMC = 140, MMG = 252; const VMAG = new Set(['mag_stanag', 'mag_m14', 'mag_glock', 'mag_akm', 'mag_ak74', 'mag_rpk45', 'mag_svd', 'box_m249', 'box_pkm', 'gl40', 'pg7v', 'mag_g36', 'mag_mp5', 'mag_mp7', 'mag_303', 'mag_uzi', 'mag_g17', 'mag_stac', 'mag_p320', 'mag_rev']);
 
 // cuatro tonos planos de un color, para teñir puntas y vainas como el resto de los dibujos
 const tones = (h) => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255]; return [0.4, 0.74, 0.98, 1.24].map((k, i) => '#' + c.map((v) => Math.min(255, Math.round(v * k + i * 5)).toString(16).padStart(2, '0')).join('')); };

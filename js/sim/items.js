@@ -19,6 +19,7 @@ export const ITEMS = {
   at4t: { name: 'Tubo AT4', short: 'AT4', w: 5, h: 1, kind: 'mag', magType: 'at4', cap: 1, kg: 6.7, desc: 'Lanzacohetes de 84 mm de un solo disparo. HEAT contra blindaje, HEDP que estalla al otro lado de la pared, o CS AST que abre un hueco en el muro.' },
   mag_g36: { name: 'Cargador G36', short: 'G36', w: 1, h: 2, kind: 'mag', magType: 'g36_30', cap: 30, kg: 0.49, desc: 'Cargador transparente de 30 cartuchos 5.56×45 mm para el G36.' },
   mag_mp5: { name: 'Cargador MP5', short: 'MP5', w: 1, h: 2, kind: 'mag', magType: 'mp5_30', cap: 30, kg: 0.53, desc: 'Cargador curvo de 30 cartuchos 9×19 mm.' },
+  mag_303: { name: 'Tambor FN 303', short: '303', w: 1, h: 1, kind: 'mag', magType: 'goma15', cap: 15, kg: 0.24, desc: 'Tambor de 15 bolas de goma para el FN 303. Por detrás es transparente: se ve cuántas quedan.' },
   mag_mp7: { name: 'Cargador MP7', short: 'MP7', w: 1, h: 2, kind: 'mag', magType: 'mp7_40', cap: 40, kg: 0.36, desc: 'Cargador de 40 cartuchos 4,6×30 mm, que pasan chalecos blandos.' },
   mag_uzi: { name: 'Cargador Uzi', short: 'Uzi', w: 1, h: 2, kind: 'mag', magType: 'uzi_32', cap: 32, kg: 0.5, desc: 'Cargador de 32 cartuchos 9×19 mm.' },
   mag_g17: { name: 'Cargador Glock 17', short: 'G17', w: 1, h: 1, kind: 'mag', magType: 'g17_17', cap: 17, kg: 0.27, desc: 'Cargador de 17 cartuchos 9×19 mm.' },
@@ -64,6 +65,7 @@ export const ITEMS = {
   w_g36c: { name: 'HK G36C', short: 'G36C', w: 3, h: 2, kind: 'weapon', gun: 'g36c', slot: 'primary', kg: 2.9 },
   w_mp5: { name: 'HK MP5A3', short: 'MP5', w: 3, h: 2, kind: 'weapon', gun: 'mp5', slot: 'primary', kg: 2.9 },
   w_mp7: { name: 'HK MP7A1', short: 'MP7', w: 3, h: 2, kind: 'weapon', gun: 'mp7', slot: 'primary', kg: 1.9 },
+  w_fn303: { name: 'FN 303', short: 'FN 303', w: 4, h: 2, kind: 'weapon', gun: 'fn303', slot: 'primary', kg: 2.3, desc: 'Rifle de aire comprimido que tira bolas de goma: 15 seguidas, casi sin ruido y hasta 40 m. Hacen falta dos o tres para doblar a alguien.' },
   w_bean: { name: 'Remington 870 de goma', short: 'R870 GOMA', w: 4, h: 1, kind: 'weapon', gun: 'm870', am: 'bean', slot: 'primary', kg: 3.4, desc: 'La culata naranja avisa de que solo lleva cartuchos de goma: tumba sin matar. No abre cerraduras.' },
   w_m870: { name: 'Remington 870 MCS', short: 'R870', w: 4, h: 1, kind: 'weapon', gun: 'm870', slot: 'primary', kg: 3.4 },
   w_uzi: { name: 'Uzi', short: 'Uzi', w: 2, h: 2, kind: 'weapon', gun: 'uzi', slot: 'primary', kg: 3.5 },
@@ -89,8 +91,8 @@ const BOXN = { '556': 60, '762n': 40, '762s': 60, '545': 60, '762r': 40, '9': 50
 for (const a in AMMO) { const A = AMMO[a], n = BOXN[A.cal]; if (!n) continue; ITEMS['ammo_' + a] = { name: 'Cartuchos ' + A.name, short: A.short, w: 1, h: 1, kind: 'ammo', ammo: a, cal: A.cal, cap: n, kg: A.cal === '12g' ? 0.045 * n : A.cal === '9' ? 0.012 * n : 0.02 * n, desc: A.d }; }
 for (const k in ITEMS) ITEMS[k].id = k;
 // tipo de cargador de cada arma
-export const MAGTYPE = { m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm', hk416: 'stanag30', g36c: 'g36_30', mp5: 'mp5_30', mp7: 'mp7_40', uzi: 'uzi_32', m870: '12g', g17: 'g17_17', stac: 'stac_17', p320: 'p320_17', rev: 'rev_6' };
-export const MAGITEM = { stanag30: 'mag_stanag', m249_200: 'box_m249', m14_20: 'mag_m14', glock15: 'mag_glock', g36_30: 'mag_g36', mp5_30: 'mag_mp5', mp7_40: 'mag_mp7', uzi_32: 'mag_uzi', g17_17: 'mag_g17', stac_17: 'mag_stac', p320_17: 'mag_p320', rev_6: 'mag_rev', akm30: 'mag_akm', ak74_30: 'mag_ak74', pkm100: 'box_pkm', svd10: 'mag_svd', '40mm': 'gl40', pg7: 'pg7v', at4: 'at4t' };
+export const MAGTYPE = { fn303: 'goma15', m1014: '12g', rpk: 'akm30', rpg7: 'pg7', at4: 'at4', m4: 'stanag30', m4gl: 'stanag30', m249: 'm249_200', mk14: 'm14_20', g19: 'glock15', akm: 'akm30', ak74: 'ak74_30', pkm: 'pkm100', svd: 'svd10', m203: '40mm', hk416: 'stanag30', g36c: 'g36_30', mp5: 'mp5_30', mp7: 'mp7_40', uzi: 'uzi_32', m870: '12g', g17: 'g17_17', stac: 'stac_17', p320: 'p320_17', rev: 'rev_6' };
+export const MAGITEM = { goma15: 'mag_303', stanag30: 'mag_stanag', m249_200: 'box_m249', m14_20: 'mag_m14', glock15: 'mag_glock', g36_30: 'mag_g36', mp5_30: 'mag_mp5', mp7_40: 'mag_mp7', uzi_32: 'mag_uzi', g17_17: 'mag_g17', stac_17: 'mag_stac', p320_17: 'mag_p320', rev_6: 'mag_rev', akm30: 'mag_akm', ak74_30: 'mag_ak74', pkm100: 'box_pkm', svd10: 'mag_svd', '40mm': 'gl40', pg7: 'pg7v', at4: 'at4t' };
 
 let UID = 1;
 // en red cada máquina numera sus objetos en su propio tramo: un objeto que cambia de manos conserva su número y no choca

@@ -21,4 +21,15 @@ export function unitGear(u, role) {
     case 'dmr': return P('w_bean', pi, [['ammo_bean', 2], ['cs', 2], ['taser', 1]], pk, [...BASE, ['ammo_bean', 2], ['taser', 2], ['cs', 1], ['stun', 1]]);
     default: return P(ar, pi, [[am, 5], ['stun', 2]], pk, [...BASE, [am, 1], ['cs', 1], ['stun', 1]]); } }
 // lo que puede elegir cada puesto en la carpeta, además de lo suyo
-export const ARMORY = { swat: ['w_hk416', 'w_mp5', 'w_m1014', 'w_bean', 'w_m4'], gsg9: ['w_hk416', 'w_mp7', 'w_mp5', 'w_m1014', 'w_bean'], geo: ['w_g36c', 'w_mp5', 'w_hk416', 'w_m1014', 'w_bean'] };
+export const ARMORY = { swat: ['w_hk416', 'w_mp5', 'w_m1014', 'w_m4', 'w_bean', 'w_fn303'], gsg9: ['w_hk416', 'w_mp7', 'w_mp5', 'w_m1014', 'w_bean', 'w_fn303'], geo: ['w_g36c', 'w_mp5', 'w_hk416', 'w_m1014', 'w_bean', 'w_fn303'] };
+// ---------------------------------------------------------------- los compañeros de IA
+// Solo acompañan a quien juega solo: con amigos, el equipo sois vosotros.
+// Qué lleva cada hueco del equipo. Lo normal es lo que falte entre los jugadores; el anfitrión puede cambiarlo uno a uno en la taquilla: team[i] = [puesto, arma]
+export const AI9 = ['at', 'mg', 'medic', 'assault', 'rifle'], AIPOST = ['rifle', 'assault', 'at', 'mg', 'medic', 'dmr'], SOFT9 = ['w_bean', 'w_fn303'];
+export function teamOf(unit, roles, team) {
+  if (roles.length > 1) return [];
+  const L = AI9.filter((r) => !roles.includes(r)).slice(0, Math.max(0, 5 - roles.length)); return L.map((r, i) => { const q = Array.isArray(team) && team[i], role = q && AIPOST.includes(q[0]) ? q[0] : r, G = unitGear(unit, role), gun = q && !G.shield && q[1] !== G.primary && ARMORY[unit].includes(q[1]) ? q[1] : ''; return { role, gun, own: !!q, base: r, main: gun || G.primary }; });
+}
+// todo el equipo sin nada que mate de primeras: el escudo lleva pistola, así que pasa a escopeta de goma
+export const softTeam = (unit, roles) => teamOf(unit, roles, null).map((m, i) => (m.role === 'mg' || (i && m.role === 'assault') ? ['dmr', ''] : [m.role, 'w_fn303']));
+export const isSoft = (L) => L.length > 0 && L.every((m) => SOFT9.includes(m.main));

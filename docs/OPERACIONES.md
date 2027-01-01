@@ -78,6 +78,8 @@ Lo lleva todo el equipo: máscara (P) y un espray de seis usos. El puesto «Meno
 - **Gas CS**: el bote extiende una nube por el suelo libre, celda a celda de medio metro, hasta 90 m². Las paredes y las puertas cerradas lo paran; al abrir una, sigue. Dura 42 s. Sin máscara se tose, se llora, no se puede pelear y se busca la salida, rehenes incluidos. Los compañeros se la ponen solos.
 - **Espray**: un chorro de 3,4 m. Ciega 7 s, no lo para el chaleco y sí una máscara.
 - **Bolas de goma** (`AMMO.bean`): un golpe que dobla y no hiere. A menos de 5 m y a la cabeza, sin casco, mata tres de cada diez veces. No abre cerraduras.
+- **FN 303** (`w_fn303`): rifle de aire comprimido, 15 bolas seguidas y casi sin ruido. Cada golpe duele menos que el de la escopeta. Lo puede llevar cualquier puesto.
+- Los compañeros de IA apuntan bajo: su goma nunca mata. Mientras alguien está doblado no le vuelven a tirar.
 - Todo ello pesa en la decisión de rendirse (`raid.press`). Órdenes nuevas: «Gas y despejar», lanzar gas, espray y bola de goma.
 - Red: `gas` con `k`: `m` máscara, `s` espray, `b` golpe de goma; el bote viaja como una granada más y cada máquina extiende su nube.
 
@@ -126,3 +128,21 @@ Cámara, puntero y vista pasan a la otra copia a la vez, y lo último que se vio
 - Escaleras: `floors.gap()` decide a quién se ve medio piso más arriba o más abajo, y vale igual para dibujar, disparar, gritar, aturdir y para lo que ve la IA.
 - Granadas de los compañeros: antes de tirar se simula la trayectoria (`explosives.preview`), se busca desde dónde entra limpia por el hueco y, si no entra, no se tira. El equipo aparta la vista de las suyas (`brace9`).
 - Dibujo de la escalera (`render/stairsView.js`): los peldaños están clavados en su sitio; solo se mueve lo vertical (contrahuellas, paredes del hueco, pasamanos). Se corta a media planta por encima de los ojos (`CUT`) y debajo aparece el tramo que haya. `floors.shown` decide qué tramo se ve en cada punto, y es la misma cuenta para dibujar, disparar, ver y para la IA.
+
+## El equipo de IA
+
+Solo acompaña a quien juega solo. Con amigos no hay (`teamOf`, sim/units.js), y con dos jugadores hay algún sospechoso menos. En la taquilla se cambia el puesto y el arma de cada
+compañero, o los de todos a la vez con «Equipo sin letales». Se guarda en `opEquipo`.
+
+## Pistas de las pruebas
+
+Nunca se señala el sitio. Hay tres ayudas, cada una más cerca:
+
+1. Con el edificio controlado, el objetivo dice en qué plantas queda algo (`raid.donde`).
+2. Tras unos segundos dentro de una habitación donde queda alguna, un aviso lo dice y el mapa la marca con una lupa (`Pisadas`, ui/pisos.js).
+3. A menos de 5 m y a la vista, la prueba da un destello cada dos segundos largos (hud.js).
+
+## A quién se ve
+
+`hidden()` (sim/game.js) es la lista de quienes solo se dibujan si se les ve: hostiles, vecinos y los civiles de la operación (`g.bys`). Quien falte en ella sale invisible, con la
+sombra puesta. La sombra que delata a alguien tras una esquina (`tell`, render/views.js) solo cuenta la luz que le da de verdad y el trozo que no queda tras una pared.
