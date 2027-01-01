@@ -28099,6 +28099,7 @@ void main(void)\r
       const att = this.attention(), ez2 = a.mount ? a.mount.z + 0.35 : a.eyeZ, pv = a.pv && a.veh, ex = pv || a.leanS ? a.lx : a.x, ey = pv || a.leanS ? a.ly : a.y, night = g.env && g.env.dark !== void 0 ? g.env.dark : g.night ? 1 : 0, cab = !!(a.veh && a.veh.def.body.ifv && !a.trans);
       for (const T12 of this.enemies()) {
         if (!T12.alive || T12.captive || T12.hostage || T12.ghost || T12.k9 && T12.downed || this.friendly && T12.downed && g.time - T12.lastShot > 3 || this.friendly && T12.vip && !(g.time - T12.lastShot < 1.2)) continue;
+        if (g.floors && !g.floors.sees(a, T12)) continue;
         let det = this.dets.get(T12) || 0;
         const d = dist(a.x, a.y, T12.x, T12.y), dk = night > 0 && a.team === 1 && !a.nvg ? darkSee(this, T12, ex, ey) : null, lit = dk ? clamp(litOf(g, T12) * (1 - night) + dk[1] * night, 0, 1.3) : clamp(litOf(g, T12) * (night ? 1 + (this.nightEyes - 1) * night : 1), 0, 1.3), rn = dk ? dk[0] : 12 + 70 * clamp(lit - 0.15, 0, 1), rd = night < 1 ? eyes(this, T12) : 0;
         const maxR = (night >= 1 ? rn : rd + (rn - rd) * night) * (1 - 0.74 * (g.storm && g.storm.S ? Math.max(dustAt(g, a.x, a.y), dustAt(g, T12.x, T12.y)) : g.dust || 0));
@@ -39020,7 +39021,7 @@ void main(void)\r
         }
         const t0 = P5.t;
         P5.t += dt / P5.dur;
-        const t = Math.min(1, P5.t), L4 = P5.L, ss6 = (q) => q * q * (3 - 2 * q), e0 = ss6(clamp(t / 0.2, 0, 1)), e = ss6(clamp((t - 0.36) / 0.64, 0, 1)), tug2 = Math.sin(e * 21) * 0.035 * (e > 0 && e < 1 ? 1 : 0);
+        const t = Math.min(1, P5.t), L4 = P5.L, ss5 = (q) => q * q * (3 - 2 * q), e0 = ss5(clamp(t / 0.2, 0, 1)), e = ss5(clamp((t - 0.36) / 0.64, 0, 1)), tug2 = Math.sin(e * 21) * 0.035 * (e > 0 && e < 1 ? 1 : 0);
         a.act.t = t;
         if (t0 < 0.3 && t >= 0.3) g.audio?.foley("rl_cloth", a.x, a.y, 2.2);
         if (t0 < 0.55 && t >= 0.55) g.audio?.foley("gear", a.x, a.y, 1);
@@ -54881,7 +54882,7 @@ void main(){
 
   // js/render/deco.js
   var TAU5 = 6.2832;
-  var makeDeco = ({ tone: tone4, box: box7, rr: rr4, blotch: blotch2, grit: grit2 }) => {
+  var makeDeco = ({ tone: tone5, box: box7, rr: rr4, blotch: blotch2, grit: grit2 }) => {
     const C14 = (x, cx, cy, r, c) => {
       x.fillStyle = c;
       x.beginPath();
@@ -54915,7 +54916,7 @@ void main(){
     const CLO = ["#7b3a34", "#3f526b", "#8c7a55", "#4d5c44", "#5b4358", "#a08a68", "#6a6a66", "#c2b8a2", "#2f3338"], RUG = [["#6e2a28", "#c2a878", "#2e3a48"], ["#3a4a5c", "#b8a582", "#7a3a30"], ["#7a5a34", "#d0bc92", "#4a2a24"], ["#4c5540", "#c4b48c", "#6a3028"]];
     const cloth2 = (x, cx, cy, w, h3, R9, c) => S18(x, () => {
       blob2(x, cx, cy, Math.min(w, h3) * 0.5, R9, c, 11, 0.5);
-      x.strokeStyle = tone4(c, 0.68);
+      x.strokeStyle = tone5(c, 0.68);
       x.lineWidth = 0.018;
       for (let k = 0; k < 5; k++) {
         x.beginPath();
@@ -54954,7 +54955,7 @@ void main(){
         x.fill();
       }
       if (fr) {
-        x.strokeStyle = tone4(b, 0.9);
+        x.strokeStyle = tone5(b, 0.9);
         x.lineWidth = 9e-3;
         for (const s of [-1, 1]) for (let y2 = -d / 2 + 0.03; y2 < d / 2; y2 += 0.045) {
           x.beginPath();
@@ -54971,14 +54972,14 @@ void main(){
       x.translate(cx, cy);
       x.rotate(t);
       box7(x, 0, 0, 0.3, 0.2, 0.05, c, { edge: 0.03 });
-      x.fillStyle = tone4(c, 0.7);
+      x.fillStyle = tone5(c, 0.7);
       x.fillRect(-0.07, -0.02, 0.14, 0.04);
       C14(x, 0.1, -0.05, 0.028, "#2a2a28");
       x.restore();
     }), pot = (x, cx, cy, r, c) => {
       S18(x, () => C14(x, cx, cy, r, c));
-      C14(x, cx, cy, r * 0.8, tone4(c, 0.5));
-      x.strokeStyle = tone4(c, 1.4);
+      C14(x, cx, cy, r * 0.8, tone5(c, 0.5));
+      x.strokeStyle = tone5(c, 1.4);
       x.lineWidth = 0.012;
       x.beginPath();
       x.arc(cx, cy, r * 0.94, 3.5, 5.2);
@@ -54988,7 +54989,7 @@ void main(){
       x.save();
       x.translate(cx, cy);
       x.rotate(t);
-      x.fillStyle = tone4(c, 0.7);
+      x.fillStyle = tone5(c, 0.7);
       x.fillRect(-0.11, -0.05, 0.22, 0.11);
       x.fillStyle = c;
       x.fillRect(-0.11, -0.055, 0.215, 0.1);
@@ -55005,7 +55006,7 @@ void main(){
             rr4(x, 0, 0, 0.075, 0.23, 0.035);
             x.fillStyle = c;
             x.fill();
-            x.fillStyle = tone4(c, 0.55);
+            x.fillStyle = tone5(c, 0.55);
             rr4(x, 0, 0.035, 0.045, 0.11, 0.02);
             x.fill();
             x.restore();
@@ -55117,7 +55118,7 @@ void main(){
         S18(x, () => box7(x, 0, 0, 0.54, 0.34, 0.09, c, { edge: 0.08 }));
         x.fillStyle = R9.pick(["rgba(140,40,30,.6)", "rgba(40,80,60,.6)", "rgba(40,60,110,.6)"]);
         x.fillRect(-0.1, -0.09, 0.2, 0.18);
-        x.strokeStyle = tone4(c, 0.65);
+        x.strokeStyle = tone5(c, 0.65);
         x.lineWidth = 0.014;
         for (const s of [-1, 1]) {
           x.beginPath();
@@ -55165,7 +55166,7 @@ void main(){
       cushion: (x, w, d, R9) => {
         const c = R9.pick(["#6e2f2c", "#3f526b", "#7a6238", "#4b5a42", "#5f4456"]);
         S18(x, () => box7(x, 0, 0, 0.42, 0.4, 0.09, c, { edge: 0.07 }));
-        x.strokeStyle = tone4(c, 1.35);
+        x.strokeStyle = tone5(c, 1.35);
         x.lineWidth = 0.014;
         x.strokeRect(-0.12, -0.11, 0.24, 0.22);
       },
@@ -55252,7 +55253,7 @@ void main(){
           x.stroke();
         }
         const c = R9.pick(["#b8782a", "#7a8a3a", "#c8b48a", "#a03c2a"]);
-        for (let k = 0; k < 9; k++) C14(x, R9.range(-0.09, 0.09), R9.range(-0.09, 0.09), 0.036, tone4(c, R9.range(0.75, 1.15)));
+        for (let k = 0; k < 9; k++) C14(x, R9.range(-0.09, 0.09), R9.range(-0.09, 0.09), 0.036, tone5(c, R9.range(0.75, 1.15)));
       },
       tools: (x, w, d, R9) => {
         for (let k = 0; k < 5; k++) {
@@ -55291,7 +55292,7 @@ void main(){
           x.lineWidth = 0.013;
           for (let k = 0; k < 22; k++) {
             const a = R9.range(0, TAU5), l = R9.range(0.05, 0.19);
-            x.strokeStyle = tone4(g, R9.range(0.65, 1.25));
+            x.strokeStyle = tone5(g, R9.range(0.65, 1.25));
             x.beginPath();
             x.moveTo(X2, Y);
             x.quadraticCurveTo(X2 + Math.cos(a) * l * 0.5, Y + Math.sin(a) * l * 0.5 - 0.02, X2 + Math.cos(a + 0.3) * l, Y + Math.sin(a + 0.3) * l);
@@ -55302,9 +55303,9 @@ void main(){
       bricks: (x, w, d, R9) => {
         const c = R9.pick(["#8a4a34", "#8f8a80", "#9a7a54"]);
         S18(x, () => {
-          for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) brick(x, -0.24 + k * 0.23, -0.18 + r * 0.115, R9.range(-0.05, 0.05), tone4(c, R9.range(0.85, 1.12)));
+          for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) brick(x, -0.24 + k * 0.23, -0.18 + r * 0.115, R9.range(-0.05, 0.05), tone5(c, R9.range(0.85, 1.12)));
         });
-        for (let k = 0; k < 5; k++) brick(x, R9.range(-0.4, 0.4), R9.range(0.1, 0.3), R9.range(0, 3), tone4(c, R9.range(0.8, 1.1)));
+        for (let k = 0; k < 5; k++) brick(x, R9.range(-0.4, 0.4), R9.range(0.1, 0.3), R9.range(0, 3), tone5(c, R9.range(0.8, 1.1)));
       },
       tarp: (x, w, d, R9) => {
         const c = R9.pick(["#4c6076", "#6a6a48", "#8a7c5c", "#5a5e58"]);
@@ -55342,7 +55343,7 @@ void main(){
         for (let k = 0; k < 11; k++) {
           const X2 = R9.gauss() * w * 0.2, Y = R9.gauss() * d * 0.2, r = R9.range(0.025, 0.1), c = R9.pick(["#8f8674", "#a59a84", "#786f60", "#988a70"]);
           S18(x, () => blob2(x, X2, Y, r, R9, c, 8, 0.4), 0.02, 3);
-          blob2(x, X2 - r * 0.2, Y - r * 0.25, r * 0.55, R9, tone4(c, 1.18), 7, 0.4);
+          blob2(x, X2 - r * 0.2, Y - r * 0.25, r * 0.55, R9, tone5(c, 1.18), 7, 0.4);
         }
       },
       puddle: (x, w, d, R9) => {
@@ -55444,9 +55445,9 @@ void main(){
             x.fillStyle = c;
             x.fillRect(s > 0 ? 0 : -n, 0, n, 0.05);
           }, 0.03, 5);
-          x.fillStyle = tone4(c, 1.3);
+          x.fillStyle = tone5(c, 1.3);
           x.fillRect(s > 0 ? 0 : -n, 0.036, n, 0.014);
-          x.fillStyle = tone4(c, 0.6);
+          x.fillStyle = tone5(c, 0.6);
           for (let k = 1; k < 4; k++) x.fillRect((s > 0 ? 0 : -n) + n * k / 4, 0, 0.012, 0.05);
           x.restore();
         }
@@ -55544,7 +55545,7 @@ void main(){
         const c = R9.pick(["#24282a", "#24282a", "#8c9a9e", "#5a6e86"]);
         legs2(x, 0.42, 0.42);
         S18(x, () => C14(x, 0, 0, 0.52, c), 0.13, 12);
-        x.strokeStyle = tone4(c, 1.35);
+        x.strokeStyle = tone5(c, 1.35);
         x.lineWidth = 0.02;
         for (const r of [0.46, 0.36, 0.26]) {
           x.beginPath();
@@ -55558,7 +55559,7 @@ void main(){
         x.beginPath();
         x.arc(0, 0, 0.52, 0, TAU5);
         x.fill();
-        S18(x, () => C14(x, 0.05, 0.03, 0.17, tone4(c, 0.8)), 0.02, 3);
+        S18(x, () => C14(x, 0.05, 0.03, 0.17, tone5(c, 0.8)), 0.02, 3);
         x.strokeStyle = "#7a7e80";
         x.lineWidth = 0.035;
         x.beginPath();
@@ -55677,7 +55678,7 @@ void main(){
       stair: (x, w, d, R9) => {
         const c = R9.pick(["#8f8571", "#857b68", "#968d7a"]);
         S18(x, () => box7(x, 0, -0.2, 2.1, 2, 0.03, c, { edge: 0.1 }), 0.3, 22);
-        x.fillStyle = tone4(c, 0.82);
+        x.fillStyle = tone5(c, 0.82);
         x.fillRect(-1.05, -1.2, 2.1, 0.13);
         x.fillRect(-1.05, -1.2, 0.13, 2);
         x.fillRect(0.92, -1.2, 0.13, 2);
@@ -55818,7 +55819,7 @@ void main(){
           x.rotate(t);
           const c = R9.pick(["#cfccc2", "#46683f", "#3d5678"]);
           S18(x, () => box7(x, 0, 0, 0.44, 0.44, 0.08, c, { edge: 0.04 }), 0.07, 5);
-          x.fillStyle = tone4(c, 0.8);
+          x.fillStyle = tone5(c, 0.8);
           rr4(x, -0.2, 0, 0.09, 0.46, 0.04);
           x.fill();
           x.restore();
@@ -55856,7 +55857,7 @@ void main(){
 
   // js/render/paintHome.js
   var TAU6 = 6.2832;
-  var makeHome = ({ tone: tone4, box: box7, rr: rr4, lg: lg2, rg: rg2, blotch: blotch2, grit: grit2, clipBox: clipBox2, C: C14, rc, ln, sh, veta, pantalla, teclado, papel, taza, libros, caucho }) => {
+  var makeHome = ({ tone: tone5, box: box7, rr: rr4, lg: lg2, rg: rg2, blotch: blotch2, grit: grit2, clipBox: clipBox2, C: C14, rc, ln, sh, veta, pantalla, teclado, papel, taza, libros, caucho }) => {
     const at4 = (x, a, b, t, f) => {
       x.save();
       x.translate(a, b);
@@ -55881,7 +55882,7 @@ void main(){
     }, bote = (x, a, b, r, c) => {
       C14(x, a + 8e-3, b + 0.012, r, "rgba(0,0,0,.35)");
       C14(x, a, b, r, c);
-      C14(x, a, b, r * 0.45, tone4(c, 1.45));
+      C14(x, a, b, r * 0.45, tone5(c, 1.45));
       C14(x, a - r * 0.35, b - r * 0.4, r * 0.16, "rgba(255,255,255,.7)");
     };
     const tumbada = (x, a, b, t, c) => at4(x, a, b, t, () => {
@@ -55896,7 +55897,7 @@ void main(){
       const c = R9.pick(["#a8342c", "#2e5a7c", "#d4b048", "#3d3f44", "#c8c4ba", "#5c7a50"]);
       rc(x, 0, 0, 0.2, 0.27, c, 4e-3);
       rc(x, 0, -0.1, 0.16, 0.035, "rgba(255,255,255,.8)", 0);
-      rc(x, 0.01, 0.03, 0.13, 0.13, tone4(c, 0.65), 0);
+      rc(x, 0.01, 0.03, 0.13, 0.13, tone5(c, 0.65), 0);
     });
     const trapo = (x, cx, cy, w, d, R9, c, n = 7) => {
       const P5 = [];
@@ -55933,7 +55934,7 @@ void main(){
       x.beginPath();
       x.ellipse(0.01, 0.014, 0.14, 0.052, 0, 0, TAU6);
       x.fill();
-      x.fillStyle = tone4(c, 1.5);
+      x.fillStyle = tone5(c, 1.5);
       x.beginPath();
       x.ellipse(0, 0, 0.14, 0.05, 0, 0, TAU6);
       x.fill();
@@ -56005,7 +56006,7 @@ void main(){
     const planta2 = (x, a, b, r, R9, V4) => {
       for (let k = 0, n = 11; k < n; k++) at4(x, a, b, k / n * TAU6 + R9.range(-0.2, 0.2), () => {
         const l = r * R9.range(0.8, 1.2), h3 = r * 0.22;
-        x.fillStyle = lg2(x, 0, -h3, 0, h3, [[0, V4[1]], [0.5, V4[0]], [1, tone4(V4[0], 0.7)]]);
+        x.fillStyle = lg2(x, 0, -h3, 0, h3, [[0, V4[1]], [0.5, V4[0]], [1, tone5(V4[0], 0.7)]]);
         x.beginPath();
         x.moveTo(0, 0);
         x.quadraticCurveTo(l * 0.5, -h3 * 1.6, l, 0);
@@ -56055,7 +56056,7 @@ void main(){
           const a = k * 0.785;
           ln(x, [[Math.cos(a) * 0.03, Math.sin(a) * 0.03], [Math.cos(a) * w * 0.46, Math.sin(a) * w * 0.46]], 0.01, "rgba(0,0,0,.25)");
         }
-        C14(x, 0, 0, 0.02, tone4(c, 1.4));
+        C14(x, 0, 0, 0.02, tone5(c, 1.4));
       },
       mesac: (x, w, d, R9) => {
         sh(x, w, d, 0.03);
@@ -57070,7 +57071,7 @@ void main(){
 
   // js/render/paintIn.js
   var TAU7 = 6.2832;
-  var makeIn = ({ tone: tone4, box: box7, rr: rr4, lg: lg2, rg: rg2, blotch: blotch2, grit: grit2, clipBox: clipBox2 }) => {
+  var makeIn = ({ tone: tone5, box: box7, rr: rr4, lg: lg2, rg: rg2, blotch: blotch2, grit: grit2, clipBox: clipBox2 }) => {
     const C14 = (x, cx, cy, r, c) => {
       x.fillStyle = c;
       x.beginPath();
@@ -57146,7 +57147,7 @@ void main(){
         }
         const c = R9.pick(["#6b2a26", "#23395a", "#3d5036", "#8c7443", "#d0c6b0", "#2b2b2e", "#7d5a3a", "#4f3a5a", "#a8a298"]), h3 = R9.range(d * 0.55, d * 0.82);
         rc(x, u + t / 2, (d - h3) * 0.12, t * 0.92, h3, c, 4e-3);
-        rc(x, u + t / 2, (d - h3) * 0.12 + h3 / 2 - 0.012, t * 0.8, 0.012, tone4(c, 1.45), 0);
+        rc(x, u + t / 2, (d - h3) * 0.12 + h3 / 2 - 0.012, t * 0.8, 0.012, tone5(c, 1.45), 0);
         u += t;
       }
     };
@@ -57159,14 +57160,14 @@ void main(){
       x.arc(cx, cy, r * 0.82, 0, TAU7);
       x.stroke();
     };
-    return Object.assign(makeHome({ tone: tone4, box: box7, rr: rr4, lg: lg2, rg: rg2, blotch: blotch2, grit: grit2, clipBox: clipBox2, C: C14, rc, ln, sh, veta, pantalla, teclado, papel, taza, libros, caucho }), {
+    return Object.assign(makeHome({ tone: tone5, box: box7, rr: rr4, lg: lg2, rg: rg2, blotch: blotch2, grit: grit2, clipBox: clipBox2, C: C14, rc, ln, sh, veta, pantalla, teclado, papel, taza, libros, caucho }), {
       cama: (x, w, d, R9) => {
         const c = R9.pick(["#3b4b63", "#6a3330", "#4c5442", "#8b7d62", "#2f3236", "#73604d"]);
         sh(x, w, d, 0.06);
         box7(x, -w / 2 + 0.05, 0, 0.1, d, 0.03, "#4a3323", { edge: 0.03 });
         box7(x, 0.05, 0, w - 0.1, d - 0.02, 0.07, "#dcd8cd", { edge: 0.05 });
         clipBox2(x, 0.05, 0, w - 0.12, d - 0.04, 0.07, () => {
-          const g = lg2(x, 0, -d / 2, 0, d / 2, [[0, tone4(c, 1.12)], [0.5, c], [1, tone4(c, 0.72)]]);
+          const g = lg2(x, 0, -d / 2, 0, d / 2, [[0, tone5(c, 1.12)], [0.5, c], [1, tone5(c, 0.72)]]);
           x.fillStyle = g;
           x.fillRect(-w * 0.13, -d / 2, w, d);
           x.fillStyle = "#e4e0d6";
@@ -57239,7 +57240,7 @@ void main(){
           const a = k / n * TAU7 + R9.range(-0.2, 0.2), l = r * R9.range(1, 1.5), b = R9.range(0.045, 0.075);
           x.save();
           x.rotate(a);
-          x.fillStyle = lg2(x, 0, -b, 0, b, [[0, V4[1]], [0.5, V4[0]], [1, tone4(V4[0], 0.7)]]);
+          x.fillStyle = lg2(x, 0, -b, 0, b, [[0, V4[1]], [0.5, V4[0]], [1, tone5(V4[0], 0.7)]]);
           x.beginPath();
           x.moveTo(0, 0);
           x.quadraticCurveTo(l * 0.5, -b * 1.5, l, 0);
@@ -57410,7 +57411,7 @@ void main(){
         for (let u = -w / 2 + 0.2; u < w / 2 - 0.15; u += R9.range(0.1, 0.34)) {
           const c = R9.pick(["#3f5a34", "#7a4a1e", "#8fa4a6", "#5a2420", "#c9b070"]);
           C14(x, u, -d * 0.2, 0.04, c);
-          C14(x, u, -d * 0.2, 0.015, tone4(c, 1.5));
+          C14(x, u, -d * 0.2, 0.015, tone5(c, 1.5));
         }
         for (let k = 0; k < w; k++) C14(x, R9.range(-w * 0.45, w * 0.45), d * 0.2, 0.035, "rgba(205,220,225,.55)");
       },
@@ -66577,12 +66578,17 @@ void main(){
         care2.act = this.careA;
       } else this.careA = care2 ? care2.act : null;
       this.rig.update({ aid, care: care2, fs: freeSide(a), pr: a.pr, fed: a.fed || 0, left: beltLeft(gun, a.remote), slip: a.slip9 || 0, supp: a.supp, down: a.alive && a.lying && !a.sit && !a.veh && !a.trans, sit: a.alive ? a.sit : null, dragged: !!(a.ai && a.ai.dragged) || !!this.g.drag.on(a), dragAt: DP ? [DP.o._dx ?? DP.o.x, DP.o._dy ?? DP.o.y] : null, board: B.bp || null, back: this.bk || 0, limp: B.on && !B.bp ? 0 : limpOf(a), nvg: a.nvg, work: this.work, crate: a.mort && a.mort.crate, act: a.act, low: a.low && !a.ads, blind: a.blind, over: a.overK > 0 && gun.reload < 0 ? a.overK : 0, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold2, mountLean: hold2 && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: a.fall && a.fall.part || a.lastHit && a.lastHit.part || "thorax", spent: gun.id === "rpg7" && !gun.chamber, stow: B.stow, look: B.look, port: B.port && a.portK > 0 && this.pivot ? { p: this.pivot, k: this.pivot[2], aim: a.aim } : null, x, y: y2, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: BV ? BV[0] : B.on ? 0 : a.vx, vy: BV ? BV[1] : B.on ? 0 : a.vy, crouch: B.bp ? B.bp.C > 0.5 : a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, stp: a.strd && !B.on && a.speed > 0.3 ? { l: a.strd, u: clamp(a.stepD / a.strd, 0, 1), f: a.foot } : null, reload: gun.reload, fast: gun.fast, fum: gun.reload >= 0 ? gun.fum : null, wall: a.wall, tuck: a.tuck, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
-      if (this.g.floors && this.g.floors.eyeA && a.alive) {
-        const z = this.g.floors.rel(a, this.g.floors.eyeA);
-        if (z) {
-          const k = 1 + 0.2 * Math.max(-1, Math.min(1, z));
-          this.rig.root.scale.set(this.rig.root.scale.x * k);
-        }
+      if (this.g.floors && this.g.floors.eyeA) {
+        const F3 = this.g.floors, E = F3.eyeA, z = F3.rel(a, E), on2 = F3.drawn(a, E) ? 1 : 0, R9 = this.rig.root;
+        this.zk = this.zk === void 0 || this.fl0 !== F3.at(E.x, 0).lv ? z : this.zk + (z - this.zk) * Math.min(1, dt * 12);
+        this.fl0 = F3.at(E.x, 0).lv;
+        this.cutA = this.cutA === void 0 ? on2 : this.cutA + clamp(on2 - this.cutA, -dt * 6, dt * 6);
+        if (this.zk && a.alive) R9.scale.set(R9.scale.x * (1 + 0.15 * clamp(this.zk, -1, 1)));
+        if (this.cutA < 1) {
+          R9.renderable = R9.renderable && this.cutA > 0.02;
+          if (a.team === 0 || !a.alive) R9.alpha = this.cutA;
+        } else if (R9.alpha < 1 && a.team === 0 && this.was9 < 1) R9.alpha = 1;
+        this.was9 = this.cutA;
       }
       if (!this._pool && this.fallen && this.rig.rag && (this.rig.rag.brain ? this.rig.rag.brain.lT > 0.7 : this.rig.rag.t > 1.5)) this.pool();
       if (this.gunIn) {
@@ -82476,6 +82482,7 @@ void main(){
 
   // js/sim/floors.js
   var LAND2 = 1.5;
+  var CUT2 = 0.5;
   var HY = 0.06;
   var MOUTH = 1.2;
   var Floors = class {
@@ -82631,24 +82638,49 @@ void main(){
       }
       return to.dx - s.dx;
     }
-    // ¿se ven por el hueco dos que van por la misma escalera en plantas contiguas? Vale igual en los dos sentidos: si lo ves, te ve y se os puede dar.
-    // (x, y): desde dónde se mira; o: el otro. Devuelve lo que hay que correr al otro para ponerlo donde se le ve, o 0
-    gap(x, y2, o) {
+    // qué altura tiene lo que ve, en el punto (u, v) de la escalera s, alguien que está a la altura h. En cada lado hay un tramo encima de otro: se ve el más alto que
+    // no le quede por encima de la cabeza, y ese tapa al de abajo
+    shown(s, u, v, h3) {
+      if (u < LAND2) return 0;
+      const e = v >= 0 ? 1 : -1, d = e * 0.5 * Math.min(1, (u - LAND2) / (s.U - LAND2 * 2)), up3 = (e > 0 ? 0 : 1) + d;
+      return s.up && (up3 <= h3 + CUT2 + 0.06 || !s.dn) ? up3 : up3 - 1;
+    }
+    // ¿se ven por el hueco dos que van por la misma escalera en copias contiguas? Vale igual en los dos sentidos: si lo ves, te ve y se os puede dar.
+    // (x, y): desde dónde se mira; o: el otro; one: solo importa si lo ve quien mira (para dibujar a los nuestros). Devuelve lo que hay que correr al otro para ponerlo
+    // donde se le ve, o 0
+    gap(x, y2, o, one2) {
       for (const s of this.S) {
         const r = s.r;
         if (x < r[0] - MOUTH || x > r[2] + MOUTH || y2 < r[1] - MOUTH || y2 > r[3] + MOUTH) continue;
         const [u, v] = wellUV(s, x, y2);
         if (u < -MOUTH || u > s.U || Math.abs(v) > 1.55) continue;
+        const h3 = this.zof(s, u, v);
         for (const k of [1, -1]) {
           const q = this.by.get(s.i + ":" + (s.lv + k));
           if (!q) continue;
-          const d = s.dx - q.dx, [u2, v2] = wellUV(q, o.x, o.y);
-          if (u2 < -MOUTH || u2 > s.U || Math.abs(v2) > 1.55 || Math.min(u, u2) < LAND2 && Math.max(u, u2) < s.U - LAND2 - 0.3) continue;
-          const top = k > 0 ? [u2, v2] : [u, v], low2 = k > 0 ? [u, v] : [u2, v2];
-          if ((top[1] <= 0.1 || top[0] < LAND2) && (low2[1] >= -0.1 || low2[0] < LAND2)) return d;
+          const [u2, v2] = wellUV(q, o.x, o.y);
+          if (u2 < LAND2 || u2 > s.U || Math.abs(v2) > 1.55) continue;
+          const z = this.zof(q, u2, v2);
+          if (Math.abs(this.shown(s, u2, v2, h3) - (z + k)) < 0.1 && (one2 || u >= LAND2 && Math.abs(this.shown(q, u, v, z) - (h3 - k)) < 0.1)) return s.dx - q.dx;
         }
       }
       return 0;
+    }
+    zof(s, u, v) {
+      return (v >= 0 ? 0.5 : -0.5) * Math.min(1, Math.max(0, (u - LAND2) / (s.U - LAND2 * 2)));
+    }
+    // en la misma copia, ¿lo ve, o está en el tramo de debajo del que se le enseña? V y o, donde están
+    sees(V4, o) {
+      const q = this.near(o.x, o.y);
+      if (!q || o._fl) return true;
+      const p = this.near(V4.x, V4.y);
+      if (p !== q) return this.shown2(q, o, 0);
+      return this.shown2(q, o, this.high(V4)) && this.shown2(p, V4, this.high(o));
+    }
+    shown2(s, o, h3) {
+      const [u, v] = wellUV(s, o.x, o.y);
+      if (u < LAND2 || u > s.U || Math.abs(v) > 1.55) return true;
+      return Math.abs(this.shown(s, u, v, h3) - this.zof(s, u, v)) < 0.1;
     }
     // altura de alguien respecto a la planta de su copia, en plantas: de -0,5 (descansillo de abajo) a 0,5 (el de arriba)
     high(a) {
@@ -82662,13 +82694,21 @@ void main(){
       if (a === V4 || !this.near(a.x, a.y) && !this.near(V4.x, V4.y) || this.at(a.x, 0) !== this.at(V4.x, 0)) return 0;
       return (a._fl || 0) + this.high(a) - this.high(V4);
     }
+    // ¿lo enseña la cámara? Los nuestros que han pasado al tramo que se corta, o al de debajo, no se dibujan encima de otra cosa
+    drawn(a, V4) {
+      const q = this.near(a.x, a.y);
+      if (!q || a === V4 || this.at(a.x, 0) !== this.at(V4.x, 0)) return true;
+      const [u, v] = wellUV(q, a.x, a.y);
+      if (u < LAND2 || u > q.U || Math.abs(v) > 1.55) return true;
+      return Math.abs(this.shown(q, u, v, this.high(V4)) - (this.zof(q, u, v) + (a._fl || 0))) < 0.1;
+    }
     // pone a los demás donde los ve (x, y) y, con drop(), los deja otra vez en su sitio. Se pueden anidar. Devuelve si hay que soltar
-    lift(me) {
+    lift(me, one2) {
       if (!me || !this.near(me.x, me.y)) return false;
       const M3 = this.moved, n = M3.length;
       for (const o of this.g.actors) {
         if (o === me || o.gone || !this.near(o.x, o.y)) continue;
-        const d = this.gap(me.x, me.y, o);
+        const d = this.gap(me.x, me.y, o, one2);
         if (d) {
           o._fl = this.at(o.x, 0).lv - this.at(me.x, 0).lv;
           o.x += d;
@@ -82710,6 +82750,10 @@ void main(){
       let M3 = null;
       for (const o of this.g.actors) {
         if (!o.alive || o === b.owner || !this.near(o.x, o.y)) continue;
+        if (this.at(o.x, 0) === W5.f && !this.sees(W5, o)) {
+          (M3 || (M3 = /* @__PURE__ */ new Map())).set(o, 1e4);
+          continue;
+        }
         let d = this.gap(W5.x, W5.y, o);
         if (!d && !W5.d) continue;
         if (!d && this.at(o.x, 0) !== W5.f) continue;
@@ -82725,7 +82769,7 @@ void main(){
       let vx = V4.x;
       const M3 = this.moved;
       for (let i = 0; i < M3.length; i += 2) if (M3[i] === V4) vx -= M3[i + 1];
-      return x + this.gap(vx, V4.y, { x, y: y2 });
+      return x + this.gap(vx, V4.y, { x, y: y2 }, 1);
     }
     // dónde se oye algo de otra planta: [x, y, cuánto llega, agudos]. null si es la misma
     ear(x, y2, lx, ly) {
@@ -83573,7 +83617,7 @@ void main(){
       for (const h3 of g.civs && g.civs.length ? g.hostiles.concat(g.civs) : g.hostiles) {
         const a = h3.a;
         if (a.asleep || !a._vis && a.id + g.visN & 1 && Math.abs(a.x - V4.x) + Math.abs(a.y - V4.y) > 24) continue;
-        a._vis = V4.alive && V4.team === 1 ? a.team === 1 || g.seeAll : V4.alive && dist(a.x, a.y, V4.x, V4.y) < sight(g, V4) && (W5.los(V4.lx, V4.ly, V4.eyeZ, a.lx, a.ly, a.height - 0.15) || W5.los(V4.lx, V4.ly, V4.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ)));
+        a._vis = g.floors && V4.alive && !g.floors.sees(V4, a) ? false : V4.alive && V4.team === 1 ? a.team === 1 || g.seeAll : V4.alive && dist(a.x, a.y, V4.x, V4.y) < sight(g, V4) && (W5.los(V4.lx, V4.ly, V4.eyeZ, a.lx, a.ly, a.height - 0.15) || W5.los(V4.lx, V4.ly, V4.eyeZ, a.x, a.y, Math.max(0.3, a.torsoZ)));
         if (a._vis && !a.alive) a._seenDead = true;
       }
     }
@@ -86535,13 +86579,13 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       s.playbackRate.value = o.rate ?? 1 + rnd(-0.05, 0.05);
       const vary = !o.noDelay && !o.buf, g = C14.createGain();
       g.gain.value = lvl * (vary ? Math.pow(10, rnd(-1.4, 1) / 20) : 1);
-      let tone4 = null;
+      let tone5 = null;
       if (vary && lvl > 8e-3 && this.vox.n < 28) {
-        tone4 = C14.createBiquadFilter();
-        tone4.type = "peaking";
-        tone4.frequency.value = 500 * Math.pow(9, Math.random());
-        tone4.Q.value = 0.6;
-        tone4.gain.value = rnd(-3.5, 3);
+        tone5 = C14.createBiquadFilter();
+        tone5.type = "peaking";
+        tone5.frequency.value = 500 * Math.pow(9, Math.random());
+        tone5.Q.value = 0.6;
+        tone5.gain.value = rnd(-3.5, 3);
       }
       const f = C14.createBiquadFilter();
       f.type = "lowpass";
@@ -86558,15 +86602,15 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         h3.connect(g);
         this.sh9 = h3;
       } else s.connect(g);
-      if (tone4) {
-        g.connect(tone4);
-        tone4.connect(f);
+      if (tone5) {
+        g.connect(tone5);
+        tone5.connect(f);
       } else g.connect(f);
       f.connect(pn);
       if (o.blast) this.yieldTo(lvl, t);
       const bus2 = o.bus || (o.blast ? this.blast : this.sfx), wet = o.wet ?? 0.25;
       const nodes = [s, g, f, pn];
-      if (tone4) nodes.push(tone4);
+      if (tone5) nodes.push(tone5);
       if (o.shelf) nodes.push(this.sh9);
       if (!this.space.put(f, bus2, P5, nodes, b.numberOfChannels)) pn.connect(bus2);
       if (wet > 0 && this.org) this.room.send(f, pn, nodes, x, y2, o, P5, lvl / P5.g);
@@ -88212,7 +88256,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       });
     }
     draw(x, hits2, s, ox, oy, u) {
-      const g = this.g, L4 = this.L, X2 = (v) => v * s + ox, Y = (v) => v * s + oy, W5 = x.canvas.width, H15 = x.canvas.height, OWN4 = col("own"), RED2 = col("foe"), INK = "#0a0b0b", inS = (a, b, m = 40) => a > -m && b > -m && a < W5 + m && b < H15 + m, text2 = (t, a, b, c, z = 11) => {
+      const g = this.g, L4 = this.L, X2 = (v) => v * s + ox, Y = (v) => v * s + oy, W5 = x.canvas.width, H15 = x.canvas.height, OWN4 = col("own"), RED2 = col("foe"), INK2 = "#0a0b0b", inS = (a, b, m = 40) => a > -m && b > -m && a < W5 + m && b < H15 + m, text2 = (t, a, b, c, z = 11) => {
         x.font = `600 ${z * u}px ${HD}`;
         x.textAlign = "center";
         x.textBaseline = "middle";
@@ -88258,13 +88302,13 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           x.translate(a, b);
           x.globalAlpha = off ? 0.45 : 1;
           glyph(x, p.kind, 6 * u);
-          x.strokeStyle = INK;
+          x.strokeStyle = INK2;
           x.lineWidth = 3.6 * u;
           x.stroke();
-          x.fillStyle = off ? INK : RED2;
+          x.fillStyle = off ? INK2 : RED2;
           x.fill();
           x.lineWidth = 1.4 * u;
-          x.strokeStyle = off ? RED2 : INK;
+          x.strokeStyle = off ? RED2 : INK2;
           x.stroke();
           x.restore();
           hits2.push({ t: "post", x: a, y: b, r: 9 * u, d: { id: p.id, x: p.x, y: p.y } });
@@ -88288,13 +88332,13 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           const a = X2(p.x), b = Y(p.y);
           if (!inS(a, b)) return;
           x.fillStyle = c;
-          x.strokeStyle = INK;
+          x.strokeStyle = INK2;
           x.lineWidth = 1.5 * u;
           x.beginPath();
           x.roundRect(a - 10 * u, b - 7 * u, 20 * u, 14 * u, 3 * u);
           x.fill();
           x.stroke();
-          this.sym(x, i, a, b, 12 * u, INK);
+          this.sym(x, i, a, b, 12 * u, INK2);
           hits2.push({ t: "mov", x: a, y: b, r: 10 * u, d: Object.assign({ n, i: inf, s: sd }, o) });
         };
         for (const w of L4.waves) if (!w.over && !w.ally && w.x && !(w.G && s > 0.6 * u)) mov({ w }, w, w.pace === "pie" ? "mp" : "convoy", RED2, 1, w.back ? "Vuelven a casa" : "Columna de la milicia", `${w.G ? w.G.up.length : w.men} hombres`);
@@ -88311,7 +88355,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         x.translate(a, b);
         x.rotate(v.h);
         x.fillStyle = c;
-        x.strokeStyle = INK;
+        x.strokeStyle = INK2;
         x.lineWidth = 1.2 * u;
         x.beginPath();
         x.rect(-l, -w, l * 2, w * 2);
@@ -88330,7 +88374,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         x.arc(p, q, (near3 ? 3.2 : 2.1) * u, 0, TAU17);
         x.fill();
         if (near3) {
-          x.strokeStyle = INK;
+          x.strokeStyle = INK2;
           x.lineWidth = u;
           x.stroke();
           hits2.push({ t: "mov", x: p, y: q, r: 5 * u, d: { a, n: this.U.person(a), i: "", s: a.team } });
@@ -88341,7 +88385,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         const p = X2(a.x), q = Y(a.y);
         if (!inS(p, q)) continue;
         x.fillStyle = col("ac");
-        x.strokeStyle = INK;
+        x.strokeStyle = INK2;
         x.lineWidth = 1.6 * u;
         x.beginPath();
         x.arc(p, q, 5.5 * u, 0, TAU17);
@@ -88352,7 +88396,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       }
       {
         const v = g.renderer.view0, c = g.renderer.cam, w = v ? Math.max(v.vw * s, 16 * u) : 16 * u, hh = v ? Math.max(v.vh * s, 10 * u) : 10 * u, a = X2(c.x) - w / 2, b = Y(c.y) - hh / 2;
-        for (const [k, l] of [[INK, 4], [col("t1"), 1.6]]) {
+        for (const [k, l] of [[INK2, 4], [col("t1"), 1.6]]) {
           x.strokeStyle = k;
           x.lineWidth = l * u;
           x.strokeRect(a, b, w, hh);
@@ -88389,7 +88433,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           this.sym(x, "camp", a, b, 15 * u, OWN4);
         } else {
           const c = { own: OWN4, foe: RED2, none: col("t1") }[this.tool];
-          x.strokeStyle = INK;
+          x.strokeStyle = INK2;
           x.lineWidth = 4 * u;
           x.beginPath();
           x.arc(a, b, this.rad * s, 0, TAU17);
@@ -97268,16 +97312,12 @@ void main(){
 
   // js/render/stairsView.js
   var PX25 = window.PIXI;
-  var LAND3 = 1.5;
   var FAR14 = 17;
-  var K6 = 0.3;
+  var K6 = 0.2;
   var RAIL2 = 0.3;
   var STEP6 = 0.29;
-  var ss5 = (a, b, t) => {
-    const u = clamp((t - a) / (b - a), 0, 1);
-    return u * u * (3 - 2 * u);
-  };
-  var toneOf = (r) => r < 0 ? 0.24 + 0.42 * Math.exp(r * 3.1) : 0.66 + 0.42 * Math.min(1, r * 1.5);
+  var SOFT6 = 0.06;
+  var tone4 = (r) => r < 0 ? 0.24 + 0.42 * Math.exp(r * 3.1) : 0.66 + 0.42 * Math.min(1, r * 1.5);
   var rgb4 = (l, r, c) => {
     const cold = clamp(-r * 0.9, 0, 0.5), v = (q, k) => clamp(Math.round(q * l * k), 0, 255);
     return v(c[0], 1 - cold * 0.35) << 16 | v(c[1], 1 - cold * 0.16) << 8 | v(c[2], 1 + cold * 0.12);
@@ -97286,6 +97326,7 @@ void main(){
   var WALL2 = [104, 106, 108];
   var NOSE2 = [206, 160, 62];
   var STEEL2 = [150, 156, 160];
+  var INK = 263946;
   var StairsView = class {
     constructor(g) {
       this.g = g;
@@ -97296,7 +97337,8 @@ void main(){
       g.renderer.lowTop.addChild(this.t);
       this.on = 0;
     }
-    render(V4) {
+    // V: [x, y] de quien mira, donde se le dibuja · h: su altura
+    render(V4, x, y2) {
       const F3 = this.g.floors, q = this.q, t = this.t;
       if (this.on) {
         q.clear();
@@ -97304,144 +97346,123 @@ void main(){
         this.on = 0;
       }
       if (q.parent && q.parent.children[q.parent.children.length - 1] !== q) q.parent.addChild(q);
-      const at4 = F3.at(V4.x, V4.y), h3 = F3.high(V4);
+      const at4 = F3.at(x, y2), h3 = F3.high({ x, y: y2 });
       for (const s of F3.S) {
         if (s.lv !== at4.lv) continue;
         const r = s.r;
-        if (V4.x < r[0] - FAR14 || V4.x > r[2] + FAR14 || V4.y < r[1] - FAR14 || V4.y > r[3] + FAR14) continue;
+        if (x < r[0] - FAR14 || x > r[2] + FAR14 || y2 < r[1] - FAR14 || y2 > r[3] + FAR14) continue;
         this.on = 1;
-        this.well(s, V4, h3);
+        this.well(s, x, y2, h3);
       }
     }
-    // qué tramos enseña cada lado: el que queda más cerca de la altura de quien mira. A mitad de un tramo, el otro lado funde del que dejas al que viene
-    well(s, V4, h3) {
-      const e = ss5(0.17, 0.33, h3), b = ss5(0.17, 0.33, -h3), R9 = s.up ? [[0, 1 - b], [-1, s.dn ? b : 0]] : [[-1, 1]], L4 = s.dn ? [[0, 1 - e], [1, s.up ? e : 0]] : [[1, 1]], [pu, pv] = wellUV(s, V4.x, V4.y);
+    quad(g, u0, u1, v0, v1, c, a) {
+      if (a <= 4e-3 || Math.abs(u1 - u0) < 1e-4) return;
+      const s = this.s, p = wellXY(s, clamp(u0, LAND2, s.U), v0), q = wellXY(s, clamp(u1, LAND2, s.U), v1);
+      g.beginFill(c, Math.min(1, a)).drawRect(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])).endFill();
+    }
+    well(s, x, y2, h3) {
+      const [pu, pv] = wellUV(s, x, y2);
       this.s = s;
-      this.cu = clamp(pu, -1.6, s.U);
+      this.pu = pu;
       this.cv = clamp(pv, -1.5, 1.5);
-      const A3 = [...R9.map(([m, a]) => ({ e: 1, m, a })), ...L4.map(([m, a]) => ({ e: -1, m, a }))].filter((z) => z.a > 0.01).map((z) => Object.assign(z, { r: z.m + z.e * 0.5 - h3 })).sort((p, q) => p.r - q.r);
-      for (const z of A3) this.flight(z.e, z.m - h3, z.a, A3);
-    }
-    // de (u, v, altura) al plano, visto desde quien mira
-    P(u, v, r) {
-      const k = 1 / (1 - K6 * clamp(r, -1.2, 1));
-      return [this.cu + (u - this.cu) * k, this.cv + (v - this.cv) * k];
-    }
-    poly(g, L4, c, a) {
-      const o = [];
-      for (const [u, v] of L4) {
-        const p = wellXY(this.s, clamp(u, LAND3 - 0.01, this.s.U), clamp(v, this.v0, this.v1));
-        o.push(p[0], p[1]);
+      const n = Math.max(5, Math.round((s.U - LAND2 * 2) / STEP6)), w = (s.U - LAND2 * 2) / n;
+      this.n = n;
+      this.w = w;
+      const side4 = (e) => Array.from({ length: n + 1 }, (_, i) => {
+        const d = e * 0.5 * (i + 1) / (n + 1), up3 = e > 0 ? 0 : 1, lo = up3 - 1, U9 = s.up, D9 = s.dn, L5 = [];
+        if (D9) L5.push({ m: lo, z: lo + d - h3, a: 1 });
+        if (U9) {
+          const z = up3 + d - h3, a = D9 ? clamp((CUT2 + 0.03 + SOFT6 - z) / SOFT6, 0, 1) : 1;
+          if (a > 0) {
+            if (a >= 1) L5.length = 0;
+            L5.push({ m: up3, z, a });
+          }
+        }
+        return L5;
+      }), R9 = side4(1), L4 = side4(-1), top = (q) => q[q.length - 1];
+      for (const [e, A3, B] of [[1, R9, L4], [-1, L4, R9]]) {
+        for (let i = 0; i <= n; i++) for (const c of A3[i]) this.cell(e, i, c, A3, B, top);
+        this.walls(e, A3, top);
+        this.rail(e, A3, top);
+        this.shade(e, A3, top);
       }
-      g.beginFill(c, a).drawPolygon(o).endFill();
     }
-    flight(e, base, al2, all) {
-      const s = this.s, q = this.q, U = s.U, n = Math.max(5, Math.round((U - LAND3 * 2) / STEP6)), w = (U - LAND3 * 2) / n, in0 = e * 0.125, out3 = e * 1.5;
-      this.v0 = Math.min(in0, out3);
-      this.v1 = Math.max(in0, out3);
-      const rOf = (i) => base + e * 0.5 * (i + 1) / (n + 1), land2 = base + e * 0.5, I3 = [...Array(n).keys()];
-      if (e < 0) I3.reverse();
-      const cell = (u0, u1, v0, v1, r, hi, lo) => {
-        const l = toneOf(r), a02 = this.P(u0, v0, r), a1 = this.P(u1, v1, r), x0 = a02[0], x1 = a1[0], y0 = a02[1], y1 = a1[1];
-        this.poly(q, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], rgb4(l, r, TREAD), al2);
-        if (!hi) return;
-        const d = Math.sign(x1 - x0) || 1, sh = (k, a) => {
-          const u = hi < 0 ? [x0, x0 + d * k] : [x1 - d * k, x1];
-          this.poly(q, [[u[0], y0], [u[1], y0], [u[1], y1], [u[0], y1]], 329482, a * al2);
-        };
+    cell(e, i, c, A3, B, top) {
+      const q = this.q, { n, w, s } = this, land2 = i === n, u0 = LAND2 + i * w, u1 = land2 ? s.U : u0 + w, r = c.z, l = tone4(r), al2 = c.a, out3 = e * 1.5, inn = land2 ? 0 : e * 0.125, k = r < 0 ? 1 / (1 - K6 * Math.max(-1.1, r)) : 1, sq2 = (v) => r < 0 ? this.cv + (v - this.cv) * k : v, lim = (v) => e > 0 ? clamp(v, inn, out3) : clamp(v, out3, inn);
+      const vi = land2 ? 0 : lim(sq2(inn)), vo = lim(sq2(out3));
+      if (r < -0.01) this.quad(q, u0, u1, inn, out3, rgb4(l * 0.62, r, WALL2), al2);
+      this.quad(q, u0, u1, vi, vo, rgb4(l, r, TREAD), al2);
+      if (vo !== out3) this.quad(q, u0, u1, vo, vo - e * 0.05, INK, al2 * 0.3);
+      if (vi !== inn && !land2) this.quad(q, u0, u1, vi, vi + e * 0.05, INK, al2 * 0.3);
+      const lowU = e > 0 ? u0 : u1, dir = e > 0 ? 1 : -1, off = clamp((lowU - this.pu) * 0.035, -0.07, 0.07), face2 = off * dir, edge = lowU + off;
+      if (!land2 || e > 0) {
+        if (face2 > 0) this.quad(q, lowU, edge, vi, vo, rgb4(l * 0.42, r, TREAD), al2);
+        this.quad(q, edge, edge + dir * 0.042, vi, vo, rgb4(Math.min(1.45, l * 1.42), r, TREAD), al2);
+        this.quad(q, edge + dir * 0.056, edge + dir * 0.106, vi, vo, rgb4(l * 0.92, r, NOSE2), al2);
+      }
+      const hu = e > 0 ? u1 : u0, sh = (k9, o) => this.quad(q, hu, hu - dir * k9, vi, vo, INK, o * al2);
+      if (land2 && e < 0) {
+        sh(w * 0.6, 0.14);
+        sh(w * 0.3, 0.24);
+      } else if (!land2) {
         sh(w * 0.62, 0.13);
         sh(w * 0.4, 0.17);
         sh(w * 0.2, 0.26);
-        const nz = (k0, k1, c) => {
-          const u = hi < 0 ? [x1 - d * k1, x1 - d * k0] : [x0 + d * k0, x0 + d * k1];
-          this.poly(q, [[u[0], y0], [u[1], y0], [u[1], y1], [u[0], y1]], c, al2);
-        };
-        nz(0, 0.03, rgb4(Math.min(1.45, l * 1.42), r, TREAD));
-        nz(0.045, 0.072, rgb4(l * 0.92, r, NOSE2));
-      };
-      const wall2 = (u0, u1, r) => {
-        if (r > -0.015) return;
-        const l = toneOf(r) * 0.8, p0 = this.P(u0, in0, r), p1 = this.P(u1, out3, r);
-        this.poly(q, [[u0, in0], [u1, in0], [u1, out3], [u0, out3]], rgb4(l, r, WALL2), al2);
-      };
-      const doLand = () => {
-        const r = land2, v0 = this.v0, v1 = this.v1;
-        if (e > 0) this.v0 = 0;
-        else this.v1 = 0;
-        if (r < 0) {
-          const g02 = toneOf(r) * 0.8;
-          this.poly(q, [[U - LAND3, 0], [U, 0], [U, out3], [U - LAND3, out3]], rgb4(g02, r, WALL2), al2);
+      }
+      for (const j of [i - 1, i + 1]) {
+        if (j < 0 || j > n) continue;
+        const N9 = top(A3[j]), d = N9.z - r, x0 = j < i ? u0 : u1, t = j < i ? 1 : -1;
+        if (d > 0.5) for (const [k9, o] of [[0.5, 0.16], [0.3, 0.2], [0.13, 0.3]]) this.quad(q, x0, x0 + t * Math.min(k9, land2 ? 9 : w), vi, vo, INK, o * al2 * N9.a);
+        else if (d < -0.5) this.quad(q, x0, x0 + t * 0.045, vi, vo, rgb4(Math.min(1.45, l * 1.3), r, TREAD), al2 * top(A3[i]).a);
+      }
+      if (land2) {
+        const d = top(B[n]).z - r;
+        if (d > 0.1) for (const [k9, o] of [[0.8, 0.18], [0.5, 0.22], [0.26, 0.3], [0.1, 0.45]]) this.quad(q, u0, u1, 0, e * k9, INK, o * al2);
+        else if (d < -0.1) {
+          this.quad(q, u0, u1, 0, e * 0.045, rgb4(Math.min(1.45, l * 1.42), r, TREAD), al2);
+          this.quad(q, u0, u1, e * 0.06, e * 0.11, rgb4(l * 0.92, r, NOSE2), al2);
         }
-        const a = this.P(U - LAND3, 0, r), b = this.P(U, out3, r), other = all.find((z) => z.e !== e && z.a > 0.5), d9 = other ? other.r - land2 : 0;
-        const y0 = Math.abs(d9) < 0.02 ? 0 : a[1];
-        this.poly(q, [[a[0], y0], [b[0], y0], [b[0], b[1]], [a[0], b[1]]], rgb4(toneOf(r), r, TREAD), al2);
-        const sh = e > 0 ? -1 : 1, band = (k, c, o) => this.poly(q, [[a[0], U - LAND3 > 0 ? a[1] : 0], [a[0] + k, a[1]], [a[0] + k, b[1]], [a[0], b[1]]], c, o * al2);
-        if (sh > 0) {
-          band(w * 0.62, 329482, 0.13);
-          band(w * 0.3, 329482, 0.24);
-        } else {
-          band(0.03, rgb4(Math.min(1.45, toneOf(r) * 1.42), r, TREAD), 1);
-        }
-        if (d9 > 0.02) for (const [k, o] of [[0.75, 0.2], [0.5, 0.24], [0.26, 0.34], [0.1, 0.5]]) this.poly(q, [[a[0], 0], [U, 0], [U, e * k], [a[0], e * k]], 197895, o * al2);
         if (r < -0.02) {
-          const sd = (k, o) => this.poly(q, [[b[0] - k, 0], [b[0], 0], [b[0], b[1]], [b[0] - k, b[1]]], 197895, o * al2);
-          sd(0.5, 0.16);
-          sd(0.2, 0.2);
+          this.quad(q, u1, u1 - 0.45, 0, vo, INK, 0.16 * al2);
+          this.quad(q, u1, u1 - 0.18, 0, vo, INK, 0.2 * al2);
         }
-        this.v0 = v0;
-        this.v1 = v1;
-      };
-      if (e < 0) doLand();
-      for (const i of I3) {
-        const u0 = LAND3 + i * w, r = rOf(i);
-        wall2(u0, u0 + w, r);
-        cell(u0, u0 + w, in0, out3, r, e > 0 ? 1 : -1, 0.5 / (n + 1));
       }
-      if (e > 0) doLand();
-      if (e < 0 && base > -0.3 && base < 0.3) for (const [k, o] of [[0.5, 0.1], [0.26, 0.16], [0.1, 0.22]]) this.poly(q, [[LAND3, in0], [LAND3 + k, in0], [LAND3 + k, out3], [LAND3, out3]], 197895, o * al2);
-      if (land2 < 0) for (const v of [in0, out3]) for (const [k, o] of [[0.16, 0.2], [0.07, 0.3]]) {
-        const y2 = v === in0 ? v + e * k : v - e * k;
-        this.poly(q, [[LAND3, v], [U - LAND3, v], [U - LAND3, y2], [LAND3, y2]], 197895, o * al2);
-      }
-      this.rail(e, base, al2, n, w);
-      this.shade(e, base, al2, n, w);
     }
-    // barandilla junto al muro del medio, con sus postes
-    rail(e, base, al2, n, w) {
-      const q = this.q, s = this.s, v = e * 0.24, pt = (u, r) => {
-        const p = this.P(u, v, r);
-        return wellXY(s, clamp(p[0], LAND3 - 0.3, s.U), clamp(p[1], this.v0 + 0.03, this.v1 - 0.03));
-      }, z = (u) => base + e * 0.5 * clamp((u - LAND3) / (n * w), 0, 1), T12 = [], B = [];
-      for (let i = 0; i <= n; i += 1) {
-        const u = LAND3 + i * w;
-        T12.push(pt(u, z(u) + RAIL2));
-        B.push(pt(u, z(u) + 0.02));
-      }
-      for (let i = 0; i < T12.length - 1; i++) {
-        const r = z(LAND3 + i * w) + RAIL2;
-        q.lineStyle({ width: 0.07, color: 0, alpha: 0.24 * al2, cap: "round" }).moveTo(...B[i]).lineTo(...B[i + 1]);
-        if (i % 3 === 1) q.lineStyle({ width: 0.022, color: rgb4(toneOf(r) * 0.72, r, STEEL2), alpha: al2 }).moveTo(...B[i]).lineTo(...T12[i]);
-      }
-      for (let i = 0; i < T12.length - 1; i++) {
-        const r = z(LAND3 + i * w) + RAIL2;
-        q.lineStyle({ width: 0.052, color: rgb4(toneOf(r) * 0.55, r, STEEL2), alpha: al2, cap: "round" }).moveTo(...T12[i]).lineTo(...T12[i + 1]).lineStyle({ width: 0.02, color: rgb4(toneOf(r) * 1.1, r, STEEL2), alpha: al2, cap: "round" }).moveTo(...T12[i]).lineTo(...T12[i + 1]);
+    // el borde del suelo de la planta sobre el hueco
+    walls(e, A3, top) {
+      const c = top(A3[0]);
+      if (e > 0 ? c.z > -0.3 : c.z > -0.02) return;
+      const o = clamp(-c.z * 1.4, 0.35, 1), v0 = e * 0.125, v1 = e * 1.5;
+      for (const [k, a] of [[0.55, 0.14], [0.3, 0.2], [0.12, 0.3]]) this.quad(this.q, LAND2, LAND2 + k, v0, v1, INK, a * o * c.a);
+    }
+    // barandilla junto al muro del medio. El pie está clavado al peldaño; el pasamanos, más cerca de la cámara, se inclina hacia fuera de quien mira
+    rail(e, A3, top) {
+      const q = this.q, { n, w } = this, v = e * 0.235, foot2 = (i) => LAND2 + clamp(i, 0, n) * w, P5 = (u, k) => {
+        const du = clamp((u - this.pu) * 0.06, -0.2, 0.2) * k, dv = clamp((v - this.cv) * 0.06, -0.09, 0.09) * k;
+        return wellXY(this.s, clamp(u + du, LAND2 - 0.25, this.s.U), v + dv);
+      }, line5 = (a, b, wd, c, al2) => q.lineStyle({ width: wd, color: c, alpha: al2, cap: "round" }).moveTo(a[0], a[1]).lineTo(b[0], b[1]);
+      for (const pass of [0, 1, 2]) for (let i = 0; i < n; i++) {
+        const c = top(A3[i]), al2 = c.a, r = c.z + RAIL2 * 0.7, a = foot2(i), b = foot2(i + 1);
+        if (pass === 0) {
+          line5(P5(a, 0), P5(b, 0), 0.09, 0, 0.22 * al2);
+          continue;
+        }
+        if (pass === 1) {
+          if (i % 3 === 1) line5(P5((a + b) / 2, 0), P5((a + b) / 2, 1), 0.04, rgb4(tone4(r) * 0.7, r, STEEL2), al2);
+          continue;
+        }
+        line5(P5(a, 1), P5(b, 1), 0.075, rgb4(tone4(r) * 0.5, r, STEEL2), al2);
+        line5(P5(a, 1), P5(b, 1), 0.04, rgb4(tone4(r) * 1.1, r, STEEL2), al2);
       }
       q.lineStyle(0);
     }
-    // a quien va por debajo lo cubre la misma penumbra que a sus peldaños; a quien va por encima le da un poco más de luz
-    shade(e, base, al2, n, w) {
-      const t = this.t, v0 = this.v0, v1 = this.v1;
+    // a quien va por debajo lo cubre la misma penumbra que a sus peldaños
+    shade(e, A3, top) {
+      const { n, w } = this;
       for (let i = 0; i <= n; i++) {
-        const r = base + e * 0.5 * Math.min(1, (i + 1) / (n + 1)), u0 = LAND3 + i * w, u1 = i === n ? this.s.U : u0 + w, o = r < 0 ? 0.62 * (1 - toneOf(r) / 0.66) : 0.1 * Math.min(1, r * 2);
-        if (o < 0.01) continue;
-        if (i === n) {
-          if (e > 0) this.v0 = 0;
-          else this.v1 = 0;
-        }
-        this.poly(t, [[u0, i === n ? 0 : e * 0.125], [u1, i === n ? 0 : e * 0.125], [u1, e * 1.5], [u0, e * 1.5]], r < 0 ? 263948 : 16774366, o * al2);
+        const r = top(A3[i]).z, o = r < 0 ? 0.62 * (1 - tone4(r) / 0.66) : 0.1 * Math.min(1, r * 2);
+        this.quad(this.t, LAND2 + i * w, i === n ? this.s.U : LAND2 + (i + 1) * w, i === n ? 0 : e * 0.125, e * 1.5, r < 0 ? 263948 : 16774366, o);
       }
-      this.v0 = v0;
-      this.v1 = v1;
     }
   };
 
@@ -102660,10 +102681,11 @@ void main(){
     game.dwheel?.update(rt2);
     if (game.dkit) game.doorFx.render();
     if (FL4) {
-      game.stairs.render(pa);
+      const sx = Math.abs(pa.x - pa.px) < 2 ? lerp(pa.px, pa.x, alpha) : pa.x, sy = Math.abs(pa.y - pa.py) < 2 ? lerp(pa.py, pa.y, alpha) : pa.y;
+      game.stairs.render(pa, sx, sy);
       FL4.eyeA = pa;
     }
-    const up92 = FL4 && FL4.lift(pa);
+    const up92 = FL4 && FL4.lift(pa, 1);
     game.views.render(rt2, alpha);
     if (up92) FL4.drop();
     const tr = R9.tracers;

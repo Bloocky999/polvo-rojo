@@ -8,7 +8,8 @@
 //   · dibujo: a quien va por la escalera, medio piso por encima o por debajo, se le ve donde está de verdad y no desaparece al cruzar
 import { wellUV, wellXY } from '../world/interior.js';
 import { dist } from '../core/util.js';
-const LAND = 1.5, HY = 0.06, MOUTH = 1.2; // MOUTH: lo que se cuenta de la planta delante de la escalera
+export const LAND = 1.5, CUT = 0.5; // CUT: a media planta por encima de los ojos se corta lo que se ve de la escalera
+const HY = 0.06, MOUTH = 1.2; // MOUTH: lo que se cuenta de la planta delante de la escalera
 export class Floors {
   constructor(g) {
     this.g = g; g.floors = this; this.pre = 'piso'; const O = g.D.op, W = g.world; this.F = O.floors; this.S = O.stairs; this.moved = []; this.mark = []; this.E = O.escalas || []; this.Q = []; // Q: compañeros que esperan turno al pie de una escala
@@ -44,22 +45,30 @@ export class Floors {
     const s = this.well(x, y); if (!s) return 0; const [u, v] = wellUV(s, x, y), [u1, v1] = wellUV(s, x + Math.cos(ang), y + Math.sin(ang)), dv = v1 - v, side = v >= 0 ? 1 : -1; if (dv * side >= -1e-3) return 0; const t = -v / dv, uc = u + (u1 - u) * t; if (uc < s.U - LAND || uc > s.U) return 0; const to = this.by.get(s.i + ':' + (s.lv + side)); if (!to) return 0;
     for (const o of this.g.actors) { if (!o.alive || Math.abs(o.x - x) > 6 || Math.abs(o.y - y) > 6) continue; const dx = o.x - x, dy = o.y - y, al = dx * Math.cos(ang) + dy * Math.sin(ang); if (al > 0.3 && al < t && Math.abs(dy * Math.cos(ang) - dx * Math.sin(ang)) < 0.35) return 0; } return to.dx - s.dx;
   }
-  // ¿se ven por el hueco dos que van por la misma escalera en plantas contiguas? Vale igual en los dos sentidos: si lo ves, te ve y se os puede dar.
-  // (x, y): desde dónde se mira; o: el otro. Devuelve lo que hay que correr al otro para ponerlo donde se le ve, o 0
-  gap(x, y, o) {
-    for (const s of this.S) { const r = s.r; if (x < r[0] - MOUTH || x > r[2] + MOUTH || y < r[1] - MOUTH || y > r[3] + MOUTH) continue; const [u, v] = wellUV(s, x, y); if (u < -MOUTH || u > s.U || Math.abs(v) > 1.55) continue;
-      for (const k of [1, -1]) { const q = this.by.get(s.i + ':' + (s.lv + k)); if (!q) continue; const d = s.dx - q.dx, [u2, v2] = wellUV(q, o.x, o.y); if (u2 < -MOUTH || u2 > s.U || Math.abs(v2) > 1.55 || (Math.min(u, u2) < LAND && Math.max(u, u2) < s.U - LAND - 0.3)) continue; // desde el rellano de la planta solo se ve, del otro tramo, el descansillo
-        // el de arriba, en el tramo que baja hacia el otro; el de abajo, en el que sube (o ya en el rellano de su planta)
-        const top = k > 0 ? [u2, v2] : [u, v], low = k > 0 ? [u, v] : [u2, v2]; if ((top[1] <= 0.1 || top[0] < LAND) && (low[1] >= -0.1 || low[0] < LAND)) return d; } }
+  // qué altura tiene lo que ve, en el punto (u, v) de la escalera s, alguien que está a la altura h. En cada lado hay un tramo encima de otro: se ve el más alto que
+  // no le quede por encima de la cabeza, y ese tapa al de abajo
+  shown(s, u, v, h) { if (u < LAND) return 0; const e = v >= 0 ? 1 : -1, d = e * 0.5 * Math.min(1, (u - LAND) / (s.U - LAND * 2)), up = (e > 0 ? 0 : 1) + d; return s.up && (up <= h + CUT + 0.06 || !s.dn) ? up : up - 1; }
+  // ¿se ven por el hueco dos que van por la misma escalera en copias contiguas? Vale igual en los dos sentidos: si lo ves, te ve y se os puede dar.
+  // (x, y): desde dónde se mira; o: el otro; one: solo importa si lo ve quien mira (para dibujar a los nuestros). Devuelve lo que hay que correr al otro para ponerlo
+  // donde se le ve, o 0
+  gap(x, y, o, one) {
+    for (const s of this.S) { const r = s.r; if (x < r[0] - MOUTH || x > r[2] + MOUTH || y < r[1] - MOUTH || y > r[3] + MOUTH) continue; const [u, v] = wellUV(s, x, y); if (u < -MOUTH || u > s.U || Math.abs(v) > 1.55) continue; const h = this.zof(s, u, v);
+      for (const k of [1, -1]) { const q = this.by.get(s.i + ':' + (s.lv + k)); if (!q) continue; const [u2, v2] = wellUV(q, o.x, o.y); if (u2 < LAND || u2 > s.U || Math.abs(v2) > 1.55) continue; const z = this.zof(q, u2, v2); if (Math.abs(this.shown(s, u2, v2, h) - (z + k)) < 0.1 && (one || (u >= LAND && Math.abs(this.shown(q, u, v, z) - (h - k)) < 0.1))) return s.dx - q.dx; } }
     return 0;
   }
+  zof(s, u, v) { return (v >= 0 ? 0.5 : -0.5) * Math.min(1, Math.max(0, (u - LAND) / (s.U - LAND * 2))); }
+  // en la misma copia, ¿lo ve, o está en el tramo de debajo del que se le enseña? V y o, donde están
+  sees(V, o) { const q = this.near(o.x, o.y); if (!q || o._fl) return true; const p = this.near(V.x, V.y); if (p !== q) return this.shown2(q, o, 0); return this.shown2(q, o, this.high(V)) && this.shown2(p, V, this.high(o)); }
+  shown2(s, o, h) { const [u, v] = wellUV(s, o.x, o.y); if (u < LAND || u > s.U || Math.abs(v) > 1.55) return true; return Math.abs(this.shown(s, u, v, h) - this.zof(s, u, v)) < 0.1; }
   // altura de alguien respecto a la planta de su copia, en plantas: de -0,5 (descansillo de abajo) a 0,5 (el de arriba)
   high(a) { const s = this.near(a.x, a.y); if (!s) return 0; const [u, v] = wellUV(s, a.x, a.y), p = Math.min(1, Math.max(0, (u - LAND) / (s.U - LAND * 2))); return Math.abs(v) > 1.6 ? 0 : (v >= 0 ? 0.5 : -0.5) * p; }
   // cuánto más arriba o más abajo que quien mira está alguien a quien ve por la escalera (ya puesto en su copia con lift)
   rel(a, V) { if (a === V || (!this.near(a.x, a.y) && !this.near(V.x, V.y)) || this.at(a.x, 0) !== this.at(V.x, 0)) return 0; return (a._fl || 0) + this.high(a) - this.high(V); }
+  // ¿lo enseña la cámara? Los nuestros que han pasado al tramo que se corta, o al de debajo, no se dibujan encima de otra cosa
+  drawn(a, V) { const q = this.near(a.x, a.y); if (!q || a === V || this.at(a.x, 0) !== this.at(V.x, 0)) return true; const [u, v] = wellUV(q, a.x, a.y); if (u < LAND || u > q.U || Math.abs(v) > 1.55) return true; return Math.abs(this.shown(q, u, v, this.high(V)) - (this.zof(q, u, v) + (a._fl || 0))) < 0.1; }
   // pone a los demás donde los ve (x, y) y, con drop(), los deja otra vez en su sitio. Se pueden anidar. Devuelve si hay que soltar
-  lift(me) {
-    if (!me || !this.near(me.x, me.y)) return false; const M = this.moved, n = M.length; for (const o of this.g.actors) { if (o === me || o.gone || !this.near(o.x, o.y)) continue; const d = this.gap(me.x, me.y, o); if (d) { o._fl = this.at(o.x, 0).lv - this.at(me.x, 0).lv; o.x += d; o.px += d; M.push(o, d); } } this.mark.push(n); return true;
+  lift(me, one) {
+    if (!me || !this.near(me.x, me.y)) return false; const M = this.moved, n = M.length; for (const o of this.g.actors) { if (o === me || o.gone || !this.near(o.x, o.y)) continue; const d = this.gap(me.x, me.y, o, one); if (d) { o._fl = this.at(o.x, 0).lv - this.at(me.x, 0).lv; o.x += d; o.px += d; M.push(o, d); } } this.mark.push(n); return true;
   }
   near(x, y) { for (const s of this.S) { const r = s.r; if (x > r[0] - MOUTH && x < r[2] + MOUTH && y > r[1] - MOUTH && y < r[3] + MOUTH) return s; } return null; }
   drop() { const M = this.moved, n = this.mark.pop() ?? 0; while (M.length > n) { const d = M.pop(), o = M.pop(); o.x -= d; o.px -= d; o._fl = 0; } }
@@ -67,10 +76,10 @@ export class Floors {
   with(p, f) { const k = this.lift(p); try { return f(); } finally { if (k) this.drop(); } }
   // a quién puede dar una bala además de a los de su copia: a todo el que veía por la escalera quien la disparó. Map de persona a lo que hay que correrla
   also(b) {
-    const W = b.well; let M = null; for (const o of this.g.actors) { if (!o.alive || o === b.owner || !this.near(o.x, o.y)) continue; let d = this.gap(W.x, W.y, o); if (!d && !W.d) continue; if (!d && this.at(o.x, 0) !== W.f) continue; d += W.d; if (!d) continue; (M || (M = new Map())).set(o, d); } return M;
+    const W = b.well; let M = null; for (const o of this.g.actors) { if (!o.alive || o === b.owner || !this.near(o.x, o.y)) continue; if (this.at(o.x, 0) === W.f && !this.sees(W, o)) { (M || (M = new Map())).set(o, 1e4); continue; } /* en el tramo de debajo: no le da */ let d = this.gap(W.x, W.y, o); if (!d && !W.d) continue; if (!d && this.at(o.x, 0) !== W.f) continue; d += W.d; if (!d) continue; (M || (M = new Map())).set(o, d); } return M;
   }
   // un punto de la otra copia, donde lo ve la cámara: lo usan la sangre y los fogonazos
-  eye(x, y, V) { if (!V || !this.near(x, y)) return x; let vx = V.x; const M = this.moved; for (let i = 0; i < M.length; i += 2) if (M[i] === V) vx -= M[i + 1]; return x + this.gap(vx, V.y, { x, y }); }
+  eye(x, y, V) { if (!V || !this.near(x, y)) return x; let vx = V.x; const M = this.moved; for (let i = 0; i < M.length; i += 2) if (M[i] === V) vx -= M[i + 1]; return x + this.gap(vx, V.y, { x, y }, 1); }
   // dónde se oye algo de otra planta: [x, y, cuánto llega, agudos]. null si es la misma
   ear(x, y, lx, ly) { const A = this.at(x, y), B = this.at(lx, ly); if (A === B) return null; const n = Math.abs(A.lv - B.lv), s = this.well(x, y), t = this.well(lx, ly), same = s && t && s.i === t.i && n === 1; return [x - A.dx + B.dx, y, same ? 0.75 : n === 1 ? 0.3 : 0.1, same ? 9000 : n === 1 ? 520 : 260]; }
   // ---------------------------------------------------------------- escalas de fuera: del suelo a un balcón o al tejado, y al revés

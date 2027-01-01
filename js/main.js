@@ -526,7 +526,7 @@ function frame(now) {
   if (pa.team === 1 || game._foeV) { game._foeV = pa.team === 1; for (const a of game.actors) if (a.team === 0 && a.rig) { if (!game._foeV && a.rig.root.alpha < 0.995) game._foeV = true; const t = Z || pa.team !== 1 || a._visM || !a.alive ? 1 : 0; a.rig.root.alpha += (t - a.rig.root.alpha) * Math.min(1, rt * 9); } }
   // efectos y personajes
   game.fx.update(rt, game.time);
-  game.dwheel?.update(rt); if (game.dkit) game.doorFx.render(); if (FL) { game.stairs.render(pa); FL.eyeA = pa; } const up9 = FL && FL.lift(pa); game.views.render(rt, alpha); if (up9) FL.drop();
+  game.dwheel?.update(rt); if (game.dkit) game.doorFx.render(); if (FL) { const sx = Math.abs(pa.x - pa.px) < 2 ? lerp(pa.px, pa.x, alpha) : pa.x, sy = Math.abs(pa.y - pa.py) < 2 ? lerp(pa.py, pa.y, alpha) : pa.y; game.stairs.render(pa, sx, sy); FL.eyeA = pa; } const up9 = FL && FL.lift(pa, 1); game.views.render(rt, alpha); if (up9) FL.drop();
   // trazadoras
   const tr = R.tracers; tr.clear();
   for (const b of game.ballistics.list) { if (game.fx.covered(b.x, b.y, b.z) > 0) continue; const L = b.tracer ? 3.2 : 1.1, X = FL && b.well ? FL.eye(b.x, b.y, pa) : b.x; tr.lineStyle(b.tracer ? 0.05 : 0.018, b.tracer ? 0xff7a3a : 0xffe2b0, b.tracer ? 0.95 : 0.35); tr.moveTo(X - b.dx * L, b.y - b.dy * L); tr.lineTo(X, b.y); if (b.tracer) game.fx.light(X, b.y, 1.2, 3, [1, 0.45, 0.2], 1.2, 0.02, 1); }
