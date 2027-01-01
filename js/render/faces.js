@@ -16,7 +16,7 @@ export function faceUp(k, t, seed, us) {
   if (t !== 'hijab' && k.hat !== 'balaclava' && (!wrap || k.hat === 'turban')) for (const e of S2) { m.ball(s, 0.2, e * 7.6, 6, 2, 1.25, 1.6, e * 0.16); m.ink(s, [[1.4, e * 8.2], [0.4, e * 8.45], [-1, e * 7.9]], 0.4, T.dk(0.58), 0.5, 0.35); } // orejas
   m.shell(s, [[CHIN, 0], [CHIN + 0.35, 2 + jaw * 0.6], [-8.2, 3.7 + jaw], [-5.8, 5.4 + jaw], [-2.4, 6.55 + jaw * 0.4], [1.6, 7.15], [5, 7.2], [8.6, 6.5], [11.2, 4.4], [12.4, 0]], 7, 5.2);
   features(F); if (beard > 0.41) whiskers(F);
-  if (us && t === 'helmet') helmetACH(F); else if (t === 'helmet') helmetSSH(F); else if (t === 'bare') hairdo(F); else if (t === 'hijab') hijab(F); else if (wrap) (k.hat === 'turban' ? turban : shemagh)(F, t === 'shemagh2'); else if (t === 'beanie') (k.hat === 'balaclava' ? balaclava : beanie)(F); else if (t === 'cap') cap(F); else if (t === 'kufi') (k.hat === 'pakol' ? pakol : kufi)(F); else hairdo(F);
+  if (us && t === 'helmet') { if (k.mask) balaclava(F); helmetACH(F); } else if (t === 'melena') { hairdo(F); melena(F); } else if (t === 'helmet') helmetSSH(F); else if (t === 'bare') hairdo(F); else if (t === 'hijab') hijab(F); else if (wrap) (k.hat === 'turban' ? turban : shemagh)(F, t === 'shemagh2'); else if (t === 'beanie') (k.hat === 'balaclava' ? balaclava : beanie)(F); else if (t === 'cap') cap(F); else if (t === 'kufi') (k.hat === 'pakol' ? pakol : kufi)(F); else hairdo(F);
   return m.bake({ dirt: 0.1 });
 }
 // ------------------------------------------------------------------ rasgos
@@ -60,7 +60,7 @@ function helmetBack(F) { const { m } = F; // por dentro: hueco en sombra y almoh
   m.shell(m.mat('#24231c'), [[-3.4, 0], [-2.6, 8.6], [1, 10.6], [6, 10.4], [11, 6], [12, 0]], 1, 2); const p = m.mat('#4d4f3c', 0, 0.3); for (const e of S2) m.pad(p, 2.6, e * 8.6, 6.4, 5, 3, { bv: 1, rd: 1.2 });
   if (!F.k.headset) return; const o = m.mat('#50523f', 0.14), b = m.mat('#23241f', 0.3); for (const e of S2) { m.pad(b, -1.2, e * 8.2, 7.4, 6.2, 2.4, { bv: 0.8, rd: 1.1 }); m.pad(o, -1.2, e * 9.9, 8.6, 5.8, 3, { bv: 1.3, rd: 1.4, cx: 0.5 }); m.line([[-3.4, e * 10], [1, e * 10]], 0.22, -0.2, 0.7); } }
 function helmetACH(F) {
-  const { m, s, k, T, r } = F, v = (k.look || 0) % 4, c = m.mat(k.gear, 0, 0.6), w = m.mat('#6d6a52', 0.02), wd = m.mat('#54523f', 0.02), blk = m.mat('#1d1e1b', 0.3), tan = m.mat('#8a7d5e', 0.12);
+  const { m, s, k, T, r } = F, v = k.u ? 0 : (k.look || 0) % 4, c = m.mat(k.u ? hx(k.helm) : k.gear, k.u ? 0.1 : 0, k.u ? 0.1 : 0.6), w = m.mat(k.u ? "#2a2c2d" : "#6d6a52", 0.02), wd = m.mat(k.u ? "#1d1f20" : "#54523f", 0.02), blk = m.mat('#1d1e1b', 0.3), tan = m.mat('#8a7d5e', 0.12);
   m.ink(s, [[3.2, -7.4], [rimA(4) - 0.35, -4], [rimA(0) - 0.4, 0], [rimA(4) - 0.35, 4], [3.2, 7.4]], 1.5, T.dk(0.36), 0.62, 0.9, [0, 0]); // la sombra del borde en la frente
   // barboquejo de cuatro puntos: el tirante de delante, el de detrás y la mentonera
   for (const e of S2) { m.band(wd, [[0.4, e * 8.4], [-3, e * 7.1], [-5.6, e * 5.6]], 1.05, 0.35); m.band(w, [[3.4, e * 7.1], [-0.6, e * 6.95], [-4, e * 6.05], [-7, e * 4.4], [-8.8, e * 2.6]], 1.15, 0.45); m.pad(blk, -4.9, e * 5.55, 12.2, 1.5, 1.7, { bv: 0.3, rd: 0.3, rot: e * 0.45 }); }
@@ -102,6 +102,8 @@ function kufi(F) { const { m, k } = F, c = m.mat(k.capc || '#cfc8b6', 0, 0.3), e
   const P = (d) => { const o = []; for (let i = -10; i <= 10; i++) o.push([e(i * 0.74) + d, i * 0.74]); return o; }; m.line(P(0.35), 0.2, -0.15, 0.74); m.line(P(2.7), 0.24, -0.2, 0.7); for (let i = -9; i <= 9; i++) { const y = i * 0.78, x = e(y); m.line([[x + 0.6, y - 0.36], [x + 2.4, y + 0.36]], 0.14, -0.1, 0.8).line([[x + 0.6, y + 0.36], [x + 2.4, y - 0.36]], 0.14, -0.1, 0.8); } }
 function pakol(F) { const { m, k } = F, c = m.mat(k.capc || '#7a6a52', 0, 0.8), e = (y) => 5.6 - y * y * 0.024; sides(F); under(F, 5.2, 0.6, 1.4); m.cut(); m.shell(c, [[7, 0], [7.6, 8.4], [10.4, 9], [12.8, 6.6], [14, 0]], 8.4, 5); m.folds(c, 0.18, 1.5, 14, 2.6); const P = (d, a) => { const o = []; for (let i = -9; i <= 9; i++) { const y = i / 9 * a; o.push([e(y) + d, y, 12.6 - (y / a) ** 2 * 3.4]); } return o; }; m.cut(0.5); m.tube(c, P(2.7, 8.1), 1.35); m.tube(c, P(1.1, 8), 1.5); m.line(P(2, 8), 0.3, -0.3, 0.66); m.folds(c, 0.12, 1.5, 16, 1.8); }
 // tela alrededor de la cara. O(t): el contorno del hueco, con t dando la vuelta desde un lado
+// pelo largo: cae a los lados y por detrás de la cabeza
+function melena(F) { const { m, k } = F, h = m.mat(hx(k.hair ?? 0x2a2018), 0.05, 0.6); for (const e of [-1, 1]) { m.cap(h, 7, e * 7.4, 3, 2.6, -5, e * 8.2, 2.4, 3, 0, 0.7); m.cap(h, -5, e * 8.2, 2.4, 3, -11, e * 6, 1.4, 2.6, 0, 0.6); } m.folds(h, 0.8, 0.1, 9, 2); }
 const clothBack = (F) => { F.cl = F.m.mat(F.k.scarfk || '#8a8272', 0, 0.7); };
 const inShadow = (F, O) => { const L = []; for (let i = 0; i <= 26; i++) { const p = O(i / 26 * 6.2832); L.push([p[0] * 0.97, p[1] * 0.95]); } F.m.ink([F.s, F.hair], L, 1.9, F.T.dk(0.36), 0.6, 1.3, [0, 0]); };
 // manto: cubre cabeza y cuello, deja el hueco de la cara y vuelve el borde

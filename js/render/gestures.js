@@ -57,6 +57,10 @@ export const DRAW = {
   untie({ t, s, fx }) { const q = hold(t, 0.15, 0.9), r = [44 + S(s * 11) * 3 * (t < 0.8 ? 1 : 0), 5]; if (t < 0.85) { fx.beginFill(0xb9bcc0).drawPolygon([r[0] + 2, r[1] - 1, r[0] + 11, r[1] - 4, r[0] + 3, r[1] - 3.5]).endFill(); } return { g: 'hang', l: mix(L0, [44, -6], q), r: mix(R0, r, q), h: [8, 0, 0.08], f: 9 * q }; },
   // engrilletar: rodilla encima, junta las muñecas y aprieta la brida de un tirón
   cuff({ t, s, fx }) { const pull = ease((t - 0.72) / 0.1) - ease((t - 0.86) / 0.1), c = ease(t / 0.3), l = mix([48, -17], [42, -5], c), r = mix([48, 17], [42 - pull * 16, 6 + pull * 7], c); if (t > 0.4) fx.lineStyle(1.8, 0xe4e4dc).drawCircle(44, -2, 5).drawCircle(44, 4, 5).lineStyle(0); return { g: 'hang', l, r: [r[0], r[1] + (t < 0.3 ? S(s * 15) : 0)], h: [8, 0, S(s * 1.3) * 0.1], f: 12, w: -pull * 0.18 }; },
+  // ariete: dos manos, balanceo atrás y golpe
+  ram({ t, fx }) { const b = ease(t / 0.55) * 14 - ease((t - 0.62) / 0.1) * 34 + ease((t - 0.82) / 0.18) * 14, x = 34 - b; fx.beginFill(0x1b1d1f).drawRoundedRect(x - 22, -2, 62, 10.5, 4).endFill().beginFill(0x3a3e42).drawRoundedRect(x - 20, 0, 58, 2.6, 1.3).endFill().beginFill(0x6b7075).drawRoundedRect(x + 37, -3, 6, 12.5, 2).endFill(); return { g: 'hang', l: [x + 18, -5], r: [x - 12, 10], h: [6, 2, 0], f: 8 - b * 0.35, w: -b * 0.012 }; },
+  // táser: brazo derecho estirado, pistola amarilla
+  taser({ t, fx }) { const k = hold(t, 0.12, 0.8), r = mix(R0, [52, 2], k), l = mix(L0, [48, -3], k); if (k > 0.3) fx.beginFill(0xe2bf3c).drawRoundedRect(r[0] + 1, r[1] - 2.2, 14, 4.2, 1.4).endFill().beginFill(0x1b1c1e).drawRoundedRect(r[0] + 12, r[1] - 2.6, 5, 5, 1).endFill(); return { g: 'hang', l, r, h: [4, 0, 0], f: 4 }; },
   // atender a quien está en el suelo
   mend({ t, s, fx }) { const o = s * 9, r = [42 + C(o) * 6, S(o) * 6]; if (t < 0.9) box(fx, r[0] - 3, r[1] - 2.5, 6, 5, 0xf2efe8, 2); return { g: 'hang', l: [40, -7], r, h: [7, 0, 0.06], f: 8 }; },
   // la puerta no abre: sacude el pomo dos veces

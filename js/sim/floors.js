@@ -1,0 +1,51 @@
+// Pisos. Cada planta de un edificio de operación está en su trozo de mapa (world/interior.js) y la escalera, construida igual en todas. Aquí se pasa de
+// una a otra: al cruzar la mitad del descansillo, la persona cambia de copia sin moverse del sitio. Lo demás se cose alrededor de eso:
+//   · rutas: un camino de una planta a otra es un tramo hasta el descansillo, el cruce y otro tramo desde ahí (W.findPath)
+//   · ruido: los pasos y los tiros de arriba se oyen abajo, apagados y en su sitio, porque las plantas se corresponden metro a metro
+//   · balas: un disparo que cruza el descansillo sigue en la otra copia
+//   · dibujo: a quien va por la escalera, medio piso por encima o por debajo, se le ve donde está de verdad y no desaparece al cruzar
+import { wellUV, wellXY } from '../world/interior.js';
+import { dist } from '../core/util.js';
+const LAND = 1.5, HY = 0.06;
+export class Floors {
+  constructor(g) {
+    this.g = g; g.floors = this; this.pre = 'piso'; const O = g.D.op, W = g.world; this.F = O.floors; this.S = O.stairs; this.moved = [];
+    this.by = new Map(); for (const s of this.S) this.by.set(s.i + ':' + s.lv, s); const base = W.findPath.bind(W); W.findPath = (sx, sy, tx, ty) => this.route(base, sx, sy, tx, ty);
+    const noise = g.noise; g.noise = (x, y, r, type, src, b) => { noise(x, y, r, type, src, b); const f = this.at(x, y); if (!f || r < 7) return; for (const q of this.F) { const n = Math.abs(q.lv - f.lv); if (!n) continue; const k = r * (n === 1 ? 0.34 : 0.14); if (k > 2.5) noise(x - f.dx + q.dx, y, k, type, src, b); } };
+    const fire = g.ballistics.fire.bind(g.ballistics); g.ballistics.fire = (o, w, x, y, z, ang, sl, n) => { const d = this.through(x, y, ang); return fire(o, w, x + d, y, z, ang, sl, n); };
+  }
+  at(x, y) { for (const f of this.F) if (x >= f.r[0] - 1 && x < f.r[2] + 1) return f; void y; return this.F.find((f) => f.g0); }
+  lv(a) { return this.at(a.x, a.y).lv; }
+  well(x, y, pad = 0) { for (const s of this.S) if (x > s.r[0] - pad && x < s.r[2] + pad && y > s.r[1] - pad && y < s.r[3] + pad) return s; return null; }
+  // ---------------------------------------------------------------- cruzar
+  update() {
+    for (const a of this.g.actors) { if (a.remote || !a.alive || a.gone) continue; const s = this.well(a.x, a.y); if (!s) { if (a._wv) a._wv = 0; continue; } const [u, v] = wellUV(s, a.x, a.y); if (u < s.U - LAND - 0.25) { a._wv = 0; continue; } if (!a._wv) { a._wv = v >= 0 ? 1 : -1; continue; }
+      const up = a._wv > 0 && v < -HY, dn = a._wv < 0 && v > HY; if (!up && !dn) continue; a._wv = v >= 0 ? 1 : -1; const to = this.by.get(s.i + ':' + (s.lv + (up ? 1 : -1))); if (to) this.shift(a, s, to); }
+  }
+  shift(a, s, to) {
+    const d = to.dx - s.dx, g = this.g, from = this.at(a.x, a.y); a.x += d; a.px += d; const ai = a.ai; if (ai) { if (ai.path) { while (ai.pi < ai.path.length && this.at(ai.path[ai.pi][0], 0) === from) ai.pi++; if (ai.pi >= ai.path.length) ai.path = null; } ai.stuckT = 0; if (ai.trail) ai.trail.length = 0; if (ai.sit) ai.sit = null; } for (const m of g.ai) if (m.trail && m.trail.length && m.lead === a) m.trail.length = 0;
+    const D = g.drag && g.drag.of && g.drag.of(a), o = D && (D.o || D.a || D.cas); if (o && o !== a && !o.remote && Math.abs(o.x - a.x) > 5) { o.x += d; o.px += d; } g.events.emit('floor', a, d, to.lv);
+  }
+  // ---------------------------------------------------------------- caminos de una planta a otra
+  route(base, sx, sy, tx, ty) {
+    const A = this.at(sx, sy), B = this.at(tx, ty); if (A === B) return base(sx, sy, tx, ty); const up = B.lv > A.lv ? 1 : -1, W = new Set(this.S.map((s) => s.i)); let best = null;
+    for (const i of W) { const s = this.by.get(i + ':' + A.lv), e = this.by.get(i + ':' + B.lv); if (!s || !e) continue; let ok = true; for (let l = A.lv; l !== B.lv; l += up) if (!this.by.get(i + ':' + l)) ok = false; if (!ok) continue; const p = wellXY(s, 0.7, 0), q = wellXY(e, 0.7, 0), c = dist(sx, sy, ...p) + dist(tx, ty, ...q); if (!best || c < best.c) best = { c, i }; } if (!best) return null;
+    const out = []; let x = sx, y = sy; for (let l = A.lv; l !== B.lv; l += up) { const s = this.by.get(best.i + ':' + l), n = this.by.get(best.i + ':' + (l + up)), m = s.U - LAND / 2, a = wellXY(s, m, up * 0.72), b = wellXY(s, m, -up * 0.55), c = wellXY(n, m, -up * 0.72); if (dist(x, y, ...a) > 0.5) { const p = base(x, y, ...a); if (!p) return null; out.push(...p); } out.push(b); [x, y] = c; } const p = base(x, y, tx, ty); if (!p) return null; out.push(...p); return out;
+  }
+  // distancia andando aproximada entre dos personas, contando escaleras
+  far(a, b) { const A = this.at(a.x, a.y), B = this.at(b.x, b.y); return A === B ? dist(a.x, a.y, b.x, b.y) : dist(a.x - A.dx, a.y, b.x - B.dx, b.y) + 14 * Math.abs(A.lv - B.lv); }
+  // ---------------------------------------------------------------- lo que pasa de una copia a otra
+  // un disparo desde la escalera que cruza el descansillo sin dar en nadie antes: sale ya en la otra copia, que hasta ahí es idéntica
+  through(x, y, ang) {
+    const s = this.well(x, y); if (!s) return 0; const [u, v] = wellUV(s, x, y), [u1, v1] = wellUV(s, x + Math.cos(ang), y + Math.sin(ang)), dv = v1 - v, side = v >= 0 ? 1 : -1; if (dv * side >= -1e-3) return 0; const t = -v / dv, uc = u + (u1 - u) * t; if (uc < s.U - LAND || uc > s.U) return 0; const to = this.by.get(s.i + ':' + (s.lv + side)); if (!to) return 0;
+    for (const o of this.g.actors) { if (!o.alive || Math.abs(o.x - x) > 6 || Math.abs(o.y - y) > 6) continue; const dx = o.x - x, dy = o.y - y, al = dx * Math.cos(ang) + dy * Math.sin(ang); if (al > 0.3 && al < t && Math.abs(dy * Math.cos(ang) - dx * Math.sin(ang)) < 0.35) return 0; } return to.dx - s.dx;
+  }
+  // para dibujar y para ver: quien va por la misma escalera medio piso más arriba o más abajo se pone donde se le ve. lift() lo mueve y drop() lo deja
+  lift(me) {
+    const s = me && this.well(me.x, me.y); if (!s) return; for (const o of this.g.actors) { if (o === me) continue; const q = this.well(o.x, o.y); if (!q || q.i !== s.i || Math.abs(q.lv - s.lv) !== 1) continue; const [u, v] = wellUV(q, o.x, o.y); if (u < LAND || (q.lv > s.lv ? v > 0.1 : v < -0.1)) continue; const d = s.dx - q.dx; o.x += d; o.px += d; this.moved.push(o, d); }
+  }
+  drop() { const M = this.moved; for (let i = 0; i < M.length; i += 2) { M[i].x -= M[i + 1]; M[i].px -= M[i + 1]; } M.length = 0; }
+  // dónde se oye algo de otra planta: [x, y, cuánto llega, agudos]. null si es la misma
+  ear(x, y, lx, ly) { const A = this.at(x, y), B = this.at(lx, ly); if (A === B) return null; const n = Math.abs(A.lv - B.lv), s = this.well(x, y), t = this.well(lx, ly), same = s && t && s.i === t.i && n === 1; return [x - A.dx + B.dx, y, same ? 0.75 : n === 1 ? 0.3 : 0.1, same ? 9000 : n === 1 ? 520 : 260]; }
+  acts() { return []; } act() { return ''; }
+}

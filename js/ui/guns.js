@@ -2,8 +2,9 @@
 // milímetros, así que una Glock al lado de un M4 mide lo que tiene que medir.
 import { ART as GUN_ART, PAL } from './gunArt.js';
 import { ITEM_ART } from './itemArt.js';
-const ART = Object.assign({}, GUN_ART, ITEM_ART);
-const ALIAS = { rpg: 'rpg7', pkm_t: 'pkm', m240_t: 'm240', mort60: 'm224', mag_stanag: 'stanag', mag_m14: 'm14m', mag_glock: 'g19m', mag_akm: 'akmm', mag_ak74: 'ak74m', mag_rpk45: 'rpkm', mag_svd: 'svdm', box_m249: 'm249box', box_pkm: 'pkmbox' };
+import { UNIT_ART } from './unitArt.js';
+const ART = Object.assign({}, GUN_ART, ITEM_ART, UNIT_ART);
+const ALIAS = { rpg: 'rpg7', pkm_t: 'pkm', m240_t: 'm240', mort60: 'm224', mag_stanag: 'stanag', mag_m14: 'm14m', mag_glock: 'g19m', mag_akm: 'akmm', mag_ak74: 'ak74m', mag_rpk45: 'rpkm', mag_svd: 'svdm', box_m249: 'm249box', box_pkm: 'pkmbox', mag_g36: 'g36m', mag_mp5: 'mp5m', mag_mp7: 'mp7m', mag_uzi: 'mp7m', mag_g17: 'g19m', mag_stac: 'g19m', mag_p320: 'g19m', mag_rev: 'revm' };
 const BR = ['#927130', '#bd9849', '#dcbd74'];
 // primer cartucho de cada cargador: [x, y, largo, grueso, giro]; asoma entre los labios
 const ROUND = { stanag: [66, 6, 112, 19, -0.04], m14m: [84, 14, 138, 24, -0.13], g19m: [40, 4, 58, 19, -0.12], akmm: [54, 10, 108, 22, 0.1], ak74m: [66, 14, 112, 20, 0.22], rpkm: [70, 26, 108, 22, 0.62], svdm: [100, 10, 150, 24, 0.02] };

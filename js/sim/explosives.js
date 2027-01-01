@@ -29,12 +29,12 @@ export const ROCK = {
 // HEDP 502 no hay cifra pública: se le suponen unos 700 g, y además cuerpo de acero que da metralla
 const FRAG84 = Object.assign({}, FRAG_W, { E0: 620, dmg: 58, k: 0.043 });
 export const rock = (am) => ROCK[am] || ROCK.pg7v;
-const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : kind === 'mort' ? 1.65 : kind === 'mine' ? 2.6 : kind === 'clay' ? 1.3 : 1);
+const power = (kind, am) => (kind === 'gl' ? 1.25 : kind === 'rpg' ? rock(am).big : kind === 'mort' ? 1.65 : kind === 'mine' ? 2.6 : kind === 'clay' ? 1.3 : kind === 'c2' ? 0.8 : kind === 'trampa' ? 0.62 : 1);
 // granada de mortero de 60 mm (M720): cuerpo de acero que se parte en trozos grandes; mina TM-62M: siete kilos y medio de trotilo y casi nada de metralla
 export const FRAG60 = Object.assign({}, FRAG_W, { E0: 540, dmg: 54, k: 0.044 });
 // hasta dónde revienta cristales la onda, en metros. Van mucho más lejos que las heridas
 const PANE = { frag: 7, gl: 8.5, mort: 13, mine: 15, clay: 9 };
-const REACH = { gl: 5.8, mort: 7, mine: 7.6, clay: 3.4 }, NFRAG = { gl: 240, mort: 320, mine: 70 };
+const REACH = { gl: 5.8, mort: 7, mine: 7.6, clay: 3.4, c2: 1.7, trampa: 2.9 }, NFRAG = { gl: 240, mort: 320, mine: 70, c2: 0, trampa: 60 };
 
 // 40 mm: fragmentos prefabricados, más y con más pegada que los de una carga hueca
 export const FRAG40 = Object.assign({}, FRAG_W, { E0: 420, dmg: 46, k: 0.047 });

@@ -7,7 +7,7 @@ import { findVault, vault, vaultStep } from './vault.js';
 import { askAmmo } from './resupply.js';
 import { give, take, canToss, kneels } from './care.js';
 import { ITEMS, canSupply, supply, lowAmmo } from './items.js';
-import { AMMO, pullOf, CAN, gripK, irBits } from './weapons.js'; import { canCheck } from './mags.js';
+import { AMMO, pullOf, CAN, gripK, irBits, isPistol } from './weapons.js'; import { canCheck } from './mags.js';
 import { near } from './spatial.js';
 import { SM } from '../world/materials.js';
 import { VKEYS } from './vehicles.js';
@@ -46,7 +46,7 @@ export class PlayerCtl {
     if (this.recF) { if (!inp.held('KeyF')) { if (this.recT < 0.25) inp.press.add('KeyF'); this.recF = ''; } else if (!b || b.id !== this.recF) this.recF = ''; else this.recT += dt; } const go = !!this.recF && this.recT > 0.15;
     { const k = b && go && !a.busy && !a.veh && !this.actCD && a.speed < 0.7 ? actGesture(b) : ''; if (this.opG && this.opG !== k) { endGesture(a, this.opG); this.opG = ''; } this.opFace = undefined; if (k) { this.opG = k; if (Math.hypot(b.x - a.x, b.y - a.y) > 0.25) this.opFace = Math.atan2(b.y - a.y, b.x - a.x); if (!a.act || a.act.soft && a.act.type !== k) { a.act = null; a.gesture(k, { dur: b.d }); } } }
     this.actN = b; this.actCD = Math.max(0, (this.actCD || 0) - dt); if (b && b.now && this.recF === b.id && !a.busy && !this.actCD) { this.recF = ''; this.actCD = 0.5; if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: b.id, by: a.id }); else { const m = g.field.find((q) => b.id.startsWith(q.pre)), t = m && m.act(b.id, a); if (t) g.hud?.toast(t); } return; } if (b && go && !a.busy && (a.veh || a.speed < 0.7) && !this.actCD) { this.actT = (this.actT || 0) + dt; if (this.actT >= b.d) { this.actT = 0; this.actCD = 1; if (b.ui && g.puzzle) g.puzzle(b); else if (b.id.startsWith('boca')) { const t = g.mouth.take(a, +b.id.slice(4)); if (t) g.hud?.toast(t); } else if (b.id === 'bolsa') { const t = g.saddle.take(a); if (t) g.hud?.toast(t); } else if (b.id.startsWith('rec')) ask(g, { k: 'rec', id: +b.id.slice(3) }); else if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: b.id, by: a.id }); else if (b.id.startsWith('mina')) g.mines.disarm(b.id, a); else if (b.id.startsWith('civ')) { const t = g.civil.act(+b.id.slice(3), a); if (t) g.hud?.toast(t); } else if (g.field && g.field.some((q) => b.id.startsWith(q.pre))) { const t = g.field.find((q) => b.id.startsWith(q.pre)).act(b.id, a); if (t) g.hud?.toast(t); } else if (g.mission) { const t = g.mission.act(b.id, a); if (t) g.hud?.toast(t); } else if (g.front && g.front.ops) g.front.ops.act(b.id, a); } } else this.actT = 0; if (b && b.id.startsWith('mina') && this.actT > 0) a.crouch = true;
-    if (inp.pressed('KeyP') && g.warView && g.warView.o && !g.warView.lib) { if (g.warView.city) g.hud?.toast('Aquí no hay apoyo: solo el Humvee cuando lleguéis a la avenida'); else if (g.front && g.front.ops) g.hud?.toast(g.front.ops.support(a)); else g.net?.toHost({ t: 'opsup', by: a.id }); }
+    if (inp.pressed('KeyP') && g.case) { if (g.net && !g.net.isHost) g.net.toHost({ t: 'opact', id: 'puerta:grito', by: a.id }); else g.raid?.shout(a); } else if (inp.pressed('KeyP') && g.warView && g.warView.o && !g.warView.lib) { if (g.warView.city) g.hud?.toast('Aquí no hay apoyo: solo el Humvee cuando lleguéis a la avenida'); else if (g.front && g.front.ops) g.hud?.toast(g.front.ops.support(a)); else g.net?.toHost({ t: 'opsup', by: a.id }); }
   }
   // ¿hay algo más a mano que también se use con F? Una puerta cerrada, un arma fija o un mortero más cerca, o lo que se lleva en brazos. Una puerta
   // abierta no estorba: un toque la cierra y mantener hace la acción. Con el vehículo solo compiten reclutar y la radio
@@ -115,7 +115,7 @@ export class PlayerCtl {
     this.vT = (this.vT || 0) - dt; if (this.vT <= 0) { this.vT = 0.12; const can = !inp.locked && !a.veh && !a.mount && !a.carry && !a.downed && !bandaging && !a.busy && !this.treated && !a.mort; this.vlt = can ? findVault(g, a, ml ? Math.atan2(my, mx) : a.aim) : null; }
     if (!inp.locked && !a.veh && !a.mount && !a.carry && !a.downed && !bandaging && !a.busy && !this.treated && !a.mort && ((inp.pressed('Space') && ml) || (inp.pressed('KeyF') && !this.door && !this.emp && !this.car && !this.cas && !this.drg)) && this.jump(ml ? Math.atan2(my, mx) : a.aim)) { a.updateGun(dt); return; }
     const up = inp.held('Space') && !inp.locked && !a.veh && !a.mount && !bandaging && !a.busy && !a.carry && !a.downed && !this.treated && gun.reload < 0 && !(a.act && !a.act.soft); if (!inp.held('Space')) this.tired = false; if (up && w.rocket && inp.pressed('Space')) g.hud?.toast('El lanzacohetes no se puede disparar por encima de la cabeza');
-    a.overT = up && !w.rocket && !this.tired; if (a.overT) { this.stamina = Math.max(0, this.stamina - dt * (w.barrel ? 0.1 : gun.id === 'g19' ? 0.035 : 0.06) * a.health.armFactor()); if (this.stamina <= 0.02) { this.tired = true; g.hud?.toast('Se te cansan los brazos'); } }
+    a.overT = up && !w.rocket && !this.tired; if (a.overT) { this.stamina = Math.max(0, this.stamina - dt * (w.barrel ? 0.1 : isPistol(gun.id) ? 0.035 : 0.06) * a.health.armFactor()); if (this.stamina <= 0.02) { this.tired = true; g.hud?.toast('Se te cansan los brazos'); } }
     a.ads = inp.mouseR && !bandaging && gun.reload < 0.95 && !a.overT;
     // Alt: caminar despacio (pisadas casi inaudibles)
     const walk = inp.held('AltLeft') || inp.held('AltRight') || !!a.carry; a.walk = walk && !a.carry && ml > 0;
@@ -149,7 +149,7 @@ export class PlayerCtl {
     a.supp = Math.max(0, a.supp - dt * 0.33);
     // dispersión efectiva (en radianes)
     const moveSpread = clamp(a.speed / 3.5, 0, 1.4) * (a.ads ? 0.012 : 0.03);
-    this.spread = (a.ads ? w.ads : w.hip * (a.nvg && a.irOn & 1 ? 0.55 : 1)) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + this.turn * (a.ads ? 0.026 : 0.04) * (2 - (w.move || 1)) * (gun.id === 'g19' ? 0.45 : w.barrel ? 1.35 : 1) + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003 + (a.overK > 0.5 ? (w.barrel ? 0.075 : 0.05) * (a.crouch ? 1.15 : 1) * a.health.armFactor() : 0); // a ciegas y con los brazos estirados, la mitad se va
+    this.spread = (a.ads ? w.ads : w.hip * (a.nvg && a.irOn & 1 ? 0.55 : 1)) * (a.crouch ? 0.8 : 1) * (this.rest ? 0.65 : 1) + moveSpread + this.turn * (a.ads ? 0.026 : 0.04) * (2 - (w.move || 1)) * (isPistol(gun.id) ? 0.45 : w.barrel ? 1.35 : 1) + gun.bloom + (a.health.armFactor() - 1) * 0.012 + a.supp * 0.012 + this.breath * 0.003 + (a.overK > 0.5 ? (w.barrel ? 0.075 : 0.05) * (a.crouch ? 1.15 : 1) * a.health.armFactor() : 0); // a ciegas y con los brazos estirados, la mitad se va
     // disparo
     const auto = w.modes[gun.mode] === 'AUTO';
     if (!inp.mouseL) { this.trigLatch = false; a.trgUp = true; }
@@ -198,11 +198,11 @@ export class PlayerCtl {
     for (let k = 0; k < 4; k++) if (inp.pressed('Digit' + (4 + k)) && !inp.locked && !a.veh) this.useQuick(k, inp);
     // granada de mano: mantener G muestra la trayectoria, soltar la lanza
     if (inp.pressed('KeyG') && !inp.locked) { const N = this.nades(); if (N.length) { this.gHold = true; if (!N.includes(this.nade)) this.nade = N[0]; } else g.hud?.toast('Sin granadas ni minas'); }
-    if (inp.pressed('Digit9') && !inp.locked && !g.clays.fire(a, inp.wx, inp.wy)) g.hud?.toast('No llevas el mando de ninguna Claymore');
+    if (inp.pressed('Digit9') && !inp.locked && g.dkit && g.dkit.mine(a).length) { g.net && !g.net.isHost ? g.net.toHost({ t: 'opact', id: 'puerta:boom', by: a.id }) : g.dkit.act('puerta:boom', a); } else if (inp.pressed('Digit9') && !inp.locked && !g.clays.fire(a, inp.wx, inp.wy)) g.hud?.toast('No llevas el mando de ninguna Claymore');
     if (this.gHold && inp.pressed('KeyJ')) { const L = this.nades(); this.nade = L[(L.indexOf(this.nade) + 1) % L.length]; }
     if (this.gHold) { const d = Math.min(32, Math.hypot(inp.wx - a.x, inp.wy - a.y)), ang = Math.atan2(inp.wy - a.y, inp.wx - a.x); this.gAim = { x: a.x + Math.cos(ang) * d, y: a.y + Math.sin(ang) * d };
       if (inp.mouseR && inp.mouseL) { this.gHold = false; this.gAim = null; }
-      else if (!inp.held('KeyG')) { this.gHold = false; if (this.nade.startsWith('clay')) g.clays.place(a, ang, this.nade === 'claywire'); else if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
+      else if (!inp.held('KeyG')) { this.gHold = false; if (this.nade === 'taser') { if (g.dkit) { const A = Math.atan2(inp.wy - a.y, inp.wx - a.x); g.net && !g.net.isHost ? (g.net.toHost({ t: 'opact', id: `puerta:taser:${A.toFixed(3)}`, by: a.id }), a.inv && (() => { const q = a.inv.find((i) => i.def.id === 'taser'); q && q.parent.remove(q); })()) : ((t) => t && g.hud?.toast(t))(g.dkit.taser(a, A)); a.aim = A; a.gesture?.('taser'); } else g.hud?.toast('Aquí no hay a quién'); } else if (this.nade.startsWith('clay')) g.clays.place(a, ang, this.nade === 'claywire'); else if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
     // puertas: pulsar = abrir/cerrar, mantener = patada
     if (a.veh) { this.door = this.emp = this.car = null; a.updateGun(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); return; }
     // vehículo al lado: E sube por ese acceso (Mayús+E: a la plaza del arma si la hay); F abre o cierra esa puerta
@@ -221,7 +221,8 @@ export class PlayerCtl {
     if (inp.pressed('KeyF')) this.eHold = 0;
     if (this.eHold >= 0) {
       this.eHold += dt;
-      if (door && !door.open && door.kind === 'door' && this.eHold > 0.38) { g.doors.toggle(door, a, true); this.eHold = -1; g.fx.shake(0.08); }
+      if (g.dkit && door && !door.open && door.kind === 'door' && this.eHold > 0.28) { this.eHold = -1; g.events.emit('doorwheel', door, a); }
+      else if (door && !door.open && door.kind === 'door' && this.eHold > 0.38) { g.doors.toggle(door, a, true); this.eHold = -1; g.fx.shake(0.08); }
       else if (!inp.held('KeyF')) { if (door) g.doors.toggle(door, a, false); this.eHold = -1; }
     }
     a.updateGun(dt);
@@ -229,7 +230,7 @@ export class PlayerCtl {
     this.decayThreats(dt);
   }
   // tipos de granada de mano que lleva
-  nades() { const a = this.a; if (!a.inv) return a.grenades > 0 ? ['frag'] : []; const L = ['frag', 'stun'].filter((k) => a.inv.find((i) => i.def.id === k)); if (!a.veh && a.inv.find((i) => i.def.id === 'claymore')) L.push('claymore', 'claywire'); return L; }
+  nades() { const a = this.a; if (!a.inv) return a.grenades > 0 ? ['frag'] : []; const L = ['frag', 'stun', 'taser'].filter((k) => a.inv.find((i) => i.def.id === k)); if (!a.veh && a.inv.find((i) => i.def.id === 'claymore')) L.push('claymore', 'claywire'); return L; }
   jump(ang) {
     const g = this.g, a = this.a, V = findVault(g, a, ang); if (!V) return false; if (V.no) { g.hud?.toast(V.no); return false; } if (a.health.legFactor() < 0.6) { g.hud?.toast('Con la pierna así no puedes saltar'); return false; } if (this.stamina < 0.1) { g.hud?.toast('Estás sin aliento'); return false; }
     if (!vault(g, a, V, 2 - this.weightFactor())) return false; this.stamina = Math.max(0, this.stamina - (V.win ? 0.1 : 0.07)); this.vlt = null; this.crouchT = false; return true;

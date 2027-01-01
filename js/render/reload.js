@@ -1,13 +1,14 @@
 // Recargas: qué hace cada mano y cada pieza del arma a lo largo de la maniobra (t de 0 a 1). Una por familia: cargador que cae a
 // plomo (AR), cargador que bascula (AK), cinta con tapa, cartucho a cartucho, pistola, M203 y RPG. Coordenadas del arma en cm:
 // x hacia la boca, y hacia la derecha. La izquierda trabaja siempre por su lado, por la izquierda y por debajo del arma: el cargador sale y entra por ahí. Los tiempos van con los sonidos de sim/actors.js: sale a 0,12, entra a 0,60, cierre a 0,86.
+import { fill } from '../sim/weapons.js';
 import { paintGun, gunTex, LEVER } from './gunArt.js';
 import { GRASP } from '../sim/emplacements.js';
 const PX = window.PIXI, C01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), ease = (u) => u * u * (3 - 2 * u);
 // valor entre claves [[t, v]…]; v puede ser número o punto
 export const kf = (t, K) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const [a, p] = K[i - 1], [b, q] = K[i], u = ease((t - a) / (b - a || 1)); return typeof p === 'number' ? p + (q - p) * u : [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; } return K[K.length - 1][1]; };
 const bump = (t, a, w) => { const u = (t - a) / w; return u < 0 || u > 1 ? 0 : Math.sin(u * Math.PI) * (1 - u); }; // golpe seco que se amortigua
-export const FAMILY = { m4: 'ar', m4gl: 'ar', mk14: 'ar', akm: 'ak', ak74: 'ak', rpk: 'ak', svd: 'ak', m249: 'belt', pkm: 'belt', m1014: 'shell', g19: 'pist', rpg: 'rpg' };
+export const FAMILY = fill({ m4: 'ar', m4gl: 'ar', mk14: 'ar', akm: 'ak', ak74: 'ak', rpk: 'ak', svd: 'ak', m249: 'belt', pkm: 'belt', m1014: 'shell', g19: 'pist', rpg: 'rpg' });
 // tapa: x de la bisagra (delante), largo y semiancho · e: lo que sobresale por el lado de la cinta · box: x, distancia al eje, ancho y largo de la caja
 // (en las de mano cuelga por debajo y asoma por los dos lados) · y0: de dónde sale la cinta · palanca: dónde está y cuánto retrocede · rd: paso
 // hold: por dónde coge la caja la mano izquierda (las de mano, siempre por la izquierda y por debajo)

@@ -28,10 +28,21 @@ planos y líneas de despiece. Se han quitado correas y fondos, se han plegado lo
 | Caja de cinta de la PKM | PKP Pecheneg - 51AirborneRegiment47.jpg | Vitaly V. Kuzmin | CC BY-SA 4.0 |
 | Granada de 40 mm M433 | M433E1-Exterior-Edited-Courtesy-of-AMTEC-and-PM-MAS.png | AMTEC Corp. y PM MAS | Dominio público |
 | Cargador AKM | Surplus Kalashnikov Magazines bright noBG.jpg | Votesmall | CC BY-SA 4.0 |
+| HK416 | HK416N.png (cañón acortado) | Dybdal | CC BY-SA 2.0 |
+| G36C y su cargador | H&K G36C standard issue.jpg | vlastiti rad | CC BY-SA 3.0 |
+| MP5A3 y su cargador | HK MP5 noBG.png | Dybdal, Mattes | CC BY-SA 3.0 |
+| MP7A1 | HK MP7 Bundeswehr noBG.png | KrisfromGermany | CC BY-SA 4.0 |
+| Remington 870 MCS | MCS 870 Modular Combat Shotgun (7414624938).jpg | US Air Force | Dominio público |
+| Uzi | Uzi-nobg.png | John Torch II | CC0 |
+| Glock 17 | Glock 17 Gen 5 Gun white bg crop.png | Tony Webster, LeoPavouk | CC BY 2.0 |
+| SIG P320 | SIG-P320-RX.jpg | Picanox | CC BY-SA 4.0 |
+| Pistola 2011 (Staccato) | STI EDGE with 2011 frame.jpg | Mike Cumpston | Dominio público |
+| Ruger GP100 y su cargador rápido | Ruger GP100 .357 Stainless.jpg | Gordon Gartrell | CC BY-SA 2.0 |
+| Táser X26 | Police issue X26 TASER-white.jpg | Junglecat | CC BY-SA 3.0 |
 
 Los dibujos que parten de fotografías CC BY-SA se comparten con esa misma licencia.
 
-Las armas que se ven en las manos y sobre trípode (`js/render/gunArt.js`) son dibujo propio. Las proporciones se midieron en vista superior sobre modelos 3D publicados en Sketchfab por veightyfive, TastyTony, leondp, dan741vlasov, SeveN-Models, haoliu95, calcman, Amapsis, ThomasBeerens y rave.Ar4ik. No se incluye ni la geometría ni las texturas de ninguno.
+Las armas que se ven en las manos y sobre trípode (`js/render/gunArt.js`) son dibujo propio. Las proporciones se midieron en vista superior sobre modelos 3D publicados en Sketchfab por veightyfive, TastyTony, leondp, dan741vlasov, SeveN-Models, haoliu95, Badboy17Aiden, samanthacford, Trinitite_Studio, johanpindeville, plasticv, valentin.dov78, calcman, Amapsis, ThomasBeerens y rave.Ar4ik. No se incluye ni la geometría ni las texturas de ninguno.
 
 ## Soldados, milicia y vecinos
 

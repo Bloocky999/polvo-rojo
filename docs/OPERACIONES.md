@@ -1,0 +1,48 @@
+# Operaciones de unidad
+
+De 1 a 4 jugadores. Seis edificios cerrados con varias plantas, dos del SWAT de Los Ángeles, dos del GSG 9 y dos de los GEO. Se eligen en la mesa (portada,
+«Operaciones»). Prueba: `tests/unidades.mjs`.
+
+| Carpeta | `mode` | Unidad | Sitio | Encargo |
+|---|---|---|---|---|
+| Sin vacantes | `op_motel` | SWAT | Motel, Los Ángeles | Redada en un laboratorio con huéspedes alrededor. Los disolventes arden. |
+| Hora extra | `op_joyeria` | SWAT | Casa de empeños, Los Ángeles | Atracadores encerrados con empleados y clientes. |
+| Agua fría | `op_buque` | GSG 9 | Buque en la bahía de Kiel | Dos cargas a bordo con reloj. |
+| Habitación 412 | `op_hotel` | GSG 9 | Hotel, Berlín | Una fiscal retenida. Desde la alarma hay un plazo. |
+| Marea baja | `op_villa` | GEO | Villa, Marbella | Coger vivo a un narco que tiene un túnel. |
+| Última ventanilla | `op_banco` | GEO | Banco, Madrid | Rehenes vestidos como los atracadores y una bomba en la cámara. |
+
+## Dónde está cada cosa
+
+- `sim/cases.js`: la carpeta (informe, llamada, fichas, lo que se cree saber), quién hay, dónde puede estar y las reglas. `sim/units.js`: las tres unidades, sus
+  puestos, equipos y nombres.
+- `world/opsMaps.js`: los planos. `world/interior.js` los levanta y `world/furnish.js` amuebla cada habitación dejando sitio para andar.
+- `sim/raid.js`: `cast()` reparte a la gente, las pruebas, las bombas y las trampas desde la semilla (igual en todas las máquinas) y `Raid` lleva la misión.
+- `sim/doorkit.js` y `ui/doorwheel.js`: las puertas. `ui/mesa.js`: la mesa y el parte final.
+
+## Plantas y escaleras
+
+Cada planta es un trozo de mapa aparte, puesto al lado de los demás, y la escalera se construye igual en todos, en el mismo sitio. A mitad del descansillo se pasa
+de una copia a otra sin que se note (`sim/floors.js`): la cámara salta lo mismo que la persona. Las rutas, los ruidos, los disparos y a quién se ve se cosen alrededor.
+
+## Sospechosos y reglas
+
+- P grita «¡Policía!» (también los compañeros). Que obedezcan depende de lo que aguante cada uno, la sorpresa, cuántos le apuntan, si está herido o aturdido y si tiene
+  a los suyos al lado. Algunos fingen.
+- Solo es legítimo disparar a quien amenaza. Disparar a otro, o a quien se ha rendido, baja la nota.
+- Los compañeros no disparan a quien no es una amenaza, y esposan y aseguran a quien tengan cerca.
+- Nota: detenidos (30), objetivos (40), pruebas (15) y civiles asegurados (15), menos los fallos. S exige que no muera ningún sospechoso.
+
+## Puertas
+
+Mantener F en una cerrada abre la rueda: cámara por debajo, abrir despacio, patada, ganzúa, ariete (brechero), cuña, carga C2 (9 la vuela) y desactivar la trampa si se
+ha visto con la cámara. Las blindadas solo ceden con C2.
+
+## De dónde salen las unidades
+
+- SWAT (LAPD): cascos Team Wendy EXFIL negros ([Police Magazine](https://www.policemag.com)), HK416 y pistolas Staccato 2011, aprobadas en 2020
+  ([LAPD](https://www.lapdonline.org)).
+- GSG 9: MP7, HK416 y Glock 17 ([The Firearm Blog](https://www.thefirearmblog.com)).
+- GEO: SIG P320 ([Ministerio del Interior](https://www.interior.gob.es)), G36 ([Defensa.com](https://www.defensa.com)).
+
+Las personas, los sitios concretos y los casos son inventados.

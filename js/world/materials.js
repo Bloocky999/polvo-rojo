@@ -2,10 +2,10 @@
 // a balas (resistencia en J/m, dureza para rebotes), a la vista, al sonido y a los pasos.
 
 // Materiales de suelo (render + pisadas)
-export const GM = { SAND: 0, DIRT: 1, GRAVEL: 2, ASPHALT: 3, PAVER: 4, CURB: 5, SLAB: 6, TILE: 7, WOODF: 8, GRASS: 9, RUBBLE: 10, GARAGE: 11, TERRAZZO: 12, THRESH: 13, ROCK: 14, SLOPE: 15, WATER: 16 };
-export const STEP = ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'concrete', 'concrete', 'tile', 'wood', 'dirt', 'gravel', 'concrete', 'tile', 'concrete', 'gravel', 'dirt', 'water'];
+export const GM = { SAND: 0, DIRT: 1, GRAVEL: 2, ASPHALT: 3, PAVER: 4, CURB: 5, SLAB: 6, TILE: 7, WOODF: 8, GRASS: 9, RUBBLE: 10, GARAGE: 11, TERRAZZO: 12, THRESH: 13, ROCK: 14, SLOPE: 15, WATER: 16, CARPET: 17, LINO: 18, PLATE: 19, MARBLE: 20 };
+export const STEP = ['sand', 'dirt', 'gravel', 'asphalt', 'concrete', 'concrete', 'concrete', 'tile', 'wood', 'dirt', 'gravel', 'concrete', 'tile', 'concrete', 'gravel', 'dirt', 'water', 'wood', 'tile', 'concrete', 'tile'];
 // Sonido/partículas de impacto contra el suelo
-export const GROUND_HIT = ['sand', 'dirt', 'dirt', 'asphalt', 'concrete', 'concrete', 'concrete', 'tile', 'wood', 'dirt', 'dirt', 'concrete', 'tile', 'concrete', 'dirt', 'dirt', 'dirt'];
+export const GROUND_HIT = ['sand', 'dirt', 'dirt', 'asphalt', 'concrete', 'concrete', 'concrete', 'tile', 'wood', 'dirt', 'dirt', 'concrete', 'tile', 'concrete', 'dirt', 'dirt', 'dirt', 'wood', 'tile', 'concrete', 'tile'];
 
 // Materiales sólidos
 export const SM = {

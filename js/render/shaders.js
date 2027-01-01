@@ -248,6 +248,17 @@ void gGrass(vec2 p,out vec3 c,out float h){ gDirt(p,0,c,h); vec3 v=voro(p*4.2); 
 void gRubble(vec2 p,out vec3 c,out float h){ vec3 v=voro(p*4.6), v2=voro(p*13.+3.);
   vec3 cc=mix(vec3(0.6,0.58,0.54),vec3(0.76,0.71,0.63),v.z); cc=mix(cc,vec3(0.55,0.35,0.25),step(.82,v.z)*0.8);
   float ed=smoothstep(0.,.09,v.y); c=cc*(0.55+0.45*ed)*(0.85+0.2*vn(p*52.)); c=mix(c,vec3(0.68,0.62,0.52),smoothstep(.55,.9,v2.x)*0.5); h=ed*(1.-v.x)*1.2+(1.-v2.x)*0.3; }
+// interiores de ciudad: moqueta, linóleo, chapa de barco y mármol
+void gCarpet(vec2 p,int v,out vec3 c,out float h){ float f=vn(p*120.)*.6+vn(p*67.)*.4; vec3 b= v==0?vec3(.60,.30,.25):v==1?vec3(.46,.50,.54):v==2?vec3(.40,.43,.36):vec3(.56,.48,.37);
+  if(v==0||v==2){ vec2 q=abs(fract(p/.62)-.5); float m=smoothstep(.03,.0,abs(q.x+q.y-.34)), d=1.-smoothstep(.05,.075,length(fract(p/.62+.5)-.5)); b=mix(b,v==0?vec3(.66,.47,.27):vec3(.48,.43,.28),max(m,d)*.55); }
+  else if(v==1){ vec2 t=fract(p/.5); float s=mod(floor(p.x/.5)+floor(p.y/.5),2.); b*=.95+.1*step(.5,fract((s>.5?p.x:p.y)*24.)); b*=1.-.18*(1.-smoothstep(.0,.012,min(min(t.x,1.-t.x),min(t.y,1.-t.y))*.5)); }
+  c=b*(.78+.36*f)*(.92+.14*fbm(p*.7,3)); h=f*.5; }
+void gLino(vec2 p,int v,out vec3 c,out float h){ vec3 b= v==0?vec3(.68,.70,.68):v==1?vec3(.52,.57,.60):vec3(.66,.63,.56); float f=vn(p*34.)*.5+vn(p*9.)*.5; c=b*(.93+.11*f); c=mix(c,c*.72,step(.965,vn(p*55.))*.6);
+  if(v==2){ vec2 g=fract(p/.6); float e=min(min(g.x,1.-g.x),min(g.y,1.-g.y))*.6; c*=.96+.08*mod(floor(p.x/.6)+floor(p.y/.6),2.); c*=1.-.35*(1.-smoothstep(.002,max(.007,AA*1.4),e)); } c*=1.-.10*smoothstep(.55,.8,fbm(p*.55+4.,3)); h=.3; }
+void gPlate(vec2 p,int v,out vec3 c,out float h){ vec3 b=vec3(.34,.40,.41); vec2 g=p/vec2(2.4,1.2), f=fract(g); float e=min(min(f.x,1.-f.x)*2.4,min(f.y,1.-f.y)*1.2), w=1.-smoothstep(.006,max(.016,AA*1.6),e); vec2 q=p/.11; float o=mod(floor(q.x)+floor(q.y),2.); vec2 k=fract(q)-.5; if(o>.5) k=k.yx; float d=1.-smoothstep(.10,.16,abs(k.x*.9+k.y*.9)+abs(k.x-k.y)*.28);
+  c=b*(.86+.2*fbm(p*.5,3))*(1.+.16*d); c=mix(c,vec3(.36,.22,.13),smoothstep(.64,.84,fbm(p*1.1+6.,4))*.6); c*=1.-.45*w; h=d*.5-w*.6; }
+void gMarble(vec2 p,int v,out vec3 c,out float h){ float S=.9; vec2 g=p/S, f=fract(g), id=floor(g); float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y))*S; vec2 q=p+h21(id)*9.; float w=fbm(q*1.3,4), a=1.-smoothstep(.0,.05,abs(fract(w*3.+q.x*.25)-.5)), a2=1.-smoothstep(0.,.03,abs(fbm(q*3.1+5.,3)-.5));
+  vec3 b= v==0?vec3(.80,.77,.71):vec3(.30,.31,.33); c=b*(.95+.07*h21(id+3.)); c=mix(c,v==0?vec3(.56,.50,.43):vec3(.62,.60,.56),max(a*.42,a2*.2)); c*=1.-.30*(1.-smoothstep(.0015,max(.005,AA*1.3),e)); h=.3; }
 void gThresh(vec2 p,out vec3 c,out float h){ c=vec3(0.62,0.6,0.55)*(0.85+0.2*vn(p*40.)); h=0.3+0.2*vn(p*40.); }
 
 // relieve de Karzhán: v es la luz de la ladera (64 = llano)
@@ -265,11 +276,11 @@ void groundMat(vec2 p,int m,int v,out vec3 c,out float h,out float rough){
   if(m==0) gSand(p,c,h); else if(m==1) gDirt(p,v,c,h); else if(m==2) gGravel(p,c,h); else if(m==3) gAsphalt(p,v,c,h);
   else if(m==4) gPaver(p,v,c,h); else if(m==5) gCurb(p,v,c,h); else if(m==6) gSlab(p,v,c,h); else if(m==7){ gTile(p,v,c,h); rough=0.35; }
   else if(m==8){ gWood(p,v,c,h); rough=0.6; } else if(m==9) gGrass(p,c,h); else if(m==10) gRubble(p,c,h); else if(m==11) gGarage(p,v,c,h);
-  else if(m==12){ gTerrazzo(p,v,c,h); rough=0.4; } else if(m==14) gRock(p,v,c,h); else if(m==15) gSlope(p,v,c,h); else if(m==16){ gWater(p,v,c,h); rough=0.2; } else gThresh(p,c,h);
+  else if(m==12){ gTerrazzo(p,v,c,h); rough=0.4; } else if(m==14) gRock(p,v,c,h); else if(m==15) gSlope(p,v,c,h); else if(m==16){ gWater(p,v,c,h); rough=0.2; } else if(m==17) gCarpet(p,v,c,h); else if(m==18){ gLino(p,v,c,h); rough=.4; } else if(m==19){ gPlate(p,v,c,h); rough=.5; } else if(m==20){ gMarble(p,v,c,h); rough=.25; } else gThresh(p,c,h);
 }
 vec3 wallPal(int v){
   if(v==0) return vec3(0.82,0.74,0.60); if(v==1) return vec3(0.79,0.62,0.43); if(v==2) return vec3(0.80,0.66,0.60); if(v==3) return vec3(0.87,0.86,0.81);
-  if(v==4) return vec3(0.62,0.66,0.68); if(v==5) return vec3(0.67,0.74,0.66); if(v==6) return vec3(0.76,0.68,0.54); return vec3(0.64,0.63,0.60); }
+  if(v==4) return vec3(0.62,0.66,0.68); if(v==5) return vec3(0.67,0.74,0.66); if(v==6) return vec3(0.76,0.68,0.54); if(v==8) return vec3(.035); if(v==9) return vec3(.90,.87,.80); if(v==10) return vec3(.44,.47,.50); return vec3(0.64,0.63,0.60); }
 void wallTop(vec2 p,int sm,int v,out vec3 c,out float h){
   float n=fbm(p*0.7,3), g=vn(p*70.);
   if(sm==2){ c=vec3(0.66,0.52,0.38)*(0.85+0.25*n)*(0.9+0.15*g); float straw=step(.8,vn(vec2(p.x*90.,p.y*20.))); c*=1.-0.12*straw; h=g*0.4; return; }
@@ -307,12 +318,12 @@ void roofMat(vec2 p,int type,int tint,out vec3 c,out float h,out float spec){
 export const COMP_FS = HEAD + COMMON + MATS + `
 const ivec2 D8[8]=ivec2[8](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1),ivec2(1,1),ivec2(-1,1),ivec2(1,-1),ivec2(-1,-1));
 in vec2 vUv; out vec4 O;
-uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar, uLamp; uniform vec2 uSd; uniform float uLampK; float gLamp=0.; // gLamp: luz de farola en el punto que se está pintando
+uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar, uLamp; uniform vec2 uSd; uniform float uLampK; uniform vec3 uLampC; float gLamp=0.; // gLamp: luz de farola en el punto que se está pintando
 uniform vec4 uCam; uniform vec2 uRes;
 uniform vec3 uSun, uSunC, uSkyC, uBnc; uniform float uCloud, uExpo, uFogDark, uNight;
 uniform vec4 uEye; // x, y, z, radio de visión
 uniform vec4 uSt; uniform float uStL; // frente de la tormenta: hacia dónde va, dónde está y con qué fuerza · metros de banda
-uniform float uAll, uDust, uFar; // uFar: se llega volando, y fuera del mapa se ve igual
+uniform vec4 uFlo; uniform float uAll, uDust, uFar; // uFar: se llega volando, y fuera del mapa se ve igual
  // uAll: se ve todo (Zeus) · uDust: polvo en suspensión, 0 a 1
 uniform int uNL; uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform vec4 uLD[16];
 uniform int uQ;
@@ -398,7 +409,7 @@ vec3 shade(vec3 alb, vec3 n, vec3 P, float sunV, float skyV, float cl, float spe
   float ndl=max(dot(n,uSun),0.); float sv=sunV*(1.-cl);
   float sl=dot(uSkyC,vec3(.3,.5,.2)); vec3 skc=mix(mix(uSkyC,vec3(1.12,1.,.84)*sl,.8),uSkyC,smoothstep(.25,.8,skyV)); vec3 c=alb*(uSunC*ndl*sv + skc*(0.24+0.76*skyV)*(0.55+0.45*n.z) + uBnc*(0.25+0.75*skyV)*0.6 + vec3(0.012,0.012,0.016));
   if(spec>0.){ vec3 hv=normalize(uSun+vec3(0,0,1)); c+=uSunC*pow(max(dot(n,hv),0.),80.)*spec*sv; }
-  if(gLamp>0.) c+=alb*vec3(1.,.67,.34)*gLamp*(.35+.65*max(n.z,0.));
+  if(gLamp>0.) c+=alb*uLampC*gLamp*(.35+.65*max(n.z,0.));
   c+=dynLights(P,n,alb); if(uFl[0].w>0.) c+=flareLight(P,n,alb,skyV);
   return c;
 }
@@ -547,6 +558,7 @@ void main(){
   // ---- emisivos (fogonazos, trazadoras, fuego, chispas)
   outc+=toLin(fx.rgb)*2.2;
   if(!inside) outc*=mix(1.,0.45,smoothstep(0.,30.,outD)*(1.-uFar));
+  if(uFlo.z>0.){ vec2 q=max(uFlo.xy-wp,wp-uFlo.zw); outc*=1.-smoothstep(-2.2,-.2,max(q.x,q.y)); } // solo la planta en la que se está
   outc*=uExpo;
   // visor nocturno: amplifica la luz que hay, pero solo hacia donde se mira; de reojo se sigue a oscuras
   if(uNV.x>0.){ vec2 dv=wp-uEye.xy; float dd=length(dv), cs=dot(dv/max(dd,.01),uNV.yz), cone=max(smoothstep(.18,.56,cs),smoothstep(6.,2.,dd)); float gn=mix(.16,uNV.w,cone), gl=dot(outc,vec3(.36,.5,.14))*gn; gn*=1.3/(1.+gl/.6); outc*=mix(1.,gn,uNV.x); }

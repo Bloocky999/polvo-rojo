@@ -1,4 +1,6 @@
 // Las misiones que se pueden jugar en un barrio. Lo que se lee en el menú está aquí; lo que hace cada una, en su clase.
+import { CASES, KINDS9 } from './cases.js';
+import { Raid } from './raid.js';
 import { Rescue } from './rescue.js';
 import { Capture, Bombs, Caches, Crash } from './tasks.js';
 // n: nombre · i: icono · s: de qué va, en una línea · brief: lo que se cuenta antes de salir · goals: lo que hay que hacer · ini: lo que dice el mando por el camino
@@ -10,5 +12,8 @@ export const JOBS = {
   derribo: { n: 'Derribo', i: 'helo', C: Crash, s: 'Llegar a un helicóptero caído y aguantar', brief: 'Han derribado un Black Hawk en mitad del barrio. Los dos pilotos siguen vivos y la milicia va hacia allí. Llegad antes, montad un perímetro, sacad a los dos mientras aguantáis, volad el aparato y volved con ellos.', goals: ['Llegar al helicóptero antes que la milicia', 'Sacar a los dos pilotos y volar el aparato', 'Volver con ellos a la avenida del este'], ini: ['Dos pilotos vivos en mitad del barrio.', 'La milicia ya va hacia ellos. Llegad antes.'] },
 };
 export const CLEAN = { n: 'Limpieza', i: 'caza', s: 'Acabar con todos los hostiles', brief: 'Una milicia armada controla un barrio que no has pisado nunca. La planta es todo lo que sabes: dónde están y cuántos son, lo descubrirás dentro.', goals: ['Neutralizar a todos los hostiles'], ini: ['Todo el barrio es suyo. Id casa por casa.', 'No sabemos cuántos son.'] };
-export const MODES = Object.assign({}, JOBS, { limpiar: CLEAN }), modeOf = (k, d = 'rescate') => (Object.hasOwn(MODES, k) ? k : d);
-export function newJob(g, players) { return new JOBS[g.mode].C(g, players, g.mode); }
+// las operaciones de unidad (cases.js) se eligen en su mesa, no aquí, pero viajan por la red y se cuentan al final como un modo más
+export const OPS = Object.fromEntries(Object.entries(CASES).map(([k, c]) => ['op_' + k, { n: c.n, i: 'casa', C: Raid, s: c.s, brief: c.brief, op: 1, kind: KINDS9[c.kind], goals: [], ini: [] }]));
+export const missionOf = (m) => JOBS[m] || OPS[m] || null;
+export const MODES = Object.assign({}, JOBS, { limpiar: CLEAN }, OPS), modeOf = (k, d = 'rescate') => (Object.hasOwn(MODES, k) ? k : d);
+export function newJob(g, players) { return new (missionOf(g.mode).C)(g, players, g.mode); }

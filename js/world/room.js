@@ -1,5 +1,6 @@
 // Cómo es de verdad un sitio para el sonido: a qué distancia está cada pared, de qué está hecha, cuánto techo hay y cuántos huecos. De aquí salen
 // la reverberación (js/audio/room.js), lo que ensordece un disparo a cubierto y por qué puerta le llega un ruido a la IA. Sin azar ni DOM.
+import { fill } from '../sim/weapons.js';
 import { SM, GM, SMP } from './materials.js';
 import { F_WIN, F_DOOR } from './grid.js';
 export const RAYS = 24, REACH = 45;
@@ -27,7 +28,7 @@ export function survey(W, x, y) {
 // cuánto se parecen dos sitios: 0, iguales; por encima de 0,3 ya se nota la diferencia
 export function unlike(a, b) { if (a === b) return 0; if (a.roof !== b.roof) return 9; let s = 0; for (let k = 0; k < RAYS; k++) s += Math.min(1, Math.abs(Math.log(a.d[k] / b.d[k]))); return s / RAYS * 0.7 + Math.abs(Math.log(a.rt[1] / b.rt[1])) * 0.8; }
 // Lo que ensordece un disparo a quien está a d metros, de 0 a 1: en un cuarto pequeño mucho, al aire libre casi nada, y con supresor una fracción
-const CAL = { g19: 0.045, m4: 0.08, m249: 0.085, ak74: 0.085, akm: 0.095, mk14: 0.1, svd: 0.1, pkm: 0.1, m240: 0.1, m1014: 0.12, dshk: 0.2, m2: 0.2 };
+const CAL = fill({ g19: 0.045, m4: 0.08, m249: 0.085, ak74: 0.085, akm: 0.095, mk14: 0.1, svd: 0.1, pkm: 0.1, m240: 0.1, m1014: 0.12, dshk: 0.2, m2: 0.2 });
 export function deafDose(W, x, y, w, sil, d) { if (d > 12) return 0; const S = survey(W, x, y), q = S.roof ? Math.pow(Math.min(1, Math.max(0.12, 45 / S.V)), 0.5) : 0.06; return (CAL[w] ?? 0.08) * (sil ? 0.1 : 1) * q * (1 - d / 12); }
 // lo que queda de esa sordera ahora mismo: se pasa en unos segundos si ha sido un tiro, en medio minuto si ha sido un cargador
 export const deafNow = (a, t) => (a.deaf ? Math.max(0, a.deaf - (t - a.deafT) * 0.035) : 0);

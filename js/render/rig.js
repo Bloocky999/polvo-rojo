@@ -1,6 +1,7 @@
 // Personaje articulado (vista cenital, unidades en cm). Piernas que siguen el desplazamiento,
 // torso que sigue al arma, brazos resueltos por cinemática inversa hacia las empuñaduras,
 // animaciones de apuntado, carrera, recarga (cambio de cargador), retroceso, impacto y caída.
+import { UNIT_GUNS, UNIT_MAGS } from './unitGuns.js';
 import { canStep, CANT } from '../sim/weapons.js';
 import { DRAW, KNEEL, CIVIL } from './gestures.js';
 import { clamp, lerp, angDiff, RNG } from '../core/util.js';
@@ -31,17 +32,18 @@ export const GUNS = {
   m1014: { len: 100, grip: [30, 3.2], sup: [66, -0.5], mag: [44, 3] },
   rpg: { len: 118, grip: [64, 3.6], sup: [55, 3], mag: [44, 3] },
   at4: { len: 70, grip: [46, 3.5], sup: [60, -0.5], mag: [52, 3] },
+  ...UNIT_GUNS,
   g19: { len: 19, grip: [30, 1.5], sup: [31, -1.5], pistol: 1, col: 0x1b1c1e },
 };
 // cargador (o cohete) aparte, para poder quitarlo; devuelve dónde tiene el centro
-const MAGS = { m4: 'mag_ar', m4gl: 'mag_ar', mk14: 'mag_mk', svd: 'mag_svd', g19: 'mag_g19', akm: 'mag_ak', rpk: 'mag_ak', ak74: 'mag_ak74' };
+const MAGS = { ...UNIT_MAGS, m4: 'mag_ar', m4gl: 'mag_ar', mk14: 'mag_mk', svd: 'mag_svd', g19: 'mag_g19', akm: 'mag_ak', rpk: 'mag_ak', ak74: 'mag_ak74' };
 function drawMag(g, id) {
   const [x] = GUNS[id].mag || [0]; g.clear(); if (id === 'rpg') paintGun(g, 'rocket', -108); else if (MAGS[id]) paintGun(g, MAGS[id]);
-  if (id !== 'rpg') g.scale.y = -1; else g.scale.y = 1; return id === 'g19' ? [28, -6] : id === 'rpg' ? [108, 0] : [x + 3, 0]; // en el eje: desde arriba lo tapa el cajón y solo asoma al ladear el arma
+  if (id !== 'rpg') g.scale.y = -1; else g.scale.y = 1; return GUNS[id].pistol ? [28, -6] : id === 'rpg' ? [108, 0] : [x + 3, 0]; // en el eje: desde arriba lo tapa el cajón y solo asoma al ladear el arma
 }
 // el arma vista desde arriba (gunArt.js). bare: sin lo que se mueve aparte al recargar
 function drawGun(g, id, bare) {
-  g.clear(); if (id === 'g19') { g.beginFill(0x0f1011).drawRoundedRect(21.4, -1.5, 19.4, 3, 0.7).endFill().beginFill(0x6d7175).drawRect(30, -0.8, 11.2, 1.6).endFill(); if (!bare) paintGun(g, 'g19'); return; }
+  g.clear(); if (GUNS[id].pistol) { g.beginFill(0x0f1011).drawRoundedRect(21.4, -1.5, 19.4, 3, 0.7).endFill().beginFill(0x6d7175).drawRect(30, -0.8, 11.2, 1.6).endFill(); if (!bare) paintGun(g, id); return; }
   if (!bare) { if (id === 'rpg') paintGun(g, 'rocket'); else if (id === 'm4gl') paintGun(g, 'tube203', 0, 1.6); if (MAGS[id]) paintGun(g, MAGS[id], GUNS[id].mag[0] + 3, 2.2); }
   const B = BELT[id]; if (B && !bare) paintGun(g, 'box_' + id, B.box[0] + B.box[2] / 2, B.side * (B.box[1] + B.box[3] / 2)); paintGun(g, id); if (bare) return; if (LEVER[id]) drawLever(g, id); if (PORT[id]) drawPort(g, id);
   if (B) { layBelt(g, id); paintGun(g, 'cov_' + id, B.cov[0]); }
@@ -117,7 +119,7 @@ export class Rig {
     this.shadow = new PX.Graphics(); // silueta en el suelo (shade.js), en metros
     this.skin = new Skin(kit); this.legs = new Parts(); this.waist = new PX.Graphics(); this.drag = new Parts(); this.upper = new PX.Container(); this.torso = new PX.Container(); this.back = new Parts(); this.torsoS = new PX.Sprite(); this.slung = new Parts(); this.torso.addChild(this.back, this.torsoS, this.slung); this.arms = new Parts(); this.armsL = new Parts(); // la izquierda, cuando trabaja por debajo del arma
    
-    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.portG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.portG, this.boltG); this.head = new PX.Container(); this.headS = new PX.Sprite(); this.head.addChild(this.headS); this.lying = '';
+    this.gun = new PX.Container(); this.gunG = new PX.Graphics(); this.magG = new PX.Graphics(); this.boltG = new PX.Graphics(); this.portG = new PX.Graphics(); this.glG = new PX.Graphics(); this.gun.addChild(this.magG, this.glG, this.gunG, this.portG, this.boltG); this.head = new PX.Container(); this.headS = new PX.Sprite(); this.head.addChild(this.headS); this.lying = ''; if (kit.shield) this.shG = shieldArt(kit);
     this.fxG = new PX.Graphics(); this.fxU = new PX.Graphics(); // fxU: lo que tiene entre manos, por debajo de su propia cabeza
     this.ovS = new PX.Graphics(); this.layers(false);
     this.root.addChild(this.legs, this.waist, this.drag, this.upper);
@@ -125,7 +127,7 @@ export class Rig {
     this.legAng = 0; this.ph = 0; this.flinch = 0; this.deadT = -1; this.ads = 0; this.sprint = 0; this.crouch = 0;
   }
   // orden del tronco: con el arma en alto, la cabeza queda debajo de ella y de los brazos (ovS: la sombra que el arma les echa)
-  layers(up) { this.ovZ = up; this.upper.addChild(...(up ? [this.torso, this.head, this.ovS, this.armsL, this.gun, this.arms, this.fxU, this.fxG] : [this.torso, this.ovS, this.armsL, this.gun, this.arms, this.fxU, this.head, this.fxG])); }
+  layers(up) { this.ovZ = up; this.upper.addChild(...(up ? [this.torso, this.head, this.ovS, this.armsL, this.gun, this.arms, this.fxU, this.fxG] : [this.torso, this.ovS, this.armsL, this.gun, this.arms, ...(this.shG ? [this.shG] : []), this.fxU, this.head, this.fxG])); }
   // supresor en la boca del cañón. Mientras se enrosca se le ve girar por la raya que lleva pintada. wear: lo quemado que está
   setSil(on, wear = 0) {
     const key = on ? this.gunId + (wear >= 1 ? 'x' : wear > 0.4 ? 'q' : '') : ''; if (key === this.silK) return; this.silK = key; const g = this.silG || (this.silG = new PX.Graphics()); if (!g.parent) { this.gun.addChildAt(g, 0); this.silM = new PX.Graphics(); g.addChild(this.silM); } g.clear(); this.silM.clear(); this.canAt = null; if (!on) return; const G = GUNS[this.gunId], P = G.pistol, L = P ? 40 : G.len, n = P ? 13 : this.gunId === 'mk14' ? 20 : 17, r = P ? 1.7 : 2.1, c = wear >= 1 ? [0x070606, 0x1c1817, 0x2b2422] : wear > 0.4 ? [0x0c0b0b, 0x2b2320, 0x4a3a30] : [0x0c0d0e, 0x2a2d30, 0x43474b]; this.canAt = { n, r, L };
@@ -140,10 +142,10 @@ export class Rig {
   // el arma y, aparte, lo que se mueve al recargar: cargador, caja y tapa, cerrojo y tubo del M203
   buildGun(id) {
     const own = FAMILY[id] || BELT[id]; drawGun(this.gunG, id, !!own); if (this.belt) { this.belt.root.destroy({ children: true }); this.belt.under.destroy({ children: true }); this.belt = null; } this.magG.visible = false; this.boltG.clear(); this.portG.clear(); this.glG.clear(); this.glG.position.set(0, 0);
-    if (FAMILY[id] === 'belt') { this.belt = new BeltParts(id); this.gun.addChildAt(this.belt.under, 0); this.gun.addChildAt(this.belt.root, 4); } else if (own && id !== 'm1014') this.magAt = drawMag(this.magG, id);
-    if (id === 'm4gl') paintGun(this.glG, 'tube203'); if (id === 'g19') paintGun(this.boltG, 'g19'); else if (own && LEVER[id]) drawLever(this.boltG, id); if (own && PORT[id]) drawPort(this.portG, id); this.gunPose(null);
+    if (FAMILY[id] === 'belt') { this.belt = new BeltParts(id); this.gun.addChildAt(this.belt.under, 0); this.gun.addChildAt(this.belt.root, 4); } else if (own && FAMILY[id] !== 'shell') this.magAt = drawMag(this.magG, id);
+    if (id === 'm4gl') paintGun(this.glG, 'tube203'); if (GUNS[id].pistol) paintGun(this.boltG, id); else if (own && LEVER[id]) drawLever(this.boltG, id); if (own && PORT[id]) drawPort(this.portG, id); this.gunPose(null);
   }
-  gunPose(o, hide) { if (this.belt) { if (o || this.belt.o) this.belt.pose(o); } else if (this.magAt && this.gunId !== 'm1014') { const m = o ? o.mag : { on: this.gunId !== 'g19', x: 0, y: 0, r: 0 }; this.magG.visible = !!FAMILY[this.gunId] && m.on && !hide; this.magG.position.set(this.magAt[0] + m.x, this.magAt[1] + m.y); this.magG.rotation = m.r; } const bk = o ? o.bolt || o.slide || 0 : 0, W = PORT[this.gunId]; this.boltG.position.x = -bk; if (W) { const s = Math.max(0.02, 1 - bk / (W[2] - W[0])); this.portG.scale.x = s; this.portG.position.x = W[0] * (1 - s); } /* el cerrojo se mete hacia atrás y deja ver la recámara */ this.glG.position.x = o && o.tube ? o.tube : 0; }
+  gunPose(o, hide) { if (this.belt) { if (o || this.belt.o) this.belt.pose(o); } else if (this.magAt && FAMILY[this.gunId] !== 'shell') { const m = o ? o.mag : { on: !GUNS[this.gunId].pistol, x: 0, y: 0, r: 0 }; this.magG.visible = !!FAMILY[this.gunId] && m.on && !hide; this.magG.position.set(this.magAt[0] + m.x, this.magAt[1] + m.y); this.magG.rotation = m.r; } const bk = o ? o.bolt || o.slide || 0 : 0, W = PORT[this.gunId]; this.boltG.position.x = -bk; if (W) { const s = Math.max(0.02, 1 - bk / (W[2] - W[0])); this.portG.scale.x = s; this.portG.position.x = W[0] * (1 - s); } /* el cerrojo se mete hacia atrás y deja ver la recámara */ this.glG.position.x = o && o.tube ? o.tube : 0; }
   // a: { x, y, aim, vx, vy, crouch, ads, sprint, reload (0..1 o -1), empty, recoil, dead, dt,
   //      act: { type, t (0..1), part, ... } | null, low (arma en bajo/patrulla), stow (recogida contra el pecho, a bordo), look (giro de la cabeza), blind (fuego a ciegas), hurt (zona herida) }
   update(a) {
@@ -296,7 +298,7 @@ export class Rig {
     // el arma pesa: sigue a las manos con algo de retraso, se pasa un poco y se asienta, y al andar se balancea con el paso
     if (a.slip > 0.02) { const q = a.slip, w = Math.sin(this.idT * 11) * q; gr += 0.75 * q + 0.07 * w; gx += 7 * q; gy += 9 * q + w; } /* se le está escurriendo de las manos */
     { const r1 = rec * 4.5, z = act || a.reload >= 0 ? 0.86 : 0.7; if (a.port && a.port.k > 0.02) { S.gx = S.gy = S.gr = null; } else { const g1 = gait * (1 - this.ads * 0.7), wb = Math.sin(this.ph * 2) * 0.7 * g1, wl = Math.sin(this.ph) * 1.1 * g1, id = 1 - Math.min(1, gait * 2); gx = spring(S, 'gx', gx + r1 + wb, heft, z, dt) - r1; gy = spring(S, 'gy', gy + wl + Math.sin(this.idT * 0.9) * 0.25 * id, heft, z, dt); gr = spring(S, 'gr', gr - turn * 0.16 + wl * 0.012 + Math.sin(this.idT * 0.7 + 1) * 0.008 * id * (1 - this.ads), heft, z, dt); } this.gun.scale.x = spring(S, 'gs', this.gun.scale.x, 20, 1, dt); }
-    gx += glx; gy += gly; this.gun.position.set(gx, gy); this.gun.rotation = gr;
+    gx += glx; gy += gly; this.gun.position.set(gx, gy); this.gun.rotation = gr; if (this.shG) { const on = !a.sprint && !(a.reload >= 0) && !a.act, q = this.shG, u = Math.min(1, dt * 9); q.k = (q.k ?? 1) + ((on ? 1 : 0) - (q.k ?? 1)) * u; q.position.set(20 + 16 * q.k, -24 * (1 - q.k) - 3); q.rotation = -1.15 * (1 - q.k); }
     const sx = this.gun.scale.x, cs = Math.cos(gr), sn = Math.sin(gr), T = (p) => [gx + p[0] * sx * cs - p[1] * sn, gy + p[0] * sx * sn + p[1] * cs];
     { // nadie tiene el brazo más largo que su brazo: al recargar se acerca el arma al cuerpo; si solo se sujeta, la mano se agarra más atrás
       const far = (p, s) => Math.hypot(p[0] - s[0], p[1] - s[1]) - REACH;
@@ -550,4 +552,6 @@ const ease = (t) => t * t * (3 - 2 * t);
 function lerp2(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
 
 // arma suelta (cae al morir) — gráfico independiente en cm
+// escudo balístico visto desde arriba: placa curva con su mirilla y el asa por dentro
+function shieldArt(k) { const g = new PX.Graphics(), W = 31, arc = (r, w) => Array.from({ length: 13 }, (_, i) => { const u = -1 + i / 6; return [r - u * u * 6, u * w]; }), P = (a, b) => [...a, ...b.slice().reverse()].flat(); g.beginFill(0x08090a, 0.5).drawPolygon(P(arc(-3.4, W + 1), arc(3.4, W + 1))).endFill(); g.beginFill(0x1d1f21).drawPolygon(P(arc(-2.4, W), arc(2.6, W))).endFill(); g.beginFill(0x3a3e42).drawPolygon(P(arc(1.1, W - 1), arc(2.3, W - 1))).endFill(); g.beginFill(0x6f95a8, 0.85).drawPolygon(P(arc(-1.2, 11), arc(1.6, 11))).endFill(); g.beginFill(0xcfe6ee, 0.5).drawPolygon(P(arc(0.4, 10), arc(1.1, 10))).endFill(); g.beginFill(0x111214).drawRoundedRect(-7, -9, 4.5, 3, 1).drawRoundedRect(-7, 6, 4.5, 3, 1).drawRoundedRect(-7.6, -9, 2, 18, 1).endFill(); void k; return g; }
 export function droppedGun(id) { const g = new PX.Graphics(); drawGun(g, id); const c = new PX.Container(); c.addChild(g); g.position.set(-(GUNS[id].len || 20) / 2, 0); c.scale.set(0.01); return c; }

@@ -3,6 +3,7 @@
 import { blackHawk, tailWreck, blade } from './heliArt.js';
 import { RNG } from '../core/util.js';
 import { makeDeco } from './deco.js';
+import { makeIn, unitCar, bear } from './paintIn.js';
 export const TPPM = 100;
 
 // ---------- utilidades de color y trazado ----------
@@ -368,7 +369,7 @@ function bomb(x, rng, off) {
 function papers(x, w, d) { x.fillStyle = 'rgba(0,0,0,.3)'; rr(x, 0.015, 0.02, w, d, 0.03); x.fill(); box(x, 0, 0, w * 0.92, d * 0.86, 0.02, '#5b4030', { edge: 0.02 }); x.save(); x.rotate(0.22); x.fillStyle = '#e9e2cb'; x.fillRect(-0.12, -0.1, 0.26, 0.19); x.fillStyle = 'rgba(40,40,40,.6)'; for (let k = 0; k < 5; k++) x.fillRect(-0.1, -0.075 + k * 0.032, 0.14 + (k % 3) * 0.03, 0.008); x.restore(); x.fillStyle = '#1a1b1d'; rr(x, 0.13, 0.07, 0.075, 0.14, 0.01); x.fill(); x.fillStyle = '#4c6f86'; x.fillRect(0.103, 0.02, 0.054, 0.1); }
 export { box, rr, lg, rg, mk, blotch, clipBox, grit, glassPane };
 // ---------- registro ----------
-const DK = makeDeco({ tone, box, rr, blotch, grit });
+const DK = makeDeco({ tone, box, rr, blotch, grit }), IN = makeIn({ tone, box, rr, lg, rg, blotch, grit, clipBox }), KIT = { car, rr, box, lg, tires, tone };
 const VEH = { car_sedan: {}, car_suv: { roofBack: -0.38, cab: 0.17, rack: 1 }, car_pickup: { bed: 1, roofBack: -0.06, cab: 0.2, cargo: 1 }, car_van: { roofBack: -0.47, cab: 0.4 }, car_wreck: { wreck: 1 }, technical: { bed: 1, roofBack: -0.06, cab: 0.2, mg: 1 } };
 export function paintProp(inst) {
   const d = inst.def, type = inst.type, rng = new RNG((inst.v || 1) * 7919 + type.length * 131);
@@ -379,6 +380,7 @@ export function paintProp(inst) {
   const L = (fn, ww = w, hh = dd, pad) => { const m = mk(ww, hh, pad); fn(m.x); res.low = m.c; };
   const H = (fn, ww, hh, pad) => { const m = mk(ww, hh, pad); fn(m.x); res.high = m.c; };
   if (VEH[type]) { const col = CAR_COLS[(inst.color ?? rng.int(0, 6)) % 8]; L((x) => car(x, Object.assign({ w, d: dd, col }, VEH[type], inst), rng)); return res; }
+  if (type === 'patrulla') { L((x) => unitCar(x, w, dd, inst, Object.assign({ rng }, KIT))); return res; } if (type === 'bearcat') { L((x) => bear(x, w, dd, inst, KIT)); return res; } if (IN[type]) { L((x) => IN[type](x, w, dd, rng, inst), w, dd, type === 'maceta' ? 0.35 : 0.14); return res; }
   switch (type) {
     case 'bus_wreck': L((x) => bus(x, o, rng)); break;
     case 'motorbike': L((x) => bike(x, o, rng)); break;

@@ -5,7 +5,8 @@ import { dark } from '../sim/power.js';
 import { bodyShadow, MAXB } from './shade.js';
 import { LAMP_FS, BAKE_VS } from './shaders.js';
 const PX = window.PIXI, H = Math.hypot; export const REACH = 19, LAMP = 0x00ff00;
-export const isLamp = (l) => l.kind === 'lamp' && !!l.night;
+// l.on: las luces de dentro de un edificio de operación, encendidas a cualquier hora. Alcanzan menos y no se les dibuja el farol
+export const isLamp = (l) => !!l.on || (l.kind === 'lamp' && !!l.night);
 // luz que da una farola en el suelo, a esa distancia
 export const lampE = (l, d) => { const z = l.z, D = z * z + d * d, w = Math.max(0, 1 - (d / REACH) ** 4); return l.int * (z * z / D) * (z / Math.sqrt(D)) * w * w; };
 export class Lamps {
@@ -16,11 +17,12 @@ export class Lamps {
   // todas las del mapa (en el territorio, las de los trozos cargados), sea de noche o no
   all() { const g = this.g; if (g.stream) { const L = []; for (const D of g.stream.data.values()) for (const l of D.lights) if (isLamp(l) && !dark(g, l)) L.push(l); return L; } return ((g.D && g.D.lights) || []).filter(isLamp); }
   // las que alcanzan esta zona, en metros
-  feed(x0, y0, x1, y1) { const u = this.sh.uniforms, L = this.all().filter((l) => l.x > x0 - REACH && l.x < x1 + REACH && l.y > y0 - REACH && l.y < y1 + REACH).slice(0, 24); L.forEach((l, i) => u.uLm.set([l.x, l.y, l.z, l.int], i * 4)); u.uNLm = L.length; u.uQ = this.R.q.bake; return L.length; }
+  feed(x0, y0, x1, y1) { const u = this.sh.uniforms, near = (l) => Math.hypot(Math.max(x0 - l.x, 0, l.x - x1), Math.max(y0 - l.y, 0, l.y - y1)), L = this.g.case ? (this.cut ? [] : this.all().map((l) => [near(l), l]).filter((q) => q[0] < (q[1].kind === 'lamp' ? REACH : 11)).sort((p, q) => p[0] - q[0]).map((q) => q[1]).slice(0, 24)) : this.all().filter((l) => l.x > x0 - REACH && l.x < x1 + REACH && l.y > y0 - REACH && l.y < y1 + REACH).slice(0, 24); L.forEach((l, i) => u.uLm.set([l.x, l.y, l.z, l.int], i * 4)); u.uNLm = L.length; u.uQ = this.R.q.bake; return L.length; }
   update(view, night) {
+    if (this.g.case) night = !this.cut; // con el cuadro cortado no queda ni una
     this.on = night ? 1 : 0; this.glow.visible = !!night; this.list = night ? this.g.lights.filter(isLamp).filter((l) => l.x > view.x0 - REACH && l.x < view.x0 + view.vw + REACH && l.y > view.y0 - REACH && l.y < view.y0 + view.vh + REACH) : []; if (!night) return; const T = this.g.fx.T, see = new Set(this.list);
     for (const [l, s] of this.spr) if (!see.has(l)) { s.destroy({ children: true }); this.spr.delete(l); }
-    for (const l of this.list) if (!this.spr.has(l)) { const c = new PX.Container(); c.position.set(l.x, l.y); for (const [t, w, a] of [[T.soft, 5.2, 0.05], [T.soft, 1.5, 0.3], [T.drop, 0.34, 1]]) { const s = new PX.Sprite(t); s.anchor.set(0.5); s.width = s.height = w; s.alpha = a; s.tint = w < 1 ? 0xffe2b0 : 0xffa850; s.blendMode = PX.BLEND_MODES.ADD; c.addChild(s); } this.glow.addChild(c); this.spr.set(l, c); }
+    for (const l of this.list) if (!this.spr.has(l) && l.kind === 'lamp') { const c = new PX.Container(); c.position.set(l.x, l.y); for (const [t, w, a] of [[T.soft, 5.2, 0.05], [T.soft, 1.5, 0.3], [T.drop, 0.34, 1]]) { const s = new PX.Sprite(t); s.anchor.set(0.5); s.width = s.height = w; s.alpha = a; s.tint = w < 1 ? 0xffe2b0 : 0xffa850; s.blendMode = PX.BLEND_MODES.ADD; c.addChild(s); } this.glow.addChild(c); this.spr.set(l, c); }
   }
   // sombras de una persona bajo las farolas de cerca: dos como mucho, y cada una quita solo la luz de la suya
   shade(V, x, y, gun, vis) {

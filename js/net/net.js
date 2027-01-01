@@ -153,7 +153,7 @@ export class NetGame {
   }
   // territorio: un miliciano, tal como lo describe el anfitrión, y su marioneta
   toReady(m) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) L.send(m); }
-  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, sd: a.team === 2 ? s.sd : undefined, reb: s.reb, look: s.look, cap: a.captive || s.cap >= 3 ? s.cap || 1 : undefined, pr: s.pr, k9: a.k9, ba: a.bare9 ? 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
+  describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, sd: a.team === 2 ? s.sd : undefined, reb: s.reb, look: s.look, kt: s.kt, crim: s.crim, op: s.op, vest: s.vest, cap: a.captive || s.cap >= 3 ? s.cap || 1 : undefined, pr: s.pr, k9: a.k9, ba: a.bare9 ? 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
   // campaña: el invitado manda cada pocos segundos lo que lleva y cómo está, para que el anfitrión pueda guardarlo aunque se vaya
   sendBag() { const a = this.g.player && this.g.player.a; if (!this.isHost && this.camp && a && a.alive && a.inv && this.T.list()[0]) sendBig(this.T.list()[0], { t: 'bag', by: a.id, inv: packInv(a.inv), H: healthOf(a) }); }
   sendWar(v) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) sendBig(L, { t: 'war', v }); }
@@ -174,7 +174,7 @@ export class NetGame {
       const B = a.nb; if (!B || !B.length || !a.alive) { if (g.stream) this.zone(a); continue; }
       const P = this.play[this.isHost ? a.owner : 0]; if (!P || P.t === null) continue; const rt = P.t, [s0, s1, k] = around(B, rt), ext = s0 === s1;
       // posición: interpolada; si faltan datos, se prolonga cada vez más despacio, y al volver se corrige sin salto
-      let x, y; if (ext) { const e = coast(rt - s1.t); x = s1.x + s1.vx * e; y = s1.y + s1.vy * e; } else { x = lerp(s0.x, s1.x, k); y = lerp(s0.y, s1.y, k); }
+      let x, y; if (g.floors && Math.abs(s1.x - s0.x) > 20) { const q = k < 0.5 ? s0 : s1; x = q.x; y = q.y; } else if (ext) { const e = coast(rt - s1.t); x = s1.x + s1.vx * e; y = s1.y + s1.vy * e; } else { x = lerp(s0.x, s1.x, k); y = lerp(s0.y, s1.y, k); }
       { const V = pace(s0, s1), q = glide(a, x, y, V[0], V[1], ext && rt > s1.t, P.snap, dt); x += q.ex; y += q.ey; }
       a.px = a.x; a.py = a.y; a.x = x; a.y = y; a.aim = s0 === s1 ? s1.aim : lerpA(s0.aim, s1.aim, k);
       a.vx = lerp(s0.vx, s1.vx, k); a.vy = lerp(s0.vy, s1.vy, k); a.speed = Math.hypot(a.vx, a.vy);
@@ -255,6 +255,8 @@ export class NetGame {
       case 'carga': if (!H) g.demo.apply(m); return;
       case 'mine': if (!H) g.mines.apply(m.m); return;
       case 'clay': g.clays.onNet(m, from); return;
+      case 'dk': if (!H) g.dkit?.onNet(m); return;
+      case 'raid': if (!H) { if (m.k === 'dark') g.events.emit('dark', 1); else if (m.k === 'shout') { const a = actor(m.id); if (a) g.audio?.speak?.('varan', 'police', a.x, a.y, a.id % 4, { loud: 1 }); } } return;
       case 'sil': if (!H) g.takedown.apply(m); return;
       case 'pris': if (!H) g.yields.apply(m); return;
       case 'evac': if (H) { const by = actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.evac.call(by, m.x, m.y); if (t) L.send({ t: 'optoast', x: t }); } } else g.evac.apply(m.s); return;

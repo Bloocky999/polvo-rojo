@@ -2,6 +2,7 @@
 // píxeles de esa vista → centímetros), así que cada pieza cae donde le toca y con su ancho. Lo que en planta no se ve (empuñaduras, disparador, asas por
 // debajo) no se pinta. Se hornea en una textura con mipmaps y se pega con el mismo origen que GUNS y BELT: manos, boca y cargadores encajan.
 // x: de la culata a la boca · y: positiva a la derecha del arma, donde están la ventana de expulsión y casi todas las palancas
+import { UNIT_TOP, UNIT_PORT } from './unitGuns.js';
 const PX = window.PIXI, S = 9;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // la gradación de color del juego ya satura: aquí, apagados
@@ -145,6 +146,7 @@ function warhead(b) {
   b.text('ПГ-7В', 1420, 144, 1.35, 'rgba(214,214,196,.5)'); b.lathe([[1780, 25], [1806, 23]], 0x2a2d2b, { g: 0.6 }).lathe([[1804, 17], [1836, 15], [1843, 8]], 0xa98f4e, { g: 0.8 }); // espoleta
 }
 const ART = {
+  ...UNIT_TOP,
   m4: { b: [-2, 88, 9], f: m4 }, m4gl: { b: [-2, 88, 9], f: m4 },
   akm: { b: [-2, 92, 7], f: (b) => { b.ref(66, 144, 0.0385, 1.1); ak(b, { wood: 1, col: WD, butt: [[66, 38], [72, 46], [90, 47]], stock: [[88, 46], [300, 45], [470, 43], [545, 38], [640, 38], [742, 43]], tr: [742], cov: [818, 1330, 44], sight: [1326, 1526], hg: [1524, 1828, 45, 55], gas: [[1826, 30], [1836, 27], [1964, 27]], bar: [[2020, 17], [2300, 17]], blk: [[1956, 30], [2026, 30], [2032, 25], [2076, 25]], fsb: [2196, 2292, 26] });
     b.lathe([[2290, 23], [2356, 23]], 0x34373b, { g: 0.7 }); b.x.save(); b.x.globalCompositeOperation = 'destination-out'; b.x.beginPath(); b.x.moveTo(b.X(2362), b.Y(110)); b.x.lineTo(b.X(2362), b.Y(180)); b.x.lineTo(b.X(2322), b.Y(180)); b.x.closePath(); b.x.fill(); b.x.restore(); b.oval(2330, 140, 9, 12); } }, // compensador en cuña: el labio, a la izquierda y por debajo
@@ -248,8 +250,8 @@ function pkmGun(b, bi) {
   b.lathe([[1932, 26], [1966, 26]], 0x44484c).lathe([[1964, 21], [2020, 21]], 0x3f4347).lathe([[2018, 16], [2264, 16]], 0x33363a, { g: 0.8 }).box([[2260, 146], [2284, 144], [2348, 144], [2348, 184], [2284, 184], [2260, 182]], 0x3b3e42, { up: 0.3, b: 0.16 }).hole([2296, 150, 2328, 178], { r: 0.3, c: 0x1b1c1e }).drum(2312, 164, 5, 0xb9bdc2); b.lathe([[2346, 22], [2466, 22], [2497, 13]], 0x35383b, { g: 0.6 }).hole([[2368, 164], [2380, 157], [2454, 157], [2468, 164], [2454, 171], [2380, 171]], { r: 0.1 }).hole([2374, 145, 2456, 148]).hole([2374, 180, 2456, 183]);
 }
 // lo que se ve del cerrojo por la ventana [x0, y0, x1, y1] y la palanca de montar [x0, x1, hasta qué y]
-export const PORT = { m4: [33.8, 1.62, 41.2, 2.3], m4gl: [33.8, 1.62, 41.2, 2.3], akm: [39.8, 0.98, 48.2, 1.6], ak74: [39.4, 1.02, 47, 1.64], rpk: [36.4, 0.92, 44, 1.52], svd: [47.2, 1.28, 54.8, 1.92], mk14: [36.4, 1.5, 42.4, 2], m1014: [46.4, 1.12, 53.6, 1.62] };
-export const LEVER = { akm: [47.4, 48.8, 5.1], ak74: [46.2, 47.6, 5], rpk: [43.2, 44.6, 4.8], svd: [53.4, 54.8, 4.7], mk14: [38, 39.2, 4.8], m1014: [49.6, 51, 4.4] };
+export const PORT = { ...UNIT_PORT, m4: [33.8, 1.62, 41.2, 2.3], m4gl: [33.8, 1.62, 41.2, 2.3], akm: [39.8, 0.98, 48.2, 1.6], ak74: [39.4, 1.02, 47, 1.64], rpk: [36.4, 0.92, 44, 1.52], svd: [47.2, 1.28, 54.8, 1.92], mk14: [36.4, 1.5, 42.4, 2], m1014: [46.4, 1.12, 53.6, 1.62] };
+export const LEVER = { mp7: [12.4, 13.2, 3],  akm: [47.4, 48.8, 5.1], ak74: [46.2, 47.6, 5], rpk: [43.2, 44.6, 4.8], svd: [53.4, 54.8, 4.7], mk14: [38, 39.2, 4.8], m1014: [49.6, 51, 4.4] };
 // ------------------------------------------------ cargadores, cajas y tapas: se mueven al recargar. Centro en (0, 0)
 const lid = (b, w, h, c, t) => { b.box([-w / 2, -h / 2, w / 2, h / 2], c, { r: 0.7, b: 0.36, crown: 0.12 }).box([-w / 2 + 0.9, -h / 2 + 0.9, w / 2 - 0.9, h / 2 - 0.9], c, { r: 0.5, b: 0.12, f: 1.06 }); if (h > w * 1.2) b.rod([[0, -h * 0.17], [0, h * 0.05]], 1.1, 0x3f443a, { up: 0.3, cap: 'butt' }); if (t) { b.x.save(); b.x.rotate(-Math.PI / 2); b.x.textAlign = 'center'; b.x.fillStyle = 'rgba(226,206,120,.8)'; b.x.font = `bold ${w * 0.15}px Arial`; b.x.fillText(t[0], -h * 0.28, -w * 0.02); b.x.font = `${w * 0.11}px Arial`; b.x.fillText(t[1], -h * 0.28, w * 0.13); b.x.restore(); } return b; };
 const mag = (b, c, L, w) => { b.box([-L / 2 - 0.3, -w / 2 - 0.3, L / 2 + 0.3, w / 2 + 0.3], c, { r: 0.3, b: 0.22 }).hole([-L / 2 + 0.3, -w / 2 + 0.35, L / 2 - 0.3, w / 2 - 0.35], { r: 0.15 }).round(-L / 2 + 0.5, 0.05, L - 0.9, Math.min(1.25, w * 0.6)); for (const s of [-1, 1]) b.box([-L / 2 + 0.3, s < 0 ? -w / 2 + 0.1 : w / 2 - 0.62, -L / 2 + L * 0.46, s < 0 ? -w / 2 + 0.62 : w / 2 - 0.1], c, { b: 0.1, f: 1.3 }); }; // boca del cargador, con sus labios y el primer cartucho

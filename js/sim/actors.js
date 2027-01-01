@@ -3,7 +3,7 @@
 import { deafDose, deafen } from '../world/room.js';
 import { holdover } from './ranges.js';
 import { angDiff, clamp, srnd as rnd, S as RNGG } from '../core/util.js';
-import { WEAPONS, makeGun, coolGun, ammoW, CAN, GRIP, RAIL, gripK, loudOf, quiet, hotOf, canShot, irBits, CANT } from './weapons.js';
+import { WEAPONS, makeGun, coolGun, ammoW, CAN, GRIP, RAIL, gripK, loudOf, quiet, hotOf, canShot, irBits, CANT, isPistol } from './weapons.js';
 const FIXING = /^(clear|barrel|canon|canoff)$/; // con el arma a medio montar
 import { planSlip, slipCues, canRush, canCheck, rough, RUSH, outOf, wallGap, dryKey, lockKey } from './mags.js';
 import { mkItem, MAGITEM } from './items.js';
@@ -349,7 +349,7 @@ export class Actor {
   // el cañón topa con algo: primero se encoge el arma contra el hombro y, si no basta, se levanta. Así no se dispara
   updateWall(dt) {
     const gun = this.gun, off = !this.alive || this.unarmed || this.k9 || this.mount || this.veh || this.trans || this.ride || this.carry || this.mort || this.lying || this.sit || this.overT || this.overK > 0 || (this.low && !this.ads) || this.speed > 4; let up = 0, tk = 0;
-    if (!off) { const R = outOf(gun); if ((this.wlT = (this.wlT || 0) - dt) <= 0) { this.wlT = 0.06; this.wlD = wallGap(this.g.world, this.lx, this.ly, this.aim, this.muzzleZ, R, SM.GLASS); } const o = R - (this.wlD ?? 9), slack = gun.id === 'g19' ? 0.17 : 0.13; tk = clamp(o / slack, 0, 1); up = o > (this.wallUp ? slack * 0.55 : slack) ? 1 : 0; }
+    if (!off) { const R = outOf(gun); if ((this.wlT = (this.wlT || 0) - dt) <= 0) { this.wlT = 0.06; this.wlD = wallGap(this.g.world, this.lx, this.ly, this.aim, this.muzzleZ, R, SM.GLASS); } const o = R - (this.wlD ?? 9), slack = isPistol(gun.id) ? 0.17 : 0.13; tk = clamp(o / slack, 0, 1); up = o > (this.wallUp ? slack * 0.55 : slack) ? 1 : 0; }
     this.wallUp = up; this.wall = clamp(this.wall + clamp(up - this.wall, -dt * 4.5, dt * 6), 0, 1); this.tuck += clamp(tk - this.tuck, -dt * 7, dt * 7);
   }
   updateGun(dt) {
@@ -398,7 +398,7 @@ export class Actor {
   startCan() {
     const gun = this.gun, on = gun.sil ? 0 : 1; if (!CAN.has(gun.id) || (on && gun.cw >= 1) || this.busy || this.mount || this.downed || (this.act && !this.act.soft)) return false; if (gun.reload >= 0) gun.reload = -1;
     const T = CANT, d = (T.s1 - T.s0) / 3, turns = [0, 1, 2].map((k) => [T.s0 + d * k, 'can_turn', 0.8]), cues = on ? [[0.1, 'gear', 0.5], [T.at - 0.01, 'can_tap', 0.8], ...turns, [T.s1, 'can_lock', 1]] : [[1 - T.end, 'can_lock', 0.8], ...turns.map(([, k, v], i) => [1 - T.s1 + d * i, k, v]), [1 - T.s0, 'can_off', 0.8], [0.88, 'gear', 0.45]];
-    this.act = { type: on ? 'canon' : 'canoff', t: 0, dur: (gun.id === 'g19' ? 2.3 : gun.id === 'mk14' ? 2.95 : 2.75) * (on ? 1 : 0.92), cues, done: () => { gun.sil = on; } }; return true;
+    this.act = { type: on ? 'canon' : 'canoff', t: 0, dur: (isPistol(gun.id) ? 2.3 : gun.id === 'mk14' ? 2.95 : 2.75) * (on ? 1 : 0.92), cues, done: () => { gun.sil = on; } }; return true;
   }
   // montar o quitar la empuñadura (grip), el láser (las) o la linterna infrarroja (ilu), con las manos y sin prisa
   startFit(p) {
@@ -441,7 +441,7 @@ export class Actor {
       g.fx.dustStep(this.x + Math.cos(this.aim) * 0.9, this.y + Math.sin(this.aim) * 0.9, 0xb0aca4); gun.recoil = 1; this.lastShot = g.time; return true;
     }
     const a = this.aim + (RNGG.gauss() * 0.75) * spread, M = this.mount;
-    const mz = M ? M.z : this.muzzleZ, L = M ? M.len : this.pv && this.veh ? 0.15 : (gun.id === 'pkm' ? 1.2 : gun.id === 'g19' ? 0.45 : 0.9) + (gun.sil ? 0.16 : 0);
+    const mz = M ? M.z : this.muzzleZ, L = M ? M.len : this.pv && this.veh ? 0.15 : (gun.id === 'pkm' ? 1.2 : isPistol(gun.id) ? 0.45 : 0.9) + (gun.sil ? 0.16 : 0);
     const ox = M ? M.x : this.lx, oy = M ? M.y : this.ly;
     const mx = ox + Math.cos(this.aim) * L, my = oy + Math.sin(this.aim) * L;
     // inclinación hacia el punto apuntado; de cerca puede ser mucha (un agachado a un metro está muy por debajo del arma)
@@ -466,8 +466,11 @@ export class Actor {
     return true;
   }
   // ---------------- daño
+  get shieldOn() { return !this.downed && !this.sprint && !this.veh && this.gun.reload < 0 && (!this.act || this.act.soft); }
   takeHit(part, dmg, E, dx, dy, shooter, force) {
     if (!this.alive || this.god || this.ghost) return null; // protegido por Zeus
+// escudo balístico: cubre de las rodillas a la cabeza lo que llega de frente, mientras no se corra, se recargue o se tengan las manos en otra cosa
+    if (this.kit.shield && E > 0 && this.shieldOn && Math.abs(angDiff(Math.atan2(-dy, -dx), this.aim)) < 0.95) { this.supp = Math.min(1, this.supp + 0.1); this.shHit = this.g.time; this.g.audio?.impact?.('metal', this.x + Math.cos(this.aim) * 0.4, this.y + Math.sin(this.aim) * 0.4, 1.2); return null; }
     const res = this.health.hit(part, dmg, E, force);
     const g = this.g;
     if (res.pen && this.act && this.act.type !== 'switch') this.act = null; // un impacto interrumpe vendajes y gestos

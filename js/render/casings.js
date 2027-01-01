@@ -1,5 +1,6 @@
 // Casquillos: uno distinto por calibre, con su vuelo según el arma, y una capa propia para los que quedan en el suelo. No van al
 // mapa de calcos porque a 16 píxeles por metro no se verían. Se guardan los últimos MAX de la partida; el más viejo deja su sitio.
+import { fill } from '../sim/weapons.js';
 import { GM } from '../world/materials.js';
 // Van a la misma escala que los cartuchos de la cinta: los del 12,7, a su tamaño; los pequeños, algo mayores, para que se distingan desde arriba
 const MAX = 2400, KS = { 50: 1, 108: 1, link50: 1, 51: 1.25, 54: 1.25, 9: 1.5, 40: 1.15, tubo: 2.1 }, sizeOf = (k) => CAL[k][0] * (KS[k] || 1.25);
@@ -7,7 +8,7 @@ const BRASS = ['#ffe9a0', '#d9a441', '#7a5518'], STEEL = ['#c4c3a4', '#7d7c5e', 
 //        largo y grueso (m), colores, forma: b botella, r recto, c cartucho, g 40 mm
 const CAL = { '9': [0.019, 0.010, BRASS, 'r'], '556': [0.045, 0.0096, BRASS, 'b'], '545': [0.040, 0.010, GREEN, 'b'], '39': [0.039, 0.0113, STEEL, 'b'], '51': [0.051, 0.012, BRASS, 'b'], '54': [0.054, 0.0125, COPPER, 'b'], '12': [0.066, 0.021, ['#ff7a5a', '#c22a1c', '#5c0f0a'], 'c'], '50': [0.099, 0.0205, BRASS, 'b'], '108': [0.108, 0.0217, STEEL, 'b'], '40': [0.046, 0.041, ['#f2f2ea', '#b4b5ad', '#5f605a'], 'g'], tubo: [0.55, 0.052, ['#7d8560', '#565d3e', '#2b2f1d'], 't'], link: [0.020, 0.013, ['#77797c', '#3d3f42', '#1b1c1e'], 'l'], link50: [0.036, 0.024, ['#77797c', '#3d3f42', '#1b1c1e'], 'l'] };
 // calibre, hacia dónde salta respecto al cañón (rad; + es la derecha), velocidad (m/s), y si suelta eslabón de cinta
-const GUN = { m4: ['556', 1.85, 3], m4gl: ['556', 1.85, 3], m249: ['556', 1.6, 2.2, 1], g19: ['9', 1.9, 2.2], akm: ['39', 1.0, 4.6], rpk: ['39', 1.0, 4.4], ak74: ['545', 1.0, 4.4], pkm: ['54', -1.55, 2.6], pkm_t: ['54', -1.55, 2.6], m240_t: ['51', 1.6, 2.2, 1], svd: ['54', 1.0, 4.2], mk14: ['51', 1.2, 3.6], m1014: ['12', 1.6, 2.6], dshk: ['108', 0.1, 0.8], m2: ['50', 2.6, 0.7, 1], m203: ['40', 2.7, 0.5], at4: ['tubo', 2.2, 0.8] };
+const GUN = fill({ m4: ['556', 1.85, 3], m4gl: ['556', 1.85, 3], m249: ['556', 1.6, 2.2, 1], g19: ['9', 1.9, 2.2], akm: ['39', 1.0, 4.6], rpk: ['39', 1.0, 4.4], ak74: ['545', 1.0, 4.4], pkm: ['54', -1.55, 2.6], pkm_t: ['54', -1.55, 2.6], m240_t: ['51', 1.6, 2.2, 1], svd: ['54', 1.0, 4.2], mk14: ['51', 1.2, 3.6], m1014: ['12', 1.6, 2.6], dshk: ['108', 0.1, 0.8], m2: ['50', 2.6, 0.7, 1], m203: ['40', 2.7, 0.5], at4: ['tubo', 2.2, 0.8] });
 export const caseOf = (gun) => (GUN[gun] || GUN.m4)[0];
 function draw(x, ox, oy, w, h, C, f) {
   x.save(); x.translate(ox, oy); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, C[1]); g.addColorStop(0.28, C[0]); g.addColorStop(0.55, C[1]); g.addColorStop(1, C[2]); x.fillStyle = g; x.beginPath();

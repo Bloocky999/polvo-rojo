@@ -1,10 +1,11 @@
 // Lo que pasa con el cargador en las manos: cuánto pesa a ojo, la recarga de emergencia y lo que puede salir mal con las manos torpes.
+import { fill } from './weapons.js';
 import { clamp, S as RNGG } from '../core/util.js';
 import { boltKeys } from './reloadCues.js';
 // ---- a ojo: nadie cuenta balas mirando un cargador, pero sí se sabe por dónde va
 export const ROUGH = ['Vacío', 'Casi vacío', 'Menos de la mitad', 'Por la mitad', 'Más de la mitad', 'Casi lleno', 'Lleno'], RFILL = [0, 0.12, 0.3, 0.5, 0.68, 0.88, 1];
 export const rough = (n, cap) => { const f = n / Math.max(1, cap); return n <= 0 ? 0 : f <= 0.2 ? 1 : f < 0.44 ? 2 : f <= 0.56 ? 3 : f < 0.8 ? 4 : f < 0.97 ? 5 : 6; };
-export const FAM = { m4: 'ar', m4gl: 'ar', mk14: 'ar', akm: 'ak', ak74: 'ak', rpk: 'ak', svd: 'ak', m249: 'belt', pkm: 'belt', m1014: 'shell', g19: 'pist' };
+export const FAM = fill({ m4: 'ar', m4gl: 'ar', mk14: 'ar', akm: 'ak', ak74: 'ak', rpk: 'ak', svd: 'ak', m249: 'belt', pkm: 'belt', m1014: 'shell', g19: 'pist' });
 export const canCheck = (gun) => (!!FAM[gun.id] || gun.id === 'm203') && !gun.w.mounted, canRush = (gun) => /^(ar|ak|pist)$/.test(FAM[gun.id] || '') && !gun.w.mounted, RUSH = 0.7;
 // ---- fallos. 1: se le cae el cargador nuevo · 2: no acierta con el brocal · 3: no ha enganchado y se suelta · 4: se le escapa el cerrojo · 5: el
 // portacargadores no lo suelta. at: en qué momento de la recarga (las mismas fracciones que la animación) · d: cuánto cuesta (s)
@@ -28,17 +29,17 @@ export function slipCues(g, a, gun, k, u0, u1) {
   if (k === 1 && u0 < 0.15 && u1 >= 0.15) { const c = Math.cos(a.aim), q = Math.sin(a.aim); if (FAM[gun.id] === 'shell') g.fx.casing(a.x + c * 0.3, a.y + q * 0.3, a.aim, 'm1014', null); else g.fx.magDrop(a.x + c * 0.32 + q * 0.12, a.y + q * 0.32 - c * 0.12, a.aim, !!a.inv && !a.remote); return true; } return false;
 }
 // ---- el arma contra la pared. Lo que asoma de cada una desde el centro del cuerpo (m): la pistola casi nada, la ametralladora, más de un metro
-const OUTL = { g19: 0.46, m4: 0.84, m4gl: 0.84, akm: 0.88, ak74: 0.92, m1014: 0.96, mk14: 1.02, svd: 1.12, rpk: 1.04, m249: 1.02, pkm: 1.14, rpg7: 0.7, at4: 0.6, m203: 0.84 };
+const OUTL = fill({ g19: 0.46, m4: 0.84, m4gl: 0.84, akm: 0.88, ak74: 0.92, m1014: 0.96, mk14: 1.02, svd: 1.12, rpk: 1.04, m249: 1.02, pkm: 1.14, rpg7: 0.7, at4: 0.6, m203: 0.84 });
 export const outOf = (gun) => (OUTL[gun.id] || 0.9) + (gun.sil ? 0.15 : 0);
 // a qué distancia da el cañón con algo macizo a su altura (el cristal no cuenta: se rompe)
 export function wallGap(W, x, y, a, z, max, glass) { const c = Math.cos(a), s = Math.sin(a); for (let d = 0.18; d <= max; d += 0.055) { const i = W.idx(x + c * d, y + s * d); if (i < 0) return max + 1; const m = W.solidAt(i, z); if (m && m !== glass) return d; } return max + 1; }
 // ---------------------------------------------------------------- apretar el gatillo sin nada en la recámara. Suena según el mecanismo: en un AK cae el martillo la primera vez y después el gatillo va suelto; un
 // M4, una Glock, la Mk 14, el SVD y la M1014 se quedan abiertas al acabar y solo se oye el gatillo; en las de cinta el cerrojo corre una vez, sin cartucho, y luego nada
-const VAC = { m4: 'm4', m4gl: 'm4', g19: 'g19', mk14: 'mk14', svd: 'svd', m1014: 'm1014', akm: 'akm', ak74: 'ak74', rpk: 'rpk', m249: 'm249', pkm: 'pkm', pkm_t: 'pkm', pkt: 'pkm', m240_t: 'm240', m2: 'm2', dshk: 'dshk', m203: 'm203', rpg7: 'rpg', at4: 'at4' };
+const VAC = fill({ m4: 'm4', m4gl: 'm4', g19: 'g19', mk14: 'mk14', svd: 'svd', m1014: 'm1014', akm: 'akm', ak74: 'ak74', rpk: 'rpk', m249: 'm249', pkm: 'pkm', pkm_t: 'pkm', pkt: 'pkm', m240_t: 'm240', m2: 'm2', dshk: 'dshk', m203: 'm203', rpg7: 'rpg', at4: 'at4' });
 const OPEN = new Set(['m4', 'g19', 'mk14', 'svd', 'm1014', 'at4']);
 export function dryKey(gun) { const k = VAC[gun.id] || 'm4', n = gun.dry = (gun.dry || 0) + 1; return n === 1 || OPEN.has(k) ? `dry_${k}` : `dry_${k}_2`; }
 // el último disparo deja el arma abierta: el cerrojo o la corredera se queda atrás
-export const lockKey = (gun) => ({ m4: 'lock_m4', m4gl: 'lock_m4', g19: 'lock_g19', mk14: 'lock_mk14', svd: 'lock_svd', m1014: 'lock_m1014' })[gun.id];
+const LOCK = fill({ m4: 'lock_m4', m4gl: 'lock_m4', g19: 'lock_g19', mk14: 'lock_mk14', svd: 'lock_svd', m1014: 'lock_m1014' }); export const lockKey = (gun) => LOCK[gun.id];
 // cartuchos que se ven en la cinta: los que quedan; al recargar, los de la caja vieja (ninguno, si estaba vacía) y luego los de la nueva. De quien
 // está en otra máquina solo se sabe si se ha quedado sin nada
 export const beltLeft = (gun, far) => (gun.reload > 0.42 ? 99 : gun.empty && (far || gun.reload >= 0) ? 0 : far ? 99 : gun.mag + gun.chamber);

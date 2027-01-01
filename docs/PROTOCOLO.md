@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v16
+# Protocolo de red · uc-v17
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -235,3 +235,13 @@ Al acabar, `Lobby.resume()` devuelve a todos a la misma sala con la conexión ab
 - `{ t: 'clay', k }`: `put` (del invitado, para ponerla; del anfitrión, ya con número), `fire`, `del`, `by` (quién tiene el mando) y `give` (la recogida). Al entrar, `clay` en el estado completo. La explosión va en `boom` con `k: 'clay'` y el rumbo en `am`.
 - La luz de los pueblos no lleva mensaje: si el grupo electrógeno está en la lista de objetos rotos, sus farolas están apagadas.
 - Coches y controles: los coches son vehículos normales y sus ocupantes, vecinos con `sd` (la semilla de su aspecto). Los controles y quién espera van en el estado de la guerra, `ctl: { C, W, at }`.
+
+## Operaciones de unidad (uc-v17)
+
+- El modo viaja como `op_<id>` y la entrada elegida en `ent`. En la sala, `lobby` lleva también `diff` y `draw`: `{ id, L: [{ l: planta, p: [[x, y]] }] }`, lo dibujado sobre el plano. El arma elegida
+  de cada uno va en `og` (`role`) y en `gun` de su entrada en `roster`.
+- La gente, las trampas y las puertas salen de la semilla: no se mandan. Un detenido es un `spawn` con `kt` (tipo de ropa) y `look`.
+- `{ t: 'dk', i, w, c, k, o, b, lk, r }`: cambios de una puerta (cuña, quién puso la carga, trampa vista, desactivada, sin blindaje, sin llave, suena la alarma). Con `z: 1`, un disparo de táser.
+- `{ t: 'raid', k }`: `shout` (alguien grita «¡Policía!») y `dark` (han cortado la luz).
+- El invitado pide con `opact`: `puerta:<qué>:<puerta>`, `puerta:grito`, `puerta:taser:<rumbo>` y `puerta:boom`. Lo demás (pruebas, civiles, bombas, salir) son acciones de la misión, como siempre.
+

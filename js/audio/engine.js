@@ -4,6 +4,7 @@
 // - Retardo por la velocidad del sonido (343 m/s): el chasquido llega antes que el disparo
 // - Reverberación orgánica con las paredes de cada sitio (room.js) o, si se elige en Opciones, por salas fijas (habitación, nave, callejón...)
 // - Cadena de maestro que emula cascos con protección auditiva + limitador
+import { fill } from '../sim/weapons.js';
 import { cut, fall, mix, power } from './far.js';
 import { Space } from './space.js';
 import { Voices, output } from './mixer.js';
@@ -14,7 +15,7 @@ import { HAND } from './handBank.js';
 import { BoomSound } from './boom.js';
 import { FieldRunner } from './field.js';
 import { buildBank, MANIFEST } from './bank.js';
-import { clip, radioize, LINES, speechDur, loadVoices } from './speech.js';
+import { unitTongue, loadUnits, clip, radioize, LINES, speechDur, loadVoices } from './speech.js';
 import { clamp, rnd, R, dist } from '../core/util.js';
 import { GM } from '../world/materials.js';
 import { VehicleAudio } from './vehicle.js';
@@ -26,7 +27,7 @@ import { deafDose } from '../world/room.js';
 
 // las grabaciones de los pasos (realBank.js) llegan todas con la misma energía: aquí, lo que suena cada suelo respecto a los demás, en dB
 const STEP_DB = -15.5, STEP_GAIN = Object.fromEntries(Object.entries({ sand: -5.5, dirt: -4.5, gravel: -1, asphalt: 0, concrete: 0.5, tile: 1, wood: 1, glass: 2, water: 1 }).map(([k, v]) => [k, Math.pow(10, (-18 - STEP_DB + v) / 20)]));
-const LOUD = { g19: 0.5, m4: 0.9, m249: 1.1, ak74: 0.95, akm: 1.1, pkm: 1.3, m240: 1.3, mk14: 1.25, svd: 1.25, m1014: 1.15, dshk: 1.9, m2: 1.9 }; // cuánto se oye de lejos cada calibre
+const LOUD = fill({ g19: 0.5, m4: 0.9, m249: 1.1, ak74: 0.95, akm: 1.1, pkm: 1.3, m240: 1.3, mk14: 1.25, svd: 1.25, m1014: 1.15, dshk: 1.9, m2: 1.9 }); // cuánto se oye de lejos cada calibre
 const SAME = { mk14: 'm240', svd: 'pkm' }; // mismo cartucho, mismo estampido; sin la maquinaria de una ametralladora
 const REALK = { m249: [1.4, 1, 1], m240: [1.5, 1.5, 1.3], pkm: [1.45, 1.4, 1.25], m2: [1.5, 1.5, 1.35], dshk: [1.45, 1.5, 1.4] }; // las grabadas tienen más pico y menos cuerpo que las sintetizadas: cerca, a media distancia y lejos
 const HAND_G = Math.pow(10, 8 / 20); // los gestos grabados vienen 8 dB por debajo para que quepa el pico (tools/sonidos/recargas.py)
@@ -81,6 +82,7 @@ export class AudioEngine {
   // ------------------------------------------------ propagación
   prop(x, y, z = 1.2) {
     const L = this.lis; if (!L) return { g: 0, lp: 20000, pan: 0, dx: 0, dy: 0, d: 0, delay: 0, tr: 1 };
+    { const F = this.g.floors, q = F && F.ear(x, y, L.x, L.y); if (q) { const d = Math.hypot(q[0] - L.x, q[1] - L.y), de = Math.hypot(d, 3), gd = q[2], lp = q[3]; return { g: Math.min(1.5, 2.6 / (de + 1.2)) * gd, lp, pan: clamp((q[0] - L.x) / Math.max(2.5, d), -1, 1) * 0.6, dx: q[0] - L.x, dy: q[1] - L.y, up: 2.4, d: de, delay: de / 343, tr: gd, wl: lp, ob: gd }; } } // de otra planta: apagado, pero en su sitio
     const W = this.g.world, d = Math.hypot(x - L.x, y - L.y);
     let tr = 1; if (d > 0.5) tr = W.transmission(x, y, L.x, L.y, clamp(z, 0.5, 2)).tr;
     let px = x, py = y, de = d, lp = 20000, gd = tr;
@@ -189,7 +191,7 @@ const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('gu
   }
   voice(kind, x, y, id) { if (!this.ready) return; const v = this.buf.get('voice_' + kind); if (!v) return; this.play('voice_' + kind, x, y, { buf: v[(id * 3 + R.int(0, 2)) % v.length], rate: 0.88 + (id % 6) * 0.045, gain: kind === 'pain' ? 0.9 : 1.15, wet: 0.4 }); }
   // voces: cada frase está grabada (voiceBank.js) y se descomprime la primera vez que hace falta; después se guarda
-  initSpeech() { this.vcache = new Map(); this.vreq = new Map(); this.lastVar = {}; loadVoices(); }
+  initSpeech() { this.vcache = new Map(); this.vreq = new Map(); this.lastVar = {}; loadVoices(); if (this.g.case) loadUnits(); }
   voiceKey(lang, sit, v, spk, radio) { return lang + '|' + sit + '|' + v + '|' + spk + '|' + (radio ? 1 : 0); }
   requestVoice(lang, sit, v, spk, radio, play, woman) {
     const key = this.voiceKey(lang, sit, v, spk, radio) + (woman ? 'm' : ''), w = this.vreq.get(key); if (w) { if (play) w.push(play); return; } const c = clip(lang, sit, v, spk, woman); if (!c) return; const L = play ? [play] : []; this.vreq.set(key, L);
@@ -202,7 +204,7 @@ const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('gu
     else this.play(null, p.x, p.y, { buf: b, gain: 1.15 * p.g * p.gain, wet: 0.3, rate, z: 1.6 });
   }
   speak(lang, sit, x, y, spk = 0, o = {}) {
-    if (!this.ready) return 0; const L = LINES[lang] && LINES[lang][sit]; if (!L) return 0; if (!this.vcache) this.initSpeech();
+    if (!this.ready) return 0; if (this.g.case) { const q = unitTongue(this.g.case.unit, lang, sit); if (!q) return 0; [lang, sit] = q; } const L = LINES[lang] && LINES[lang][sit]; if (!L) return 0; if (!this.vcache) this.initSpeech();
     const mode = L[0], nv = L.length - 1, lk = lang + sit + spk; let v = o.variant ?? R.int(0, nv - 1);
     if (nv > 1 && this.lastVar[lk] === v) v = (v + 1) % nv; this.lastVar[lk] = v;
     const radio = mode === 'r' || !!o.headset, key = this.voiceKey(lang, sit, v, spk, radio) + (o.woman ? 'm' : '');
@@ -212,6 +214,10 @@ const R = w === 'g19' ? 110 : 300; if (d > R) return; const s = this.buf.has('gu
     this.requestVoice(lang, sit, v, spk, radio, play, o.woman);
     return speechDur(lang, sit);
   }
+  // táser: el chasquido del arco, diecinueve veces por segundo, con el clic grabado de un interruptor
+  zap(x, y) { if (this.ready) for (let i = 0; i < 64; i++) this.play('switch', x, y, { gain: (i < 2 ? 1.1 : 0.42) * (0.85 + Math.random() * 0.3), rate: 2.1 + Math.random() * 0.25, wet: 0.15, at: i / 19 }); }
+  // alarma de puerta a pilas: un zumbador de dos tonos, que en la realidad también es electrónico
+  buzzer(x, y) { if (!this.ready) return; if (!this.bz) { const sr = this.ctx.sampleRate, n = sr * 9, b = this.ctx.createBuffer(1, n, sr), d = b.getChannelData(0); let p = 0; for (let i = 0; i < n; i++) { const t = i / sr, u = t % 0.5, f = u < 0.25 ? 2960 : 2350; p += f / sr; d[i] = Math.tanh(Math.sin(p * 6.2832) * 3) * 0.3 * Math.min(1, (u % 0.25) * 400) * Math.min(1, (0.25 - (u % 0.25)) * 400); } this.bz = b; } this.play(null, x, y, { buf: this.bz, gain: 0.8, wet: 0.35 }); }
   radio(x, y) { this.play('radio', x, y, { gain: 0.4, wet: 0.1 }); }
   hurt(k) { if (!this.ready) return; this.play('hurt', this.lis.x, this.lis.y, { gain: 0.8 * k, wet: 0, noDelay: true }); this.ring(0.35 * k); }
   // wait: el estampido que deja sordo se oye entero; el oído se cierra después
