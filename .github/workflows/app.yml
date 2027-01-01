@@ -15,6 +15,14 @@ jobs:
     defaults: { run: { shell: pwsh, working-directory: app-win } }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            app-win/target
+            app-win/target-prueba
+          key: app-${{ hashFiles('app-win/Cargo.lock', 'app-win/src/**') }}
+          restore-keys: app-
       - name: Compilar
         run: |
           rustup target add x86_64-pc-windows-msvc
