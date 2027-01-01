@@ -147,7 +147,7 @@ $('restart').onclick = async () => { if (await modal('Reiniciar', 'Empiezas otra
 $('pzRep').onclick = () => openReport(game);
 $('quit').onclick = async () => { const N = game.net; if (game.lib && !N) { if (await modal('Dejarlo por hoy', 'La Reconquista queda guardada. Antes de volver al menú verás el parte de la jornada.', [[1, 'Ver el parte y salir'], [0, 'Seguir jugando']])) { game.lib.save?.(); togglePause(false); endGame(true, 'jornada'); } return; } if (await modal('Abandonar la operación', N ? (N.isHost ? 'Eres el anfitrión: la partida termina para todos y volvéis juntos a la sala.' : 'Sales de la partida y de la sala; los demás siguen.') : menu.camp ? 'La campaña quedará como estaba justo después de salir: la operación no cuenta como hecha.' : 'Se pierde lo que llevas de partida.', [[1, 'Abandonar', 'bad'], [0, 'Seguir jugando']])) {
   if (N && N.isHost) { const why = 'El anfitrión ha terminado la partida.'; game.lib?.save?.(); N.send({ t: 'end', win: false, why }); togglePause(false); endGame(false, why); return; } if (N) lobby.leave(); toMenu(); } };
-const prog = (p, t) => { $('mProgBox').hidden = false; $('prog').style.width = Math.round(p * 100) + '%'; $('loadTxt').textContent = t; };
+const prog = (p, t) => { $('mProgBox').hidden = false; $('prog').style.width = Math.round(p * 100) + '%'; $('loadTxt').textContent = t; const m = window.__mesa; if (m && m.on) { m.load(p, t); game.net?.carga?.(p); } };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 const game = newGame({ showFps: opts.fps });
@@ -210,7 +210,7 @@ menu.onRole = () => lobby.roleChanged();
 // el invitado ve el mapa que ha elegido el anfitrión
 lobby.onHost = (m) => { setTimeout(() => mesa.sync(m), 0); if (caseOf(m.mode)) { opts.map = 'proc'; opts.mode = m.mode; opts.ent = String(m.ent || ''); opts.seed = m.seed >>> 0; if (m.diff) opts.diff = m.diff; menu.summary(); return; } const mp = ['bravo', 'terr', 'karz'].includes(m.map) ? m.map : 'proc', sd = m.seed >>> 0, md = modeOf(m.mode, 'limpiar'), en = String(m.ent || 'helo'); if (mp !== opts.map || sd !== opts.seed || md !== opts.mode || en !== opts.ent || (mp !== 'terr' && !theatre.pl.city)) { opts.map = mp; opts.seed = sd; opts.mode = md; opts.ent = en; mapPreview(); } if (m.plan && mp === 'terr') { theatre.show(m.plan); } }; $('mpName').addEventListener('change', () => { lobby.nameChanged(); menu.summary(); menu.friends.S.touch(); });
 function updateGo(L) {
-  const b = $('go'); document.body.classList.toggle('mpClient', L.state === 'client'); menu.lobbyState = L.state; menu.setRoomOpen(L.state !== 'idle'); menu.summary(); menu.friends?.changed(); if (game.booting) return;
+  const b = $('go'); document.body.classList.toggle('mpClient', L.state === 'client'); menu.lobbyState = L.state; menu.setRoomOpen(L.state !== 'idle'); window.__mesa?.crew(); menu.summary(); menu.friends?.changed(); if (game.booting) return;
   if (menu.camp && L.state !== 'client') { const no = campUI.can(); if (no) { b.disabled = true; b.textContent = campUI.c ? 'No se puede salir' : 'Sin campaña'; return; } }
   if (L.state === 'host') { b.disabled = false; b.textContent = `Desplegar con ${L.players.length} jugador${L.players.length > 1 ? 'es' : ''}`; }
   else if (L.state === 'client') { b.disabled = true; b.textContent = 'Esperando al anfitrión…'; }
@@ -219,8 +219,8 @@ function updateGo(L) {
 menu.onMode = () => updateGo(lobby);
 // operaciones de unidad: su mesa. Al cerrarla sin haber entrado se vuelve a la misión suelta de antes
 let loose9 = caseOf(opts.mode) ? 'rescate' : opts.mode;
-const mesa = (window.__mesa = new Mesa({ opts, lobby: () => lobby, go: () => $('go').click(), role: (k) => menu.setRole(k), change: () => { menu.summary(); lobby?.roleChanged(); }, close: () => { if (lobby.state !== 'client' && caseOf(opts.mode)) { opts.mode = loose9; store.set('mode', loose9); mapPreview(); lobby?.roleChanged(); } } }));
-menu.mesa = () => { if (menu.camp) menu.setCamp(false); if (!caseOf(opts.mode)) loose9 = opts.mode; if (lobby.state === 'client' && !caseOf(opts.mode)) return; mesa.show(caseOf(opts.mode)?.id || mesa.open9); };
+const mesa = (window.__mesa = new Mesa({ opts, lobby: () => lobby, go: () => $('go').click(), role: (k) => menu.setRole(k), change: () => { menu.summary(); lobby?.roleChanged(); }, net: (C) => menu.placeNet(C), volver: () => leave(), close: () => { if (lobby.state !== 'client' && caseOf(opts.mode)) { opts.mode = loose9; store.set('mode', loose9); mapPreview(); lobby?.roleChanged(); } } }));
+menu.mesa = () => { if (menu.camp) menu.setCamp(false); if (!caseOf(opts.mode)) loose9 = opts.mode; if (lobby.state === 'client' && !caseOf(opts.mode)) return; mesa.show(caseOf(opts.mode)?.id); };
 lobby.draw = () => (caseOf(opts.mode) ? mesa.dr : undefined); lobby.opGun = () => (caseOf(opts.mode) ? opts.opGun || undefined : undefined); if (caseOf(opts.mode)) { opts.mode = loose9; }
 // mientras carga, la hoja de preparación se queda abierta
 function lockMenu() { $('netBtn').disabled = true; menu.soc = false; $('invites').innerHTML = ''; if (['home', 'set', 'log', 'ars'].includes(menu.cur)) menu.view('dep'); menu.locked = true; document.body.classList.add('booting'); document.querySelectorAll('#mNav button, .logo').forEach((b) => (b.disabled = true)); }
@@ -239,14 +239,15 @@ async function startNet(cfg, T) {
   game.booting = true; $('go').disabled = true; $('go').textContent = 'Preparando…'; document.body.classList.add('netGame'); lockMenu();
   $('restart').hidden = true;
   opts.time = cfg.time; if (cfg.diff) opts.diff = cfg.diff; opts.map = ['proc', 'terr', 'karz'].includes(cfg.map) ? cfg.map : 'bravo'; opts.seed = (cfg.seed >>> 0) || 1; opts.mode = modeOf(cfg.mode, 'limpiar'); opts.ent = String(cfg.ent || 'pie'); if (Array.isArray(cfg.squad) && cfg.squad.length && cfg.squad.length < SQUAD_MAX) opts.squad = cfg.squad;
-  game.net = new NetGame(game, T, cfg.roster, cfg.me, NET_HOOKS); game.net.camp = !!cfg.camp;
+  game.net = new NetGame(game, T, cfg.roster, cfg.me, NET_HOOKS); game.net.camp = !!cfg.camp; if (caseOf(opts.mode) && !mesa.on) mesa.show(caseOf(opts.mode).id);
   try { await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); }
 }
 // lo que la capa de red necesita de aquí
 const NET_HOOKS = {
-  lost: (why) => { if (game.ended) return; if (!game.running) { prog(1, why); $('go').textContent = 'Volver'; $('go').disabled = false; $('go').onclick = leave; return; } endGame(false, why); },
+  lost: (why) => { if (game.ended) return; if (!game.running) { if (mesa.on) { mesa.load(1, ''); mesa.falla(why); } prog(1, why); $('go').textContent = 'Volver'; $('go').disabled = false; $('go').onclick = leave; return; } endGame(false, why); },
   checkEnd: () => checkEnd(game),
   loadedChanged: () => maybeGo(),
+  carga: (L) => mesa.de(L),
   go: () => { if (game.selfReady) startRunning(); }, // si aún está cargando, el anfitrión lo repite cuando avise de que ha terminado
   markAck: (by, isActor) => { const sq = game.squad.filter((m) => m.a.alive && !m.a.downed); const L = sq[(Math.random() * sq.length) | 0]; if (L) game.later(0.7, () => L.a.alive && L.callout(isActor ? 'Visto, lo tenemos.' : 'Recibido, posición marcada.', 'ack_mark')); },
   order: (type, x, y, by, o) => { if (!game.lead.can(by) || game.time < (by.orderCD || 0)) return; by.orderCD = game.time + 1.2; issueOrder(game, type, x, y, by, o); },
@@ -289,7 +290,7 @@ async function boot(cfg) {
   game.events.on('bolt', (x, y) => { const R = Math.random, zig = (x0, y0, x1, y1, n, s) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = i && i < n ? s : 0; return [x0 + (x1 - x0) * t + (R() - 0.5) * e, y0 + (y1 - y0) * t + (R() - 0.5) * e * 0.5]; }), M = zig(x + (R() - 0.5) * 8, y - 17, x, y, 11, 2.2); (game.bolts || (game.bolts = [])).push({ x, y, t: 0, L: [{ w: 1, p: M }, ...[3, 5, 8].map((i) => ({ w: 0.5, p: zig(...M[i], M[i][0] + (R() - 0.5) * 9, M[i][1] + 3 + R() * 3, 5, 1.4) }))] }); });
   // el reloj de Karzhán: la luz cambia sola; las sombras del suelo y las de la gente siguen al sol
   if (game.clock) { let lab = ''; const sky = (E, move, jump) => { R.sky(E, move, jump); const s = E.real || E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; if (E.label !== lab) { lab = E.label; $('objK').textContent = `${D.name}, ${lab}`; } }; game.events.on('sky', sky); sky(game.env, true); }
-  game.events.on('floor', (a, d) => { if (a === viewActor() || a === game.player.a) { R.cam.x += d; game.far = null; } });
+  game.events.on('floor', (a, d, lv, dy) => { if (a !== viewActor() && a !== game.player.a) return; R.cam.x += d; game.far = null; if (dy === undefined) return; R.cam.y += dy; game.camCut = 1; const f = document.getElementById('fundido') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fundido' })); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); });
   game.events.on('dark', () => { R.lamps.cut = 1; game.lights = game.lights.filter((l) => !l.on || l.kind === 'lamp' && l.out); game.night = true; R.rebake(); });
   game.events.on('env', (E) => { game.renderer.setEnvironment(E); game.renderer.rebake(); const s = E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; $('objK').textContent = `${D.name}, ${E.label}`; });
   if (touchCapable() && !game.touch) { { const antes = new Set(document.body.children); game.touch = new TouchControls(game, inp); for (const e of document.body.children) if (!antes.has(e)) own.add(e); } game.zoomT = Math.min(game.zoomT || 1, game.case ? 1.2 : 0.8); }
@@ -313,19 +314,19 @@ async function boot(cfg) {
   prog(1, 'Listo'); await tick();
   if (!N) { startRunning(); return; }
   // en red: todos empiezan a la vez cuando han terminado de cargar
-  if (client) { game.selfReady = true; prog(1, 'Esperando al anfitrión…'); N.toHost({ t: 'loaded' }); }
+  if (client) { game.selfReady = true; prog(1, 'Esperando a los demás'); N.toHost({ t: 'loaded' }); }
   else { game.hostReady = true; game.waitT = setTimeout(() => maybeGo(true), 180000); maybeGo(); }
 }
 function maybeGo(force) {
   // el anfitrión solo arranca cuando él mismo ha terminado de cargar (red enganchada, sonido, emisores)
   const N = game.net; if (!N || !N.isHost || game.running || game.ended || !game.player || !game.hostReady) return;
   const need = N.T.list().map((L) => L.idx), ready = need.filter((i) => N.loaded.has(i)).length;
-  if (ready < need.length && !force) { prog(1, `Esperando a que carguen los demás (${ready}/${need.length})…`); return; }
+  if (ready < need.length && !force) { prog(1, `Esperando a que carguen los demás (${ready} de ${need.length})`); return; }
   clearTimeout(game.waitT); N.T.broadcast({ t: 'go' }); startRunning();
 }
 function startRunning() {
   if (game.running || game.ended) return;
-  $('scrStart').hidden = true; menu.bd?.drop(); game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false; menu.friends.S.touch(); game.storm.chance();
+  mesa.fin(); $('scrStart').hidden = true; menu.bd?.drop(); game.hud.show(true); inp.press.clear(); inp.keys.clear(); inp.mouseL = inp.mouseR = false; document.activeElement?.blur?.(); game.running = true; game.booting = false; menu.friends.S.touch(); game.storm.chance();
   const at = game.case ? game.D.ent.n : game.terr ? (game.D.start.n || 'La carretera del este') : 'Extremo este de la avenida', A = game.arr, ready = () => { if (!game.net || game.net.isHost) game.later(1.6, () => game.squad[0]?.callout(game.case ? 'Equipo en posición. Cuando quieras.' : game.net ? 'Falcon listo.' : 'Falcon listo. A tus órdenes.', 'ready')); };
   if (A) { document.body.classList.add('arriving'); const J = MODES[opts.mode]; game.apr = new Approach(game, { title: J.n, place: `${game.D.name}, ${game.env.label || (game.night ? 'de noche' : 'al atardecer')}`, lines: J.ini, nv: nvg(opts.nvg).c[1] }); game.events.on('landed', (q) => { if (q !== A) return; document.body.classList.remove('arriving'); inp.press.clear(); game.hud.toast(A.k === 'hum' ? 'Entrando en el barrio' : `Al ${A.e.n.split('al ')[1] || 'este'} del barrio`.replace(/^Al este del barrio$/, 'Extremo este de la avenida')); }); game.events.on('arrived', ready); } else { game.hud.toast(at + (game.net ? `, ${game.humans.length} jugadores` : '')); ready(); }
   if (game.night && game.player.a.goggles) game.later(4, () => { if (!game.player.a.nvg) game.hud.toast('N baja el visor nocturno'); });
@@ -370,7 +371,7 @@ function toMenu(o = {}) {
   $('scrEnd').hidden = $('scrPause').hidden = true; $('scrStart').hidden = false; $('mProgBox').hidden = true; $('restart').hidden = false; $('setBox2').hidden = true; $('againQ').hidden = true; $('again').classList.add('pri'); menu.locked = false; $('netBtn').disabled = false; document.querySelectorAll('#mNav button, .logo').forEach((b) => (b.disabled = false)); try { navigator.keyboard?.unlock(); } catch (e) { /* no lo tiene */ }
   // en red el invitado llevaba los ajustes del anfitrión; fuera de la sala vuelven los suyos, y el barrio cambia si no se pidió repetirlo
   if (lobby.state !== 'client') { opts.diff = store.get('diff', 'veterano'); opts.time = store.get('time', 'dusk'); } const sq = store.get('squad', null); opts.squad = Array.isArray(sq) && sq.length && sq.length < SQUAD_MAX && !sq.some((r) => !ROLES[r]) ? sq : squadRoles(opts.role); if (!o.same && lobby.state !== 'client' && opts.map === 'proc' && !opts.seedLock) { opts.seed = (Math.random() * 1e9) >>> 0 || 1; store.set('seed', opts.seed); }
-  menu.view('ops', lobby.active ? 'coop' : 'solo'); menu.team(); if (lobby.state !== 'started') mapPreview(); updateGo(lobby); if (lobby.state === 'host') lobby.sendLobby(); menu.bd?.back(); friends.pending(1200); return true;
+  menu.view('ops', lobby.active ? 'coop' : 'solo'); menu.team(); if (lobby.state !== 'started') mapPreview(); updateGo(lobby); if (lobby.state === 'host') lobby.sendLobby(); menu.bd?.back(); friends.pending(1200); if (caseOf(opts.mode) && !o.same) mesa.show(caseOf(opts.mode).id); return true;
 }
 // la misma misión otra vez, sin pasar por el menú. En red la empieza el anfitrión y a los demás les arranca sola
 function again() { const map = opts.map, seed = opts.seed; if (menu.camp) { store.set('again', { map, seed }); leave(); return; } if (!toMenu({ same: 1 })) return; opts.map = map; opts.seed = seed; setTimeout(() => { if (lobby.state === 'client') return; if (lobby.state === 'host') lobby.start(); else $('go').click(); }, 160); }

@@ -72,8 +72,8 @@ export class Lobby {
     if (m.t === 'name') { const p = this.players.find((q) => q.L === L); if (p) { p.name = String(m.name || 'Operador').slice(0, 14); this.sendLobby(); } }
   }
   sendLobby() {
-    if (this.state !== 'host') return; this.players[0].name = this.name; this.players[0].role = this.opts.role; this.players[0].ammo = this.myAmmo(); this.players[0].gun = this.myGun();
-    const list = this.players.map((p) => ({ idx: p.idx, fid: p.fid, name: p.name, role: p.role, gun: p.gun, rdy: p.rdy ? 1 : 0, ms: p.L && p.L.rtt ? Math.round(p.L.rtt) : 0, rl: p.L && p.L.relay ? 1 : 0 }));
+    if (this.state !== 'host') return; this.players[0].name = this.name; this.players[0].role = this.opts.role; this.players[0].ammo = this.myAmmo(); this.players[0].gun = this.myGun(); this.players[0].og = this.opGun ? this.opGun() : undefined;
+    const list = this.players.map((p) => ({ idx: p.idx, fid: p.fid, name: p.name, role: p.role, gun: p.gun, og: p.og, rdy: p.rdy ? 1 : 0, ms: p.L && p.L.rtt ? Math.round(p.L.rtt) : 0, rl: p.L && p.L.relay ? 1 : 0 }));
     for (const p of this.players) if (p.L) p.L.send({ t: 'lobby', players: list, you: p.idx, time: this.opts.time, mode: this.opts.mode, diff: this.opts.diff, draw: this.draw ? this.draw() : undefined, ent: this.opts.ent, map: this.mapAt ? this.mapAt() : this.opts.map, seed: this.opts.seed, plan: this.plan ? this.plan() : null });
     this.render();
   }

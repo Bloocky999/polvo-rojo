@@ -112,7 +112,7 @@ float seen(vec3 p, vec3 l){ vec2 d=l.xy-p.xy; float h=length(d), tz=(l.z-p.z)/ma
   return tr; }
 // de interior (uLc.w): es una pantalla ancha y no un punto, así que lo que está alto no se quema; y las paredes y el techo devuelven parte de la luz
 vec3 lit(vec3 p){ vec3 s=vec3(0.); int J= uQ>=1 ? 5 : 3;
-  for(int i=0;i<32;i++){ if(i>=uNLm) break; vec4 l=uLm[i], k=uLc[i]; float h=distance(l.xy,p.xy), dz=l.z-p.z; if(h>k.z) continue; if(k.w>.5){ float b=l.w*.20*exp(-h/2.4)*(1.-smoothstep(k.z*.6,k.z,h)); if(b>.004 && p.z<2.2){ b*=seen(vec3(p.xy,2.24),vec3(l.xy,2.3)); s+=b*vec3(1.,mix(k.xy,vec2(.34,.30),.35)); } dz=l.z-p.z*(l.z>2.?.38:.75); }
+  for(int i=0;i<32;i++){ if(i>=uNLm) break; vec4 l=uLm[i], k=uLc[i]; float h=distance(l.xy,p.xy), dz=l.z-p.z; if(h>k.z) continue; if(k.w>.5){ if(p.z>l.z) continue; /* el tejado no lo alumbra la lámpara de dentro */ float b=l.w*.20*exp(-h/2.4)*(1.-smoothstep(k.z*.6,k.z,h)); if(b>.004 && p.z<2.2){ b*=seen(vec3(p.xy,2.24),vec3(l.xy,2.3)); s+=b*vec3(1.,mix(k.xy,vec2(.34,.30),.35)); } dz=l.z-p.z*(l.z>2.?.38:.75); }
     if(dz<.12 || (k.w<.5 && dz<.3)) continue; float D=h*h+dz*dz, w=1.-pow(h/k.z,4.), e=l.w*(l.z*l.z/D)*(dz/sqrt(D))*w*w; if(e<.003) continue;
     float v=0.; for(int j=0;j<5;j++){ if(j>=J) break; float a=float(j)*2.39996, r=sqrt((float(j)+.3)/float(J)); vec2 o=vec2(cos(a),sin(a))*r; v+=seen(vec3(p.xy+o.yx*.05,p.z),vec3(l.xy+o*(k.w>.5?(l.z>2.?.34:.10):.26),l.z)); } s+=e*v/float(J)*vec3(1.,k.xy); }
   return s; }

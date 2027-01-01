@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v18
+# Protocolo de red · uc-v19
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -249,3 +249,10 @@ Al acabar, `Lobby.resume()` devuelve a todos a la misma sala con la conexión ab
 ## Interiores nuevos (uc-v18)
 
 - Ningún mensaje cambia. Sube la versión porque los muebles salen de la semilla en cada máquina y con otra receta no coincidirían.
+
+## Empezar fuera y carga a la vista (uc-v19)
+
+- `ent` ya no cuenta en las operaciones: todos empiezan en `inicio` (opsMaps.js).
+- `{ t: 'raid', k: 'esc', id, i, up }`: el anfitrión da paso a un jugador por la escala `i`; cada máquina mueve al suyo. Se pide con `opact` y `piso:<escala>:<1 sube, 0 baja>`.
+- `{ t: 'carga' }`: el invitado dice cuánto lleva (`p`, 0 a 1) y el anfitrión reparte lo de todos (`L`: [[puesto, p]]).
+- En la sala, cada jugador lleva `og` (el arma elegida para la operación).

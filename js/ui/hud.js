@@ -323,7 +323,8 @@ export class HUD {
     if (!o) return;
     for (const q of o.m) if (!q.s && q.k !== 'vivos' && Number.isFinite(q.x)) { if (q.k === 'supply' && !o.m[0].s && o.m[0] !== q) continue; if (q.k === 'bring' && !o.m[0].s) continue; put(q.x, q.y, q.wk ? 'Dron' : (q.n || N[q.k]) || 'Objetivo', C('t1'), 0, q.k === 'hvt' || q.k === 'free'); }
     for (const q of o.s) if (!q.s && q.k !== 'vivos' && Number.isFinite(q.x) && Math.hypot(q.x - a.x, q.y - a.y) < 260) put(q.x, q.y, q.n || (q.n || N[q.k]) || 'Secundario', q.k === 'casa' ? C('t1') : C('t2'), 1);
-    if (all || (o.ty === 'libre' && !(V.lib && Math.hypot(o.e.x - a.x, o.e.y - a.y) < 40)) || o.m.some((q) => (q.k === 'free' || q.k === 'grab' || q.k === 'bring') && !q.at && q.s === 0 && o.a.every((z) => z.id !== q.id)) || Math.hypot(o.e.x - a.x, o.e.y - a.y) < 60) put(o.e.x, o.e.y, V.lib ? o.en : V.raid ? 'Salida' : 'Extracción', C('ac'), V.lib || !all);
+    if (V.raid && g.D.op && g.world.bid[g.world.idx(a.x, a.y)] === 0 && g.floors.at(a.x, a.y).g0) for (const e of g.D.op.ents) put(e.x, e.y, e.n, C('own'), 1);
+    if (all || (o.ty === 'libre' && !(V.lib && Math.hypot(o.e.x - a.x, o.e.y - a.y) < 40)) || o.m.some((q) => (q.k === 'free' || q.k === 'grab' || q.k === 'bring') && !q.at && q.s === 0 && o.a.every((z) => z.id !== q.id)) || (!V.raid && Math.hypot(o.e.x - a.x, o.e.y - a.y) < 60)) put(o.e.x, o.e.y, V.lib ? o.en : V.raid ? 'Salida' : 'Extracción', C('ac'), V.lib || !all);
     if (o.rv && Math.hypot(o.rv.x - a.x, o.rv.y - a.y) > 8) put(o.rv.x, o.rv.y, 'Reunión', C('own'), 1);
   }
   // en la pantalla solo queda lo justo: unas esquinas finas sobre lo que ya se ve, con su nombre si está cerca o lo apuntas, y una flecha pequeña

@@ -54,7 +54,7 @@ export class NetGame {
   // T: Transport ya conectado · roster: [{ name, role }] (índice 0 = anfitrión) · me: mi índice · hooks: funciones de main.js
   constructor(game, T, roster, me, hooks) {
     this.g = game; this.T = T; this.roster = roster; this.me = me; this.isHost = me === 0; this.h = hooks;
-    this.byId = new Map(); this.play = {}; this.sendT = 0; this.teamT = 0; this.hpT = 0; this.xseq = 0; this.cseq = 0; this.xmap = new Map(); this.loaded = new Set(); this.started = false; this.stats = { rx: 0, tx: 0 };
+    this.byId = new Map(); this.play = {}; this.sendT = 0; this.teamT = 0; this.hpT = 0; this.xseq = 0; this.cseq = 0; this.xmap = new Map(); this.loaded = new Set(); this.cgs = new Map(); this.cgP = -1; this.started = false; this.stats = { rx: 0, tx: 0 };
     this.snapN = 0; this.digT = 1; this.mis = 0; this.acks = {}; this.no = {}; this.parts = {}; this.hold = null; this.syncs = 0; uidSpace(me);
     T.started = true; T.grace = Infinity;
     T.on.msg = (L, m) => { try { this.onMsg(L, m); } catch (e) { console.error('red: mensaje', m && m.t, e); } };
@@ -152,6 +152,8 @@ export class NetGame {
     const g = this.g; for (const [i, ang] of S.emps) { const M = g.emp(i); if (!M || M.user === g.player.a) continue; if (this.isHost && !(M.user && M.user.owner === L.idx)) continue; M.aim = ang; }
   }
   // territorio: un miliciano, tal como lo describe el anfitrión, y su marioneta
+  carga(p) { if (p < 1 && p - this.cgP < 0.06) return; if (p === this.cgP) return; this.cgP = p; if (this.isHost) { this.cgs.set(0, Math.min(p, 1)); this.reparte(); } else this.toHost({ t: 'carga', p: +p.toFixed(2) }); }
+  reparte() { const L = [...this.cgs]; this.T.broadcast({ t: 'carga', L }); this.h.carga?.(L); }
   toReady(m) { for (const L of this.T.list()) if (this.loaded.has(L.idx)) L.send(m); }
   describe(a) { const s = a.sp || {}; return { id: a.id, sq: s.sq, x: +a.x.toFixed(2), y: +a.y.toFixed(2), dir: +a.aim.toFixed(2), wpn: a.guns[0].id, extra: a.guns[1] ? a.guns[1].id : undefined, role: s.role, crouch: a.crouch ? 1 : undefined, z: a.asleep ? 1 : 0, tm: a.team ? undefined : 0, civ: a.team === 2 ? 1 : undefined, sd: a.team === 2 ? s.sd : undefined, reb: s.reb, look: s.look, kt: s.kt, crim: s.crim, op: s.op, vest: s.vest, cap: a.captive || s.cap >= 3 ? s.cap || 1 : undefined, pr: s.pr, k9: a.k9, ba: a.bare9 ? 1 : undefined, v: a.veh ? [a.veh.id, a.seat] : undefined }; }
   // campaña: el invitado manda cada pocos segundos lo que lleva y cómo está, para que el anfitrión pueda guardarlo aunque se vaya
@@ -233,7 +235,9 @@ export class NetGame {
     const g = this.g, H = this.isHost, from = H ? L.idx : 0, A = this.raw;
     const actor = (id) => this.byId.get(id);
     switch (m.t) {
-      case 'loaded': if (H) { this.loaded.add(from); if ((g.stream || g.running) && g.player) sendBig(L, fullState(g, this, L)); if (g.running) L.send({ t: 'go' }); /* ha tardado más que los demás: entra ahora */ this.h.loadedChanged(); } return;
+      // cuánto lleva cargado cada uno: cada máquina dice lo suyo y el anfitrión lo reparte
+      case 'carga': if (H) { const v = Math.max(0, Math.min(1, +m.p || 0)); this.cgs.set(from, v); this.reparte(); } else if (Array.isArray(m.L)) this.h.carga?.(m.L); return;
+      case 'loaded': if (H) { this.cgs.set(from, 1); this.reparte(); this.loaded.add(from); if ((g.stream || g.running) && g.player) sendBig(L, fullState(g, this, L)); if (g.running) L.send({ t: 'go' }); /* ha tardado más que los demás: entra ahora */ this.h.loadedChanged(); } return;
       case 'go': if (!H) this.h.go(); return;
       case 'veh': if (!H) g.vehicles.apply(m); return;
       case 'vb': { if (H) return; const a = actor(m.a); const v = g.vehicles.get(m.v); if (a && a.alive && v) { if (a.trans) g.vehicles.cut(a); if (m.d <= 0 && a.veh !== v) { if (m.d === 0) g.vehicles.sit(v, m.s, a); } else g.vehicles.begin(a, m); } return; }
@@ -256,7 +260,7 @@ export class NetGame {
       case 'mine': if (!H) g.mines.apply(m.m); return;
       case 'clay': g.clays.onNet(m, from); return;
       case 'dk': if (!H) g.dkit?.onNet(m); return;
-      case 'raid': if (!H) { if (m.k === 'dark') g.events.emit('dark', 1); else if (m.k === 'shout') { const a = actor(m.id); if (a) g.audio?.speak?.('varan', 'police', a.x, a.y, a.id % 4, { loud: 1 }); } } return;
+      case 'raid': if (!H) { if (m.k === 'esc') { const a = g.player.a, s = g.floors && g.floors.E[m.i]; if (m.id === a.id && s) g.floors.climb(a, s, m.up); } else if (m.k === 'dark') g.events.emit('dark', 1); else if (m.k === 'shout') { const a = actor(m.id); if (a) g.audio?.speak?.('varan', 'police', a.x, a.y, a.id % 4, { loud: 1 }); } } return;
       case 'sil': if (!H) g.takedown.apply(m); return;
       case 'pris': if (!H) g.yields.apply(m); return;
       case 'evac': if (H) { const by = actor(m.by); if (by && by.owner === from && by.alive && Number.isFinite(m.x) && Number.isFinite(m.y)) { const t = g.evac.call(by, m.x, m.y); if (t) L.send({ t: 'optoast', x: t }); } } else g.evac.apply(m.s); return;

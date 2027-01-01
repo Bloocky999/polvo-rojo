@@ -57,7 +57,8 @@ export class Menu {
   setNet(v) { if (this.roomOpen) v = true; this.setMode(v ? 'coop' : 'solo'); this.placeNet(); }
   // la sala y los amigos (js/ui/friends.js): con el mapa delante, en la columna de la izquierda; en las demás pantallas, desplegado bajo su botón
   social(v) { if (this.cur === 'ops') { this.setNet(v); return; } this.soc = v; this.placeNet(); }
-  placeNet() { const B = $('netBox'), ops = this.cur === 'ops', on = ops ? this.mode === 'coop' : !!this.soc; if (ops) { const c = document.querySelector('.flL .ctx'); if (c.nextElementSibling !== B) c.after(B); } else if (B.parentNode !== $('netPop')) add($('netPop'), B); B.hidden = !on; $('netBtn').classList.toggle('on', on); }
+  // C: dónde la quiere el menú de operaciones (null, que la devuelva)
+  placeNet(C) { if (C !== undefined) this.netIn = C; if (this.netIn) { const B = $('netBox'); if (B.parentNode !== this.netIn) add(this.netIn, B); B.hidden = false; return; } const B = $('netBox'), ops = this.cur === 'ops', on = ops ? this.mode === 'coop' : !!this.soc; if (ops) { const c = document.querySelector('.flL .ctx'); if (c.nextElementSibling !== B) c.after(B); } else if (B.parentNode !== $('netPop')) add($('netPop'), B); B.hidden = !on; $('netBtn').classList.toggle('on', on); }
   setMode(m) { if (this.roomOpen && m === 'solo') return; if (this.mode === m) return; this.mode = m; this.summary(); this.onMode && this.onMode(m); }
   // el anfitrión puede cambiar de Karzhán a partida suelta con la sala abierta, y los demás ven el cambio; quien entra ve lo que él elija
   setRoomOpen(open) { this.roomOpen = open; const fix = open && (this.lobbyState === 'client' || this.camp); for (const b of this.ctx.children) b.disabled = fix; document.querySelector('#mNav [data-camp]').disabled = fix && !this.camp; if (open) this.setNet(true); }

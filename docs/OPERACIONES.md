@@ -1,7 +1,7 @@
 # Operaciones de unidad
 
-De 1 a 4 jugadores. Seis edificios cerrados con varias plantas, dos del SWAT de Los Ángeles, dos del GSG 9 y dos de los GEO. Se eligen en la mesa (portada,
-«Operaciones»). Prueba: `tests/unidades.mjs`.
+De 1 a 4 jugadores. Seis edificios cerrados con varias plantas, dos del SWAT de Los Ángeles, dos del GSG 9 y dos de los GEO. Se eligen en la portada,
+«Operaciones». Prueba: `tests/unidades.mjs`.
 
 | Carpeta | `mode` | Unidad | Sitio | Encargo |
 |---|---|---|---|---|
@@ -19,6 +19,17 @@ De 1 a 4 jugadores. Seis edificios cerrados con varias plantas, dos del SWAT de 
 - `world/opsMaps.js`: los planos. `world/interior.js` los levanta y `world/furnish.js` amuebla cada habitación dejando sitio para andar.
 - `sim/raid.js`: `cast()` reparte a la gente, las pruebas, las bombas y las trampas desde la semilla (igual en todas las máquinas) y `Raid` lleva la misión.
 - `sim/doorkit.js` y `ui/doorwheel.js`: las puertas. `ui/mesa.js`: la mesa y el parte final.
+
+## Por dónde se entra
+
+Se empieza siempre fuera (`inicio`), sin estar delante de ninguna puerta, y el acceso se elige andando. Los que se conocen (`ents`) salen en la maqueta del menú y, mientras se
+está en la calle, en el borde de la pantalla y el minimapa. A los de arriba (azotea, terraza, escalera de incendios, puente) se sube por una escala: F mantenida en su pie.
+Los compañeros que van contigo suben detrás, de uno en uno; los que tienen orden de quedarse, no (`Floors.act`, sim/floors.js).
+
+## El menú
+
+Una sola pantalla (`ui/mesa.js`): el caso, la maqueta del edificio, el equipo con la sala y los amigos, y las seis operaciones. Mientras carga no se cierra: enseña la barra y lo
+que lleva cada jugador.
 
 ## Plantas y escaleras
 

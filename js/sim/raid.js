@@ -28,7 +28,7 @@ export function cast(g, C, D, players = 1) {
   D.evid = []; for (const [t, id, what] of C.ev) { const p = seat([id], 3); D.evid.push({ t, x: p.x, y: p.y, rot: r.range(-0.6, 0.6), what, rm: p.q.id }); }
   D.bombs = []; if (C.bombs) { const Q = C.bombs.at.slice(); for (let i = 0; i < C.bombs.n && Q.length; i++) { const id = Q.splice(r.int(0, Q.length - 1), 1)[0], p = seat([id], 3); D.bombs.push({ x: p.x, y: p.y, rot: r.range(-3, 3), rm: id }); } }
   // puertas con trampa: nunca por donde se entra
-  const T = D.doors.filter((d) => d.op && d.kind === 'door' && !d.startOpen && !/^(calle|out)$/.test(d.to || '') && dist(d.cx, d.cy, st.x, st.y) > 8); D.armed = []; for (let i = 0; i < (C.traps || 0) + (L > 1 ? 1 : 0) && T.length; i++) { const d = T.splice(r.int(0, T.length - 1), 1)[0]; D.armed.push({ id: d.id, k: L && r.chance(0.55) ? 'bomba' : 'alarma' }); }
+  const T = D.doors.filter((d) => d.op && d.kind === 'door' && !d.startOpen && !/^[nsew]$/.test(d.to || '') && dist(d.cx, d.cy, st.x, st.y) > 8); D.armed = []; for (let i = 0; i < (C.traps || 0) + (L > 1 ? 1 : 0) && T.length; i++) { const d = T.splice(r.int(0, T.length - 1), 1)[0]; D.armed.push({ id: d.id, k: L && r.chance(0.55) ? 'bomba' : 'alarma' }); }
   // de lo que dice el informe, hay algo que es mentira (salvo en recluta)
   D.lie = L ? r.int(0, C.intel.length - 1) : -1; return D;
 }

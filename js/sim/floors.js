@@ -9,7 +9,7 @@ import { dist } from '../core/util.js';
 const LAND = 1.5, HY = 0.06;
 export class Floors {
   constructor(g) {
-    this.g = g; g.floors = this; this.pre = 'piso'; const O = g.D.op, W = g.world; this.F = O.floors; this.S = O.stairs; this.moved = [];
+    this.g = g; g.floors = this; this.pre = 'piso'; const O = g.D.op, W = g.world; this.F = O.floors; this.S = O.stairs; this.moved = []; this.E = O.escalas || []; this.Q = []; // Q: compañeros que esperan turno al pie de una escala
     this.by = new Map(); for (const s of this.S) this.by.set(s.i + ':' + s.lv, s); const base = W.findPath.bind(W); W.findPath = (sx, sy, tx, ty) => this.route(base, sx, sy, tx, ty);
     const noise = g.noise; g.noise = (x, y, r, type, src, b) => { noise(x, y, r, type, src, b); const f = this.at(x, y); if (!f || r < 7) return; for (const q of this.F) { const n = Math.abs(q.lv - f.lv); if (!n) continue; const k = r * (n === 1 ? 0.34 : 0.14); if (k > 2.5) noise(x - f.dx + q.dx, y, k, type, src, b); } };
     const fire = g.ballistics.fire.bind(g.ballistics); g.ballistics.fire = (o, w, x, y, z, ang, sl, n) => { const d = this.through(x, y, ang); return fire(o, w, x + d, y, z, ang, sl, n); };
@@ -19,6 +19,7 @@ export class Floors {
   well(x, y, pad = 0) { for (const s of this.S) if (x > s.r[0] - pad && x < s.r[2] + pad && y > s.r[1] - pad && y < s.r[3] + pad) return s; return null; }
   // ---------------------------------------------------------------- cruzar
   update() {
+    if (this.Q.length) this.tail();
     for (const a of this.g.actors) { if (a.remote || !a.alive || a.gone) continue; const s = this.well(a.x, a.y); if (!s) { if (a._wv) a._wv = 0; continue; } const [u, v] = wellUV(s, a.x, a.y); if (u < s.U - LAND - 0.25) { a._wv = 0; continue; } if (!a._wv) { a._wv = v >= 0 ? 1 : -1; continue; }
       const up = a._wv > 0 && v < -HY, dn = a._wv < 0 && v > HY; if (!up && !dn) continue; a._wv = v >= 0 ? 1 : -1; const to = this.by.get(s.i + ':' + (s.lv + (up ? 1 : -1))); if (to) this.shift(a, s, to); }
   }
@@ -47,5 +48,18 @@ export class Floors {
   drop() { const M = this.moved; for (let i = 0; i < M.length; i += 2) { M[i].x -= M[i + 1]; M[i].px -= M[i + 1]; } M.length = 0; }
   // dónde se oye algo de otra planta: [x, y, cuánto llega, agudos]. null si es la misma
   ear(x, y, lx, ly) { const A = this.at(x, y), B = this.at(lx, ly); if (A === B) return null; const n = Math.abs(A.lv - B.lv), s = this.well(x, y), t = this.well(lx, ly), same = s && t && s.i === t.i && n === 1; return [x - A.dx + B.dx, y, same ? 0.75 : n === 1 ? 0.3 : 0.1, same ? 9000 : n === 1 ? 520 : 260]; }
-  acts() { return []; } act() { return ''; }
+  // ---------------------------------------------------------------- escalas de fuera: del suelo a un balcón o al tejado, y al revés
+  acts(a) { if (a.veh || a.carry) return []; const out = []; for (const s of this.E) for (const up of [1, 0]) { const p = up ? s.a : s.b; if (Math.abs(p[0] - a.x) < 2 && Math.abs(p[1] - a.y) < 2) out.push({ id: `piso:${s.i}:${up}`, x: p[0], y: p[1], r: 1.5, l: up ? `Subir: ${s.n.toLowerCase()}` : 'Bajar a la calle', d: 1.4 }); } return out; }
+  act(id, by) {
+    const [, i, up] = String(id).split(':').map(Number), s = this.E[i], g = this.g; if (!s || !by.alive || by.downed) return ''; const p = up ? s.a : s.b; if (dist(p[0], p[1], by.x, by.y) > 2.6) return '';
+    if (by.remote) { if (g.net && g.net.isHost) g.net.T.broadcast({ t: 'raid', k: 'esc', id: by.id, i, up }); } else this.climb(by, s, up);
+    // los compañeros que van con él suben detrás, uno a uno
+    let n = 0; for (const m of g.squad) { const o = m.a; if (!m.command || o.remote || !o.alive || o.downed || m.order.type !== 'follow' || m.L !== by || this.lv(o) !== this.lv({ x: p[0], y: p[1] }) || dist(o.x, o.y, p[0], p[1]) > 24) continue; this.Q.push({ m, s, up, at: g.time + 1.3 * ++n, end: g.time + 14 }); const q = this.Q[this.Q.length - 1]; q.o = m.order = { type: 'move', x: p[0], y: p[1], dir: up ? s.da : s.db }; m.path = null; m.repathT = 0; } return '';
+  }
+  climb(a, s, up, k = 0) {
+    const g = this.g, W = g.world, [x, y] = up ? s.b : s.a, n0 = W.nearestNav(x, y, 1.5), [bx, by] = n0 >= 0 ? W.navXY(n0) : [x, y], d = up ? s.db : s.da + Math.PI, C = []; // sin saltar la baranda: solo sitios a la vista a ras de suelo
+    if (k) for (const r of [0.8, 1.6, 2.4]) for (const q of [0, 0.9, -0.9, 1.6, -1.6]) { const n = W.nearestNav(bx + Math.cos(d + q) * r, by + Math.sin(d + q) * r, 0.5); if (n < 0) continue; const [u, v] = W.navXY(n); if ((up && s.box ? u > s.box[0] && u < s.box[2] && v > s.box[1] && v < s.box[3] : W.los(bx, by, 0.6, u, v, 0.6)) && !g.actors.some((o) => o.alive && dist(o.x, o.y, u, v) < 0.55)) C.push([u, v]); }
+    const [tx, ty] = C[0] || [bx, by], dx = tx - a.x, dy = ty - a.y; g.audio?.foley?.('gear', a.x, a.y, 0.8); a.x = a.px = tx; a.y = a.py = ty; a.vx = a.vy = 0; a.aim = up ? s.db : s.da + Math.PI; a._wv = 0; const ai = a.ai; if (ai) { ai.path = null; ai.stuckT = 0; if (ai.trail) ai.trail.length = 0; } for (const m of g.ai) if (m.trail && m.trail.length && m.lead === a) m.trail.length = 0; g.noise(tx, ty, 6, 'step', a); g.events.emit('floor', a, dx, this.lv(a), dy);
+  }
+  tail() { const g = this.g, t = g.time; for (let i = this.Q.length - 1; i >= 0; i--) { const q = this.Q[i], o = q.m.a; if (!o.alive || o.downed || (q.m.order !== q.o && q.m.order.type !== 'hold')) { this.Q.splice(i, 1); continue; } const p = q.up ? q.s.a : q.s.b; if (t < q.at || (dist(o.x, o.y, p[0], p[1]) > 2.4 && t < q.end)) continue; this.Q.splice(i, 1); this.climb(o, q.s, q.up, i + 1); q.m.order = { type: 'follow' }; q.m.path = null; q.m.repathT = 0; } }
 }
