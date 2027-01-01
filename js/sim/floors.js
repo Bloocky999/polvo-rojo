@@ -9,6 +9,8 @@
 import { wellUV, wellXY } from '../world/interior.js';
 import { dist } from '../core/util.js';
 export const LAND = 1.5, CUT = 0.5; // CUT: a media planta por encima de los ojos se corta lo que se ve de la escalera
+// por dónde se corta visto desde la altura h. En el descansillo de abajo, sin holgura: allí la otra copia ya no enseña nada de ese tramo
+export const slack = (h) => Math.min(1, Math.max(0, (h + 0.5) * 6)), cutAt = (h) => CUT + 0.09 * slack(h);
 const HY = 0.06, MOUTH = 1.2; // MOUTH: lo que se cuenta de la planta delante de la escalera
 export class Floors {
   constructor(g) {
@@ -47,7 +49,7 @@ export class Floors {
   }
   // qué altura tiene lo que ve, en el punto (u, v) de la escalera s, alguien que está a la altura h. En cada lado hay un tramo encima de otro: se ve el más alto que
   // no le quede por encima de la cabeza, y ese tapa al de abajo
-  shown(s, u, v, h) { if (u < LAND) return 0; const e = v >= 0 ? 1 : -1, d = e * 0.5 * Math.min(1, (u - LAND) / (s.U - LAND * 2)), up = (e > 0 ? 0 : 1) + d; return s.up && (up <= h + CUT + 0.06 || !s.dn) ? up : up - 1; }
+  shown(s, u, v, h) { if (u < LAND) return 0; const e = v >= 0 ? 1 : -1, d = e * 0.5 * Math.min(1, (u - LAND) / (s.U - LAND * 2)), up = (e > 0 ? 0 : 1) + d; return s.up && (up <= h + cutAt(h) - 0.03 * slack(h) || !s.dn) ? up : up - 1; }
   // ¿se ven por el hueco dos que van por la misma escalera en copias contiguas? Vale igual en los dos sentidos: si lo ves, te ve y se os puede dar.
   // (x, y): desde dónde se mira; o: el otro; one: solo importa si lo ve quien mira (para dibujar a los nuestros). Devuelve lo que hay que correr al otro para ponerlo
   // donde se le ve, o 0

@@ -7,7 +7,7 @@
 //     de arriba van apareciendo de uno en uno desde el descansillo; al bajar se retiran igual. Sin fundidos entre tramos y sin saltos al cambiar de copia
 // Quién enseña qué lo decide sim/floors.js (shown), que es la misma cuenta que usan la vista, las balas y la IA. De una planta a otra hay 1; un tramo sube 0,5.
 import { wellUV, wellXY } from '../world/interior.js';
-import { CUT, LAND } from '../sim/floors.js';
+import { cutAt, LAND } from '../sim/floors.js';
 import { clamp } from '../core/util.js';
 const PX = window.PIXI, FAR = 17, K = 0.2, RAIL = 0.3, STEP = 0.29, SOFT = 0.06;
 const tone = (r) => (r < 0 ? 0.24 + 0.42 * Math.exp(r * 3.1) : 0.66 + 0.42 * Math.min(1, r * 1.5)); // abajo se apaga; arriba se aclara
@@ -24,7 +24,7 @@ export class StairsView {
   well(s, x, y, h) {
     const [pu, pv] = wellUV(s, x, y); this.s = s; this.pu = pu; this.cv = clamp(pv, -1.5, 1.5); const n = Math.max(5, Math.round((s.U - LAND * 2) / STEP)), w = (s.U - LAND * 2) / n; this.n = n; this.w = w;
     // de cada lado, peldaño a peldaño: { z, a } de lo que se ve, de abajo arriba; el último es la mitad del descansillo
-    const side = (e) => Array.from({ length: n + 1 }, (_, i) => { const d = e * 0.5 * (i + 1) / (n + 1), up = e > 0 ? 0 : 1, lo = up - 1, U9 = s.up, D9 = s.dn, L = []; if (D9) L.push({ m: lo, z: lo + d - h, a: 1 }); if (U9) { const z = up + d - h, a = D9 ? clamp((CUT + 0.03 + SOFT - z) / SOFT, 0, 1) : 1; if (a > 0) { if (a >= 1) L.length = 0; L.push({ m: up, z, a }); } } return L; }), R = side(1), L = side(-1), top = (q) => q[q.length - 1];
+    const side = (e) => Array.from({ length: n + 1 }, (_, i) => { const d = e * 0.5 * (i + 1) / (n + 1), up = e > 0 ? 0 : 1, lo = up - 1, U9 = s.up, D9 = s.dn, L = []; if (D9) L.push({ m: lo, z: lo + d - h, a: 1 }); if (U9) { const z = up + d - h, a = D9 ? clamp((cutAt(h) - z) / SOFT, 0, 1) : 1; if (a > 0) { if (a >= 1) L.length = 0; L.push({ m: up, z, a }); } } return L; }), R = side(1), L = side(-1), top = (q) => (q.length > 1 && q[1].a < 0.5 ? q[0] : q[q.length - 1]);
     for (const [e, A, B] of [[1, R, L], [-1, L, R]]) { for (let i = 0; i <= n; i++) for (const c of A[i]) this.cell(e, i, c, A, B, top); this.walls(e, A, top); this.rail(e, A, top); this.shade(e, A, top); }
   }
   cell(e, i, c, A, B, top) {
