@@ -2,6 +2,7 @@
 // capas de sprites (baja / alta / emisiva) → mapas de sombra polares (ojos + luces)
 // → composición con materiales e iluminación → brillo → desenfoque → post-proceso.
 import { arena } from '../core/arena.js';
+import { Pace } from '../core/pace.js';
 import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS, LAMP_FS } from './shaders.js';
 import { clamp, lerp, noise1 } from '../core/util.js';
 import { MAXB, land } from './shade.js';
@@ -77,7 +78,7 @@ export class Renderer {
     this.postShader = PX.Shader.from(VS, POST_FS, { uLit: PX.Texture.EMPTY, uBloom: PX.Texture.EMPTY, uFX: [0, 0, 0, 0], uFX2: [0, 0, 0, 0], uRes: [1, 1], uT: 0, uNight: 0, uGrain: 0.03, uNV: 0, uNVC: new Float32Array(12), uNVN: [1, 1], uHz: [0, 0, 0, 0], uHzK: 0, uHzR: 1 });
     this.blur = new PX.BlurFilter(10, 4); this.blur.padding = 0; this.shBlur = new PX.BlurFilter(3, 3); this.shBlur.padding = 0;
     this.cam = { x: 50, y: 40, zoom: 1, shake: 0, kx: 0, ky: 0 };
-    this.bldRoofHidden = []; this.frameMs = 16; this.adapt = 1;
+    this.bldRoofHidden = []; this.frameMs = 16; this.adapt = 1; this.pace = new Pace(); // lo cambia main.js por el suyo
     this.setQuality(quality);
     arena.on(window, 'resize', () => this.resize());
   }
@@ -258,10 +259,14 @@ export class Renderer {
   toWorld(px, py) { const v = this.view0; if (!v) return [0, 0]; return [v.x0 + px / v.ppm, v.y0 + py / v.ppm]; }
   toScreen(wx, wy) { const v = this.view0; if (!v) return [0, 0]; return [(wx - v.x0) * v.ppm, (wy - v.y0) * v.ppm]; }
   adaptive(dtMs) {
-    this.frameMs = lerp(this.frameMs, dtMs, 0.05);
-    this._adT = (this._adT || 0) + dtMs;
-    if (this._adT > 2500) { this._adT = 0;
-      if (this.frameMs > 24 && this.adapt > 0.55) { this.adapt = Math.max(0.55, this.adapt - 0.12); this.resize(); }
-      else if (this.frameMs < 13 && this.adapt < 1) { this.adapt = Math.min(1, this.adapt + 0.08); this.resize(); } }
+    this.frameMs = lerp(this.frameMs, dtMs, 0.05); this.timed();
+    this._adT = (this._adT || 0) + dtMs; if (this._adT < 2500) return; this._adT = 0; const P = this.pace; if (P.idle) return; P.res = this.adapt; const q = P.review(), old = this.adapt;
+    if (this.frameMs > Math.max(24, P.period * 1.35)) this.adapt = Math.max(0.55, old - 0.12); // no llega
+    else if (q < 0) this.adapt = Math.max(Math.min(old, 0.7), old - 0.1); // llega, pero sin dejar nada libre
+    else if (q > 0 || (!P.gpu && this.frameMs < 13)) this.adapt = Math.min(1, old + 0.08);
+    if (this.adapt !== old) this.resize();
   }
+  // cuánto tarda la gráfica en un fotograma, medido por ella misma en uno de cada ocho. Sin la extensión no se sabe, y manda solo frameMs
+  timing() { const gl = this.R.gl, x = this.tx === undefined ? (this.tx = gl.getExtension('EXT_disjoint_timer_query_webgl2')) : this.tx; if (!x || this.tq || (this.tn = (this.tn || 0) + 1) % 8) return null; const q = gl.createQuery(); gl.beginQuery(x.TIME_ELAPSED_EXT, q); return () => { gl.endQuery(x.TIME_ELAPSED_EXT); this.tq = q; }; }
+  timed() { const gl = this.R.gl, q = this.tq; if (!q || !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return; const bad = gl.getParameter(this.tx.GPU_DISJOINT_EXT), ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); this.tq = null; if (!bad && ms > 0 && ms < 500) this.pace.cost(ms); }
 }

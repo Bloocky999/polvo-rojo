@@ -32498,13 +32498,13 @@ void main(void)\r
       this.L.waves.push(w);
       return w;
     }
-    trip(w, a, pace2) {
-      const R10 = this.T.route(a[0], a[1], w.tx, w.ty, pace2 === "pie" ? "foot" : "wheels");
+    trip(w, a, pace3) {
+      const R10 = this.T.route(a[0], a[1], w.tx, w.ty, pace3 === "pie" ? "foot" : "wheels");
       if (!R10 || R10.length < 2) return null;
       w.R = [[a[0], a[1]], ...R10.map((p) => [p[0], p[1]]), [w.tx, w.ty]];
       w.l = len3(w.R);
       w.d = 0;
-      w.pace = pace2;
+      w.pace = pace3;
       [w.x, w.y] = w.R[0];
       return w;
     }
@@ -49856,7 +49856,12 @@ void main(void)\r
           store.set("q", v);
           this.quality(v);
           this.sync();
-        })), this.row("Pantalla completa", "En Chrome y Edge, durante la partida solo funciona Alt+Tab: ni la tecla de Windows ni los atajos del navegador. Para salir, mant\xE9n Esc.", h("span.mu", "Se activa al desplegar")), this.row("Fotogramas por segundo", "Contador en la esquina.", this.check(O3.fps, "Mostrar", (v) => {
+        })), this.row("Pantalla completa", "En Chrome y Edge, durante la partida solo funciona Alt+Tab: ni la tecla de Windows ni los atajos del navegador. Para salir, mant\xE9n Esc.", h("span.mu", "Se activa al desplegar")), this.row("L\xEDmite de fotogramas", "Autom\xE1tico sigue a tu pantalla y deja siempre parte de la gr\xE1fica libre para lo dem\xE1s que tengas abierto, como un v\xEDdeo. En pausa o con otra ventana delante dibuja menos.", seg2([["0", "Autom\xE1tico"], ["30", "30"], ["60", "60"], ["120", "120"]], String(O3.lim), (v) => {
+          O3.lim = +v;
+          store.set("lim", +v);
+          this.limit(+v);
+          this.sync();
+        })), this.row("Fotogramas por segundo", "Contador en la esquina.", this.check(O3.fps, "Mostrar", (v) => {
           O3.fps = v;
           store.set("fps", v);
           this.fps(v);
@@ -52577,6 +52582,76 @@ void main(void)\r
     }
   };
 
+  // js/core/pace.js
+  var FULL3 = 0.85;
+  var FREE = 0.6;
+  var IDLE = 10;
+  var AWAY = 30;
+  var Pace = class {
+    constructor() {
+      this.lim = 0;
+      this.raf = 16.7;
+      this.gpu = 0;
+      this.div = 1;
+      this.n = 0;
+      this.next = 0;
+      this.prev = 0;
+      this.seen = [];
+      this.t = 0;
+    }
+    // lo que tendría que pasar entre dos fotogramas dibujados, en ms
+    get period() {
+      return Math.max(this.idle ? 1e3 / this.idle : 0, this.lim ? 1e3 / this.lim : 0, this.raf * (this.lim ? 1 : this.div));
+    }
+    // parte del tiempo que la gráfica está ocupada (0 si no se puede medir)
+    get load() {
+      return this.gpu / this.period;
+    }
+    cost(ms) {
+      this.gpu = this.gpu ? this.gpu + (ms - this.gpu) * 0.15 : ms;
+    }
+    // se llama en cada refresco de la pantalla. ¿toca dibujar? o: { paused, away }
+    due(now2, o = {}) {
+      const d = now2 - this.prev;
+      this.prev = now2;
+      if (d > 2 && d < 60) {
+        this.seen.push(d);
+        if (this.seen.length >= 90) {
+          this.raf = this.seen.sort((a, b) => a - b)[30];
+          this.seen.length = 0;
+        }
+      }
+      this.idle = o.paused ? IDLE : o.away ? AWAY : 0;
+      this.n++;
+      if (!this.idle && !this.lim) {
+        this.next = now2;
+        return this.n % this.div === 0;
+      }
+      const P5 = this.period;
+      if (now2 < this.next - 1.5) return false;
+      this.next = Math.max(this.next + P5, now2 - P5);
+      if (this.next < now2) this.next += P5;
+      return true;
+    }
+    // cada par de segundos: ¿sobra o falta gráfica? Solo cambia cuántas veces se dibuja; devuelve cuánto hay que tocar la resolución: -1, 0 o 1
+    review() {
+      if (!this.gpu || this.idle) return 0;
+      const L4 = this.load, hz = 1e3 / this.raf;
+      if (L4 > FULL3) {
+        if (!this.lim && hz / (this.div + 1) >= 57) {
+          this.div++;
+          return 0;
+        }
+        return -1;
+      }
+      if (L4 < FREE) {
+        if (this.res < 1) return 1;
+        if (!this.lim && this.div > 1 && this.gpu / (this.raf * (this.div - 1)) < FREE) this.div--;
+      }
+      return 0;
+    }
+  };
+
   // js/render/shaders.js
   var VS = `#version 300 es
 precision highp float;
@@ -53516,6 +53591,7 @@ void main(){
       this.bldRoofHidden = [];
       this.frameMs = 16;
       this.adapt = 1;
+      this.pace = new Pace();
       this.setQuality(quality);
       arena.on(window, "resize", () => this.resize());
     }
@@ -54111,17 +54187,37 @@ void main(){
     }
     adaptive(dtMs) {
       this.frameMs = lerp(this.frameMs, dtMs, 0.05);
+      this.timed();
       this._adT = (this._adT || 0) + dtMs;
-      if (this._adT > 2500) {
-        this._adT = 0;
-        if (this.frameMs > 24 && this.adapt > 0.55) {
-          this.adapt = Math.max(0.55, this.adapt - 0.12);
-          this.resize();
-        } else if (this.frameMs < 13 && this.adapt < 1) {
-          this.adapt = Math.min(1, this.adapt + 0.08);
-          this.resize();
-        }
-      }
+      if (this._adT < 2500) return;
+      this._adT = 0;
+      const P5 = this.pace;
+      if (P5.idle) return;
+      P5.res = this.adapt;
+      const q = P5.review(), old = this.adapt;
+      if (this.frameMs > Math.max(24, P5.period * 1.35)) this.adapt = Math.max(0.55, old - 0.12);
+      else if (q < 0) this.adapt = Math.max(Math.min(old, 0.7), old - 0.1);
+      else if (q > 0 || !P5.gpu && this.frameMs < 13) this.adapt = Math.min(1, old + 0.08);
+      if (this.adapt !== old) this.resize();
+    }
+    // cuánto tarda la gráfica en un fotograma, medido por ella misma en uno de cada ocho. Sin la extensión no se sabe, y manda solo frameMs
+    timing() {
+      const gl = this.R.gl, x = this.tx === void 0 ? this.tx = gl.getExtension("EXT_disjoint_timer_query_webgl2") : this.tx;
+      if (!x || this.tq || (this.tn = (this.tn || 0) + 1) % 8) return null;
+      const q = gl.createQuery();
+      gl.beginQuery(x.TIME_ELAPSED_EXT, q);
+      return () => {
+        gl.endQuery(x.TIME_ELAPSED_EXT);
+        this.tq = q;
+      };
+    }
+    timed() {
+      const gl = this.R.gl, q = this.tq;
+      if (!q || !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return;
+      const bad = gl.getParameter(this.tx.GPU_DISJOINT_EXT), ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+      gl.deleteQuery(q);
+      this.tq = null;
+      if (!bad && ms > 0 && ms < 500) this.pace.cost(ms);
     }
   };
 
@@ -97808,7 +97904,7 @@ void main(){
       return mk2.call(this, l, l === "u" ? { ordered: false, maxRetransmits: 0 } : o);
     };
   }
-  var FULL3 = 32768;
+  var FULL4 = 32768;
   var libP = null;
   function loadPeerLib() {
     if (window.Peer) return Promise.resolve();
@@ -97928,7 +98024,7 @@ void main(){
     }
     sendBin(b) {
       const c = this.u && this.u.open ? this.u : null;
-      if (!c || c.dataChannel && c.dataChannel.bufferedAmount > FULL3) return;
+      if (!c || c.dataChannel && c.dataChannel.bufferedAmount > FULL4) return;
       try {
         c.send(b);
       } catch (e) {
@@ -97957,7 +98053,7 @@ void main(){
       this.conn.publish(this.out, frameJSON(m));
     }
     sendBin(b) {
-      if (!this.conn.jam(FULL3)) this.conn.publish(this.out, frameBin(b));
+      if (!this.conn.jam(FULL4)) this.conn.publish(this.out, frameBin(b));
     }
   };
   var topicBase = (code) => "polvorojo/v1/" + code + "/";
@@ -98279,7 +98375,7 @@ void main(){
         let G7 = by.get(L4.conn);
         if (!G7) {
           G7 = { links: [], send: (b) => {
-            if (!L4.conn.jam(FULL3)) L4.conn.publish(L4.base + "all", frameBin(b));
+            if (!L4.conn.jam(FULL4)) L4.conn.publish(L4.base + "all", frameBin(b));
           } };
           by.set(L4.conn, G7);
           out3.push(G7);
@@ -101294,7 +101390,7 @@ void main(){
     const d = e.deltaY || e.deltaX;
     if (d && game.running && !inp.locked && !game.mapOpen && (!e.ctrlKey || inp.held("ControlLeft") || inp.held("ControlRight"))) game.zoomT = clamp((game.zoomT || 1) * (d > 0 ? 0.9 : 1.11), ...zooms(game));
   }, { passive: true });
-  var opts = { diff: store.get("diff", "veterano"), time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), role: store.get("role", "rifle"), squad: store.get("squad", null) };
+  var opts = { diff: store.get("diff", "veterano"), time: store.get("time", "dusk"), q: store.get("q", touchCapable() ? "baja" : "alta"), vol: store.get("vol", { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get("fps", false), lim: [0, 30, 60, 120].includes(store.get("lim", 0)) ? store.get("lim", 0) : 0, role: store.get("role", "rifle"), squad: store.get("squad", null) };
   opts.nvg = store.get("nvg", "green");
   opts.ammo = store.get("ammo", {});
   if (!opts.ammo || typeof opts.ammo !== "object") opts.ammo = {};
@@ -101345,7 +101441,11 @@ void main(){
     mapPreview();
     lobby?.roleChanged();
   });
-  var setOpts = { opts, volumes: (v) => game.audio?.setVolumes(v), quality: (v) => game.renderer?.setQuality(v), fps: (v) => {
+  var pace2 = window.__pace = new Pace();
+  pace2.lim = opts.lim;
+  var setOpts = { opts, limit: (v) => {
+    pace2.lim = v;
+  }, volumes: (v) => game.audio?.setVolumes(v), quality: (v) => game.renderer?.setQuality(v), fps: (v) => {
     game.showFps = v;
   }, voice: sayVoice, arch: (v) => {
     opts.arch = v;
@@ -101932,6 +102032,8 @@ void main(){
     prog(0.12, "Inicializando WebGL");
     await tick2();
     const R10 = game.renderer = new Renderer(game, opts.q);
+    R10.pace = pace2;
+    pace2.gpu = 0;
     R10.setEnvironment(env2);
     R10.prepare();
     prog(0.18, "Pintando objetos y veh\xEDculos");
@@ -102651,7 +102753,7 @@ void main(){
     last2 = now2;
     const dt = Math.min(0.1, dtMs / 1e3);
     game.lost = (game.lost || 0) + dtMs / 1e3 - dt;
-    loadMs += (Math.min(120, dtMs) - loadMs) * 0.06;
+    loadMs += (Math.min(120, Math.max(0, dtMs - Math.max(0, pace2.period - 16.7))) - loadMs) * 0.06;
     const Q4 = game.load | 0;
     game.load = document.hidden ? 0 : loadMs > 40 ? 2 : loadMs > 24 ? Math.max(1, Q4 && loadMs > 32 ? Q4 : 1) : Q4 && loadMs > 18.5 ? 1 : 0;
     if (!game.paused && !game.ended && !zeus.frozen) {
@@ -102736,6 +102838,7 @@ void main(){
   function frame(now2) {
     if (!game.running && !game.ended) return;
     raf = requestAnimationFrame(frame);
+    if (!pace2.due(now2, { paused: game.paused && !zeus.on, away: !document.hasFocus() })) return;
     game.frameN = (game.frameN || 0) + 1;
     const dt = advance2(now2);
     const R10 = game.renderer, W5 = game.world, pc = game.player, me = pc.a, pa = viewActor();
@@ -102918,7 +103021,9 @@ void main(){
       const dk = game.env.dark ?? (game.night ? 1 : 0), eye = game.eyeA || (game.eyeA = new Eye()), k2 = eye.update(rt2, { dark: dk, nv: game.nvK, nvK: { amber: 0.55, white: 0.38 }[opts.nvg] || 0.3, indoor: W5.indoor(pa.x, pa.y), own: pa.flashlight, x: pa.lx, y: pa.ly, lights, los: (x, y2) => W5.los(pa.lx, pa.ly, 1.5, x, y2, 1.4) });
       R10.compShader.uniforms.uExpo = game.env.expo * game.adX * (Z3 ? dk > 0.5 ? 1.7 : 0.82 : pa.alive ? k2 : lerp(1, 0.8, dk));
     }
+    const cuenta = R10.timing();
     R10.frame({ haze: game.gunFx.haze, time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z3 || pa.ride && pa.ride.z > 3 ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? pa.mount ? pa.mount.z + 0.35 : pa.eyeZ : 0.5, r: game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt2 * 3)) }, post: post2 });
+    cuenta && cuenta();
     game.flo9 = 0;
     if (FL4) xfade.frame(R10, pa, FL4, dt);
     R10.adaptive(game.dtMs);

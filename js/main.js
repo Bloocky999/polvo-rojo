@@ -21,6 +21,7 @@ import { Theatre } from './ui/theatre.js';
 import { Ops } from './war/ops.js';
 import { CampaignUI } from './ui/campaign.js';
 import { bringBack } from './war/return.js';
+import { Pace } from './core/pace.js';
 import { Renderer, preheat } from './render/renderer.js';
 import { Scenery } from './render/scenery.js';
 import { WorkerGen } from './worker/gen.js';
@@ -131,7 +132,7 @@ const zooms = (g) => (g.case ? [0.95, 3.4] : [g.terr ? 0.34 : 0.42, 1.75]);
 addEventListener('wheel', (e) => { const d = e.deltaY || e.deltaX; if (d && game.running && !inp.locked && !game.mapOpen && (!e.ctrlKey || inp.held('ControlLeft') || inp.held('ControlRight'))) game.zoomT = clamp((game.zoomT || 1) * (d > 0 ? 0.9 : 1.11), ...zooms(game)); }, { passive: true });
 
 // ---------------------------------------------------------------- opciones y menús
-const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
+const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), lim: [0, 30, 60, 120].includes(store.get('lim', 0)) ? store.get('lim', 0) : 0, role: store.get('role', 'rifle'), squad: store.get('squad', null) };
 opts.nvg = store.get('nvg', 'green'); opts.ammo = store.get('ammo', {}); if (!opts.ammo || typeof opts.ammo !== 'object') opts.ammo = {};
 if (!ROLES[opts.role] || opts.role === 'leader') opts.role = 'rifle'; opts.dog = dogLook(store.get('dog', { b: 0, c: 0, n: 'Rex' })); if (!Array.isArray(opts.squad) || !opts.squad.length || opts.squad.length >= SQUAD_MAX || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
 function seg(id, key, cb) { const el = $(id); for (const b of el.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.v === opts[key]); b.onclick = () => { opts[key] = b.dataset.v; store.set(key, opts[key]); for (const c of el.querySelectorAll('button')) c.classList.toggle('on', c === b); cb && cb(opts[key]); }; } }
@@ -143,7 +144,8 @@ if (!opts.seed || (!opts.seedLock && opts.seed === store.get('seedUsed', -1) >>>
 bindVol(() => opts.vol); hookUi((e) => !e.closest('[data-mute]') && !!e.closest('#scrStart,#scrPause,#scrEnd,.modal'));
 for (const [k, q] of Object.entries(MODES)) if (!q.op) $('optMode').append(h('button', { type: 'button', data: { v: k, tip: q.s } }, icon(q.i), h('span', q.n))); $('optMap').hidden = !opts.arch;
 const menu = new Menu(opts); seg('optTime', 'time', () => { menu.summary(); lobby?.roleChanged(); }); seg('optDiff', 'diff', () => { if (opts.map === 'terr') mapPreview(); menu.summary(); }); seg('optMap', 'map', () => { mapPreview(); lobby?.roleChanged(); }); seg('optMode', 'mode', () => { mapPreview(); lobby?.roleChanged(); });
-const setOpts = { opts, volumes: (v) => game.audio?.setVolumes(v), quality: (v) => game.renderer?.setQuality(v), fps: (v) => { game.showFps = v; }, voice: sayVoice, arch: (v) => { opts.arch = v; store.set('arch', v); $('optMap').hidden = !v; if (!v && opts.map !== looseMap(opts.map)) $('optMap').querySelector('[data-v=proc]').click(); } }; new Settings($('setBox'), Object.assign({ main: 1 }, setOpts)); new Settings($('setBox2'), setOpts);
+const pace = (window.__pace = new Pace()); pace.lim = opts.lim;
+const setOpts = { opts, limit: (v) => { pace.lim = v; }, volumes: (v) => game.audio?.setVolumes(v), quality: (v) => game.renderer?.setQuality(v), fps: (v) => { game.showFps = v; }, voice: sayVoice, arch: (v) => { opts.arch = v; store.set('arch', v); $('optMap').hidden = !v; if (!v && opts.map !== looseMap(opts.map)) $('optMap').querySelector('[data-v=proc]').click(); } }; new Settings($('setBox'), Object.assign({ main: 1 }, setOpts)); new Settings($('setBox2'), setOpts);
 $('resume').onclick = () => { if (game.fsWanted) enterLock(); togglePause(false); }; $('again').onclick = () => toMenu();
 // reiniciar y abandonar salen de la partida: se pregunta antes, porque lo que no se haya guardado se pierde
 $('restart').onclick = async () => { if (await modal('Reiniciar', 'Empiezas otra vez en el mismo mapa, a la misma hora y con el mismo equipo. Lo que llevas de partida se pierde.', [[1, 'Reiniciar'], [0, 'Seguir jugando']])) { again(); } };
@@ -275,7 +277,7 @@ async function boot(cfg) {
   prog(0.02, mapK === 'proc' ? 'Generando ' + sectorName(seed).toLowerCase() : kz ? 'Trazando Karzhán' : terr ? 'Trazando el territorio' : 'Construyendo el distrito'); await tick(3);
   game.mode = mapK === 'proc' && missionOf(opts.mode) ? opts.mode : ''; if (caseOf(game.mode)) { const c = caseOf(game.mode); env = Object.assign(envAt(c.h), { label: c.clock }); } game.entry = mapK === 'proc' && opts.ent !== 'no' ? opts.ent : ''; /* 'no': sin llegada, ya en el sitio (pruebas) */ game.drawn = true; const gen = (game.gen = terr ? new WorkerGen(seed, TERR_SIZE, game.diff, kz) : null), W = buildWorld(game, { map: mapK, seed, env, size: TERR_SIZE, gen, cap: kz ? 64 : 34, war: kz ? (client ? null : KZ.war) : PL && PL.war, start, changes: camp && !client ? campUI.c.world : null }), D = game.D; if (gen) gen.T = game.terr;
   prog(0.12, 'Inicializando WebGL'); await tick();
-  const R = (game.renderer = new Renderer(game, opts.q)); R.setEnvironment(env); R.prepare();
+  const R = (game.renderer = new Renderer(game, opts.q)); R.pace = pace; pace.gpu = 0; R.setEnvironment(env); R.prepare();
   prog(0.18, 'Pintando objetos y vehículos'); await tick();
   game.fx = new FX(game); game.gunFx = new GunFx(game); game.views = new Views(game); game.scenery = new Scenery(game); if (!terr) { game.scenery.all(D.props); game.views.addDoors(game.doors.list); } await tick();
   if (!terr) game.scenery.marks(D.marks);
@@ -476,7 +478,7 @@ game.onInput = squadOrders;
 function advance(now) {
   const dtMs = (game.dtMs = last ? now - last : 16); last = now; const dt = Math.min(0.1, dtMs / 1000); game.lost = (game.lost || 0) + dtMs / 1000 - dt;
   // cuánto le cuesta a este ordenador: con los fotogramas por encima de 24 o 40 ms, los personajes piensan a turnos (game.js, minds)
-  loadMs += (Math.min(120, dtMs) - loadMs) * 0.06; const Q = game.load | 0; game.load = document.hidden ? 0 : loadMs > 40 ? 2 : loadMs > 24 ? Math.max(1, Q && loadMs > 32 ? Q : 1) : Q && loadMs > 18.5 ? 1 : 0;
+  loadMs += (Math.min(120, Math.max(0, dtMs - Math.max(0, pace.period - 16.7))) - loadMs) * 0.06; /* dibujar menos veces a propósito no es ir lento */ const Q = game.load | 0; game.load = document.hidden ? 0 : loadMs > 40 ? 2 : loadMs > 24 ? Math.max(1, Q && loadMs > 32 ? Q : 1) : Q && loadMs > 18.5 ? 1 : 0;
   if (!game.paused && !game.ended && !zeus.frozen) { acc += dt; let n = 0; while (acc >= DT && n < 5) { step(DT); acc -= DT; n++; } if (n >= 5) { game.lost += acc; acc = 0; } } else game.lost += dt; return dt;
 }
 // en red, con la ventana tapada o minimizada, el navegador deja de dibujar y la partida se congelaba para todos: un reloj aparte la sigue llevando
@@ -495,6 +497,7 @@ const xfade = {
 };
 function frame(now) {
   if (!game.running && !game.ended) return; raf = requestAnimationFrame(frame);
+  if (!pace.due(now, { paused: game.paused && !zeus.on, away: !document.hasFocus() })) return;
   game.frameN = (game.frameN || 0) + 1; const dt = advance(now);
   const R = game.renderer, W = game.world, pc = game.player, me = pc.a, pa = viewActor();
   const alpha = clamp(acc / DT, 0, 1), rt = game.paused ? 0 : dt;
@@ -556,7 +559,8 @@ function frame(now) {
   { const w = Z ? (zeus.nv ? 1 : 0) : pa.alive && pa.nvg ? 1 : 0; game.nvK = (game.nvK || 0) + (w - (game.nvK || 0)) * Math.min(1, rt * (w ? 7 : 12)); if (Math.abs(game.nvK - w) < 0.01) game.nvK = w; }
   // el ojo: adaptación a la oscuridad y al deslumbramiento
   { const dk = game.env.dark ?? (game.night ? 1 : 0), eye = game.eyeA || (game.eyeA = new Eye()), k = eye.update(rt, { dark: dk, nv: game.nvK, nvK: { amber: 0.55, white: 0.38 }[opts.nvg] || 0.3, indoor: W.indoor(pa.x, pa.y), own: pa.flashlight, x: pa.lx, y: pa.ly, lights, los: (x, y) => W.los(pa.lx, pa.ly, 1.5, x, y, 1.4) }); R.compShader.uniforms.uExpo = game.env.expo * game.adX * (Z ? (dk > 0.5 ? 1.7 : 0.82) : pa.alive ? k : lerp(1, 0.8, dk)); }
-  R.frame({ haze: game.gunFx.haze, time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z || (pa.ride && pa.ride.z > 3) ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post });
+  const cuenta = R.timing();
+  R.frame({ haze: game.gunFx.haze, time: game.time, flares: game.views.flares(), nv: [game.nvK, Math.cos(pa.aim), Math.sin(pa.aim), game.night ? 3.6 : 4.5], nvg: nvg(opts.nvg), lights, eye: Z || (pa.ride && pa.ride.z > 3) ? { x: cam.x, y: cam.y, z: 6, r: 150, all: 1 } : { x: pa.lx, y: pa.ly, z: pa.alive ? (pa.mount ? pa.mount.z + 0.35 : pa.eyeZ) : 0.5, r: (game.eyeR = lerp(game.eyeR || 66, sight(game, pa) + 4, Math.min(1, rt * 3))) }, post }); cuenta && cuenta();
   game.flo9 = 0; if (FL) xfade.frame(R, pa, FL, dt);
   R.adaptive(game.dtMs);
   game.audio.update(rt, { listener: Z ? { x: cam.x, y: cam.y } : { x: pa.x, y: pa.y }, indoor: !Z && W.indoor(pa.x, pa.y), night: game.night, trees: game.trees, player: me.alive ? { breath: pc.breath, heart: clamp((4300 - H.blood) / 1500, 0, 1) + (H.pain > 0.6 ? 0.3 : 0) } : { breath: 0, heart: 0 } });
