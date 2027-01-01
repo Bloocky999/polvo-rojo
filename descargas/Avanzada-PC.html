@@ -84788,7 +84788,7 @@ void main(){
         if (k) w.postMessage({ sound: k, sr });
       };
       try {
-        for (let i = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 2)); i--; ) {
+        for (let i = Math.max(1, Math.min(4, (navigator.hardwareConcurrency >> 1) - 1)); i--; ) {
           const w = hilo();
           W5.push(w);
           w.onerror = (e) => {

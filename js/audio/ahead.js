@@ -10,7 +10,7 @@ export function prepare() {
   me.p = new Promise((ok, no) => {
     const fin = (f, x) => { for (const w of W) w.terminate(); W.length = 0; f(x); };
     const sigue = (w) => { const k = Q.shift(); if (k) w.postMessage({ sound: k, sr }); };
-    try { for (let i = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 2)); i--;) { const w = hilo(); W.push(w); w.onerror = (e) => { e.preventDefault?.(); fin(no, new Error(e.message || 'sin hilo')); }; w.onmessage = (e) => { bank.set(e.data.key, e.data.L); me.n++; me.on?.(me.n / me.total); if (me.n === me.total) fin(ok, bank); else sigue(w); }; sigue(w); } } catch (e) { fin(no, e); }
+    try { for (let i = Math.max(1, Math.min(4, (navigator.hardwareConcurrency >> 1) - 1)); i--;) { const w = hilo(); W.push(w); w.onerror = (e) => { e.preventDefault?.(); fin(no, new Error(e.message || 'sin hilo')); }; w.onmessage = (e) => { bank.set(e.data.key, e.data.L); me.n++; me.on?.(me.n / me.total); if (me.n === me.total) fin(ok, bank); else sigue(w); }; sigue(w); } } catch (e) { fin(no, e); }
   }); me.p.catch((e) => console.warn('Sonidos sin hilo aparte:', e.message));
 }
 export async function bankFor(sr, onProgress) {
