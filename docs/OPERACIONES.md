@@ -32,7 +32,7 @@ En las plantas de arriba, donde no hay habitación se ve el suelo de la de abajo
   puestos, equipos y nombres.
 - `world/opsMaps.js`: los planos. `world/interior.js` los levanta y `world/furnish.js` amuebla cada habitación dejando sitio para andar.
 - `sim/raid.js`: `cast()` reparte a la gente, las pruebas, las bombas y las trampas desde la semilla (igual en todas las máquinas) y `Raid` lleva la misión.
-- `sim/doorkit.js` y `ui/doorwheel.js`: las puertas. `ui/mesa.js`: la mesa y el parte final.
+- `sim/doorkit.js` y `ui/doorwheel.js`: las puertas. `ui/sala.js` y `ui/mesa.js`: la comisaría y el parte final.
 
 ## Por dónde se entra
 
@@ -40,10 +40,14 @@ Se empieza siempre fuera (`inicio`), sin estar delante de ninguna puerta, y el a
 está en la calle, en el borde de la pantalla y el minimapa. A los de arriba (azotea, terraza, escalera de incendios, puente) se sube por una escala: F mantenida en su pie.
 Los compañeros que van contigo suben detrás, de uno en uno; los que tienen orden de quedarse, no (`Floors.act`, sim/floors.js).
 
-## El menú
+## La sala de la comisaría
 
-Una sola pantalla (`ui/mesa.js`): el caso, la maqueta del edificio, el equipo con la sala y los amigos, y las seis operaciones. Mientras carga no se cierra: enseña la barra y lo
-que lleva cada jugador.
+No hay menú: se está en la sala de la unidad (`ui/sala.js`) y cada cosa se abre pinchándola. El corcho lleva los casos, de menos a más; la pizarra, el plano del edificio;
+la mesa, el expediente y la llamada; la taquilla, el puesto, el arma y lo que va en la mochila; los cuatro de espaldas son el equipo y los amigos; el portón es la entrada.
+`ui/mesa.js` pinta lo que se abre en cada sitio. Mientras carga, la cámara se acerca al portón y enseña la barra y lo que lleva cada jugador.
+
+La foto de cada unidad se hace con `tools/escena/comisaria.py` (Blender). El mismo guion saca los puntos de la pantalla donde van el corcho, la pizarra y los papeles, y una
+máscara con las zonas que se pueden pinchar; `exporta.py` lo pasa a `img/menu/sala-*.webp`. Si se mueve la cámara hay que copiar los puntos nuevos a `PUNTOS` (sala.js).
 
 ## Plantas y escaleras
 

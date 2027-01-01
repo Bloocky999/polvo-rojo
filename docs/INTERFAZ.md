@@ -24,6 +24,7 @@ Una hoja de estilos (`css/polvo.css`), un módulo de piezas (`js/ui/kit.js`) y u
 | `planner.js` | Operaciones y su ficha: filas que enseñan lo elegido y se abren para cambiarlo. El mapa vuela a la zona |
 | `guns.js` | Armas en dibujo vectorial plano, a escala, por trazados SVG |
 | `bench.js` | El arma montada: cargador, supresor, empuñadura y M203 como piezas que se arrastran. La misma en el menú y en la partida; `drawBuilt()` la dibuja con sus piezas en el rótulo |
+| `sala.js`, `mesa.js` | La comisaría desde la que se preparan las operaciones. Ver OPERACIONES.md |
 | `equip.js` | Equipamiento y arsenal: la mesa del arma en el centro y un estante del que se arrastra a las bolsas |
 | `campaign.js` | Campaña: situación, fuerzas, logística e historial |
 | `record.js` | Hoja de servicio, en `localStorage` |
