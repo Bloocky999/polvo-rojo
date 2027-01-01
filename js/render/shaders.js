@@ -260,9 +260,8 @@ void gRubble(vec2 p,out vec3 c,out float h){ vec3 v=voro(p*4.6), v2=voro(p*13.+3
   vec3 cc=mix(vec3(0.6,0.58,0.54),vec3(0.76,0.71,0.63),v.z); cc=mix(cc,vec3(0.55,0.35,0.25),step(.82,v.z)*0.8);
   float ed=smoothstep(0.,.09,v.y); c=cc*(0.55+0.45*ed)*(0.85+0.2*vn(p*52.)); c=mix(c,vec3(0.68,0.62,0.52),smoothstep(.55,.9,v2.x)*0.5); h=ed*(1.-v.x)*1.2+(1.-v2.x)*0.3; }
 // interiores de ciudad: moqueta, linóleo, chapa de barco y mármol
-void gCarpet(vec2 p,int v,out vec3 c,out float h){ float f=vn(p*120.)*.6+vn(p*67.)*.4; vec3 b= v==0?vec3(.47,.27,.225):v==1?vec3(.46,.50,.54):v==2?vec3(.40,.43,.36):v==4?vec3(.22,.28,.37):v==5?vec3(.60,.56,.49):vec3(.56,.48,.37); if(v==4){ vec2 q=fract(p/.3+vec2(0.,step(1.,mod(floor(p.x/.3),2.))*.5))-.5; b=mix(b,vec3(.60,.52,.34),1.-smoothstep(.06,.09,length(q))); }
-  if(v==0||v==2){ vec2 q=abs(fract(p/.62)-.5); float m=smoothstep(.03,.0,abs(q.x+q.y-.34)), d=1.-smoothstep(.05,.075,length(fract(p/.62+.5)-.5)); b=mix(b,v==0?vec3(.56,.42,.27):vec3(.48,.43,.28),max(m,d)*.55); }
-  else if(v==1){ vec2 t=fract(p/.5); float s=mod(floor(p.x/.5)+floor(p.y/.5),2.); b*=.95+.1*step(.5,fract((s>.5?p.x:p.y)*24.)); b*=1.-.18*(1.-smoothstep(.0,.012,min(min(t.x,1.-t.x),min(t.y,1.-t.y))*.5)); }
+void gCarpet(vec2 p,int v,out vec3 c,out float h){ float f=vn(p*120.)*.6+vn(p*67.)*.4; vec3 b= v==0?vec3(.42,.37,.33):v==1?vec3(.46,.50,.54):v==2?vec3(.42,.44,.41):v==4?vec3(.31,.345,.385):v==5?vec3(.56,.53,.47):vec3(.50,.46,.40);
+  if(v==1){ vec2 t=fract(p/.5); float s=mod(floor(p.x/.5)+floor(p.y/.5),2.); b*=.97+.06*step(.5,fract((s>.5?p.x:p.y)*24.)); b*=1.-.14*(1.-smoothstep(.0,.012,min(min(t.x,1.-t.x),min(t.y,1.-t.y))*.5)); }
   c=b*(.78+.36*f)*(.92+.14*fbm(p*.7,3)); h=f*.5; }
 void gLino(vec2 p,int v,out vec3 c,out float h){ vec3 b= v==0?vec3(.68,.70,.68):v==1?vec3(.52,.57,.60):vec3(.66,.63,.56); float f=vn(p*34.)*.5+vn(p*9.)*.5; c=b*(.93+.11*f); c=mix(c,c*.72,step(.965,vn(p*55.))*.6);
   if(v==2){ vec2 g=fract(p/.6); float e=min(min(g.x,1.-g.x),min(g.y,1.-g.y))*.6; c*=.96+.08*mod(floor(p.x/.6)+floor(p.y/.6),2.); c*=1.-.35*(1.-smoothstep(.002,max(.007,AA*1.4),e)); } c*=1.-.10*smoothstep(.55,.8,fbm(p*.55+4.,3)); h=.3; }
