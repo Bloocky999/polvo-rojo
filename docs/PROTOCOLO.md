@@ -245,3 +245,7 @@ Al acabar, `Lobby.resume()` devuelve a todos a la misma sala con la conexión ab
 - `{ t: 'raid', k }`: `shout` (alguien grita «¡Policía!») y `dark` (han cortado la luz).
 - El invitado pide con `opact`: `puerta:<qué>:<puerta>`, `puerta:grito`, `puerta:taser:<rumbo>` y `puerta:boom`. Lo demás (pruebas, civiles, bombas, salir) son acciones de la misión, como siempre.
 
+
+## Interiores nuevos (uc-v18)
+
+- Ningún mensaje cambia. Sube la versión porque los muebles salen de la semilla en cada máquina y con otra receta no coincidirían.
