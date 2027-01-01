@@ -202,6 +202,8 @@ export const ROLES = {
 };
 // el perro: sin armas ni mochila (sim/dog.js). No está en ROLE_ORDER: solo lo elige un jugador para sí
 ROLES.k9 = { name: 'Perro', tag: 'K9', desc: 'Sin armas ni inventario: corre, huele, muerde y ladra. Encuentra bombas y gente escondida, sigue el rastro de un rehén y lleva munición y vendas en las alforjas.', stats: { fuego: 0, movilidad: 5, alcance: 1, apoyo: 4 }, gear: { primary: 'w_m4', pack: 'pack_assault', rig: [], pockets: [], packItems: [] } };
+// el jefe de equipo solo se elige en las operaciones, donde lleva la dotación de su unidad (units.js); tampoco está en ROLE_ORDER
+ROLES.leader = { name: 'Jefe de equipo', tag: 'JEF', desc: 'Dirige la entrada: fusil, aturdidoras y táser.', stats: ROLES.rifle.stats, gear: ROLES.rifle.gear };
 export const ROLE_ORDER = ['rifle', 'mg', 'gren', 'medic', 'dmr', 'assault', 'at', 'ammo'];
 // --- reparto de munición (municionero)
 // De quien se simula en otra máquina no hay inventario aquí: netAmmo es lo que esa máquina cuenta de él dos veces por

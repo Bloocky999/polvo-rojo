@@ -133,7 +133,7 @@ addEventListener('wheel', (e) => { const d = e.deltaY || e.deltaX; if (d && game
 // ---------------------------------------------------------------- opciones y menús
 const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
 opts.nvg = store.get('nvg', 'green'); opts.ammo = store.get('ammo', {}); if (!opts.ammo || typeof opts.ammo !== 'object') opts.ammo = {};
-if (!ROLES[opts.role]) opts.role = 'rifle'; opts.dog = dogLook(store.get('dog', { b: 0, c: 0, n: 'Rex' })); if (!Array.isArray(opts.squad) || !opts.squad.length || opts.squad.length >= SQUAD_MAX || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
+if (!ROLES[opts.role] || opts.role === 'leader') opts.role = 'rifle'; opts.dog = dogLook(store.get('dog', { b: 0, c: 0, n: 'Rex' })); if (!Array.isArray(opts.squad) || !opts.squad.length || opts.squad.length >= SQUAD_MAX || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
 function seg(id, key, cb) { const el = $(id); for (const b of el.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.v === opts[key]); b.onclick = () => { opts[key] = b.dataset.v; store.set(key, opts[key]); for (const c of el.querySelectorAll('button')) c.classList.toggle('on', c === b); cb && cb(opts[key]); }; } }
 // mapa: generado (nueva semilla en cada partida, salvo que se pida repetir) o el sector Bravo
 // Bravo y Territorio están archivados: siguen en el código y se juegan igual, pero solo salen en la lista si se piden en Ajustes, Interfaz
@@ -234,8 +234,8 @@ async function despliega() {
   if (lobby.state === 'host') return lobby.start();
   if (lobby.state === 'client') return false;
   if ($('optFs')?.checked !== false) { game.fsWanted = true; enterLock(); }
-  $('go').disabled = true; $('go').textContent = 'Preparando…'; game.booting = true; lockMenu();
-  try { let cfg = null; if (menu.camp && !caseOf(opts.mode)) { const P = theatre.deploy(), d = await campUI.depart(P, [{ name: 'Tú', role: opts.role }]); lobby.held = P; cfg = { roster: d.roster, me: 0, time: d.night ? 'night' : 'dusk', map: 'terr', seed: campUI.c.seed, solo: 1, camp: { n: d.n, crew: d.crew, clock: d.clock, name: campUI.c.name } }; opts.time0 = opts.time; } await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); $('go').disabled = false; $('go').textContent = 'Reintentar'; game.booting = false; }
+  $('go').disabled = true; $('go').textContent = 'Preparando…'; game.booting = true;
+  try { lockMenu(); let cfg = null; if (menu.camp && !caseOf(opts.mode)) { const P = theatre.deploy(), d = await campUI.depart(P, [{ name: 'Tú', role: opts.role }]); lobby.held = P; cfg = { roster: d.roster, me: 0, time: d.night ? 'night' : 'dusk', map: 'terr', seed: campUI.c.seed, solo: 1, camp: { n: d.n, crew: d.crew, clock: d.clock, name: campUI.c.name } }; opts.time0 = opts.time; } await boot(cfg); } catch (e) { console.error(e); prog(1, 'Error: ' + e.message); $('go').disabled = false; $('go').textContent = 'Reintentar'; game.booting = false; }
 }
 $('go').onclick = () => despliega();
 async function startNet(cfg, T) {

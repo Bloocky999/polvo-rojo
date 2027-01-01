@@ -21299,6 +21299,7 @@ void main(void)\r
     }
   };
   ROLES.k9 = { name: "Perro", tag: "K9", desc: "Sin armas ni inventario: corre, huele, muerde y ladra. Encuentra bombas y gente escondida, sigue el rastro de un reh\xE9n y lleva munici\xF3n y vendas en las alforjas.", stats: { fuego: 0, movilidad: 5, alcance: 1, apoyo: 4 }, gear: { primary: "w_m4", pack: "pack_assault", rig: [], pockets: [], packItems: [] } };
+  ROLES.leader = { name: "Jefe de equipo", tag: "JEF", desc: "Dirige la entrada: fusil, aturdidoras y t\xE1ser.", stats: ROLES.rifle.stats, gear: ROLES.rifle.gear };
   var ROLE_ORDER = ["rifle", "mg", "gren", "medic", "dmr", "assault", "at", "ammo"];
   var needsOf = (a) => {
     if (a.remote) return a.netAmmo && WEAPONS[a.netAmmo.w] ? { w: WEAPONS[a.netAmmo.w], gl: !!a.netAmmo.gl, n: a.netAmmo.n } : null;
@@ -96736,10 +96737,15 @@ void main(){
         store.set("mode", o.mode);
         this.change();
       }
-      if (nuevo) this.pinta();
+      if (nuevo) {
+        if (o.role === "rifle" && store.get("opJefe", 0)) this.role("leader");
+        this.pinta();
+      }
       this.crew();
     }
+    // el jefe solo existe aquí: al salir se vuelve a fusilero, y al entrar otra vez se recupera
     close() {
+      if (this.opts.role === "leader") this.role("rifle");
       this.el.hidden = true;
       this.carga = null;
       this.abre("");
@@ -97071,6 +97077,7 @@ void main(){
         if (gun) drawGunVector(c.getContext("2d"), gun.gun, 200, 74, 0.03);
         B.append(h("button", { type: "button", class: "pu" + (k === k0 ? " on" : ""), onclick: () => {
           o.opGun = "";
+          store.set("opJefe", k === "leader" ? 1 : 0);
           this.role(k);
           this.puestos(C14);
           this.change();
@@ -97787,7 +97794,7 @@ void main(){
   }
 
   // js/net/transport.js
-  var PROTO = "uc-v21";
+  var PROTO = "uc-v22";
   var ID_PREFIX = "urbancombat-uc-v1-";
   var ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   var newCode = () => Array.from({ length: 5 }, () => ALPHA[Math.random() * ALPHA.length | 0]).join("");
@@ -101291,7 +101298,7 @@ void main(){
   opts.nvg = store.get("nvg", "green");
   opts.ammo = store.get("ammo", {});
   if (!opts.ammo || typeof opts.ammo !== "object") opts.ammo = {};
-  if (!ROLES[opts.role]) opts.role = "rifle";
+  if (!ROLES[opts.role] || opts.role === "leader") opts.role = "rifle";
   opts.dog = dogLook(store.get("dog", { b: 0, c: 0, n: "Rex" }));
   if (!Array.isArray(opts.squad) || !opts.squad.length || opts.squad.length >= SQUAD_MAX || opts.squad.some((r) => !ROLES[r])) opts.squad = squadRoles(opts.role);
   function seg3(id, key, cb) {
@@ -101798,8 +101805,8 @@ void main(){
     $6("go").disabled = true;
     $6("go").textContent = "Preparando\u2026";
     game.booting = true;
-    lockMenu();
     try {
+      lockMenu();
       let cfg = null;
       if (menu.camp && !caseOf2(opts.mode)) {
         const P5 = theatre.deploy(), d = await campUI.depart(P5, [{ name: "T\xFA", role: opts.role }]);
