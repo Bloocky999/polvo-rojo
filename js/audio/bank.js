@@ -334,8 +334,9 @@ function ir(type, sr, r) {
   normPair(out[0], out[1], 0.6); return out;
 }
 // ------------------------------------------------------------------ construcción
-export async function buildBank(sr, onProgress) {
-  const bank = new Map(), jobs = [];
+// la lista de lo que hay que hacer: [clave, cuántas variantes, cómo]. Cada sonido sale de su propia semilla, así que da igual quién lo haga y en qué orden
+function plan(sr) {
+  const jobs = [];
   const J = (key, n, fn) => jobs.push([key, n, fn]);
   for (const w in GP) J('gun_' + w, 5, (r) => gunClose(sr, r, GP[w])); for (const w in FARP) if (w !== 'pkm' && w !== 'dshk') { // esas dos, como la M249, la M240B y la M2, son grabadas (boomBank.js)
     J('gunm_' + w, 3, (r) => gunDistant(sr, r, FARP[w], false)); J('gund_' + w, 3, (r) => gunDistant(sr, r, FARP[w], true)); }
@@ -351,10 +352,16 @@ export async function buildBank(sr, onProgress) {
   J('expl_close', 3, (r) => explClose(sr, r)); J('expl_far', 2, (r) => explFar(sr, r)); J('gl_launch', 3, (r) => glLaunch(sr, r)); J('gren_bounce', 5, (r) => grenBounce(sr, r)); J('gren_pin', 2, (r) => grenPin(sr, r)); J('mort_fire', 3, (r) => mortFire(sr, r)); J('mort_whistle', 3, (r) => mortWhistle(sr, r)); J('mort_pop', 2, (r) => mortPop(sr, r)); J('mine_find', 1, (r) => mineFind(sr, r));
   J('birds', 8, (r) => birds(sr, r)); J('cricket', 4, (r) => cricket(sr, r)); J('dog', 3, (r) => dog(sr, r)); J('boom', 3, (r) => boom(sr, r)); J('heli', 1, (r) => heli(sr, r));
   for (const t in IRT) J('ir_' + t, 1, (r) => ir(t, sr, r));
-  let done = 0; const total = jobs.reduce((s, j) => s + j[1], 0);
-  for (const [key, n, fn] of jobs) {
-    const arr = []; for (let v = 0; v < n; v++) { arr.push(fn(new RNG(key.length * 7919 + v * 104729 + 17))); done++; }
-    bank.set(key, arr); if (onProgress) onProgress(done / total, key);
+  return jobs;
+}
+const variants = ([key, n, fn]) => Array.from({ length: n }, (_, v) => fn(new RNG(key.length * 7919 + v * 104729 + 17)));
+// para repartirlo entre hilos (ahead.js): las claves, y hacer una suelta
+export const soundKeys = (sr) => plan(sr).map((j) => j[0]);
+let P = null; export function makeSound(sr, key) { if (!P || P.sr !== sr) P = { sr, m: new Map(plan(sr).map((j) => [j[0], j])) }; return variants(P.m.get(key)); }
+export async function buildBank(sr, onProgress) {
+  const bank = new Map(), jobs = plan(sr); let done = 0; const total = jobs.reduce((s, j) => s + j[1], 0);
+  for (const j of jobs) {
+    const key = j[0]; bank.set(key, variants(j)); done += j[1]; if (onProgress) onProgress(done / total, key);
     await new Promise((res) => setTimeout(res, 0));
   }
   return bank;

@@ -23,7 +23,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           node -e "const c=require('crypto'),f=require('fs'),k=c.generateKeyPairSync('ed25519');f.writeFileSync('prueba.pem',k.privateKey.export({type:'pkcs8',format:'pem'}));f.writeFileSync('prueba.pub',k.publicKey.export({type:'spki',format:'der'}).subarray(-32).toString('base64'))"
           $env:AVANZADA_CLAVE = Get-Content prueba.pub
-          cargo build --release --locked --target-dir target-prueba
+          cargo build --release --locked --target-dir target-prueba --config profile.release.lto=false --config profile.release.codegen-units=16
           if ($LASTEXITCODE) { exit 1 }
       - name: Instalador
         run: |

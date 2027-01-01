@@ -14,7 +14,8 @@ import { BOOM } from './boomBank.js';
 import { HAND } from './handBank.js';
 import { BoomSound } from './boom.js';
 import { FieldRunner } from './field.js';
-import { buildBank, MANIFEST } from './bank.js';
+import { MANIFEST } from './bank.js';
+import { bankFor } from './ahead.js';
 import { unitTongue, loadUnits, clip, radioize, LINES, speechDur, loadVoices } from './speech.js';
 import { clamp, rnd, R, dist } from '../core/util.js';
 import { GM } from '../world/materials.js';
@@ -52,7 +53,7 @@ export class AudioEngine {
      this.muffle.connect(this.master); this.master.connect(await output(C)); this.vox = new Voices(C);
     this.tin = C.createOscillator(); this.tin.frequency.value = 6100; this.tinG = C.createGain(); this.tinG.gain.value = 0; this.tin.connect(this.tinG); this.tinG.connect(this.master); this.tin.start();
     if (prev) this.buf = prev.buf; else {
-      const bank = await buildBank(C.sampleRate, onProgress);
+      const bank = await bankFor(C.sampleRate, onProgress);
       this.buf = new Map();
       for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
       for (const M of await Promise.all([realBank(C), realBank(C, null, BOOM), realBank(C, null, HAND)])) for (const [k, L] of M) this.buf.set(k, L); // montar piezas, disparos con supresor, explosiones, chasquidos, recargas y casquillos: de grabaciones

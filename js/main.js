@@ -33,6 +33,7 @@ import { entries, pickEntry } from './world/entries.js';
 import { Approach } from './render/approach.js';
 import { Wires } from './ui/wires.js';
 import { newGame, buildWorld, deploy, stepWorld, issueOrder, checkEnd, clearRoute, MAP_W, MAP_H, sight } from './sim/game.js';
+import { prepare } from './audio/ahead.js';
 import { AudioEngine } from './audio/engine.js';
 import { ENV } from './world/env.js';
 import { envAt, H0 } from './sim/clock.js';
@@ -256,14 +257,14 @@ const NET_HOOKS = {
   end: (win, why, done) => endGame(win, why, done),
 };
 
-setTimeout(() => warm(wardrobe()), 1200); // la ropa de todos se va dibujando mientras se está en el menú
+setTimeout(() => { warm(wardrobe()); prepare(); }, 1200); // la ropa de todos se va dibujando mientras se está en el menú
 let SND = null, own = null; // sonidos ya hechos de la partida anterior, y lo que había en la página antes de empezar esta
 async function boot(cfg) {
   arena.live = true; own = new Set(document.body.children); if (!SND) store.set('again', null);
   const N = game.net, client = !!N && !N.isHost;
   // dificultad: en red manda la del anfitrión, que es quien simula la milicia
   const camp = cfg && cfg.camp, kzT = !camp && opts.map === 'karz'; let env = Object.assign({}, ENV[cfg ? cfg.time : opts.time]); if (camp && camp.clock) { const [hh, mm] = String(camp.clock).split(':').map(Number); if (Number.isFinite(hh)) env = Object.assign(envAt(hh + (mm || 0) / 60), { label: camp.clock }); } // en campaña, la luz de la hora a la que se sale game.diff = camp && !client ? campUI.c.w.diff : opts.diff;
-  game.audio = new AudioEngine(game); const audioP = game.audio.init((p, k) => prog(0.45 + p * 0.45, 'Sintetizando sonido: ' + k), SND);
+  game.audio = new AudioEngine(game); const audioP = game.audio.init((p) => prog(0.45 + p * 0.45, 'Preparando el sonido'), SND);
   // mapa: el sector Bravo o uno generado con la semilla (en red, la del anfitrión: el mismo plano en todas las máquinas)
   const mapK = camp ? 'terr' : ['bravo', 'terr', 'karz'].includes(opts.map) ? opts.map : 'proc', kz = mapK === 'karz', terr = mapK === 'terr' || kz, seed = (camp ? cfg.seed : opts.seed) >>> 0; if (mapK === 'proc' && !opts.seedLock) store.set('seedUsed', seed);
   if (kz && !client) await KZ.open(); if (kzT) env = envAt((KZ.on && !client && KZ.st && KZ.st.h) || H0); const PL = terr && !kz && !client ? (camp ? lobby.held : theatre.deploy()) : null, start = kz ? (client ? cfg.start : KZ.start) : terr ? (PL ? PL.start : cfg.start) : null;

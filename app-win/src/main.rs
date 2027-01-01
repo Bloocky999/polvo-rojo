@@ -49,6 +49,7 @@ mod ventana {
     /// Cambia este programa por el nuevo ya bajado. Windows deja renombrar un .exe en marcha, aunque no borrarlo: el viejo se borra la próxima vez.
     fn cambiar(j: &Juego) {
         let (Some(n), Ok(yo)) = (j.programa(), std::env::current_exe()) else { return };
+        if std::fs::read(&n).is_ok_and(|a| std::fs::read(&yo).is_ok_and(|b| a == b)) { return; }
         let (viejo, otro) = (yo.with_extension("viejo"), yo.with_extension("nuevo"));
         if std::fs::copy(&n, &otro).is_err() { return; }
         let _ = std::fs::remove_file(&viejo);
