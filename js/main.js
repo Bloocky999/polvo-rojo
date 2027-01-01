@@ -123,7 +123,9 @@ addEventListener('mousedown', (e) => { game.audio?.resume(); if (inp.locked || (
 addEventListener('mouseup', (e) => { if (e.button === 0) inp.mouseL = false; if (e.button === 2) inp.mouseR = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 // agachado se lleva Ctrl pulsado, y corriendo Mayús, que convierte la rueda en desplazamiento de lado: el zoom vale igual
-addEventListener('wheel', (e) => { const d = e.deltaY || e.deltaX; if (d && game.running && !inp.locked && !game.mapOpen && (!e.ctrlKey || inp.held('ControlLeft') || inp.held('ControlRight'))) game.zoomT = clamp((game.zoomT || 1) * (d > 0 ? 0.9 : 1.11), game.terr ? 0.34 : 0.42, 1.75); }, { passive: true });
+// lo que se puede alejar y acercar la cámara con la rueda. Dentro de un edificio, de cerca
+const zooms = (g) => (g.case ? [0.95, 3.4] : [g.terr ? 0.34 : 0.42, 1.75]);
+addEventListener('wheel', (e) => { const d = e.deltaY || e.deltaX; if (d && game.running && !inp.locked && !game.mapOpen && (!e.ctrlKey || inp.held('ControlLeft') || inp.held('ControlRight'))) game.zoomT = clamp((game.zoomT || 1) * (d > 0 ? 0.9 : 1.11), ...zooms(game)); }, { passive: true });
 
 // ---------------------------------------------------------------- opciones y menús
 const opts = { diff: store.get('diff', 'veterano'), time: store.get('time', 'dusk'), q: store.get('q', touchCapable() ? 'baja' : 'alta'), vol: store.get('vol', { master: 0.85, sfx: 1, amb: 0.8 }), fps: store.get('fps', false), role: store.get('role', 'rifle'), squad: store.get('squad', null) };
@@ -290,7 +292,7 @@ async function boot(cfg) {
   game.events.on('floor', (a, d) => { if (a === viewActor() || a === game.player.a) { R.cam.x += d; game.far = null; } });
   game.events.on('dark', () => { R.lamps.cut = 1; game.lights = game.lights.filter((l) => !l.on || l.kind === 'lamp' && l.out); game.night = true; R.rebake(); });
   game.events.on('env', (E) => { game.renderer.setEnvironment(E); game.renderer.rebake(); const s = E.sun, h = Math.hypot(s[0], s[1]) || 1; game.sunShadow = [(-s[0] / h) * (h / s[2]), (-s[1] / h) * (h / s[2])]; $('objK').textContent = `${D.name}, ${E.label}`; });
-  if (touchCapable() && !game.touch) { { const antes = new Set(document.body.children); game.touch = new TouchControls(game, inp); for (const e of document.body.children) if (!antes.has(e)) own.add(e); } game.zoomT = Math.min(game.zoomT || 1, 0.8); }
+  if (touchCapable() && !game.touch) { { const antes = new Set(document.body.children); game.touch = new TouchControls(game, inp); for (const e of document.body.children) if (!antes.has(e)) own.add(e); } game.zoomT = Math.min(game.zoomT || 1, game.case ? 1.2 : 0.8); }
   const tree = (p) => p.type === 'palm' || p.type === 'olive' || p.type === 'shrub'; game.trees = D.props.filter(tree);
   await audioP; prog(0.95, 'Colocando fuentes de sonido'); game.audio.setVolumes(opts.vol);
   for (const e of D.emitters) game.audio.addEmitter(e.key, e.x, e.y, e.gain);
@@ -305,7 +307,7 @@ async function boot(cfg) {
     game.audio.prewarm(L); }
   game.events.on('over', async (win, why, done) => { if (game.ended || game.closing) return; if (camp && !client && done) { game.closing = true; game.running = false; try { const out = await campUI.finish(bringBack(game, done)); if (out) { done.fx = out.fx; done.saved = out.saved; } } catch (e) { console.error(e); done.fx = ['No se ha podido guardar el resultado: ' + e.message]; } } N?.send({ t: 'end', win, why: why || '', d: done }); endGame(win, why, done); });
   if (N) N.attach();
-  R.cam.x = pa.x - 6; R.cam.y = pa.y; R.cam.zoom = 1; game.zoomT = 1;
+  R.cam.x = pa.x - 6; R.cam.y = pa.y; R.cam.zoom = game.zoomT = game.case ? (touchCapable() ? 1.2 : 1.5) : 1;
   $('objK').textContent = `${D.name}, ${env.label}`;
   prog(0.98, 'Preparando la gráfica'); await tick(); await R.warm({ time: 0, flares: [], nv: [0, 1, 0, 4.5], nvg: nvg(opts.nvg), lights: [], eye: { x: pa.lx, y: pa.ly, z: 1.6, r: 66 }, post: { fx: [0, 0, 0, 0], fx2: [0, 0, 0, 0], grain: 0.03 } }, (ms) => new Promise((r) => setTimeout(r, ms)));
   prog(1, 'Listo'); await tick();

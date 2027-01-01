@@ -25,6 +25,15 @@ De 1 a 4 jugadores. Seis edificios cerrados con varias plantas, dos del SWAT de 
 Cada planta es un trozo de mapa aparte, puesto al lado de los demás, y la escalera se construye igual en todos, en el mismo sitio. A mitad del descansillo se pasa
 de una copia a otra sin que se note (`sim/floors.js`): la cámara salta lo mismo que la persona. Las rutas, los ruidos, los disparos y a quién se ve se cosen alrededor.
 
+## Muebles y luz
+
+- `world/furnish.js` tiene una receta por tipo de sala y la adapta al edificio y al nombre de la sala (un laboratorio no es un taller de relojero). Primero los muebles, luego lo
+  colgado de la pared y al final lo que hay por el suelo, que no estorba el paso. Si no se puede ir de una puerta a otra o queda poco sitio, quita muebles.
+- Los dibujos están en `render/paintIn.js` y `render/paintHome.js`; sus medidas, en `world/props.js`.
+- `LUZ` (interior.js) dice qué muebles alumbran: lámparas, teles, pantallas, acuarios, la chimenea, las barras. Cada luz lleva su color, que se hornea con ella
+  (`LAMP_FS`), y además rebota en las paredes. Una sala apagada nunca queda negra del todo.
+- La cámara tiene su propio margen en este modo: de 0,95 a 3,4, y empieza en 1,5 (`zooms`, main.js).
+
 ## Sospechosos y reglas
 
 - P grita «¡Policía!» (también los compañeros). Que obedezcan depende de lo que aguante cada uno, la sorpresa, cuántos le apuntan, si está herido o aturdido y si tiene
