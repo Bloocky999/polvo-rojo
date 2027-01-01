@@ -4,7 +4,7 @@
 const T = (d, o = {}) => Object.assign({ d }, o);
 export const GEST = {
   // manos en algo
-  search: T(9, { kneel: 1, loop: 1 }), trunk: T(9, { loop: 1 }), pouch: T(9, { loop: 1 }), disarm: T(4, { kneel: 1 }), plant: T(3.5, { kneel: 1 }), grab: T(2), take: T(1.5), untie: T(3, { kneel: 1 }), cuff: T(3, { kneel: 1 }), ram: T(1), taser: T(0.5), mend: T(2.6, { kneel: 1 }),
+  search: T(9, { kneel: 1, loop: 1 }), trunk: T(9, { loop: 1 }), pouch: T(9, { loop: 1 }), disarm: T(4, { kneel: 1 }), plant: T(3.5, { kneel: 1 }), grab: T(2), take: T(1.5), untie: T(3, { kneel: 1 }), cuff: T(3, { kneel: 1 }), ram: T(1), taser: T(0.5), spray: T(0.75), mend: T(2.6, { kneel: 1 }),
   duda: T(3, { loop: 1 }), trylock: T(0.7), check: T(2.2), throwlow: T(0.85),
   // con otros
   talk: T(3), shake: T(1.4), stap: T(0.55),

@@ -112,6 +112,7 @@ export const AMMO = {
   jhp9: { cal: '9', name: '9 mm JHP', short: 'JHP', pen: 1.8, plate: 0.6, dmg: 1.4, d: 'Expansiva: mucho más daño en carne, casi nada contra protección.' },
   buck: { cal: '12g', name: '12/70 00 Buck', short: 'BUCK', d: 'Nueve perdigones de 8,4 mm. Devastador de cerca, se dispersa con la distancia.' },
   slug: { cal: '12g', name: '12/70 Slug', short: 'SLUG', pellets: 1, E: 7.2, dmg: 4.8, k: 0.55, pen: 0.8, plate: 0.8, d: 'Bala única de 28 g: alcance y penetración en puertas y chapa.' },
+  bean: { cal: '12g', name: '12/70 de goma', short: 'GOMA', pellets: 1, E: 0.42, dmg: 0.1, k: 3.2, pen: 0, plate: 0, v: 0.24, soft: 1, d: 'Saquito de goma de 40 g: dobla a quien lo recibe y no atraviesa nada. De cerca y a la cabeza puede matar. No abre cerraduras.' },
   he40: { cal: '40', name: 'M433 HEDP', short: 'HEDP', d: 'Doble propósito: fragmentación y carga hueca ligera.' },
   pg7v: { cal: 'pg7', name: 'PG-7V', short: 'PG-7V', d: 'Cohete de carga hueca.' },
   at4heat: { cal: '84', name: 'AT4 HEAT', short: 'HEAT', d: 'Carga hueca: perfora 420 mm de blindaje. Contra vehículos y blindados; contra gente, poca metralla. Necesita espacio libre detrás.' },
@@ -126,6 +127,6 @@ const AW = new Map();
 export function ammoW(w, ammo) {
   const A = AMMO[ammo]; if (!A || ammo === AMMO_DEF[CAL[w.magType]]) return w; const key = w.id + '|' + ammo; let r = AW.get(key); if (r) return r;
   r = Object.assign(Object.create(w), { ammo, E0: w.E0 * (A.E || 1), dmg: w.dmg * (A.dmg || 1), pen: A.pen || 1, plate: A.plate || 1, k: w.k * (A.k || 1) });
-  if (A.tracer) r.tracer = 1; if (A.pellets) r.pellets = A.pellets; AW.set(key, r); return r;
+  if (A.tracer) r.tracer = 1; if (A.pellets) r.pellets = A.pellets; if (A.v) r.v0 = w.v0 * A.v; if (A.soft) { r.soft = 1; r.pen = r.plate = 0.01; } AW.set(key, r); return r;
 }
 export const reserve = (gun) => gun.mags.reduce((s, v) => s + v, 0);

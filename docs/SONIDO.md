@@ -77,3 +77,7 @@ margen, hasta 100 (`uc2.snd`). Con el juego ahogado (`g.load`) también se alige
 - **Explosiones**: misma ley con más alcance según la carga. Llevan realce por encima de 650 Hz (`shelf`): eran casi todo graves de menos de 120 Hz, que muchos cascos y
   altavoces no dan. Apartan el resto del sonido hasta 17 dB.
 - `tests/distancia.mjs` graba la salida real del motor a diez distancias y mide sonoridad y espectro.
+
+## Gas y máscara
+
+`audio/gasBank.js`, hecho con `tools/sonidos/gas.py`. Son grabaciones CC0: once toses de freesound.org tomadas de ESC-50 (solo los clips con licencia CC0), el siseo y el espray de «100 CC0 SFX 2» de rubberduck, y una respiración de movethemoon filtrada como dentro de una máscara.

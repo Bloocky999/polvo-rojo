@@ -12,6 +12,7 @@ import { dustAt } from '../sim/storm.js';
 import { realBank } from './realBank.js';
 import { BOOM } from './boomBank.js';
 import { HAND } from './handBank.js';
+import { GAS } from './gasBank.js';
 import { BoomSound } from './boom.js';
 import { FieldRunner } from './field.js';
 import { MANIFEST } from './bank.js';
@@ -56,7 +57,7 @@ export class AudioEngine {
       const bank = await bankFor(C.sampleRate, onProgress);
       this.buf = new Map();
       for (const [k, arr] of bank) this.buf.set(k, arr.map((v) => { const ch = v instanceof Float32Array ? [v] : v; const b = C.createBuffer(ch.length, ch[0].length, C.sampleRate); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }));
-      for (const M of await Promise.all([realBank(C), realBank(C, null, BOOM), realBank(C, null, HAND)])) for (const [k, L] of M) this.buf.set(k, L); // montar piezas, disparos con supresor, explosiones, chasquidos, recargas y casquillos: de grabaciones
+      for (const M of await Promise.all([realBank(C), realBank(C, null, BOOM), realBank(C, null, HAND), realBank(C, null, GAS)])) for (const [k, L] of M) this.buf.set(k, L); // montar piezas, disparos con supresor, explosiones, chasquidos, recargas y casquillos: de grabaciones
       await this.loadManifest();
     }
     this.space = new Space(this); this.rev = {};
@@ -218,6 +219,8 @@ const R = isPistol(w) ? 110 : 300; if (d > R) return; const s = this.buf.has('gu
   // táser: el chasquido del arco, diecinueve veces por segundo, con el clic grabado de un interruptor
   zap(x, y) { if (this.ready) for (let i = 0; i < 64; i++) this.play('switch', x, y, { gain: (i < 2 ? 1.1 : 0.42) * (0.85 + Math.random() * 0.3), rate: 2.1 + Math.random() * 0.25, wet: 0.15, at: i / 19 }); }
   // alarma de puerta a pilas: un zumbador de dos tonos, que en la realidad también es electrónico
+  // dentro de la máscara: la respiración propia, pegada al oído
+  maskBreath(on) { if (!this.ready) return; if (on && !this.mk) { const s = this.ctx.createBufferSource(), v = this.ctx.createGain(); s.buffer = this.buf.get('resp')[0]; s.loop = true; v.gain.value = 0; v.gain.setTargetAtTime(0.16, this.ctx.currentTime, 0.5); s.connect(v); v.connect(this.sfx); s.start(); this.mk = [s, v]; } else if (!on && this.mk) { const [s, v] = this.mk; v.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15); s.stop(this.ctx.currentTime + 0.8); this.mk = null; } }
   buzzer(x, y) { if (!this.ready) return; if (!this.bz) { const sr = this.ctx.sampleRate, n = sr * 9, b = this.ctx.createBuffer(1, n, sr), d = b.getChannelData(0); let p = 0; for (let i = 0; i < n; i++) { const t = i / sr, u = t % 0.5, f = u < 0.25 ? 2960 : 2350; p += f / sr; d[i] = Math.tanh(Math.sin(p * 6.2832) * 3) * 0.3 * Math.min(1, (u % 0.25) * 400) * Math.min(1, (0.25 - (u % 0.25)) * 400); } this.bz = b; } this.play(null, x, y, { buf: this.bz, gain: 0.8, wet: 0.35 }); }
   radio(x, y) { this.play('radio', x, y, { gain: 0.4, wet: 0.1 }); }
   hurt(k) { if (!this.ready) return; this.play('hurt', this.lis.x, this.lis.y, { gain: 0.8 * k, wet: 0, noDelay: true }); this.ring(0.35 * k); }

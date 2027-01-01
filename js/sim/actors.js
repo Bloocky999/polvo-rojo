@@ -270,7 +270,7 @@ export class Actor {
     let it = null; if (this.inv) { it = this.inv.find((i) => (id ? i.def.id === id : i.def.kind === 'grenade')); if (!it) return false; } else if (!(this.grenades > 0)) return false;
     if (this.gun.reload >= 0) this.gun.reload = -1;
     this.g.audio?.play('gren_pin', this.x, this.y, { gain: 0.7, wet: 0.2 });
-    this.act = { type: this.crouch && Math.hypot(tx - this.x, ty - this.y) < 12 ? 'throwlow' : 'throw', t: 0, dur: 0.85, mid: () => { if (!this.alive) return; if (it) this.inv.consume(it); else this.grenades--; this.g.explosives.throwGrenade(this, tx, ty, it && it.def.id === 'stun' ? 'stun' : 'frag'); } };
+    this.act = { type: this.crouch && Math.hypot(tx - this.x, ty - this.y) < 12 ? 'throwlow' : 'throw', t: 0, dur: 0.85, mid: () => { if (!this.alive) return; if (it) this.inv.consume(it); else this.grenades--; this.g.explosives.throwGrenade(this, tx, ty, it && (it.def.id === 'stun' || it.def.id === 'cs') ? it.def.id : 'frag'); } };
     return true;
   }
   // onda expansiva: daño repartido por todo el cuerpo, más fracturas y hemorragias cerca

@@ -4,7 +4,7 @@
 // supersónico y la supresión en quien pasa cerca.
 import { G } from './ranges.js';
 import { SMP, GROUND_HIT, SM } from '../world/materials.js';
-import { clamp, srnd as rnd, S, R } from '../core/util.js';
+import { clamp, srnd as rnd, S, R, angDiff } from '../core/util.js';
 import { nearSeg } from './spatial.js';
 
 // cuerpo inclinado: [fracción del desplazamiento, radio, altura desde, altura hasta (fracción de la estatura)]
@@ -145,6 +145,7 @@ export class Ballistics {
     let part = rel > 0.86 ? 'head' : rel > 0.6 ? 'thorax' : rel > 0.45 ? 'stomach' : (lat > 0 ? 'legR' : 'legL');
     if ((part === 'thorax' || part === 'stomach') && Math.abs(lat) > 0.17) part = lat > 0 ? 'armR' : 'armL';
     if (a.k9) part = a.partAt(a.x + bx, a.y + by, S.next()); else if (a.lying) part = S.next() < 0.5 ? 'thorax' : S.next() < 0.5 ? 'stomach' : 'legL';
+    if (b.w.soft) { const g = this.g, res = { pen: false, soft: 1, part }; if (a.god || a.ghost || (a.kit.shield && a.shieldOn && Math.abs(angDiff(Math.atan2(-b.dy, -b.dx), a.aim)) < 0.95)) return false; g.events.emit('hit', a, b.owner, res, b.dx, b.dy); if (g.gas && (!g.net || g.net.isHost)) { if (!a.remote && !a.isPlayer && a.onHit) a.onHit(res, b.owner); g.gas.bean(a, part, b); } return false; } // bola de goma: el golpe y nada más
     const E = b.E, dmgK = (a.isPlayer || a.human ? 0.85 : 1), dmgOf = (e) => b.w.dmg * Math.pow(clamp(e / b.w.E0, 0, 1.2), 0.75) * dmgK;
     // de perfil, el brazo está delante del costado: la bala que lo atraviesa sigue hacia el tronco con la energía que le queda
     const side = Math.abs(b.dx * Math.cos(a.aim) + b.dy * Math.sin(a.aim)) < 0.72;

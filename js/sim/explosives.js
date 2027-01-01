@@ -45,13 +45,13 @@ export class Explosives {
   // ------------------------------------------------ lanzamientos
   throwGrenade(owner, tx, ty, kind = 'frag') {
     const a = owner, o = this.arc(a.x, a.y, a.crouch ? 1.15 : 1.65, tx, ty);
-    this.add({ kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: kind === 'stun' ? Math.max(FUSE, o.T + 0.35) : 3.9 + rnd(0, 0.5), owner });
+    this.add({ kind, x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, fuse: kind === 'stun' || kind === 'cs' ? Math.max(FUSE, o.T + 0.35) : 3.9 + rnd(0, 0.5), owner });
     this.g.noise(a.x, a.y, 10, 'step', a);
   }
   // cómo sale de la mano: fuerza y ángulo para que caiga en (tx, ty)
   arc(x, y, z0, tx, ty) { const d = clamp(dist(x, y, tx, ty), 2, 32), ang = Math.atan2(ty - y, tx - x), T = 0.42 + d / 17, vh = d / T; return { x: x + Math.cos(ang) * 0.35, y: y + Math.sin(ang) * 0.35, z: z0, vx: Math.cos(ang) * vh, vy: Math.sin(ang) * vh, vz: (0.5 * G * T * T - z0) / T, T }; }
   // la misma trayectoria, antes de tirarla: dónde queda y dónde pega contra la primera pared (hit). Con esto la IA no tira contra un marco
-  preview(x, y, z0, tx, ty, kind = 'stun') { const o = this.arc(x, y, z0, tx, ty), h = 1 / 90, n = (kind === 'stun' ? Math.max(FUSE, o.T + 0.35) : 3) / h; let hit = null; for (let i = 0; i < n; i++) { const q = this.hop(o, h); if (q === 1 && !hit) hit = [o.x, o.y]; if (o.vz === 0 && Math.abs(o.vx) + Math.abs(o.vy) < 0.05) break; } return { x: o.x, y: o.y, hit }; }
+  preview(x, y, z0, tx, ty, kind = 'stun') { const o = this.arc(x, y, z0, tx, ty), h = 1 / 90, n = (kind === 'stun' || kind === 'cs' ? Math.max(FUSE, o.T + 0.35) : 3) / h; let hit = null; for (let i = 0; i < n; i++) { const q = this.hop(o, h); if (q === 1 && !hit) hit = [o.x, o.y]; if (o.vz === 0 && Math.abs(o.vx) + Math.abs(o.vy) < 0.05) break; } return { x: o.x, y: o.y, hit }; }
   // ¿cae cerca de donde se quiere, tirada desde donde está?
   lands(a, tx, ty, kind, r = 1.5) { const p = this.preview(a.x, a.y, a.crouch ? 1.15 : 1.65, tx, ty, kind); return dist(p.x, p.y, tx, ty) < r; }
   // un paso de una granada de mano. 1: ha pegado en algo; 2: ha botado en el suelo
@@ -165,8 +165,9 @@ export class Explosives {
   }
   // ------------------------------------------------ explosión
   // explosión que llega del anfitrión: se quita el proyectil visual y se reproducen los efectos
-  remoteBoom(m, o) { if (o) this.remove(o); if (m.k === 'stun') { stunBlast(this.g, m.x, m.y, m.z, null, true); return; } this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am); }
+  remoteBoom(m, o) { if (o) this.remove(o); if (m.k === 'cs') { this.g.gas?.pop(m.x, m.y, m.z, null, m.id9); return; } if (m.k === 'stun') { stunBlast(this.g, m.x, m.y, m.z, null, true); return; } this.blastFx(m.x, m.y, m.z, this.g.net.byId.get(m.o) || null, m.k, true, m.am); }
   explode(x, y, z, owner, kind, nid, am) {
+    if (kind === 'cs') { const g = this.g, c = g.gas && g.gas.pop(x, y, z, owner); if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, o: owner ? owner.id : 0, id9: c ? c.id : 0 }); return; }
     if (kind === 'stun') { const g = this.g; if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, o: owner ? owner.id : 0 }); stunBlast(g, x, y, z, owner); g.noise(x, y, 110, 'shot', owner); this.panes(x, y, z, 2.6); return; }
     const g = this.g, W = g.world, shut = kind === 'rpg' && W.indoor(x, y), big = power(kind, am), RR = (kind === 'rpg' ? rock(am).R : REACH[kind] || 4.2) * (shut ? 1.3 : 1); // dentro de una habitación la onda rebota y se refuerza
     if (g.net?.isHost) g.net.T.broadcast({ t: 'boom', nid, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), k: kind, am, o: owner ? owner.id : 0 });

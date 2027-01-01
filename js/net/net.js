@@ -259,6 +259,7 @@ export class NetGame {
       case 'mecha': if (!H) g.demo.apply(m); return;
       case 'mine': if (!H) g.mines.apply(m.m); return;
       case 'clay': g.clays.onNet(m, from); return;
+      case 'gas': if (!H) g.gas?.onNet(m); return;
       case 'dk': if (!H) g.dkit?.onNet(m); return;
       case 'raid': if (!H) { if (m.k === 'esc') { const a = g.player.a, s = g.floors && g.floors.E[m.i]; if (m.id === a.id && s) g.floors.climb(a, s, m.up); } else if (m.k === 'dark') g.events.emit('dark', 1); else if (m.k === 'ojo') g.cmd?.spot((m.L || []).slice(0, 12).filter((q) => Array.isArray(q) && q.every(Number.isFinite))); else if (m.k === 'shout') { const a = actor(m.id); if (a) g.audio?.speak?.('varan', 'police', a.x, a.y, a.id % 4, { loud: 1 }); } } return;
       case 'sil': if (!H) g.takedown.apply(m); return;

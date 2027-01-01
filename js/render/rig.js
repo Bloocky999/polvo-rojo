@@ -130,6 +130,7 @@ export class Rig {
     this.ovS = new PX.Graphics(); this.layers(false);
     this.root.addChild(this.legs, this.waist, this.drag, this.upper);
     this.haul(); this.dress(); this.hat(); this.buildGun(gunId); if (kit.head === 'helmet' && kit.headset) { this.nv = new PX.Sprite(); this.nvPose(0); this.head.addChild(this.nv); }
+    if (kit.head === 'helmet') { const m = (this.masG = new PX.Graphics()); m.beginFill(0x17191a).drawRoundedRect(4, -6.2, 11.5, 12.4, 4.6).endFill().beginFill(0x2b3032).drawRoundedRect(9, -5, 6.4, 10, 3.6).endFill().beginFill(0x0e0f10).drawCircle(14.2, -4.9, 3.1).drawCircle(14.2, 4.9, 3.1).endFill().beginFill(0x3c4346).drawCircle(14.6, -4.9, 2).drawCircle(14.6, 4.9, 2).endFill().beginFill(0x8fb3bd, 0.5).drawEllipse(8.6, -2.6, 1.5, 1.9).drawEllipse(8.6, 2.6, 1.5, 1.9).endFill(); m.visible = false; this.head.addChildAt(m, 0); }
     this.legAng = 0; this.ph = 0; this.flinch = 0; this.deadT = -1; this.ads = 0; this.sprint = 0; this.crouch = 0;
   }
   // orden del tronco: con el arma en alto, la cabeza queda debajo de ella y de los brazos (ovS: la sombra que el arma les echa)
@@ -279,7 +280,7 @@ export class Rig {
         if (t < 0.12) fx.beginFill(0xb8b8b0).drawCircle(G.sup[0] * 0.4, G.sup[1] - 6, 1.6).endFill(); // anilla
       }
       else if (act.type === 'extract') { sling(); const t = act.t, i = clamp((t - 0.12) / 0.2, 0, 1), y = clamp((t - 0.36) * 6, 0, 1), w = Math.sin(t * 60) * 1.5 * y; freeL = lerp2([20, -14], [lerp(46, 34, y), -10 + w], i); freeR = lerp2([20, 14], [lerp(46, 34, y), 10 - w], i); head[0] += 5 * i; this.upper.position.x += Math.cos(a.aim) * (9 * i - 13 * y); this.upper.position.y += Math.sin(a.aim) * (9 * i - 13 * y); }
-      else if (act.type === 'nvg') { // la mano izquierda va al visor, lo gira sobre el soporte y vuelve al arma
+      else if (act.type === 'nvg' || act.type === 'mask') { // la mano izquierda va al visor, lo gira sobre el soporte y vuelve al arma
         const x = 14 + 7 * (this.nvK || 0), P = [head[0] + x, head[1] - 8.6], q = t < 0.28 ? ease(t / 0.28) : t > 0.74 ? 1 - ease((t - 0.74) / 0.26) : 1; gr += 0.2 * q; gy += 2 * q; freeL = lerp2([gx + G.sup[0] * 0.8, gy + G.sup[1]], P, q); headRot += -0.06 * q; }
       else if (act.type === 'drag') { // tira del chaleco con las dos manos y el cuerpo echado atrás
         sling(); freeL = [38, -9]; freeR = [38, 9]; head[0] += 3; if (a.dragAt) { const P = this.toLocal(a, a.dragAt), d = Math.hypot(P[0], P[1]) || 1, m = Math.min(d, 86) - 40, c = [P[0] / d * m, P[1] / d * m], w = Math.sin(this.ph) * 2 * clamp(sp, 0, 1); freeL = [c[0] + w, c[1] - 8]; freeR = [c[0] - w, c[1] + 8]; const b = -4 * clamp(sp, 0, 1); this.upper.position.x += Math.cos(a.aim) * b; this.upper.position.y += Math.sin(a.aim) * b; } }
@@ -288,6 +289,7 @@ export class Rig {
       fx.beginFill(0x7a1a14, 0.6).drawCircle(W[0], W[1], 4).endFill();
     }
     this.gun.visible = !a.mountHands && !k.civ && !k.pris; if (k.civ || k.pris) this.civil(a, act, sp, fx, (l, r) => { freeL = (ge && ge.l) || (freeL && !(act && CIVIL.test(act.type)) ? freeL : l); freeR = (ge && ge.r) || r; });
+    if (this.masG) this.masG.visible = !!a.mask && !this.lying;
     if (this.nv) { const A = act && act.type === 'nvg' ? act : null; if (A && this.nvA !== A) this.nvTo = A.on ?? !a.nvg; this.nvA = A; const k = A ? (this.nvTo ? 0 : 1) + (this.nvTo ? 1 : -1) * ease(clamp((A.t - 0.3) / 0.38, 0, 1)) : a.nvg ? 1 : 0; if (Math.abs(k - this.nvK) > 0.004) this.nvPose(k); }
     if (a.work) { // sirviendo el mortero (o recogiéndolo): coge la granada de la caja, la presenta en la boca, la suelta y se aparta
       const ur = this.upper.rotation, c0 = Math.cos(-ur), s0 = Math.sin(-ur), dx = (a.work[0] - a.x) * 100 - this.upper.x, dy = (a.work[1] - a.y) * 100 - this.upper.y, M = [dx * c0 - dy * s0, dx * s0 + dy * c0], far = Math.hypot(M[0], M[1]), top = far > 46 ? [M[0] * 46 / far, M[1] * 46 / far] : M, box = a.crate ? ((dx, dy) => { const x = (dx * 100 - this.upper.x) * c0 - (dy * 100 - this.upper.y) * s0, y = (dx * 100 - this.upper.x) * s0 + (dy * 100 - this.upper.y) * c0, d = Math.hypot(x, y - 18), m = Math.min(1, 42 / (d || 1)); return [x * m, 18 + (y - 18) * m]; })(a.crate[0] - a.x, a.crate[1] - a.y) : [24, 36], A = act && act.type === 'mortar' ? act : null, t = A ? A.t : 0; sling();

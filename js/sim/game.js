@@ -65,6 +65,7 @@ import { PLANOS } from '../world/opsMaps.js';
 import { layout, buildInterior } from '../world/interior.js';
 import { Floors } from './floors.js';
 import { DoorKit } from './doorkit.js';
+import { Gas } from './gas.js';
 import { cast, seatCivs } from './raid.js';
 import { unitGear, UNITS } from './units.js';
 // las operaciones de interior: su plano, con las medidas del mapa
@@ -125,7 +126,7 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // crew: fichas de campaña de los compañeros [{ id, name, role, inv, H }]; en el roster, la de cada jugador va en .char
 // vets: experiencia de cada compañero por su nombre, fuera de la campaña
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
-  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g), new Takedown(g), new Claymore(g), new Power(g), new Traffic(g)]; if (g.D.op) { g.floorsM = new Floors(g); g.field.push(g.floorsM, new DoorKit(g), new Cmd(g)); cast(g, g.case, g.D, roster.length); squadRoles = ['at', 'mg', 'medic', 'assault', 'rifle'].filter((r) => !roster.some((p) => p.role === r)).slice(0, squadRoles.length ? Math.max(0, 5 - roster.length) : 0); }
+  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g), new Takedown(g), new Claymore(g), new Power(g), new Traffic(g)]; if (g.D.op) { g.floorsM = new Floors(g); g.field.push(g.floorsM, new DoorKit(g), new Gas(g), new Cmd(g)); cast(g, g.case, g.D, roster.length); squadRoles = ['at', 'mg', 'medic', 'assault', 'rifle'].filter((r) => !roster.some((p) => p.role === r)).slice(0, squadRoles.length ? Math.max(0, 5 - roster.length) : 0); }
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = g.case ? [-1.3 * Math.ceil(k / 2), k % 2 ? 0.65 : -0.65] : SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -158,7 +159,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
 }
 
 // el arma larga que ha elegido, con sus cargadores en lugar de los del puesto
-function withGun(G, id) { const t = { w_hk416: 'mag_stanag', w_m4: 'mag_stanag', w_g36c: 'mag_g36', w_mp5: 'mag_mp5', w_mp7: 'mag_mp7', w_m1014: 'ammo_buck', w_m870: 'ammo_buck' }[id]; if (!t || id === G.primary) return G; const old = { w_hk416: 'mag_stanag', w_m4: 'mag_stanag', w_g36c: 'mag_g36', w_mp5: 'mag_mp5', w_mp7: 'mag_mp7', w_m1014: 'ammo_buck' }[G.primary], f = (L) => L.filter((q) => !(t !== 'ammo_buck' && q[0] === 'ammo_slug')).map((q) => (q[0] === old ? [t, t === 'ammo_buck' ? Math.min(3, q[1]) : old === 'ammo_buck' ? q[1] + 1 : q[1]] : q)); return Object.assign({}, G, { primary: id, rig: f(G.rig), packItems: f(G.packItems) }); }
+function withGun(G, id) { const t = { w_hk416: 'mag_stanag', w_m4: 'mag_stanag', w_g36c: 'mag_g36', w_mp5: 'mag_mp5', w_mp7: 'mag_mp7', w_m1014: 'ammo_buck', w_m870: 'ammo_buck', w_bean: 'ammo_bean' }[id]; if (!t || id === G.primary) return G; const old = { w_hk416: 'mag_stanag', w_m4: 'mag_stanag', w_g36c: 'mag_g36', w_mp5: 'mag_mp5', w_mp7: 'mag_mp7', w_m1014: 'ammo_buck', w_bean: 'ammo_bean' }[G.primary], f = (L) => L.filter((q) => !(t !== 'ammo_buck' && (q[0] === 'ammo_slug'))).map((q) => (q[0] === old ? [t, t.startsWith('ammo') ? Math.min(3, q[1]) : old.startsWith('ammo') ? q[1] + 1 : q[1]] : q)); return Object.assign({}, G, { primary: id, rig: f(G.rig), packItems: f(G.packItems) }); }
 const snapTo = (W, x, y) => { const n = W.nearestNav(x, y, 8); return n >= 0 ? W.navXY(n) : [x, y]; };
 // un miliciano a partir de su puesto. asleep: nace fuera de la zona de detalle (territorio)
 function spawnHostile(g, s, asleep) {

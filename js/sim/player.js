@@ -124,7 +124,7 @@ export class PlayerCtl {
     a.ads = inp.mouseR && !bandaging && gun.reload < 0.95 && !a.overT;
     // Alt: caminar despacio (pisadas casi inaudibles)
     const walk = inp.held('AltLeft') || inp.held('AltRight') || !!a.carry; a.walk = walk && !a.carry && ml > 0;
-    const wantSprint = !a.overT && (inp.held('ShiftLeft') || inp.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging && !(a.stunT > g.time + 0.6);
+    const wantSprint = !a.overT && (inp.held('ShiftLeft') || inp.sprint) && !walk && !this.treated && ml > 0 && this.stamina > 0.08 && !a.ads && !bandaging && !(a.stunT > g.time + 0.6) && !(a.gasK > 0.55);
     if (wantSprint && a.crouch && this.crouchT) this.crouchT = false;
     a.sprint = wantSprint && !a.crouch;
     // velocidad
@@ -145,7 +145,7 @@ export class PlayerCtl {
     // apuntado: balanceo, retroceso, golpes y supresión
     if (inp.locked) { a.ads = false; a.sprint = false; }
     const t = g.time, tgt = face !== undefined ? a.aim - this.recoil + clamp(angDiff(face, a.aim), -dt * 7, dt * 7) : inp.locked ? a.aim - this.recoil : Math.atan2(inp.wy - a.ly, inp.wx - a.lx);
-    const stun = a.stunT > g.time ? clamp((a.stunT - g.time) / 2.5, 0, 1) : 0, swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + stun * 14) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
+    const stun = a.stunT > g.time ? clamp((a.stunT - g.time) / 2.5, 0, 1) : 0, swayAmp = (a.ads ? 0.0035 : 0.009) * (1 + stun * 14 + (a.gasK || 0) * 9) * (1 + this.breath * 1.8) * a.health.armFactor() * (1 + a.supp * 1.5) * (a.crouch ? 0.7 : 1) * restK;
     const sway = (noise1(t * 0.55, 3) + noise1(t * 1.7, 7) * 0.4) * swayAmp + Math.sin(t * (1.2 + this.breath * 2.2)) * swayAmp * 0.5 * this.breath;
     this.recoilV -= this.recoil * 38 * dt; this.recoilV *= Math.exp(-dt * 11); this.recoil += this.recoilV * dt;
     // un arma larga no se para en seco: girar deprisa abre la puntería un momento, más cuanto más pesa. Lo que se gira despacio no cuenta
@@ -197,6 +197,8 @@ export class PlayerCtl {
       if (a.glMode) { if (a.toggleGL(false)) P.mode = 0; }
       else if (P && P.gl && P.mode >= P.w.modes.length - 1) a.toggleGL(true);
       else if (P && P.w.modes.length > 1) { P.mode = (P.mode + 1) % P.w.modes.length; g.audio?.foley('selector', a.x, a.y, 0.8); } }
+    // operaciones: P se pone o se quita la máscara antigás
+    if (g.case && inp.pressed('KeyP') && !inp.locked && g.gas) { inp.press.delete('KeyP'); if (!g.gas.has(a)) g.hud?.toast('No llevas máscara'); else if (!a.busy) g.gas.put(a, !a.mask); }
     // con el visor bajado y algo infrarrojo en el raíl, L va pasando: láser, láser y linterna, nada
     if (inp.pressed('KeyL')) { if (a.nvg && irBits(a.primary) && !a.flashlight) { const k = a.cycleIr(); g.hud?.toast(['Infrarrojos apagados', 'Láser infrarrojo', 'Linterna infrarroja', 'Láser y linterna infrarrojos'][k]); } else { a.flashlight = !a.flashlight; g.audio?.foley('flashlight', a.x, a.y, 0.7); } }
     // atajos rápidos 4-7
@@ -207,7 +209,7 @@ export class PlayerCtl {
     if (this.gHold && inp.pressed('KeyJ')) { const L = this.nades(); this.nade = L[(L.indexOf(this.nade) + 1) % L.length]; }
     if (this.gHold) { const d = Math.min(32, Math.hypot(inp.wx - a.x, inp.wy - a.y)), ang = Math.atan2(inp.wy - a.y, inp.wx - a.x); this.gAim = { x: a.x + Math.cos(ang) * d, y: a.y + Math.sin(ang) * d };
       if (inp.mouseR && inp.mouseL) { this.gHold = false; this.gAim = null; }
-      else if (!inp.held('KeyG')) { this.gHold = false; if (this.nade === 'taser') { if (g.dkit) { const A = Math.atan2(inp.wy - a.y, inp.wx - a.x); g.net && !g.net.isHost ? (g.net.toHost({ t: 'opact', id: `puerta:taser:${A.toFixed(3)}`, by: a.id }), a.inv && (() => { const q = a.inv.find((i) => i.def.id === 'taser'); q && q.parent.remove(q); })()) : ((t) => t && g.hud?.toast(t))(g.dkit.taser(a, A)); a.aim = A; a.gesture?.('taser'); } else g.hud?.toast('Aquí no hay a quién'); } else if (this.nade.startsWith('clay')) g.clays.place(a, ang, this.nade === 'claywire'); else if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
+      else if (!inp.held('KeyG')) { this.gHold = false; if (this.nade === 'taser') { if (g.dkit) { const A = Math.atan2(inp.wy - a.y, inp.wx - a.x); g.net && !g.net.isHost ? (g.net.toHost({ t: 'opact', id: `puerta:taser:${A.toFixed(3)}`, by: a.id }), a.inv && (() => { const q = a.inv.find((i) => i.def.id === 'taser'); q && q.parent.remove(q); })()) : ((t) => t && g.hud?.toast(t))(g.dkit.taser(a, A)); a.aim = A; a.gesture?.('taser'); } else g.hud?.toast('Aquí no hay a quién'); } else if (this.nade === 'pimienta') { const A = Math.atan2(inp.wy - a.y, inp.wx - a.x); a.aim = A; if (!g.gas) g.hud?.toast('Aquí no hay a quién'); else if (g.net && !g.net.isHost) { g.net.toHost({ t: 'opact', id: `gas:s:${A.toFixed(3)}`, by: a.id }); g.gas.jet(a, A); const q = a.inv && a.inv.find((i) => i.def.id === 'pimienta'); if (q) { q.uses = (q.uses ?? 6) - 1; if (q.uses <= 0) q.parent.remove(q); } } else { const t = g.gas.spray(a, A); if (t) g.hud?.toast(t); } a.gesture?.('spray'); } else if (this.nade.startsWith('clay')) g.clays.place(a, ang, this.nade === 'claywire'); else if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
     // puertas: pulsar = abrir/cerrar, mantener = patada
     if (a.veh) { this.door = this.emp = this.car = null; a.updateGun(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); return; }
     // vehículo al lado: E sube por ese acceso (Mayús+E: a la plaza del arma si la hay); F abre o cierra esa puerta
@@ -237,7 +239,7 @@ export class PlayerCtl {
     this.decayThreats(dt);
   }
   // tipos de granada de mano que lleva
-  nades() { const a = this.a; if (!a.inv) return a.grenades > 0 ? ['frag'] : []; const L = ['frag', 'stun', 'taser'].filter((k) => a.inv.find((i) => i.def.id === k)); if (!a.veh && a.inv.find((i) => i.def.id === 'claymore')) L.push('claymore', 'claywire'); return L; }
+  nades() { const a = this.a; if (!a.inv) return a.grenades > 0 ? ['frag'] : []; const L = ['frag', 'stun', 'cs', 'taser', 'pimienta'].filter((k) => a.inv.find((i) => i.def.id === k)); if (!a.veh && a.inv.find((i) => i.def.id === 'claymore')) L.push('claymore', 'claywire'); return L; }
   jump(ang) {
     const g = this.g, a = this.a, V = findVault(g, a, ang); if (!V) return false; if (V.no) { g.hud?.toast(V.no); return false; } if (a.health.legFactor() < 0.6) { g.hud?.toast('Con la pierna así no puedes saltar'); return false; } if (this.stamina < 0.1) { g.hud?.toast('Estás sin aliento'); return false; }
     if (!vault(g, a, V, 2 - this.weightFactor())) return false; this.stamina = Math.max(0, this.stamina - (V.win ? 0.1 : 0.07)); this.vlt = null; this.crouchT = false; return true;

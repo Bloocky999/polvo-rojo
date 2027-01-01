@@ -67,6 +67,16 @@ de una copia a otra sin que se note (`sim/floors.js`): la cámara salta lo mismo
 - Los compañeros no disparan a quien no es una amenaza, y esposan y aseguran a quien tengan cerca.
 - Nota: detenidos (30), objetivos (40), pruebas (15) y civiles asegurados (15), menos los fallos. S exige que no muera ningún sospechoso.
 
+## Menos letal (`sim/gas.js`)
+
+Lo lleva todo el equipo: máscara (P) y un espray de seis usos. El puesto «Menos letal» sale con la escopeta de bolas de goma, gas y táser; el asaltante, el brechero y el jefe, con un bote de gas.
+
+- **Gas CS**: el bote extiende una nube por el suelo libre, celda a celda de medio metro, hasta 90 m². Las paredes y las puertas cerradas lo paran; al abrir una, sigue. Dura 42 s. Sin máscara se tose, se llora, no se puede pelear y se busca la salida, rehenes incluidos. Los compañeros se la ponen solos.
+- **Espray**: un chorro de 3,4 m. Ciega 7 s, no lo para el chaleco y sí una máscara.
+- **Bolas de goma** (`AMMO.bean`): un golpe que dobla y no hiere. A menos de 5 m y a la cabeza, sin casco, mata tres de cada diez veces. No abre cerraduras.
+- Todo ello pesa en la decisión de rendirse (`raid.press`). Órdenes nuevas: «Gas y despejar», lanzar gas, espray y bola de goma.
+- Red: `gas` con `k`: `m` máscara, `s` espray, `b` golpe de goma; el bote viaja como una granada más y cada máquina extiende su nube.
+
 ## Puertas
 
 Mantener F en una cerrada abre la rueda: cámara por debajo, abrir despacio, patada, ganzúa, ariete (brechero), cuña, carga C2 (9 la vuela) y desactivar la trampa si se

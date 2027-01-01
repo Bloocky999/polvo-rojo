@@ -33,6 +33,9 @@ export const ITEMS = {
   // ---- explosivos de mano
   frag: { name: 'Granada M67', short: 'M67', w: 1, h: 1, kind: 'grenade', kg: 0.4, desc: 'Granada de fragmentación. Espoleta de 4 s. Radio letal unos 5 m; la metralla hiere hasta 15 m. Lanzar con G.' },
   claymore: { name: 'Claymore M18A1', short: 'M18A1', w: 2, h: 1, kind: 'mine', kg: 1.6, desc: 'Setecientas bolas de acero en un abanico de 60°, mortales hasta unos 50 m. Se clava con G, mirando hacia donde tiene que disparar; J elige entre mando (9 la hace saltar, hasta 30 m) y cable trampa. No te quedes detrás a menos de 3 m.' },
+  cs: { name: 'Granada de gas CS', short: 'CS', w: 1, h: 1, kind: 'grenade', kg: 0.4, desc: 'Llena una habitación de gas lacrimógeno durante medio minuto. Quien no lleve máscara tose, llora y no puede pelear, también los rehenes. Las puertas cerradas lo paran. Ponte la máscara con J. G para lanzar.' },
+  pimienta: { name: 'Espray de pimienta', short: 'Espray', w: 1, h: 1, kind: 'grenade', kg: 0.12, uses: 6, desc: 'Un chorro a la cara a menos de 3,5 m: seis usos. Ciega unos segundos, atraviesa cualquier chaleco y no hace nada a quien lleve máscara. G para disparar y J para elegirlo.' },
+  mascara: { name: 'Máscara antigás', short: 'Máscara', w: 1, h: 1, kind: 'tool', tool: 'mask', kg: 0.6, desc: 'Protege del gas y del espray. J para ponértela y quitártela. Estrecha la vista mientras la llevas.' },
   stun: { name: 'Aturdidora M84', short: 'M84', w: 1, h: 1, kind: 'grenade', kg: 0.24, desc: 'Destello y estampido: ciega y ensordece unos segundos a quien la vea o la tenga al lado, tú incluido. No mata. Espoleta de 1,7 s; un muro la para. G para lanzar y J para cambiar de granada.' },
   // ---- médico
   bandage: { name: 'Venda', short: 'Venda', w: 1, h: 1, kind: 'med', med: 'bandage', uses: 1, time: 2.8, kg: 0.05, desc: 'Cierra una hemorragia leve. Sobre una grave hace de vendaje compresivo: la frena a la mitad.' },
@@ -61,6 +64,7 @@ export const ITEMS = {
   w_g36c: { name: 'HK G36C', short: 'G36C', w: 3, h: 2, kind: 'weapon', gun: 'g36c', slot: 'primary', kg: 2.9 },
   w_mp5: { name: 'HK MP5A3', short: 'MP5', w: 3, h: 2, kind: 'weapon', gun: 'mp5', slot: 'primary', kg: 2.9 },
   w_mp7: { name: 'HK MP7A1', short: 'MP7', w: 3, h: 2, kind: 'weapon', gun: 'mp7', slot: 'primary', kg: 1.9 },
+  w_bean: { name: 'Remington 870 de goma', short: 'R870 GOMA', w: 4, h: 1, kind: 'weapon', gun: 'm870', am: 'bean', slot: 'primary', kg: 3.4, desc: 'La culata naranja avisa de que solo lleva cartuchos de goma: tumba sin matar. No abre cerraduras.' },
   w_m870: { name: 'Remington 870 MCS', short: 'R870', w: 4, h: 1, kind: 'weapon', gun: 'm870', slot: 'primary', kg: 3.4 },
   w_uzi: { name: 'Uzi', short: 'Uzi', w: 2, h: 2, kind: 'weapon', gun: 'uzi', slot: 'primary', kg: 3.5 },
   w_g17: { name: 'Glock 17', short: 'G17', w: 2, h: 1, kind: 'weapon', gun: 'g17', slot: 'sidearm', kg: 0.9 },
@@ -95,8 +99,8 @@ export function mkItem(id, data = {}) {
   const d = ITEMS[id]; const it = { uid: UID++, id, def: d, rot: false, x: 0, y: 0 };
   if (d.kind === 'mag') { it.count = data.count ?? d.cap; it.ammo = data.ammo || AMMO_DEF[CAL[d.magType]] || null; }
   if (d.kind === 'ammo') it.count = data.count ?? d.cap;
-  if (d.kind === 'med') it.uses = data.uses ?? d.uses;
-  if (d.kind === 'weapon') it.gun = data.gun || makeGun(d.gun, 1);
+  if (d.kind === 'med' || d.uses) it.uses = data.uses ?? d.uses;
+  if (d.kind === 'weapon') { it.gun = data.gun || makeGun(d.gun, 1); if (d.am && !data.gun) it.gun.ammo = d.am; }
   if (d.kind === 'heavy') { if (d.gun) it.gun = data.gun || makeGun(d.gun); else { const q = data.st || {}, n = (v) => Math.max(0, Math.min(60, v | 0)); it.st = { he: n(q.he), smk: n(q.smk), ill: n(q.ill) }; } }
   if (d.kind === 'pack') it.grid = new Grid(d.grid[0], d.grid[1], d.name);
   return it;

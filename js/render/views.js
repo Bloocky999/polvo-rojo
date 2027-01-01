@@ -14,6 +14,7 @@ import { bodyShadow, volShadow, MAXB } from './shade.js';
 import { paintDoor, TPPM } from './paint.js';
 import { VehicleView, poseOf } from './vehicles.js';
 import { FiresView, muzzleAt } from './firesView.js';
+import { GasView } from './gasView.js';
 import { SkyView } from './skyView.js';
 import { HeliView } from './heliView.js';
 import { StormFx } from './stormFx.js';
@@ -112,7 +113,7 @@ export class ActorView {
 const tex = (draw, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return PX.Texture.from(c); };
 // de qué pierna cojea: -1 izquierda, 1 derecha, 0 ninguna (o las dos)
 function limpOf(a) { const H = a.health; if (!H || !H.p || H.painkT > 0) return 0; const bad = (k) => (H.frac.has(k) || H.p[k] < H.max[k] * 0.45 ? 1 : 0); return bad('legR') - bad('legL'); }
-const SUN0 = [0.5, -0.2], PROJ_K = { stun: 0.13 / 30, gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
+const SUN0 = [0.5, -0.2], PROJ_K = { stun: 0.13 / 30, cs: 0.13 / 30, gl: 0.11 / 34, rpg: 0.95 / 48, frag: 0.085 / 32 };
 
 const drawPKMt = (g) => paintGun(g.clear(), 'pkm_t');
 export function drawDShK(g) { paintGun(g.clear(), 'dshk'); }
@@ -164,6 +165,7 @@ export class Views {
     this.g = game; this.actors = []; this.doors = []; this.emps = []; this.proj = new Map(); this.piles = new Map();
     this.T = {
       stun: tex((x) => { const gr = x.createLinearGradient(0, 10, 0, 22); gr.addColorStop(0, '#9aa09a'); gr.addColorStop(1, '#3a3e3c'); x.fillStyle = gr; x.fillRect(5, 10, 20, 12); x.fillStyle = '#15171a'; for (const q of [8, 13, 18]) x.fillRect(q, 12, 2.4, 8); x.fillStyle = '#b8b8ae'; x.fillRect(25, 12, 5, 8); }, 32, 32),
+      cs: tex((x) => { const gr = x.createLinearGradient(0, 10, 0, 22); gr.addColorStop(0, '#9fa39c'); gr.addColorStop(1, '#4c504c'); x.fillStyle = gr; x.fillRect(3, 10, 23, 12); x.fillStyle = '#3f6fa0'; x.fillRect(9, 10, 5, 12); x.fillStyle = '#b8b8ae'; x.fillRect(26, 12, 4, 8); }, 32, 32),
       frag: tex((x) => { const gr = x.createRadialGradient(13, 13, 2, 16, 16, 15); gr.addColorStop(0, '#7d8560'); gr.addColorStop(1, '#2e3322'); x.fillStyle = gr; x.beginPath(); x.arc(16, 16, 13, 0, 6.3); x.fill(); x.fillStyle = '#9a9a8c'; x.fillRect(22, 10, 8, 4); }, 32, 32),
       at4: tex((x) => { x.fillStyle = '#2c2e26'; x.fillRect(4, 10, 22, 4); x.fillStyle = '#5a5f42'; x.beginPath(); x.moveTo(24, 6); x.lineTo(38, 6); x.lineTo(47, 12); x.lineTo(38, 18); x.lineTo(24, 18); x.fill(); x.fillStyle = '#c9a03c'; x.fillRect(28, 6, 3, 12); x.fillStyle = '#1c1c1a'; x.fillRect(0, 5, 5, 2); x.fillRect(0, 17, 5, 2); x.fillRect(0, 11, 5, 2); }, 48, 24),
       rpg: tex((x) => { x.fillStyle = '#4a5236'; x.fillRect(0, 9, 26, 6); x.fillStyle = '#3a3f2a'; x.beginPath(); x.moveTo(26, 4); x.lineTo(40, 9); x.lineTo(46, 12); x.lineTo(40, 15); x.lineTo(26, 20); x.fill(); x.fillStyle = '#2a2a2a'; x.fillRect(0, 6, 4, 12); }, 48, 24),
@@ -174,7 +176,7 @@ export class Views {
     // dormido: su muñeco se esconde y no se anima; al despertar vuelve donde esté
     game.events.on('sleep', (a) => { if (a.rig) a.rig.root.visible = a.rig.shadow.visible = false; });
     game.events.on('wake', (a) => { if (!a.rig) return; a.rig.root.visible = a.rig.shadow.visible = true; if (a.team && a.alive) a.rig.root.alpha = 0; else if (!a.team) a.rig.root.alpha = 1; });
-    this.fires = new FiresView(game); this.sky = new SkyView(game); this.heli = new HeliView(game); this.storm = new StormFx(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
+    this.fires = new FiresView(game); this.gas = new GasView(game); this.sky = new SkyView(game); this.heli = new HeliView(game); this.storm = new StormFx(game); this.cars = []; game.events.on('vehicle', (v) => this.cars.push(new VehicleView(game, v, drawDShK))); game.events.on('vehicleGone', (v) => { const i = this.cars.findIndex((q) => q.v === v); if (i >= 0) { this.cars[i].destroy(); this.cars.splice(i, 1); } });
     game.events.on('flinch', (a, ang, pen) => a.rig && a.rig.hit(ang, a.aim, pen, a.lastHit && a.lastHit.part));
     game.events.on('fall', (a) => a.view && a.view.fall());
     game.events.on('box', (b) => this.pile(b));
@@ -195,7 +197,7 @@ export class Views {
     const inn = (x, y, m) => !V || (x > V.x0 - m && x < V.x0 + V.vw + m && y > V.y0 - m && y < V.y0 + V.vh + m);
     for (const v of this.doors) { const h = v.d.hinge, on = inn(h[0], h[1], v.d.w + 1); if (v.sp.visible !== on) v.sp.visible = on; if (on) v.render(); }
     for (const v of this.emps) { const on = inn(v.M.x, v.M.y, 4); if (v.body.visible !== on) v.body.visible = v.base.visible = on; if (v.sh.visible !== on) v.sh.visible = on; if (on) v.render(dt, this.g.sunShadow || SUN0); }
-    this.renderProjectiles(); this.fires.render(dt); this.sky.render(); this.storm.render(dt); this.heli.render(dt, alpha); this.g.fx.shots();
+    this.renderProjectiles(); this.fires.render(dt); this.gas.render(dt); this.sky.render(); this.storm.render(dt); this.heli.render(dt, alpha); this.g.fx.shots();
   }
   // montones de objetos en el suelo
   // hasta tres cosas sueltas se ven como lo que son; más, un montón. Vacío, nada

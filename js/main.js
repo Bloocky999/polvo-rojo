@@ -551,6 +551,8 @@ function frame(now) {
   const H = me.health, hitF = pc.hitDirs.length ? Math.max(...pc.hitDirs.map((h) => h.t)) / 1.6 : 0;
   const stunV = me.stunT > game.time ? clamp((me.stunT - game.time) / 3, 0, 1) * Math.min(1, 0.35 + me.stunK) : 0; // aturdido: todo blanco, y la vista vuelve poco a poco
   const post = { fx: [clamp(me.supp, 0, 1), clamp(H.painEff, 0, 1), Math.max(clamp((4200 - H.blood) / 1400, 0, 1), pc.dog ? pc.sniff * 0.85 : 0), Math.max(hitF, clamp(game.flashT || 0, 0, 1))], fx2: [0, clamp(me.supp * 0.6 + (H.blood < 3500 ? 0.5 : 0) + (game.flashT || 0) * 0.6 + stunV * 0.8, 0, 1), stunV > 0.75 ? 1 : stunV * stunV * 1.7, 0], grain: game.night ? 0.05 : 0.026 };
+  // gas: la vista se nubla y se va el color. Con la máscara, nada de eso, pero se oye uno respirar y el visor recorta los lados
+  { const k = me.alive ? me.gasK || 0 : 0; if (k > 0.02) { post.fx2[1] = Math.max(post.fx2[1], Math.min(1, k * 1.15)); post.fx2[2] = Math.max(post.fx2[2], k * (0.2 + 0.1 * Math.sin(game.time * 2.3))); post.fx[1] = Math.max(post.fx[1], k * 0.5); } document.body.classList.toggle('masc', !!(pa.mask && pa.alive && !Z)); game.audio.maskBreath?.(!!(me.mask && me.alive && !game.paused)); }
   if (!me.alive) post.fx = pa === me ? [0.4, 0, 1, 0] : [0, 0, 0.25, 0];
   if (!me.alive && pa !== me) post.fx2 = [0, 0, 0, 0]; if (Z) { post.fx = [0, 0, 0, 0]; post.fx2 = [0, 0, 0, 0]; }
   // la vista se adapta: a pleno sol en campo abierto la arena deslumbra mucho más que una calle con sombra
