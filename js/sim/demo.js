@@ -18,7 +18,7 @@ export class Demo {
   }
   act(id, by) {
     const g = this.g, p = g.prop(+id.slice(4)); if (!this.auth || !this.on || !p || p.broken || !by.alive || by.downed || dist(p.x, p.y, by.x, by.y) > 4.6 || this.L.some((c) => c.id === p.id) || this.ours(p)) return '';
-    const c = { id: p.id, t: g.time + T, x: p.x, y: p.y, by }; this.L.push(c); g.net?.send({ t: 'carga', id: c.id }); g.audio?.play?.('gren_pin', p.x, p.y, { gain: 1, wet: 0.2 }); g.lib?.say(`Carga puesta: ${T} segundos. ¡Alejaos!`, 'mal'); return '';
+    const c = { id: p.id, t: g.time + T, x: p.x, y: p.y, by }; this.L.push(c); g.net?.send({ t: 'mecha', id: c.id }); g.audio?.play?.('gren_pin', p.x, p.y, { gain: 1, wet: 0.2 }); g.lib?.say(`Carga puesta: ${T} segundos. ¡Alejaos!`, 'mal'); return '';
   }
   apply(m) { this.L.push({ id: m.id, t: this.g.time + T, net: 1 }); }
   update() {

@@ -339,7 +339,7 @@ function startRunning() {
 addEventListener('pagehide', () => { if (game.net && !game.ended) game.net.T.destroy(); else if (lobby.active) lobby.T?.destroy(); });
 
 // objeto roto: queda aplastado y oscuro
-game.events.on('propBroken', (p) => { game.scenery?.crush(p); if (p && p.type === 'genset') game.audio?.hush?.('generator', p.x, p.y); }); game.events.on('power', () => game.renderer && game.renderer.rebake());
+game.events.on('propBroken', (p) => { game.scenery?.crush(p); if (p && p.type === 'genset') game.audio?.stopAt?.('generator', p.x, p.y); }); game.events.on('power', () => game.renderer && game.renderer.rebake());
 // la interfaz de inventario se repinta si cambia (por otro jugador) lo que está mirando
 game.events.on('boxChanged', (b) => game.invUI?.boxChanged(b));
 function endGame(win, why, done) {

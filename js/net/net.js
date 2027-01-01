@@ -256,7 +256,7 @@ export class NetGame {
       case 'kreq': { const by = H && actor(m.by), M = by && typeof m.k === 'string' && g.knock.find(m.k); if (M && by.owner === from && g.knock.can(by, M)) g.knock.righted(M, by); return; }
       case 'treq': { const by = H && actor(m.by); if (by && by.owner === from && by.human && by.alive && [m.x, m.y].every((v) => v === undefined || Number.isFinite(v))) g.trips.onReq(m, by); return; }
       case 'shell': if (!H) g.fires.fly(Object.assign({}, m.o)); return;
-      case 'carga': if (!H) g.demo.apply(m); return;
+      case 'mecha': if (!H) g.demo.apply(m); return;
       case 'mine': if (!H) g.mines.apply(m.m); return;
       case 'clay': g.clays.onNet(m, from); return;
       case 'dk': if (!H) g.dkit?.onNet(m); return;

@@ -1,3 +1,4 @@
+import { file } from './bytes.js';
 // Voces. La milicia y los vecinos hablan en árabe; el equipo y el mando, en inglés. Las frases son propias y están sintetizadas de antemano
 // con una red neuronal (voiceBank.js, lo genera tools/voces): aquí solo se dice qué frases hay, a quién le toca cada voz y cómo suena por radio.
 // Las palabras en mayúsculas de LINES no se oyen: dan la duración, que tiene que ser la misma en todas las máquinas.
@@ -140,9 +141,9 @@ Object.assign(LINES, {
 // ---------------------------------------------------------------- a quién le toca cada voz
 const RATE = [0.98, 1.0, 0.97, 1.03, 0.96, 1.02, 0.95, 1.04]; let RAW = null, BANK = null, RAW2 = null, BANK2 = null;
 // las voces pesan: se traen aparte, con el juego ya en marcha
-export const loadVoices = () => import('./voiceBank.js').then((m) => { BANK = m; }).catch((e) => console.warn('No se han podido cargar las voces:', e && e.message));
+export const loadVoices = () => import('./voiceBank.js').then(async (m) => { if (m.FILE) RAW = new Uint8Array(await file(m.FILE)); BANK = m; }).catch((e) => console.warn('No se han podido cargar las voces:', e && e.message));
 // operaciones de unidad: cada equipo y cada sospechoso habla la lengua del sitio (unitVoices.js). p: policía · c: sospechosos y civiles
-export const loadUnits = () => BANK2 || import('./unitVoices.js').then((m) => { BANK2 = m; }).catch((e) => console.warn('No se han podido cargar las voces de las unidades:', e && e.message));
+export const loadUnits = () => BANK2 || import('./unitVoices.js').then(async (m) => { if (m.FILE) RAW2 = new Uint8Array(await file(m.FILE)); BANK2 = m; }).catch((e) => console.warn('No se han podido cargar las voces de las unidades:', e && e.message));
 const LG = { swat: 'en', gsg9: 'de', geo: 'es' }, ALP = { medic_still: 'medic_go', self_treat: 'treated', revived: 'treated', up: 'ready', inside: 'entering', next_room: 'entering', bound: 'ack_move', locked: 'locked', corner: 'stack', gl_out: 'flash_out', grenade_out: 'flash_out', ack_suppress: 'contact', ack_regroup: 'ack_follow', order_regroup: 'order_follow', order_suppress: 'contact' }, ALC = { alarm: 'spot', suspicious: 'spot', found_body: 'spot', search: 'spot', grenade_in: 'underfire', man_down: 'underfire', hit: 'underfire', ambush_go: 'attack', taunt: 'attack', command: 'attack', go_in: 'attack', flank_set: 'attack', retreat: 'flee', cover: 'reload' };
 export function unitTongue(unit, lang, sit) {
   const l = LG[unit], a = lang === 'varan' ? 'p' + l : 'c' + l; if (lang === 'varan' && l === 'en' && sit !== 'police') return [lang, sit]; if (sit === 'pain' || sit === 'death') return [lang, sit]; const L = LINES[a] || {}, s = L[sit] ? sit : (lang === 'varan' ? ALP : ALC)[sit]; return s && L[s] ? [a, s] : null;

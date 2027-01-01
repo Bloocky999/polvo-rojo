@@ -2429,14 +2429,14 @@ void main(void)\r
     },
     // el plano desplegado: lo sujeta con una mano y sigue la ruta con el dedo
     map({ t, s, k, fx }) {
-      const q = hold(t, 0.1, 0.92), u = 0.5 + S(s * 0.9) * 0.5, F3 = [31 + u * 10 + S(s * 4), -8 + u * 18];
+      const q = hold(t, 0.1, 0.92), u = 0.5 + S(s * 0.9) * 0.5, F4 = [31 + u * 10 + S(s * 4), -8 + u * 18];
       if (q > 0.7) {
         fx.beginFill(0, 0.2).drawRect(26, -14, 24, 32).endFill();
         box(fx, 24, -16, 24, 32, 14274478, 0.8);
         fx.lineStyle(0.8, 10129260).moveTo(32, -16).lineTo(32, 16).moveTo(40, -16).lineTo(40, 16).lineStyle(1.2, 11818298).moveTo(28, -10).quadraticCurveTo(38, -4, 34, 4).quadraticCurveTo(32, 9, 43, 12).lineStyle(1, 6127494).moveTo(24, 6).quadraticCurveTo(34, 2, 48, -8).lineStyle(0);
-        fx.beginFill(k.glove).drawCircle(F3[0], F3[1], 4.3).endFill().beginFill(k.glove).drawCircle(26, -15, 4).endFill();
+        fx.beginFill(k.glove).drawCircle(F4[0], F4[1], 4.3).endFill().beginFill(k.glove).drawCircle(26, -15, 4).endFill();
       }
-      return { g: "hang", l: mix(L0, [28, -17], q), r: mix(R0, F3, q), h: [5, 0, S(s * 0.9) * 0.12], f: 3 };
+      return { g: "hang", l: mix(L0, [28, -17], q), r: mix(R0, F4, q), h: [5, 0, S(s * 0.9) * 0.12], f: 3 };
     },
     // se estira: brazos arriba y afuera, el cuerpo se alarga
     stretch({ t }) {
@@ -3439,10 +3439,10 @@ void main(void)\r
     },
     // lanzado por lo bajo: el brazo va atrás, suelta y el cargador vuela dando vueltas hasta la mano del otro
     toss({ t, D: D8, P: P5, far: far3 }) {
-      const F3 = far3 || [150, 0], rel = [45, 10], r = way2(t, [[0, R02], [0.14, [9, 9]], [0.24, [18, 13]], [0.36, [-11, 27]], [0.46, rel], [0.58, [47, 3]], [0.74, [34, 9]], [1, R02]]), l = way2(t, [[0, L02], [0.2, [38, -14]], [0.42, [40, -14]], [0.6, L02]]), u = in9(t, 0.46, 0.76);
+      const F4 = far3 || [150, 0], rel = [45, 10], r = way2(t, [[0, R02], [0.14, [9, 9]], [0.24, [18, 13]], [0.36, [-11, 27]], [0.46, rel], [0.58, [47, 3]], [0.74, [34, 9]], [1, R02]]), l = way2(t, [[0, L02], [0.2, [38, -14]], [0.42, [40, -14]], [0.6, L02]]), u = in9(t, 0.46, 0.76);
       if (t > 0.14 && t <= 0.46) magz(D8, add(r, [3, 0]), t < 0.3 ? 0.3 : 0.3 + (t - 0.3) * 6);
       else if (u > 0 && u < 1) {
-        const p = mix4(rel, F3, u), z = S4(u * PI), a = 0.9 + u * 9;
+        const p = mix4(rel, F4, u), z = S4(u * PI), a = 0.9 + u * 9;
         D8.rr(p[0] + 7 * z, p[1] + 8 * z, a, 12, 5, 0, 0.2 * (1 - z * 0.4), 1);
         magz(D8, [p[0], p[1] - 3 * z], a, 1 + 0.4 * z);
       }
@@ -3488,10 +3488,10 @@ void main(void)\r
       o2.g = o2.g || "hang";
       return o2;
     }
-    const med = act.med || "bandage", self = act.type === "bandage", m = self ? /R$/.test(act.part || "") ? -1 : 1 : c.W[1] < -3 ? -1 : 1, F3 = (self ? SELF : OTHER)[med] || (self ? SELF : OTHER).bandage;
+    const med = act.med || "bandage", self = act.type === "bandage", m = self ? /R$/.test(act.part || "") ? -1 : 1 : c.W[1] < -3 ? -1 : 1, F4 = (self ? SELF : OTHER)[med] || (self ? SELF : OTHER).bandage;
     const limb = /arm|leg/.test(act.part || "") ? act.part.slice(0, 3) : act.part === "head" ? "head" : "body", G7 = self ? { arm: c.fxA, leg: c.fxP, head: c.fxG, body: c.fxB }[limb] : c.fxP;
     if (self && limb === "leg") LEG = flip(c.W, m);
-    const o = F3({ ...c, D: pen(G7 || c.fx, m), K9: pen((self && limb === "head" ? c.fxG : c.fxA) || c.fx, m), part: act.part || "thorax", v: act.v, W: flip(c.W, m), q: c.q * m, A: flip(c.A, m), N: flip(c.N, m), H: flip(c.H, m) });
+    const o = F4({ ...c, D: pen(G7 || c.fx, m), K9: pen((self && limb === "head" ? c.fxG : c.fxA) || c.fx, m), part: act.part || "thorax", v: act.v, W: flip(c.W, m), q: c.q * m, A: flip(c.A, m), N: flip(c.N, m), H: flip(c.H, m) });
     let { l, r, h: h3, w = 0 } = o;
     if (m < 0) {
       [l, r] = [flip(r, m), flip(l, m)];
@@ -4110,19 +4110,19 @@ void main(void)\r
     // compensador en cuña: el labio, a la izquierda y por debajo
     ak74: { b: [-2, 98, 7], f: (b) => {
       b.ref(66, 140, 0.0387, 1.1);
-      const F3 = PXF;
-      ak(b, { wood: 0, col: PL, butt: [[66, 26], [72, 36], [90, 38]], stock: [[88, 37], [170, 39], [360, 36], [480, 36], [600, 38], [684, 36]], tr: [F3(343)], cov: [F3(376), F3(652), 45], sight: [F3(650), F3(737)], hg: [F3(737), F3(880), 42, 47], gas: [[F3(880), 27], [F3(938), 27]], bar: [[F3(1010), 18], [F3(1100), 18]], blk: [[F3(938), 26], [F3(976), 26], [F3(980), 21], [F3(1012), 21]], fsb: [F3(1094), F3(1142), 24] });
-      for (const v of [118, 162]) b.rect(F3(752), v - 1, F3(866), v + 2, "rgba(0,0,0,.28)");
-      b.lathe([[F3(1140), 28], [F3(1146), 35], [F3(1172), 35], [F3(1178), 29], [F3(1225), 29], [F3(1226), 24], [F3(1230), 31], [F3(1243), 31], [F3(1248), 26]], 3816769, { g: 0.7 });
-      b.hole([F3(1186), 111, F3(1204), 124], { r: 0.2 }).hole([F3(1186), 156, F3(1204), 169], { r: 0.2 }).hole([F3(1218), 108, F3(1228), 128], { r: 0.15 }).hole([F3(1218), 152, F3(1228), 172], { r: 0.15 }).oval(F3(1160), 128, 5, 5);
+      const F4 = PXF;
+      ak(b, { wood: 0, col: PL, butt: [[66, 26], [72, 36], [90, 38]], stock: [[88, 37], [170, 39], [360, 36], [480, 36], [600, 38], [684, 36]], tr: [F4(343)], cov: [F4(376), F4(652), 45], sight: [F4(650), F4(737)], hg: [F4(737), F4(880), 42, 47], gas: [[F4(880), 27], [F4(938), 27]], bar: [[F4(1010), 18], [F4(1100), 18]], blk: [[F4(938), 26], [F4(976), 26], [F4(980), 21], [F4(1012), 21]], fsb: [F4(1094), F4(1142), 24] });
+      for (const v of [118, 162]) b.rect(F4(752), v - 1, F4(866), v + 2, "rgba(0,0,0,.28)");
+      b.lathe([[F4(1140), 28], [F4(1146), 35], [F4(1172), 35], [F4(1178), 29], [F4(1225), 29], [F4(1226), 24], [F4(1230), 31], [F4(1243), 31], [F4(1248), 26]], 3816769, { g: 0.7 });
+      b.hole([F4(1186), 111, F4(1204), 124], { r: 0.2 }).hole([F4(1186), 156, F4(1204), 169], { r: 0.2 }).hole([F4(1218), 108, F4(1228), 128], { r: 0.15 }).hole([F4(1218), 152, F4(1228), 172], { r: 0.15 }).oval(F4(1160), 128, 5, 5);
     } },
     // freno de boca: dos cámaras abiertas a los lados
     rpk: { b: [-2, 108, 7], f: (b) => {
       b.ref(66, 135, 0.04285, 1.12);
-      const F3 = PXF;
-      legs(b, F3(1016), F3(806), 24, 0.9);
-      ak(b, { wood: 1, col: WD, butt: [[66, 34], [72, 38], [84, 39]], stock: [[82, 38], [220, 34], [410, 28], [500, 30], [568, 32]], tr: [F3(285)], cov: [F3(312), F3(554), 37], sight: [F3(552), F3(647)], hg: [F3(645), F3(784), 34, 41], gas: [[F3(782), 22], [F3(848), 22]], bar: [[F3(848), 19], [F3(1e3), 18], [F3(1200), 17]], blk: [[F3(876), 24], [F3(911), 24]], fsb: [F3(1186), F3(1232), 22] });
-      b.lathe([[F3(1006), 24], [F3(1024), 24]], 4606285).lathe([[F3(1230), 19], [F3(1248), 19]], 3422011).hole([F3(1240), 129, F3(1248), 141]);
+      const F4 = PXF;
+      legs(b, F4(1016), F4(806), 24, 0.9);
+      ak(b, { wood: 1, col: WD, butt: [[66, 34], [72, 38], [84, 39]], stock: [[82, 38], [220, 34], [410, 28], [500, 30], [568, 32]], tr: [F4(285)], cov: [F4(312), F4(554), 37], sight: [F4(552), F4(647)], hg: [F4(645), F4(784), 34, 41], gas: [[F4(782), 22], [F4(848), 22]], bar: [[F4(848), 19], [F4(1e3), 18], [F4(1200), 17]], blk: [[F4(876), 24], [F4(911), 24]], fsb: [F4(1186), F4(1232), 22] });
+      b.lathe([[F4(1006), 24], [F4(1024), 24]], 4606285).lathe([[F4(1230), 19], [F4(1248), 19]], 3422011).hole([F4(1240), 129, F4(1248), 141]);
     } },
     svd: { b: [-2, 126, 9], f: (b) => {
       b.ref(66, 154, 0.0502, 1.1);
@@ -5350,20 +5350,20 @@ void main(void)\r
     }
     // ejes del tronco: hacia la cabeza, hacia el costado izquierdo y hacia delante
     axes() {
-      const P5 = this.B.P, n = P5[NECK], p = P5[PEL], a = P5[SHL], b = P5[SHR], F3 = this.front();
+      const P5 = this.B.P, n = P5[NECK], p = P5[PEL], a = P5[SHL], b = P5[SHR], F4 = this.front();
       let U = [n.x - p.x, n.y - p.y, n.z - p.z], l = H(...U) || 1;
       U = U.map((v) => v / l);
       let Z3 = [a.x - b.x, a.y - b.y, a.z - b.z];
       const d = Z3[0] * U[0] + Z3[1] * U[1] + Z3[2] * U[2];
       Z3 = Z3.map((v, i) => v - d * U[i]);
       l = H(...Z3) || 1;
-      return [U, Z3.map((v) => v / l), F3];
+      return [U, Z3.map((v) => v / l), F4];
     }
     // adónde irían codo y mano, o rodilla y pie, del lado s con esa postura
     limb(A3, s, q, arm2, flex = 0) {
-      const P5 = this.B.P, [U, Z3, F3] = A3, o = P5[(arm2 ? SHL : HIL) + s], sg = s ? -1 : 1, l1 = arm2 ? 0.31 : 0.44, l2 = arm2 ? 0.29 : 0.44, dir = (a2, up4) => {
+      const P5 = this.B.P, [U, Z3, F4] = A3, o = P5[(arm2 ? SHL : HIL) + s], sg = s ? -1 : 1, l1 = arm2 ? 0.31 : 0.44, l2 = arm2 ? 0.29 : 0.44, dir = (a2, up4) => {
         const c = Math.sqrt(1 - up4 * up4), i = -C3(a2 * RAD) * c, j = sg * S6(a2 * RAD) * c;
-        return [0, 1, 2].map((k) => U[k] * i + Z3[k] * j + F3[k] * up4);
+        return [0, 1, 2].map((k) => U[k] * i + Z3[k] * j + F4[k] * up4);
       };
       const up3 = cl2(q[2] + flex, 0, 0.94), a = dir(q[0], up3), b = dir(q[1], arm2 ? 0 : -up3 * 0.92);
       const x = o.x + a[0] * l1, y2 = o.y + a[1] * l1, z = o.z + a[2] * l1;
@@ -5480,7 +5480,7 @@ void main(void)\r
     }
     // de pie: mantener el centro de masas sobre los pies, o llevar los pies debajo de él
     stand(h3, sl, st3, sa) {
-      const B = this.B, P5 = B.P, [cx, cy, cz, vx, vy] = this.com(), F3 = this.feet, w0 = Math.sqrt(9.8 / Math.max(0.45, cz)), px = cx + vx / w0, py = cy + vy / w0, sw = F3.find((f) => f.sw), A3 = sw ? sw === F3[0] ? F3[1] : F3[0] : F3[0], Z3 = sw ? A3 : F3[1];
+      const B = this.B, P5 = B.P, [cx, cy, cz, vx, vy] = this.com(), F4 = this.feet, w0 = Math.sqrt(9.8 / Math.max(0.45, cz)), px = cx + vx / w0, py = cy + vy / w0, sw = F4.find((f) => f.sw), A3 = sw ? sw === F4[0] ? F4[1] : F4[0] : F4[0], Z3 = sw ? A3 : F4[1];
       const ex = Z3.x - A3.x, ey = Z3.y - A3.y, l2 = ex * ex + ey * ey, u = l2 > 1e-6 ? cl2(((px - A3.x) * ex + (py - A3.y) * ey) / l2, 0, 1) : 0, nx = A3.x + ex * u, ny = A3.y + ey * u, dx = px - nx, dy = py - ny, e = H(dx, dy), dir = e > 1e-4 ? [dx / e, dy / e] : [0, 0], m = Math.min(e, 0.1 * sl), kx = nx + dir[0] * m, ky = ny + dir[1] * m;
       const ax = cl2(w0 * w0 * (cx - kx), -7, 7) - vx * 1.1 * sl, ay = cl2(w0 * w0 * (cy - ky), -7, 7) - vy * 1.1 * sl;
       for (const i of UP) {
@@ -5488,13 +5488,13 @@ void main(void)\r
         p.px -= ax * h3 * h3;
         p.py -= ay * h3 * h3;
       }
-      const lift3 = sl * (sw ? 0.94 : 1) * (this.lame !== void 0 && (!sw || sw !== F3[this.lame]) ? 0.86 : 1), reach4 = H(cx - (A3.x + Z3.x) / 2, cy - (A3.y + Z3.y) / 2), zt = this.hz * (0.7 + 0.3 * lift3) - reach4 * 0.16, pe = P5[PEL], dz = (zt - pe.z) * Math.min(1, lift3 * 1.6) * 0.35;
+      const lift3 = sl * (sw ? 0.94 : 1) * (this.lame !== void 0 && (!sw || sw !== F4[this.lame]) ? 0.86 : 1), reach4 = H(cx - (A3.x + Z3.x) / 2, cy - (A3.y + Z3.y) / 2), zt = this.hz * (0.7 + 0.3 * lift3) - reach4 * 0.16, pe = P5[PEL], dz = (zt - pe.z) * Math.min(1, lift3 * 1.6) * 0.35;
       pe.z += dz;
       pe.pz += dz * 0.88;
       const fx = C3(B.fa), fy = S6(B.fa), bd = this.bend * Math.min(1, this.t * 4);
       this.torso(st3, fx * bd + dir[0] * -0.12 * Math.min(1, e * 6) + this.d[0] * 0.1, fy * bd + dir[1] * -0.12 * Math.min(1, e * 6) + this.d[1] * 0.1);
       for (const s of [0, 1]) {
-        const f = F3[s], ft = P5[FL + s], hp = P5[HIL + s];
+        const f = F4[s], ft = P5[FL + s], hp = P5[HIL + s];
         if (f.sw) {
           const q = f.sw;
           q.t += h3 / q.T;
@@ -5531,10 +5531,10 @@ void main(void)\r
       }
       this.arms(h3, sa, Math.max(0, e - 0.06), dir, [vx, vy]);
       if (!sw && e > 0.095 && this.steps < this.k.n && sl > 0.3 && !(this.touch && this.touch.r < 0.4)) {
-        const p0 = (F3[0].x - cx) * dir[0] + (F3[0].y - cy) * dir[1], p1 = (F3[1].x - cx) * dir[0] + (F3[1].y - cy) * dir[1];
+        const p0 = (F4[0].x - cx) * dir[0] + (F4[0].y - cy) * dir[1], p1 = (F4[1].x - cx) * dir[0] + (F4[1].y - cy) * dir[1];
         let s = Math.abs(p0 - p1) < 0.05 ? R2() < 0.5 ? 0 : 1 : p0 < p1 ? 0 : 1;
         if (this.lame !== void 0 && R2() < 0.75) s = this.lame;
-        const T12 = rr(0.17, 0.25), f = F3[s], o = F3[1 - s], sg = (s ? 1 : -1) * B.mir;
+        const T12 = rr(0.17, 0.25), f = F4[s], o = F4[1 - s], sg = (s ? 1 : -1) * B.mir;
         let x = px + vx * T12 * 0.45 + dir[0] * rr(0.02, 0.12) - fy * sg * 0.1, y2 = py + vy * T12 * 0.45 + dir[1] * rr(0.02, 0.12) + fx * sg * 0.1;
         const l = H(x - o.x, y2 - o.y) || 1;
         const L9 = 0.8 + 0.12 * Math.min(3, H(vx, vy));
@@ -5845,7 +5845,7 @@ void main(void)\r
   }
   function stand(R9) {
     const U = R9.upper, c = C4(U.rotation), s = S7(U.rotation), ux = U.x / 100, uy = U.y / 100, sit = R9.seat, h3 = sit ? 0.56 : 1 - 0.33 * R9.crouch, cl6 = C4(R9.legAng), sl = S7(R9.legAng), A3 = sit ? 0 : (R9.amp || 0) / 100, dc = C4(R9.stepDir || 0), ds = S7(R9.stepDir || 0), mv = Math.min(1, A3 * 7);
-    const L4 = (p, x, y2, z) => set(p, ux + (x * c - y2 * s) / 100, uy + (x * s + y2 * c) / 100, z * h3), F3 = (p, x, y2, z) => set(p, x * cl6 - y2 * sl, x * sl + y2 * cl6, z);
+    const L4 = (p, x, y2, z) => set(p, ux + (x * c - y2 * s) / 100, uy + (x * s + y2 * c) / 100, z * h3), F4 = (p, x, y2, z) => set(p, x * cl6 - y2 * sl, x * sl + y2 * cl6, z);
     L4(Q[HEAD2], R9.head.x, R9.head.y, 1.66);
     L4(Q[NECK2], 0, 0, 1.45);
     set(Q[PEL2], ux * 0.3, uy * 0.3, sit ? 0.12 : 0.92 * h3);
@@ -5860,9 +5860,9 @@ void main(void)\r
     }
     for (const [hp, kn, ft, sd] of [[9, 11, 13, -1], [10, 12, 14, 1]]) {
       const [q, up3] = foot((R9.ph || 0) / 6.28318 + (sd > 0 ? 0.5 : 0), R9.run || 0), w = q * A3 * dc, o = q * A3 * ds * 0.7, l = up3 * mv, k = R9.crouch;
-      F3(Q[hp], 0, sd * 0.09, sit ? 0.12 : 0.88 * h3);
-      F3(Q[ft], sit ? 0.7 : w - k * 0.05, sd * (0.115 + k * 0.03) + o, 0.05 + l * (0.12 + 0.14 * (R9.run || 0)));
-      F3(Q[kn], sit ? 0.36 : w * 0.5 + k * 0.2 + l * 0.17 + 0.02, sd * (0.115 + k * 0.05) + o * 0.5, sit ? 0.3 : (0.48 + l * 0.08) * h3);
+      F4(Q[hp], 0, sd * 0.09, sit ? 0.12 : 0.88 * h3);
+      F4(Q[ft], sit ? 0.7 : w - k * 0.05, sd * (0.115 + k * 0.03) + o, 0.05 + l * (0.12 + 0.14 * (R9.run || 0)));
+      F4(Q[kn], sit ? 0.36 : w * 0.5 + k * 0.2 + l * 0.17 + 0.02, sd * (0.115 + k * 0.05) + o * 0.5, sit ? 0.3 : (0.48 + l * 0.08) * h3);
     }
     return Q;
   }
@@ -6044,9 +6044,9 @@ void main(void)\r
   }
   var mixc2 = (a, b, t) => [lerp2(a[0], b[0], t), lerp2(a[1], b[1], t), lerp2(a[2], b[2], t)];
   function weave(seed, f) {
-    const o = new Uint8ClampedArray(TN2 * TN2 * 3), r = new RNG(seed), F3 = f(r), W5 = noise(r, 60, 60);
+    const o = new Uint8ClampedArray(TN2 * TN2 * 3), r = new RNG(seed), F4 = f(r), W5 = noise(r, 60, 60);
     for (let j = 0; j < TN2; j++) for (let i = 0; i < TN2; i++) {
-      const u = i / TP, v = j / TP, c = F3(u, v), w = 0.965 + W5(u, v) * 0.07, k = (j * TN2 + i) * 3;
+      const u = i / TP, v = j / TP, c = F4(u, v), w = 0.965 + W5(u, v) * 0.07, k = (j * TN2 + i) * 3;
       o[k] = c[0] * w;
       o[k + 1] = c[1] * w;
       o[k + 2] = c[2] * w;
@@ -6398,10 +6398,10 @@ void main(void)\r
       const { H: H15, M: M3, T: T12, A: A3, w, h: h3, S: S18 } = this, n = w * h3, { halo = 0.27, hr = 1.3, dirt = 0, under: under2 = null, gain: gain3 = 1 } = o;
       let lo = 1e9;
       for (let i = 0; i < n; i++) if (H15[i] > NONE && H15[i] < lo) lo = H15[i];
-      const F3 = new Float32Array(n), base = o.floor ?? lo;
-      for (let i = 0; i < n; i++) F3[i] = H15[i] > NONE ? Math.max(H15[i], base) : base;
-      if (under2) this._occ(F3, under2);
-      const B1 = blur(F3, w, h3, Math.round(0.9 * S18)), B2 = blur(F3, w, h3, Math.round(2.6 * S18)), B3 = blur(F3, w, h3, Math.round(6 * S18)), out3 = new Float32Array(n * 4), N9 = dirt ? noise(this.r, 14, 14) : null;
+      const F4 = new Float32Array(n), base = o.floor ?? lo;
+      for (let i = 0; i < n; i++) F4[i] = H15[i] > NONE ? Math.max(H15[i], base) : base;
+      if (under2) this._occ(F4, under2);
+      const B1 = blur(F4, w, h3, Math.round(0.9 * S18)), B2 = blur(F4, w, h3, Math.round(2.6 * S18)), B3 = blur(F4, w, h3, Math.round(6 * S18)), out3 = new Float32Array(n * 4), N9 = dirt ? noise(this.r, 14, 14) : null;
       for (let j = 0, i = 0; j < h3; j++) for (let k = 0; k < w; k++, i++) {
         const z = H15[i];
         if (z <= NONE) continue;
@@ -6441,10 +6441,10 @@ void main(void)\r
       return { w: W5, h: Hh, p: P5, px: S18 / 2, ox: -this.x0 * S18 / 2, oy: -this.y0 * S18 / 2 };
     }
     // algo que va encima y no se dibuja aquí (la cabeza sobre los hombros), pero da sombra
-    _occ(F3, L4) {
+    _occ(F4, L4) {
       for (const [x, y2, z, a, b] of L4) this._box(x - a, y2 - b, x + a, y2 + b, (X2, Y, i) => {
         const u = (X2 - x) / a, v = (Y - y2) / b;
-        if (u * u + v * v < 1 && z > F3[i]) F3[i] = z;
+        if (u * u + v * v < 1 && z > F4[i]) F4[i] = z;
       });
     }
   };
@@ -6489,36 +6489,36 @@ void main(void)\r
   };
   function faceUp(k, t, seed, us) {
     const r = new RNG(seed * 19 + 7), m = new Mold(-19, -17, 21, 17, seed + 40, 6), T12 = tones(k.skin), fem = !!(k.woman || t === "hijab"), hc = hx(us ? k.hairc || 4863526 : k.hair ?? 1709329), H15 = rgb(hc), s = m.mat("#" + T12.s.map((v) => Math.round(v).toString(16).padStart(2, "0")).join(""), 0.02), hair = m.mat(hc, 0.03);
-    const wrap3 = /^shemagh/.test(t), beard = us || fem ? 0 : k.beard || 0, jaw = fem ? -0.5 : r.range(-0.25, 0.45), F3 = { r, m, T: T12, H: H15, s, hair, hc, k, us, fem, beard, jaw, seed };
-    if (us && t === "helmet") helmetBack(F3);
+    const wrap3 = /^shemagh/.test(t), beard = us || fem ? 0 : k.beard || 0, jaw = fem ? -0.5 : r.range(-0.25, 0.45), F4 = { r, m, T: T12, H: H15, s, hair, hc, k, us, fem, beard, jaw, seed };
+    if (us && t === "helmet") helmetBack(F4);
     else if (t === "helmet") {
       m.shell(m.mat("#2a261e"), [[-0.5, 0], [0.5, 9.5], [6, 10.6], [12, 6], [14, 0]], 2, 2);
-    } else if (wrap3 || t === "hijab") clothBack(F3);
+    } else if (wrap3 || t === "hijab") clothBack(F4);
     if (t !== "hijab" && k.hat !== "balaclava" && (!wrap3 || k.hat === "turban")) for (const e of S22) {
       m.ball(s, 0.2, e * 7.6, 6, 2, 1.25, 1.6, e * 0.16);
       m.ink(s, [[1.4, e * 8.2], [0.4, e * 8.45], [-1, e * 7.9]], 0.4, T12.dk(0.58), 0.5, 0.35);
     }
     m.shell(s, [[CHIN, 0], [CHIN + 0.35, 2 + jaw * 0.6], [-8.2, 3.7 + jaw], [-5.8, 5.4 + jaw], [-2.4, 6.55 + jaw * 0.4], [1.6, 7.15], [5, 7.2], [8.6, 6.5], [11.2, 4.4], [12.4, 0]], 7, 5.2);
-    features(F3);
-    if (beard > 0.41) whiskers(F3);
+    features(F4);
+    if (beard > 0.41) whiskers(F4);
     if (us && t === "helmet") {
-      if (k.mask) balaclava(F3);
-      helmetACH(F3);
+      if (k.mask) balaclava(F4);
+      helmetACH(F4);
     } else if (t === "melena") {
-      hairdo(F3);
-      melena(F3);
-    } else if (t === "helmet") helmetSSH(F3);
-    else if (t === "bare") hairdo(F3);
-    else if (t === "hijab") hijab(F3);
-    else if (wrap3) (k.hat === "turban" ? turban : shemagh)(F3, t === "shemagh2");
-    else if (t === "beanie") (k.hat === "balaclava" ? balaclava : beanie)(F3);
-    else if (t === "cap") cap(F3);
-    else if (t === "kufi") (k.hat === "pakol" ? pakol : kufi)(F3);
-    else hairdo(F3);
+      hairdo(F4);
+      melena(F4);
+    } else if (t === "helmet") helmetSSH(F4);
+    else if (t === "bare") hairdo(F4);
+    else if (t === "hijab") hijab(F4);
+    else if (wrap3) (k.hat === "turban" ? turban : shemagh)(F4, t === "shemagh2");
+    else if (t === "beanie") (k.hat === "balaclava" ? balaclava : beanie)(F4);
+    else if (t === "cap") cap(F4);
+    else if (t === "kufi") (k.hat === "pakol" ? pakol : kufi)(F4);
+    else hairdo(F4);
     return m.bake({ dirt: 0.1 });
   }
-  function features(F3) {
-    const { m, s, T: T12, H: H15, r, k, fem, us, beard } = F3, nw = fem ? 0.84 : r.range(0.94, 1.12), mw = fem ? 0.92 : r.range(0.94, 1.08), bw = fem ? 0.55 : r.range(0.85, 1.08), arch = r.range(-0.12, 0.2), bc = k.old ? mix5(H15, T12.s, 0.3) : mix5(H15, T12.s, 0.12), lash2 = mix5(T12.dk(0.16), k.old ? T12.dk(0.2) : H15, 0.4);
+  function features(F4) {
+    const { m, s, T: T12, H: H15, r, k, fem, us, beard } = F4, nw = fem ? 0.84 : r.range(0.94, 1.12), mw = fem ? 0.92 : r.range(0.94, 1.08), bw = fem ? 0.55 : r.range(0.85, 1.08), arch = r.range(-0.12, 0.2), bc = k.old ? mix5(H15, T12.s, 0.3) : mix5(H15, T12.s, 0.12), lash2 = mix5(T12.dk(0.16), k.old ? T12.dk(0.2) : H15, 0.4);
     for (const e of S22) {
       m.fill(s, [[8, e * 5.6], [3.4, e * 5.9], [0.4, e * 6.2], [-1.8, e * 5.3], [-4.6, e * 4.3], [-7.4, e * 3.5], [-8.6, e * 5.4], [-2, e * 9], [8, e * 9]], T12.dk(0.55), e > 0 ? 0.55 : 0.42, 1.1);
       m.wash(s, -1, e * 4.5, 1.2, 1.9, T12.lt(1.14), 0.42, e * 0.35);
@@ -6575,8 +6575,8 @@ void main(void)\r
     }
     if (us || !k.civ) for (let i = 0; i < 3; i++) m.wash(s, r.range(-6, 6), r.range(-5.5, 5.5), r.range(0.8, 2), r.range(0.8, 2.4), i ? [150, 128, 92] : [66, 52, 40], 0.2, r.range(0, 3));
   }
-  function whiskers(F3) {
-    const { m, s, H: H15, T: T12, r, beard, jaw, k } = F3, b = m.mat(F3.hc, 0.02, 0.6), L4 = CHIN - 0.4 - beard * 1.15, line5 = (y2) => {
+  function whiskers(F4) {
+    const { m, s, H: H15, T: T12, r, beard, jaw, k } = F4, b = m.mat(F4.hc, 0.02, 0.6), L4 = CHIN - 0.4 - beard * 1.15, line5 = (y2) => {
       y2 = Math.abs(y2);
       return y2 < 2.9 ? -3.35 - ss(2, 2.9, y2) * 0.9 : -4.25 + ss(2.9, 7, y2) * 5.2;
     }, lip = (x, y2) => ((x - LIP + 0.28) / 0.72) ** 2 + (y2 / 1.95) ** 2 < 1;
@@ -6594,12 +6594,12 @@ void main(void)\r
     y2 = Math.abs(y2);
     return BROW + 1.25 - ss(5.5, 11.6, y2) * 5.2 - y2 * y2 * 4e-3;
   };
-  function helmetBack(F3) {
-    const { m } = F3;
+  function helmetBack(F4) {
+    const { m } = F4;
     m.shell(m.mat("#24231c"), [[-3.4, 0], [-2.6, 8.6], [1, 10.6], [6, 10.4], [11, 6], [12, 0]], 1, 2);
     const p = m.mat("#4d4f3c", 0, 0.3);
     for (const e of S22) m.pad(p, 2.6, e * 8.6, 6.4, 5, 3, { bv: 1, rd: 1.2 });
-    if (!F3.k.headset) return;
+    if (!F4.k.headset) return;
     const o = m.mat("#50523f", 0.14), b = m.mat("#23241f", 0.3);
     for (const e of S22) {
       m.pad(b, -1.2, e * 8.2, 7.4, 6.2, 2.4, { bv: 0.8, rd: 1.1 });
@@ -6607,8 +6607,8 @@ void main(void)\r
       m.line([[-3.4, e * 10], [1, e * 10]], 0.22, -0.2, 0.7);
     }
   }
-  function helmetACH(F3) {
-    const { m, s, k, T: T12, r } = F3, v = k.u ? 0 : (k.look || 0) % 4, c = m.mat(k.u ? hx(k.helm) : k.gear, k.u ? 0.1 : 0, k.u ? 0.1 : 0.6), w = m.mat(k.u ? "#2a2c2d" : "#6d6a52", 0.02), wd = m.mat(k.u ? "#1d1f20" : "#54523f", 0.02), blk = m.mat("#1d1e1b", 0.3), tan = m.mat("#8a7d5e", 0.12);
+  function helmetACH(F4) {
+    const { m, s, k, T: T12, r } = F4, v = k.u ? 0 : (k.look || 0) % 4, c = m.mat(k.u ? hx(k.helm) : k.gear, k.u ? 0.1 : 0, k.u ? 0.1 : 0.6), w = m.mat(k.u ? "#2a2c2d" : "#6d6a52", 0.02), wd = m.mat(k.u ? "#1d1f20" : "#54523f", 0.02), blk = m.mat("#1d1e1b", 0.3), tan = m.mat("#8a7d5e", 0.12);
     m.ink(s, [[3.2, -7.4], [rimA(4) - 0.35, -4], [rimA(0) - 0.4, 0], [rimA(4) - 0.35, 4], [3.2, 7.4]], 1.5, T12.dk(0.36), 0.62, 0.9, [0, 0]);
     for (const e of S22) {
       m.band(wd, [[0.4, e * 8.4], [-3, e * 7.1], [-5.6, e * 5.6]], 1.05, 0.35);
@@ -6664,8 +6664,8 @@ void main(void)\r
       }
     }
   }
-  function helmetSSH(F3) {
-    const { m, s, k, T: T12, r } = F3, c = m.mat(hx(k.helm || 4870710), 0.13), l = m.mat("#4a3524", 0.08), rim2 = (y2) => BROW + 1.05 - ss(4, 12.4, Math.abs(y2)) * 3.4;
+  function helmetSSH(F4) {
+    const { m, s, k, T: T12, r } = F4, c = m.mat(hx(k.helm || 4870710), 0.13), l = m.mat("#4a3524", 0.08), rim2 = (y2) => BROW + 1.05 - ss(4, 12.4, Math.abs(y2)) * 3.4;
     m.ink(s, [[3, -7.4], [rim2(3) - 0.4, -3], [rim2(3) - 0.4, 3], [3, 7.4]], 1.7, T12.dk(0.34), 0.66, 1, [0, 0]);
     for (const e of S22) m.band(l, [[3, e * 6.9], [-3, e * 6.6], [-7.2, e * 4.4], [-9.3, e * 1.4]], 0.85, 0.35);
     m.band(l, [[-9.2, -1.8], [-9.35, 0], [-9.2, 1.8]], 0.95, 0.4);
@@ -6698,8 +6698,8 @@ void main(void)\r
       }
     }
   }
-  function hairdo(F3) {
-    const { m, s, H: H15, T: T12, r, k, us, hair } = F3, bald = k.old && r.chance(0.5), top = bald ? 9.6 : us ? 7.6 : 7.1, edge = (y2) => {
+  function hairdo(F4) {
+    const { m, s, H: H15, T: T12, r, k, us, hair } = F4, bald = k.old && r.chance(0.5), top = bald ? 9.6 : us ? 7.6 : 7.1, edge = (y2) => {
       y2 = Math.abs(y2);
       return top - 0.5 * ss(0, 2.4, y2) + 0.7 * ss(2.4, 5, y2) - ss(5.2, 7.2, y2) * (us ? 4.6 : 6.4);
     };
@@ -6712,26 +6712,26 @@ void main(void)\r
       m.ink(f ? [s, hair] : hair, [[x, y2], [x + l * Math.cos(a), y2 + l * Math.sin(a)]], 0.2, f ? H15 : i % 2 ? lt : dk, f ? 0.6 : 0.36, 0.14, [0.8, 1]);
     }
   }
-  var under = (F3, x, a = 0.55, w = 1.3) => F3.m.ink(F3.s, [[x - 1.4, -7.4], [x - 0.25, -4], [x, 0], [x - 0.25, 4], [x - 1.4, 7.4]], w, F3.T.dk(0.36), a, 0.9, [0, 0]);
-  var sides = (F3) => {
-    const { m, s, hair, H: H15 } = F3;
+  var under = (F4, x, a = 0.55, w = 1.3) => F4.m.ink(F4.s, [[x - 1.4, -7.4], [x - 0.25, -4], [x, 0], [x - 0.25, 4], [x - 1.4, 7.4]], w, F4.T.dk(0.36), a, 0.9, [0, 0]);
+  var sides = (F4) => {
+    const { m, s, hair, H: H15 } = F4;
     for (const e of S22) {
       m.ball(hair, 2.6, e * 6.9, 7.6, 2.6, 0.95, 1.6);
       for (let i = 0; i < 6; i++) m.ink([s, hair], [[3.4 - i * 0.6, e * (6.2 + i % 2 * 0.2)], [2.6 - i * 0.6, e * 6.4]], 0.2, H15, 0.55, 0.14);
     }
   };
-  function beanie(F3) {
-    const { m, k } = F3, c = m.mat(k.capc || "#2a2a28", 0, 0.8), e = (y2) => 5 - y2 * y2 * 0.022;
-    sides(F3);
-    under(F3, 4.6);
+  function beanie(F4) {
+    const { m, k } = F4, c = m.mat(k.capc || "#2a2a28", 0, 0.8), e = (y2) => 5 - y2 * y2 * 0.022;
+    sides(F4);
+    under(F4, 4.6);
     m.cut();
     m.shell(c, [[2, 0], [3, 7.7], [6, 8.1], [10, 7.2], [13, 4.6], [14.4, 0]], 8.4, 6.4, (x, y2) => x > e(y2));
     for (let y2 = -7.6; y2 <= 7.6; y2 += 0.62) m.line([[e(y2) + 2.6, y2], [12.6 - Math.abs(y2) * 0.35, y2 * 0.55]], 0.2, -0.22, 0.78);
     m.shell(c, [[2.4, 0], [3.4, 7.9], [6, 8.4], [8.6, 7.8], [9.2, 0]], 9.3, 6.4, (x, y2) => x > e(y2) && x < e(y2) + 2.8);
     for (let y2 = -8; y2 <= 8; y2 += 0.62) m.line([[e(y2) + 0.1, y2], [e(y2) + 2.7, y2]], 0.2, -0.22, 0.76);
   }
-  function balaclava(F3) {
-    const { m, k, T: T12, s } = F3, c = m.mat(k.capc || "#26282a", 0, 0.8), hole2 = (x, y2) => Math.abs((x - 1.7) / 2.15) ** 2.4 + Math.abs(y2 / 5.7) ** 2.8 < 1;
+  function balaclava(F4) {
+    const { m, k, T: T12, s } = F4, c = m.mat(k.capc || "#26282a", 0, 0.8), hole2 = (x, y2) => Math.abs((x - 1.7) / 2.15) ** 2.4 + Math.abs(y2 / 5.7) ** 2.8 < 1;
     m.ink(s, [[3.9, -5], [4, 0], [3.9, 5]], 1.1, T12.dk(0.34), 0.6, 0.8, [0, 0]);
     m.cut();
     m.shell(c, [[-11, 0], [-10, 3.4], [-7.4, 5.2], [-3, 7.2], [2, 8], [7, 7.8], [11.4, 5.4], [13.6, 0]], 7.9, 6.2, (x, y2) => !hole2(x, y2));
@@ -6746,10 +6746,10 @@ void main(void)\r
     m.wash(c, -5, 0, 0.9, 2.4, [16, 17, 18], 0.3);
     for (const e of S22) m.ink(c, [[0.2, e * 6.6], [-3.4, e * 5.4], [-6.6, e * 3.2]], 0.7, [14, 15, 16], 0.28, 0.7);
   }
-  function cap(F3) {
-    const { m, k } = F3, c = m.mat(k.capc || "#3a3a34", 0, 0.5), e = (y2) => 5.4 - y2 * y2 * 0.02;
-    sides(F3);
-    under(F3, 3.5, 0.75, 2.2);
+  function cap(F4) {
+    const { m, k } = F4, c = m.mat(k.capc || "#3a3a34", 0, 0.5), e = (y2) => 5.4 - y2 * y2 * 0.02;
+    sides(F4);
+    under(F4, 3.5, 0.75, 2.2);
     m.cut();
     m.shell(c, [[2.6, 0], [3.4, 7.6], [6.4, 7.9], [10, 7], [12.6, 4.6], [13.8, 0]], 8.6, 6.2, (x, y2) => x > e(y2));
     for (const y2 of [-3.4, 0, 3.4]) m.line([[6.6, y2 * 1.35], [10.6, y2], [13.2, y2 * 0.25]], 0.22, -0.2, 0.74);
@@ -6761,15 +6761,15 @@ void main(void)\r
     m.ink(c, P5(4.25, 5.6), 0.3, [205, 198, 178], 0.25, 0.35);
     m.ball(c, 13.1, 0, 9.5, 0.6, 0.6, 0.6);
   }
-  function kufi(F3) {
-    const { m, k } = F3, c = m.mat(k.capc || "#cfc8b6", 0, 0.3), e = (y2) => 7 - y2 * y2 * 0.03;
-    const { s, hair, H: H15, r } = F3;
+  function kufi(F4) {
+    const { m, k } = F4, c = m.mat(k.capc || "#cfc8b6", 0, 0.3), e = (y2) => 7 - y2 * y2 * 0.03;
+    const { s, hair, H: H15, r } = F4;
     m.shell(hair, [[-0.5, 0], [1, 7.4], [5, 7.6], [9, 7.2], [10, 0]], 7.6, 5.6, (x, y2) => x > 6.4 - ss(5.2, 7.2, Math.abs(y2)) * 5.8);
     for (let i = 0; i < 30; i++) {
       const y2 = r.range(-6.4, 6.4), x = 6.3 - ss(5.2, 7.2, Math.abs(y2)) * 5.6;
       m.ink([s, hair], [[x, y2], [x + 0.8, y2 * 1.03]], 0.2, H15, 0.6, 0.14, [1, 0]);
     }
-    under(F3, 6.7, 0.4, 0.9);
+    under(F4, 6.7, 0.4, 0.9);
     m.cut();
     m.shell(c, [[4, 0], [5, 7.4], [8, 7.6], [11, 6.8], [13.2, 4.6], [14, 0]], 8.8, 6, (x, y2) => x > e(y2));
     const P5 = (d) => {
@@ -6784,10 +6784,10 @@ void main(void)\r
       m.line([[x + 0.6, y2 - 0.36], [x + 2.4, y2 + 0.36]], 0.14, -0.1, 0.8).line([[x + 0.6, y2 + 0.36], [x + 2.4, y2 - 0.36]], 0.14, -0.1, 0.8);
     }
   }
-  function pakol(F3) {
-    const { m, k } = F3, c = m.mat(k.capc || "#7a6a52", 0, 0.8), e = (y2) => 5.6 - y2 * y2 * 0.024;
-    sides(F3);
-    under(F3, 5.2, 0.6, 1.4);
+  function pakol(F4) {
+    const { m, k } = F4, c = m.mat(k.capc || "#7a6a52", 0, 0.8), e = (y2) => 5.6 - y2 * y2 * 0.024;
+    sides(F4);
+    under(F4, 5.2, 0.6, 1.4);
     m.cut();
     m.shell(c, [[7, 0], [7.6, 8.4], [10.4, 9], [12.8, 6.6], [14, 0]], 8.4, 5);
     m.folds(c, 0.18, 1.5, 14, 2.6);
@@ -6805,31 +6805,31 @@ void main(void)\r
     m.line(P5(2, 8), 0.3, -0.3, 0.66);
     m.folds(c, 0.12, 1.5, 16, 1.8);
   }
-  function melena(F3) {
-    const { m, k } = F3, h3 = m.mat(hx(k.hair ?? 2760728), 0.05, 0.6);
+  function melena(F4) {
+    const { m, k } = F4, h3 = m.mat(hx(k.hair ?? 2760728), 0.05, 0.6);
     for (const e of [-1, 1]) {
       m.cap(h3, 7, e * 7.4, 3, 2.6, -5, e * 8.2, 2.4, 3, 0, 0.7);
       m.cap(h3, -5, e * 8.2, 2.4, 3, -11, e * 6, 1.4, 2.6, 0, 0.6);
     }
     m.folds(h3, 0.8, 0.1, 9, 2);
   }
-  var clothBack = (F3) => {
-    F3.cl = F3.m.mat(F3.k.scarfk || "#8a8272", 0, 0.7);
+  var clothBack = (F4) => {
+    F4.cl = F4.m.mat(F4.k.scarfk || "#8a8272", 0, 0.7);
   };
-  var inShadow = (F3, O3) => {
+  var inShadow = (F4, O3) => {
     const L4 = [];
     for (let i = 0; i <= 26; i++) {
       const p = O3(i / 26 * 6.2832);
       L4.push([p[0] * 0.97, p[1] * 0.95]);
     }
-    F3.m.ink([F3.s, F3.hair], L4, 1.9, F3.T.dk(0.36), 0.6, 1.3, [0, 0]);
+    F4.m.ink([F4.s, F4.hair], L4, 1.9, F4.T.dk(0.36), 0.6, 1.3, [0, 0]);
   };
-  function mantle(F3, up3, dn, w, sh) {
-    const { m, cl: c } = F3, O3 = (t) => {
+  function mantle(F4, up3, dn, w, sh) {
+    const { m, cl: c } = F4, O3 = (t) => {
       const x = Math.sin(t);
       return [x * (x > 0 ? up3 : dn), Math.cos(t) * w];
     };
-    inShadow(F3, O3);
+    inShadow(F4, O3);
     m.cut(0.35);
     m.shell(c, sh, 7.4, 6, (x, y2) => (x / (x > 0 ? up3 : dn)) ** 2 + (y2 / w) ** 2 > 1);
     const P5 = [];
@@ -6840,25 +6840,25 @@ void main(void)\r
     m.band(c, P5, 1.7, 0.55);
     return O3;
   }
-  var crease = (F3, L4, w = 0.8, d = 0.7) => {
-    F3.m.line(L4, w, -d * 0.8, 0.94);
-    F3.m.ink(F3.cl, L4, w * 1.1, [30, 24, 18], 0.42, w * 0.9);
-    F3.m.ink(F3.cl, L4.map(([x, y2]) => [x + 0.55, y2 + 0.35]), 0.5, [238, 230, 212], 0.13, 0.5);
+  var crease = (F4, L4, w = 0.8, d = 0.7) => {
+    F4.m.line(L4, w, -d * 0.8, 0.94);
+    F4.m.ink(F4.cl, L4, w * 1.1, [30, 24, 18], 0.42, w * 0.9);
+    F4.m.ink(F4.cl, L4.map(([x, y2]) => [x + 0.55, y2 + 0.35]), 0.5, [238, 230, 212], 0.13, 0.5);
   };
-  function shemagh(F3, veil) {
-    const { m, cl: c, r } = F3, sd = r.sign();
-    mantle(F3, 5.6, 9.4, 6.15, [[-13.2, 0], [-12.4, 5], [-9, 8.4], [-3, 9.5], [3, 9.7], [8, 8.9], [12, 6.1], [14, 0]]);
+  function shemagh(F4, veil) {
+    const { m, cl: c, r } = F4, sd = r.sign();
+    mantle(F4, 5.6, 9.4, 6.15, [[-13.2, 0], [-12.4, 5], [-9, 8.4], [-3, 9.5], [3, 9.7], [8, 8.9], [12, 6.1], [14, 0]]);
     m.cut(0.8 * sd);
     m.cap(c, 5.4, sd * -7.2, 12.2, 1.9, 9.4, sd * 5.4, 11.6, 2.6, 1.4, 0.6);
     m.cap(c, 9.4, sd * 5.4, 11.6, 2.6, 2, sd * 9, 9.6, 1.7, 1.2, 0.6);
-    crease(F3, [[7.2, sd * -7.4], [10.6, sd * -1], [11.8, sd * 4.4]]);
-    crease(F3, [[10.6, sd * -6], [13, sd * -1]], 0.6);
+    crease(F4, [[7.2, sd * -7.4], [10.6, sd * -1], [11.8, sd * 4.4]]);
+    crease(F4, [[10.6, sd * -6], [13, sd * -1]], 0.6);
     for (const e of S22) {
-      crease(F3, [[5, e * 8.4], [0, e * 8.6], [-5, e * 7.8], [-9, e * 5.4]], 0.7);
-      crease(F3, [[-2, e * 7.6], [-6.4, e * 6.7]], 0.5, 0.5);
+      crease(F4, [[5, e * 8.4], [0, e * 8.6], [-5, e * 7.8], [-9, e * 5.4]], 0.7);
+      crease(F4, [[-2, e * 7.6], [-6.4, e * 6.7]], 0.5, 0.5);
     }
     if (veil) {
-      m.ink(F3.s, [[-1.2, -6], [-0.6, -2], [-0.3, 0], [-0.6, 2], [-1.2, 6]], 1.3, F3.T.dk(0.36), 0.55, 1, [0, 0]);
+      m.ink(F4.s, [[-1.2, -6], [-0.6, -2], [-0.3, 0], [-0.6, 2], [-1.2, 6]], 1.3, F4.T.dk(0.36), 0.55, 1, [0, 0]);
       m.cut(-0.5 * sd);
       const e = (y2) => -0.9 - y2 * y2 * 0.022 + y2 * sd * 0.05;
       m.shell(c, [[-13.6, 0], [-12.6, 4.6], [-9, 7.4], [-3, 8.8], [1.4, 8.4], [2.4, 0]], 9.7, 5.2, (x, y2) => x < e(y2));
@@ -6871,24 +6871,24 @@ void main(void)\r
         return o;
       };
       m.line(P5(0.4, 8, 0), 0.24, -0.2, 0.72);
-      crease(F3, P5(2.7, 7, 0.16), 0.8);
-      crease(F3, P5(5.4, 6.6, 0.3), 0.8);
-      crease(F3, P5(8.6, 4.6, 0.1), 0.7);
+      crease(F4, P5(2.7, 7, 0.16), 0.8);
+      crease(F4, P5(5.4, 6.6, 0.3), 0.8);
+      crease(F4, P5(8.6, 4.6, 0.1), 0.7);
       m.wash(c, -2.3, 0, 1.5, 1.4, [240, 232, 214], 0.16);
     } else {
       m.cut(1);
       m.cap(c, -9.8, sd * -6, 11.4, 2, -12, sd * 2.4, 12.4, 2.5, 1.2, 0.6);
       m.cap(c, -11.6, sd * 1.6, 12.8, 2.3, -14.8, sd * 6, 9, 1.5, 1, 0.6);
-      crease(F3, [[-10.4, sd * -5], [-12, sd * 1.4]], 0.6);
+      crease(F4, [[-10.4, sd * -5], [-12, sd * 1.4]], 0.6);
     }
     m.folds(c, 0.14, 0.9, 9, 2.2);
   }
-  function turban(F3, veil) {
-    const { m, cl: c, hair } = F3;
-    if (veil) return shemagh(F3, veil);
+  function turban(F4, veil) {
+    const { m, cl: c, hair } = F4;
+    if (veil) return shemagh(F4, veil);
     m.shell(hair, [[-0.5, 0], [1, 7.4], [6, 7.6], [9, 0]], 7.6, 5.4, (x, y2) => x > 6.4 - ss(5.2, 7.2, Math.abs(y2)) * 5.4);
-    under(F3, 4.7, 0.62, 1.5);
-    const sd = F3.r.sign();
+    under(F4, 4.7, 0.62, 1.5);
+    const sd = F4.r.sign();
     m.cut(0.5);
     m.cap(c, 4, sd * 8.2, 6, 1.7, -11.5, sd * 9.4, 4.6, 2.5, 0, 0.5);
     m.cut(0.2);
@@ -6906,16 +6906,16 @@ void main(void)\r
     }
     m.folds(c, 0.1, 1.5, 14, 1.5);
   }
-  function hijab(F3) {
-    const { m, cl: c, r } = F3, sd = r.sign();
-    mantle(F3, 6.1, 9.1, 5.95, [[-14, 0], [-13, 5.6], [-9, 8.6], [-3, 9], [3, 9], [8, 8.2], [12, 5.6], [13.8, 0]]);
+  function hijab(F4) {
+    const { m, cl: c, r } = F4, sd = r.sign();
+    mantle(F4, 6.1, 9.1, 5.95, [[-14, 0], [-13, 5.6], [-9, 8.6], [-3, 9], [3, 9], [8, 8.2], [12, 5.6], [13.8, 0]]);
     m.cut(0.9);
     m.cap(c, -9.6, sd * -5.4, 11, 2, -12.4, sd * 5, 11.4, 2.8, 1.6, 0.55);
     for (const e of S22) {
-      crease(F3, [[8.4, e * 6.2], [3, e * 7.9], [-3, e * 7.9], [-8, e * 6]], 0.7, 0.5);
+      crease(F4, [[8.4, e * 6.2], [3, e * 7.9], [-3, e * 7.9], [-8, e * 6]], 0.7, 0.5);
     }
-    crease(F3, [[-10.2, sd * -4.4], [-12.2, sd * 3.6]], 0.7);
-    crease(F3, [[11.6, sd * -3], [9.4, sd * 3.6], [4.6, sd * 7.4]], 0.6, 0.45);
+    crease(F4, [[-10.2, sd * -4.4], [-12.2, sd * 3.6]], 0.7);
+    crease(F4, [[11.6, sd * -3], [9.4, sd * 3.6], [4.6, sd * 7.4]], 0.6, 0.45);
     m.folds(c, 0.12, 0.5, 12, 2.4);
   }
 
@@ -6934,9 +6934,9 @@ void main(void)\r
     for (let j = 0; j < n; j++) for (const g of GLYPH[T12[j]]) m.band(i, g.map(([u, v]) => [x + v * s, -w / 2 + (j * 1.25 + u) * q]), Math.max(0.5, h3 * 0.2), 0.14);
   }
   function bandera(m, k, x, y2, z, L4, W5) {
-    const F3 = UC[k.u].fl, n = F3.length;
+    const F4 = UC[k.u].fl, n = F4.length;
     m.pad(m.mat("#17181a", 0), x, y2, z, L4 + 0.7, W5 + 0.7, { bv: 0.2, rd: 0.3, cy: 1.4 });
-    F3.forEach((c, i) => m.pad(m.mat(c, 0), x - L4 / 2 + (i + 0.5) * L4 / n, y2, z + 0.15, L4 / n, W5, { bv: 0.05, rd: 0.1, cy: 1.4 }));
+    F4.forEach((c, i) => m.pad(m.mat(c, 0), x - L4 / 2 + (i + 0.5) * L4 / n, y2, z + 0.15, L4 / n, W5, { bv: 0.05, rd: 0.1, cy: 1.4 }));
   }
   function magTop(m, x, y2, z, w, d, c = "#3b3e3d", rot = 0) {
     const a = m.mat(c, 0.35);
@@ -9764,8 +9764,8 @@ void main(void)\r
       };
       const dot = (a, b) => (a.x - b.x) * f[0] + (a.y - b.y) * f[1] + (a.z - b.z) * f[2];
       for (const sd of ["L", "R"]) {
-        const H15 = P5[IX["hip" + sd]], K7 = P5[IX["kn" + sd]], F3 = P5[IX["ft" + sd]], S18 = P5[IX["sh" + sd]], E = P5[IX["el" + sd]], W5 = P5[IX["h" + sd]];
-        const kk = dot(K7, { x: (H15.x + F3.x) / 2, y: (H15.y + F3.y) / 2, z: (H15.z + F3.z) / 2 });
+        const H15 = P5[IX["hip" + sd]], K7 = P5[IX["kn" + sd]], F4 = P5[IX["ft" + sd]], S18 = P5[IX["sh" + sd]], E = P5[IX["el" + sd]], W5 = P5[IX["h" + sd]];
+        const kk = dot(K7, { x: (H15.x + F4.x) / 2, y: (H15.y + F4.y) / 2, z: (H15.z + F4.z) / 2 });
         if (kk < -0.045) push2(K7, -0.045 - kk);
         const ee = dot(E, { x: (S18.x + W5.x) / 2, y: (S18.y + W5.y) / 2, z: (S18.z + W5.z) / 2 });
         if (ee > 0.06) push2(E, 0.06 - ee);
@@ -9935,8 +9935,8 @@ void main(void)\r
         seg4("hip" + sd, "kn" + sd, 0.9, "thigh:" + sd, LEG1, f, 5e-3);
         seg4("kn" + sd, "ft" + sd, 0.92, "shin:" + sd, 28, f);
         items.push({ z: q("ft" + sd).z + 0.01, f: () => {
-          const A3 = q("kn" + sd), F3 = q("ft" + sd), a = Math.atan2(F3.y - A3.y, F3.x - A3.x), l = Math.hypot(F3.x - A3.x, F3.y - A3.y), e = clamp(1 - l / 0.45, 0, 1);
-          g.put(K7.get("boot:" + sd), F3.x * S18 + Math.cos(a) * 3, F3.y * S18 + Math.sin(a) * 3, a + (up3 > 0 ? sd === "L" ? 0.35 : -0.35 : 0), 0.58 + e * 0.34 + (up3 < -0.3 ? 0.2 : 0), 1);
+          const A3 = q("kn" + sd), F4 = q("ft" + sd), a = Math.atan2(F4.y - A3.y, F4.x - A3.x), l = Math.hypot(F4.x - A3.x, F4.y - A3.y), e = clamp(1 - l / 0.45, 0, 1);
+          g.put(K7.get("boot:" + sd), F4.x * S18 + Math.cos(a) * 3, F4.y * S18 + Math.sin(a) * 3, a + (up3 > 0 ? sd === "L" ? 0.35 : -0.35 : 0), 0.58 + e * 0.34 + (up3 < -0.3 ? 0.2 : 0), 1);
         } });
         seg4("sh" + sd, "el" + sd, 0.92, "armUp:" + sd, ARM1, f, 0.02);
         seg4("el" + sd, "h" + sd, 0.95, "armLo:" + sd, ARM1, f, 0.02);
@@ -10028,11 +10028,11 @@ void main(void)\r
   var GunFx = class {
     constructor(game2) {
       this.g = game2;
-      const F3 = game2.renderer.fx;
+      const F4 = game2.renderer.fx;
       this.hot = new PX5.Graphics();
       this.hot.blendMode = PX5.BLEND_MODES.ADD;
       this.ir = new PX5.Graphics();
-      F3.addChild(this.hot, this.ir);
+      F4.addChild(this.hot, this.ir);
     }
     // P: quien mira · nv: cuánto tiene bajado el visor (0 a 1). Devuelve las linternas infrarrojas que hay que encender
     update(P5, nv) {
@@ -10950,7 +10950,7 @@ void main(void)\r
     // false: no se puede llegar (por lo que hay cargado)
     corridor(s, t) {
       if (!this.lab || this._cq.length || this.lab.length !== this.nav.length) this.coarse();
-      const ns = this.ns, lab = this.lab, F3 = this.cF, g = this._cg, par = this._cp, st3 = this._cs, cl6 = this._cc, hp = this._chp, hf = this._chf, stamp = this._stamp, C14 = (n) => this.blk(n) * 8 + lab[n] - 1, a = C14(t), b = C14(s), bx = this.blkX(b >> 3), by = this.blkY(b >> 3);
+      const ns = this.ns, lab = this.lab, F4 = this.cF, g = this._cg, par = this._cp, st3 = this._cs, cl6 = this._cc, hp = this._chp, hf = this._chf, stamp = this._stamp, C14 = (n) => this.blk(n) * 8 + lab[n] - 1, a = C14(t), b = C14(s), bx = this.blkX(b >> 3), by = this.blkY(b >> 3);
       if (this.flood(b, a, 150) === 0 || this.flood(a, b, 150) === 0) return false;
       let hs = 0, ok2 = false, left = this.maxExp || 1e9;
       const push2 = (n, f) => {
@@ -11003,9 +11003,9 @@ void main(void)\r
         }
         if (--left < 0) break;
         const l = (c & 7) + 1, X2 = this.blkX(c >> 3), Y = this.blkY(c >> 3), x0 = X2 * 4, y0 = Y * 4, i0 = this.nat(x0, y0);
-        if (F3[c >> 3]) {
+        if (F4[c >> 3]) {
           const w2 = this.bat(X2 - 1, Y), e3 = this.bat(X2 + 1, Y), n = this.bat(X2, Y - 1), o2 = this.bat(X2, Y + 1), nw = this.bat(X2 - 1, Y - 1), ne = this.bat(X2 + 1, Y - 1), sw = this.bat(X2 - 1, Y + 1), se = this.bat(X2 + 1, Y + 1);
-          if (w2 >= 0 && e3 >= 0 && n >= 0 && o2 >= 0 && nw >= 0 && ne >= 0 && sw >= 0 && se >= 0 && F3[w2] && F3[e3] && F3[n] && F3[o2] && F3[nw] && F3[ne] && F3[sw] && F3[se]) {
+          if (w2 >= 0 && e3 >= 0 && n >= 0 && o2 >= 0 && nw >= 0 && ne >= 0 && sw >= 0 && se >= 0 && F4[w2] && F4[e3] && F4[n] && F4[o2] && F4[nw] && F4[ne] && F4[sw] && F4[se]) {
             link(c, w2 * 8, 1);
             link(c, e3 * 8, 1);
             link(c, n * 8, 1);
@@ -12996,9 +12996,9 @@ void main(void)\r
         for (const side4 of [A3, B]) for (const q of strip3(side4, !vertF, 3.2, 5.6)) rooms.push({ r: q });
       } else if ((kind === "shop" || kind === "garage") && D8 >= 7.5) {
         const sd = sn(Math.min(D8 - 3, kind === "garage" ? R9.range(7, 9) : R9.range(5, 6.5)));
-        const F3 = front2 === "s" ? [r[0], r[3] - sd, r[2], r[3]] : front2 === "n" ? [r[0], r[1], r[2], r[1] + sd] : front2 === "w" ? [r[0], r[1], r[0] + sd, r[3]] : [r[2] - sd, r[1], r[2], r[3]];
+        const F4 = front2 === "s" ? [r[0], r[3] - sd, r[2], r[3]] : front2 === "n" ? [r[0], r[1], r[2], r[1] + sd] : front2 === "w" ? [r[0], r[1], r[0] + sd, r[3]] : [r[2] - sd, r[1], r[2], r[3]];
         const Bk = front2 === "s" ? [r[0], r[1], r[2], r[3] - sd] : front2 === "n" ? [r[0], r[1] + sd, r[2], r[3]] : front2 === "w" ? [r[0] + sd, r[1], r[2], r[3]] : [r[0], r[1], r[2] - sd, r[3]];
-        rooms.push({ r: F3, type: kind });
+        rooms.push({ r: F4, type: kind });
         ent = 0;
         const q = [];
         bsp(Bk, 2.8, 5.2, q);
@@ -15735,7 +15735,7 @@ void main(void)\r
       mf[j * N9 + i] = fbm(x * 0.09, y2 * 0.09, 3, sd + 3);
       wd[j * N9 + i] = T12.wadis.length ? T12.wadiD(x, y2) : 1e9;
     }
-    const F3 = T12.fields.filter((f) => cross(f.r, [ox, oy, ox + CH_M, oy + CH_M], 0.5)), near3 = T12.sites.filter((s) => cross(s.r, [ox, oy, ox + CH_M, oy + CH_M], 30));
+    const F4 = T12.fields.filter((f) => cross(f.r, [ox, oy, ox + CH_M, oy + CH_M], 0.5)), near3 = T12.sites.filter((s) => cross(s.r, [ox, oy, ox + CH_M, oy + CH_M], 30));
     const Q4 = T12.kz ? hills(T12, ox, oy, wd, N9) : null, pads = Q4 ? T12.pads.filter((p) => padD(p, ox + CH_M / 2, oy + CH_M / 2) < CH_M * 0.71 + 6) : null;
     for (let cy = 0; cy < CH_C; cy++) for (let cx = 0; cx < CH_C; cx++) {
       const i = cy * CH_C + cx, x = ox + (cx + 0.5) / 8, y2 = oy + (cy + 0.5) / 8, k = (cy >> 2) * N9 + (cx >> 2), h3 = hash2(ox * 8 + cx, oy * 8 + cy, 7) - 0.5, a = lf[k] + h3 * 0.03, b = mf[k] + h3 * 0.16;
@@ -15775,7 +15775,7 @@ void main(void)\r
         g = GM.GRAVEL;
         dust = 60;
       }
-      for (const f of F3) if (x > f.r[0] && x < f.r[2] && y2 > f.r[1] && y2 < f.r[3]) {
+      for (const f of F4) if (x > f.r[0] && x < f.r[2] && y2 > f.r[1] && y2 < f.r[3]) {
         const row2 = f.v === 1 ? x : y2;
         g = (row2 * 0.9 % 1 + 1) % 1 < (f.v === 2 ? 0.35 : 0.5) + h3 * 0.25 ? GM.GRASS : GM.DIRT;
         dust = 35;
@@ -15839,7 +15839,7 @@ void main(void)\r
         }
       }
     }
-    for (const f of F3) if (f.wall) {
+    for (const f of F4) if (f.wall) {
       const [a, b, c, d] = f.r.map((v, k) => v - (k % 2 ? oy : ox)), gx = f.gx - ox, gy = f.gy - oy, t = 0.22, h3 = 0.95, S18 = (x0, y0, x1, y1) => {
         if (x1 > 0 && y1 > 0 && x0 < CH_M && y0 < CH_M) W5.solid(x0, y0, x1, y1, h3, SM.STONE, 0);
       };
@@ -17545,7 +17545,7 @@ void main(void)\r
       return i && j ? 1e9 : i ? d(i.r, b.x, b.y) : j ? d(j.r, a.x, a.y) : hyp3(a.x - b.x, a.y - b.y);
     }
     clash(dt) {
-      const A3 = this.units.filter((u) => !u.dead && u.side === 0 && !this.live.has(u.id)), B = this.units.filter((u) => !u.dead && u.side === 1 && !this.live.has(u.id)), F3 = /* @__PURE__ */ new Map();
+      const A3 = this.units.filter((u) => !u.dead && u.side === 0 && !this.live.has(u.id)), B = this.units.filter((u) => !u.dead && u.side === 1 && !this.live.has(u.id)), F4 = /* @__PURE__ */ new Map();
       for (const u of [...A3, ...B]) u.was = u.fight, u.fight = 0;
       for (const a of A3) for (const b of B) {
         const d = this.gap(a, b), R04 = a.type === "gar" || b.type === "gar" ? 95 : Math.max(this.range(a), this.range(b)), rc = a.type === "recon" && !a.was || b.type === "recon" && !b.was;
@@ -17558,11 +17558,11 @@ void main(void)\r
         if (rc && d > 60) continue;
         if (!a.was && !b.was) this.event("combate", (a.x + b.x) / 2, (a.y + b.y) / 2, `Combate entre ${a.name} y ${b.name}`, { u: [a.id, b.id] });
         a.fight = b.fight = 1;
-        F3.set(a, (F3.get(a) || []).concat(b));
-        F3.set(b, (F3.get(b) || []).concat(a));
+        F4.set(a, (F4.get(a) || []).concat(b));
+        F4.set(b, (F4.get(b) || []).concat(a));
       }
       const hits2 = [];
-      for (const [u, L4] of F3) {
+      for (const [u, L4] of F4) {
         const p = this.power(u) / L4.length;
         for (const o of L4) hits2.push([o, p, u]);
         u.ammo = Math.max(0, u.ammo - dt / 420);
@@ -17575,7 +17575,7 @@ void main(void)\r
           q -= 1;
         }
       }
-      for (const u of F3.keys()) {
+      for (const u of F4.keys()) {
         if (u.dead) continue;
         const n = this.able(u).length;
         if (!this.alive(u).length) {
@@ -17979,29 +17979,29 @@ void main(void)\r
   function paintOf(t) {
     t = t || "";
     if (PC.s === t) return PC.F;
-    const F3 = new Int8Array(ZN2 * ZN2);
+    const F4 = new Int8Array(ZN2 * ZN2);
     let k = 0;
     for (const m of t.matchAll(/(\d+)([+.-])/g)) {
       const n = +m[1], v = SG[m[2]];
-      if (v) F3.fill(v, k, k + n);
+      if (v) F4.fill(v, k, k + n);
       k += n;
     }
     PC.s = t;
-    return PC.F = F3;
+    return PC.F = F4;
   }
-  function packPaint(F3) {
+  function packPaint(F4) {
     let t = "", i = 0;
-    while (i < F3.length) {
+    while (i < F4.length) {
       let j = i;
-      while (j < F3.length && F3[j] === F3[i]) j++;
-      if (j < F3.length || F3[i]) t += j - i + (F3[i] > 0 ? "+" : F3[i] < 0 ? "-" : ".");
+      while (j < F4.length && F4[j] === F4[i]) j++;
+      if (j < F4.length || F4[i]) t += j - i + (F4[i] > 0 ? "+" : F4[i] < 0 ? "-" : ".");
       i = j;
     }
     return t;
   }
-  function tint(F3, x, y2) {
+  function tint(F4, x, y2) {
     const u = x / ZC - 0.5, v = y2 / ZC - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, i0 = i < 0 ? 0 : i, j0 = j < 0 ? 0 : j, i1 = i + 1 > ZN2 - 1 ? ZN2 - 1 : i + 1, j1 = j + 1 > ZN2 - 1 ? ZN2 - 1 : j + 1;
-    return (F3[j0 * ZN2 + i0] * (1 - a) + F3[j0 * ZN2 + i1] * a) * (1 - b) + (F3[j1 * ZN2 + i0] * (1 - a) + F3[j1 * ZN2 + i1] * a) * b;
+    return (F4[j0 * ZN2 + i0] * (1 - a) + F4[j0 * ZN2 + i1] * a) * (1 - b) + (F4[j1 * ZN2 + i0] * (1 - a) + F4[j1 * ZN2 + i1] * a) * b;
   }
   function sources(V4, T12) {
     const L4 = [], add4 = (r, k, s, w = 1) => {
@@ -18095,11 +18095,11 @@ void main(void)\r
         return true;
       }
       let m = 0;
-      const F3 = this.F, G7 = this.G;
-      for (let i = 0; i < F3.length; i++) {
-        const d = G7[i] - F3[i];
+      const F4 = this.F, G7 = this.G;
+      for (let i = 0; i < F4.length; i++) {
+        const d = G7[i] - F4[i];
         if (d > 2e-3 || d < -2e-3) {
-          F3[i] += d * k;
+          F4[i] += d * k;
           m = 1;
         }
       }
@@ -18108,16 +18108,16 @@ void main(void)\r
     }
     // la línea del frente (campo = 0) en tramos seguidos: listas de [x, y] con lo nuestro siempre a la izquierda. skip: cuadro que dibuja otra rejilla
     lines(skip) {
-      const n = this.n, F3 = this.F, h3 = this.h, P5 = /* @__PURE__ */ new Map(), N9 = /* @__PURE__ */ new Map(), out3 = [], pt = (e) => {
+      const n = this.n, F4 = this.F, h3 = this.h, P5 = /* @__PURE__ */ new Map(), N9 = /* @__PURE__ */ new Map(), out3 = [], pt = (e) => {
         let q = P5.get(e);
         if (q) return q;
-        const v = e & 1, c = e >> 1, i = c % n, j = c / n | 0, a = F3[c], b = F3[v ? c + n : c + 1], t = a / (a - b || 1e-9);
+        const v = e & 1, c = e >> 1, i = c % n, j = c / n | 0, a = F4[c], b = F4[v ? c + n : c + 1], t = a / (a - b || 1e-9);
         q = [this.x + (i + (v ? 0 : t)) * h3, this.y + (j + (v ? t : 0)) * h3];
         P5.set(e, q);
         return q;
       }, seg4 = (a, b) => N9.set(a, b);
       for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-        const c = j * n + i, a = F3[c] > 0, b = F3[c + 1] > 0, d = F3[c + n + 1] > 0, e = F3[c + n] > 0, m = (a ? 1 : 0) | (b ? 2 : 0) | (d ? 4 : 0) | (e ? 8 : 0);
+        const c = j * n + i, a = F4[c] > 0, b = F4[c + 1] > 0, d = F4[c + n + 1] > 0, e = F4[c + n] > 0, m = (a ? 1 : 0) | (b ? 2 : 0) | (d ? 4 : 0) | (e ? 8 : 0);
         if (!m || m === 15) continue;
         if (skip) {
           const X2 = this.x + (i + 0.5) * h3, Y = this.y + (j + 0.5) * h3;
@@ -18206,10 +18206,10 @@ void main(void)\r
     L4.loop = loop2;
     return L4;
   }
-  var pct = (F3) => {
+  var pct = (F4) => {
     let n = 0;
-    for (const v of F3.F) if (v > 0) n++;
-    return n / F3.F.length;
+    for (const v of F4.F) if (v > 0) n++;
+    return n / F4.F.length;
   };
 
   // js/ui/frontline.js
@@ -18246,12 +18246,12 @@ void main(void)\r
         this.key = k;
         const L4 = sources(V4, this.T);
         this.big.set(L4);
-        const F3 = V4.fr, S18 = F3 && this.T.secs[F3.id - 1];
+        const F4 = V4.fr, S18 = F4 && this.T.secs[F4.id - 1];
         if (S18) {
           const n = 128, s = Math.max(S18.r[2] - S18.r[0], S18.r[3] - S18.r[1]) + 420, x = S18.x - s / 2, y2 = S18.y - s / 2;
-          if (!this.fine || this.fine.id !== F3.id) {
+          if (!this.fine || this.fine.id !== F4.id) {
             this.fine = new Field(x, y2, s, n);
-            this.fine.id = F3.id;
+            this.fine.id = F4.id;
             this.vf = this.vb = -1;
           }
           this.fine.set(L4);
@@ -18472,8 +18472,8 @@ void main(void)\r
     }
     // ---------------------------------------------------------------- el frente: una capital cada vez
     pick() {
-      const L4 = this.L, s = L4.s, c = s.fobs[s.fobs.length - 1] || this.T.start, F3 = this.T.secs.filter((q) => q.t === "capital" && !L4.mine(q.id)).sort((a, b) => dist(a.x, a.y, c.x, c.y) - dist(b.x, b.y, c.x, c.y));
-      s.fr = F3.length ? F3[0].id : 0;
+      const L4 = this.L, s = L4.s, c = s.fobs[s.fobs.length - 1] || this.T.start, F4 = this.T.secs.filter((q) => q.t === "capital" && !L4.mine(q.id)).sort((a, b) => dist(a.x, a.y, c.x, c.y) - dist(b.x, b.y, c.x, c.y));
+      s.fr = F4.length ? F4[0].id : 0;
       L4.push = 1;
       return this.S;
     }
@@ -18821,12 +18821,12 @@ void main(void)\r
     fight(dt, S18, q, x) {
       const L4 = this.L, g = this.g, B = this.bars(S18);
       B.forEach((b, i) => {
-        const F3 = this.foes(b.r), O3 = this.ours(b.r), hum = O3.filter((a) => a.human).length;
-        x.n0[i] = Math.max(x.n0[i], F3.length);
+        const F4 = this.foes(b.r), O3 = this.ours(b.r), hum = O3.filter((a) => a.human).length;
+        x.n0[i] = Math.max(x.n0[i], F4.length);
         x.foe = x.foe || [];
-        x.foe[i] = F3.length;
+        x.foe[i] = F4.length;
         if (q.own[i]) {
-          x.bad[i] = F3.length >= 3 && !O3.length ? x.bad[i] + dt : 0;
+          x.bad[i] = F4.length >= 3 && !O3.length ? x.bad[i] + dt : 0;
           if (x.bad[i] > 45) {
             x.bad[i] = 0;
             q.own[i] = 0;
@@ -18836,9 +18836,9 @@ void main(void)\r
           }
           return;
         }
-        const rest = (x.rest = x.rest || [])[i] = this.unseen(b.r), ok2 = !rest && F3.length <= Math.max(1, Math.floor(x.n0[i] * 0.15)), us = hum || O3.length >= 3 ? 1 + Math.max(0, hum - 1) * 0.25 : 0;
+        const rest = (x.rest = x.rest || [])[i] = this.unseen(b.r), ok2 = !rest && F4.length <= Math.max(1, Math.floor(x.n0[i] * 0.15)), us = hum || O3.length >= 3 ? 1 + Math.max(0, hum - 1) * 0.25 : 0;
         x.p[i] = clamp(x.p[i] + (us ? ok2 ? dt * us / 11 : -dt / 14 : -dt / 25), 0, 1);
-        if (x.p[i] >= 1) this.gain(S18, q, x, i, F3);
+        if (x.p[i] >= 1) this.gain(S18, q, x, i, F4);
       });
       if (q.own.every((v) => v)) {
         q.ph = 2;
@@ -18854,7 +18854,7 @@ void main(void)\r
         L4.co?.rally(S18);
       }
     }
-    gain(S18, q, x, i, F3) {
+    gain(S18, q, x, i, F4) {
       const L4 = this.L, g = this.g, b = this.bars(S18)[i], n = q.own.reduce((a, v) => a + v, 1);
       q.own[i] = 1;
       q.last = i;
@@ -18862,7 +18862,7 @@ void main(void)\r
       L4.alarm(3);
       L4.s.intel += 2;
       L4.sway(S18.id, 0.02, "Echamos a la milicia de un barrio");
-      for (const h3 of F3) if (h3.set && L4.R() < 0.7) {
+      for (const h3 of F4) if (h3.set && L4.R() < 0.7) {
         h3.know = null;
         h3.set("flee");
       }
@@ -18905,8 +18905,8 @@ void main(void)\r
       if (bl && !q.depd) O3.push("blindado");
       if (bl && st3 === "blindados" && !q.depd) O3.push("blindado", "blindado");
       const C14 = O3.filter((k2) => k2 !== L4.s.ltw);
-      let k = C14[L4.R() * C14.length | 0] || O3[0], B = this.bars(S18), H15 = L4.humans.find((h3) => !h3.downed) || g.player.a, F3 = B.map((b, i) => [b, i]).filter(([, i]) => !q.own[i]).sort((a, b) => dist(a[0].x, a[0].y, H15.x, H15.y) - dist(b[0].x, b[0].y, H15.x, H15.y));
-      const far3 = F3[F3.length - 1][0], nr = F3[0][0];
+      let k = C14[L4.R() * C14.length | 0] || O3[0], B = this.bars(S18), H15 = L4.humans.find((h3) => !h3.downed) || g.player.a, F4 = B.map((b, i) => [b, i]).filter(([, i]) => !q.own[i]).sort((a, b) => dist(a[0].x, a[0].y, H15.x, H15.y) - dist(b[0].x, b[0].y, H15.x, H15.y));
+      const far3 = F4[F4.length - 1][0], nr = F4[0][0];
       if (k === "blindado") {
         const w = L4.launch(st3 === "blindados" || L4.humans.length > 2 ? "c_bmp" : "c_tech", H15.x, H15.y, { from: S18.id, cap: S18.id });
         if (w) x.tw = { k, t: g.time, n: w.k === "c_bmp" ? "el BMP" : w.k === "c_truck" ? "el cami\xF3n" : "el technical", x: far3.x, y: far3.y, w };
@@ -20443,9 +20443,9 @@ void main(void)\r
       const ox = this.ox = Math.round(pl + wf / 2 - this.cx * s), oy = this.oy = Math.round(pt + hf / 2 - this.cy * s), x = c.getContext("2d"), u = d * Math.max(1, Math.min(1.6, innerHeight / 900));
       const D8 = this.data && this.data() || {};
       if (!D8.V && B.V) D8.V = B.V;
-      const F3 = D8.V && D8.V.lib && B.T && this.lay.frente !== false ? this.fl = this.fl && this.fl.T === B.T ? this.fl : new Frontline(B.T) : null;
-      if (F3) F3.update(D8.V, performance.now() / 1e3);
-      const key = [s, ox, oy, w, hh, this.lay.reja, this.lay.nombres, B.c.width, F3 ? F3.vb + ":" + F3.vf : ""].join();
+      const F4 = D8.V && D8.V.lib && B.T && this.lay.frente !== false ? this.fl = this.fl && this.fl.T === B.T ? this.fl : new Frontline(B.T) : null;
+      if (F4) F4.update(D8.V, performance.now() / 1e3);
+      const key = [s, ox, oy, w, hh, this.lay.reja, this.lay.nombres, B.c.width, F4 ? F4.vb + ":" + F4.vf : ""].join();
       const top = x;
       if (this.bgk !== key || this.bgb !== B) {
         this.bgk = key;
@@ -20494,7 +20494,7 @@ void main(void)\r
           }
         }
         if (B.labels && this.lay.nombres !== false) for (const [t, X2, Y] of B.labels) text(x2, t, ox + X2 * s, oy + Y * s, 12 * u, "rgba(233,231,221,.85)");
-        if (F3) F3.draw(x2, s, ox, oy, u);
+        if (F4) F4.draw(x2, s, ox, oy, u);
       }
       top.setTransform(1, 0, 0, 1, 0, 0);
       top.drawImage(this.bg, 0, 0);
@@ -20563,12 +20563,12 @@ void main(void)\r
     // ---------------------------------------------------------------- relieve
     // altura en metros (superficie cúbica: sin escalones entre muestras)
     height(x, y2) {
-      const F3 = heights(), u = x / CELL2 - 0.5, v = y2 / CELL2 - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, w = (t) => [(1 - t) ** 3 / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6, t * t * t / 6], A3 = w(a), B = w(b);
+      const F4 = heights(), u = x / CELL2 - 0.5, v = y2 / CELL2 - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, w = (t) => [(1 - t) ** 3 / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6, t * t * t / 6], A3 = w(a), B = w(b);
       let h3 = 0;
       for (let q = 0; q < 4; q++) {
         const Y = clamp(j - 1 + q, 0, N3 - 1) * N3;
         let r = 0;
-        for (let p = 0; p < 4; p++) r += A3[p] * F3[Y + clamp(i - 1 + p, 0, N3 - 1)];
+        for (let p = 0; p < 4; p++) r += A3[p] * F4[Y + clamp(i - 1 + p, 0, N3 - 1)];
         h3 += B[q] * r;
       }
       return h3;
@@ -23838,9 +23838,9 @@ void main(void)\r
     }
     // falla algo con las manos: el resto de la recarga espera. A veces falla dos veces
     slip(dt) {
-      const gun = this.gun, F3 = gun.fum, u0 = F3.u;
-      F3.u += dt / F3.d;
-      const lost2 = slipCues(this.g, this, gun, F3.k, u0, F3.u);
+      const gun = this.gun, F4 = gun.fum, u0 = F4.u;
+      F4.u += dt / F4.d;
+      const lost2 = slipCues(this.g, this, gun, F4.k, u0, F4.u);
       if (lost2 && !gun.tubeLoad) {
         if (this.inv) {
           const it = this.inv.bestMag(gun.w.magType, gun.prefAmmo || gun.ammo);
@@ -23852,10 +23852,10 @@ void main(void)\r
           }
         } else if (gun.mags.length > 1) gun.mags.pop();
       }
-      if (F3.u < 1) return;
-      if (F3.n < 1 && F3.k !== 1 && planSlip(this, 0.55)) {
-        F3.u = 0;
-        F3.n++;
+      if (F4.u < 1) return;
+      if (F4.n < 1 && F4.k !== 1 && planSlip(this, 0.55)) {
+        F4.u = 0;
+        F4.n++;
         return;
       }
       gun.fum = null;
@@ -28340,14 +28340,14 @@ void main(void)\r
     // granada viva cerca: buscar cobertura lejos de ella
     // sirve un mortero de la milicia mientras no tenga al enemigo encima
     tubeThink(t) {
-      const a = this.a, F3 = this.g.fires, M3 = this.tube;
+      const a = this.a, F4 = this.g.fires, M3 = this.tube;
       if (M3.dead || M3.over || a.downed || this.state === "wounded" || this.state === "flee" || this.state === "withdraw") {
-        if (a.mort) F3.leave(a);
+        if (a.mort) F4.leave(a);
         this.tube = M3.dead || M3.over ? null : M3;
         return false;
       }
       if (this.visible && this.tgt && dist(a.x, a.y, this.tgt.x, this.tgt.y) < 42) {
-        if (a.mort) F3.leave(a);
+        if (a.mort) F4.leave(a);
         this.tubeN = t + 12;
         return false;
       }
@@ -28357,7 +28357,7 @@ void main(void)\r
       const [sx, sy] = M3.seat;
       if (dist(a.x, a.y, sx, sy) < 1.1) {
         this.path = null;
-        if (!F3.take(a, M3)) this.tubeN = t + 5;
+        if (!F4.take(a, M3)) this.tubeN = t + 5;
         return true;
       }
       if (!this.path) {
@@ -29180,22 +29180,22 @@ void main(void)\r
     // paso hasta el siguiente punto, a unos 50 m, que siempre está dentro de lo cargado
     leg(x, y2) {
       const a = this.a, g = this.g, W5 = g.world;
-      let F3 = this.legs;
-      if (!F3 || dist(F3.x, F3.y, x, y2) > 25 || g.time > F3.t) {
-        F3 = this.legs = { x, y: y2, t: g.time + 15, L: g.terr.route(a.x, a.y, x, y2) || [[x, y2]], i: 0 };
+      let F4 = this.legs;
+      if (!F4 || dist(F4.x, F4.y, x, y2) > 25 || g.time > F4.t) {
+        F4 = this.legs = { x, y: y2, t: g.time + 15, L: g.terr.route(a.x, a.y, x, y2) || [[x, y2]], i: 0 };
       }
-      let k = F3.i, best = F3.i, bd = 1e9;
-      for (; k < Math.min(F3.L.length, F3.i + 8); k++) {
-        const d = dist(a.x, a.y, F3.L[k][0], F3.L[k][1]);
+      let k = F4.i, best = F4.i, bd = 1e9;
+      for (; k < Math.min(F4.L.length, F4.i + 8); k++) {
+        const d = dist(a.x, a.y, F4.L[k][0], F4.L[k][1]);
         if (d < bd) {
           bd = d;
           best = k;
         }
       }
-      F3.i = best;
-      let r = F3.L[best];
-      for (k = best; k < F3.L.length; k++) {
-        const q = F3.L[k];
+      F4.i = best;
+      let r = F4.L[best];
+      for (k = best; k < F4.L.length; k++) {
+        const q = F4.L[k];
         if (dist(a.x, a.y, q[0], q[1]) > 55 || !W5.loadedAt(q[0], q[1])) break;
         r = q;
       }
@@ -29484,9 +29484,9 @@ void main(void)\r
       const TG = this.tgt, human = TG && (TG.isPlayer || TG.human);
       let unseen = false, tease = false;
       if (human) {
-        const F3 = this.fair(TG, d);
-        if (!F3) return;
-        tease = F3 > 1;
+        const F4 = this.fair(TG, d);
+        if (!F4) return;
+        tease = F4 > 1;
         const v = TG.field, m = 1.5;
         unseen = v ? a.x < v[0] - m || a.x > v[2] + m || a.y < v[1] - m || a.y > v[3] + m : Math.abs(a.x - TG.x) > 32 || Math.abs(a.y - TG.y) > 19;
         unseen = unseen && d > 22;
@@ -30300,7 +30300,7 @@ void main(void)\r
     }
     // al mortero: va, lo sirve y espera peticiones. Solo lo deja si le mandan otra cosa o si tiene al enemigo encima
     mortarThink(t) {
-      const a = this.a, F3 = this.g.fires, M3 = F3.get(this.order.id);
+      const a = this.a, F4 = this.g.fires, M3 = F4.get(this.order.id);
       if (!M3 || M3.dead || M3.user && M3.user !== a) {
         this.order = { type: "follow" };
         return false;
@@ -30308,7 +30308,7 @@ void main(void)\r
       if (a.mort) {
         this.path = null;
         if (this.visible && this.tgt && dist(a.x, a.y, this.tgt.x, this.tgt.y) < 30 && !M3.tg) {
-          F3.leave(a);
+          F4.leave(a);
           this.mortN = t + 8;
           return false;
         }
@@ -30322,7 +30322,7 @@ void main(void)\r
       this.status = "Hacia el mortero";
       if (d < 1.1) {
         this.path = null;
-        F3.take(a, M3);
+        F4.take(a, M3);
       } else if (!this.path || this.repathT <= t) {
         this.goto(sx, sy, 6e4);
         this.repathT = t + 2;
@@ -32472,8 +32472,8 @@ void main(void)\r
         return this.out(w);
       }
       if (CAR3[k] && !foot2 || rest.rein) return null;
-      const F3 = this.T.secs.filter((S18) => !L4.mine(S18.id) && (from3 ? S18.id === from3 : S18.id !== not) && dist(S18.x, S18.y, tx2, ty) < HOMEFOOT).sort((a, b) => dist(a.x, a.y, tx2, ty) - dist(b.x, b.y, tx2, ty));
-      for (const S18 of F3) {
+      const F4 = this.T.secs.filter((S18) => !L4.mine(S18.id) && (from3 ? S18.id === from3 : S18.id !== not) && dist(S18.x, S18.y, tx2, ty) < HOMEFOOT).sort((a, b) => dist(a.x, a.y, tx2, ty) - dist(b.x, b.y, tx2, ty));
+      for (const S18 of F4) {
         if (L4.near(S18.x, S18.y) < REAL) {
           const w2 = this.crew(null, null, S18, base);
           if (w2) return this.out(w2);
@@ -33417,14 +33417,14 @@ void main(void)\r
         }
         return;
       }
-      const F3 = g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && !h3.a.gone && !h3.surr && box4(this.r, h3.a.x, h3.a.y) < 14).map((h3) => h3.a);
-      if (!F3.length || (this.hunt = this.hunt || t, t - this.hunt > 150)) {
+      const F4 = g.hostiles.filter((h3) => h3.a.alive && !h3.a.downed && !h3.a.gone && !h3.surr && box4(this.r, h3.a.x, h3.a.y) < 14).map((h3) => h3.a);
+      if (!F4.length || (this.hunt = this.hunt || t, t - this.hunt > 150)) {
         this.end();
         return;
       }
       [this.O, this.A].forEach((T12, k) => {
         if (!T12.length) return;
-        const [x, y2] = this.mid(T12), o = F3.slice().sort((p, q) => dist(p.x, p.y, x, y2) - dist(q.x, q.y, x, y2))[Math.min(k, F3.length - 1)];
+        const [x, y2] = this.mid(T12), o = F4.slice().sort((p, q) => dist(p.x, p.y, x, y2) - dist(q.x, q.y, x, y2))[Math.min(k, F4.length - 1)];
         T12.forEach((q, i) => {
           const a = Math.atan2(y2 - o.y, x - o.x) + (i - (T12.length - 1) / 2) * 0.5, n = W5.nearestNav(o.x + Math.cos(a) * 4, o.y + Math.sin(a) * 4, 4);
           if (n < 0) return;
@@ -33807,10 +33807,10 @@ void main(void)\r
         L4.say(`${c.n} va a defender ${L4.sec(at4.id).n}`, "info");
         return true;
       }
-      const S18 = L4.cap.S, fr = L4.cap.front().filter((q) => !L4.mine(q.id)), F3 = fr.filter((q) => !on2.has(q.id) || HARD3[q.t] >= 1 && O3.some((o) => o.id === q.id && o.st !== "puesto")).map((q) => [(D8(q) + 500) * HARD3[q.t] * (q.t === "torre" ? 0.75 : 1) * (on2.has(q.id) ? 0.7 : 1) * (1 + 0.2 * this.posts(q.r).filter((p) => dist(p[0], p[1], q.x, q.y) < 260).length), q]);
-      F3.sort((a, b) => a[0] - b[0]);
-      if (!F3.length) return false;
-      const T12 = F3[0][1], j = on2.has(T12.id);
+      const S18 = L4.cap.S, fr = L4.cap.front().filter((q) => !L4.mine(q.id)), F4 = fr.filter((q) => !on2.has(q.id) || HARD3[q.t] >= 1 && O3.some((o) => o.id === q.id && o.st !== "puesto")).map((q) => [(D8(q) + 500) * HARD3[q.t] * (q.t === "torre" ? 0.75 : 1) * (on2.has(q.id) ? 0.7 : 1) * (1 + 0.2 * this.posts(q.r).filter((p) => dist(p[0], p[1], q.x, q.y) < 260).length), q]);
+      F4.sort((a, b) => a[0] - b[0]);
+      if (!F4.length) return false;
+      const T12 = F4[0][1], j = on2.has(T12.id);
       c.id = T12.id;
       c.def = 0;
       c.p = 0;
@@ -34254,10 +34254,10 @@ void main(void)\r
     ambush(c, G7) {
       const g = this.g, t = g.time, w = G7.wp;
       if (!G7.cars.length || !w || w.k !== "move" || t < (G7.amT || 0) || !c.id && !this.aim(c)) return;
-      const F3 = G7.up.filter((q) => q.a.veh && q.know && q.know.seen && t - q.know.t < 3 && dist(q.know.x, q.know.y, q.a.x, q.a.y) < 190), n = G7.ais.filter((q) => !q.a.alive || q.a.downed).length, hit3 = n > (G7.hurt || 0);
+      const F4 = G7.up.filter((q) => q.a.veh && q.know && q.know.seen && t - q.know.t < 3 && dist(q.know.x, q.know.y, q.a.x, q.a.y) < 190), n = G7.ais.filter((q) => !q.a.alive || q.a.downed).length, hit3 = n > (G7.hurt || 0);
       G7.hurt = n;
-      if (F3.length < 1 && !hit3) return;
-      const k = F3[0] && F3[0].know, l = G7.lead;
+      if (F4.length < 1 && !hit3) return;
+      const k = F4[0] && F4[0].know, l = G7.lead;
       G7.amT = t + 45;
       const x = k ? k.x : l.a.x, y2 = k ? k.y : l.a.y;
       G7.fight = 1;
@@ -35474,17 +35474,17 @@ void main(void)\r
     }
     // ---------------------------------------------------------------- territorio a pincel. to: 1 nuestro, -1 de la milicia, 0 como estaba. Los sitios que toca cambian de manos
     paint(x, y2, r, to) {
-      const L4 = this.L, F3 = paintOf(L4.s.zt).slice(), d = Math.max(r, ZC * 0.72);
+      const L4 = this.L, F4 = paintOf(L4.s.zt).slice(), d = Math.max(r, ZC * 0.72);
       let n = 0;
       for (let j = Math.max(0, Math.floor((y2 - d) / ZC)); j <= Math.min(ZN2 - 1, Math.floor((y2 + d) / ZC)); j++) for (let i = Math.max(0, Math.floor((x - d) / ZC)); i <= Math.min(ZN2 - 1, Math.floor((x + d) / ZC)); i++) {
         const k = j * ZN2 + i;
-        if (dist((i + 0.5) * ZC, (j + 0.5) * ZC, x, y2) <= d && F3[k] !== to) {
-          F3[k] = to;
+        if (dist((i + 0.5) * ZC, (j + 0.5) * ZC, x, y2) <= d && F4[k] !== to) {
+          F4[k] = to;
           n++;
         }
       }
       if (n) {
-        L4.s.zt = packPaint(F3);
+        L4.s.zt = packPaint(F4);
         L4.push = 1;
       }
       if (!to) return;
@@ -35500,16 +35500,16 @@ void main(void)\r
     // la guerra sigue su curso: lo pintado cede donde un bando gana terreno de verdad
     yield(x, y2, r, side4) {
       const L4 = this.L, F02 = paintOf(L4.s.zt);
-      let F3 = null;
+      let F4 = null;
       const d = r + ZC * 0.5;
       for (let j = Math.max(0, Math.floor((y2 - d) / ZC)); j <= Math.min(ZN2 - 1, Math.floor((y2 + d) / ZC)); j++) for (let i = Math.max(0, Math.floor((x - d) / ZC)); i <= Math.min(ZN2 - 1, Math.floor((x + d) / ZC)); i++) {
         const k = j * ZN2 + i;
         if (F02[k] === -side4 && dist((i + 0.5) * ZC, (j + 0.5) * ZC, x, y2) <= d) {
-          F3 = F3 || F02.slice();
-          F3[k] = 0;
+          F4 = F4 || F02.slice();
+          F4[k] = 0;
         }
       }
-      if (F3) L4.s.zt = packPaint(F3);
+      if (F4) L4.s.zt = packPaint(F4);
     }
     // ---------------------------------------------------------------- que la milicia vaya a por algo nuestro. Sale de sitios suyos, por la carretera
     attack(f, id) {
@@ -35566,8 +35566,8 @@ void main(void)\r
     return [+(f.x + RAD3[0] * c - (RAD3[1] + 0.95) * s).toFixed(2), +(f.y + RAD3[0] * s + (RAD3[1] + 0.95) * c).toFixed(2)];
   };
   function preview(T12, st3) {
-    const own2 = st3 && st3.own || {}, i = T12.secs.map((q) => ({ id: q.id, k: KIND3[q.t], n: q.n, x: q.x, y: q.y, s: own2[q.id] ? 0 : 1 })), F3 = st3 && st3.fobs || [{ id: 1, x: T12.start.x - 3, y: T12.start.y - 1, n: T12.start.n }];
-    for (const f of F3) i.push({ id: 1e3 + f.id, k: "fob", n: f.n, x: f.x, y: f.y, s: 0 });
+    const own2 = st3 && st3.own || {}, i = T12.secs.map((q) => ({ id: q.id, k: KIND3[q.t], n: q.n, x: q.x, y: q.y, s: own2[q.id] ? 0 : 1 })), F4 = st3 && st3.fobs || [{ id: 1, x: T12.start.x - 3, y: T12.start.y - 1, n: T12.start.n }];
+    for (const f of F4) i.push({ id: 1e3 + f.id, k: "fob", n: f.n, x: f.x, y: f.y, s: 0 });
     return { lib: 1, i, c: [], z: [], u: [], ar: [], gone: st3 && st3.gone || [], gnd: st3 && st3.gnd || [], zt: st3 && st3.zt || "", act: 0, fr: null };
   }
   var Lib = class {
@@ -36280,8 +36280,8 @@ void main(void)\r
         if (v.adj.length < 2) return false;
         const d = dist(v.x, v.y, tx2, ty);
         return d > r0 && d < r12 && this.near(v.x, v.y) > 230 && !this.fob(v.x, v.y, 260);
-      }), F3 = this.src ? L4.filter((v) => ctrl(this.src, v.x, v.y) < 0) : L4;
-      if (F3.length) L4.splice(0, L4.length, ...F3);
+      }), F4 = this.src ? L4.filter((v) => ctrl(this.src, v.x, v.y) < 0) : L4;
+      if (F4.length) L4.splice(0, L4.length, ...F4);
       return L4.length ? L4[this.R() * L4.length | 0] : null;
     }
     radio(x, y2, m = 3.4) {
@@ -36509,9 +36509,9 @@ void main(void)\r
     offer() {
       const s = this.s, T12 = this.T, foe = T12.secs.filter((q) => !this.mine(q.id) && q.t !== "torre"), pick2 = (L4) => L4[this.R() * L4.length | 0], O3 = [], c = s.fobs[s.fobs.length - 1] || this.g.D.start, close = foe.slice().sort((a, b) => dist(a.x, a.y, c.x, c.y) - dist(b.x, b.y, c.x, c.y)).slice(0, 10);
       if (!close.length) return;
-      const F3 = T12.sites.filter((q) => !q.sec).sort((a, b) => dist(a.r[0], a.r[1], c.x, c.y) - dist(b.r[0], b.r[1], c.x, c.y)).slice(0, 6);
+      const F4 = T12.sites.filter((q) => !q.sec).sort((a, b) => dist(a.r[0], a.r[1], c.x, c.y) - dist(b.r[0], b.r[1], c.x, c.y)).slice(0, 6);
       {
-        const f = pick2(F3);
+        const f = pick2(F4);
         O3.push({ k: "cache", x: (f.r[0] + f.r[2]) / 2, y: f.r[1] + 50, w: f.name });
       }
       {
@@ -37000,8 +37000,8 @@ void main(void)\r
     arrows() {
       const s = this.s, T12 = this.T, out3 = [];
       for (const w of this.waves) if (w.atk && w.atk.st > 1 && !w.back && !w.over) out3.push([Math.round(w.x), Math.round(w.y), w.tx, w.ty, 1, 1]);
-      const F3 = this.cap.view();
-      if (F3) for (const w of F3.W) out3.push([...w, 1, 1]);
+      const F4 = this.cap.view();
+      if (F4) for (const w of F4.W) out3.push([...w, 1, 1]);
       if (this.co) {
         for (const c of this.co.view()) if (c.to && c.id && c.men > 0) out3.push([c.x, c.y, c.to[0], c.to[1], 0, 1]);
       }
@@ -37478,7 +37478,7 @@ void main(void)\r
     return G7;
   }
   function field(B, G7, x0, y0, w) {
-    const F3 = new Float32Array(N5 * N5).fill(1e4), near3 = new Uint8Array(N5 * N5), r = Math.ceil(w / S9), Qs = [];
+    const F4 = new Float32Array(N5 * N5).fill(1e4), near3 = new Uint8Array(N5 * N5), r = Math.ceil(w / S9), Qs = [];
     for (let j = 0; j < N5; j++) for (let i = 0; i < N5; i++) if (B[j * N5 + i]) for (let b = Math.max(0, j - r); b <= Math.min(N5 - 1, j + r); b++) for (let a = Math.max(0, i - r); a <= Math.min(N5 - 1, i + r); a++) near3[b * N5 + a] = 1;
     const put = (d, k) => {
       const q = Math.round(d * 2);
@@ -37487,14 +37487,14 @@ void main(void)\r
     for (const g of G7) {
       const i = Math.floor((g[0] - x0) / S9), j = Math.floor((g[1] - y0) / S9);
       if (i >= 0 && j >= 0 && i < N5 && j < N5 && !B[j * N5 + i]) {
-        F3[j * N5 + i] = 0;
+        F4[j * N5 + i] = 0;
         put(0, j * N5 + i);
       }
     }
     for (let q = 0; q < Qs.length; q++) {
       const L4 = Qs[q];
       if (L4) for (let n = 0; n < L4.length; n++) {
-        const k = L4[n], d = F3[k];
+        const k = L4[n], d = F4[k];
         if (Math.round(d * 2) < q) continue;
         const i = k % N5, j = k / N5 | 0;
         for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
@@ -37504,14 +37504,14 @@ void main(void)\r
           const m = w2 * N5 + u;
           if (B[m]) continue;
           const e = d + (a && b ? 0.707 : 0.5) * (near3[m] ? 2 : 1);
-          if (e < F3[m] - 1e-4) {
-            F3[m] = e;
+          if (e < F4[m] - 1e-4) {
+            F4[m] = e;
             put(e, m);
           }
         }
       }
     }
-    return F3;
+    return F4;
   }
   function plan3(V4, v) {
     const P5 = v.pilot, W5 = V4.g.world, D8 = v.def, G7 = hooks(v, P5);
@@ -37948,15 +37948,15 @@ void main(void)\r
       let want = this.thr * Math.min(K7.force, K7.power / Math.max(av, 2.2)) * pw * fade2;
       const maxT = mu * N9 * K7.driven * grip * (this.dig > 0.5 ? 0.75 : 1), over2 = Math.abs(want) - maxT;
       this.slip = over2 > 0 ? clamp(over2 / (maxT + 1), 0, 1) : Math.max(0, this.slip - dt * 4);
-      let F3 = clamp(want, -maxT, maxT);
+      let F4 = clamp(want, -maxT, maxT);
       if (sink > 0.15 && av < 1.6 && Math.abs(this.thr) > 0.05) this.dig = clamp(this.dig + dt * (this.slip > 0.02 ? 0.17 * sink * this.slip * (m / 2500) ** 0.4 * (tk ? 0.2 : 1) : -0.22), 0, 1);
       else if (av > 1.6 || sink <= 0.15) this.dig = Math.max(0, this.dig - dt * 0.8);
       if (this.slip > 0.02 && this.dig < 0.3) this.digS = sgn(this.thr);
       const hand2 = C14.hand ? 1 : 0, roll2 = (crr + this.dig * (this.digS && sgn(this.thr) === -this.digS ? 0.08 : 0.42)) * N9 + (alive && thr === 0 ? 0.018 * N9 : 0) + 0.5 * 1.2 * K7.cda * vf * vf, muB = mu * (tk || !hand2 ? 0.95 : 0.7), stop = roll2 + (brk > 0 ? brk * muB * N9 * K7.brake : 0) + (hand2 ? muB * N9 * (tk ? 1 : 0.62) : 0);
-      let a = F3 / m;
+      let a = F4 / m;
       vf += a * dt;
       const ds = Math.min(stop, muB * N9 * 1.05 + roll2) / m * dt;
-      if (Math.abs(vf) <= ds && Math.abs(F3) <= stop) {
+      if (Math.abs(vf) <= ds && Math.abs(F4) <= stop) {
         a -= vf / dt;
         vf = 0;
       } else {
@@ -40012,7 +40012,7 @@ void main(void)\r
         const k = j * N9 + i;
         if (O3[k - 1] || O3[k + 1] || O3[k - N9] || O3[k + N9]) T12[k] = 1;
       }
-      const D8 = new Float32Array(N9 * N9).fill(1e9), F3 = new Int32Array(N9 * N9).fill(-1), gx = g % N9, gy = g / N9 | 0, sx = s % N9, sy = s / N9 | 0, H15 = [], K7 = [], done2 = new Uint8Array(N9 * N9);
+      const D8 = new Float32Array(N9 * N9).fill(1e9), F4 = new Int32Array(N9 * N9).fill(-1), gx = g % N9, gy = g / N9 | 0, sx = s % N9, sy = s / N9 | 0, H15 = [], K7 = [], done2 = new Uint8Array(N9 * N9);
       let n = 0;
       D8[s] = 0;
       const push2 = (f, c) => {
@@ -40063,14 +40063,14 @@ void main(void)\r
           const d = D8[c] + (p && q ? 1.414 : 1) * (O3[k] ? 3 : T12[k] ? 1.6 : 1);
           if (d < D8[k] - 1e-4) {
             D8[k] = d;
-            F3[k] = c;
+            F4[k] = c;
             push2(d + Math.hypot(i - gx, j - gy), k);
           }
         }
       }
-      if (F3[g] < 0) return false;
+      if (F4[g] < 0) return false;
       const L4 = [];
-      for (let c = g; c !== s && c >= 0; c = F3[c]) L4.push([x0 + c % N9 + 0.5, y0 + (c / N9 | 0) + 0.5]);
+      for (let c = g; c !== s && c >= 0; c = F4[c]) L4.push([x0 + c % N9 + 0.5, y0 + (c / N9 | 0) + 0.5]);
       L4.reverse();
       const M3 = L4.filter((p, k) => k % 3 === 2 || k === L4.length - 1);
       P5.L = [...P5.L.slice(0, P5.i), ...M3, ...P5.L.slice(gi + 1)];
@@ -41271,11 +41271,11 @@ void main(void)\r
   };
   var F0 = (v) => ({ x: v.x, y: v.y });
   var Cmd = class {
-    constructor(F3, u) {
-      this.F = F3;
+    constructor(F4, u) {
+      this.F = F4;
       this.u = u;
-      this.g = F3.g;
-      this.w = F3.w;
+      this.g = F4.g;
+      this.w = F4.w;
       this.t = 0;
       this.cars = [];
       this.ais = [];
@@ -41284,12 +41284,12 @@ void main(void)\r
       this.hot = null;
       const w = this.w, g = this.g;
       w.live.add(u.id);
-      F3.settle(u);
+      F4.settle(u);
       const recs = u.vehs.map((id) => w.veh(id)).filter((r) => r && !r.dead);
       const mot = w.motor(u), moving = mot && u.st === "move", men2 = u.men.filter((m) => m.st < 2);
       if (mot) w.trail(u);
       recs.forEach((r, k) => {
-        const v = F3.car(r);
+        const v = F4.car(r);
         v.stuckOut = 0;
         v._lost = v._left = 0;
         v.wd = null;
@@ -41300,14 +41300,14 @@ void main(void)\r
       const seats2 = [];
       for (let q = 0; q < 11; q++) for (const v of this.cars) {
         const s = SEAT0[v.type][q];
-        if (s !== void 0 && F3.runs(v)) seats2.push([v, s]);
+        if (s !== void 0 && F4.runs(v)) seats2.push([v, s]);
       }
       seats2.sort((a, b) => (a[1] === 0 ? 0 : a[0].def.seats[a[1]].gun !== void 0 ? 1 : 2) - (b[1] === 0 ? 0 : b[0].def.seats[b[1]].gun !== void 0 ? 1 : 2));
       men2.forEach((m, k) => {
         const st3 = moving ? seats2[k] : null, gun = !moving && mot ? seats2.filter((s) => s[0].def.seats[s[1]].gun !== void 0)[k - 1] : null, S02 = st3 || gun, p = S02 ? [S02[0].x, S02[0].y] : this.around(k);
-        let ai = F3.men.get(m.id);
+        let ai = F4.men.get(m.id);
         const foot2 = { x: p[0], y: p[1], dir: u.h, st: "idle", pl: k };
-        if (!ai) ai = F3.spawn(m, u, foot2);
+        if (!ai) ai = F4.spawn(m, u, foot2);
         else {
           const a = ai.a;
           if (a.veh) g.vehicles.remove(a);
@@ -41405,24 +41405,24 @@ void main(void)\r
     // ¿se aleja de todos y de lo cargado?
     // (cuentan también los heridos en el suelo: si no, una unidad con todos caídos parecía estar lejos y entraba y salía sin parar)
     away() {
-      const F3 = this.F, u = this.u, P5 = [...this.ais.filter((q) => q.a.alive && !q.a.asleep).map((q) => q.a), ...this.cars.filter((c) => F3.runs(c))];
-      const d = Math.min(F3.closest(u.x, u.y), ...P5.map((p) => F3.closest(p.x, p.y)));
+      const F4 = this.F, u = this.u, P5 = [...this.ais.filter((q) => q.a.alive && !q.a.asleep).map((q) => q.a), ...this.cars.filter((c) => F4.runs(c))];
+      const d = Math.min(F4.closest(u.x, u.y), ...P5.map((p) => F4.closest(p.x, p.y)));
       if (d < 95) {
         this.farT = 0;
         return false;
       }
-      if (!F3.loaded(u.x, u.y) || d > OUT3) {
-        this.farT = this.farT || F3.w.t;
-        return F3.w.t - this.farT > (d > 300 ? 0 : 6);
+      if (!F4.loaded(u.x, u.y) || d > OUT3) {
+        this.farT = this.farT || F4.w.t;
+        return F4.w.t - this.farT > (d > 300 ? 0 : 6);
       }
       this.farT = 0;
-      return !F3.ahead(u) || !P5.length;
+      return !F4.ahead(u) || !P5.length;
     }
     // vuelve a ser una ficha, con todo como está
     sleep() {
-      const F3 = this.F, g = this.g, u = this.u;
+      const F4 = this.F, g = this.g, u = this.u;
       u.off = this.w.t + 5;
-      F3.tally(u);
+      F4.tally(u);
       this.where();
       if (u.route && this.ph === "foot" && this.lead) u.ri = Math.min(u.route.length, this.lead.ri || 0);
       if (this.ph === "drive" && u.route) {
@@ -41430,7 +41430,7 @@ void main(void)\r
         if (v) u.ri = Math.min(u.route.length - 1, this.near(u.route, v.x, v.y));
       }
       for (const v of this.cars) {
-        if (!F3.runs(v)) continue;
+        if (!F4.runs(v)) continue;
         v.pilot = null;
         v.away = true;
         v.dirty = true;
@@ -41449,7 +41449,7 @@ void main(void)\r
         if (!a.asleep) g.stream.sleep(ai);
         ai.cmd = this;
       }
-      F3.n.out++;
+      F4.n.out++;
     }
     near(L4, x, y2) {
       let b = 0, bd = 1e9;
@@ -41663,7 +41663,7 @@ void main(void)\r
       for (const q of free3) q.out = 0;
     }
     onWheels(hot, fire2) {
-      const u = this.u, w = this.w, g = this.g, F3 = this.F, V4 = g.vehicles, L4 = this.up, run = this.cars.filter((v) => F3.runs(v)), moving = u.st === "move" && !!u.route;
+      const u = this.u, w = this.w, g = this.g, F4 = this.F, V4 = g.vehicles, L4 = this.up, run = this.cars.filter((v) => F4.runs(v)), moving = u.st === "move" && !!u.route;
       if (!run.length) return;
       if (this.ph === "stop" || this.ph === "fight") {
         for (const v of run) if (!(v.def.body.ifv && this.asl)) v.pilot = null;
@@ -42128,7 +42128,7 @@ void main(void)\r
       return "";
     }
     recruit(id, by) {
-      const g = this.g, F3 = g.front, t = (g.troops || []).find((q) => q.a.id === id);
+      const g = this.g, F4 = g.front, t = (g.troops || []).find((q) => q.a.id === id);
       if (!t || !by.alive || dist(t.a.x, t.a.y, by.x, by.y) > CALL) return "Est\xE1 demasiado lejos";
       const no = this.why(t);
       if (no) return no;
@@ -42139,7 +42139,7 @@ void main(void)\r
       this.detach(t);
       if (a.veh && a.seat === 0) a.veh.pilot = null;
       u.men = u.men.filter((q) => q !== m);
-      if (m && F3) F3.men.delete(m.id);
+      if (m && F4) F4.men.delete(m.id);
       a.act = null;
       a.low = false;
       a.role = role;
@@ -42187,7 +42187,7 @@ void main(void)\r
     }
     // devolver a un reclutado a su unidad, si todavía existe
     dismiss(id) {
-      const g = this.g, F3 = g.front, ai = g.squad.find((q) => q.a.id === id), R9 = ai && ai.a.rec;
+      const g = this.g, F4 = g.front, ai = g.squad.find((q) => q.a.id === id), R9 = ai && ai.a.rec;
       if (!R9 || !ai.a.alive || ai.a.downed) return "No puede irse ahora";
       const u = g.war && R9.u && g.war.unit(R9.u);
       if (!u || u.dead) return `${R9.un} ya no existe: se queda`;
@@ -42202,11 +42202,11 @@ void main(void)\r
       t.man = R9.m;
       t.wu = u;
       u.men.push(R9.m);
-      F3.men.set(R9.m.id, t);
+      F4.men.set(R9.m.id, t);
       g.ai.push(t);
       (g.troops || (g.troops = [])).push(t);
       a.rec = null;
-      const c = F3.cmds.get(u.id);
+      const c = F4.cmds.get(u.id);
       if (c) {
         t.cmd = c;
         t.sp.pl = c.ais.length;
@@ -43884,6 +43884,23 @@ void main(void)\r
     return a;
   }
 
+  // js/audio/bytes.js
+  var F = /* @__PURE__ */ new Map();
+  var file = (f) => {
+    let p = F.get(f);
+    if (!p) F.set(f, p = fetch(f).then((r) => {
+      if (!r.ok) throw new Error(`${f}: ${r.status}`);
+      return r.arrayBuffer();
+    }));
+    return p;
+  };
+  var b64 = (s) => {
+    const t = atob(s), a = new Uint8Array(t.length);
+    for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
+    return a;
+  };
+  var bytes = async (s) => typeof s === "string" ? b64(s).buffer : (await file(s.f)).slice(s.o, s.o + s.n);
+
   // js/audio/realBank.js
   var REAL2 = {
     can_turn: ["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Fm2+nlAAya5N5Kr/vs7ufZU7OzJgq3Ikq+JuKElyiMI0lsuySXLiS1UvjzQlxDoYItKHS0MZwox2tR7Gd+ZA85SjSOhiuMRkWrFKRJasmb5had88erMhKtALonjUWEgKtJVpEWiRijXBo6p44WFNy2VsSjUVgAAACAAkGoWOi13/EIJPVruX+SlztL4Zsf4uEWeTR/E2iMgNskVkzw9YNWkNPJL4eqSgucigryKS2V8dIGyIZeICOePomhWxio6l+VyJkCI9EqkTSX1JfxrERGWJMjSyOARkkk9bGX/CyoZY//tkxDgAFYmVM3mpgAFYKNULglAArjKiukOGWG4IVC0EmRZpNGy1omSl/+MFAUkJyE6k4ViaHON2Mlo1t+tv/9JEnWTSRRIcQFA6kDSP+p+JVICghOEKISIX/UrTGQPB44CgCCiQBCokLOIh0qGZDSlYweQAgCHgKAIqMAYqGN+VqGdS/////+sodFUEg8YRDpwFArB4DCyh0395jOpWQyGMoiHSoJFVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tkxCQDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tkxJGDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tkxJIDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV", "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//tkxAAAAAABpBQAACGJrar3IUADAwFA4GA43A4GAoFAoE8cgUB5OEX8AXAZ/NCY/IgBox4Ns+7w48CxsLCP/GABqz4BRsexS//5DxxkQKZExzP/80mZfNycQ//80PG9BCn///l83MyfcnzA0N1////7k+nNGzHqkkcckIBkkcnxKzIRAY4avMhlTwMRD3zgpGM35UezOLtwzAaiEQZ7DLUWtyIYcjqPOoIEObNUfEhxvK2tS8w2NA54c6sp4rY4QX00BfSyobGRrcpqytmJmDVoLgss5+IY8mY4Ekysm6rgRYW7tjgxxtQ70pFtEeQ5//tkxDwAFlGBU7z3gAHxJmq48w8Z/m01oK3h2yQPeFE0p1W8YKPm97SPdILiM16V68ytKgh2cGxURqRPE+d41jO4EWPvN9wNMl4DfJ6//ulVQhAgEABAHYWoniGkNuYLTogy5L8cBiVgKNRxaMDi5yV8VRjrL+bCdF0b4kOaFY6ZdQG/FOaEwueQo+BIpQj4eygpCW73vIBeOrWQMIlNmc06EEGDbZirtO2YPzzhR5fQmUVBh1KJRAT1ySGRM4O/427yM7ZvbbwS/a5KyaJKAAAAFKd0FxS7eyPtm6fysDaNNwU6uRArSbXYsnKOLj6x//tkxBIBztELWYekb4HUIau49KG41EDRKSi5OeGw8wiRlDrkcidNJcghBdQojFl8+rCGJX6yIW45u+IECEd1/LFgtQMwlYALdcv3M+3SvGiEgRjNZMDvIHBGTBBVZRzh/bNq6v/8gUmHNDoQV4URfoCew/OUyWJFJxbCRUZ1VnLkgs+cBdv8DxWfJy5oZBoySoTLJcUNLXOSeYywdglt1lSb3+lWKUfre6HhAeOuhu8LRBwgiGYLMaU5fXdV/On/1bDBhojuNxUatzEpDqg8rJkkHgR02+sv+36yISqohDECEAAgACkFZqfEwKB5ChOB//tkxAmADdFHXcYwa8HFpOz49Im4wd1rZENm153SH6TYvunSodCcIYyFkdkt0qSnDyw7dllym/0GMTwQ7He8/6EoEXSnvHZ/bMzADLocTxXbfszkB3mYQACCBMOEGFn1F1Myd3hW5VH0z7qI2u/8XuuXdTRRIAtQaQ9WwMdGLgkzivkvRjnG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ly449I2gjNLDw7QqCgKiZF3V5rneLYThHG+jzrMVobS9HzIIqwIlk4VsqGmYSOpV+SYVAI4OfVVSlDGq01P1a1SjXWH/f91IQKCwFFhMHShq5QLkmjahc81FzSkJBtKg7rcqn+3llVRUllZTEAQG0UqwgAcSgSHYGT64lCUWlpNxcxyXNglryBx/ALL1M+t87Ggh1LIK1MszKhpczbP5vM5ZjP/ylKXsrI5WQtcrStzOVjfMYxgogURJRLBX6OCpglXb7XSWlVqCAgRKfYcGg69sXdV9n6l70hUMoRSSgsJl//tkxD0AC6EnY8YYTwF1pWl5hJUwoCqdImtjFa0PVOBp/L0sHnysY1DgMPKmZ6HKWb6B4W9W0NURdH6OpuhuVupZvLKxmlauW2Z2NUSFjB4C/lXfqQoAQTQnJICVgcDMPSchqjFMTGki1JNs1aNPGVnxIiDAZ4ZJ/0iIoCJoLmnyqeLUkROLtSThkzKiMz+LGhXFsXFTLhYVSMQKce3AQv/i//zIsykYLu1VTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tkxE0DyoyG9iewwsAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tkxJADwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tkxJIDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV", "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//tkxAAAAAABpBQAACGCrmn3DtABAoFAoFAoFAoFAoFAoE8cIeeU8iDvyAX/0w2wEX+J2OAcn/sMAyYAcP/w3GCRjzPkP//Yvm6ZuViX//+PM3MDRAdg8Cd///jAMHPMmB2D+S5Jj3////yXL5fNzVI0MC4rIu9/s/EqS0AFmZRp9LH+riZnGlXM7iaMkW6lLGXEn514y/tArhkdR6tSGhdoAQxND7QZfEIZXLWIEWPel4epvnW22RWPOfAbYgcc5Fa03iOdZz/0z3j3s8gV1jf18x4l9498798Y16Yrm3xq2MYlx9Wp4TKtyxqv2NQR//tkxD0AFQ1pX7z3gAJqMCz49JdoIu7apuzvet6gU1TfePIcjpjf539R8ZY8sZzptT328icMF1DRKDYDr0nHL2f1Q3jOrO5qoBAgCtFzMeCkS3vzfZi3k4BmFtdiOKyzkhpPC8F0Ri7Qe9UpCg6XT1wPHTak8SMikWS9nP3ilTzaW8ScDYr3bTZRPValKRZFENrSU31cJLZup1Cc7y7jD7m7W9iefb9f3Bf+CuYu9SnTewVaPOOhcumwmgI3HyIh3ah9b21EEUkLByUdFUu7CLkDwb6v7cgnjrK//1JV6YnJqXhLq4KswRVIRHXFuTus//tkxAkADYTdecwwT4G2JW449JXw06D3WVazVbyVTBXEpi/AenXDqxbGNyuZpkPk4/52Tkvdb3tZ2DLMxPFNBDsyRQPnZ6TbfodtkodWP0XdvUEKGEIcKsaaFiEemCkoFQIHmuEljbsHKiZMOfr1+zxLswmQAQCT4t5+jCNGMigZJBj7MVHo9Ml8QcVYzqkzMF9by/mclQCz5dCWpKV6sQnJRV82kuVjrMdaAYa65fq8l2ldjlN3+969ikjtDMc+QxndFVxhh4qYrEdTqjsU0WCZFT0FcMlpFT3dv0rubwAASQIB0CxaJY3FNIBxuerX//tkxAmADfE5aoYM2oG1p+34ww7QCvA3Hxwo+W/ahgr6YsCAPC5IXz0sKYfldi5uL34h290Pl2FfgjTJOAYIZOkHJ+PywICIeikdeb7M9otmVsNuv0NV9bXzgmW1U0KNVMeGjPu/lmztqVpGkhGSdV62ZnlUMxAAQClCEEG4CTg3BYBykkDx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ADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//tkxHYDwAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//tkxJIDwAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//tkxJIDwAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//tkxJIDwAABpAAAACAAADSAAAAEqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"],
@@ -43954,7 +43971,7 @@ void main(void)\r
     const M3 = /* @__PURE__ */ new Map();
     await Promise.all(Object.keys(from3).filter((k) => !only || only.includes(k)).map(async (k) => {
       M3.set(k, await Promise.all(from3[k].map(async (s) => {
-        const b = await C14.decodeAudioData(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer), n = b.numberOfChannels;
+        const b = await C14.decodeAudioData(await bytes(s)), n = b.numberOfChannels;
         let at4 = b.length;
         for (let c = 0; c < n; c++) {
           const d = b.getChannelData(c);
@@ -44330,8 +44347,8 @@ void main(void)\r
       return p === "sil" ? s.muz : AT[p] ? s[AT[p]] : p === "gl" ? this.id === "m4gl" ? [1260, 320] : [1180, 330] : null;
     }
     scr(e) {
-      const r = this.cv.getBoundingClientRect(), F3 = this.fit(), d = this.cv.width / r.width;
-      return [((e.clientX - r.left) * d - F3.x) / F3.k, ((e.clientY - r.top) * d - F3.y) / F3.k];
+      const r = this.cv.getBoundingClientRect(), F4 = this.fit(), d = this.cv.width / r.width;
+      return [((e.clientX - r.left) * d - F4.x) / F4.k, ((e.clientY - r.top) * d - F4.y) / F4.k];
     }
     hit(e) {
       const [x, y2] = this.scr(e);
@@ -44373,9 +44390,9 @@ void main(void)\r
           document.body.classList.add("kDrag");
           this.ghost(p);
         }
-        const [x, y2] = this.scr(q), s = this.sock(p), r = this.cv.getBoundingClientRect(), F3 = this.fit(), d = r.width / this.cv.width;
+        const [x, y2] = this.scr(q), s = this.sock(p), r = this.cv.getBoundingClientRect(), F4 = this.fit(), d = r.width / this.cv.width;
         D8.near = Math.hypot(x - s[0], y2 - s[1]) < 300 ? 1 : 0;
-        this.gh.style.transform = D8.near ? `translate(${r.left + (F3.x + s[0] * F3.k) * d}px,${r.top + (F3.y + s[1] * F3.k) * d}px)` : `translate(${q.clientX}px,${q.clientY}px)`;
+        this.gh.style.transform = D8.near ? `translate(${r.left + (F4.x + s[0] * F4.k) * d}px,${r.top + (F4.y + s[1] * F4.k) * d}px)` : `translate(${q.clientX}px,${q.clientY}px)`;
         this.gh.classList.toggle("in", !!D8.near);
         this.draw();
       };
@@ -44399,7 +44416,7 @@ void main(void)\r
     }
     // la pieza en la mano: su punto de enganche queda bajo el ratón
     ghost(p) {
-      const F3 = this.fit(), r = this.cv.getBoundingClientRect(), k = F3.k * r.width / this.cv.width, o = p === "sil" ? [120, 60] : p === "grip" ? [90, 30] : p === "las" ? [150, 110] : p === "ilu" ? [150, 60] : [400, 80], c = h("canvas");
+      const F4 = this.fit(), r = this.cv.getBoundingClientRect(), k = F4.k * r.width / this.cv.width, o = p === "sil" ? [120, 60] : p === "grip" ? [90, 30] : p === "las" ? [150, 110] : p === "ilu" ? [150, 60] : [400, 80], c = h("canvas");
       c.width = 900;
       c.height = 500;
       const x = c.getContext("2d");
@@ -44449,7 +44466,7 @@ void main(void)\r
         drawGunVector(x, id, this.cv.width, this.cv.height, 0.03, { px: 1.5 * 2 });
         return;
       }
-      const F3 = this.fit(), s = S10[id], D8 = this.drag, L4 = paths2(id), body2 = () => {
+      const F4 = this.fit(), s = S10[id], D8 = this.drag, L4 = paths2(id), body2 = () => {
         for (const [c, d] of L4) {
           x.fillStyle = c;
           x.fill(d, "evenodd");
@@ -44463,8 +44480,8 @@ void main(void)\r
         }
         x.clip("evenodd");
       };
-      x.translate(F3.x, F3.y);
-      x.scale(F3.k, F3.k);
+      x.translate(F4.x, F4.y);
+      x.scale(F4.k, F4.k);
       const gl = id === "m4gl", off = gl && (D8 && D8.p === "gl");
       x.save();
       cut4([s.mag, gl && s.gl].filter(Boolean));
@@ -46709,8 +46726,8 @@ void main(void)\r
           this.note(o);
           continue;
         }
-        const F3 = this.force(D8), M3 = g.time < D8.free ? 0.1 : this.hold(o, D8);
-        D8.s += ((F3 - M3) * GAIN + 0.3 * Math.sin(D8.t * 4.1 + D8.w) * Math.sin(D8.t * 1.7 + D8.w * 2)) * dt;
+        const F4 = this.force(D8), M3 = g.time < D8.free ? 0.1 : this.hold(o, D8);
+        D8.s += ((F4 - M3) * GAIN + 0.3 * Math.sin(D8.t * 4.1 + D8.w) * Math.sin(D8.t * 1.7 + D8.w * 2)) * dt;
         if (D8.s >= 1) {
           D8.s = 1;
           D8.won = 1;
@@ -46880,13 +46897,13 @@ void main(void)\r
         g.later(0.7, () => m2.a.alive && !m2.a.downed && m2.callout?.(SAY2[k](d.k9.n)));
       }
       if (n < 2 || !(d.human || d.isPlayer)) return;
-      const go = M3.find((m2) => m2.go9 && m2.go9.d === d), F3 = M3.filter((m2) => m2.order.type === "follow" && !(g.lead && g.lead.a === m2.a));
+      const go = M3.find((m2) => m2.go9 && m2.go9.d === d), F4 = M3.filter((m2) => m2.order.type === "follow" && !(g.lead && g.lead.a === m2.a));
       if (go) {
         go.go9.end = t + 14;
         go.go9.at = 0;
         return;
       }
-      const m = k === "hurt" && F3.find((q9) => q9.role === "medic" && (!q9.canHelp || q9.canHelp(S18.o))) || k === "gun" && F3.slice().sort((p, r) => spareAmmo(p.a) - spareAmmo(r.a))[0] || F3[0];
+      const m = k === "hurt" && F4.find((q9) => q9.role === "medic" && (!q9.canHelp || q9.canHelp(S18.o))) || k === "gun" && F4.slice().sort((p, r) => spareAmmo(p.a) - spareAmmo(r.a))[0] || F4[0];
       if (!m) return;
       if (k === "hurt" && m.role === "medic") m.medTarget = S18.o;
       m.go9 = { d, end: t + 14, at: 0 };
@@ -49432,8 +49449,8 @@ void main(void)\r
       add2(D8, this.pic(id, 560, 190, 1), h("h3", w && fix ? w.name : d.name));
       if (d && d.desc) add2(D8, h("p.mu", { style: "margin-top:.4rem" }, d.desc));
       if (w) {
-        const K7 = this.pick && this.pick !== id && WEAPONS[this.pick[0] === "@" ? this.pick.slice(1) : ITEMS[this.pick].gun], F3 = [["Energ\xEDa en boca", (q) => q.E0, 18e3, (v) => `${num(v)} J`, 1], ["Velocidad", (q) => q.v0, 950, (v) => `${num(v)} m/s`, 1], ["Cadencia", (q) => q.rpm, 850, (v) => `${num(v)} /min`, 1], ["Precisi\xF3n apuntando", (q) => 1 / q.ads, 1 / 1e-3, (v) => `${num(1e3 / v, 1)} mrad`, 0.35], ["Recarga", (q) => 1 / q.tac, 1 / 0.5, (v) => `${num(1 / v, 1)} s`, 0.6], ["Cargador", (q) => q.mag, 200, (v) => num(v), 0.6]];
-        add2(D8, h("div", { style: "margin-top:var(--s4)" }, F3.filter(([, f]) => f(w) > 0 && isFinite(f(w))).map(([t, f, mx, s, e]) => {
+        const K7 = this.pick && this.pick !== id && WEAPONS[this.pick[0] === "@" ? this.pick.slice(1) : ITEMS[this.pick].gun], F4 = [["Energ\xEDa en boca", (q) => q.E0, 18e3, (v) => `${num(v)} J`, 1], ["Velocidad", (q) => q.v0, 950, (v) => `${num(v)} m/s`, 1], ["Cadencia", (q) => q.rpm, 850, (v) => `${num(v)} /min`, 1], ["Precisi\xF3n apuntando", (q) => 1 / q.ads, 1 / 1e-3, (v) => `${num(1e3 / v, 1)} mrad`, 0.35], ["Recarga", (q) => 1 / q.tac, 1 / 0.5, (v) => `${num(1 / v, 1)} s`, 0.6], ["Cargador", (q) => q.mag, 200, (v) => num(v), 0.6]];
+        add2(D8, h("div", { style: "margin-top:var(--s4)" }, F4.filter(([, f]) => f(w) > 0 && isFinite(f(w))).map(([t, f, mx, s, e]) => {
           const p = (q) => Math.min(100, Math.pow(f(q) / mx, e) * 100);
           return `<div class="stt"><span>${t}</span><i class="bar"><u style="width:${p(w)}%"></u>${K7 ? `<s style="left:${p(K7)}%"></s>` : ""}</i><b>${s(f(w))}</b></div>`;
         }).join("")));
@@ -50365,7 +50382,7 @@ void main(void)\r
   var A2 = [["Rojo", "Roja"], ["Nocturno", "Nocturna"], ["Seco", "Seca"], ["de Hierro"], ["Silencioso", "Silenciosa"], ["del Este"], ["Roto", "Rota"], ["Amargo", "Amarga"], ["de Sal"], ["Lejano", "Lejana"]];
   var opName = (R9, U) => {
     const free3 = (L4, k) => {
-      const F3 = L4.filter((q2) => !U.has(q2[0])), q = R9.pick(F3.length ? F3 : L4);
+      const F4 = L4.filter((q2) => !U.has(q2[0])), q = R9.pick(F4.length ? F4 : L4);
       U.add(q[0]);
       return q;
     }, [n, f] = free3(A1), a = free3(A2);
@@ -50561,8 +50578,8 @@ void main(void)\r
       if (c) S23.push(O2("demo", `Derribar el m\xE1stil de ${nm(c)}`, c));
       if (g) S23.push(O2("take", `Tomar ${nm(g)}`, g));
       if (q) S23.push(O2("scan", `Observar ${nm(q)}`, q));
-      const F3 = k === "minas" ? null : fields(w).find((m) => hyp4(m.x - z[0], m.y - z[1]) < 300);
-      if (F3) S23.push(O2("sweep", "Quitar las minas de una carretera cercana", null, { c: F3.c, n0: F3.n, x: F3.x, y: F3.y, r: 40 }));
+      const F4 = k === "minas" ? null : fields(w).find((m) => hyp4(m.x - z[0], m.y - z[1]) < 300);
+      if (F4) S23.push(O2("sweep", "Quitar las minas de una carretera cercana", null, { c: F4.c, n0: F4.n, x: F4.x, y: F4.y, r: 40 }));
       S23.push(O2("vivos", "Que no caiga nadie del equipo", null));
       const n = 1 + (S23.length > 2 ? 1 : 0);
       while (o.sec.length < n && S23.length) o.sec.push(S23.splice(R9.int(0, S23.length - 1), 1)[0]);
@@ -51089,12 +51106,12 @@ void main(void)\r
     }
     // hueco a cielo abierto dentro de la instalación para el mortero
     pit(i) {
-      const F3 = this.g.fires, W5 = this.g.world;
+      const F4 = this.g.fires, W5 = this.g.world;
       for (let r = 3; r < 34; r += 1.6) for (let k = 0; k < 12; k++) {
         const a = k * 2.4 + r, x = i.x + Math.cos(a) * r, y2 = i.y + Math.sin(a) * r;
-        if (x > i.r[0] + 3 && x < i.r[2] - 3 && y2 > i.r[1] + 3 && y2 < i.r[3] - 3 && this.g.terr.road(x, y2).d > 0.6 && F3.clear(x, y2) && W5.nearestNav(x, y2, 0.8) >= 0) return [x, y2];
+        if (x > i.r[0] + 3 && x < i.r[2] - 3 && y2 > i.r[1] + 3 && y2 < i.r[3] - 3 && this.g.terr.road(x, y2).d > 0.6 && F4.clear(x, y2) && W5.nearestNav(x, y2, 0.8) >= 0) return [x, y2];
       }
-      return F3.spot(i.x, i.y, 2, 30);
+      return F4.spot(i.x, i.y, 2, 30);
     }
     // la unidad rescatada va detrás del jugador más cercano
     lead(u, H15) {
@@ -54718,11 +54735,11 @@ void main(){
     x.shadowOffsetX = 10;
     x.shadowOffsetY = 20;
     curve(x, both([[-10.9, 0, 1], [-12.4, 0.12], [-14.6, 0.24], [-16.4, 0.17], [-16.8, 0, 1]]));
-    const F3 = x.createLinearGradient(0, -0.24, 0, 0.24);
-    F3.addColorStop(0, "#a4acb1");
-    F3.addColorStop(0.5, "#6b7378");
-    F3.addColorStop(1, "#33383c");
-    x.fillStyle = F3;
+    const F4 = x.createLinearGradient(0, -0.24, 0, 0.24);
+    F4.addColorStop(0, "#a4acb1");
+    F4.addColorStop(0.5, "#6b7378");
+    F4.addColorStop(1, "#33383c");
+    x.fillStyle = F4;
     x.fill();
     x.restore();
     line2(x, [[-15.4, -0.2], [-15.4, 0.2]], "rgba(0,0,0,.5)", 0.04);
@@ -54995,7 +55012,7 @@ void main(){
       x.fillRect(-0.11, -0.055, 0.215, 0.1);
       x.restore();
     };
-    const F3 = {
+    const F4 = {
       shoes: (x, w, d, R9) => {
         for (let k = 0; k < 3; k++) {
           const c = R9.pick(["#3a2a1e", "#6a4a30", "#232321", "#7a6a50", "#4a5a6a"]), X2 = -0.2 + k * 0.2 + R9.range(-0.02, 0.02), t = R9.range(-0.25, 0.25), Y = R9.range(-0.03, 0.03);
@@ -55073,7 +55090,7 @@ void main(){
           x.restore();
         }
       },
-      sheet: (x, w, d, R9) => F3.papers(x, w * 0.6, d * 0.6, R9),
+      sheet: (x, w, d, R9) => F4.papers(x, w * 0.6, d * 0.6, R9),
       bucket: (x, w, d, R9) => {
         const c = R9.pick(["#2f5a86", "#8a2f2a", "#6e7476", "#3f6a4a"]);
         pot(x, 0, 0, 0.15, c);
@@ -55436,7 +55453,7 @@ void main(){
       // contraventanas abiertas: dos hojas de lamas pegadas a la pared, y el alféizar que sobresale. La pared queda en y = -0,16
       sill: (x, w, d, R9) => {
         const W0 = w - 1.1 > 1.25 ? w > 2.5 ? 1.4 : 1.2 : 1, c = R9.pick(["#5c7472", "#7a6650", "#6d7a66", "#8a7c66"]), n = W0 / 2 - 0.02;
-        F3.lip(x, W0);
+        F4.lip(x, W0);
         for (const s of [-1, 1]) {
           x.save();
           x.translate(s * (W0 / 2 + 0.015), -0.145);
@@ -55455,7 +55472,7 @@ void main(){
       // reja de hierro que sobresale un palmo
       reja: (x, w, d) => {
         const W0 = w - 0.2;
-        F3.lip(x, W0);
+        F4.lip(x, W0);
         x.save();
         x.shadowColor = "rgba(12,8,4,.6)";
         x.shadowBlur = 3;
@@ -55535,8 +55552,8 @@ void main(){
       }
     };
     for (const n of [10, 12, 14, 16, 18]) {
-      F3["reja" + n] = F3.reja;
-      F3["sill" + n] = F3.sill;
+      F4["reja" + n] = F4.reja;
+      F4["sill" + n] = F4.sill;
     }
     const legs2 = (x, a, b) => {
       for (const s of [-1, 1]) for (const t of [-1, 1]) C14(x, s * a, t * b, 0.05, "#3a3834");
@@ -55722,7 +55739,7 @@ void main(){
           C14(x, a, b, 0.018, "#3c2414");
         }
       },
-      bricksr: (x, w, d, R9) => F3.bricks(x, w, d, R9),
+      bricksr: (x, w, d, R9) => F4.bricks(x, w, d, R9),
       bedr: (x, w, d, R9) => {
         S18(x, () => box7(x, 0, 0, 1.9, 0.86, 0.03, "#6a5236", { edge: 0.04 }), 0.07, 7);
         box7(x, 0, 0, 1.76, 0.74, 0.06, R9.pick(["#8a9298", "#a08a6a", "#7a4a42"]), { edge: 0.08 });
@@ -55731,7 +55748,7 @@ void main(){
       cager: (x, w, d, R9) => {
         x.save();
         x.scale(1.45, 1.45);
-        F3.cage(x, w, d, R9);
+        F4.cage(x, w, d, R9);
         x.restore();
       },
       junk: (x, w, d, R9) => {
@@ -55739,7 +55756,7 @@ void main(){
         x.save();
         x.translate(0.3, -0.15);
         x.scale(0.55, 0.55);
-        F3.lumber(x, w, d, R9);
+        F4.lumber(x, w, d, R9);
         x.restore();
         jug(x, 0.2, 0.3, "#a8883a", 0.4);
         S18(x, () => C14(x, -0.2, 0.36, 0.15, "#23211e"), 0.05, 5);
@@ -55841,8 +55858,8 @@ void main(){
         }
         x.restore();
       },
-      dust: (x, w, d, R9) => F3.drift(x, w, d, R9),
-      cabler: (x, w, d, R9) => F3.cable(x, w, d, R9)
+      dust: (x, w, d, R9) => F4.drift(x, w, d, R9),
+      cabler: (x, w, d, R9) => F4.cable(x, w, d, R9)
     };
     const blotch22 = (x, w, d) => {
       x.fillStyle = "rgba(120,70,34,.25)";
@@ -55852,7 +55869,7 @@ void main(){
         x.fill();
       }
     };
-    return { floor: F3, roof: Q4 };
+    return { floor: F4, roof: Q4 };
   };
 
   // js/render/paintHome.js
@@ -61079,29 +61096,29 @@ void main(){
     }
     // (x, y): la boca · id: arma · a: quien dispara, si está a la vista
     shot(x, y2, ang, id, a) {
-      const F3 = this.fx, W5 = WEAPONS[id] || WEAPONS.m4, q = K3[id] || K3.m4, nt = F3.g.night, c = Math.cos(ang), s = Math.sin(ang), day = W5.fl ? W5.fl[2] : 1, big = q.L >= 0.9, see2 = nt || Math.random() < day, L4 = q.L * rnd(0.72, 1.25) * (nt ? 1.2 : 1), life = big ? 0.058 : 0.045;
+      const F4 = this.fx, W5 = WEAPONS[id] || WEAPONS.m4, q = K3[id] || K3.m4, nt = F4.g.night, c = Math.cos(ang), s = Math.sin(ang), day = W5.fl ? W5.fl[2] : 1, big = q.L >= 0.9, see2 = nt || Math.random() < day, L4 = q.L * rnd(0.72, 1.25) * (nt ? 1.2 : 1), life = big ? 0.058 : 0.045;
       if (see2) {
-        const w = q.w * rnd(0.8, 1.25), p = F3.spawn("fx", pick(T7.cone), { x, y: y2, s0: L4, s1: L4 * 1.18, a0: 1, a1: 0.25, life, rot: ang + rnd(-0.05, 0.05), root: 1 });
+        const w = q.w * rnd(0.8, 1.25), p = F4.spawn("fx", pick(T7.cone), { x, y: y2, s0: L4, s1: L4 * 1.18, a0: 1, a1: 0.25, life, rot: ang + rnd(-0.05, 0.05), root: 1 });
         p.sy = (Math.random() < 0.5 ? -1 : 1) * w * 2;
-        F3._apply(p);
+        F4._apply(p);
         if (q.star) {
-          const d = q.star * rnd(0.75, 1.25) * (nt ? 1.25 : 1) * 2, p2 = F3.spawn("fx", pick(T7.star), { x: x - c * q.back, y: y2 - s * q.back, s0: d, s1: d * 1.12, a0: 0.95, a1: 0.2, life: life * 0.8, rot: ang });
+          const d = q.star * rnd(0.75, 1.25) * (nt ? 1.25 : 1) * 2, p2 = F4.spawn("fx", pick(T7.star), { x: x - c * q.back, y: y2 - s * q.back, s0: d, s1: d * 1.12, a0: 0.95, a1: 0.2, life: life * 0.8, rot: ang });
           p2.sy = Math.random() < 0.5 ? -1 : 1;
-          F3._apply(p2);
+          F4._apply(p2);
         }
         if (q.jet[1] > 0.8 || q.jet[2] > 0.8) for (const d of [-1, 1]) {
           const g = d < 0 ? q.jet[1] : q.jet[2];
           if (g < 0.5) continue;
-          const l = (0.16 + 0.2 * g) * rnd(0.8, 1.25), p3 = F3.spawn("fx", pick(T7.cone), { x: x - c * q.back, y: y2 - s * q.back, s0: l, s1: l * 1.15, a0: 0.9, a1: 0.2, life: life * 0.8, rot: ang + d * q.jet[0], root: 1 });
+          const l = (0.16 + 0.2 * g) * rnd(0.8, 1.25), p3 = F4.spawn("fx", pick(T7.cone), { x: x - c * q.back, y: y2 - s * q.back, s0: l, s1: l * 1.15, a0: 0.9, a1: 0.2, life: life * 0.8, rot: ang + d * q.jet[0], root: 1 });
           p3.sy = 1;
-          F3._apply(p3);
+          F4._apply(p3);
         }
-        F3.spawn("fx", F3.T.soft, { x: x + c * L4 * 0.45, y: y2 + s * L4 * 0.45, s0: L4 * 1.1, s1: L4 * 1.5, a0: 0.34, a1: 0, life, tint: 16751176 });
-      } else F3.spawn("fx", F3.T.soft, { x, y: y2, s0: 0.11, s1: 0.2, a0: 0.75, a1: 0, life: 0.035, tint: 16754776 });
-      F3.light(x + c * 0.15, y2 + s * 0.15, 1.35, (4.6 + L4 * 2.9) * (nt ? 1.4 : 1), [1, 0.7, 0.36], (1.4 + L4 * 1.2) * (nt ? 2.6 : see2 ? 1 : 0.55), 0.05, 5);
+        F4.spawn("fx", F4.T.soft, { x: x + c * L4 * 0.45, y: y2 + s * L4 * 0.45, s0: L4 * 1.1, s1: L4 * 1.5, a0: 0.34, a1: 0, life, tint: 16751176 });
+      } else F4.spawn("fx", F4.T.soft, { x, y: y2, s0: 0.11, s1: 0.2, a0: 0.75, a1: 0, life: 0.035, tint: 16754776 });
+      F4.light(x + c * 0.15, y2 + s * 0.15, 1.35, (4.6 + L4 * 2.9) * (nt ? 1.4 : 1), [1, 0.7, 0.36], (1.4 + L4 * 1.2) * (nt ? 2.6 : see2 ? 1 : 0.55), 0.05, 5);
       for (let k = 0, n2 = q.hot * rnd(0, 2.2) | 0; k < n2; k++) {
         const b = ang + rnd(-0.16, 0.16), v = rnd(9, 26);
-        F3.spawn("fx", F3.T.spark, { x: x + c * 0.1, y: y2 + s * 0.1, vx: Math.cos(b) * v, vy: Math.sin(b) * v, s0: 0.016, life: rnd(0.05, 0.16), stretch: 0.012, a0: 0.95, a1: 0, drag: 0.01, tint: 16763024 });
+        F4.spawn("fx", F4.T.spark, { x: x + c * 0.1, y: y2 + s * 0.1, vx: Math.cos(b) * v, vy: Math.sin(b) * v, s0: 0.016, life: rnd(0.05, 0.16), stretch: 0.012, a0: 0.95, a1: 0, drag: 0.01, tint: 16763024 });
       }
       this.jets(x, y2, ang, q);
       const n = big ? 4 : 2 + (q.plume > 0.8 ? 1 : 0);
@@ -61121,14 +61138,14 @@ void main(){
     }
     // los gases que salen de lado: un abanico que se despliega de golpe pegado a la ranura, y los jirones que deja flotando
     jets(x, y2, ang, q) {
-      const F3 = this.fx, [t, l, r, ports] = q.jet;
+      const F4 = this.fx, [t, l, r, ports] = q.jet;
       for (const d of [-1, 1]) {
         const g = d < 0 ? l : r;
         if (g < 0.1) continue;
         for (let m = 0; m < ports; m++) {
-          const bk = q.back + m * 0.022 * (g > 1.2 ? 2 : 1), ox = x - Math.cos(ang) * bk, oy = y2 - Math.sin(ang) * bk, a = ang + d * (t + m * 0.16) + rnd(-0.08, 0.08), S18 = (0.26 + 0.42 * g) * rnd(0.82, 1.2) * (m ? 0.82 : 1), p = F3.spawn("low", pick(T7.fan), { x: ox, y: oy, z: 1.2, s0: S18 * 0.35, s1: S18 * 1.15, a0: clamp(0.42 + 0.2 * g, 0, 0.75), a1: 0, life: rnd(0.2, 0.34) * (0.85 + 0.4 * g), rot: a, root: 1, ez: 4, tint: 15131094, wind: 0.5 });
+          const bk = q.back + m * 0.022 * (g > 1.2 ? 2 : 1), ox = x - Math.cos(ang) * bk, oy = y2 - Math.sin(ang) * bk, a = ang + d * (t + m * 0.16) + rnd(-0.08, 0.08), S18 = (0.26 + 0.42 * g) * rnd(0.82, 1.2) * (m ? 0.82 : 1), p = F4.spawn("low", pick(T7.fan), { x: ox, y: oy, z: 1.2, s0: S18 * 0.35, s1: S18 * 1.15, a0: clamp(0.42 + 0.2 * g, 0, 0.75), a1: 0, life: rnd(0.2, 0.34) * (0.85 + 0.4 * g), rot: a, root: 1, ez: 4, tint: 15131094, wind: 0.5 });
           p.sy = Math.random() < 0.5 ? -1 : 1;
-          F3._apply(p);
+          F4._apply(p);
           const n = g > 0.75 ? 3 : 2;
           for (let k = 0; k < n; k++) {
             const u = (k + 0.6) / n, b = a + rnd(-0.22, 0.22), e = S18 * u * 0.8;
@@ -62183,10 +62200,10 @@ void main(){
     x.restore();
     weld(x, [[-3.33, -1.16], [2.5, -1.16]], 0.02);
     for (const s of [-1, 1]) {
-      const F3 = FEND(s);
-      cast(x, () => poly4(x, F3, tone3(col2, 0.96)), 0.02);
+      const F4 = FEND(s);
+      cast(x, () => poly4(x, F4, tone3(col2, 0.96)), 0.02);
       x.save();
-      path(x, F3);
+      path(x, F4);
       x.clip();
       x.fillStyle = lg(x, 0, s * 1.12, 0, s * 1.47, [[0, "rgba(0,0,0,.42)"], [0.3, "rgba(0,0,0,.05)"], [0.75, "rgba(255,244,214,.16)"], [1, "rgba(0,0,0,.3)"]]);
       x.fillRect(-4, -2, 8, 4);
@@ -62197,7 +62214,7 @@ void main(){
       }
       wear2(x, 6.4, 3, rng3, 0.6);
       x.restore();
-      path(x, F3);
+      path(x, F4);
       x.strokeStyle = "rgba(30,22,10,.6)";
       x.lineWidth = 0.02;
       x.stroke();
@@ -63423,11 +63440,11 @@ void main(){
       x.lineWidth = 0.035;
       x.stroke();
     }
-    const F3 = S18.reduce((m, p) => Math.max(m, p[0]), 0), Bk = S18.reduce((m, p) => Math.min(m, p[0]), 0);
-    box7(F3 - 0.13, F3 - 0.02, belt3 - 0.42, belt3 - 0.24, "#d6cfb4", 0.03);
-    box7(F3 - 0.26, F3 - 0.17, belt3 - 0.4, belt3 - 0.32, "#b3622a", 0.02);
+    const F4 = S18.reduce((m, p) => Math.max(m, p[0]), 0), Bk = S18.reduce((m, p) => Math.min(m, p[0]), 0);
+    box7(F4 - 0.13, F4 - 0.02, belt3 - 0.42, belt3 - 0.24, "#d6cfb4", 0.03);
+    box7(F4 - 0.26, F4 - 0.17, belt3 - 0.4, belt3 - 0.32, "#b3622a", 0.02);
     box7((tr ? -3.45 : Bk) + 0.02, (tr ? -3.45 : Bk) + 0.09, tr ? 1.1 : belt3 - 0.3, tr ? 1.24 : belt3 - 0.12, "#6e1a12", 0.02);
-    box7(F3 - 0.06, F3 + 0.07, sill - 0.04, sill + 0.16, "#23211c", 0.03);
+    box7(F4 - 0.06, F4 + 0.07, sill - 0.04, sill + 0.16, "#23211c", 0.03);
     if (!tr) box7(Bk - 0.05, Bk + 0.05, sill, sill + 0.15, "#23211c", 0.03);
     {
       const m = doors2[0][1] + (tr ? 0.12 : 0.02);
@@ -64571,13 +64588,13 @@ void main(){
       this.doWreck();
     }
     doTubes() {
-      const F3 = this.g.fires;
-      if (!F3) return;
-      for (const [M3, v] of this.tubes) if (!F3.tubes.includes(M3)) {
+      const F4 = this.g.fires;
+      if (!F4) return;
+      for (const [M3, v] of this.tubes) if (!F4.tubes.includes(M3)) {
         v.destroy();
         this.tubes.delete(M3);
       }
-      for (const M3 of F3.tubes) {
+      for (const M3 of F4.tubes) {
         let v = this.tubes.get(M3);
         if (!v) this.tubes.set(M3, v = new TubeView(this.g, M3));
         v.render();
@@ -66224,18 +66241,18 @@ void main(){
         o.C = ss4(0.36, 0.52, t);
         o.lean = 10 * win(t, 0.36, 0.52, 0.8, 1) - (k === "heavy" ? 11 : 3) * win(t, 0.12, 0.22, 0.3, 0.38);
         o.step = ss4(0.38, 0.68, t);
-        const F3 = mix9(tip2, post2, ss4(0.36, 0.48, t)), wf = win(t, 0.06, 0.15, 0.78, 0.92), wb = k === "heavy" ? win(t, 0.06, 0.15, 0.32, 0.4) : 0, B = wb > 0.01 && t < 0.4 ? tip2 : back2, wB = t < 0.4 ? wb : win(t, 0.42, 0.54, 0.76, 0.9);
-        if (right) grab(B, wB, F3, wf);
-        else grab(F3, wf, B, wB);
+        const F4 = mix9(tip2, post2, ss4(0.36, 0.48, t)), wf = win(t, 0.06, 0.15, 0.78, 0.92), wb = k === "heavy" ? win(t, 0.06, 0.15, 0.32, 0.4) : 0, B = wb > 0.01 && t < 0.4 ? tip2 : back2, wB = t < 0.4 ? wb : win(t, 0.42, 0.54, 0.76, 0.9);
+        if (right) grab(B, wB, F4, wf);
+        else grab(F4, wf, B, wB);
       } else {
         const out3 = inn + Math.PI;
         o.face = turn2(seat3, out3, ss4(0.06, hurt ? 0.6 : 0.42, t));
         o.C = rush3 ? 1 : 1 - ss4(0.68, 0.94, t);
         o.lean = (k === "heavy" ? 14 : 5) * win(t, 0.02, 0.1, 0.17, 0.28) + 9 * win(t, 0.28, 0.42, 0.62, 0.8);
         o.step = ss4(0.2, 0.56, t);
-        const F3 = mix9(tip2, post2, ss4(0.24, 0.36, t)), wf = win(t, 0, 0.07, 0.62, 0.76), wB = hurt ? win(t, 0.2, 0.34, 0.72, 0.86) : win(t, 0.24, 0.36, 0.52, 0.64);
-        if (right) grab(F3, wf, back2, wB);
-        else grab(back2, wB, F3, wf);
+        const F4 = mix9(tip2, post2, ss4(0.24, 0.36, t)), wf = win(t, 0, 0.07, 0.62, 0.76), wB = hurt ? win(t, 0.2, 0.34, 0.72, 0.86) : win(t, 0.24, 0.36, 0.52, 0.64);
+        if (right) grab(F4, wf, back2, wB);
+        else grab(back2, wB, F4, wf);
       }
     } else if (k === "rear") {
       const dr = D8.doors[A3.door], s = r[0] * (dr.hinge[0] - O3[0]) + r[1] * (dr.hinge[1] - O3[1]) > 0 ? 1 : -1;
@@ -66322,7 +66339,7 @@ void main(){
     }
     // muerte: el cuerpo cae (ragdoll), el arma sale despedida y se forma el charco
     fall() {
-      const g = this.g, a = this.a, R9 = this.rig, F3 = a.fall;
+      const g = this.g, a = this.a, R9 = this.rig, F4 = a.fall;
       if (a.veh || this.fallen) return;
       this.fallen = true;
       if (R9.root.alpha > 0.5) a._seenDead = true;
@@ -66347,13 +66364,13 @@ void main(){
         } else if (ev === "pelvis" && rag.type === "kneel") g.audio?.foley("bodyfall", bx, by, 0.45);
         else if (ev === "settle") this.pool();
       };
-      R9.die(Object.assign({ world: g.world, x: a.x, y: a.y }, F3));
+      R9.die(Object.assign({ world: g.world, x: a.x, y: a.y }, F4));
       if (a.unarmed) return;
-      const dg = droppedGun(gunLook2(a)), ha = a.aim, fallAng = F3.ang;
+      const dg = droppedGun(gunLook2(a)), ha = a.aim, fallAng = F4.ang;
       dg.position.set(a.x + Math.cos(ha) * 0.35, a.y + Math.sin(ha) * 0.35);
       dg.rotation = ha + rnd(-0.6, 0.6);
       g.renderer.lowProps.addChild(dg);
-      const sf = F3.soft ? 0.16 : 1, loose2 = () => {
+      const sf = F4.soft ? 0.16 : 1, loose2 = () => {
         const v = [(Math.cos(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)) * sf, (Math.sin(fallAng) * rnd(0.6, 1.8) + rnd(-0.6, 0.6)) * sf], vr = rnd(-7, 7) * sf;
         g.fx.dyn.push({ t: 0, update(dt) {
           this.t += dt;
@@ -66363,7 +66380,7 @@ void main(){
           dg.rotation += vr * dt * k;
           return this.t > 0.6;
         } });
-        setTimeout(() => g.audio?.foley("weapondrop", dg.x, dg.y, F3.soft ? 0.18 : 0.8), 220);
+        setTimeout(() => g.audio?.foley("weapondrop", dg.x, dg.y, F4.soft ? 0.18 : 0.8), 220);
       };
       if (R9.rag.brain && R9.rag.brain.hold) {
         this.gunIn = dg;
@@ -66579,9 +66596,9 @@ void main(){
       } else this.careA = care2 ? care2.act : null;
       this.rig.update({ aid, care: care2, fs: freeSide(a), pr: a.pr, fed: a.fed || 0, left: beltLeft(gun, a.remote), slip: a.slip9 || 0, supp: a.supp, down: a.alive && a.lying && !a.sit && !a.veh && !a.trans, sit: a.alive ? a.sit : null, dragged: !!(a.ai && a.ai.dragged) || !!this.g.drag.on(a), dragAt: DP ? [DP.o._dx ?? DP.o.x, DP.o._dy ?? DP.o.y] : null, board: B.bp || null, back: this.bk || 0, limp: B.on && !B.bp ? 0 : limpOf(a), nvg: a.nvg, work: this.work, crate: a.mort && a.mort.crate, act: a.act, low: a.low && !a.ads, blind: a.blind, over: a.overK > 0 && gun.reload < 0 ? a.overK : 0, hurt: a.downed && a.lastHit ? a.lastHit.part : null, mountHands: hold2, mountLean: hold2 && a.mount && gun.reload > 0.03 && gun.reload < 0.93 ? 1 : 0, slump: a.pull ? 0 : a.veh && !a.alive ? 1 : a.veh && a.downed ? 0.6 : 0, gone: !a.alive, pulled: a.pull && a.pull.t > 0.36 ? Math.min(1, (a.pull.t - 0.36) * 8) : 0, sideS: a.id % 2 ? 1 : -1, wound: a.fall && a.fall.part || a.lastHit && a.lastHit.part || "thorax", spent: gun.id === "rpg7" && !gun.chamber, stow: B.stow, look: B.look, port: B.port && a.portK > 0 && this.pivot ? { p: this.pivot, k: this.pivot[2], aim: a.aim } : null, x, y: y2, leanX: a.leanX || 0, leanY: a.leanY || 0, gl: !!a.glMode, aim: B.face, vx: BV ? BV[0] : B.on ? 0 : a.vx, vy: BV ? BV[1] : B.on ? 0 : a.vy, crouch: B.bp ? B.bp.C > 0.5 : a.crouch || a.downed || !!(a.veh && !a.mount), ads: a.ads && !B.stow, sprint: a.sprint && a.speed > 2.5, stp: a.strd && !B.on && a.speed > 0.3 ? { l: a.strd, u: clamp(a.stepD / a.strd, 0, 1), f: a.foot } : null, reload: gun.reload, fast: gun.fast, fum: gun.reload >= 0 ? gun.fum : null, wall: a.wall, tuck: a.tuck, empty: gun.empty, recoil: gun.recoil, dead: !a.alive && !a.veh, dt });
       if (this.g.floors && this.g.floors.eyeA) {
-        const F3 = this.g.floors, E = F3.eyeA, z = F3.rel(a, E), on2 = F3.drawn(a, E) ? 1 : 0, R9 = this.rig.root;
-        this.zk = this.zk === void 0 || this.fl0 !== F3.at(E.x, 0).lv ? z : this.zk + (z - this.zk) * Math.min(1, dt * 12);
-        this.fl0 = F3.at(E.x, 0).lv;
+        const F4 = this.g.floors, E = F4.eyeA, z = F4.rel(a, E), on2 = F4.drawn(a, E) ? 1 : 0, R9 = this.rig.root;
+        this.zk = this.zk === void 0 || this.fl0 !== F4.at(E.x, 0).lv ? z : this.zk + (z - this.zk) * Math.min(1, dt * 12);
+        this.fl0 = F4.at(E.x, 0).lv;
         this.cutA = this.cutA === void 0 ? on2 : this.cutA + clamp(on2 - this.cutA, -dt * 6, dt * 6);
         if (this.zk && a.alive) R9.scale.set(R9.scale.x * (1 + 0.15 * clamp(this.zk, -1, 1)));
         if (this.cutA < 1) {
@@ -68548,16 +68565,16 @@ void main(){
       return { R: R9, set: set3 };
     }
     sort(L4, S18) {
-      const F3 = L4.slice(), out3 = [];
+      const F4 = L4.slice(), out3 = [];
       for (const s of S18) {
-        if (!F3.length) break;
+        if (!F4.length) break;
         let i = 0;
-        F3.forEach((m, k) => {
-          if (dist(m.a.x, m.a.y, s[0], s[1]) < dist(F3[i].a.x, F3[i].a.y, s[0], s[1])) i = k;
+        F4.forEach((m, k) => {
+          if (dist(m.a.x, m.a.y, s[0], s[1]) < dist(F4[i].a.x, F4[i].a.y, s[0], s[1])) i = k;
         });
-        out3.push(F3.splice(i, 1)[0]);
+        out3.push(F4.splice(i, 1)[0]);
       }
-      return out3.concat(F3);
+      return out3.concat(F4);
     }
     // sitios alrededor de un punto, a la vista de él, sin tapar puertas y cada uno mirando a una
     spots(x, y2, n, by) {
@@ -68683,7 +68700,7 @@ void main(){
       return R9 ? [b, R9.at(x, y2)] : [0, -1];
     }
     follow(m, t, eng) {
-      const g = this.g, W5 = g.world, a = m.a, P5 = m.L, q = this.T.get(P5), O3 = this.line(P5), k = O3.includes(m) ? O3.indexOf(m) : O3.length, v = P5.speed || 0, d = dist(a.x, a.y, P5.x, P5.y), F3 = m.fw || (m.fw = {});
+      const g = this.g, W5 = g.world, a = m.a, P5 = m.L, q = this.T.get(P5), O3 = this.line(P5), k = O3.includes(m) ? O3.indexOf(m) : O3.length, v = P5.speed || 0, d = dist(a.x, a.y, P5.x, P5.y), F4 = m.fw || (m.fw = {});
       m.coverOK = false;
       if (m.order.fast && d < 3) m.order = { type: "follow" };
       const go = (x, y2, st3, tol = 0.35) => {
@@ -68706,7 +68723,7 @@ void main(){
       };
       if (d < 3.1 && g.floors.at(a.x, a.y) === g.floors.at(P5.x, P5.y)) {
         const mv = v > 0.5, ux = mv ? P5.vx / v : Math.cos(P5.aim), uy = mv ? P5.vy / v : Math.sin(P5.aim), rx = a.x - P5.x, ry = a.y - P5.y, al2 = rx * ux + ry * uy, pe = -rx * uy + ry * ux;
-        if (al2 > 0.05 && Math.abs(pe) < 0.72 && al2 < (mv ? 2.8 : 1.5) && (!F3.y || t > F3.y.t)) {
+        if (al2 > 0.05 && Math.abs(pe) < 0.72 && al2 < (mv ? 2.8 : 1.5) && (!F4.y || t > F4.y.t)) {
           let b = null;
           for (let i = 0; i < 26; i++) {
             const an = i * 2.4, r = 0.6 + i * 0.1, n = W5.nearestNav(a.x + Math.cos(an) * r, a.y + Math.sin(an) * r, 0.3);
@@ -68723,20 +68740,20 @@ void main(){
               b = { x, y: y2 };
             }
           }
-          F3.y = b ? { x: b.x, y: b.y, t: t + 1.1 } : { no: 1, t: t + 0.4 };
-          F3.s = null;
+          F4.y = b ? { x: b.x, y: b.y, t: t + 1.1 } : { no: 1, t: t + 0.4 };
+          F4.s = null;
         }
       }
-      if (F3.y && !F3.y.no && t < F3.y.t) {
+      if (F4.y && !F4.y.no && t < F4.y.t) {
         m.post = null;
         m.slotD = 3;
-        go(F3.y.x, F3.y.y, "Te deja paso", 0.2);
+        go(F4.y.x, F4.y.y, "Te deja paso", 0.2);
         m.slotD = 3;
         return;
       }
       const still2 = q && q.still > 0.7, [hb] = this.room(P5.x, P5.y);
-      if (F3.s && (dist(P5.x, P5.y, F3.s.px, F3.s.py) > 1.7 || t - F3.s.t > 25)) F3.s = null;
-      if (!still2 && !F3.s) {
+      if (F4.s && (dist(P5.x, P5.y, F4.s.px, F4.s.py) > 1.7 || t - F4.s.t > 25)) F4.s = null;
+      if (!still2 && !F4.s) {
         m.post = null;
         const s = 1.2 + k * 0.9 - Math.min(0.5, v * 0.16);
         let [x, y2] = this.behind(P5, s);
@@ -68760,8 +68777,8 @@ void main(){
         go(x, y2, "Siguiendo", v > 0.5 ? 0.3 : 0.6);
         return;
       }
-      if (!F3.s) F3.s = this.settle(m, P5, k, O3, hb, t);
-      const S18 = F3.s;
+      if (!F4.s) F4.s = this.settle(m, P5, k, O3, hb, t);
+      const S18 = F4.s;
       m.post = { x: S18.x, y: S18.y, dir: S18.dir, ok: 0, low: false, px: P5.x, py: P5.y, bid: hb };
       if (go(S18.x, S18.y, "Cubriendo", 0.3)) m.post.ok = 1;
     }
@@ -69014,24 +69031,24 @@ void main(){
       a.updateAct(dt);
       const st3 = this.state;
       if (st3 === "go") {
-        const F3 = this.fol, T12 = F3 ? [F3.x, F3.y] : this.to, d = T12 ? dist(a.x, a.y, T12[0], T12[1]) : 0;
+        const F4 = this.fol, T12 = F4 ? [F4.x, F4.y] : this.to, d = T12 ? dist(a.x, a.y, T12[0], T12[1]) : 0;
         a.crouch = false;
         if (a.act && a.act.loop) a.act = null;
-        if (!T12 || !F3 && d < (this.exit ? 2.4 : 0.8) || F3 && !F3.alive) {
+        if (!T12 || !F4 && d < (this.exit ? 2.4 : 0.8) || F4 && !F4.alive) {
           const e = this.end9 || "comply";
           this.fol = null;
           if (this.exit && g.raid) g.raid.secure(this);
           else this.set(e);
           return;
         }
-        if (F3 && d < 1.8) {
+        if (F4 && d < 1.8) {
           this.path = null;
           a.move(dt, 0, 0, 10, 16);
           return;
         }
         if ((!this.path || this.stateT > (this.goT || 0)) && !(this.goT > this.stateT)) {
           this.goT = this.stateT + 1;
-          if (!this.goto(T12[0], T12[1]) && !F3 && (this.goN = (this.goN || 0) + 1) > 4) {
+          if (!this.goto(T12[0], T12[1]) && !F4 && (this.goN = (this.goN || 0) + 1) > 4) {
             this.goN = 0;
             this.set(this.end9 || "comply");
             return;
@@ -69165,8 +69182,8 @@ void main(){
     }
     // ---------------------------------------------------------------- «¡Policía!»
     shout(by) {
-      const F3 = this.g.floors;
-      return F3 && by ? F3.with(by, () => this.shout1(by)) : this.shout1(by);
+      const F4 = this.g.floors;
+      return F4 && by ? F4.with(by, () => this.shout1(by)) : this.shout1(by);
     }
     shout1(by) {
       const g = this.g, t = g.time;
@@ -69667,8 +69684,8 @@ void main(){
       const g = this.g, a = s.a, h3 = s.h;
       if (!a.bare9 && a.guns[a.gi] && !a.guns[a.gi].void) {
         if (a.gun.reload >= 0) a.gun.reload = -1;
-        const f = freeSide(a), F3 = a.sit ? a.sit.look + Math.PI / 2 : a.aim + Math.PI + 1.52 * f;
-        wrest(g, a, { x: a.x + Math.cos(F3), y: a.y + Math.sin(F3) }, 0.82);
+        const f = freeSide(a), F4 = a.sit ? a.sit.look + Math.PI / 2 : a.aim + Math.PI + 1.52 * f;
+        wrest(g, a, { x: a.x + Math.cos(F4), y: a.y + Math.sin(F4) }, 0.82);
         g.k9 && g.k9.bare && g.k9.bare(a);
       }
       for (const q of a.guns) {
@@ -69768,8 +69785,8 @@ void main(){
       return T12.some((o) => this.away(o, q) < 3);
     }
     away(o, q) {
-      const F3 = this.g.floors;
-      return dist(o.x, o.y, q.x + (F3 ? F3.gap(o.x, o.y, q) : 0), q.y);
+      const F4 = this.g.floors;
+      return dist(o.x, o.y, q.x + (F4 ? F4.gap(o.x, o.y, q) : 0), q.y);
     }
     can(id, by) {
       if (this.done || !by.alive || by.downed) return null;
@@ -71612,7 +71629,7 @@ void main(){
       if (!this.auth || !this.on || !p || p.broken || !by.alive || by.downed || dist(p.x, p.y, by.x, by.y) > 4.6 || this.L.some((c2) => c2.id === p.id) || this.ours(p)) return "";
       const c = { id: p.id, t: g.time + T9, x: p.x, y: p.y, by };
       this.L.push(c);
-      g.net?.send({ t: "carga", id: c.id });
+      g.net?.send({ t: "mecha", id: c.id });
       g.audio?.play?.("gren_pin", p.x, p.y, { gain: 1, wet: 0.2 });
       g.lib?.say(`Carga puesta: ${T9} segundos. \xA1Alejaos!`, "mal");
       return "";
@@ -73406,11 +73423,11 @@ void main(){
       };
       if (!day) return S2.next() < 0.93 || !h3.door ? Object.assign(home(), { act: "sit", dur: srnd(60, 160) }) : a.kit.woman ? { x: h3.front()[0], y: h3.front()[1], dur: srnd(15, 40), cyc: 5, turn: 1 } : smoke(h3.front()[0], h3.front()[1], { dur: srnd(15, 40), cyc: 5, turn: 1 });
       if (!h3.door || !room) return home();
-      const r = S2.next(), F3 = h3.front(1.5, srnd(-0.9, 0.9)), out3 = Math.atan2(-h3.door.n[1] * h3.door.e, -h3.door.n[0] * h3.door.e);
+      const r = S2.next(), F4 = h3.front(1.5, srnd(-0.9, 0.9)), out3 = Math.atan2(-h3.door.n[1] * h3.door.e, -h3.door.n[0] * h3.door.e);
       if (r < 0.2) return home();
-      if (r >= 0.27 && r < 0.34 && !a.kit.woman) return smoke(F3[0], F3[1], { dur: srnd(18, 60), cyc: 5.5, look: out3, turn: 1 });
-      if (r < 0.34) return { x: F3[0], y: F3[1], dur: srnd(18, 60), act: r < 0.27 ? a.id % 3 ? "tea" : "sit" : void 0, cyc: 5.5, look: out3, turn: 1 };
-      if (r < 0.44) return { x: F3[0], y: F3[1], dur: srnd(20, 45), act: "sweep", cyc: 1.6, look: out3 + srnd(-0.6, 0.6) };
+      if (r >= 0.27 && r < 0.34 && !a.kit.woman) return smoke(F4[0], F4[1], { dur: srnd(18, 60), cyc: 5.5, look: out3, turn: 1 });
+      if (r < 0.34) return { x: F4[0], y: F4[1], dur: srnd(18, 60), act: r < 0.27 ? a.id % 3 ? "tea" : "sit" : void 0, cyc: 5.5, look: out3, turn: 1 };
+      if (r < 0.44) return { x: F4[0], y: F4[1], dur: srnd(20, 45), act: "sweep", cyc: 1.6, look: out3 + srnd(-0.6, 0.6) };
       if (r < 0.68) {
         const m = g.civs.filter((q) => q !== c && q.a.alive && !q.a.downed && q.state === "life" && !(q.todo && q.todo.mate) && dist(q.a.x, q.a.y, a.x, a.y) < 38).sort((p2, q) => (p2.a.indoor ? 15 : 0) + dist(p2.a.x, p2.a.y, a.x, a.y) - (q.a.indoor ? 15 : 0) - dist(q.a.x, q.a.y, a.x, a.y))[0];
         if (m) {
@@ -74750,10 +74767,10 @@ void main(){
         const t = ((x0 - seg4.ax) * (seg4.bx - seg4.ax) + (y0 - seg4.ay) * (seg4.by - seg4.ay)) / seg4.L ** 2, nx = -(seg4.by - seg4.ay) / seg4.L * k, ny = (seg4.bx - seg4.ax) / seg4.L * k, cx = seg4.ax + (seg4.bx - seg4.ax) * t, cy = seg4.ay + (seg4.by - seg4.ay) * t;
         P5.push([cx + nx * 7.4, cy + ny * 7.4, Math.atan2(-ny, -nx)]);
       }
-      const F3 = this.g.front;
-      for (const [type, rec] of F3 ? F3.pool() : ["humvee_gun", "humvee_cargo", "humvee_armor"].map((t) => [t])) {
+      const F4 = this.g.front;
+      for (const [type, rec] of F4 ? F4.pool() : ["humvee_gun", "humvee_cargo", "humvee_armor"].map((t) => [t])) {
         const v = this.park1(type, P5, 0, 8);
-        if (v && rec) F3.bind(rec, v);
+        if (v && rec) F4.bind(rec, v);
       }
     }
     // patrullas que recorren los caminos entre poblaciones. Nacen dormidas y entran en detalle cuando alguien se acerca
@@ -75098,10 +75115,12 @@ void main(){
   var BANK = null;
   var RAW2 = null;
   var BANK2 = null;
-  var loadVoices = () => Promise.resolve().then(() => (init_voiceBank(), voiceBank_exports)).then((m) => {
+  var loadVoices = () => Promise.resolve().then(() => (init_voiceBank(), voiceBank_exports)).then(async (m) => {
+    if (m.FILE) RAW = new Uint8Array(await file(m.FILE));
     BANK = m;
   }).catch((e) => console.warn("No se han podido cargar las voces:", e && e.message));
-  var loadUnits = () => BANK2 || Promise.resolve().then(() => (init_unitVoices(), unitVoices_exports)).then((m) => {
+  var loadUnits = () => BANK2 || Promise.resolve().then(() => (init_unitVoices(), unitVoices_exports)).then(async (m) => {
+    if (m.FILE) RAW2 = new Uint8Array(await file(m.FILE));
     BANK2 = m;
   }).catch((e) => console.warn("No se han podido cargar las voces de las unidades:", e && e.message));
   var LG = { swat: "en", gsg9: "de", geo: "es" };
@@ -77493,7 +77512,7 @@ void main(){
     // ---------------------------------------------------------------- adónde
     pick(m) {
       if (this.g.mission) return this.job(m, this.g.mission);
-      const g = this.g, a = m.a, F3 = g.front, O3 = F3 && F3.ops, near3 = (L4) => L4.reduce((b2, q) => {
+      const g = this.g, a = m.a, F4 = g.front, O3 = F4 && F4.ops, near3 = (L4) => L4.reduce((b2, q) => {
         const d = dist(q.x, q.y, a.x, a.y);
         return !b2 || d < b2.d ? { q, d } : b2;
       }, null);
@@ -77731,18 +77750,18 @@ void main(){
     }
     // dos empujones sin ganar terreno: se rompe el contacto y se rodea por el lado que quede más a cubierto y con menos enemigo conocido
     flank(m, G7, t) {
-      const g = this.g, a = m.a, F3 = this.foe, W5 = g.world;
+      const g = this.g, a = m.a, F4 = this.foe, W5 = g.world;
       this.tries = 0;
       this.bestD = 1e9;
-      if (!F3) return false;
-      const an = Math.atan2(F3.y - a.y, F3.x - a.x), K7 = g.squad.filter((q) => q.know).map((q) => q.know);
+      if (!F4) return false;
+      const an = Math.atan2(F4.y - a.y, F4.x - a.x), K7 = g.squad.filter((q) => q.know).map((q) => q.know);
       let b = null;
       for (const s of [1, -1]) for (const [u, v] of [[0.2, 1], [-0.3, 1], [0.6, 1]]) for (const r of [90, 60]) {
         const e = an + Math.atan2(v * s, u), n = W5.nearestNav(a.x + Math.cos(e) * r, a.y + Math.sin(e) * r, 8);
         if (n < 0) continue;
         const [x, y2] = W5.navXY(n);
         if (!W5.loadedAt(x, y2)) continue;
-        const k = (W5.los(F3.x, F3.y, 1.5, x, y2, 1.2) ? 40 : 0) + K7.filter((q) => dist(q.x, q.y, x, y2) < 45).length * 25 + dist(x, y2, G7.x, G7.y) * 0.3 - r * 0.2;
+        const k = (W5.los(F4.x, F4.y, 1.5, x, y2, 1.2) ? 40 : 0) + K7.filter((q) => dist(q.x, q.y, x, y2) < 45).length * 25 + dist(x, y2, G7.x, G7.y) * 0.3 - r * 0.2;
         if (!b || k < b.k) b = { k, x, y: y2, s };
       }
       if (!b) return false;
@@ -77897,9 +77916,9 @@ void main(){
         }
       }
       if (O3 && G7.k !== "ext") {
-        const A3 = [...O3.acts().filter((q) => q.id !== "salir"), ...G7.k === "sweep" ? g.mines.acts(a) : []].filter((q) => dist(q.x, q.y, G7.x, G7.y) < 90 && dist(q.x, q.y, a.x, a.y) < 120).sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y))[0], F3 = (O3.fuses || [])[0];
-        if (F3 && dist(F3.x, F3.y, a.x, a.y) < 26) {
-          const c = dist(F3.x, F3.y, a.x, a.y) || 1, n2 = g.world.nearestNav(a.x + (a.x - F3.x) / c * 20, a.y + (a.y - F3.y) / c * 20, 12);
+        const A3 = [...O3.acts().filter((q) => q.id !== "salir"), ...G7.k === "sweep" ? g.mines.acts(a) : []].filter((q) => dist(q.x, q.y, G7.x, G7.y) < 90 && dist(q.x, q.y, a.x, a.y) < 120).sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y))[0], F4 = (O3.fuses || [])[0];
+        if (F4 && dist(F4.x, F4.y, a.x, a.y) < 26) {
+          const c = dist(F4.x, F4.y, a.x, a.y) || 1, n2 = g.world.nearestNav(a.x + (a.x - F4.x) / c * 20, a.y + (a.y - F4.y) / c * 20, 12);
           this.push = t + 5;
           this.txt = "Apart\xE1ndose de la carga";
           if (n2 >= 0) this.walk(m, ...g.world.navXY(n2), 2);
@@ -78907,16 +78926,16 @@ void main(){
     }
     // cada uno cubre un sector, mirando hacia fuera
     guard(w, L4) {
-      const g = this.g, F3 = L4.filter((q) => (!q.a.veh || q.out) && !q.a.mount), n = F3.length;
+      const g = this.g, F4 = L4.filter((q) => (!q.a.veh || q.out) && !q.a.mount), n = F4.length;
       if (!n) return;
       let k = null;
-      for (const q of F3) if (q.know && g.time - q.know.t < 40 && (!k || q.know.t > k.t)) k = q.know;
+      for (const q of F4) if (q.know && g.time - q.know.t < 40 && (!k || q.know.t > k.t)) k = q.know;
       const th = w.dir !== void 0 ? { x: w.x + Math.cos(w.dir) * 60, y: w.y + Math.sin(w.dir) * 60 } : k, P5 = posts(g.world, w.x, w.y, w.r > 6 ? w.r : clamp(5 + n * 1.7, 7, 20), n, th);
-      man(F3, P5, g.time, null);
+      man(F4, P5, g.time, null);
     }
     // reparte a la gente por las habitaciones, primero junto a las ventanas
     garrison(w, L4) {
-      const g = this.g, W5 = g.world, F3 = L4.filter((q) => !q.a.veh || q.out);
+      const g = this.g, W5 = g.world, F4 = L4.filter((q) => !q.a.veh || q.out);
       let b = bidAt(W5, w.x, w.y);
       if (!b) {
         let bd = 30;
@@ -78962,7 +78981,7 @@ void main(){
       }
       P5.sort((p, q) => q[0] - p[0]);
       const used = [];
-      for (const q of F3) {
+      for (const q of F4) {
         const p = P5.find((c) => used.every((u) => dist(u[1], u[2], c[1], c[2]) > 2.2)) || P5[0];
         if (!p) break;
         used.push(p);
@@ -79442,14 +79461,14 @@ void main(){
       return [p.x - r, p.y - r, p.x + r, p.y + r];
     }
     write(p) {
-      const g = this.g, W5 = g.world, B = this.box(p), F3 = ["top", "lo", "hi", "smat", "lmat", "flag"], old = /* @__PURE__ */ new Map();
-      W5.rect(...B, (i) => old.set(i, F3.map((f) => W5[f][i])));
+      const g = this.g, W5 = g.world, B = this.box(p), F4 = ["top", "lo", "hi", "smat", "lmat", "flag"], old = /* @__PURE__ */ new Map();
+      W5.rect(...B, (i) => old.set(i, F4.map((f) => W5[f][i])));
       const t = Object.assign({}, p);
       placeProp(W5, t);
       p.def = t.def;
       p.hp = t.hp;
       p.log = [];
-      for (const [i, o] of old) if (F3.some((f, q) => W5[f][i] !== o[q])) p.log.push([i, o, F3.map((f) => W5[f][i])]);
+      for (const [i, o] of old) if (F4.some((f, q) => W5[f][i] !== o[q])) p.log.push([i, o, F4.map((f) => W5[f][i])]);
       if (p.hp > 0) {
         if (g.cellProp) {
           if (p.k === void 0) {
@@ -79476,10 +79495,10 @@ void main(){
       W5.changed(...B);
     }
     wipe(p) {
-      const g = this.g, W5 = g.world, F3 = ["top", "lo", "hi", "smat", "lmat", "flag"];
+      const g = this.g, W5 = g.world, F4 = ["top", "lo", "hi", "smat", "lmat", "flag"];
       for (const [i, o, n] of p.log || []) {
-        if (F3.some((f, q) => W5[f][i] !== n[q])) continue;
-        F3.forEach((f, q) => W5[f][i] = o[q]);
+        if (F4.some((f, q) => W5[f][i] !== n[q])) continue;
+        F4.forEach((f, q) => W5[f][i] = o[q]);
         if (g.cellProp) g.cellProp[i] = g.cellProp[i] === p.k ? -1 : g.cellProp[i];
         else if (W5.cprop) W5.cprop[i] = 0;
       }
@@ -79928,12 +79947,12 @@ void main(){
     }
     // ---------------------------------------------------------------- herramientas sobre un punto
     tool(k, x, y2) {
-      const g = this.g, F3 = g.fires, from3 = (r) => {
+      const g = this.g, F4 = g.fires, from3 = (r) => {
         const a = srnd(0, TAU15);
         return [x + Math.cos(a) * r, y2 + Math.sin(a) * r];
       }, sh = (s, px, py, r = 620) => {
         const [x0, y0] = from3(r);
-        F3.shoot({ x0, y0, x: px, y: py, sh: s, by: 0, side: 2, tube: 0, far: 1 });
+        F4.shoot({ x0, y0, x: px, y: py, sh: s, by: 0, side: 2, tube: 0, far: 1 });
       };
       if (k === "f_he") for (let i = 0; i < 6; i++) g.later(i * 1.5, () => sh("he", x + srnd(-11, 11), y2 + srnd(-11, 11)));
       else if (k === "f_one") sh("he", x, y2, 240);
@@ -80604,9 +80623,9 @@ void main(){
     }
     // la pata más metida en el vehículo: [x, y, nx, ny, hondo]
     deep(v, M3) {
-      const D8 = v.def, d = dirOf3(M3), c = Math.cos(d), s = Math.sin(d), F3 = M3.over ? [[0, 0]] : [[0, 0], ...body(M3).F];
+      const D8 = v.def, d = dirOf3(M3), c = Math.cos(d), s = Math.sin(d), F4 = M3.over ? [[0, 0]] : [[0, 0], ...body(M3).F];
       let b = null;
-      for (const [u, w] of F3) {
+      for (const [u, w] of F4) {
         const x = M3.x + c * u - s * w, y2 = M3.y + s * u + c * w, [lx, ly] = v.toLocal(x, y2), r = M3.over ? 0.18 : 0.05, ex = D8.L / 2 + r - Math.abs(lx), ey = D8.W / 2 + r - Math.abs(ly);
         if (ex <= 0 || ey <= 0) continue;
         const e = Math.min(ex, ey);
@@ -82245,16 +82264,16 @@ void main(){
   var LUZ = { mesilla: { z: 1.15, i: 0.6, far: 5, c: CAL4, p: 0.62 }, lampara: { z: 1.75, i: 0.75, far: 7, c: CAL4 }, comoda: { z: 1.3, i: 0.5, far: 5, c: CAL4, p: 0.6 }, tocador: { z: 1.25, i: 0.5, far: 4.5, c: CAL4, p: 0.55 }, tele: { z: 1.1, i: 0.55, far: 6, c: PAN, f: 0.25, p: 0.6 }, telepared: { z: 1.7, i: 0.5, far: 6, c: PAN, f: 0.3, p: 0.75 }, cctv: { z: 1.2, i: 0.42, far: 5, c: [0.45, 0.75, 1], f: 0.15 }, acuario: { z: 1.3, i: 0.7, far: 5.5, c: [0.22, 0.85, 0.95], f: 0.2 }, chimenea: { z: 0.7, i: 1.1, far: 8, c: [1, 0.46, 0.14], f: 0.3 }, expendedora: { z: 1.3, i: 0.6, far: 5, c: [0.75, 0.9, 1], f: 0.3 }, barra: { z: 1.75, i: 0.6, far: 5.5, c: [1, 0.56, 0.22] }, billar: { z: 1.9, i: 0.9, far: 5, c: [1, 0.86, 0.6] }, servidor: { z: 1.2, i: 0.12, far: 3, c: [0.3, 0.9, 0.7], f: 0.2, p: 0.5 }, puente: { z: 1.4, i: 0.4, far: 5, c: [0.3, 0.9, 0.6], f: 0.15 }, reactor: { z: 1.6, i: 0.35, far: 4, c: [1, 0.9, 0.5] }, botellero: { z: 1.95, i: 0.3, far: 4, c: CAL4, f: 0.25, p: 0.5 }, fogones: { z: 1.95, i: 0.5, far: 5, c: [1, 0.84, 0.62] }, vitrina: { z: 1.3, i: 0.22, far: 3.5, c: [1, 0.9, 0.72] }, cajero: { z: 1.3, i: 0.3, far: 4, c: [0.4, 0.7, 1], f: 0.3 } };
   var OUT5 = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
   function layout(op) {
-    const [gw, gh] = op.area, [bx, by] = op.at, L4 = Object.keys(op.floors).map(Number).sort((a, b) => a - b), [fw] = op.size, F3 = [];
+    const [gw, gh] = op.area, [bx, by] = op.at, L4 = Object.keys(op.floors).map(Number).sort((a, b) => a - b), [fw] = op.size, F4 = [];
     let x = gw + 2;
     for (const lv2 of L4) {
-      if (lv2 === (op.ground || 0)) F3.push({ lv: lv2, dx: bx, dy: by, r: [0, 0, gw, gh] });
+      if (lv2 === (op.ground || 0)) F4.push({ lv: lv2, dx: bx, dy: by, r: [0, 0, gw, gh] });
       else {
-        F3.push({ lv: lv2, dx: x + MARG, dy: by, r: [x, Math.max(0, by - MARG), x + fw + MARG * 2, Math.min(gh, by + op.size[1] + MARG)] });
+        F4.push({ lv: lv2, dx: x + MARG, dy: by, r: [x, Math.max(0, by - MARG), x + fw + MARG * 2, Math.min(gh, by + op.size[1] + MARG)] });
         x += fw + MARG * 2 + 2;
       }
     }
-    return { wm: Math.ceil(x / 4) * 4, hm: gh, F: F3 };
+    return { wm: Math.ceil(x / 4) * 4, hm: gh, F: F4 };
   }
   function buildInterior(W5, op, seed) {
     seed = seed >>> 0;
@@ -83651,10 +83670,10 @@ void main(){
     else for (const h3 of g.hostiles) if (!h3.a.alive) h3.a._torchOn = false;
   }
   var mind = (g, ai, dt) => {
-    const F3 = g.floors;
-    if (F3 && F3.lift(ai.a)) {
+    const F4 = g.floors;
+    if (F4 && F4.lift(ai.a)) {
       ai.update(dt);
-      F3.drop();
+      F4.drop();
     } else ai.update(dt);
   };
   function minds(g, dt) {
@@ -84705,8 +84724,8 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
       // corta; al soltar, más grave, sale de golpe y se apaga despacio. Lo que la hace humana es que nunca es pareja: el flujo tiembla
       case "breath_in":
       case "breath_out": {
-        const inn = key === "breath_in", T13 = inn ? r.range(0.62, 0.85) : r.range(0.75, 1.05), n = T13 * sr | 0, a = pink(n, r), out3 = f32(n), k = r.range(0.92, 1.1), F3 = inn ? [[430, 1.6, 0.35], [1350, 2.2, 0.8], [2500, 2.4, 0.75], [3900, 2, 0.32]] : [[520, 1.4, 0.9], [1080, 2, 0.8], [2250, 2.4, 0.4], [3300, 2, 0.16]];
-        for (const [fr, q, g] of F3) {
+        const inn = key === "breath_in", T13 = inn ? r.range(0.62, 0.85) : r.range(0.75, 1.05), n = T13 * sr | 0, a = pink(n, r), out3 = f32(n), k = r.range(0.92, 1.1), F4 = inn ? [[430, 1.6, 0.35], [1350, 2.2, 0.8], [2500, 2.4, 0.75], [3900, 2, 0.32]] : [[520, 1.4, 0.9], [1080, 2, 0.8], [2250, 2.4, 0.4], [3300, 2, 0.16]];
+        for (const [fr, q, g] of F4) {
           const b = new Biquad("bp", fr * k, q, sr);
           for (let i = 0; i < n; i++) {
             if (i % 128 === 0) b.set("bp", fr * k * (inn ? 0.9 + 0.22 * i / n : 1.08 - 0.2 * i / n), q, sr);
@@ -84738,7 +84757,7 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
   function voice(kind, sr, r, pitch) {
     const plan5 = PLANS[kind].map((s) => [s[0], s[1], s[2] * r.range(0.85, 1.2), s[3]]), shout = kind === "alert" || kind === "callout" || kind === "reload";
     const total = plan5.reduce((t2, s) => t2 + s[2] + (s[0] ? 0.05 : 0), 0) + 0.25, n = total * sr | 0, a = f32(n);
-    const F3 = [new Biquad("bp", 700, 7, sr), new Biquad("bp", 1100, 9, sr), new Biquad("bp", 2400, 12, sr)];
+    const F4 = [new Biquad("bp", 700, 7, sr), new Biquad("bp", 1100, 9, sr), new Biquad("bp", 2400, 12, sr)];
     let t = 0.03, ph = 0, prevV = VOW[plan5[0][1]];
     for (const [c, v, dur, fc] of plan5) {
       if (c) {
@@ -84760,10 +84779,10 @@ onmessage = (e) => { const m = e.data; if (m.air) { air = m.air; nw = m.nw; nh =
         src += (r.next() * 2 - 1) * (shout ? 0.25 : 0.55);
         if (i % 64 === 0) {
           const w = Math.min(1, u * 3);
-          for (let k = 0; k < 3; k++) F3[k].set("bp", prevV[k] + (V4[k] - prevV[k]) * w, [7, 9, 12][k], sr);
+          for (let k = 0; k < 3; k++) F4[k].set("bp", prevV[k] + (V4[k] - prevV[k]) * w, [7, 9, 12][k], sr);
         }
         const e = Math.min(1, i / (0.015 * sr)) * Math.min(1, (m - i) / (0.035 * sr));
-        a[s + i] += (F3[0].p(src) * 1 + F3[1].p(src) * 0.7 + F3[2].p(src) * 0.45) * e * (c === "r" && u < 0.3 ? 0.6 + 0.4 * Math.sin(i / sr * 2 * Math.PI * 26) : 1);
+        a[s + i] += (F4[0].p(src) * 1 + F4[1].p(src) * 0.7 + F4[2].p(src) * 0.45) * e * (c === "r" && u < 0.3 ? 0.6 + 0.4 * Math.sin(i / sr * 2 * Math.PI * 26) : 1);
       }
       prevV = V4;
       t += dur;
@@ -86111,7 +86130,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     horizon(L4, W5, sv, t) {
       this.fo.gain.setTargetAtTime(sv.roof ? 0.12 + 0.5 * sv.open : 1, t, 0.3);
       if (sv.roof) return;
-      const F3 = [];
+      const F4 = [];
       for (let k = 0; k < 16; k++) {
         const an = (k + 0.5) / 16 * 6.2832, ux = Math.cos(an), uy = Math.sin(an);
         let d = 0, th = 0;
@@ -86123,7 +86142,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           }
           return false;
         });
-        if (d > 20) F3.push([d, ux, 0.8 / (1 + d / 26), 5200 / (1 + d / 60), an]);
+        if (d > 20) F4.push([d, ux, 0.8 / (1 + d / 26), 5200 / (1 + d / 60), an]);
       }
       const T12 = e2(this.e.g);
       if (T12) {
@@ -86140,12 +86159,12 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
               bd = d;
             }
           }
-          if (b > 0.05) F3.push([bd, ux, b * 0.62, 1500 / (1 + bd / 900), an]);
+          if (b > 0.05) F4.push([bd, ux, b * 0.62, 1500 / (1 + bd / 900), an]);
         }
       }
-      F3.sort((a, b) => b[2] - a[2]);
+      F4.sort((a, b) => b[2] - a[2]);
       const out3 = [];
-      for (const f of F3) {
+      for (const f of F4) {
         if (out3.length === 4) break;
         if (out3.some((o) => Math.abs(o[0] - f[0]) < 9 || Math.abs(Math.atan2(Math.sin(o[4] - f[4]), Math.cos(o[4] - f[4]))) < 0.5 && Math.abs(o[0] - f[0]) < 90)) continue;
         out3.push(f);
@@ -86489,7 +86508,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       const L4 = this.lis;
       if (!L4) return { g: 0, lp: 2e4, pan: 0, dx: 0, dy: 0, d: 0, delay: 0, tr: 1 };
       {
-        const F3 = this.g.floors, q = F3 && F3.ear(x, y2, L4.x, L4.y);
+        const F4 = this.g.floors, q = F4 && F4.ear(x, y2, L4.x, L4.y);
         if (q) {
           const d2 = Math.hypot(q[0] - L4.x, q[1] - L4.y), de2 = Math.hypot(d2, 3), gd2 = q[2], lp2 = q[3];
           return { g: Math.min(1.5, 2.6 / (de2 + 1.2)) * gd2, lp: lp2, pan: clamp((q[0] - L4.x) / Math.max(2.5, d2), -1, 1) * 0.6, dx: q[0] - L4.x, dy: q[1] - L4.y, up: 2.4, d: de2, delay: de2 / 343, tr: gd2, wl: lp2, ob: gd2 };
@@ -86927,7 +86946,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       this.emit = this.emit.filter((e) => e.ck !== k);
     }
     // una máquina que se para: el tono se viene abajo y calla
-    hush(key, x, y2) {
+    stopAt(key, x, y2) {
       const t = this.ctx.currentTime;
       for (const e of this.emit.slice()) {
         if (e.key !== key || Math.hypot(e.x - x, e.y - y2) > 2.5) continue;
@@ -87008,9 +87027,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       if (this.org) this.room.update(dt);
       this._sfT = (this._sfT || 0) - dt;
       if (this._sfT <= 0) {
-        const F3 = this.field || (this.field = new FieldRunner(W5));
-        if (F3.stale(L4.x, L4.y)) {
-          F3.run(L4.x, L4.y);
+        const F4 = this.field || (this.field = new FieldRunner(W5));
+        if (F4.stale(L4.x, L4.y)) {
+          F4.run(L4.x, L4.y);
           this._sfT = 0.25;
         }
       }
@@ -87218,7 +87237,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       const key = t + k, E = this.el;
       if (key !== this.key) {
         this.key = key;
-        const W5 = 300, H16 = 188, F3 = facts(t, k).filter(Boolean), sd = t === "unit" ? UNITS3[k].side : t === "group" ? GROUPS[k].side : t === "veh" ? side4 : -1;
+        const W5 = 300, H16 = 188, F4 = facts(t, k).filter(Boolean), sd = t === "unit" ? UNITS3[k].side : t === "group" ? GROUPS[k].side : t === "veh" ? side4 : -1;
         E.textContent = "";
         const guns = t === "unit" && UNITS3[k].side < 2 && !UNITS3[k].dog ? [UNITS3[k].w, UNITS3[k].x && (GUN2[UNITS3[k].x] || UNITS3[k].x)].filter(Boolean) : [];
         const pic3 = t === "tool" ? this.tool(k, W5, H16) : canvas(W5, H16, (x) => {
@@ -87227,7 +87246,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           x.drawImage(p, 0, 0, W5, H16);
           rule(x, W5, H16, m);
         });
-        add2(E, h("div.pvPic", pic3), h("header", h("b", nameOf2(t, k)), sd >= 0 ? h("span.s" + sd, SIDES2[sd]) : null), t === "tool" ? h("p", TOOLS[k].s) : null, guns.length ? h("div.pvG", guns.map((id) => canvas(guns.length > 1 ? 128 : 190, 40, (x) => drawGunIcon(x, id, guns.length > 1 ? 128 : 190, 40, 0.01, (guns.length > 1 ? 128 : 190) / 1060)))) : null, h("dl", F3.map(([a, b]) => [h("dt", a), h("dd", b)])));
+        add2(E, h("div.pvPic", pic3), h("header", h("b", nameOf2(t, k)), sd >= 0 ? h("span.s" + sd, SIDES2[sd]) : null), t === "tool" ? h("p", TOOLS[k].s) : null, guns.length ? h("div.pvG", guns.map((id) => canvas(guns.length > 1 ? 128 : 190, 40, (x) => drawGunIcon(x, id, guns.length > 1 ? 128 : 190, 40, 0.01, (guns.length > 1 ? 128 : 190) / 1060)))) : null, h("dl", F4.map(([a, b]) => [h("dt", a), h("dd", b)])));
       }
       E.hidden = false;
       const r = row2.getBoundingClientRect(), H15 = E.offsetHeight, y2 = Math.max(56, Math.min(innerHeight - H15 - 10, r.top + r.height / 2 - H15 / 2));
@@ -88494,7 +88513,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
   var HOLD7 = 0.45;
   var TAU18 = Math.PI * 2;
   var SC3 = ["own", "foe", "ok"];
-  var F = (px) => `600 ${px}px "Saira Condensed", sans-serif`;
+  var F2 = (px) => `600 ${px}px "Saira Condensed", sans-serif`;
   var ZeusUI = class {
     constructor(inp2) {
       this.inp = inp2;
@@ -89378,7 +89397,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
       x.textBaseline = "middle";
       const hv = (kk, id) => this.hov && this.hov.k === kk && this.hov.id === id, sel = (kk, id) => this.sel.some((e) => e.k === kk && e.id === id);
       const text2 = (t, a, b, c = col("t1"), px = 12) => {
-        x.font = F(px);
+        x.font = F2(px);
         x.lineWidth = 3;
         x.strokeStyle = "rgba(8,9,9,.85)";
         x.strokeText(t, a, b);
@@ -89952,8 +89971,8 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           const E = this.evac();
           if (E) here.push(E);
         }
-        const F3 = this.fires();
-        if (F3) X2.push(F3);
+        const F4 = this.fires();
+        if (F4) X2.push(F4);
         X2.push(...R9);
         if (sq2.length === 1 && sq2[0].a.rec) X2.push({ t: "fuera", id: sq2[0].a.id, n: `Vuelve con ${sq2[0].a.rec.un}`, c: "Que se vaya", i: "undo" });
         this.chips = [this.who0(all, every), this.tabs(U)];
@@ -90011,9 +90030,9 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     }
     // fuego de mortero: las tres granadas, con lo que queda de cada una y lo que tardaría en caer
     fires() {
-      const F3 = this.g.fires, { x, y: y2 } = this.at;
-      if (!F3 || !F3.base && !F3.tubes.length) return null;
-      const E = KINDS3.map((k) => [k, F3.eta(x, y2, k)]), t = E.map((q) => q[1]).find(Boolean);
+      const F4 = this.g.fires, { x, y: y2 } = this.at;
+      if (!F4 || !F4.base && !F4.tubes.length) return null;
+      const E = KINDS3.map((k) => [k, F4.eta(x, y2, k)]), t = E.map((q) => q[1]).find(Boolean);
       if (!t) return null;
       return { t: "mort", n: "Fuego de mortero aqu\xED", c: "Fuego de mortero", s: `${t.base ? "de la base" : "del equipo"}, ${t.t} s`, i: "mortero", sub: { n: "Fuego de mortero", s: `${t.base ? "de la base" : "del equipo"}, ${t.t} s`, L: E.map(([k, e]) => ({ t: "fuego", k, no: !e, n: SHELL[k].n, c: SHELL[k].n, s: e ? `${e.n} de ${e.left}` : "no quedan", i: k === "he" ? "destruir" : k === "smk" ? "humo" : "bengala" })) } };
     }
@@ -92229,7 +92248,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     }
     // sobre el terreno: anillo del blanco mientras apuntas y cuenta atrás de lo que está en el aire
     draw(x, R9, inp2) {
-      const g = this.g, a = g.player.a, M3 = a.mort, F3 = g.fires, ppm = R9.view0.ppm, ring3 = (X2, Y, r, c, w = 1.6, dash2) => {
+      const g = this.g, a = g.player.a, M3 = a.mort, F4 = g.fires, ppm = R9.view0.ppm, ring3 = (X2, Y, r, c, w = 1.6, dash2) => {
         const [sx, sy] = R9.toScreen(X2, Y);
         x.strokeStyle = c;
         x.lineWidth = w;
@@ -92272,7 +92291,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
           txt(ringsText(c), lx, ly - 5, "rgba(236,200,130,.85)");
         }
       }
-      for (const o of F3.shells) {
+      for (const o of F4.shells) {
         if (o.side || !o.tx) continue;
         const s = Math.max(0, o.T - o.t), [cx, cy] = ring3(o.tx, o.ty, o.sh === "he" ? 7 : 8, o.sh === "he" ? "rgba(220,90,64,.5)" : "rgba(214,214,200,.45)", 1.4, [4, 6]);
         txt(`${s.toFixed(0)} s`, cx, cy + 4, "#ffd9c8");
@@ -92280,8 +92299,8 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
     }
     // en el mapa: alcance mínimo, blanco y granadas en vuelo
     map() {
-      const g = this.g, M3 = g.player.a.mort, F3 = g.fires;
-      return { M: M3 ? { x: M3.x, y: M3.y, r: RMIN, t: M3.tg, R: RINGS.map((r, c) => [r, c]).filter((q) => q[0] > RMIN && (M3.shell !== "ill" || q[1] > 2)), c: (solve(Math.hypot((g.hud.field.map.cur || [1e9, 0])[0] - M3.x, (g.hud.field.map.cur || [0, 1e9])[1] - M3.y), M3.shell) || {}).c } : null, tubes: F3 ? F3.tubes.filter((q) => !q.side && !q.dead).map((q) => ({ x: q.x, y: q.y, n: q.left })) : [], air: F3 ? F3.shells.filter((o) => !o.side && o.tx).map((o) => ({ x: o.tx, y: o.ty, s: Math.max(0, o.T - o.t) })) : [], clouds: F3 ? F3.clouds.map((c) => ({ x: c.x, y: c.y, r: c.r, d: c.d })) : [], pins: (g.civil && g.civil.pins || []).filter((p) => g.time - p[3] < 420), mines: g.mines ? g.mines.known().map((m) => ({ x: m.x, y: m.y })) : [] };
+      const g = this.g, M3 = g.player.a.mort, F4 = g.fires;
+      return { M: M3 ? { x: M3.x, y: M3.y, r: RMIN, t: M3.tg, R: RINGS.map((r, c) => [r, c]).filter((q) => q[0] > RMIN && (M3.shell !== "ill" || q[1] > 2)), c: (solve(Math.hypot((g.hud.field.map.cur || [1e9, 0])[0] - M3.x, (g.hud.field.map.cur || [0, 1e9])[1] - M3.y), M3.shell) || {}).c } : null, tubes: F4 ? F4.tubes.filter((q) => !q.side && !q.dead).map((q) => ({ x: q.x, y: q.y, n: q.left })) : [], air: F4 ? F4.shells.filter((o) => !o.side && o.tx).map((o) => ({ x: o.tx, y: o.ty, s: Math.max(0, o.T - o.t) })) : [], clouds: F4 ? F4.clouds.map((c) => ({ x: c.x, y: c.y, r: c.r, d: c.d })) : [], pins: (g.civil && g.civil.pins || []).filter((p) => g.time - p[3] < 420), mines: g.mines ? g.mines.known().map((m) => ({ x: m.x, y: m.y })) : [] };
     }
   };
 
@@ -92405,7 +92424,7 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
             x.moveTo(a2, b);
             x.lineTo(c, z);
             x.stroke();
-          }, F3 = 3 * R9, l1 = Math.max(l, -F3), e1 = Math.min(e, F3), u1 = Math.max(u, -F3), d1 = Math.min(d, F3);
+          }, F4 = 3 * R9, l1 = Math.max(l, -F4), e1 = Math.min(e, F4), u1 = Math.max(u, -F4), d1 = Math.min(d, F4);
           x.setLineDash([7, 5]);
           x.lineWidth = 1.6;
           x.strokeStyle = "rgba(226,64,48,.62)";
@@ -92419,15 +92438,15 @@ class V extends AudioWorkletProcessor{constructor(o){super();this.d=vehicleDSP(s
         }
       }
       if (g.warView && g.warView.lib && ui.mini !== "no") {
-        const F3 = this.fl = this.fl || new MiniFront(g.terr);
-        F3.update(g.warView, cx, cy, this.r);
-        F3.draw(x, s, cx, cy);
+        const F4 = this.fl = this.fl || new MiniFront(g.terr);
+        F4.update(g.warView, cx, cy, this.r);
+        F4.draw(x, s, cx, cy);
       }
       {
-        const an = a.aim, F3 = x.createRadialGradient(0, 0, 4, 0, 0, R9 * 0.8);
-        F3.addColorStop(0, "rgba(240,236,220,.26)");
-        F3.addColorStop(1, "rgba(240,236,220,0)");
-        x.fillStyle = F3;
+        const an = a.aim, F4 = x.createRadialGradient(0, 0, 4, 0, 0, R9 * 0.8);
+        F4.addColorStop(0, "rgba(240,236,220,.26)");
+        F4.addColorStop(1, "rgba(240,236,220,0)");
+        x.fillStyle = F4;
         x.beginPath();
         x.moveTo(0, 0);
         x.arc(0, 0, R9 * 0.8, an - 0.52, an + 0.52);
@@ -96403,7 +96422,7 @@ void main(){
     return q;
   }
   function planta(id, lv2, M3) {
-    const op = PLANOS[id], F3 = op.floors[lv2], [bw, bh] = op.size, s = M3 * 2, w = bw * M3, hh = bh * M3, c = document.createElement("canvas");
+    const op = PLANOS[id], F4 = op.floors[lv2], [bw, bh] = op.size, s = M3 * 2, w = bw * M3, hh = bh * M3, c = document.createElement("canvas");
     c.width = w * 2;
     c.height = hh * 2;
     const x = c.getContext("2d"), ox = 0, oy = 0, X2 = (v) => ox + v * s, Y = (v) => oy + v * s, ink = "rgba(214,230,244,.92)";
@@ -96425,7 +96444,7 @@ void main(){
     x.textAlign = "center";
     x.textBaseline = "middle";
     x.lineWidth = 3;
-    for (const [k, r] of Object.entries(F3.rooms)) {
+    for (const [k, r] of Object.entries(F4.rooms)) {
       const [x0, y0, x1, y1] = r, q = unk(k, r), W5 = (x1 - x0) * s, T12 = (y1 - y0) * s;
       if (q) {
         x.save();
@@ -97341,15 +97360,15 @@ void main(){
     }
     // V: [x, y] de quien mira, donde se le dibuja · h: su altura
     render(V4, x, y2) {
-      const F3 = this.g.floors, q = this.q, t = this.t;
+      const F4 = this.g.floors, q = this.q, t = this.t;
       if (this.on) {
         q.clear();
         t.clear();
         this.on = 0;
       }
       if (q.parent && q.parent.children[q.parent.children.length - 1] !== q) q.parent.addChild(q);
-      const at4 = F3.at(x, y2), h3 = F3.high({ x, y: y2 });
-      for (const s of F3.S) {
+      const at4 = F4.at(x, y2), h3 = F4.high({ x, y: y2 });
+      for (const s of F4.S) {
         if (s.lv !== at4.lv) continue;
         const r = s.r;
         if (x < r[0] - FAR14 || x > r[2] + FAR14 || y2 < r[1] - FAR14 || y2 > r[3] + FAR14) continue;
@@ -99206,14 +99225,14 @@ void main(){
       if (act) delete B.dataset.tip;
       const nt = document.querySelector("#hmGo [data-k=net] small");
       if (nt) nt.textContent = act ? `Sala abierta, ${L4.players.length} de 4` : on2.length ? `${on2.length} ${on2.length > 1 ? "amigos conectados" : "amigo conectado"}` : "De 2 a 4 jugadores";
-      const F3 = $("frList"), G7 = store.get("grupo", null);
-      F3.innerHTML = "";
+      const F4 = $("frList"), G7 = store.get("grupo", null);
+      F4.innerHTML = "";
       if (!S18.ok) {
-        add2(F3, h("p.mNote", "Este navegador no deja guardar amigos. El c\xF3digo de la sala funciona igual."));
+        add2(F4, h("p.mNote", "Este navegador no deja guardar amigos. El c\xF3digo de la sala funciona igual."));
         return;
       }
       const grp = !act && G7 && Date.now() - G7.at < 432e5 ? G7.ids.filter((id) => S18.on.get(id) && S18.on.get(id).s !== "juego") : [];
-      if (grp.length) add2(F3, h("button.btn.pri", { type: "button", onclick: () => this.invite(grp) }, "Reunir al \xFAltimo grupo"));
+      if (grp.length) add2(F4, h("button.btn.pri", { type: "button", onclick: () => this.invite(grp) }, "Reunir al \xFAltimo grupo"));
       const rank = (f) => {
         const p = S18.on.get(f.id);
         return p ? p.s === "sala" ? 0 : p.s === "menu" ? 1 : 2 : f.st === "pend" ? 3 : 4;
@@ -99221,20 +99240,20 @@ void main(){
       for (const f of S18.L.filter((q) => !inn.has(q.id)).sort((a, b) => rank(a) - rank(b) || a.n.localeCompare(b.n))) {
         const p = S18.on.get(f.id), full = p && p.k >= 4, sent = Date.now() - (this.sent.get(f.id) || 0) < 2e4, t = !p ? f.st === "pend" ? "Sin respuesta todav\xEDa" : "Desconectado" : p.s === "sala" ? `En una sala${p.m ? ", " + p.m : ""}, ${p.k} de 4` : p.s === "juego" ? `Jugando${p.m ? ", " + p.m : ""}` : "En el men\xFA";
         const b = !p ? null : p.s === "sala" && p.c && !full && !(act && L4.players.length > 1) ? h("button.btn.sm.pri", { type: "button", onclick: () => this.enter(p.c) }, "Entrar") : act && L4.players.length >= 4 ? null : h("button.btn.sm", { type: "button", disabled: sent, onclick: () => this.invite([f.id]) }, sent ? "Invitado" : "Invitar");
-        add2(F3, h("div.fr" + (p ? ".on" : ""), f.st === "pend" && !p ? { data: { tip: "Su enlace lo hizo otro navegador o el archivo de PC, o tiene el juego cerrado. Inv\xEDtale con el enlace de la sala y se arregla solo" } } : null, h("span.av" + (p ? p.s === "juego" ? ".wa" : ".ok" : ""), f.n[0].toUpperCase()), h("div", h("b", f.n), h("small", t)), b, h("button.frX", { type: "button", ariaLabel: "Quitar a " + f.n, data: { tip: "Quitar de amigos" }, onclick: async () => {
+        add2(F4, h("div.fr" + (p ? ".on" : ""), f.st === "pend" && !p ? { data: { tip: "Su enlace lo hizo otro navegador o el archivo de PC, o tiene el juego cerrado. Inv\xEDtale con el enlace de la sala y se arregla solo" } } : null, h("span.av" + (p ? p.s === "juego" ? ".wa" : ".ok" : ""), f.n[0].toUpperCase()), h("div", h("b", f.n), h("small", t)), b, h("button.frX", { type: "button", ariaLabel: "Quitar a " + f.n, data: { tip: "Quitar de amigos" }, onclick: async () => {
           if (await modal("Quitar de amigos", `${f.n} dejar\xE1 de verte conectado y t\xFA a \xE9l.`, [[1, "Quitar", "bad"], [0, "Cancelar"]])) S18.remove(f.id);
         } }, icon("del"))));
       }
       const R9 = S18.seen.filter((q) => !S18.get(q.id));
       if (R9.length) {
-        add2(F3, h("div.sh", "A\xF1adir como amigo"));
-        for (const q of R9.slice(0, 4)) add2(F3, h("div.fr.on", h("span.av", q.n[0].toUpperCase()), h("div", h("b", q.n)), h("button.btn.sm", { type: "button", onclick: () => {
+        add2(F4, h("div.sh", "A\xF1adir como amigo"));
+        for (const q of R9.slice(0, 4)) add2(F4, h("div.fr.on", h("span.av", q.n[0].toUpperCase()), h("div", h("b", q.n)), h("button.btn.sm", { type: "button", onclick: () => {
           S18.add(q.id, q.n);
           this.lobby.msg(`Petici\xF3n enviada a ${q.n}.`);
         } }, "A\xF1adir")));
       }
-      if (!S18.L.length && !R9.length) add2(F3, h("p.mNote", "Pasa tu enlace a quien juegue contigo. Os ver\xE9is conectados y os invitar\xE9is con un clic."));
-      else if (S18.up && !S18.conns.length) add2(F3, h("p.mNote", "Conectando con la lista de amigos\u2026"));
+      if (!S18.L.length && !R9.length) add2(F4, h("p.mNote", "Pasa tu enlace a quien juegue contigo. Os ver\xE9is conectados y os invitar\xE9is con un clic."));
+      else if (S18.up && !S18.conns.length) add2(F4, h("p.mNote", "Conectando con la lista de amigos\u2026"));
     }
   };
 
@@ -99569,7 +99588,7 @@ void main(){
   ];
   var WKEYS = Object.keys(WEAPONS).sort();
   var now = () => performance.now() / 1e3;
-  var F2 = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192, over: 16384, sit: 32768 };
+  var F3 = { alive: 1, crouch: 2, ads: 4, sprint: 8, downed: 16, gl: 32, light: 64, torch: 128, low: 256, blind: 512, empty: 1024, supply: 2048, nvg: 4096, fall: 8192, over: 16384, sit: 32768 };
   var NEAR7 = 130;
   var FAR_N = 8;
   var REACH12 = 4;
@@ -99579,7 +99598,7 @@ void main(){
   };
   var FOLEY_RELAY = /_(out|in|bolt)$|^(switch|selector|dry_\w+|lock_\w+|bandage|flashlight|can_\w+|clip_\w+|ir_click|dog_\w+)$/;
   function stateOf(a) {
-    const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F2.alive : 0) | (a.crouch ? F2.crouch : 0) | (a.ads ? F2.ads : 0) | (a.sprint ? F2.sprint : 0) | (a.downed ? F2.downed : 0) | (a.glMode ? F2.gl : 0) | (a.flashlight ? F2.light : 0) | (a._torchOn ? F2.torch : 0) | (a.low ? F2.low : 0) | (a.blind ? F2.blind : 0) | (a.overT ? F2.over : 0) | (a.gun.empty || !a.gun.chamber && !a.gun.mag ? F2.empty : 0) | (a.act && a.act.supply ? F2.supply : 0) | (a.nvg ? F2.nvg : 0) | (a.alive && !a.downed && a.lying ? F2.fall : 0) | (a.sit ? F2.sit : 0);
+    const gun = a.guns[a.gi] || a.gun, f = (a.alive ? F3.alive : 0) | (a.crouch ? F3.crouch : 0) | (a.ads ? F3.ads : 0) | (a.sprint ? F3.sprint : 0) | (a.downed ? F3.downed : 0) | (a.glMode ? F3.gl : 0) | (a.flashlight ? F3.light : 0) | (a._torchOn ? F3.torch : 0) | (a.low ? F3.low : 0) | (a.blind ? F3.blind : 0) | (a.overT ? F3.over : 0) | (a.gun.empty || !a.gun.chamber && !a.gun.mag ? F3.empty : 0) | (a.act && a.act.supply ? F3.supply : 0) | (a.nvg ? F3.nvg : 0) | (a.alive && !a.downed && a.lying ? F3.fall : 0) | (a.sit ? F3.sit : 0);
     const A3 = a.act, ai = A3 ? Math.max(0, ACTS.indexOf(A3.type)) : 0;
     return {
       id: a.id,
@@ -100111,20 +100130,20 @@ void main(){
     }
     applyDiscrete(a, s) {
       const g = this.g, f = s.f;
-      a.crouch = !!(f & F2.crouch);
-      a.ads = !!(f & F2.ads);
-      a.sprint = !!(f & F2.sprint);
-      a.downed = !!(f & F2.downed);
-      a.glMode = !!(f & F2.gl);
-      a.flashlight = !!(f & F2.light);
-      a._torchOn = !!(f & F2.torch);
-      a.low = !!(f & F2.low);
-      a.blind = !!(f & F2.blind);
-      a.overT = !!(f & F2.over);
+      a.crouch = !!(f & F3.crouch);
+      a.ads = !!(f & F3.ads);
+      a.sprint = !!(f & F3.sprint);
+      a.downed = !!(f & F3.downed);
+      a.glMode = !!(f & F3.gl);
+      a.flashlight = !!(f & F3.light);
+      a._torchOn = !!(f & F3.torch);
+      a.low = !!(f & F3.low);
+      a.blind = !!(f & F3.blind);
+      a.overT = !!(f & F3.over);
       a.leanT = s.lt;
-      a.nvg = !!(f & F2.nvg);
-      a.fallT = f & F2.fall ? this.g.time + 0.3 : 0;
-      if (!(f & F2.sit)) a.sit = null;
+      a.nvg = !!(f & F3.nvg);
+      a.fallT = f & F3.fall ? this.g.time + 0.3 : 0;
+      if (!(f & F3.sit)) a.sit = null;
       else if (!a.sit) a.sit = { x: a.x, y: a.y, look: seatLook(g, a), t: 0, net: 1 };
       const type = ACTS[s.act] || "";
       if (!type) {
@@ -100138,7 +100157,7 @@ void main(){
       }
       if (a.act) {
         a.act.target = s.tg ? this.byId.get(s.tg) || null : null;
-        a.act.supply = !!(f & F2.supply);
+        a.act.supply = !!(f & F3.supply);
         openAct(a.act, s.ap, a.act.supply);
         if (type === "aid" || type === "bandage") {
           const u = a.act.t0 ?? -1;
@@ -100163,7 +100182,7 @@ void main(){
       }
       const gun = a.gun, r0 = gun.reload;
       gun.reload = s.rl;
-      gun.empty = !!(f & F2.empty);
+      gun.empty = !!(f & F3.empty);
       if (!type && s.rl >= 0) {
         gun.fast = s.ap & 1;
         const k = s.ap >> 1, u0 = gun.fum && gun.fum.k === k ? gun.fum.u : 0;
@@ -100421,7 +100440,7 @@ void main(){
         case "shell":
           if (!H15) g.fires.fly(Object.assign({}, m.o));
           return;
-        case "carga":
+        case "mecha":
           if (!H15) g.demo.apply(m);
           return;
         case "mine":
@@ -101875,14 +101894,14 @@ void main(){
       sky(game.env, true);
     }
     if (game.floors) {
-      const F3 = game.fx, FL9 = game.floors, V4 = () => viewActor();
+      const F4 = game.fx, FL9 = game.floors, V4 = () => viewActor();
       for (const k of ["muzzle", "flashbang", "blast", "impact"]) {
-        const f = F3[k].bind(F3);
-        F3[k] = (x, y2, ...r) => f(FL9.eye(x, y2, V4()), y2, ...r);
+        const f = F4[k].bind(F4);
+        F4[k] = (x, y2, ...r) => f(FL9.eye(x, y2, V4()), y2, ...r);
       }
       for (const k of ["blood", "drip", "bloodPool"]) {
-        const f = F3[k].bind(F3);
-        F3[k] = (x, y2, ...r) => {
+        const f = F4[k].bind(F4);
+        F4[k] = (x, y2, ...r) => {
           f(x, y2, ...r);
           const e = FL9.eye(x, y2, V4());
           if (e !== x) f(e, y2, ...r);
@@ -102054,7 +102073,7 @@ void main(){
   });
   game.events.on("propBroken", (p) => {
     game.scenery?.crush(p);
-    if (p && p.type === "genset") game.audio?.hush?.("generator", p.x, p.y);
+    if (p && p.type === "genset") game.audio?.stopAt?.("generator", p.x, p.y);
   });
   game.events.on("power", () => game.renderer && game.renderer.rebake());
   game.events.on("boxChanged", (b) => game.invUI?.boxChanged(b));
@@ -102087,14 +102106,14 @@ void main(){
     if (done2 && done2.raid) $6("endRep").replaceChildren(raidReport(done2));
     else if (game.rep) $6("endRep").replaceChildren(game.rep.el);
     if (done2) {
-      const F3 = { exito: ["Operaci\xF3n cumplida", "El equipo cumple los objetivos."], parcial: ["Resultado parcial", "Parte de los objetivos se ha cumplido."], fracaso: ["Operaci\xF3n fallida", "No se ha cumplido el objetivo."], fin: ["Equipo extra\xEDdo", "El equipo sale del territorio."] }[done2.st];
-      $6("endT").textContent = done2.again ? done2.st === "exito" ? "Misi\xF3n cumplida" : done2.st === "parcial" ? "Misi\xF3n a medias" : "Misi\xF3n fallida" : F3[0];
+      const F4 = { exito: ["Operaci\xF3n cumplida", "El equipo cumple los objetivos."], parcial: ["Resultado parcial", "Parte de los objetivos se ha cumplido."], fracaso: ["Operaci\xF3n fallida", "No se ha cumplido el objetivo."], fin: ["Equipo extra\xEDdo", "El equipo sale del territorio."] }[done2.st];
+      $6("endT").textContent = done2.again ? done2.st === "exito" ? "Misi\xF3n cumplida" : done2.st === "parcial" ? "Misi\xF3n a medias" : "Misi\xF3n fallida" : F4[0];
       if (done2.again && (!game.net || game.net.isHost)) {
         $6("againQ").hidden = false;
         $6("againQ").onclick = again;
         $6("again").classList.remove("pri");
       }
-      $6("endS").textContent = done2.txt ? done2.txt : `${done2.name}. ${F3[1]}${game.humans.every((h3) => !h3.alive || h3.gone) ? " Han ca\xEDdo todos los operadores." : ""}`;
+      $6("endS").textContent = done2.txt ? done2.txt : `${done2.name}. ${F4[1]}${game.humans.every((h3) => !h3.alive || h3.gone) ? " Han ca\xEDdo todos los operadores." : ""}`;
       $6("endOps").innerHTML = [...done2.main, ...done2.sec].map(([q, k]) => `<p class="${k === 1 ? "ok" : k === 2 ? "no" : ""}">${k === 1 ? "Cumplido" : k === 2 ? "Fallido" : "Sin cumplir"}: ${q}</p>`).join("");
     }
     const acc2 = pc.shots ? Math.round(game.stats.hits / pc.shots * 100) : 0;
@@ -102416,14 +102435,14 @@ void main(){
     if (e) game.hud.toast(e);
   };
   game.askFire = (x, y2, sh) => {
-    const F3 = game.fires;
+    const F4 = game.fires;
     if (!game.player.a.alive) return;
     if (idleHands(game.player.a)) game.player.a.startAct("radio", 2.4, { soft: 1 });
     if (game.net && !game.net.isHost) {
       game.net.toHost({ t: "fuego", by: game.player.a.id, x: Math.round(x), y: Math.round(y2), sh });
       return;
     }
-    const e = F3.request(game.player.a, x, y2, sh);
+    const e = F4.request(game.player.a, x, y2, sh);
     if (e) game.hud.toast(e);
   };
   game.mapShut = () => openMap(false);
@@ -102450,9 +102469,9 @@ void main(){
     } else game.net?.toHost({ t: "lib", by: a.id, o });
   };
   game.askSupport = (x, y2) => {
-    const F3 = game.front;
+    const F4 = game.front;
     if (idleHands(game.player.a)) game.player.a.startAct("radio", 2.4, { soft: 1 });
-    if (F3 && F3.ops) game.hud.toast(F3.ops.support(game.player.a, x, y2));
+    if (F4 && F4.ops) game.hud.toast(F4.ops.support(game.player.a, x, y2));
     else game.net?.toHost({ t: "opsup", by: game.player.a.id, x: Math.round(x), y: Math.round(y2) });
   };
   function step(dt) {
@@ -102597,19 +102616,19 @@ void main(){
       ox = cv3(nx) * Math.min(base, top) * (vv.vw / big);
       oy = cv3(ny) * Math.min(base, top) * (vv.vh / big) * 1.7;
       if (T12) {
-        const F3 = game.far || (game.far = [0, 0]), z = game.touch ? 0.9 : 0.6, n = stick ? Math.hypot(nx, ny) : Math.max(Math.abs(nx), Math.abs(ny)), p = clamp((n - z) / (0.97 - z), 0, 1), l = Math.hypot(nx, ny) || 1, v = p * p * (30 + S18 * 0.55) * rt2;
+        const F4 = game.far || (game.far = [0, 0]), z = game.touch ? 0.9 : 0.6, n = stick ? Math.hypot(nx, ny) : Math.max(Math.abs(nx), Math.abs(ny)), p = clamp((n - z) / (0.97 - z), 0, 1), l = Math.hypot(nx, ny) || 1, v = p * p * (30 + S18 * 0.55) * rt2;
         if (!inp.locked) {
-          F3[0] += nx / l * v;
-          F3[1] += ny / l * v;
+          F4[0] += nx / l * v;
+          F4[1] += ny / l * v;
         }
-        const m = Math.hypot(ox + F3[0], oy + F3[1]);
+        const m = Math.hypot(ox + F4[0], oy + F4[1]);
         if (m > top) {
-          const q = top / m, X2 = (ox + F3[0]) * q, Y = (oy + F3[1]) * q;
-          F3[0] = X2 - ox;
-          F3[1] = Y - oy;
+          const q = top / m, X2 = (ox + F4[0]) * q, Y = (oy + F4[1]) * q;
+          F4[0] = X2 - ox;
+          F4[1] = Y - oy;
         }
-        ox += F3[0];
-        oy += F3[1];
+        ox += F4[0];
+        oy += F4[1];
       }
     } else {
       game.far = null;
