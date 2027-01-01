@@ -1,0 +1,16 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Avanzada</title>
+<style>html,body{margin:0;height:100%;background:#0a0b0b;color:#aeb2a6;font:400 15px "Segoe UI",sans-serif;overflow:hidden;user-select:none}
+main{height:100%;display:grid;place-content:center;justify-items:center;gap:14px;opacity:0;transition:opacity .25s}main.v{opacity:1}
+#b{width:260px;height:3px;background:#212522}#b i{display:block;height:100%;width:0;background:#cdb98c;transition:width .15s}
+button{margin-top:10px;padding:7px 14px;border:1px solid #434a44;border-radius:3px;background:none;color:#e9e7dd;font:inherit;cursor:pointer}[hidden]{display:none}</style>
+<main id="m"><div id="t">Actualizando Avanzada</div><div id="b"><i></i></div><button id="k" hidden>Jugar ya con la versión que tengo</button></main>
+<script>
+// Espera lo justo: si no hay respuesta en dos segundos (sin internet, por ejemplo), se entra con lo que hay. Mientras no baja nada, no se enseña nada.
+const $ = (i) => document.getElementById(i), T = performance.now(); let va = false; const entra = () => { if (!va) { va = true; location.replace('/'); } };
+$('k').onclick = entra;
+(async function mira() { if (va) return; try { const e = await (await fetch('/_estado')).json(), t = performance.now() - T;
+  if (e.fase === 'listo') { if (e.hay) return entra(); $('m').className = 'v'; $('t').textContent = 'No se ha podido descargar el juego. Comprueba la conexión y vuelve a abrirlo.'; $('b').hidden = true; return; }
+  if (e.fase === 'mirando' && e.hay && t > 2000) return entra();
+  if (e.fase === 'bajando') { $('m').className = 'v'; $('t').textContent = `Actualizando Avanzada · ${(e.van / 1e6).toFixed(1)} de ${(e.total / 1e6).toFixed(1)} MB`; $('b').firstChild.style.width = (e.total ? e.van / e.total * 100 : 0) + '%'; $('k').hidden = !(e.hay && t > 6000); }
+} catch (x) { console.warn(x); } setTimeout(mira, 60); })();
+</script></html>

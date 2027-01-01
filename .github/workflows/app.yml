@@ -1,0 +1,66 @@
+# Compila la app de Windows, la prueba instalada y deja el instalador en la última versión publicada del repositorio.
+name: App de Windows
+on:
+  push:
+    branches: [main]
+    paths: ['app-win/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: app
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: pwsh, working-directory: app-win } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        run: |
+          rustup target add x86_64-pc-windows-msvc
+          $env:RUSTFLAGS = '-C target-feature=+crt-static'
+          cargo build --release --locked
+          if ($LASTEXITCODE) { exit 1 }
+          node -e "const c=require('crypto'),f=require('fs'),k=c.generateKeyPairSync('ed25519');f.writeFileSync('prueba.pem',k.privateKey.export({type:'pkcs8',format:'pem'}));f.writeFileSync('prueba.pub',k.publicKey.export({type:'spki',format:'der'}).subarray(-32).toString('base64'))"
+          $env:AVANZADA_CLAVE = Get-Content prueba.pub
+          cargo build --release --locked --target-dir target-prueba
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Instalador
+        run: |
+          mkdir sale | Out-Null
+          Copy-Item target/release/Avanzada.exe sale/
+          Copy-Item ../app sale/juego -Recurse
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile sale/MicrosoftEdgeWebview2Setup.exe
+          $s = Get-AuthenticodeSignature sale/MicrosoftEdgeWebview2Setup.exe
+          if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'WebView2 sin firma de Microsoft' }
+          $n = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $n) { $n = 'C:\Program Files (x86)\NSIS\makensis.exe' }
+          if (-not (Test-Path $n)) { choco install nsis -y --no-progress | Out-Null }
+          $p = [regex]::Match((Get-Content src/nucleo.rs -Raw), 'PROGRAMA: u32 = (\d+)').Groups[1].Value
+          "PROGRAMA=$p" >> $env:GITHUB_ENV
+          & $n /V2 /INPUTCHARSET UTF8 "/DPROGRAMA=$p" instalador.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item Avanzada-instalador.exe, sale/Avanzada.exe | Select-Object Name, Length
+      - name: Instalar y probar
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.49.1
+          Start-Process ./Avanzada-instalador.exe -ArgumentList '/S' -Wait
+          $d = "$env:LOCALAPPDATA\Programs\Avanzada"
+          Get-ChildItem $d | Select-Object Name, Length
+          node prueba/prueba.mjs "$d\Avanzada.exe" target-prueba/release/Avanzada.exe sale/juego prueba.pem
+          $r = $LASTEXITCODE
+          Start-Process "$d\Desinstalar.exe" -ArgumentList '/S', "_?=$d" -Wait
+          if (Test-Path "$d\Avanzada.exe") { Write-Output 'MAL: la desinstalación deja el programa'; $r = 1 }
+          exit $r
+      - name: Capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: prueba, path: 'app-win/prueba/sale/*.png', if-no-files-found: ignore }
+      - name: Dejar el instalador
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          $t = "app-$env:PROGRAMA"
+          gh release view $t *> $null
+          if ($LASTEXITCODE) { gh release create $t --target $env:GITHUB_SHA --title "Avanzada para Windows" --notes "Descarga Avanzada-instalador.exe y ábrelo. Las actualizaciones llegan solas al abrir el juego." }
+          gh release upload $t Avanzada-instalador.exe sale/Avanzada.exe --clobber
+          exit $LASTEXITCODE

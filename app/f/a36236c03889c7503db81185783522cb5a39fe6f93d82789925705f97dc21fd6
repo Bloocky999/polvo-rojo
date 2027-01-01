@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Avanzada</title>
+<meta name="description" content="Avanzada: juego táctico de infantería urbana en vista cenital, en solitario o cooperativo de 2 a 4 jugadores. Navegador, PC y Android.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23171815%22/%3E%3Cpath d=%22M3 27L13 5h6l10 22h-7.2L16 13.4 10.2 27z%22 fill=%22%23e9e7dd%22/%3E%3Cpath d=%22M16 18.5L19.7 27h-7.4z%22 fill=%22%23dc5a40%22/%3E%3C/svg%3E">
+<meta name="claude:search" content="Juego táctico de infantería en tiempo real con vista cenital, al estilo de Door Kickers. Eliges rol (fusilero, ametrallador, granadero, médico o tirador) y diriges a un equipo de tres por un barrio desértico. Inventario en rejilla con objetos que se giran, menú médico por zonas del cuerpo, granadas y lanzagranadas, registro de cuerpos, balística por materiales y una milicia que embosca y rescata a sus heridos.">
+<style id="fontfaces">
+/* tipografías incluidas en el juego (SIL Open Font License): funcionan sin conexión */
+@font-face{font-family:'Saira Stencil One';font-weight:400;font-display:swap;src:url('fonts/saira-stencil-400.woff2') format('woff2')}
+@font-face{font-family:'Saira Semi Condensed';font-weight:400;font-display:swap;src:url('fonts/saira-semi-400.woff2') format('woff2')}
+@font-face{font-family:'Saira Semi Condensed';font-weight:500;font-display:swap;src:url('fonts/saira-semi-500.woff2') format('woff2')}
+@font-face{font-family:'Saira Semi Condensed';font-weight:600;font-display:swap;src:url('fonts/saira-semi-600.woff2') format('woff2')}
+@font-face{font-family:'Saira Condensed';font-weight:500;font-display:swap;src:url('fonts/saira-cond-500.woff2') format('woff2')}
+@font-face{font-family:'Saira Condensed';font-weight:600;font-display:swap;src:url('fonts/saira-cond-600.woff2') format('woff2')}
+@font-face{font-family:'Saira Condensed';font-weight:700;font-display:swap;src:url('fonts/saira-cond-700.woff2') format('woff2')}
+</style>
+<link rel="stylesheet" href="juego.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="shade" class="hud" hidden></div>
+<canvas id="ov"></canvas>
+
+<!-- HUD -->
+<div id="obj" class="hud" hidden><div class="oSec"><span id="objK"></span><span id="objClock"></span></div><div class="oT" id="objT"></div><div class="oProg"><i><u id="objBar"></u></i><span id="objS"></span></div><ul id="objL"></ul></div>
+<div id="mini" class="hud" hidden><canvas></canvas><span></span></div>
+<div id="compass" class="hud" hidden><canvas id="cmp" width="896" height="76"></canvas></div>
+<div id="status" class="hud" hidden>
+  <svg id="body" class="off" viewBox="0 0 66 132" aria-label="Estado físico"><circle id="b_head" cx="33" cy="12" r="10"/><path id="b_thorax" d="M20 26h26l1 23H19z"/><path id="b_stomach" d="M19 51h28l-2 17H21z"/><path id="b_armL" d="M18 27l-8 3-3 38h8z"/><path id="b_armR" d="M48 27l8 3 3 38h-8z"/><path id="b_legL" d="M21 70h11l-1 58h-9z"/><path id="b_legR" d="M34 70h11l-1 58h-9z"/></svg>
+  <div class="hVit"><div class="tags" id="tags"></div>
+    <div class="vRow fade" id="vBlood"><span id="icBlood"></span><i><u id="blood"></u></i><b id="bloodV"></b></div>
+    <div class="vRow fade" id="vStam"><span id="icStam"></span><i><u id="stam"></u></i><b></b></div>
+    <div class="vRow fade" id="vPlate"><span id="icPlate"></span><i><u id="plate"></u></i><b id="plateV"></b></div></div>
+</div>
+<div id="weapon" class="hud" hidden><div class="stance" id="wStance"></div><div class="heat fade" id="wHeatRow"><b id="wState"></b><i><u id="wHeat"></u></i></div><canvas id="wArt" width="420" height="132"></canvas><div class="ammo"><div class="wInfo"><div class="mags" id="mags"></div><div class="wTop"><span class="nm" id="wName"></span><span class="cal" id="wCal"></span></div></div><div class="wNum"><div class="rnd" id="rnd"></div><span class="wMode" id="wMode"></span></div></div></div>
+<div id="carBox" class="hud" hidden></div>
+<div id="prompt" class="hud" hidden></div>
+<div id="quick" class="hud" hidden></div>
+<div id="toast" class="hud"></div>
+<div id="fps" class="hud" hidden></div>
+<div id="squad" class="hud" hidden><div class="hd"><span>Falcon</span><span class="roe" id="roe"></span></div><div id="sqRows"></div></div>
+<div id="radio" class="hud" hidden></div>
+<div id="orders" class="hud fade" hidden><span><kbd>Z</kbd>Seguir</span><span><kbd>X</kbd>Mantener</span><span><kbd>Y</kbd>Mover</span><span><kbd>8</kbd>Suprimir</span><span><kbd>B</kbd>Reagrupar</span><span><kbd>U</kbd>Limpiar</span><span><kbd>T</kbd>Fuego</span><span><kbd>º</kbd>Más órdenes</span><span class="sep"></span><span><kbd>Tab</kbd>Inventario</span><span><kbd>H</kbd>Médico</span><span><kbd>G</kbd>Granada</span><span><kbd>M</kbd>Mapa</span></div>
+<div id="mapov" hidden><div id="mapSlot"></div><aside id="mapInfo"></aside></div>
+
+<!-- menú -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="marca" viewBox="0 0 684 100"><path fill="currentColor" fill-rule="evenodd" d="M0 100L34 0L58 0L92 100L67.5 100L46 35L24.5 100zM67 0L91.5 0L113 65L134.5 0L159 0L125 100L101 100zM134 100L168 0L192 0L226 100L201.5 100L180 35L158.5 100zM233 100L233 0L255 0L291 62L291 0L314 0L314 100L292 100L256 38L256 100zM324 0L404 0L404 19L355 79L404 79L404 100L324 100L324 81L373 21L324 21zM410 100L444 0L468 0L502 100L477.5 100L456 35L434.5 100zM509 0L565 0L593 28L593 72L565 100L509 100zM532 21L532 79L556 79L570 64L570 36L556 21zM592 100L626 0L650 0L684 100L659.5 100L638 35L616.5 100z"/></symbol></svg>
+<section id="scrStart" class="shell" data-v="home">
+  <canvas id="hero"></canvas>
+  <header class="top"><button class="logo" data-go="home" aria-label="Avanzada, portada"><svg viewBox="0 0 684 100" aria-hidden="true"><use href="#marca"/></svg></button><nav id="mNav" aria-label="Secciones"></nav><button class="netB" id="netBtn" type="button"></button></header>
+  <main class="stage" id="stageM">
+    <section class="view vHome" data-v="home"><h1 class="mTitle" aria-label="Avanzada"><svg viewBox="0 0 684 100" aria-hidden="true"><use href="#marca"/></svg></h1><div class="hmGo" id="hmGo"></div><div class="hmLk" id="hmLk"></div><button class="hmEsc" id="hmEsc" type="button" aria-label="Cambiar de fondo" data-tip="Cambiar de fondo"></button></section>
+    <section class="view vMap" data-v="ops" hidden>
+      <div class="mapSlot" data-slot="ops"></div>
+      <aside class="fl flL" data-pad="l">
+        <div class="ctx"><div class="seg" id="ctxSeg"></div></div>
+        <section class="pnl" id="netBox" hidden><div class="pb">
+          <p class="mu" id="mpOwnNote" hidden>Estás en tu propio servidor: que cree la partida aquí el anfitrión.</p>
+          <div id="mpRoom" hidden><div id="mpList" class="mpList"></div><div class="join"><button class="btn sm pri" id="mpCopy">Copiar enlace de la sala</button><button class="btn sm" id="mpReady">Estoy listo</button><span id="mpCodeShow" class="mpCode" data-tip="Código de la sala, por si alguien prefiere escribirlo"></span><button class="btn sm gho bad" id="mpLeave">Salir</button></div></div>
+          <p id="mpMsg" class="mNote" aria-live="polite"></p>
+          <div id="frList" class="frList"></div>
+          <div id="mpIdle"><div class="join"><input id="mpCode" class="inp" placeholder="Pega un enlace o un código" autocomplete="off" spellcheck="false" aria-label="Enlace o código"><button class="btn" id="mpJoin">Entrar</button></div><button class="btn" id="mpHost">Abrir una sala</button></div>
+          <div class="join lo"><button class="lnk" id="mpMine">Copiar mi enlace de amigo</button><button class="lnk" id="mpProbe">Probar mi conexión</button><small id="mpN" hidden></small></div><p id="mpProbeOut" class="mNote"></p>
+          <label class="frMe"><span>Te ven como</span><input id="mpName" class="inp" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Tu nombre"></label></div></section>
+        <section class="pnl noCamp hostOnly" id="world"><details class="pr" id="rWorld"><summary><span>Mapa</span><b id="vWorld"></b></summary><div>
+          <div class="seg" id="optMap"><button data-v="proc">Barrio</button><button data-v="terr">Territorio</button><button data-v="bravo">Bravo</button><button data-v="karz" hidden>Karzhán</button></div>
+          <div class="seg" id="optDiff" data-tip="Cuántos disparan a la vez, cuánto descansan y cuántos refuerzos llegan"><button data-v="recluta">Recluta</button><button data-v="veterano">Veterano</button><button data-v="elite">Élite</button></div>
+          <div class="mSeedRow" id="mSeedRow"><label for="mSeedIn">Semilla</label><input id="mSeedIn" class="inp" inputmode="numeric" maxlength="9" autocomplete="off" spellcheck="false"><button class="btn sm" id="mReroll">Otra</button></div>
+          <label class="chk" id="mSeedLockRow"><input type="checkbox" id="mSeedLock">Repetirlo la próxima vez</label></div></details></section>
+        <section class="pnl grow" id="opBox"><header>Operaciones<small id="opsN"></small></header><div class="pb flush" id="opList"></div></section>
+      </aside>
+      <aside class="fl flR" data-pad="r"><section class="pnl grow"><div class="pb flush">
+        <div class="noCamp hostOnly" id="rMode"><div id="optMode" class="jobs"></div></div><div id="planSec" hidden><div id="plan" class="plInfo"></div></div><div id="cityInfo" class="plInfo"></div><div id="depL"></div>
+        <div class="noCamp hostOnly"><div class="pr1"><span>Hora</span><div class="seg" id="optTime"><button data-v="dusk">Atardecer</button><button data-v="night">Noche</button></div></div>
+          <details class="pr" id="rTeam" name="plan"><summary><span>Equipo</span><b id="vTeam"></b></summary><div id="mTeam" class="mTeam"></div></details></div>
+        <div id="depCrew" class="campOnly"></div><ul class="req" id="depReq"></ul></div></section>
+        <button class="myKit" id="myKit" data-go="kit" data-tip="Rol, armas, munición, granadas, material médico y mochila"><span><b id="vRole"></b><small id="vKit"></small></span><i id="vGun"></i><em>Modificar equipo</em></button></aside>
+    </section>
+    <section class="view vMap vCamp" data-v="camp" hidden><div id="campBox"></div></section>
+    <section class="view vKit" data-v="kit" hidden><div class="kitTop" id="kitTop"></div>
+      <div class="kitM" id="kitM"><section class="pnl"><div class="pb flush" id="mRoles" role="listbox" aria-label="Rol"></div></section>
+        <section class="pnl"><header><span id="kitT"></span><small id="kitKg"></small></header><div class="pb kitB" id="kitB"></div></section>
+        <section class="pnl"><div class="tabs" id="kitTabs"></div><div class="pb flush" id="kitR"></div></section></div>
+      <div class="vArs" id="kitA" hidden><section class="pnl"><div class="pb flush" id="arsC"></div></section><section class="pnl"><div class="pb flush"><div class="arsG" id="arsG"></div></div></section><section class="pnl"><div class="pb arsD" id="arsD"></div></section></div></section>
+    <section class="view vLog" data-v="log" hidden><section class="pnl"><div id="logS"></div><div class="pb" id="logL"></div></section></section>
+    <section class="view vSet" data-v="set" hidden><div id="setBox"></div></section>
+  </main>
+  <div id="netPop"></div><div id="invites" class="invites" aria-live="polite"></div>
+  <footer class="dock"><div class="dockCtx"><b id="mCtx"></b><div id="mSum" class="mSum"></div></div><div class="mProg" id="mProgBox" hidden><i class="bar"><u id="prog" style="width:0"></u></i><div id="loadTxt"></div></div><button class="btn pri mGo" id="go">Desplegar</button></footer>
+</section>
+<div id="arr" hidden><i class="bar1"></i><i class="bar2"></i><div class="arrH"><h2 id="arrT"></h2><p id="arrP"></p></div><p id="arrS"></p><div id="arrK"><kbd>Espacio</kbd><span>Saltar</span></div><i id="arrCut"></i></div>
+<section id="scrPause" class="screen" hidden><nav class="pzL"><h2>Pausa</h2><p class="brief" id="pauseInfo"></p><button class="btn pri" id="resume">Continuar</button><button class="btn gho" id="pzZeus">Dirigir con Zeus</button><button class="btn gho" id="pzRep">Parte hasta ahora</button><button class="btn gho" id="pzSet">Ajustes</button><button class="btn gho" id="restart">Reiniciar</button><button class="btn gho bad" id="quit">Abandonar</button></nav><div class="pzR" id="setBox2" hidden></div></section>
+<section id="scrEnd" class="screen" hidden><div class="endC"><div id="endRep"></div><div><h2 id="endT"></h2><p id="endS"></p><div id="endOps"></div><button class="btn pri" id="againQ" hidden style="margin:var(--s5) var(--s2) 0 0">Repetir la misión</button><button class="btn pri" id="again" style="margin-top:var(--s5)">Volver al menú</button></div><div><div class="sh">Balance</div><div class="stats" id="endStats"></div></div></div></section>
+
+<script src="pixi.js"></script>
+<script src="trozos.js"></script>
+<script src="juego.js"></script>
+</body>
+</html>
