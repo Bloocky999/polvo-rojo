@@ -1,7 +1,21 @@
 # Operaciones de unidad
 
-De 1 a 4 jugadores. Seis edificios cerrados con varias plantas, dos del SWAT de Los Ángeles, dos del GSG 9 y dos de los GEO. Se eligen en la portada,
+De 1 a 4 jugadores. Siete casos que van de menos a más, tres del SWAT de Los Ángeles, dos de los GEO y dos del GSG 9. Se eligen en la portada,
 «Operaciones». Prueba: `tests/unidades.mjs`.
+
+| Orden | Caso | Sitio | Forma | Riesgo |
+|---|---|---|---|---|
+| 1 | Turno de noche | Gasolinera, Los Ángeles | Tienda y taller sueltos, marquesina y cruce de dos calles | 1 |
+| 2 | Sin vacantes | Motel, Los Ángeles | Dos alas de dos pisos con galería, alrededor del aparcamiento y la piscina | 2 |
+| 3 | Hora extra | Casa de empeños, Los Ángeles | Local estrecho y hondo entre medianeras, con sótano | 3 |
+| 4 | Marea baja | Villa, Marbella | Cuatro crujías alrededor de un patio con arcos, terraza y túnel | 4 |
+| 5 | Habitación 412 | Hotel, Berlín | Esquina en L con dos pasillos y patio de carga | 4 |
+| 6 | Agua fría | Carguero, Kiel | Cubierta con contenedores, castillo a popa, puente y bodega | 4 |
+| 7 | Última ventanilla | Banco, Madrid | Patio de operaciones en el centro y su hueco en la planta de arriba | 5 |
+
+El primero no tiene trampas ni datos falsos (`honest`), son dos o tres con pistola y casi siempre se rinden. De ahí en adelante suben la gente, las armas, el aguante, las trampas y los plazos.
+Las zonas al aire libre de una planta (porches, galerías, terrazas, la cubierta) son habitaciones de tipo `aire` con `open: 1`: sin paredes ni techo, con sus barandas en `rail`.
+En las plantas de arriba, donde no hay habitación se ve el suelo de la de abajo.
 
 | Carpeta | `mode` | Unidad | Sitio | Encargo |
 |---|---|---|---|---|

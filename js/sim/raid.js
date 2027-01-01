@@ -23,7 +23,7 @@ export function cast(g, C, D, players = 1) {
     const Q = ids.map((i) => R.get(i)).filter((q) => q && q.free.length); for (let k = 0; k < 60; k++) { const q = r.pick(Q.length ? Q : O.rooms.filter((z) => z.free.length)), c = r.pick(q.free), key = Math.round(c[0] / 0.9) + ',' + Math.round(c[1] / 0.9); if (used.has(key) || dist(c[0], c[1], st.x, st.y) < (k < 40 ? far : 5)) continue; used.add(key); return { q, x: c[0], y: c[1] }; }
     const q = Q[0] || O.rooms[0], c = q.free[0] || [(q.r[0] + q.r[2]) / 2, (q.r[1] + q.r[3]) / 2]; return { q, x: c[0], y: c[1] }; };
   const face = (p) => { const d = p.q.doors && p.q.doors.length ? r.pick(p.q.doors) : null; return d && r.chance(0.65) ? Math.atan2(d[1] - p.y, d[0] - p.x) : r.range(-3.1, 3.1); }, who = (n) => C.people.find((p) => p.n === n);
-  let n = 0; for (const G of C.crims) { const N = G.n[L] + (many && !G.hvt ? 1 : 0), same = []; for (let i = 0; i < N; i++) {
+  let n = 0; for (const G of C.crims) { const N = G.n[L] + (many && !G.hvt && G.n[L] ? 1 : 0), same = []; for (let i = 0; i < N; i++) {
     const P = G.name && who(G.name), p = seat(same.length && r.chance(0.6) ? same : G.en), look = Object.assign({}, C.style === 'mono' ? MONO : {}, G.look || {}, (P && P.look) || {}); if (!same.length) same.push(p.q.id); const pat = G.pat && i === 0, vest = L && !G.hvt && r.chance(C.style === 'escolta' ? 0.5 : C.style === 'merc' ? 0.45 : L > 1 ? 0.3 : 0.14); if (vest) look.vest = 1;
     const s = { crim: 1, kt: lookType(1, look), sq: G.sq, x: p.x, y: p.y, dir: face(p), wpn: r.pick(G.w), st: 'idle', look: (g.seed % 4093) + n * 17, will: clamp(G.will + (L - 1) * 0.1 + r.range(-0.14, 0.14), 0.02, 0.97), rm: p.q.id, vest: vest ? 1 : 0 }; if (G.hvt) Object.assign(s, { hvt: 1, name: G.name || '', flee: G.flee ? 1 : 0 });
     if (pat) { const H = O.rooms.filter((q) => q.fl === p.q.fl && q.free.length && /pasillo|recep|salon|lobby|patio|vest/.test(q.ty + q.k)), T = [[p.x, p.y]]; for (let k = 0; k < 3; k++) { const q = r.pick(H.length ? H : [p.q]); if (q.free.length) T.push(r.pick(q.free).slice(0, 2)); } s.st = 'patrol'; s.route = T; } D.spawns.push(s); n++; if (G.hvt) D.real.hvt = p.q.id; } }
@@ -32,9 +32,9 @@ export function cast(g, C, D, players = 1) {
   D.evid = []; for (const [t, id, what] of C.ev) { const p = seat([id], 3); D.evid.push({ t, x: p.x, y: p.y, rot: r.range(-0.6, 0.6), what, rm: p.q.id }); }
   D.bombs = []; if (C.bombs) { const Q = C.bombs.at.slice(); for (let i = 0; i < C.bombs.n && Q.length; i++) { const id = Q.splice(r.int(0, Q.length - 1), 1)[0], p = seat([id], 3); D.bombs.push({ x: p.x, y: p.y, rot: r.range(-3, 3), rm: id }); } }
   // puertas con trampa: nunca por donde se entra
-  const T = D.doors.filter((d) => d.op && d.kind === 'door' && !d.startOpen && !/^[nsew]$/.test(d.to || '') && dist(d.cx, d.cy, st.x, st.y) > 8); D.armed = []; for (let i = 0; i < (C.traps || 0) + (L > 1 ? 1 : 0) && T.length; i++) { const d = T.splice(r.int(0, T.length - 1), 1)[0]; D.armed.push({ id: d.id, k: L && r.chance(0.55) ? 'bomba' : 'alarma' }); }
+  const T = D.doors.filter((d) => d.op && d.kind === 'door' && !d.startOpen && !/^[nsew]$/.test(d.to || '') && dist(d.cx, d.cy, st.x, st.y) > 8); D.armed = []; for (let i = 0; i < (C.traps ? C.traps + (L > 1 ? 1 : 0) : 0) && T.length; i++) { const d = T.splice(r.int(0, T.length - 1), 1)[0]; D.armed.push({ id: d.id, k: L && r.chance(0.55) ? 'bomba' : 'alarma' }); }
   // de lo que dice el informe, hay algo que es mentira (salvo en recluta)
-  D.lie = L ? r.int(0, C.intel.length - 1) : -1; return D;
+  D.lie = L && !C.honest ? r.int(0, C.intel.length - 1) : -1; return D;
 }
 // ---------------------------------------------------------------- civiles
 export class Bystander extends AI {

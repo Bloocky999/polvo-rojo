@@ -1,12 +1,14 @@
 // Mapa de la partida (M): el mapa táctico con lo que se sabe ahora. En un barrio, los contactos son los que se han visto, con su
 // antigüedad, y las armas fijas aparecen al localizarlas; en el territorio, la situación que lleva el mando.
 import { $, h, add, esc, icon } from './kit.js';
+import { arena } from '../core/arena.js';
 import { carOK } from '../sim/game.js';
 import { WarMap } from './warmap.js';
+import { OpBase, Torre } from './pisos.js';
 import { TacMap, terrBase, cityBase, MARKS, metros, largo } from './tacmap.js';
 export class FieldMap {
   constructor(g) {
-    this.g = g; g.tac = g.tac || { mk: [], rt: [] }; this.seen = new Map(); this.guns = new Set(); this.cars = new Set(); this.map = new TacMap({ data: () => this.data(), notes: () => g.tac, pick: (q, x, y) => this.order(q, x, y), changed: () => { this.share(); this.info(true); } }); this.map.live = 1; this.war = null; $('mapSlot').replaceChildren(this.map.el); this.map.pad = () => [0, 0, innerWidth > 860 && !this.war ? $('mapInfo').offsetWidth + 14 : 0, this.war ? 0 : 54]; this.cv = this.map.cv; this.cv.id = 'map'; this.leg = 0; this.open = false;
+    this.g = g; g.tac = g.tac || { mk: [], rt: [] }; this.seen = new Map(); this.guns = new Set(); this.cars = new Set(); this.map = new TacMap({ data: () => this.data(), notes: () => g.tac, pick: (q, x, y) => this.order(q, x, y), changed: () => { this.share(); this.info(true); } }); this.map.live = 1; this.war = null; $('mapSlot').replaceChildren(this.map.el); this.map.pad = () => [this.torre && innerWidth > 860 ? this.torre.el.offsetWidth + 24 : 0, 0, innerWidth > 860 && !this.war ? $('mapInfo').offsetWidth + 14 : 0, this.war ? 0 : 54]; this.cv = this.map.cv; this.cv.id = 'map'; this.leg = 0; this.open = false;
   }
   // lo que hayan visto los nuestros, apuntado aunque el mapa esté cerrado
   watch() {
@@ -28,8 +30,13 @@ export class FieldMap {
   // a dónde va cada uno según su orden: la ruta de verdad si se conoce (en quien lleva la partida), o la línea recta
   goals() { const g = this.g, out = [], used = new Set(); for (const m of g.squad) { const a = m.a, O = m.order, v = a.veh; if (!a.alive || !O || (v && used.has(v))) continue; if (v && v.pilot && v.pilot.L) { used.add(v); out.push([[v.x, v.y], ...v.pilot.L.slice(v.pilot.i)]); } else if (O.type === 'route' && O.pts) out.push([[a.x, a.y], ...O.pts.slice(O.i)]); else if ((O.type === 'move' || O.type === 'drive') && O.x !== undefined && Math.hypot(O.x - a.x, O.y - a.y) > 4) { if (v) used.add(v); out.push([[a.x, a.y], [O.x, O.y]]); } } return out; }
   show(v) {
-    const g = this.g; if (v !== this.open) { this.open = v; $('mapov').hidden = !v; document.body.classList.toggle('mapping', v); if (v) { $('mapov').classList.toggle('war', !!g.warView && !g.warView.city); if (!this.map.base) this.map.setBase(g.terr ? terrBase(g.terr) : cityBase(g.world, g.D, 'g' + (g.D.name || '') + (g.seed || ''))); if (!this.placed) { this.placed = true; if (g.terr) { const C = g.terr.kz && g.warView && g.warView.fr && g.terr.secs[g.warView.fr.id - 1], a = g.player.a, d = C ? Math.hypot(C.x - a.x, C.y - a.y) : 1e9; if (d < 4200) this.map.center((C.x + a.x) / 2, (C.y + a.y) / 2, Math.max(3, Math.min(8, 8600 / (d + 500)))); else this.map.center(a.x, a.y, g.terr.kz ? 5 : 1.6); } } const W = this.mando(); if (W) { W.show(this.cat); this.cat = ''; } this.info(true); this.map.paint(); this.t = performance.now(); } else if (this.war) this.war.close(); return; }
-    if (!v) return; const n = performance.now(); if (this.war) this.war.update(); if (n - this.t < (this.war ? 32 : 110)) return; this.t = n; this.map.paint(); if (!this.war) this.info();
+    const g = this.g; if (v !== this.open) { this.open = v; $('mapov').hidden = !v; document.body.classList.toggle('mapping', v); if (v) { $('mapov').classList.toggle('war', !!g.warView && !g.warView.city); if (g.floors) this.piso(g.floors.lv(g.player.a), 1); else if (!this.map.base) this.map.setBase(g.terr ? terrBase(g.terr) : cityBase(g.world, g.D, 'g' + (g.D.name || '') + (g.seed || ''))); if (!this.placed) { this.placed = true; if (g.terr) { const C = g.terr.kz && g.warView && g.warView.fr && g.terr.secs[g.warView.fr.id - 1], a = g.player.a, d = C ? Math.hypot(C.x - a.x, C.y - a.y) : 1e9; if (d < 4200) this.map.center((C.x + a.x) / 2, (C.y + a.y) / 2, Math.max(3, Math.min(8, 8600 / (d + 500)))); else this.map.center(a.x, a.y, g.terr.kz ? 5 : 1.6); } } const W = this.mando(); if (W) { W.show(this.cat); this.cat = ''; } this.info(true); this.map.paint(); this.t = performance.now(); } else if (this.war) this.war.close(); return; }
+    if (!v) return; const n = performance.now(); if (this.war) this.war.update(); if (n - this.t < (this.war ? 32 : 110)) return; this.t = n; if (this.torre) this.torre.update(this.g.floors.lv(this.g.player.a), this.opb.lv); this.map.paint(); if (!this.war) this.info();
+  }
+  // una planta cada vez. Al abrir, la tuya; con la torre o Re Pág y Av Pág, las demás
+  piso(lv, abre) {
+    const g = this.g, M = this.map; if (!this.torre) { this.opb = new OpBase(g); this.torre = new Torre(g, '.gr', (l) => this.piso(l)); M.el.append(this.torre.el); M.setBase(this.opb); addEventListener('keydown', (this.tk = (e) => { if (!this.open || this.g !== g || !/^Page(Up|Down)$/.test(e.code)) return; e.preventDefault(); const L = this.torre.F.map((f) => f.lv), i = L.indexOf(this.opb.lv) + (e.code === 'PageUp' ? -1 : 1); if (L[i] !== undefined) this.piso(L[i]); })); arena.add(() => removeEventListener('keydown', this.tk)); }
+    if (this.opb.lv !== lv || abre) { this.opb.set(lv); M.fit(); } this.torre.update(g.floors.lv(g.player.a), lv);
   }
   info(force) {
     const g = this.g, V = g.warView, o = V && V.o, N = g.tac, key = JSON.stringify([g.zeus && g.zeus.ver, V && V.res, o && o.mn, V && V.rd, o && o.c, N.mk.length, N.rt.length, g.squad.map((m) => (m.a.alive ? m.status : 0)), o && [...o.m, ...o.s].map((q) => q.s)]); if (!force && key === this.key) return; this.key = key; const I = $('mapInfo'); I.innerHTML = '';

@@ -3,12 +3,13 @@
 // Enseña lo que ya sabes: terreno, los tuyos, vehículos propios, enemigos que se han visto y objetivos (los que quedan fuera, en el borde).
 import { landLight } from './tacmap.js';
 import { MiniFront } from './frontline.js';
+import { Torre, Pisadas } from './pisos.js';
 import { col as C, ui } from './kit.js';
 import { GM } from '../world/materials.js';
 const TAU = Math.PI * 2, CELL = 64, PX_M = 2, OLD = 14; // m por casilla, px por metro en ellas, y s que se recuerda a un enemigo
 const FL = { [GM.ASPHALT]: [118, 115, 104], [GM.PAVER]: [116, 111, 96], [GM.CURB]: [126, 121, 106], [GM.SLAB]: [112, 108, 95], [GM.GRASS]: [78, 88, 58], [GM.DIRT]: [92, 86, 68], [GM.GRAVEL]: [98, 93, 79], [GM.RUBBLE]: [100, 92, 76], [GM.WATER]: [70, 104, 118] }, SAND = [84, 79, 62];
 export class MiniMap {
-  constructor(g) { this.g = g; this.el = document.getElementById('mini'); this.cv = this.el.querySelector('canvas'); this.x = this.cv.getContext('2d'); this.lb = this.el.querySelector('span'); this.r = 0; this.t = 0; this.tiles = new Map(); }
+  constructor(g) { this.g = g; this.el = document.getElementById('mini'); this.cv = this.el.querySelector('canvas'); this.x = this.cv.getContext('2d'); this.lb = this.el.querySelector('span'); this.r = 0; this.t = 0; this.tiles = new Map(); this.el.querySelector('.torre')?.remove(); }
   // radio que se quiere abarcar, en metros
   want(a) {
     const g = this.g, T = g.terr, lim = T ? (T.kz ? 420 : 300) : Math.max(g.world.wm, g.world.hm) * 0.62, foot = T ? (T.kz ? 95 : 80) : Math.max(38, Math.min(62, g.world.wm * 0.26)); if (a.veh) return Math.min(lim, foot * 1.7 + (a.veh.speed || 0) * (T ? 13 : 5));
@@ -23,7 +24,7 @@ export class MiniMap {
   }
   update(dt, a) {
     const g = this.g, on = ui.mini !== 'no' && a.alive && !g.mapOpen && !document.body.classList.contains('touch'); if (this.el.hidden === on) this.el.hidden = !on; if (!on) return; const w = this.want(a); this.r = this.r ? this.r * Math.pow(w / this.r, 1 - Math.exp(-dt * (w > this.r ? 1.5 : 0.8))) : w;
-    if ((this.t -= dt) > 0) return; this.t = a.veh ? 0.05 : 0.08; this.made = 0; this.draw(a);
+    if (g.floors) { if (!this.torre) { this.torre = new Torre(g, '.ch'); this.el.append(this.torre.el); g.pisadas = g.pisadas || new Pisadas(g); } g.pisadas.watch(); this.torre.update(g.floors.lv(a), g.floors.lv(a)); } if ((this.t -= dt) > 0) return; this.t = a.veh ? 0.05 : 0.08; this.made = 0; this.draw(a);
   }
   draw(a) {
     const g = this.g, S = 208, x = this.x, R = S / 2, D = Math.min(2, window.devicePixelRatio || 1); if (this.cv.width !== S * D) this.cv.width = this.cv.height = S * D; const cx = a.veh ? a.veh.x : a.x, cy = a.veh ? a.veh.y : a.y, s = (R - 7) / this.r, X = (v) => (v - cx) * s, Y = (v) => (v - cy) * s, t = g.time;
@@ -42,7 +43,7 @@ export class MiniMap {
     for (const q of g.troops || []) { const o = q.a; if (!o.alive || o.asleep || o.captive || o.veh) continue; const px = X(o.x), py = Y(o.y); if (inR(px, py)) dot(px, py, 2.2, OWN); }
     for (const h of g.hostiles) if (h.a._vis && h.a.alive) { const m = this.mem || (this.mem = new Map()), q = m.get(h.a) || {}; q.x = h.a.x; q.y = h.a.y; q.t = t; m.set(h.a, q); }
     for (const [o, q] of this.mem || []) { const age = t - q.t; if (age > OLD || !o.alive) { this.mem.delete(o); continue; } const px = X(q.x), py = Y(q.y); if (!inR(px, py)) continue; x.globalAlpha = Math.max(0.25, 1 - age / OLD); x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.beginPath(); x.rect(-2.7, -2.7, 5.4, 5.4); ink(C('foe') || '#dc5a40'); x.restore(); x.globalAlpha = 1; }
-    for (const m of g.mates || g.squad) { const o = m.a; if (!o.alive || o === a || o.gone || (o.veh && o.veh === a.veh)) continue; let px = X(o.x), py = Y(o.y); const far = !inR(px, py, 7); if (far) { const d = Math.hypot(px, py), k = (R - 9) / d; px *= k; py *= k; x.globalAlpha = 0.6; } if (o.downed) { x.beginPath(); x.arc(px, py, 4.2, 0, TAU); ink(C('no')); x.fillStyle = '#fff'; x.fillRect(px - 2.4, py - 0.7, 4.8, 1.4); x.fillRect(px - 0.7, py - 2.4, 1.4, 4.8); } else if (far) dot(px, py, 2.4, m.human ? T1 : OWN); else tri(px, py, o.aim, 4.6, m.human ? '#e9dcae' : OWN); x.globalAlpha = 1; }
+    for (const m of g.mates || g.squad) { const o = m.a; if (!o.alive || o === a || o.gone || (o.veh && o.veh === a.veh)) continue; const fl = g.floors && g.floors.at(o.x, o.y), yo = fl && g.floors.at(a.x, a.y), otro = fl && fl !== yo ? fl.lv - yo.lv : 0; let px = X(o.x + (otro ? yo.dx - fl.dx : 0)), py = Y(o.y); const far = !inR(px, py, 7); if (otro && !far && !o.downed) { const k = otro > 0 ? -1 : 1, q = 3.6; x.globalAlpha = 0.75; x.beginPath(); x.moveTo(px, py + q * k * 1.2); x.lineTo(px + q, py - q * k * 0.7); x.lineTo(px - q, py - q * k * 0.7); x.closePath(); ink(m.human ? '#e9dcae' : OWN); x.globalAlpha = 1; continue; } /* en otro piso: un triángulo que dice si está encima o debajo */ if (far) { const d = Math.hypot(px, py), k = (R - 9) / d; px *= k; py *= k; x.globalAlpha = 0.6; } if (o.downed) { x.beginPath(); x.arc(px, py, 4.2, 0, TAU); ink(C('no')); x.fillStyle = '#fff'; x.fillRect(px - 2.4, py - 0.7, 4.8, 1.4); x.fillRect(px - 0.7, py - 2.4, 1.4, 4.8); } else if (far) dot(px, py, 2.4, m.human ? T1 : OWN); else tri(px, py, o.aim, 4.6, m.human ? '#e9dcae' : OWN); x.globalAlpha = 1; }
     x.restore();
     // objetivos: dentro, un cuadro; fuera, pegados al borde
     for (const q of this.goals || []) { let px = X(q.x), py = Y(q.y); const d = Math.hypot(px, py), out = d > R - 9; if (out) { const k = (R - 6) / d; px *= k; py *= k; } const r = q.small ? 3.4 : 4.4; if (out) { tri(px, py, Math.atan2(py, px), r + 1.4, q.col); } else { x.beginPath(); x.moveTo(px, py - r - 1); x.lineTo(px + r + 1, py); x.lineTo(px, py + r + 1); x.lineTo(px - r - 1, py); x.closePath(); ink(q.col, 1.8); if (q.t && this.r < 130 && q.t.length < 16) { x.font = "600 10.5px 'Saira Condensed',sans-serif"; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(10,11,10,.8)'; x.strokeText(q.t, px, py - r - 4); x.fillStyle = q.col; x.fillText(q.t, px, py - r - 4); } } }

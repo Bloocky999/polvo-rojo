@@ -17,6 +17,7 @@ import { ui, onUi, col as C, icon, esc } from './kit.js';
 import { rock } from '../sim/explosives.js';
 import { MiniMap } from './minimap.js';
 import { ROLES, ITEMS, lowAmmo } from '../sim/items.js';
+import { POSTS, POST_OF } from '../sim/units.js';
 import { Scent } from './scent.js';
 import { AMMO } from '../sim/weapons.js';
 import { drawIcon } from './inventory.js';
@@ -137,8 +138,8 @@ export class HUD {
       { const act = this.fresh('gun', gun.id + left + gun.mode + gun.mags.length + a.glMode, 7) || a.ads || gun.reload >= 0 || gun.jam || h2(gun) || (eye ? cnt === 0 || g.time - (gun.seen ? gun.seen.t : -99) < 7 || (a.act && a.act.type === 'magchk') : cnt <= Math.ceil(gun.w.mag * 0.2)); $('weapon').classList.toggle('dim', !act); $('quick').classList.toggle('dim', !(act || hurt || this.fresh('quick', this.qKey, 6))); }
       // objetivo
       const H2 = g.hostiles || g.ai, alive = H2.filter((x) => x.a.alive).length, tot = H2.length;
-      if (!(g.warView && g.warView.o)) $('objT').textContent = alive ? 'Neutralizar hostiles' : 'Sector despejado';
-      const t = g.time | 0; $('objS').innerHTML = `<b>${tot - alive}</b>/${tot}`; $('objBar').style.width = (tot ? ((tot - alive) / tot) * 100 : 0) + '%';
+      if (!(g.warView && g.warView.o)) $('objT').textContent = g.case ? g.case.n : alive ? 'Neutralizar hostiles' : 'Sector despejado';
+      const t = g.time | 0; $('objS').innerHTML = g.case ? '' : `<b>${tot - alive}</b>/${tot}`; $('objBar').style.width = (tot && !g.case ? ((tot - alive) / tot) * 100 : 0) + '%';
       $('objClock').textContent = `${String((t / 60) | 0).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
       this.opsPanel();
       // equipo: estado, munición y, si está herido, qué le pasa y a qué distancia
@@ -149,7 +150,7 @@ export class HUD {
           const med = !b.alive ? '' : b.downed ? `<span class="med">Caído, ${dm} m</span>` : heavy ? `<span class="med">Sangra, ${dm} m</span>` : hh.bleeds.length ? `<span class="med lb">Herido</span>` : '';
           const am = !b.alive || b.k9 ? '' : m.human ? (b.netAm || '') : m.am ?? b.gun.mag + b.gun.chamber + '/' + b.gun.mags.length;
           const tq = g.case && !m.human ? teamOf(g, m) : '', sel = tq && g.orderMenu && g.orderMenu.tm !== 'oro' && g.orderMenu.tm !== tq;
-          return `<div class="row${b.alive ? '' : ' dead'}${need || talk ? ' need' : ''}${sel ? ' otro' : ''}"><span class="bar3" style="background:${col}"></span><span><span class="nm"${tq ? ` style="color:${TCOL[tq]}"` : ''}>${m.name}<small>${ROLES[b.role]?.tag || ''}${rankIx(m.xp) ? `, ${rankOf(m.xp)}` : ''}</small></span><span class="st">${b.alive ? (b.downed || hh.bleeds.length ? '' : m.status) : 'Baja'}</span>${med}</span><span class="am">${am}</span></div>`; }).join('') + (g.case && g.warView && g.warView.o && g.warView.o.cm ? ['oro', 'rojo', 'azul'].filter((k) => g.warView.o.cm[k] && g.warView.o.cm[k].q).map((k) => `<div class="esp" style="--c:${TCOL[k]}"><b>${TEAMS[k]}, a tu señal</b><span>${esc(g.warView.o.cm[k].q)}</span></div>`).join('') : '') + ((g.warView && g.warView.u) || []).filter((u) => u.f).map((u) => `<div class="row"><span class="bar3" style="background:${C('own')}"></span><span><span class="nm">${esc(u.n)}</span><span class="st">${u.g === 'fight' ? 'En combate' : `Os sigue, a ${Math.round(Math.hypot(u.x - a.x, u.y - a.y))} m`}</span></span><span class="am">${u.c}</span></div>`).join('');
+          return `<div class="row${b.alive ? '' : ' dead'}${need || talk ? ' need' : ''}${sel ? ' otro' : ''}"><span class="bar3" style="background:${col}"></span><span><span class="nm"${tq ? ` style="color:${TCOL[tq]}"` : ''}>${m.name}<small>${g.case ? POSTS[POST_OF[b.role]]?.n || '' : ROLES[b.role]?.tag || ''}${rankIx(m.xp) ? `, ${rankOf(m.xp)}` : ''}</small></span><span class="st">${b.alive ? (b.downed || hh.bleeds.length ? '' : m.status) : 'Baja'}</span>${med}</span><span class="am">${am}</span></div>`; }).join('') + (g.case && g.warView && g.warView.o && g.warView.o.cm ? ['oro', 'rojo', 'azul'].filter((k) => g.warView.o.cm[k] && g.warView.o.cm[k].q).map((k) => `<div class="esp" style="--c:${TCOL[k]}"><b>${TEAMS[k]}, a tu señal</b><span>${esc(g.warView.o.cm[k].q)}</span></div>`).join('') : '') + ((g.warView && g.warView.u) || []).filter((u) => u.f).map((u) => `<div class="row"><span class="bar3" style="background:${C('own')}"></span><span><span class="nm">${esc(u.n)}</span><span class="st">${u.g === 'fight' ? 'En combate' : `Os sigue, a ${Math.round(Math.hypot(u.x - a.x, u.y - a.y))} m`}</span></span><span class="am">${u.c}</span></div>`).join('');
         if (this.geo) { this.geo = 0; $('squad').style.top = this.opZ ? Math.round($('obj').getBoundingClientRect().bottom + 8) + 'px' : ''; const sb = $('squad').getBoundingClientRect(); if (sb.height) $('radio').style.top = Math.round(sb.bottom + 12) + 'px'; } // medir obliga a recolocar la página: solo si algo ha cambiado de tamaño
         const roe = g.squad.find((m) => m.a.alive); if (roe) { $('roe').textContent = roe.roe === 'free' ? 'Fuego libre' : 'Alto el fuego'; $('roe').className = 'roe' + (roe.roe === 'free' ? '' : ' hold'); $('squad').classList.toggle('mini', !(this.ordT > 0 || this.fresh('roe', roe.roe, 5))); } $('squad').hidden = !ui.squad && !MT.some((m) => m.a.alive && (m.a.downed || m.a.health.bleeds.length)); $('compass').hidden = !ui.comp;
       }
