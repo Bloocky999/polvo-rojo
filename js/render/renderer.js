@@ -3,7 +3,7 @@
 // → composición con materiales e iluminación → brillo → desenfoque → post-proceso.
 import { arena } from '../core/arena.js';
 import { Pace } from '../core/pace.js';
-import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS, LAMP_FS } from './shaders.js';
+import { VS, BAKE_VS, BAKE_FS, POLAR_FS, COMP_FS, BRIGHT_FS, POST_FS, LAMP_FS, VOL_VS, VOL_FS } from './shaders.js';
 import { clamp, lerp, noise1 } from '../core/util.js';
 import { MAXB, land } from './shade.js';
 import { Lamps, isLamp } from './lamps.js';
@@ -35,7 +35,7 @@ const pending = (gl, x) => { for (let i = PEND.length; i--;) if (gl.getProgramPa
 export async function preheat(go) {
   try {
     const gl = app().renderer.gl, x = gl.getExtension('KHR_parallel_shader_compile'); if (!x) return; const L = [[BAKE_VS, BAKE_FS], [BAKE_VS, LAMP_FS], [VS, COMP_FS], [VS, POLAR_FS]];
-    for (const [v, f] of [...L, [VS, POST_FS], [VS, BRIGHT_FS], ...L.map(([v, f]) => [v, CH(f)])]) { if (!go()) return; order(gl, PX.Program.from(v, f)); gl.flush(); while (pending(gl, x) && go()) await new Promise((r) => setTimeout(r, 80)); await new Promise((r) => setTimeout(r, 120)); }
+    for (const [v, f] of [...L, [VS, POST_FS], [VS, BRIGHT_FS], [VOL_VS, VOL_FS], ...L.map(([v, f]) => [v, CH(f)])]) { if (!go()) return; order(gl, PX.Program.from(v, f)); gl.flush(); while (pending(gl, x) && go()) await new Promise((r) => setTimeout(r, 80)); await new Promise((r) => setTimeout(r, 120)); }
   } catch (e) { console.warn('efectos en el menú:', e.message); }
 }
 export const SPAN = 23.5;
@@ -54,7 +54,7 @@ export class Renderer {
     { const gl = this.R.gl; this.R.state.blendModes[MAXB] = gl.MAX ? [gl.ONE, gl.ONE, gl.ONE, gl.ONE, gl.MAX, gl.MAX] : [gl.ONE, gl.ONE_MINUS_SRC_ALPHA]; }
     this.low.addChild(this.lowProps); this.act = new PX.Container(); this.act.addChild(this.lowActors, this.lowPart, this.lowTop); // tres lienzos: objetos, sombras que se mueven y personajes
     this.highStatic = new PX.Container(); this.highPart = new PX.Container(); this.high.addChild(this.highStatic, this.highPart);
-    this.fxPart = new PX.Container(); this.tracers = new PX.Graphics(); this.fx.addChild(this.tracers, this.fxPart);
+    this.vol = new PX.Container(); this.volOn = false; this.fxPart = new PX.Container(); this.tracers = new PX.Graphics(); this.fx.addChild(this.tracers, this.fxPart);
     // texturas del mundo
     this.texHgt = dataTex(W.texHgt || new Uint8Array(gw * gh * 4), gw, gh); this.texMat = dataTex(W.texMat || new Uint8Array(gw * gh * 4), gw, gh);
     this.bldArr = new Uint8Array(256 * 4); this.texBld = dataTex(this.bldArr, 256, 1);
@@ -70,7 +70,7 @@ export class Renderer {
     this.polarMesh = quad(1024, this.polarRows, this.polarShader);
     this.compShader = PX.Shader.from(VS, cfg(COMP_FS), Object.assign({
       uMat: this.texMat, uBld: this.texBld, uLight: this.rtLight, uDecal: this.rtDecal, uPolar: this.rtPolar, uLamp: this.rtLamp, uLampK: 0, uLampC: this.g.case ? [0.96, 0.92, 0.86] : [1, 0.67, 0.34], uOp: 0,
-      uLow: PX.Texture.EMPTY, uAct: PX.Texture.EMPTY, uShd: PX.Texture.EMPTY, uSd: [0.5, -0.2], uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY,
+      uLow: PX.Texture.EMPTY, uAct: PX.Texture.EMPTY, uShd: PX.Texture.EMPTY, uSd: [0.5, -0.2], uHigh: PX.Texture.EMPTY, uFx: PX.Texture.EMPTY, uVol: PX.Texture.EMPTY, uVolK: 0,
       uCam: [0, 0, 1, 1], uRes: [1, 1], uT: 0, uSun: [0, 0, 1], uSunC: [1, 1, 1], uSkyC: [0.3, 0.4, 0.6], uBnc: [0.3, 0.25, 0.2], uCloud: 0, uExpo: 1, uFogDark: 0.3, uNight: 0,
       uEye: [0, 0, 1.55, 60], uFlo: [0, 0, 0, 0], uAll: 0, uDust: 0, uSt: new Float32Array(4), uStL: 0, uFar: 0, uNL: 0, uLP: new Float32Array(64), uLC: new Float32Array(64), uLD: new Float32Array(64), uFl: new Float32Array(12), uNV: new Float32Array(4), uQ: 2,
     }, common));
@@ -87,8 +87,9 @@ export class Renderer {
     const sw = innerWidth, sh = innerHeight; this.R.resize(sw, sh); this.sw = sw; this.sh = sh;
     let rs = this.q.rs * this.adapt; if (sw * rs > this.q.max) rs = this.q.max / sw;
     this.rs = rs; const iw = Math.round(sw * rs), ih = Math.round(sh * rs); this.iw = iw; this.ih = ih;
-    for (const k of ['rtLow', 'rtAct', 'rtShd', 'rtShN', 'rtHigh', 'rtFx', 'rtLit', 'rtB1', 'rtB2']) if (this[k]) this[k].destroy(true);
+    for (const k of ['rtVol', 'rtLow', 'rtAct', 'rtShd', 'rtShN', 'rtHigh', 'rtFx', 'rtLit', 'rtB1', 'rtB2']) if (this[k]) this[k].destroy(true);
     this.shK = this.qName === 'baja' ? 0.5 : Math.min(1.8, Math.max(1, sw / iw)); /* las sombras, a la resolución de la pantalla aunque lo demás baje: su silueta es fina */ this.rtAct = PX.RenderTexture.create({ width: iw, height: ih, resolution: 1, multisample: this.qName === 'baja' ? 2 : 4 }); /* bordes suavizados: a unos 50 px por metro, sin esto un soldado sale a cuadros */ this.rtShd = rt(Math.ceil(iw * this.shK), Math.ceil(ih * this.shK)); this.rtShN = rt(Math.ceil(iw * this.shK), Math.ceil(ih * this.shK)); this.shSprite = new PX.Sprite(this.rtShd); this.shSprite.filters = [this.shBlur]; this.rtLow = rt(iw, ih); this.rtHigh = rt(iw, ih); this.rtFx = rt(iw, ih); this.rtLit = rt(iw, ih);
+    { const k = this.qName === 'baja' ? 0.35 : 0.5; this.volR = k; this.rtVol = rt(Math.ceil(iw * k), Math.ceil(ih * k)); } // el humo es blando: a media resolución no se nota
     const bw = Math.max(64, Math.round(iw * this.q.bloom)), bh = Math.max(64, Math.round(ih * this.q.bloom));
     this.rtB1 = rt(bw, bh); this.rtB2 = rt(bw, bh);
     this.compMesh = quad(iw, ih, this.compShader); this.brightMesh = quad(bw, bh, this.brightShader); this.postMesh = quad(sw, sh, this.postShader);
@@ -98,7 +99,7 @@ export class Renderer {
   // Los efectos los compila la gráfica, y en algunos ordenadores tarda muchos segundos. Se le encargan todos a la vez nada más empezar a cargar, sin
   // esperar (KHR_parallel_shader_compile); al final de la carga se comprueba que ha terminado y se pinta un fotograma, para que el primero de la
   // partida no pare el juego (ni la conexión)
-  prepare() { const gl = this.R.gl; this.par = gl.getExtension('KHR_parallel_shader_compile'); if (this.par) for (const s of [this.bakeShader, this.lamps.sh, this.compShader, this.polarShader, this.postShader, this.brightShader]) order(gl, s.program); gl.flush(); }
+  prepare() { const gl = this.R.gl; this.par = gl.getExtension('KHR_parallel_shader_compile'); if (this.par) for (const s of [this.bakeShader, this.lamps.sh, this.compShader, this.polarShader, this.postShader, this.brightShader]) order(gl, s.program); if (this.par) order(gl, PX.Program.from(VOL_VS, VOL_FS)); gl.flush(); }
   // se espera a que estén compilados antes de usar ninguno: usarlo a medias para el juego entero, pantalla incluida, hasta que acaba. on(hechos, total)
   async compiled(tick, on) { const gl = this.R.gl, t0 = performance.now(), n = PEND.length; if (this.par) for (let k; (k = pending(gl, this.par)) && performance.now() - t0 < 120000;) { on && on(n - k, n); await tick(60); } }
   async warm(st, tick) {
@@ -222,7 +223,7 @@ export class Renderer {
     // de noche las sombras son difusas; la de una farola va encima, con su propio borde
     const dark = this.compShader.uniforms.uNight > 0.5; let shd = this.rtShd; if (dark) { shd = this.rtShN; this.shBlur.blur = Math.max(1, 0.055 * ppmA * this.shK); R.render(this.shSprite, { renderTexture: shd, clear: true }); this.lampShadow.scale.copyFrom(this.lowShadow.scale); this.lampShadow.position.copyFrom(this.lowShadow.position); if (this.lamps.list.length) R.render(this.lampShadow, { renderTexture: shd, clear: false }); }
     R.render(this.high, { renderTexture: this.rtHigh, clear: true });
-    R.render(this.fx, { renderTexture: this.rtFx, clear: true });
+    R.render(this.fx, { renderTexture: this.rtFx, clear: true }); if (this.volOn) { const p = ppmA * this.volR; this.vol.scale.set(p); this.vol.position.set(-x0 * p, -y0 * p); R.render(this.vol, { renderTexture: this.rtVol, clear: true }); }
     // luces
     const lights = this.pickLights(st.lights, cam.x, cam.y, Math.hypot(vw, vh) / 2 + 2);
     const u = this.compShader.uniforms, LP = u.uLP, LC = u.uLC, LD = u.uLD, org = this.polarShader.uniforms.uOrg;
@@ -238,7 +239,7 @@ export class Renderer {
     { const pu = this.polarShader.uniforms, q = (l) => Math.hypot(l.hx - eye.x, l.hy - eye.y); let L = (g.doors ? g.doors.leaves() : []).concat(g.vehicles && g.vehicles.list.length ? [...g.vehicles.blinds(), ...(eye.all ? [] : g.vehicles.bulks(eye, g.viewer || g.player.a))] : []).filter((l) => q(l) < Math.max(70, eye.r)); if (L.length > 32) L = L.sort((a, b) => Math.min(q(a), Math.hypot(a.hx - cam.x, a.hy - cam.y)) - Math.min(q(b), Math.hypot(b.hx - cam.x, b.hy - cam.y))).slice(0, 32); this.nearFog(eye, t); L.forEach((l, i) => { pu.uLeaf.set([l.hx, l.hy, l.ex, l.ey], i * 4); pu.uLeafH[i] = l.h; }); pu.uNLf = L.length; const M = lights.some((l) => l.z < 2) ? g.actors.filter((a) => !a.asleep && !a.gone && !(a.ride && a.ride.hide) && !a.veh && a.alive && !a.lying && Math.hypot(a.x - cam.x, a.y - cam.y) < 34).slice(0, 24) : []; M.forEach((a, i) => pu.uMen.set([a._dx ?? a.x, a._dy ?? a.y, 0.2, a.crouch ? 1.2 : 1.75], i * 4)); pu.uNMen = M.length; }
     R.render(this.polarMesh, { renderTexture: this.rtPolar, clear: true });
     // composición
-    u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = shd; { const s = g.sunShadow || [0.5, -0.2], m = Math.hypot(s[0], s[1]) || 1, q = Math.min(1, 1.9 / m); u.uSd = [s[0] * q, s[1] * q]; land.w = g.world; } u.uLampK = this.lamps.on * (g.case ? (g.env.dark ?? (g.night ? 1 : 0)) > 0.5 ? 0.98 : 0.4 : 0.62) * (1 - 0.74 * ((st.nv && st.nv[0]) || 0)); /* el visor corta la luz fuerte */ u.uHigh = this.rtHigh; u.uFx = this.rtFx; if (g.case) { const dk = g.env.dark ?? (g.night ? 1 : 0); u.uOp = this.lamps.cut ? 0.008 + 0.05 * (1 - dk) : dk > 0.5 ? 0.056 : 0.1; if (g.peek) { u.uOp *= 1.7; u.uExpo *= 1.55; } } else u.uOp = 0;
+    u.uLow = this.rtLow; u.uAct = this.rtAct; u.uShd = shd; { const s = g.sunShadow || [0.5, -0.2], m = Math.hypot(s[0], s[1]) || 1, q = Math.min(1, 1.9 / m); u.uSd = [s[0] * q, s[1] * q]; land.w = g.world; } u.uLampK = this.lamps.on * (g.case ? (g.env.dark ?? (g.night ? 1 : 0)) > 0.5 ? 0.98 : 0.4 : 0.62) * (1 - 0.74 * ((st.nv && st.nv[0]) || 0)); /* el visor corta la luz fuerte */ u.uHigh = this.rtHigh; u.uFx = this.rtFx; u.uVolK = this.volOn ? 1 : 0; if (this.volOn) u.uVol = this.rtVol; if (g.case) { const dk = g.env.dark ?? (g.night ? 1 : 0); u.uOp = this.lamps.cut ? 0.008 + 0.05 * (1 - dk) : dk > 0.5 ? 0.056 : 0.1; if (g.peek) { u.uOp *= 1.7; u.uExpo *= 1.55; } } else u.uOp = 0;
     u.uCam = [x0, y0, vw, vh]; u.uRes = [this.iw, this.ih]; u.uT = t; u.uEye = [eye.x, eye.y, eye.z, eye.r]; u.uAll = eye.all ? 1 : 0; u.uFlo = this.flo || [0, 0, 0, 0]; { const me = g.player && g.player.a, on = me && me.ride && g.fly && !g.fly.scene ? 1 : 0; this.farK = (this.farK || 0) + (on - (this.farK || 0)) * 0.05; if (on && !this.farOn) this.farK = 1; this.farOn = on; u.uFar = this.farK; } { const S = g.storm && g.storm.S; if (S) { const c = Math.cos(S.dir), s = Math.sin(S.dir); u.uSt = [c, s, g.storm.front() + S.x * c + S.y * s, S.k]; u.uStL = S.L; } else u.uSt = [0, 0, 0, 0]; } u.uDust = Math.max(g.dust || 0, g.fly && !g.fly.scene ? g.fly.dust * 0.42 : 0);
     R.render(this.compMesh, { renderTexture: this.rtLit, clear: false });
     // bloom

@@ -81,7 +81,7 @@ Lo lleva todo el equipo: máscara (P) y un espray de seis usos. El puesto «Meno
 - **FN 303** (`w_fn303`): rifle de aire comprimido, 15 bolas seguidas y casi sin ruido. Cada golpe duele menos que el de la escopeta. Lo puede llevar cualquier puesto.
 - Los compañeros de IA apuntan bajo: su goma nunca mata. Mientras alguien está doblado no le vuelven a tirar.
 - Todo ello pesa en la decisión de rendirse (`raid.press`). Órdenes nuevas: «Gas y despejar», lanzar gas, espray y bola de goma.
-- Red: `gas` con `k`: `m` máscara, `s` espray, `b` golpe de goma; el bote viaja como una granada más y cada máquina extiende su nube.
+- Red: `gas` con `k`: `m` máscara, `s` espray, `b` golpe de goma; el bote viaja como una granada más y cada máquina extiende su nube (`sim/humo.js`, LUZ.md).
 
 ## Puertas
 

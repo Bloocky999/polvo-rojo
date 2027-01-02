@@ -209,7 +209,7 @@ export class PlayerCtl {
     if (this.gHold && inp.pressed('KeyJ')) { const L = this.nades(); this.nade = L[(L.indexOf(this.nade) + 1) % L.length]; }
     if (this.gHold) { const d = Math.min(32, Math.hypot(inp.wx - a.x, inp.wy - a.y)), ang = Math.atan2(inp.wy - a.y, inp.wx - a.x); this.gAim = { x: a.x + Math.cos(ang) * d, y: a.y + Math.sin(ang) * d };
       if (inp.mouseR && inp.mouseL) { this.gHold = false; this.gAim = null; }
-      else if (!inp.held('KeyG')) { this.gHold = false; if (this.nade === 'taser') { if (g.dkit) { const A = Math.atan2(inp.wy - a.y, inp.wx - a.x); g.net && !g.net.isHost ? (g.net.toHost({ t: 'opact', id: `puerta:taser:${A.toFixed(3)}`, by: a.id }), a.inv && (() => { const q = a.inv.find((i) => i.def.id === 'taser'); q && q.parent.remove(q); })()) : ((t) => t && g.hud?.toast(t))(g.dkit.taser(a, A)); a.aim = A; a.gesture?.('taser'); } else g.hud?.toast('Aquí no hay a quién'); } else if (this.nade === 'pimienta') { const A = Math.atan2(inp.wy - a.y, inp.wx - a.x); a.aim = A; if (!g.gas) g.hud?.toast('Aquí no hay a quién'); else if (g.net && !g.net.isHost) { g.net.toHost({ t: 'opact', id: `gas:s:${A.toFixed(3)}`, by: a.id }); g.gas.jet(a, A); const q = a.inv && a.inv.find((i) => i.def.id === 'pimienta'); if (q) { q.uses = (q.uses ?? 6) - 1; if (q.uses <= 0) q.parent.remove(q); } } else { const t = g.gas.spray(a, A); if (t) g.hud?.toast(t); } a.gesture?.('spray'); } else if (this.nade.startsWith('clay')) g.clays.place(a, ang, this.nade === 'claywire'); else if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
+      else if (!inp.held('KeyG')) { this.gHold = false; if (this.nade === 'taser' || this.nade === 'pimienta') this.squirt(this.nade, inp); else if (this.nade.startsWith('clay')) g.clays.place(a, ang, this.nade === 'claywire'); else if (a.throwGrenade(this.gAim.x, this.gAim.y, a.inv ? this.nade : undefined)) { a.aim = ang; } this.gAim = null; } }
     // puertas: pulsar = abrir/cerrar, mantener = patada
     if (a.veh) { this.door = this.emp = this.car = null; a.updateGun(dt); for (const h of this.hitDirs) h.t -= dt; this.hitDirs = this.hitDirs.filter((h) => h.t > 0); this.decayThreats(dt); return; }
     // vehículo al lado: E sube por ese acceso (Mayús+E: a la plaza del arma si la hay); F abre o cierra esa puerta
@@ -262,10 +262,17 @@ export class PlayerCtl {
     }
   }
   decayThreats(dt) { for (const T of this.threats) { T.t -= dt; T.flash = Math.max(0, (T.flash || 0) - dt); if (T.o.alive) { T.x = T.o.x; T.y = T.o.y; } } this.threats = this.threats.filter((T) => T.t > 0 && T.o.alive); }
+  // lo que se dispara en el acto hacia donde se mira, sin lanzarlo: táser y espray. Vale igual con G que desde un atajo. by: lo gobierna el anfitrión
+  squirt(id, inp) {
+    const a = this.a, g = this.g, T = id === 'taser', A = Math.atan2(inp.wy - a.y, inp.wx - a.x), it = a.inv && a.inv.find((i) => i.def.id === id); if (!it) { g.hud?.toast(T ? 'No te quedan cartuchos de táser' : 'No te queda espray'); return; } if (T ? !g.dkit : !g.gas) { g.hud?.toast('Aquí no hay a quién'); return; } if (a.act && !a.act.soft) return;
+    a.aim = A; a.gesture?.(T ? 'taser' : 'spray'); if (!g.net || g.net.isHost) { const t = T ? g.dkit.taser(a, A) : g.gas.spray(a, A); if (t) g.hud?.toast(t); return; }
+    g.net.toHost({ t: 'opact', id: `${T ? 'puerta:taser' : 'gas:s'}:${A.toFixed(3)}`, by: a.id }); if (T) it.parent.remove(it); else { g.gas.jet(a, A); it.uses = (it.uses ?? 6) - 1; if (it.uses <= 0) it.parent.remove(it); }
+  }
   // usa el objeto asignado a un atajo: material médico sobre la herida que más lo necesita, granada al cursor
   useQuick(k, inp) {
     const a = this.a, g = this.g, inv = a.inv, id = inv && inv.quick[k]; if (!id) { g.hud?.toast(`Atajo ${k + 4} sin asignar (en el inventario)`); return; }
     const it = inv.find((i) => i.def.id === id); if (!it) { g.hud?.toast(`No te quedan: ${ITEMS[id].name}`); return; }
+    if (id === 'taser' || id === 'pimienta') { this.squirt(id, inp); return; }
     if (it.def.kind === 'grenade') { if (a.throwGrenade(inp.wx, inp.wy, id)) a.aim = Math.atan2(inp.wy - a.y, inp.wx - a.x); return; }
     if (it.def.kind === 'mine') { g.clays.place(a, Math.atan2(inp.wy - a.y, inp.wx - a.x), this.nade === 'claywire'); return; }
     if (it.def.kind !== 'med') return;

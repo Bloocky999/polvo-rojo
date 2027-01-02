@@ -62,7 +62,7 @@ rueda de un vehículo que se esté simulando; a pie no saltan y a las unidades q
 
 `sim/fires.js`. El tiro es balístico, siempre por encima de 45° y desde 70 m. Hay uno de 60 mm junto a la salida (se sirve, se recoge y se monta en otro
 sitio), y otro en la base que tira a petición. En campaña, lo que puede tirar la base sale de su munición. La primera granada va más desviada; repetir
-sobre el mismo punto corrige. El humo corta la vista de todos (`World.haze`) y no para balas ni metralla (`losHard`); la bengala ilumina 40 s.
+sobre el mismo punto corrige. El humo (`sim/humo.js`, ver LUZ.md) corta la vista de todos (`World.haze`) y no para balas ni metralla (`losHard`); la bengala ilumina 40 s.
 
 Cada granada sale con los anillos de pólvora justos para llegar (de cero a seis, automático; la de iluminación, tres como poco): de 6 s de vuelo a 80 m a unos 27 s a 2 km. El mapa dibuja hasta dónde llega cada número de anillos. La placa y la caja se quedan donde se montó el mortero (`Tube.face`); solo giran el tubo y el bípode. La caída se oye a menos de 60 m del punto. Cuando cae una explosiva a menos de 48 m, los hombres de otras unidades y la milicia dejan lo que hacen, corren a cubierto (mejor bajo techo, y separados) y se quedan agachados hasta unos veinte segundos después de la última (`AI.shelled`, `AI.barrage`). Una unidad sin detalle que estaba parada se mueve 80 m.
 

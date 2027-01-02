@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v25
+# Protocolo de red · uc-v26
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).

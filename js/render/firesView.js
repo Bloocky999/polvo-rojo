@@ -48,7 +48,7 @@ export class TubeView {
 
 export class FiresView {
   constructor(g) {
-    this.g = g; this.tubes = new Map(); this.shells = new Map(); this.clouds = new Map(); this.flares = new Map(); this.mines = new Map(); this.wreck = null;
+    this.g = g; this.tubes = new Map(); this.shells = new Map(); this.flares = new Map(); this.mines = new Map(); this.wreck = null;
     this.T = {
       // tierra removida: lo único que delata una mina antes de localizarla
       dug: tex((x) => { for (let k = 0; k < 90; k++) { const a = k * 2.4, r = 5 + (k * 7.3) % 25; x.fillStyle = k % 3 ? `rgba(58,44,28,${0.13 + (k % 5) * 0.03})` : 'rgba(178,150,108,.16)'; x.beginPath(); x.ellipse(40 + Math.cos(a) * r, 40 + Math.sin(a) * r, 3 + k % 5, 2 + k % 4, a, 0, TAU); x.fill(); } }, 80, 80),
@@ -56,17 +56,12 @@ export class FiresView {
       hole: tex((x) => { const gr = x.createRadialGradient(40, 40, 6, 40, 40, 36); gr.addColorStop(0, 'rgba(30,22,14,.75)'); gr.addColorStop(0.6, 'rgba(60,46,30,.45)'); gr.addColorStop(1, 'rgba(120,98,66,0)'); x.fillStyle = gr; x.fillRect(0, 0, 80, 80); }, 80, 80),
     };
   }
-  render(dt) { this.doTubes(); this.doShells(); this.doClouds(dt); this.doFlares(); this.doMines(); this.doClays(); this.doGates(dt); this.wires(); this.doWreck(); }
+  render(dt) { this.doTubes(); this.doShells(); this.doFlares(); this.doMines(); this.doClays(); this.doGates(dt); this.wires(); this.doWreck(); }
   doTubes() { const F = this.g.fires; if (!F) return; for (const [M, v] of this.tubes) if (!F.tubes.includes(M)) { v.destroy(); this.tubes.delete(M); } for (const M of F.tubes) { let v = this.tubes.get(M); if (!v) this.tubes.set(M, (v = new TubeView(this.g, M))); v.render(); } }
   // en el aire solo se la ve al salir y al caer: arriba no es más que un punto
   doShells() {
     const g = this.g, R = g.renderer, sd = g.sunShadow || [0.5, -0.2]; for (const [o, v] of this.shells) if (o.gone) { v.sp.destroy(); v.sh.destroy(); this.shells.delete(o); }
     for (const o of g.fires.shells) { if (o.px === undefined) continue; let v = this.shells.get(o); if (!v) { const q = new PX.Graphics(); drawShell(q, 0, 0, 0, o.sh, 1); v = { sp: q, sh: new PX.Sprite(g.fx.T.soft) }; v.sh.anchor.set(0.5); v.sh.tint = 0; v.sh.scale.set(0.3 / g.fx.T.soft.width); R.highPart.addChild(q); R.lowShadow.addChild(v.sh); this.shells.set(o, v); } const up = o.t < o.T / 2, vz = o.v * Math.sin(o.th) - 9.81 * o.t, vh = o.v * Math.cos(o.th), fs = clamp(vh / Math.hypot(vh, vz), 0.22, 1); v.sp.position.set(o.px, o.py); v.sp.rotation = Math.atan2(o.y - o.y0, o.x - o.x0); v.sp.scale.set(0.011 * fs * (1 + o.z * 0.012), 0.011 * (1 + o.z * 0.012)); v.sp.alpha = clamp(1.2 - o.z / (up ? 45 : 70), 0, 1); v.sp.visible = v.sp.alpha > 0.02; v.sh.position.set(o.px + sd[0] * o.z, o.py + sd[1] * o.z); v.sh.alpha = 0.3 * clamp(1 - o.z / 30, 0, 1); }
-  }
-  doClouds(dt) {
-    const g = this.g, R = g.renderer, P = g.fx.T.puff; for (const [c, v] of this.clouds) if (!g.fires.clouds.includes(c)) { for (const s of v.L) s.sp.destroy(); this.clouds.delete(c); }
-    for (const c of g.fires.clouds) { let v = this.clouds.get(c); if (!v) { v = { L: [] }; for (let k = 0; k < 26; k++) { const sp = new PX.Sprite(P[k % P.length]), a = k * 2.4, r = Math.sqrt((k + 0.5) / 26) * 0.86; sp.anchor.set(0.5); sp.tint = (g.night ? [0x9a9b98, 0x8b8d8a, 0x7f8280, 0xa3a29e] : [0xe3e4df, 0xd3d5d1, 0xc3c6c3, 0xecebe5])[k % 4]; sp.rotation = rnd(TAU); R.highPart.addChild(sp); v.L.push({ sp, a, r, w: rnd(-0.16, 0.16), s: rnd(0.62, 0.95), p: rnd(TAU) }); } this.clouds.set(c, v); }
-      for (const s of v.L) { s.sp.rotation += s.w * dt; const b = 1 + 0.07 * Math.sin(c.t * 0.6 + s.p), r = c.r * s.r * b, a = s.a + c.t * 0.012; s.sp.position.set(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r); s.sp.scale.set(c.r * s.s * 1.25 * b / s.sp.texture.width); s.sp.alpha = 0.62 * c.d; } }
   }
   doFlares() {
     const g = this.g, R = g.renderer; for (const [f, v] of this.flares) if (!g.fires.flares.includes(f)) { v.destroy({ children: true }); this.flares.delete(f); }

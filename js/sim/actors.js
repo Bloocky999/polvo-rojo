@@ -118,6 +118,8 @@ export function applyTreat(target, med, part) {
 }
 // metros entre dos pisadas que suenan. El dibujo de las piernas (render/rig.js) va con esto, no al revés
 export const strideOf = (a) => (a.crouch ? 0.55 : a.sprint ? 0.95 : a.speed < 1.3 ? 0.6 : 0.72);
+// lo que de verdad se lanza: el táser y el espray también van en la bolsa de las granadas, pero no
+const tirable = (i) => i.def.kind === 'grenade' && i.def.id !== 'taser' && i.def.id !== 'pimienta';
 export class Actor {
   constructor(game, o) {
     this.g = game; this.id = o.id || (game.nextId = (game.nextId || 0) + 1); // por partida, no por página: los mismos números en todas las máquinas
@@ -267,7 +269,7 @@ export class Actor {
   // id: 'frag' o 'stun'; sin decirlo, la que haya
   throwGrenade(tx, ty, id) {
     if (!this.alive || this.busy || this.downed || this.mount || this.trans || (this.veh && (this.pv || !this.g.vehicles.canFire(this)))) return false;
-    let it = null; if (this.inv) { it = this.inv.find((i) => (id ? i.def.id === id : i.def.kind === 'grenade')); if (!it) return false; } else if (!(this.grenades > 0)) return false;
+    let it = null; if (this.inv) { it = this.inv.find((i) => (id ? i.def.id === id : tirable(i))); if (!it || !tirable(it)) return false; } else if (!(this.grenades > 0)) return false;
     if (this.gun.reload >= 0) this.gun.reload = -1;
     this.g.audio?.play('gren_pin', this.x, this.y, { gain: 0.7, wet: 0.2 });
     this.act = { type: this.crouch && Math.hypot(tx - this.x, ty - this.y) < 12 ? 'throwlow' : 'throw', t: 0, dur: 0.85, mid: () => { if (!this.alive) return; if (it) this.inv.consume(it); else this.grenades--; this.g.explosives.throwGrenade(this, tx, ty, it && (it.def.id === 'stun' || it.def.id === 'cs') ? it.def.id : 'frag'); } };
@@ -316,7 +318,7 @@ export class Actor {
     const g = this.g; g.later(0.7, () => { const i = this.tube; if (i < 0 || !this.alive || this.guns[i].chamber) return; this.syncMags(); if (this.guns[i].mags.length) { if (this.gi === i) this.startReload(); return; } const gi = this.gi === i; if (this.inv && this.inv.slots.launcher) { this.inv.slots.launcher = null; const P = this.guns[0]; if (gi) this.act = null; this.gunsFromInv(); this.syncMags(); if (gi) { this.gi = Math.max(0, this.guns.indexOf(P)); this.gun.cd = 0.6; g.audio?.foley('switch', this.x, this.y, 0.8); } } else if (gi) this.switchGun(0); if (this.isPlayer) g.hud?.toast('No quedan tubos AT4'); });
   }
   syncMags() { if (!this.inv) return; for (const gun of this.guns.concat(this.guns.filter((q) => q.gl).map((q) => q.gl))) { if (gun.w.tube) { const n = this.inv.shellCount('12g'); gun.mags = n ? [n] : []; } else if (gun.w.magType) gun.mags = this.inv.mags(gun.w.magType); } }
-  get grenadeCount() { return this.inv ? this.inv.count((it) => it.def.kind === 'grenade') : this.grenades || 0; }
+  get grenadeCount() { return this.inv ? this.inv.count(tirable) : this.grenades || 0; }
   // fast: de emergencia. El cargador puesto se tira al suelo, con lo que le quede, y se gana casi un tercio del tiempo
   startReload(fast = false) { if (this.downed && !this.seated) return false;
     const gun = this.gun; if (this.inv && !gun.w.mounted) this.syncMags();

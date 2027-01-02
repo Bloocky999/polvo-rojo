@@ -10,7 +10,7 @@ export function stunOn(g, a, x, y, z) {
   const see = Math.abs(angDiff(Math.atan2(y - a.y, x - a.x), a.aim)) < 1.25 || d < 1.6 ? 1 : 0.5; return clamp((1.25 - d / R) * see * (a.nvg ? 1.25 : 1) * (a.brace9 > g.time ? 0.09 : 1), 0, 1);
 }
 export function stunBlast(g, x, y, z, owner, vis) {
-  g.audio?.explosion(x, y, z, 0.62, 'stun'); g.fx.flashbang?.(x, y, z);
+  g.humo?.blast(x, y, 2.6); g.audio?.explosion(x, y, z, 0.62, 'stun'); g.fx.flashbang?.(x, y, z);
   for (const a of g.actors) { if (vis ? a !== g.player.a : a.remote && a.human) continue; const k = stunOn(g, a, x, y, z); if (k < 0.12) continue; a.stunT = Math.max(a.stunT || 0, g.time + 1.2 + k * (a.isPlayer ? 3.6 : 5.2)); a.stunK = k; a.supp = 1;
     if (a.isPlayer) { g.audio?.ring?.(k); g.fx.shake(0.35 * k); } else if (!vis) { if (a.act && !a.act.two) a.act = null; if (a.mount && !a.mount.v && k > 0.5) a.mount.dismount(); if (a.gun && a.gun.reload >= 0) a.gun.reload = -1; } }
 }

@@ -19,6 +19,7 @@ export class Ballistics {
   // vis: en un invitado las balas son solo visuales (no hieren ni rompen nada; eso lo decide el anfitrión)
   constructor(game) { this.g = game; this.list = []; this.vis = false; }
   fire(owner, w, x, y, z, ang, slope, n) {
+    if (this.g.humo && this.g.humo.L.length && !w.frag) this.g.humo.shot(x, y, ang);
     const c = Math.cos(ang), s = Math.sin(ang), norm = Math.hypot(1, slope);
     this.list.push({ owner, w, x, y, z, px: x, py: y, dx: c / norm, dy: s / norm, dz: slope / norm, v: w.v0, E: w.E0, dist: 0, tracer: w.tracer ? n % w.tracer === 0 : false, cracked: new Set(), inSolid: 0, life: 0, ride: rideOf(owner), nest: nestOf(owner) });
   }

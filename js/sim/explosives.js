@@ -194,6 +194,7 @@ export class Explosives {
   // sonido, metralla, luz, fuego, humo, cascotes y quemado; en un invitado (vis), sacudida y destello del jugador local
   blastFx(x, y, z, owner, kind, vis, am) {
     const g = this.g, W = g.world, big = power(kind, am);
+    if (g.humo) { g.humo.blast(x, y, Math.min(6.5, 2.6 + big * 1.6)); if (z < 2.5) g.humo.dust(x, y, Math.min(34, 7 + big * 9)); }
     g.audio?.explosion(x, y, z, big, kind, am);
     // Claymore: las bolas salen todas hacia delante, y hacia atrás unos trozos de plástico
     if (kind === 'clay') { for (let k = 0; k < 420; k++) g.ballistics.fire(owner, CLAY_W, x, y, 0.22, am + rnd(-FAN, FAN), rnd(-0.004, 0.036), k); for (let k = 0; k < 14; k++) g.ballistics.fire(owner, FRAG_W, x, y, 0.2, am + Math.PI + rnd(-1.4, 1.4), rnd(0, 0.7), k); }

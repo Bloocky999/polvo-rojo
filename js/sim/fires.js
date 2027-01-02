@@ -95,17 +95,18 @@ export class Fires {
     const g = this.g, P = g.player && g.player.a; if (P) { const d = dist(P.x, P.y, o.x, o.y); if (d < HEAR) g.audio?.play('mort_whistle', o.x, o.y, { gain: 2.4 * (1 - d / HEAR) ** 1.4, wet: 0.2, z: 5, noDelay: true }); }
     if (this.auth && o.sh === 'he') for (const a of near(g, o.x, o.y, 26)) { const d = dist(a.x, a.y, o.x, o.y); if (a.ai && a.alive && !a.mort && d < 26) { if (a.ai.brg) a.ai.shelled(o.x, o.y, true); else if (d < 14) a.ai.grenadeAlert?.({ x: o.x, y: o.y }); } }
   }
-  smoke(x, y, z = 0, soft = false) { const g = this.g; this.clouds.push({ x, y, z, r: 0, R: 7.6, t: 0, T: 58, id: this.nid++ }); if (!soft) { g.audio?.play('ex_gl', x, y, { gain: 0.9, wet: 0.5, rate: 1.5 }); g.fx.launch('smk', x, y, 0); if (this.auth) g.noise(x, y, 90, 'impact', null); } this.haze(); }
+  smoke(x, y, z = 0, soft = false) { const g = this.g; this.clouds.push({ x, y, z, r: 0, R: 7.6, t: 0, T: 58, id: this.nid++ }); g.humo?.add('humo', x, y, soft ? 70 : 165, soft ? 2.5 : 10); if (!soft) { g.audio?.play('ex_gl', x, y, { gain: 0.9, wet: 0.5, rate: 1.5 }); g.fx.launch('smk', x, y, 0); if (this.auth) g.noise(x, y, 90, 'impact', null); } this.haze(); }
   flare(x, y) { this.flares.push({ x, y, z: FLARE.z, t: 0, T: FLARE.T, id: this.nid++ }); this.g.audio?.play('mort_pop', x, y, { gain: 1.6, wet: 0.5 }); }
   // un tubo reventado por una explosión cercana
   hitTubes(x, y, r = 2.4) { for (const M of this.tubes) if (!M.dead && dist(M.x, M.y, x, y) < r) this.wreck(M); }
   wreck(M) { if (M.dead) return; M.dead = true; if (M.user) { M.user.mort = null; M.user = null; } M.q = []; M.tg = null; this.sync(); this.g.events.emit('tube', M); }
   // ---------------------------------------------------------------- humo y luz
+  // las nubes de aquí (clouds) son solo de dónde salió cada una, para el mapa; el humo de verdad está en humo.js
   // tapa la vista entre dos puntos si atraviesan bastante humo. Quien está dentro solo ve lo que tiene al lado
   hides(ax, ay, bx, by) {
-    const L = Math.hypot(bx - ax, by - ay); if (L < 1.8) return false; const ux = (bx - ax) / L, uy = (by - ay) / L; let q = 0; for (const c of this.clouds) { const t = (c.x - ax) * ux + (c.y - ay) * uy, h = Math.abs((c.x - ax) * uy - (c.y - ay) * ux), r = c.r * 0.86; if (h >= r) continue; const w = Math.sqrt(r * r - h * h), k = Math.max(0, Math.min(L, t + w) - Math.max(0, t - w)); q += k * c.d; if (q > 2.1) return true; } return false;
+    return Math.hypot(bx - ax, by - ay) >= 1.8 && this.g.humo.depth(ax, ay, bx, by, 'humo', 2.1) > 2.1;
   }
-  haze() { const W = this.g.world; W.haze = this.clouds.length ? (ax, ay, bx, by) => this.hides(ax, ay, bx, by) : null; }
+  haze() { const W = this.g.world; W.haze = this.g.humo && (this.clouds.length || this.g.humo.has('humo')) ? (ax, ay, bx, by) => this.hides(ax, ay, bx, by) : null; }
   // cuánta luz de bengala llega a un punto (0 a 1)
   lit(x, y) { let q = 0; for (const f of this.flares) { const d = dist(f.x, f.y, x, y); if (d < FLARE.r) q += (1 - (d / FLARE.r) ** 2) * this.glow(f); } return Math.min(1, q); }
   glow(f) { return clamp(f.t / 0.6, 0, 1) * clamp((f.T - f.t) / 5, 0, 1); }

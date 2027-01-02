@@ -328,10 +328,33 @@ void roofMat(vec2 p,int type,int tint,out vec3 c,out float h,out float spec){
 `;
 
 // ---------------------------------------------------------------- composición e iluminación
+// Humo en volumen (humoView.js). Se mira desde arriba en varias capas, de la más alta a la del suelo, y cada una se corre un poco con la altura, como todo lo
+// que tiene bulto. Lo espeso llega más arriba que lo fino. El detalle viaja con la corriente de cada punto. Salida: r, cuánto sol le llega de lado a través
+// del propio humo; g, cuánto cielo; b, tinte (0 blanco, 0,5 gas, 1 polvo); a, cuánto tapa. La luz de verdad se la pone la composición
+export const VOL_VS = `#version 300 es
+in vec2 aVertexPosition; in vec2 aUv; uniform mat3 translationMatrix, projectionMatrix; out vec2 vP; void main(){ vP=aUv; gl_Position=vec4((projectionMatrix*translationMatrix*vec3(aVertexPosition,1.)).xy,0.,1.); }`;
+export const VOL_FS = HEAD + `
+in vec2 vP; out vec4 oC; uniform sampler2D uA,uB,uN; uniform vec4 uRA,uRB; uniform float uK,uT,uTint,uSig,uTall; uniform vec2 uCc; uniform vec3 uSn; uniform int uS;
+vec4 field(vec2 p){ vec2 a=(p-uRA.xy)/uRA.z, b=(p-uRB.xy)/uRB.z; vec4 x=texture(uA,a), y=texture(uB,b); if(any(lessThan(a,vec2(.01)))||any(greaterThan(a,vec2(.99)))) x=vec4(0.,.502,.502,0.); if(any(lessThan(b,vec2(.01)))||any(greaterThan(b,vec2(.99)))) y=vec4(0.,.502,.502,0.); vec4 f=mix(x,y,uK); return vec4(4.*f.r*f.r,(f.gb-.502)*8.,f.a); }
+float noi(vec2 p,float z){ vec2 q=p*.118+vec2(z*.10,-z*.07), r=p*.34+vec2(-z*.16,z*.11)+uT*vec2(.011,-.008); vec4 a=texture(uN,q), b=texture(uN,r+(a.gb-.5)*.16); return a.r*.58+b.g*.30+texture(uN,r*2.3+vec2(.3,z)).b*.12; }
+void main(){
+  vec4 f0=field(vP); float A=0.; vec3 C=vec3(0.); float n=float(uS), sl=max(length(uSn.xy),.001); vec2 L=uSn.xy/sl; float st=clamp(sl/max(uSn.z,.25),.25,2.4);
+  float h0=fract(uT*.23), h1=fract(h0+.5), w1=abs(h0*2.-1.); // dos copias del detalle que se relevan, para que la corriente lo arrastre sin estirarlo
+  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  for(int i=0;i<uS;i++){
+    float z=1.-(float(i)+.3+.4*j)/n, H=z*uTall; vec2 p=uCc+(vP-uCc)/(1.+H*.034); vec4 f=i==0?f0:field(p); f=field(p); if(f.x<.012) continue; vec2 v=f.yz*.62;
+    float nn=mix(noi(p-v*(h0-.5)*2.2,z*.6),noi(p-v*(h1-.5)*2.2+7.3,z*.6),w1); nn=clamp((nn-.34)*2.5,0.,1.);
+    float top=clamp(.30+.85*smoothstep(.05,1.05,f.x)+(nn-.5)*.55,0.,1.15); // hasta dónde sube aquí
+    float d=f.x*smoothstep(top,top-.34,z); d=max(0.,d*(.22+1.5*nn)-(1.-nn)*.42*exp(-f.x*1.2)); if(d<=.003) continue;
+    float a=1.-exp(-d*uSig/n), q=0.; for(int k=1;k<=3;k++){ float s=float(k)*.55*st; vec4 g=field(p+L*s); float zz=z+float(k)*.16; float m=.5; if(k==1){ m=noi(p+L*s-v*(h0-.5)*2.2,z*.6); m=clamp((m-.28)*2.1,0.,1.); } q+=g.x*(.35+1.1*m)*smoothstep(1.15,.45,zz-.25*g.x); }
+    float nb=mix(noi(p-v*(h0-.5)*2.2-vec2(.30,.34),z*.6),noi(p-v*(h1-.5)*2.2+7.3-vec2(.30,.34),z*.6),w1); nb=clamp((nb-.34)*2.5,0.,1.); float rel=clamp(.5+(nn-nb)*1.15,0.,1.); // relieve: la cara de cada bulto que mira a la luz
+    float sun=exp(-q*.62)*mix(.55,1.,z), sky=mix(.50,1.,smoothstep(0.,.9,z/max(top,.3)))*mix(.66,1.02,nn)*mix(.62,1.22,rel); C+=(1.-A)*a*vec3(sun,sky,uTint); A+=(1.-A)*a; if(A>.985) break; }
+  oC=vec4(C,A)*smoothstep(0.,.05,A); }
+`;
 export const COMP_FS = HEAD + COMMON + MATS + `
 const ivec2 D8[8]=ivec2[8](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1),ivec2(1,1),ivec2(-1,1),ivec2(1,-1),ivec2(-1,-1));
 in vec2 vUv; out vec4 O;
-uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar, uLamp; uniform vec2 uSd; uniform float uLampK; uniform vec3 uLampC; uniform float uOp; vec3 gLC=vec3(1.); float gLamp=0.; /* uOp: luz mínima dentro de un edificio de operación (0: no es una operación) · gLC: color de la luz de ahí */ // gLamp: luz de farola en el punto que se está pintando
+uniform sampler2D uVol; uniform float uVolK; uniform sampler2D uLow, uAct, uShd, uHigh, uFx, uLight, uDecal, uPolar, uLamp; uniform vec2 uSd; uniform float uLampK; uniform vec3 uLampC; uniform float uOp; vec3 gLC=vec3(1.); float gLamp=0.; /* uOp: luz mínima dentro de un edificio de operación (0: no es una operación) · gLC: color de la luz de ahí */ // gLamp: luz de farola en el punto que se está pintando
 uniform vec4 uCam; uniform vec2 uRes;
 uniform vec3 uSun, uSunC, uSkyC, uBnc; uniform float uCloud, uExpo, uFogDark, uNight;
 uniform vec4 uEye; // x, y, z, radio de visión
@@ -428,6 +451,8 @@ vec3 shade(vec3 alb, vec3 n, vec3 P, float sunV, float skyV, float cl, float spe
   c+=dynLights(P,n,alb); if(uFl[0].w>0.) c+=flareLight(P,n,alb,skyV);
   return c;
 }
+// luz de focos, linternas y fogonazos dentro del humo: no hay superficie, así que le da por todas partes, y un poco más cuando viene de frente
+vec3 volLights(vec2 p, float a){ vec3 s=vec3(0.); for(int i=0;i<16;i++){ if(i>=uNL) break; vec4 lp=uLP[i]; vec2 d=lp.xy-p; float r=length(d); if(r>lp.w) continue; float att=pow(clamp(1.-r/lp.w,0.,1.),1.8)/(1.+r*r*.16), pw=uLC[i].a; if(pw<0.){ pw=-pw; att=pow(clamp(1.-r/lp.w,0.,1.),1.3)*.6; } vec4 sd=uLD[i]; if(sd.w>0.) att*=smoothstep(sd.w,sd.z,dot(normalize(-d+1e-4),sd.xy)); s+=uLC[i].rgb*pw*att*polar(i+1,lp.xy,lp.w,p,.1); } return s*.075*(.5+.5*a); }
 // altura con las celdas mezcladas, para que la roca no salga a escalones
 float topAt(vec2 p){ vec2 q=p*8.-.5, f=fract(q); ivec2 b=ivec2(floor(q)); return mix(mix(col(b).top,col(b+ivec2(1,0)).top,f.x),mix(col(b+ivec2(0,1)).top,col(b+ivec2(1,1)).top,f.x),f.y); }
 // sombra de personajes y vehículos sobre algo que está a la altura h (un murete, un cajón, una roca). El rayo que llega ahí es el mismo que acabaría en
@@ -532,6 +557,10 @@ void main(){
     vec3 a=toLin(unpm(low)); vec3 Pp=vec3(wp, max(zL,0.6)); float wa=act.a/max(low.a,.01); vec3 nA=normalize(vec3(-aG*2.3*wa,1.)); if(wa<.5) a*=.90+.20*fbm(wp*5.,3)-.10*step(.80,vn(wp*31.));
     vec3 cs=shade(a,nA,Pp,SO.x,max(SO.y,0.12),cl,0.)+a*uSkyC*.22*wa; colL=mix(colL,cs,low.a); }
   colL*=1.-.62*aO*(1.-act.a);
+  // ---- humo: por encima de la gente y del suelo y por debajo de los techos. Dentro de una casa solo se ve el de donde se está mirando
+  if(uVolK>0.){ vec2 vt=.8/vec2(textureSize(uVol,0)); vec4 vo=(texture(uVol,vUv+vt*vec2(1.,.35))+texture(uVol,vUv+vt*vec2(-.35,1.))+texture(uVol,vUv-vt*vec2(1.,.35))+texture(uVol,vUv-vt*vec2(-.35,1.)))*.25; if(vo.a>.004){ vec3 vq=vo.rgb/vo.a; float ti=vq.b; vec3 al=ti<.5?mix(vec3(.58,.59,.59),vec3(.55,.54,.43),ti*2.):mix(vec3(.55,.54,.43),vec3(.36,.30,.23),ti*2.-1.); vq.g=vq.g*vq.g*1.05; gLC=vec3(1.); float gl=inside?lampAt(wp,bid>0?k.lo:0.):0.; vec2 LL=hasGap?Lb.ga:Lb.rb; float sv=LL.x*(1.-cl), sk=max(LL.y,.06);
+      float sm=dot(uSkyC,vec3(.3,.5,.2)); vec3 c=al*(uSunC*(.30+.55*max(uSun.z,0.))*sv*vq.r+mix(vec3(1.05,1.,.92)*sm,uSkyC,smoothstep(.2,.8,sk))*(.20+.85*sk)*vq.g+uBnc*.3*sk*vq.g+vec3(.012,.012,.016)); c+=al*uLampC*gLC*(gl/(1.+gl*.55))*(.10+.52*vq.g); if(uOp>0.) c+=al*vec3(.80,.94,1.2)*uOp*(1.-smoothstep(.15,.5,sk))*vq.g; c+=al*volLights(wp,vq.g); if(uFl[0].w>0.) c+=flareLight(vec3(wp,1.6),vec3(0.,0.,1.),al,sk)*(.5+.5*vq.g);
+      float ve=smoothstep(.15,.6,vis); colL=mix(colL,c,vo.a*(bid>0?ve:max(ve,.7))*(uAll>.5?1.:mix(.26,1.,smoothstep(.5,2.7,distance(wp,uEye.xy))))); /* lo que se tiene al lado se distingue siempre */ } }
   // ---- niebla de visión (lo que el operador no puede ver queda oscuro y desaturado)
   
   float lum=dot(colL,vec3(0.3,0.59,0.11));

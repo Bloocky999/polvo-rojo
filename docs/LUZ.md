@@ -20,3 +20,17 @@ La sombra de un enemigo al que aún no se ve se dibuja si la punta cae en suelo 
 `js/render/prints.js`. Suela o pata como relieve, iluminado con el sol del momento, sobre arena, tierra y, apenas, hierba. Se marcan algo más cuanto más pesa quien pisa. Duran unos 9 minutos (mucho menos con tormenta de arena) y se guardan 2.200. Las de un miliciano que no se ve no aparecen hasta que ese suelo queda a la vista.
 
 Sobre algo a la altura h (murete, cajón, roca) solo cae lo que sobresale: `shOn` lee la sombra del suelo desplazada `uSd × h` y descarta lo que no llegue a h, que va en el canal verde de `rtShd` de día (`TALL`). De noche ese canal es de las farolas y encima de los obstáculos no se dibuja sombra de personas.
+
+## Humo en volumen
+
+`sim/humo.js` reparte el humo, el gas CS y el polvo de las explosiones en celdas de medio metro, quince veces por segundo:
+
+- Donde hay mucho empuja y donde hay poco se para. Cada cuánto llena lo dice su masa, en metros cuadrados: en un cuarto cerrado se espesa y por una puerta abierta se sale.
+- Lo paran paredes, puertas y cristales. Pasa por encima de los muebles. Fuera lo lleva el viento, rodeando las casas.
+- Lo arrastra quien corre y los vehículos (`drag`), una bala abre un hilo (`shot`) y una explosión un hueco (`blast`).
+- La vista a través del humo (`fires.hides`) suma lo que hay de verdad en la línea, así que por un hueco se ve, y la IA también. El gas y el polvo no tapan la vista.
+- Cada máquina calcula el suyo. Por la red solo viaja dónde cae.
+
+`render/humoView.js` lo sube a la gráfica y `VOL_FS` lo dibuja por capas, de arriba abajo, con sombra propia, a media resolución. Número de capas: 2, 3, 5 o 7 según la calidad.
+La luz la pone la composición (`COMP_FS`): sol con las sombras de los edificios, cielo, farolas y lámparas, y linternas, faros y fogonazos (`volLights`). Lo que está a
+menos de dos metros del jugador se distingue siempre.

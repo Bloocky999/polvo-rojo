@@ -66,6 +66,7 @@ import { layout, buildInterior } from '../world/interior.js';
 import { Floors } from './floors.js';
 import { DoorKit } from './doorkit.js';
 import { Gas } from './gas.js';
+import { Humo } from './humo.js';
 import { cast, seatCivs } from './raid.js';
 import { unitGear, UNITS, teamOf } from './units.js';
 // las operaciones de interior: su plano, con las medidas del mapa
@@ -127,7 +128,7 @@ function buildTerritory(g, size, gen, cap, rIn, kz) {
 // vets: experiencia de cada compañero por su nombre, fuera de la campaña
 export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(roster[0].role), crew = null, vets = null }) {
   let T9 = null; // en una operación, el equipo de IA con su arma
-  new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g), new Takedown(g), new Claymore(g), new Power(g), new Traffic(g)]; if (g.D.op) { g.floorsM = new Floors(g); g.field.push(g.floorsM, new DoorKit(g), new Gas(g), new Cmd(g)); cast(g, g.case, g.D, roster.length); T9 = squadRoles.length ? teamOf(g.case.unit, roster.map((p) => p.role), roster[0].team) : []; squadRoles = T9.map((m) => m.role); }
+  new Humo(g); new Fires(g); new Sky(g); new Mines(g); new Allies(g); new Lead(g); new Civil(g); new Zeus(g); new Tripods(g); new Knock(g); new Storm(g); g.field = [new Yields(g), new Traps(g), new Evac(g), new Diary(g), new K9(g), new Spoor(g), new Demo(g), new Takedown(g), new Claymore(g), new Power(g), new Traffic(g)]; if (g.D.op) { g.floorsM = new Floors(g); g.field.push(g.floorsM, new DoorKit(g), new Gas(g), new Cmd(g)); cast(g, g.case, g.D, roster.length); T9 = squadRoles.length ? teamOf(g.case.unit, roster.map((p) => p.role), roster[0].team) : []; squadRoles = T9.map((m) => m.role); }
   const W = g.world, D = g.D, st = D.start, SLOTS = [[0, 0], [-2.2, 1.6], [-2.2, -1.6], [-4.0, 0.2], [-4.2, 2.6], [-4.2, -2.4], [-6.0, 1.4], [-6.0, -1.2], [-7.6, 0.2], [-7.8, 2.6]];
   const snap = (x0, y0) => { return snapTo(W, x0, y0); };
   const spot = (k) => { if (!k) return [st.x, st.y]; const o = g.case ? [-1.3 * Math.ceil(k / 2), k % 2 ? 0.65 : -0.65] : SLOTS[k], c = Math.cos(st.dir), sn = Math.sin(st.dir); return snap(st.x + o[0] * c - o[1] * sn, st.y + o[0] * sn + o[1] * c); };
@@ -373,7 +374,7 @@ export function stepWorld(g, dt, inp) {
   minds(g, dt);
   for (const k in g.squads) g.squads[k].update(dt); g.fsq?.update(dt);
   for (let i = g.timers.length - 1; i >= 0; i--) if (g.time >= g.timers[i].t) { const T = g.timers[i]; g.timers.splice(i, 1); T.f(); }
-  g.ballistics.update(dt); g.explosives.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.lead.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.storm.update(dt); for (const m of g.field) m.update(dt); g.trips.update(); g.knock.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
+  g.ballistics.update(dt); g.explosives.update(dt); g.humo.update(dt); g.fires.update(dt); g.sky.update(dt); g.mines.update(dt); g.allies.update(dt); g.lead.update(dt); g.civil.update(dt); g.cargo.update(dt); g.drag.update(dt); g.zeus.update(dt); g.storm.update(dt); for (const m of g.field) m.update(dt); g.trips.update(); g.knock.update(dt); g.doors.update(dt); g.flashT = Math.max(0, (g.flashT || 0) - dt);
   for (const M of g.emplacements) if (!M.off) M.update(dt);
   for (const a of g.actors) { a.litT = Math.max(0, a.litT - dt); a.hitDirT = Math.max(0, a.hitDirT - dt); }
   perceive(g, dt);
