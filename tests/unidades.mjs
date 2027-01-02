@@ -5,6 +5,7 @@ import { newGame, buildWorld, deploy, hidden } from '../js/sim/game.js';
 import { teamOf, softTeam, unitGear } from '../js/sim/units.js';
 import { buildLoadout } from '../js/sim/items.js';
 import { CASES } from '../js/sim/cases.js';
+import { catalog } from '../js/sim/zeusCat.js';
 import { passAt } from '../js/sim/cmd.js';
 import { findVault } from '../js/sim/vault.js';
 import { F_WIN } from '../js/world/grid.js';
@@ -66,5 +67,13 @@ export default async function () {
     { const q = pon('banco', 9), g = q.g, W = g.world; let n = 0; for (let i = 0; i < W.flag.length && n < 6; i += 7) if (W.flag[i] & F_WIN) { const x = (W.cellX(i) + 0.5) / 8, y = (W.cellY(i) + 0.5) / 8; for (const [u, v] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) { const a = { x: x + u, y: y + v, r: 0.25 }, V = findVault(g, a, Math.atan2(-v, -u)); if (V && V.win) n += 100; } n++; } R.si(n && n < 100, 'por las ventanas no entra nadie'); } }
   { // toda la operación, con el equipo limpiando solo: no se cuelga ni salta ningún error
     for (const k of ids) { const g = op(k, { seed: 9 }); g.player.a.god = true; let er = ''; try { const Q = g.D.op.rooms.filter((q) => q.free.length); for (let i = 0; i < 14; i++) { const q = Q[(i * 5) % Q.length]; put(g.player.a, ...q.free[0]); for (const m of g.squad) if (m.a.alive) put(m.a, q.free[Math.min(1, q.free.length - 1)][0], q.free[Math.min(1, q.free.length - 1)][1]); pasos(g, 180, (j) => { if (j === 20) g.raid.shout(g.player.a); }); } } catch (e) { er = e.stack.split('\n').slice(0, 3).join(' '); } R.si(!er, `${CASES[k].n}: 40 s de asalto sin errores`, er || `${g.raid.S.arrest} detenidos, ${g.raid.S.kill} muertos`); } }
+  { // Zeus dentro de una operación: su propio repertorio, y lo que pone cuenta en el caso
+    const g = op('gasolinera', { diff: 'recluta' }), r = g.raid, Z = g.zeus, C = catalog(g), W = catalog({}), st = g.D.start, all = (K) => [...Object.keys(K.units), ...Object.keys(K.groups), ...Object.keys(K.comps), ...K.props.flatMap(([, L]) => L.map((q) => q[0]))]; Z.use(); g.player.a.god = true; for (const m of g.squad) m.a.god = true; pasos(g, 40);
+    R.si(Object.values(C.units).every((U) => U.dog || U.op) && !all(C).some((k) => /^(s_|m_|g_|e:|t:|n:)/.test(k) && k !== 's_dog') && !C.tools.f_he && !C.vehs.bmp1, 'en una operación no se ofrece nada de la guerra'); R.si(!Object.values(W.units).some((U) => U.op) && !W.comps.ok_lab && !!W.vehs.bmp1, 'en la guerra, nada de las operaciones'); R.si(Object.values(C.units).every((U) => !U.u || U.u === 'swat'), 'solo la policía de ese caso');
+    for (const s of r.sus.slice()) Z.del({ k: 'a', id: s.a.id }); for (const b of g.bys.slice()) Z.del({ k: 'a', id: b.a.id }); for (const e of r.ev.slice()) Z.del({ k: 'p', id: e.id }); const o = r.open(); R.si(!o.all && !r.ev.length, 'borrar a la gente y las pruebas no deja nada pendiente', JSON.stringify(o)); pasos(g, 60); R.si(!!r.clear, 'y el edificio queda controlado');
+    const q = Z.unit('c_cha', st.x + 4, st.y); R.si(!r.clear && r.open().sus === 1 && q.a.sp.crim === 1 && q.a.health.plateClass > 0, 'un sospechoso nuevo lo deja sin controlar'); const h = Z.unit('p_reh', st.x + 3, st.y + 1); R.si(h.state === 'tied' && r.open().civ === 1, 'el rehén nace atado y cuenta'); r.secure(h);
+    const e = Z.put('ev_droga', st.x + 2, st.y), id0 = e.id; Z.move(e, st.x + 1, st.y); R.si(e.id !== id0 && r.ev.length === 1 && r.view().o.px.length === 1, 'mover una prueba no la duplica'); const A = r.acts().find((z) => z.id.startsWith('prueba')); R.si(A && r.act(A.id, g.player.a) === 'Droga' && !r.open().ev, 'y se recoge', A && A.id);
+    const b = Z.put('bomba', st.x + 2, st.y); R.si(r.clk > 290 && r.open().bomb === 1, 'un explosivo arranca su reloj'); Z.del(b); R.si(!r.open().bomb, 'y al quitarlo deja de contar'); const d = g.doors.list.find((z) => !z.open); Z.tool('o_tbom', d.cx, d.cy); R.si(d.trap && d.trap.k === 'bomba' && !d.trap.off, 'trampa en la puerta');
+    const a = g.player.a; a.setInventory(buildLoadout('rifle')); Z.supply(a); R.igual(a.guns[0].id, 'hk416', 'reabastecer devuelve el arma de la unidad'); }
   return R.fin();
 }

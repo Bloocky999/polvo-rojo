@@ -135,7 +135,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
   const kit0 = g.case ? g.case.unit : 'operator', gear0 = (role, gun) => { if (!g.case) return null; const G = unitGear(g.case.unit, role); return gun && !G.shield ? withGun(G, gun) : G; };
   roster.forEach((p, k) => {
     const [x, y] = spot(k), dog = p.role === 'k9', a = dog ? new Dog(g, { player: k === me, x, y, dir: st.dir, k9: dogLook(p.dog, k) }) : new Actor(g, { team: 0, player: k === me, x, y, dir: st.dir, guns: ['m4', 'g19'], kit: kit0, role: p.role, armor: { plate: 3, helmet: 1 } });
-    if (dog) a.cid = p.char && p.char.id; else { a.setInventory(buildLoadout(p.role, p.ammo, gear0(p.role, p.gun))); if (!g.case) wear(a, p.char); } a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
+    if (dog) a.cid = p.char && p.char.id; else { a.setInventory(buildLoadout(p.role, p.ammo, (a.gear9 = gear0(p.role, p.gun)))); if (!g.case) wear(a, p.char); } a.human = true; a.owner = k; a.remote = k !== me; a.pname = p.name;
     g.humans.push(a); if (k === me) g.player = ctlFor(g, a); g.addActor(a);
   });
   const bare = !!missionOf(g.mode); if (!bare) for (const e of D.emplacements || []) g.emplacements.push(new Emplacement(g, e));
@@ -144,7 +144,7 @@ export function deploy(g, { roster, me = 0, client = false, squadRoles = roles0(
   // los jugadores ocupan los primeros puestos del equipo: con uno solo salen todos los compañeros; con más, los que falten hasta el total
   (crew ? crew.map((m) => m.name) : squadRoles.slice(0, Math.max(0, g.case ? squadRoles.length : Math.min(SQUAD_MAX, squadRoles.length + 1) - roster.length)).map((_, k) => (g.case ? UNITS[g.case.unit].team[k] : POOL[k]))).forEach((nm, k) => {
     const [x, y] = spot(roster.length + k), role = crew ? crew[k].role : squadRoles[k], a = new Actor(g, { team: 0, x, y, dir: st.dir, guns: ['m4'], kit: kit0, role, armor: { plate: 3, helmet: 1 }, mags: 7, bandages: 3 });
-    a.setInventory(buildLoadout(role, null, gear0(role, T9 && T9[k].gun))); if (crew) wear(a, crew[k]); a.owner = 0; a.remote = client; g.addActor(a);
+    a.setInventory(buildLoadout(role, null, (a.gear9 = gear0(role, T9 && T9[k].gun)))); if (crew) wear(a, crew[k]); a.owner = 0; a.remote = client; g.addActor(a);
     if (client) g.squad.push({ a, name: nm, idx: k, status: '', roe: 'free', order: { type: 'follow' }, visible: false, tgt: null, callout() {}, command() {} });
     else { const ai = new FriendlyAI(g, a, { dir: st.dir, role }, fsq, k, nm); setVet(ai, crew ? crew[k].xp : vets ? vets[nm] : 0); g.ai.push(ai); g.squad.push(ai); }
   });

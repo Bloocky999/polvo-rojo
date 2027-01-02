@@ -28,6 +28,16 @@ Mover, mover a la fuerza (sin pararse a combatir), mover con calma, buscar y des
 - No se puede borrar a un jugador, ni un arma fija que ya venía en el mapa. A un vecino no se le puede llevar.
 - El polvo recorta de verdad lo que se ve: hasta un 74 %, a los jugadores y a la IA.
 
+## En las operaciones
+
+Zeus ofrece otro repertorio cuando se juega un caso. `catalog(g)` (`js/sim/zeusCat.js`) da el de la guerra o, si hay `g.case`, el de `js/sim/zeusOps.js`: policías de esa unidad con sus armas, sospechosos, rehenes y civiles, pruebas, explosivos con reloj, coches patrulla de su país, muebles para atrincherarse y herramientas propias (aturdidora, gas, humo, trampa o alarma en una puerta, cortar la luz, dar la alarma, que se entreguen). Los paneles no conocen ninguna lista: leen `catalog`. Las tablas `UNITS`, `GROUPS`… llevan las dos cosas (`op: 1` marca lo de operaciones) para encontrar cualquier clave.
+
+- Lo que se pone **cuenta en el caso** (`Raid.suma`, `civ`, `pon`): un sospechoso, un rehén atado o un explosivo dejan el edificio otra vez sin controlar; pruebas y civiles entran en la nota.
+- Lo que se borra deja de contar (`saca`, `quita`). Mover una prueba conserva su nombre (`hereda`).
+- Un explosivo usa el reloj del caso; si no había, cinco minutos.
+- Los policías puestos a mano también gritan «¡Policía!» y esposan a quien tengan al lado.
+- «Reabastecer» y «Reaparición» devuelven el equipo de la unidad (`a.gear9`).
+
 ## Pruebas
 
 `node tests/run.mjs zeus`: 45 comprobaciones sin navegador (mapa de territorio, ciudad y un invitado por red).

@@ -17,7 +17,7 @@ export class Torre {
 const CALMA = 4.5;
 export class Pisadas {
   constructor(g) { this.g = g; this.S = new Set(); this.Q = new Set(); this.T = new Map(); this.t = 0; }
-  get faltan() { const o = this.g.warView && this.g.warView.o; return o && o.pv ? o.pv.map((i) => this.g.D.evid[i]).filter(Boolean) : []; }
+  get faltan() { const o = this.g.warView && this.g.warView.o; return o && o.pv ? o.pv.map((i) => { const q = o.px && o.px.find((z) => z[0] === i); return q ? { x: q[1], y: q[2], rm: q[3] } : this.g.D.evid[i]; }).filter(Boolean) : []; }
   watch() {
     const g = this.g; if (g.time < this.t) return; this.t = g.time + 0.4; for (const a of [g.player.a, ...(g.mates || g.squad).map((m) => m.a)]) { if (!a.alive || a.downed) continue; const r = roomAt(g.D.op, a.x, a.y); if (r && !this.S.has(r.id)) { this.S.add(r.id); this.n = (this.n || 0) + 1; } }
     const L = this.faltan, a = g.player.a, r = a.alive && roomAt(g.D.op, a.x, a.y); for (const id of this.Q) if (!L.some((e) => e.rm === id)) { this.Q.delete(id); this.n = (this.n || 0) + 1; }

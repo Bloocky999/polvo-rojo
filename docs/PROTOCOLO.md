@@ -1,4 +1,4 @@
-# Protocolo de red · uc-v26
+# Protocolo de red · uc-v27
 
 Cooperativo de 2 a 4 jugadores en estrella: todos los invitados hablan solo con el anfitrión, que es la autoridad.
 Código: `js/net/codec.js` (binario), `js/net/net.js` (mensajes), `js/net/state.js` (puesta al día), `js/net/transport.js` (canales).
@@ -268,3 +268,10 @@ Al acabar, `Lobby.resume()` devuelve a todos a la misma sala con la conexión ab
 
 Con más de un jugador no hay compañeros de IA (`teamOf`, units.js). `roster[0].team`: lo que ha elegido para cada uno quien juega solo, por hueco: `[puesto, arma]` o `null` (lo
 normal). Arma nueva: `fn303`. `o.pv` en el estado de la operación: índices de las pruebas que faltan (el sitio de cada una ya lo sabe cada máquina, D.evid).
+
+## v27
+
+- `dk` admite `tp: 'bomba' | 'alarma'`: Zeus ha puesto una trampa en esa puerta.
+- `raid` `k: 'humo'` con `x, y`: bote de humo de Zeus en una operación.
+- `war` de una operación: `o.px = [[i, x, y, habitación]]`, las pruebas puestas a mano, que el invitado no tiene en su reparto.
+- Los objetos `patrulla` y `bearcat` llevan `pais`, la unidad de la que salen sus colores.

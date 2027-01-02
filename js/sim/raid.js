@@ -8,6 +8,7 @@ import { Actor } from './actors.js';
 import { AI, Squad } from './ai.js';
 import { stunned } from './stun.js';
 import { lookType } from './kit.js';
+import { WHAT } from './zeusOps.js';
 import { UNITS } from './units.js';
 import { near } from './spatial.js';
 import { OneOp } from './cmd.js';
@@ -15,6 +16,7 @@ import { freeSide, wrest } from './bare.js';
 const h9 = (s) => { s.h.reactT = Math.max(s.h.reactT || 0, 1); s.h.visible = false; };
 const s9 = (q) => !!q.out;
 const LV = { recluta: 0, veterano: 1, elite: 2 }, MONO = { cut: 'chandal', cloth: '#46505a', cloth2: '#46505a', head: 'beanie', hat: 'balaclava' };
+export { MONO };
 export const SHOUT = 13, TASER = 7.5;
 // ---------------------------------------------------------------- reparto
 export function cast(g, C, D, players = 1) {
@@ -65,12 +67,39 @@ export class Raid {
     g.events.on('death', (a, k) => this.fell(a, k)); g.events.on('yield', (a) => this.gave(a)); g.events.on('downed', (a) => { if (a.team === 0 && !a.captive) this.S.off++; }); g.events.on('impact', (x, y) => this.spark(x, y)); g.events.on('blast', (x, y) => this.spark(x, y, 1)); this.stageIt(); const Y = g.yields; Y.odds = () => 0; this.exec = this.C.exec ? this.C.exec[this.lvl] : 0;
   }
   get H() { return this.g.humans.filter((h) => h.alive && !h.gone); }
-  get team() { return [...this.H, ...this.g.squad.map((m) => m.a).filter((a) => a.alive)]; }
+  get team() { return [...this.H, ...this.g.squad.map((m) => m.a).filter((a) => a.alive), ...this.refs.map((q) => q.a)]; }
+  // los policías que ha puesto Zeus
+  get refs() { return (this.g.troops || []).filter((q) => q.a.alive && q.a.zeus && !q.a.captive && !q.a.hostage && !q.a.human); }
   get busy() { return false; }
   get title() { return this.C.n; }
   say(t, k = 'info') { this.msgs.push({ t, k, at: Math.round(this.t) }); if (this.msgs.length > 12) this.msgs.shift(); this.n++; this.g.events.emit('opmsg', t, k); }
   stageIt() {
-    const g = this.g, D = g.D, Z = g.zeus; Z.free = 1; this.ev = D.evid.map((e, i) => { const p = Z.put(e.t, e.x, e.y, e.rot); return Object.assign({ i, s: 0, id: p && p.id }, e); }); Z.free = 1; this.b = D.bombs.map((b, i) => { Z.free = 1; const p = Z.put('bomba', b.x, b.y, b.rot); return Object.assign({ i, s: 0, id: p && p.id }, b); }); if (this.b.length) this.clk = this.C.bombs.clk[this.lvl]; this.fire = this.C.fire ? D.op.rooms.filter((q) => (Array.isArray(this.C.fire) ? this.C.fire : [this.C.fire]).includes(q.id) || q.ty === 'labor') : [];
+    const g = this.g, D = g.D, Z = g.zeus; Z.free = 1; this.ev = D.evid.map((e, i) => { const p = Z.put(e.t, e.x, e.y, e.rot); return Object.assign({ i, s: 0, id: p && p.id }, e); }); Z.free = 1; this.b = D.bombs.map((b, i) => { Z.free = 1; const p = Z.put('bomba', b.x, b.y, b.rot); return Object.assign({ i, s: 0, id: p && p.id }, b); }); if (this.b.length) this.clk = this.C.bombs.clk[this.lvl]; this.fire = this.C.fire ? D.op.rooms.filter((q) => (Array.isArray(this.C.fire) ? this.C.fire : [this.C.fire]).includes(q.id) || q.ty === 'labor') : []; this.nE = this.ev.length; this.nB = this.b.length; this.vivo = 1;
+  }
+  // ---------------------------------------------------------------- lo que pone y quita Zeus en mitad del caso: entra en los objetivos y en la nota final
+  // ropa y aguante de un sospechoso del repertorio de Zeus (zeusOps.js)
+  dress(sp, U) { const n = (this.nZ = (this.nZ || 0) + 1), look = Object.assign({}, this.C.style === 'mono' ? MONO : {}, U.lo || {}); if (U.vest) look.vest = 1; Object.assign(sp, { crim: 1, kt: lookType(1, look), look: sp.look ?? 5003 + n * 17, will: clamp(U.will + (this.lvl - 1) * 0.1 + rnd(-0.08, 0.08), 0.02, 0.97), vest: U.vest ? 1 : 0 }); const q = this.room(sp.x, sp.y); if (q) sp.rm = q.id; }
+  suma(h) { const a = h.a; this.sus.push({ id: a.id, h, a, hvt: 0, name: '', will: a.sp.will, s: 0 }); a.vip = 1; this.reabre(); }
+  civ(U, x, y, dir) {
+    const g = this.g, n = (this.nZ = (this.nZ || 0) + 1), look = Object.assign({}, U.mono ? MONO : {}, U.lo || {}), q = this.room(x, y), s = { civ: 1, op: 1, kt: lookType(0, look), x, y, dir, sd: 4001 + n * 13, who: U.who, named: false, tied: U.tied ? 1 : 0, key: 0, hurt: U.hurt ? 1 : 0, rm: q ? q.id : '' }, a = g.civil.make(Object.assign({}, s, { seed: s.sd })); a.sp = s; if (s.hurt) a.health.blood = 4100;
+    const b = new Bystander(g, a, s, this.sqC || (this.sqC = new Squad(g, 'Civiles'))); a.ai = b; g.addActor(a); g.ai.push(b); g.bys.push(b); if (s.tied) this.reabre(); return b;
+  }
+  // una prueba o un explosivo puesto a mano. Z: los invitados no lo tienen en su reparto y hay que decirles dónde está
+  pon(p) {
+    if (!this.vivo) return; if (WHAT[p.type]) { const q = this.room(p.x, p.y); this.ev.push({ i: this.nE++, s: 0, id: p.id, t: p.type, x: p.x, y: p.y, rot: p.rot, what: WHAT[p.type], rm: q ? q.id : '', z: 1 }); this.key = ''; }
+    else if (p.type === 'bomba') { this.b.push({ i: this.nB++, s: 0, id: p.id, x: p.x, y: p.y, rot: p.rot }); if (!(this.clk > 0)) { this.clk = 300; this.warn = 0; } this.reabre(); }
+  }
+  cosa(id) { return this.ev.find((e) => e.id === id && !e.s) || this.b.find((b) => b.id === id && !b.s) || null; }
+  hereda(F, id) { const q = this.cosa(id); if (q) { if (F.what) q.what = F.what; if (F.bad) q.bad = F.bad; } }
+  quita(id) { if (!this.vivo) return; this.ev = this.ev.filter((e) => e.id !== id || e.s); this.b = this.b.filter((b) => b.id !== id || b.s); this.key = ''; }
+  saca(a) { this.sus = this.sus.filter((s) => s.a !== a || s.s >= 2); this.key = ''; }
+  // con el edificio controlado, algo nuevo por hacer lo deja otra vez sin controlar
+  reabre() { this.key = ''; if (!this.clear || this.done) return; this.clear = 0; for (const m of this.g.squad) m.roe = 'free'; }
+  zeusTool(k, x, y) {
+    const g = this.g; if (k === 'o_stun') g.explosives.explode(x, y, 0.1, null, 'stun'); else if (k === 'o_cs') g.explosives.explode(x, y, 0.1, null, 'cs'); else if (k === 'o_humo') { g.fires.smoke(x, y, 0.1); if (g.net && g.net.isHost) g.net.T.broadcast({ t: 'raid', k: 'humo', x: +x.toFixed(1), y: +y.toFixed(1) }); }
+    else if (k === 'o_tbom' || k === 'o_tala') { const d = g.doors.list.filter((q) => dist(q.cx, q.cy, x, y) < 2).sort((p, q) => dist(p.cx, p.cy, x, y) - dist(q.cx, q.cy, x, y))[0]; if (!d) return 'Ahí no hay ninguna puerta'; if (d.open) return 'Esa puerta está abierta: la trampa solo va en una cerrada'; g.dkit.set(d, { tp: k === 'o_tbom' ? 'bomba' : 'alarma' }); return k === 'o_tbom' ? 'Puerta con explosivo' : 'Puerta con alarma'; }
+    else if (k === 'o_luz') { if (this.dark) return 'Ya no hay luz'; this.dark = 1; this.cutLight(); return 'Sin luz en el edificio'; } else if (k === 'o_alar') { if (this.loud) return 'Ya lo sabían'; this.alarm(); return ''; }
+    else if (k === 'o_rin') { let n = 0; for (const s of this.sus) if (!s.s && s.a.alive && !s.a.downed && !s.a.veh && !s.h.rind && dist(s.a.x, s.a.y, x, y) < 5) { this.yieldUp(s.h, false); n++; } return n ? `${n === 1 ? 'Se entrega uno' : `Se entregan ${n}`}` : 'No hay ningún sospechoso en pie ahí'; } return '';
   }
   room(x, y) { return this.g.D.op.rooms.find((q) => x > q.r[0] && x < q.r[2] && y > q.r[1] && y < q.r[3]) || null; }
   sees(o, x, y, r, z = 0.7) { return dist(o.x, o.y, x, y) < r && this.g.world.los(o.x, o.y, 1.5, x, y, z); }
@@ -83,7 +112,7 @@ export class Raid {
   }
   // ¿se entrega? Cuenta lo que aguanta él, si lo han pillado por sorpresa, si lo apuntan, cuántos sois, si está herido o aturdido y si le quedan los suyos al lado
   press(o, by, d) {
-    const g = this.g, h = o.ai, t = g.time, q = this.sus.find((z) => z.a === o), K = this.told.get(o.id) || { n: 0, t: -9 }; if (!q || t - K.t < 0.8) return; K.t = t; K.n++; this.told.set(o.id, K); const T = this.team.filter((z) => !z.downed && dist(z.x, z.y, o.x, o.y) < 14 && g.world.los(z.x, z.y, 1.5, o.x, o.y, 1.1)), aim = T.filter((z) => Math.abs(angDiff(z.aim, Math.atan2(o.y - z.y, o.x - z.x))) < 0.2).length, mates = g.hostiles.filter((z) => z.a !== o && z.a.alive && !z.a.downed && dist(z.a.x, z.a.y, o.x, o.y) < 7).length, calm = h.state === 'idle' || h.state === 'patrol', stun = o.stunT > t, hurt = clamp((4700 - o.health.blood) / 1100, 0, 1);
+    const g = this.g, h = o.ai, t = g.time, q = this.sus.find((z) => z.a === o), K = this.told.get(o.id) || { n: 0, t: -9 }; if (!q || o.veh || t - K.t < 0.8) return; K.t = t; K.n++; this.told.set(o.id, K); const T = this.team.filter((z) => !z.downed && dist(z.x, z.y, o.x, o.y) < 14 && g.world.los(z.x, z.y, 1.5, o.x, o.y, 1.1)), aim = T.filter((z) => Math.abs(angDiff(z.aim, Math.atan2(o.y - z.y, o.x - z.x))) < 0.2).length, mates = g.hostiles.filter((z) => z.a !== o && z.a.alive && !z.a.downed && dist(z.a.x, z.a.y, o.x, o.y) < 7).length, calm = h.state === 'idle' || h.state === 'patrol', stun = o.stunT > t, hurt = clamp((4700 - o.health.blood) / 1100, 0, 1);
     let p = 0.92 - q.will + (calm && K.n === 1 ? 0.1 : 0) - (K.n === 1 && !stun ? 0.1 : 0) + Math.min(0.3, aim * 0.13) + (T.length > 2 ? 0.1 : 0) + (stun ? 0.55 : 0) + hurt * 0.35 + (o.tasT > t - 9 ? 0.7 : 0) + (o.beanT > t - 6 ? 0.12 : 0) + (o.pepT > t - 8 ? 0.25 : 0) + (o.gun.empty ? 0.25 : 0) - mates * 0.07 - (h.state === 'combat' && !stun ? 0.24 : 0) - (K.n > 2 ? 0.1 : 0) - (this.lvl - 1) * 0.06; if (d > 9) p -= 0.1;
     if (h.rind) return; const z9 = RG.next(); if (z9 < p) { const fake = !stun && RG.next() < 0.05 + q.will * 0.16 + (this.lvl - 1) * 0.04; this.yieldUp(h, fake, (stun ? 0.3 : 0.6) + RG.next() * (0.7 + q.will)); }
     // se queda en el sitio sin saber qué hacer: con otro grito, o si se le apunta, puede que ceda
@@ -150,19 +179,22 @@ export class Raid {
   // los compañeros gritan, esposan y aseguran a quien tengan al lado, sin que haya que pedírselo. Con «Alto» no hacen nada de eso
   mates(q) {
     const g = this.g, t = g.time, hot = g.hostiles.filter((h) => h.a.alive && !h.a.downed && h.state === 'combat' && !(h.hold9 > t)); let T = null; for (const m of g.squad) { const a = m.a; if (!a.alive || a.downed || a.stunT > t || m.order.halt) continue; const L = near(g, a.x, a.y, 11);
-      if (t - (m.shT ?? -9) > 2.2) for (const o of L) if (o.alive && o.ai && o.ai.op && /calm|run/.test(o.ai.state) && dist(o.x, o.y, a.x, a.y) < 9 && g.world.los(a.x, a.y, 1.5, o.x, o.y, 1)) { m.shT = t; this.shout(a); break; } else if (o.team === 1 && o.alive && !o.downed && o.sp && o.sp.crim && dist(o.x, o.y, a.x, a.y) < 11 && g.world.los(a.x, a.y, 1.5, o.x, o.y, 1.1)) { m.shT = t; this.shout(a); break; }
+      this.manda(m, L);
       if (m.visible || !['follow', 'hold'].includes(m.order.type) || a.act && !a.act.soft || hot.some((h) => dist(h.a.x, h.a.y, a.x, a.y) < 14 && g.world.los(a.x, a.y, 1.5, h.a.x, h.a.y, 1.2))) continue; T = T || this.tasks().filter((z) => z.k !== 'ev'); const mine = m.order.type === 'follow' ? 6.5 : 9, used = (o) => g.squad.some((z) => z.order && z.order.op && z.order.op.q && z.order.op.q.o === o) || this.H.some((h) => dist(h.x, h.y, o.x, o.y) < 2 && h.act && /cuff|untie|mend/.test(h.act.type));
       const c = T.filter((z) => (z.k !== 'civ' || t - (this.seenT(z.o)) > 1.5) && dist(z.o.x, z.o.y, a.x, a.y) < mine && g.world.los(a.x, a.y, 1.5, z.o.x, z.o.y, 0.6) && !used(z.o) && (!g.cmd || g.cmd.same(m, z.o))).sort((p, r) => dist(p.o.x, p.o.y, a.x, a.y) - dist(r.o.x, r.o.y, a.x, a.y))[0]; if (!c) continue;
       // lo hace el que está más cerca; los demás lo cubren
       if (g.squad.some((z) => z !== m && z.a.alive && !z.a.downed && ['follow', 'hold'].includes(z.order.type) && !z.order.halt && !z.visible && dist(z.a.x, z.a.y, c.o.x, c.o.y) < dist(a.x, a.y, c.o.x, c.o.y) - 0.3 && g.world.los(z.a.x, z.a.y, 1.5, c.o.x, c.o.y, 0.6))) continue; new OneOp(g, m, { o: c.o, r: c.g === 'cuff' ? 1.15 : 1.5, d: c.d, g: c.g, st: c.st, ok: c.ok, go: c.go, max: 14 }); m.callout(c.k === 'pris' ? 'Lo esposo.' : c.k === 'caido' ? 'Este está en el suelo. Lo esposo.' : 'Aseguro a este.', 'ack_move'); }
+    // los que ha puesto Zeus también mandan identificarse, y esposan o aseguran a quien tengan al alcance de la mano
+    for (const m of this.refs) { const a = m.a; if (a.k9 || a.downed || a.stunT > t || a.veh) continue; this.manda(m, near(g, a.x, a.y, 11)); if (m.visible || (a.act && !a.act.soft)) continue; const J = m.job8; if (J) { if (!J.ok() || dist(J.o.x, J.o.y, a.x, a.y) > 2.4) { m.job8 = null; if (a.act && a.act.soft) a.act = null; } else if (t > J.end) { m.job8 = null; if (a.act && a.act.soft) a.act = null; J.go(a); } continue; } const c = this.tasks().find((z) => z.k !== 'ev' && dist(z.o.x, z.o.y, a.x, a.y) < 2 && g.world.los(a.x, a.y, 1.5, z.o.x, z.o.y, 0.6)); if (c) { m.job8 = Object.assign({ end: t + c.d }, c); a.aim = Math.atan2(c.o.y - a.y, c.o.x - a.x); a.gesture?.(c.g, { dur: c.d, target: c.o }); } }
     void q;
   }
+  manda(m, L) { const g = this.g, t = g.time, a = m.a; if (t - (m.shT ?? -9) > 2.2) for (const o of L) if (o.alive && o.ai && o.ai.op && /calm|run/.test(o.ai.state) && dist(o.x, o.y, a.x, a.y) < 9 && g.world.los(a.x, a.y, 1.5, o.x, o.y, 1)) { m.shT = t; this.shout(a); break; } else if (o.team === 1 && o.alive && !o.downed && o.sp && o.sp.crim && dist(o.x, o.y, a.x, a.y) < 11 && g.world.los(a.x, a.y, 1.5, o.x, o.y, 1.1)) { m.shT = t; this.shout(a); break; } }
   seenT(o) { const M = this.seenM || (this.seenM = new Map()); if (!M.has(o)) M.set(o, this.g.time); return M.get(o); }
   // ---------------------------------------------------------------- cómo se lo toman
   // ver a la policía encima no es lo mismo para todos: unos tiran el arma, otros dudan, otros corren a esconderse y otros pelean. Lo decide su aguante,
   // cuántos sois, si lo apuntan, si está solo y cómo está de herido
   nerve(dt) {
-    const g = this.g, t = g.time, W = g.world; for (const s of this.sus) { const a = s.a, h = s.h; if (s.s || !a.alive || !g.hostiles.includes(h)) continue;
+    const g = this.g, t = g.time, W = g.world; for (const s of this.sus) { const a = s.a, h = s.h; if (s.s || !a.alive || a.veh || !g.hostiles.includes(h)) continue;
       if (a.downed) { if (!s.dn9) { s.dn9 = t; s.outN = t + 1 + RG.next() * 2.2; } if (!s.out && !s.let && t > (s.outN || 0)) { s.outN = t + 3; if (a.bare9 || a.stunT > t || RG.next() < 1.05 - s.will * 0.45 - (s.outK || 0) * -0.25) this.letGo(s); else s.outK = (s.outK || 0) + 1; } continue; } s.dn9 = 0; if (s.out) { s.out = 0; h.hold9 = 0; if (!a.bare9) a.vip = 0; }
       if (h.hold9 > t || a.stunT > t) continue; const N = this.team.filter((o) => !o.downed && !o.k9 && dist(o.x, o.y, a.x, a.y) < 15 && W.los(o.x, o.y, 1.5, a.x, a.y, 1.1)); const k = this.cool(s, N, t);
       if (h.state === 'combat' && N.length && !s.met) { s.met = t; // el primer segundo
@@ -202,23 +234,23 @@ export class Raid {
   can(id, by) { if (this.done || !by.alive || by.downed) return null; const q = this.acts().find((k) => k.id === id); return !q || this.away(by, q) > q.r + 1.2 ? null : q; }
   act(id, by) {
     const bad = id.endsWith('!'); if (bad) id = id.slice(0, -1); if (!this.can(id, by)) return ''; const g = this.g, Z = g.zeus; let out = '';
-    if (id.startsWith('prueba')) out = this.pick(this.ev[+id.slice(6)]); else if (id.startsWith('asegura')) { const b = this.civs().find((q) => q.a.id === +id.slice(7)); if (b) this.secure(b); } else if (id.startsWith('civsan')) { const b = this.civs().find((q) => q.a.id === +id.slice(6)); if (b) { g.civil.heal(b, by); b.a.downed = false; b.set('safe'); } }
+    if (id.startsWith('prueba')) out = this.pick(this.ev.find((e) => e.i === +id.slice(6))); else if (id.startsWith('asegura')) { const b = this.civs().find((q) => q.a.id === +id.slice(7)); if (b) this.secure(b); } else if (id.startsWith('civsan')) { const b = this.civs().find((q) => q.a.id === +id.slice(6)); if (b) { g.civil.heal(b, by); b.a.downed = false; b.set('safe'); } }
     else if (id.startsWith('esposa')) { const s = this.sus.find((q) => q.id === +id.slice(6)); if (s && s.a) this.cuffDown(s, by); }
-    else if (id.startsWith('bomba')) { const b = this.b[+id.slice(5)]; if (bad) { b.bad = (b.bad || 0) + 1; this.clk = Math.max(5, this.clk - 60); g.audio?.play?.('gren_pin', b.x, b.y, { gain: 1, wet: 0.2 }); this.say('Ese no era. Un minuto menos.', 'mal'); } else { b.s = 1; if (b.id) { Z.del({ k: 'p', id: b.id }); Z.free = 1; Z.put('bomba_no', b.x, b.y, 0.4); } const n = this.b.filter((q) => !q.s).length; this.say(n ? `Artefacto desactivado. ${n === 1 ? 'Queda uno' : `Quedan ${n}`}.` : 'Explosivos desactivados.', 'bien'); } }
+    else if (id.startsWith('bomba')) { const b = this.b.find((q) => q.i === +id.slice(5)); if (bad) { b.bad = (b.bad || 0) + 1; this.clk = Math.max(5, this.clk - 60); g.audio?.play?.('gren_pin', b.x, b.y, { gain: 1, wet: 0.2 }); this.say('Ese no era. Un minuto menos.', 'mal'); } else { b.s = 1; if (b.id) { Z.del({ k: 'p', id: b.id }); Z.free = 1; Z.put('bomba_no', b.x, b.y, 0.4); } const n = this.b.filter((q) => !q.s).length; this.say(n ? `Artefacto desactivado. ${n === 1 ? 'Queda uno' : `Quedan ${n}`}.` : 'Explosivos desactivados.', 'bien'); } }
     else if (id === 'cuadro') { this.dark = 1; this.cutLight(); this.say('Sin luz en todo el edificio. Visores abajo.', 'bien'); } else if (id === 'salir') this.end('fuera'); this.sync(); return out;
   }
   cutLight() { const g = this.g; g.events.emit('dark', 1); if (g.net && g.net.isHost) g.net.T.broadcast({ t: 'raid', k: 'dark' }); }
   // ---------------------------------------------------------------- lo que se ve
   goals() {
     const C = this.C, o = this.open(), L = [], key = this.civs().find((b) => b.sp.key), hv = this.sus.find((s) => s.hvt); if (C.goals.key) L.push({ id: 'key', k: 'rescate', t: C.goals.key, s: !key ? 0 : !key.a.alive ? 2 : key.state === 'safe' ? 1 : 0, cd: this.exT > 0 ? Math.ceil(this.exT) : undefined }); else if (this.exec) { const H = this.civs().filter((b) => b.sp.tied), d = H.filter((b) => !b.a.alive).length, k = H.filter((b) => b.state === 'safe').length; L.push({ id: 'reh', k: 'rescate', t: `Liberar a los rehenes: ${k} de ${H.length}`, s: d ? 2 : k === H.length ? 1 : 0, cd: this.exT > 0 ? Math.ceil(this.exT) : undefined }); }
-    if (this.b.length) { const k = this.b.filter((b) => b.s === 1).length; L.push({ id: 'bom', k: 'demo', t: this.b.length > 1 ? `Desactivar los explosivos: ${k} de ${this.b.length}` : 'Desactivar los explosivos de la cámara', s: this.boomed ? 2 : k === this.b.length ? 1 : 0, cd: this.clk > 0 && k < this.b.length && !this.boomed ? Math.ceil(this.clk) : undefined }); }
-    if (C.goals.hvt) L.push({ id: 'hvt', k: 'hvt', t: C.goals.hvt, s: !hv ? 0 : hv.s === 2 ? 1 : hv.s > 2 ? 2 : 0 }); L.push({ id: 'sus', k: 'caza', t: o.sus || !this.clear ? 'Detener o neutralizar a todos los sospechosos' : 'Todos los sospechosos, controlados', s: this.clear && !o.sus ? 1 : 0 }); return L;
+    if (this.b.length) { const k = this.b.filter((b) => b.s === 1).length; L.push({ id: 'bom', k: 'demo', t: this.b.length > 1 ? `Desactivar los explosivos: ${k} de ${this.b.length}` : C.bombs ? 'Desactivar los explosivos de la cámara' : 'Desactivar el explosivo', s: this.boomed ? 2 : k === this.b.length ? 1 : 0, cd: this.clk > 0 && k < this.b.length && !this.boomed ? Math.ceil(this.clk) : undefined }); }
+    if (C.goals.hvt) hv && L.push({ id: 'hvt', k: 'hvt', t: C.goals.hvt, s: !hv ? 0 : hv.s === 2 ? 1 : hv.s > 2 ? 2 : 0 }); L.push({ id: 'sus', k: 'caza', t: o.sus || !this.clear ? 'Detener o neutralizar a todos los sospechosos' : 'Todos los sospechosos, controlados', s: this.clear && !o.sus ? 1 : 0 }); return L;
   }
   // con el edificio controlado se dice en qué plantas queda algo; en qué habitación, lo averigua quien entra (ui/pisos.js)
   donde() { if (!this.clear || this.done) return ''; const O = this.g.D.op, L = new Set(this.ev.filter((e) => !e.s).map((e) => (O.rooms.find((r) => r.id === e.rm) || {}).fl)), N = O.floors.filter((f) => L.has(f.lv)).map((f) => f.n.toLowerCase()); return N.length && O.floors.length > 1 ? `. Quedan en ${N.join(' y ')}` : ''; }
   extra() { const o = this.open(), N = this.civs().length, k = this.civs().filter((b) => b.state === 'safe').length, e = this.ev.filter((q) => q.s === 1).length; return [{ id: 'civ', k: 'vivos', t: this.clear || this.done ? `Civiles asegurados: ${k} de ${N}` : `Asegurar a los civiles: ${k}`, s: this.S.civ ? 2 : this.clear && !o.civ ? 1 : 0 }, { id: 'ev', k: 'grab', t: `Recoger pruebas: ${e} de ${this.ev.length}` + this.donde(), s: e === this.ev.length ? 1 : this.ev.some((q) => q.s === 2) ? 2 : 0 }, { id: 'roe', k: 'vivos', t: 'No disparar a quien no amenaza', s: this.S.bad || this.S.civUs ? 2 : this.done ? 1 : 0 }, { id: 'eq', k: 'vivos', t: 'Que salga todo el equipo', s: this.S.lost ? 2 : this.done ? 1 : 0 }]; }
   view() {
-    const r = (v) => (v === undefined || v === null ? undefined : Math.round(v * 10) / 10), f = (o) => ({ id: o.id, k: o.k, t: o.t, s: o.s, x: r(o.x), y: r(o.y), cd: o.cd, p: 0, at: 0, n: o.n }), e = this.ends; return { city: 1, raid: 1, u: [], i: [], c: [], z: [], o: { n: this.title, ty: this.type, m: this.goals().map(f), s: this.extra().map(f), e: { n: 'salida', x: r(e.x), y: r(e.y) }, a: this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, pv: this.ev.filter((q) => !q.s).map((q) => q.i), cm: this.g.cmd && this.g.cmd.view(), rv: null, msg: this.msgs.slice(-4), mn: this.n } };
+    const r = (v) => (v === undefined || v === null ? undefined : Math.round(v * 10) / 10), f = (o) => ({ id: o.id, k: o.k, t: o.t, s: o.s, x: r(o.x), y: r(o.y), cd: o.cd, p: 0, at: 0, n: o.n }), e = this.ends; return { city: 1, raid: 1, u: [], i: [], c: [], z: [], o: { n: this.title, ty: this.type, m: this.goals().map(f), s: this.extra().map(f), e: { n: 'salida', x: r(e.x), y: r(e.y) }, a: this.acts().map((q) => Object.assign({}, q, { x: r(q.x), y: r(q.y) })), z: null, c: 0, path: null, pv: this.ev.filter((q) => !q.s).map((q) => q.i), px: this.ev.some((q) => q.z && !q.s) ? this.ev.filter((q) => q.z && !q.s).map((q) => [q.i, r(q.x), r(q.y), q.rm]) : undefined, cm: this.g.cmd && this.g.cmd.view(), rv: null, msg: this.msgs.slice(-4), mn: this.n } };
   }
   sync() { const g = this.g, v = this.view(), k = JSON.stringify(v); if (k === this.key) return; this.key = k; g.warView = v; if (g.net && g.net.isHost) g.net.sendWar(v); }
   // ---------------------------------------------------------------- nota
