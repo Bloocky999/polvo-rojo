@@ -82,3 +82,4 @@ margen, hasta 100 (`uc2.snd`). Con el juego ahogado (`g.load`) también se alige
 
 `audio/gasBank.js`, hecho con `tools/sonidos/gas.py`. Son grabaciones CC0: once toses de freesound.org tomadas de ESC-50 (solo los clips con licencia CC0), el siseo y el espray de «100 CC0 SFX 2» de rubberduck, y una respiración de movethemoon filtrada como dentro de una máscara.
 - `aire_fn303`: disparo del FN 303. Golpes de aire comprimido de las mismas tomas del siseo (100 CC0 SFX 2), cortados en seco, con el chasquido metálico de la válvula. No usa estampido ni chasquido de bala.
+- En las operaciones no hay ambiente de guerra (combates, explosiones y helicóptero lejanos). Quedan el viento, los grillos, los pájaros y algún perro.

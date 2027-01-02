@@ -272,6 +272,7 @@ const R = isPistol(w) ? 110 : 300; if (d > R) return; const s = this.buf.has('gu
     if (!st.night && T.birds <= 0) { T.birds = rnd(2.5, 8); const trees = st.trees; if (trees.length) { const tr = trees[R.int(0, trees.length - 1)]; if (dist(tr.x, tr.y, L.x, L.y) < 45) this.play('birds', tr.x, tr.y, { gain: 0.55, wet: 0.3, z: 5 }); } }
     if (st.night && T.crick <= 0) { T.crick = rnd(0.8, 2.5); const a = rnd(0, 6.28), r = rnd(6, 25); this.play('cricket', L.x + Math.cos(a) * r, L.y + Math.sin(a) * r, { gain: 0.35, wet: 0.2, z: 0 }); }
     if (st.night && T.dog <= 0) { T.dog = rnd(14, 35); this.far('dog', rnd(0, 6.28), 0.12, 900); }
+    if (this.g.case) T.battle = T.boom = T.heli = 60; // una operación de policía es en una ciudad en paz: ni combates, ni explosiones, ni helicópteros de fondo
     if (this.g.warView) T.battle = T.boom = 20; // en guerra suena lo que ocurre (war.js), no un combate de fondo inventado
     if (T.battle <= 0) { T.battle = rnd(7, 22); const a = rnd(0, 6.28), w = R.pick(['akm', 'akm', 'pkm', 'ak74', 'm4']), n = R.int(2, 9), gap = 60 / (w === 'pkm' ? 680 : 600), g = rnd(0.05, 0.16); for (let k = 0; k < n; k++) this.far('gund_' + w, a, g * rnd(0.8, 1.1), rnd(700, 1500), k * gap * rnd(0.9, 1.3)); }
     if (T.boom <= 0) { T.boom = rnd(40, 100); this.far('boom', rnd(0, 6.28), rnd(0.12, 0.3), 600); }
